@@ -452,8 +452,10 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Projects", exact: true }).click();
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Chats", exact: true }).click();
+    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    await groupToggle.click();
+    await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
+    await groupToggle.click();
     const list = page.getByTestId("chat-main").locator(".chat-list-surface");
     await assertTailVisible(list, title);
     await assertTailVisible(list, pinnedTitle);
@@ -474,8 +476,10 @@ test.describe("chat threads rail", () => {
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    await page.getByRole("tab", { name: "Projects", exact: true }).click();
-    await page.getByRole("tab", { name: "Chats", exact: true }).click();
+    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    await groupToggle.click();
+    await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
+    await groupToggle.click();
     const row = page.locator(".chat-list-row").filter({ hasText: "Refactor auth flow" });
     await row.hover();
     const actions = row.locator(".chat-list-row-actions button");

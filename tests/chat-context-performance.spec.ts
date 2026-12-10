@@ -73,9 +73,10 @@ test("familiar filtering preserves the open conversation and draft", async ({ pa
   await expect(composer).toHaveAttribute("placeholder", "Message Cody…");
 });
 
-test("palette familiar selection opens a composer from the Projects tab", async ({ page }) => {
+test("palette familiar selection opens a composer from Familiar → Projects", async ({ page }) => {
   await setup(page);
-  await page.locator(".chat-surface").getByRole("tab", { name: "Projects", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+9");
+  await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
   await page.getByPlaceholder("Search Cave…").fill("Cody");
@@ -408,8 +409,8 @@ for (const departure of ["project", "new-chat"] as const) {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Origin message waiting for runtime");
-    await main.getByRole("button", { name: /change runtime/ }).click();
-    await page.getByRole("menu", { name: "Runtime", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+    await main.getByRole("button", { name: /Choose harness, current selection/ }).click();
+    await page.getByRole("menu", { name: "Harnesses", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
     await expect.poll(() => saves).toBe(1);
     await page.keyboard.press("Escape");
     await composer.focus();

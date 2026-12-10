@@ -65,10 +65,10 @@ test("hero selects edit the live binding through the canonical /api/config write
     "successful saves catch the roster up immediately",
   );
   // The three live selects, sourced from canonical live inventories — no second mapping.
-  assert.match(src, /label="Runtime"[\s\S]{0,150}?options=\{runtimeOptions\}/, "Runtime select");
+  assert.match(src, /label="Harnesses"[\s\S]{0,150}?options=\{runtimeOptions\}/, "Runtime select");
   assert.match(
     src,
-    /label="Runtime"[\s\S]{0,220}?bind\(\{ harness: v, model: modelForRuntimeSwitch\(v\) \}\)/,
+    /label="Harnesses"[\s\S]{0,220}?bind\(\{ harness: v, model: modelForRuntimeSwitch\(v\) \}\)/,
     "switching runtime clears the old provider model through the durable default sentinel",
   );
   assert.match(src, /label=\{`Model · \$\{inventoryProvenanceLabel[\s\S]{0,220}?options=\{modelOptions\}/, "Model select");
@@ -89,11 +89,11 @@ test("the workspace presents four sections through the shared tab control", () =
   }
   assert.match(src, /idPrefix=\{sectionTabPrefix\}/, "tab ids are scoped to the workspace instance");
   assert.match(src, /\{ id: "skills", label: "Skills", count: snapshot\.loading \? undefined : data\.skillCount \}/, "skills tab counts real unique skills");
-  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*"identity"/, "the Familiar workspace opens on Identity");
+  assert.match(src, /useSurfaceHistory<FamiliarSectionId>\(\{[\s\S]{0,120}initial:\s*startOnProjects \? "projects" : "identity"/, "the Familiar workspace opens on Identity, unless Projects was open when the familiar changed (#6731)");
   // One derivation feeds every section — provenance math can't drift per tab.
   assert.match(src, /deriveFamiliarSectionData\(\{/, "sections share one derived model");
   for (const mount of [
-    "<FamiliarIdentitySection data={data} />",
+    "<FamiliarIdentitySection data={data} rolesAvailable={snapshot.rolesAvailable} />",
     "<FamiliarSkillsSection data={data} />",
     "<FamiliarMcpSection data={data} />",
   ]) {

@@ -23,7 +23,7 @@ const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.m
 // ── Split grammar (#5896): Runtime and Model are separate chips ─────────────
 assert.match(
   contextPill,
-  /aria-label=\{`Runtime: \$\{context\.runtimeName\} — change runtime`\}/,
+  /aria-label=\{`Choose harness, current selection \$\{context\.runtimeName\}`\}/,
   "the runtime chip is a separately labelled control",
 );
 assert.match(
@@ -71,7 +71,7 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /reportedModel \?\? "Runtime default"/,
+  /reportedModel \?\? .*"Harness default"/,
   "the model chip uses a compact runtime default label",
 );
 assert.match(
@@ -93,7 +93,7 @@ assert.match(
 );
 assert.match(
   actionsMenu,
-  /label="Runtime…"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
+  /label="Harnesses"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
   "the Tools menu reaches both pickers",
 );
 
@@ -229,12 +229,12 @@ assert.match(
 // ── Popover semantics ───────────────────────────────────────────────────────
 assert.match(
   chip,
-  /ariaLabel="Runtime"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
+  /ariaLabel="Harnesses"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
   "runtime rows are menuitemradio options with the active runtime checked",
 );
 assert.match(
   chip,
-  /ariaLabel="Model"[\s\S]*?Runtime default[\s\S]*?ModelInventoryFeedback/,
+  /ariaLabel="Model"[\s\S]*?Harness default[\s\S]*?ModelInventoryFeedback/,
   "the model menu exposes runtime-owned defaults even when no inventory is available",
 );
 assert.match(
@@ -276,7 +276,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /\{\s*value: "",\s*label: "Runtime default"/,
+  /\{\s*value: "",\s*label: "Harness default"/,
   "the empty model entry is labeled as the durable runtime-default clear action",
 );
 assert.match(contextPill, /<span className="cave-context-chip__text">\{context\.runtimeName\}<\/span>/, "the visible runtime chip includes the runtime name");
@@ -285,4 +285,4 @@ assert.match(chip, /return modelValue \|\| null/, "exact model IDs are never sho
 
 console.log("composer-runtime-chip.test.ts: ok");
 
-assert.match(contextPill, /Selected model: Runtime default \(not reported yet\)/, "an unreported default stays explicit for assistive technology");
+assert.match(contextPill, /Selected model: \$\{modelLabel\} \(not reported yet\)/, "an unreported default stays explicit for assistive technology");

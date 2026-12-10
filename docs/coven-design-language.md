@@ -29,6 +29,10 @@ letting it drift.**
   semantic aliases.
 - **State tints derive from semantic colors** using oklch mixing:
   `color-mix(in oklch, <token> N%, transparent)` (see §3).
+  `color-mix()` needs Chrome 111 or Safari 16.2. The build targets Chrome 111
+  and Safari 16.4 (Next's default browser list), so each mix ships once, with
+  no fallback: `scripts/postcss-drop-color-mix-fallback.cjs` removes the pair
+  Tailwind would otherwise write.
 - **The accent is presence first, call-to-action sparingly.**
   `--accent-presence` (`#9386d0` dark / `#6859ac` light — "OpenCoven
   lavender") marks familiar presence — presence dots, the health strip — and
@@ -205,9 +209,11 @@ One chart system: shadcn/ui charts on Recharts, ported to Cave tokens in
   (`chart-import-boundary.test.ts`).
 - **Colour**: series take `--chart-1` … `--chart-5` in order, through a
   `ChartConfig`. Stop at five; fold the rest into "Other". They are mixed from
-  the state colours and checked for contrast and colour-blind separation on
-  the default surfaces (`src/lib/chart-palette.test.ts`). A state colour means
-  a state, never "series 4". Text stays in text tokens.
+  the state colours, and every palette takes the same five: a palette does not
+  define its own. They are checked for contrast and colour-blind separation on
+  the page, card and tooltip surfaces of every palette in both modes
+  (`src/lib/chart-palette.test.ts`). A state colour means a state, never
+  "series 4". Text stays in text tokens.
 - **Never colour alone**: two or more series get a legend; the tooltip names
   every series; the value leads. The legend follows the `ChartConfig` order.
   Radar and radial charts take `ChartKey` below the plot instead, because a

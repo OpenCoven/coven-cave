@@ -5,9 +5,8 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
-import { useFirstUse } from "@/components/first-use-provider";
+import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
 import { Button } from "@/components/ui/button";
-import { FirstUseGuide, FirstUseNudge } from "@/components/first-use-guide";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
 import { parseGitHubItemUrl } from "@/lib/github-item-url";
@@ -174,10 +173,12 @@ import {
   CommandPalette,
   FamiliarsView,
   ChatFamiliarView,
+  ProjectsPage,
   FamiliarWorkQueueView,
   FamiliarGlyphPicker,
   GrimoireView,
   InboxEscalationsView,
+  WorkflowBuilderStudio,
   MarketplaceView,
   ChatCanvasView,
   MobileHandoffModal,
@@ -191,7 +192,9 @@ import {
   SettingsShell,
   RailTerminalPanel,
 } from "@/components/lazy-surfaces";
-import { CHAT_OPEN_PROJECTS_EVENT, CHAT_FOCUS_PROJECT_EVENT, CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending, markProjectFocusPending, markProjectsTabPending } from "@/lib/chat-tab-events";
+import { CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending } from "@/lib/chat-tab-events";
+import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
+import { OPEN_WORKFLOW_BUILDER_EVENT, readWorkflowBuilderEnabled, requestOpenWorkflowBuilder } from "@/lib/workflow-builder-pref";
 import { AutoMissionSupervisor } from "@/components/auto-mission-supervisor";
 import { RightChatPanel, type RightChatLaunchRequest, type RightChatPopOutTarget } from "@/components/right-chat-panel";
 import { CHAT_WINDOW_MAIN_REQUEST_EVENT, CHAT_WINDOW_NEW_CHAT, openChatWindow } from "@/lib/chat-window";
@@ -346,6 +349,13 @@ function splitTargetTitle(target: WorkspacePaneRequest): string {
 // hidden windows and while the user is composing input.
 const GITHUB_TASKS_POLL_MS = 5 * 60_000;
 
+// Workspace setup is one module: the guide, its nudge, the folder picker and
+// their stylesheet. A returning user sees none of it, so it loads only when
+// the guide opens or the nudge has something to say (#6813).
+const loadFirstUseGuide = () => import("@/components/first-use-guide");
+const FirstUseGuide = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseGuide })));
+const FirstUseNudge = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseNudge })));
+
 const FlowExecutionLink = lazy(() => import("./flow-execution-link").then((module) => ({
   default: module.FlowExecutionLink,
 })));
@@ -378,6 +388,11 @@ function openRequestedFamiliarSettings(request: unknown): void {
 
 export function Workspace() {
   const firstUse = useFirstUse();
+  // Once the guide has opened it stays mounted, so closing and reopening it
+  // behaves as it did when it was always mounted.
+  const [firstUseGuideMounted, setFirstUseGuideMounted] = useState(false);
+  if (firstUse.open && !firstUseGuideMounted) setFirstUseGuideMounted(true);
+  const firstUseNudgeWanted = !firstUseNudgeHidden(firstUse);
   const nextRouter = useRouter();
   const tauriPlatform = useTauriPlatform();
   useSurfaceCacheInvalidation();
@@ -819,7 +834,9 @@ export function Workspace() {
       return;
     }
     if (next === "chat") {
-      if (hasFamiliarSettingsPending()) {
+      // Settings and Projects handoffs belong to the Familiar page. A request
+      // that still names Chat lands there, where the latch is consumed.
+      if (hasFamiliarSettingsPending() || hasFamiliarProjectsPending()) {
         commitMode("familiar");
         return;
       }
@@ -920,8 +937,8 @@ export function Workspace() {
     () => true,
   );
   const moveChatNavigation = useCallback((direction: -1 | 1) => {
-    // Chat's scope strip gates this: the session trail is only what the user
-    // sees on the Sessions tab.
+    // Chat's scope gates this: the session trail is only what the user sees
+    // in the chat list, not in Group.
     if (!surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)) return false;
     if (modeRef.current !== "chat" || !canMoveWorkspaceNavigation(chatNavigationHistoryRef.current, direction)) return false;
     const current = chatNavigationHistoryRef.current;
@@ -933,9 +950,10 @@ export function Workspace() {
     return true;
   }, []);
   // Back steps up exactly one level, deepest first: the chat session stack,
-  // then any in-surface level a surface registered (Chat's scope strip), then
-  // the mode. Without the middle step, Back from a chat sub-tab left the whole
-  // surface instead of returning to the previous tab.
+  // then any in-surface level a surface registered (the Familiar page's
+  // sections, leaving Group in Chat), then the mode. Without the middle step,
+  // Back from a section left the whole surface instead of returning to the
+  // previous one.
   const goBack = useCallback(() => {
     // The chat stack is browser-backed for shareable hashes, but never lets a
     // direct deep link (which has no app-owned predecessor) escape the app.
@@ -3154,6 +3172,22 @@ export function Workspace() {
     return () => window.removeEventListener("cave:navigate-mode", onNavigate);
   }, [setMode, startWorkspaceChat]);
 
+  // Routines' New menu and ⌘K open the workflow builder studio (#6821). The
+  // preference is checked again here, so a stale event can't open it while off.
+  useEffect(() => {
+    const onOpenStudio = () => {
+      if (!readWorkflowBuilderEnabled()) return;
+      setWorkflowStudioOpen(true);
+      setMode("inbox");
+    };
+    window.addEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+    return () => window.removeEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+  }, [setMode]);
+  // Leaving Routines closes the studio; its draft stays on this device.
+  useEffect(() => {
+    if (mode !== "inbox") setWorkflowStudioOpen(false);
+  }, [mode]);
+
   // Keep the global quick-chat shortcut on the same project/actor gate as every
   // visible blank-chat action.
   useEffect(() => {
@@ -3241,12 +3275,10 @@ export function Workspace() {
 
       // ⌘1..⌘9 -> sidebar surface
       if (meta && !alt && /^[1-9]$/.test(e.key)) {
-        // ⌘9 -> Projects tab inside chat surface (no surfaceOrder lookup needed)
+        // ⌘9 -> Projects section of the Familiar page (no surfaceOrder lookup needed)
         if (e.key === "9") {
           e.preventDefault();
-          markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-          setMode("chat");
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+          openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
           return;
         }
         const target = WORKSPACE_SHORTCUT_ITEMS.find(({ kbd }) => kbd === `⌘${e.key}`)?.id;
@@ -3542,21 +3574,13 @@ export function Workspace() {
       return;
     }
     if (intent.kind === "open-project") {
-      // Open the Chat surface's Projects tab, then ask it to expand + scroll the
-      // chosen project into view once it has mounted.
-      const root = intent.root;
-      markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-      // Same discipline for the destination WITHIN the tab. Set before the mode
-      // flips, so a lazily-mounted ProjectsView can consume it once its rows
-      // exist; the event below still covers the already-mounted, already-loaded
-      // case and fires first when it wins.
-      markProjectFocusPending(root);
-      setMode("chat");
+      // Open Familiar → Projects, then ask it to expand + scroll the chosen
+      // project into view once it has mounted. Both latches are set before the
+      // mode flips, so a lazily-mounted ProjectsView can consume the focus once
+      // its rows exist; the events cover the already-mounted, already-loaded
+      // case and fire first when they win.
+      openFamiliarProjects({ root: intent.root });
       shellRef.current?.dismissNavMobile();
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-        window.dispatchEvent(new CustomEvent(CHAT_FOCUS_PROJECT_EVENT, { detail: { root } }));
-      }, 0);
       return;
     }
     if (intent.kind === "focus-card") {
@@ -3637,9 +3661,7 @@ export function Workspace() {
         openShortcuts();
         return true;
       case "/projects":
-        markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-        setMode("chat");
-        window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+        openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
         return true;
       case "/quit":
         showFamiliarChatList();
@@ -3704,6 +3726,8 @@ export function Workspace() {
   const [deadlineTaskId, setDeadlineTaskId] = useState<string | null>(null);
   const clearDeadlineTask = useCallback(() => setDeadlineTaskId(null), []);
   const [routineTarget, setRoutineTarget] = useState<{ id?: string } | null>(null);
+  // Workflow builder studio (#6821): shown in place of Routines while open.
+  const [workflowStudioOpen, setWorkflowStudioOpen] = useState(false);
   const calendarFamiliarId = activeId ?? visibleFamiliars[0]?.id ?? null;
   const {
     open: legacyFirstProjectGateOpen,
@@ -4056,6 +4080,14 @@ export function Workspace() {
           onOpenOnboarding={openOnboarding} onFamiliarScopeChange={selectFamiliarScope}
           onStartChat={familiarId => startWorkspaceChat({ familiarId })} onRosterChanged={() => void loadFamiliars({ fresh: true })} />
       </section>
+    ) : mode === "projects" ? (
+      <section className="h-full min-w-0 min-h-0" aria-label="Projects">
+        <ProjectsPage familiars={resolvedFamiliars} sessions={sessions} activeFamiliarId={activeId}
+          onStartChat={request => startWorkspaceChat(request)}
+          onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
+          onOpenTask={cardId => onPaletteIntent({ kind: "focus-card", cardId })}
+          onOpenTasksPage={() => setMode("board")} onOpenFamiliarAccess={() => openFamiliarProjects()} />
+      </section>
     ) : mode === "agents" ? (
       <FamiliarsView
         familiars={familiars}
@@ -4194,8 +4226,28 @@ export function Workspace() {
             onSnooze={inboxCanWrite ? snoozeInboxItem : undefined}
             onReschedule={inboxCanWrite ? rescheduleInboxItem : undefined}
           />
+    ) : mode === "inbox" && workflowStudioOpen ? (
+      <WorkflowBuilderStudio
+        familiars={familiars}
+        activeFamiliar={active}
+        familiarsLoaded={familiarsLoaded}
+        familiarsError={familiarsError}
+        daemonRunning={daemonRunning}
+        onExit={() => setWorkflowStudioOpen(false)}
+        onRetryFamiliars={() => void loadFamiliars()}
+        onSessionsChanged={loadSessions}
+        onSessionsDeleted={handleSessionsDeleted}
+        onSlashFromChat={handleSlashIntent}
+        onOpenOnboarding={openOnboarding}
+        onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
+        onOpenUrl={(url) => {
+          shellRef.current?.dismissNavMobile();
+          openUrlInApp(url);
+        }}
+      />
     ) : mode === "inbox" ? (
       <InboxEscalationsView
+        onBuildWorkflow={requestOpenWorkflowBuilder}
         key={mode}
         initialTab={routineTarget ? "crons" : "overview"}
         routineTarget={routineTarget}
@@ -4528,7 +4580,7 @@ export function Workspace() {
         }
       />
       <Shell
-        setupNotice={mode === "chat" && !activeChatSessionId ? <FirstUseNudge /> : null}
+        setupNotice={mode === "chat" && !activeChatSessionId && firstUseNudgeWanted ? <Suspense fallback={null}><FirstUseNudge /></Suspense> : null}
         defaultOpenNavWidth={primaryStatusPageId === "surface:code" || primaryStatusPageId === "code" ? 220 : undefined}
         ref={shellRef}
         historyNavigation={{
@@ -4716,32 +4768,36 @@ export function Workspace() {
 
       {shortcutsOpen && <ShortcutsSheet open onClose={closeShortcuts} />}
 
-      <FirstUseGuide
-        familiars={resolvedFamiliars}
-        canShow={onboardingResolved && !onboardingOpen}
-        onManageFamiliars={() => setMode("agents")}
-        onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
-        onOpenCommands={() => {
-          firstUse.closeGuide();
-          setTopSearchQuery("");
-          openPalette();
-        }}
-        onStartChat={async (defaults, draft) => {
-          const current = await firstUse.refresh();
-          if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
-            || current.state.defaults?.projectId !== defaults.projectId
-            || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
-            || !current.project) return false;
-          const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
-          if (access !== true) return false;
-          return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, "main", draft);
-        }}
-        onUseDefaults={(defaults) => {
-          if (assignmentDraft) firstUse.closeGuide();
-          if (activeChatSessionId) return;
-          setScopeIds(new Set(defaults.familiarIds));
-        }}
-      />
+      {firstUseGuideMounted ? (
+        <Suspense fallback={null}>
+          <FirstUseGuide
+            familiars={resolvedFamiliars}
+            rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
+            canShow={onboardingResolved && !onboardingOpen}
+            onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
+            onOpenCommands={() => {
+              firstUse.closeGuide();
+              setTopSearchQuery("");
+              openPalette();
+            }}
+            onStartChat={async (defaults, draft) => {
+              const current = await firstUse.refresh();
+              if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
+                || current.state.defaults?.projectId !== defaults.projectId
+                || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
+                || !current.project) return false;
+              const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
+              if (access !== true) return false;
+              return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, "main", draft);
+            }}
+            onUseDefaults={(defaults) => {
+              if (assignmentDraft) firstUse.closeGuide();
+              if (activeChatSessionId) return;
+              setScopeIds(new Set(defaults.familiarIds));
+            }}
+          />
+        </Suspense>
+      ) : null}
       {(onboardingOpen || onboardingMounted) && (
         <OnboardingOverlay
           open={onboardingOpen}

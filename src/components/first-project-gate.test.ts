@@ -153,9 +153,56 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
 });
 
+test("workspace setup loads only when its guide opens or its nudge has something to say (#6813)", () => {
+  const workspace = read("./workspace.tsx");
+  const provider = read("./first-use-provider.tsx");
+  const guide = read("./first-use-guide.tsx");
+  assert.doesNotMatch(
+    workspace,
+    /import \{[^}]*\} from "@\/components\/first-use-guide";/,
+    "workspace does not carry the setup guide in Home's first load",
+  );
+  assert.match(
+    workspace,
+    /const loadFirstUseGuide = \(\) => import\("@\/components\/first-use-guide"\);[\s\S]{0,400}const FirstUseGuide = lazy\([\s\S]{0,200}const FirstUseNudge = lazy\(/,
+    "the guide and its nudge come from one lazily loaded module",
+  );
+  assert.match(
+    workspace,
+    /if \(firstUse\.open && !firstUseGuideMounted\) setFirstUseGuideMounted\(true\);/,
+    "the guide mounts when it first opens and stays mounted",
+  );
+  assert.match(
+    workspace,
+    /\{firstUseGuideMounted \? \(\s*<Suspense fallback=\{null\}>\s*<FirstUseGuide/,
+    "the guide renders only once mounted",
+  );
+  assert.match(
+    workspace,
+    /const firstUseNudgeWanted = !firstUseNudgeHidden\(firstUse\);[\s\S]*setupNotice=\{mode === "chat" && !activeChatSessionId && firstUseNudgeWanted \? <Suspense fallback=\{null\}><FirstUseNudge \/><\/Suspense> : null\}/,
+    "the nudge is fetched only when it would show",
+  );
+  assert.match(provider, /export function firstUseNudgeHidden\(/, "the provider owns when the nudge is hidden");
+  assert.match(
+    guide,
+    /export function FirstUseNudge\(\) \{[\s\S]{0,400}if \(firstUseNudgeHidden\(firstUse\)\) return null;/,
+    "the nudge and the loader share one rule, so they cannot drift",
+  );
+});
+
 test("the gate browses with native shell fallback and seeds the drafts from the chosen path", () => {
   const src = read("./first-project-gate.tsx");
-  assert.match(src, /import \{ DirectoryPickerModal \} from "@\/components\/directory-picker-modal"/, "imports the shared web directory picker");
+  assert.match(
+    src,
+    /const DirectoryPickerModal = lazy\(\(\) =>\s*import\("@\/components\/directory-picker-modal"\)/,
+    "loads the shared web directory picker when it is first opened (#6813)",
+  );
+  assert.doesNotMatch(src, /import \{ DirectoryPickerModal \} from/, "the gate does not carry the folder browser in its own bundle");
+  assert.match(
+    src,
+    /if \(pickerOpen && !pickerMounted\) setPickerMounted\(true\);[\s\S]*\{pickerMounted \? \(\s*<Suspense fallback=\{null\}>\s*<DirectoryPickerModal/,
+    "the folder browser mounts on its first opening and stays mounted",
+  );
   assert.match(src, /import \{ isTauri \} from "@\/lib\/tauri-platform"/, "checks the current platform");
   assert.match(src, /invoke<string \| null>\("shell_pick_directory"\)/, "uses the native folder chooser in Tauri");
   assert.match(src, /catch \{[\s\S]*setPickerOpen\(true\);/, "falls back to the web directory picker if the native dialog fails");

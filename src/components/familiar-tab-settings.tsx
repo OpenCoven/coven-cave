@@ -7,7 +7,6 @@ import { Tabs } from "@/components/ui/tabs";
 import { Icon } from "@/lib/icon";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
-import { CHAT_OPEN_PROJECTS_EVENT, markProjectsTabPending } from "@/lib/chat-tab-events";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { Familiar } from "@/lib/types";
 import "@/styles/familiar-settings-navigation.css";
@@ -15,11 +14,11 @@ import "@/styles/familiar-settings-navigation.css";
 export type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
 
 const SETTINGS_TABS = [
-  { id: "identity", label: "Identity", description: "Name, role, and appearance." },
-  { id: "brain", label: "Brain", description: "Runtime, model, voice, and tools." },
-  { id: "memory", label: "Memory", description: "Durable memory and daily notes." },
-  { id: "vault", label: "Vault", description: "Credentials available to this familiar." },
-  { id: "chat", label: "Chat", description: "Shared chat preferences for your Cave." },
+  { id: "identity", label: "Identity", icon: "ph:user-circle", description: "Name, role, and appearance." },
+  { id: "brain", label: "Brain", icon: "ph:brain", description: "Runtime, model, voice, and tools." },
+  { id: "memory", label: "Memory", icon: "ph:books", description: "Durable memory and daily notes." },
+  { id: "vault", label: "Vault", icon: "ph:key", description: "Credentials available to this familiar." },
+  { id: "chat", label: "Chat", icon: "ph:chat-circle-dots", description: "Conversation preferences across familiars." },
 ] as const;
 type VisibleTab = typeof SETTINGS_TABS[number]["id"];
 
@@ -37,6 +36,8 @@ type Props = {
   familiars: Familiar[];
   allFamiliars: ResolvedFamiliar[];
   initialTab?: FamiliarSettingsTab;
+  /** `projects` is a section of the Familiar page, not a Settings tab. */
+  onOpenProjects?: () => void;
   onRosterChanged?: () => void;
   scrollWithPanel?: boolean;
 };
@@ -46,7 +47,7 @@ export function FamiliarSettingsSection(props: Props) {
   return <FamiliarSettingsBody key={props.familiar.id} {...props} />;
 }
 
-function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, onRosterChanged, scrollWithPanel = false }: Props) {
+function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, onOpenProjects, onRosterChanged, scrollWithPanel = false }: Props) {
   const { value: tab, select, show } = useSurfaceHistory<FamiliarSettingsTab>({
     id: `familiar:settings:${familiar.id}`,
     initial: initialTab && initialTab !== "projects" ? initialTab : "identity",
@@ -68,20 +69,19 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
     if (displayedTab === "identity") setIdentityVisited(true);
   }, [displayedTab]);
   useEffect(() => {
-    if (initialTab === "projects") {
-      markProjectsTabPending();
-      window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-    } else if (initialTab) show(initialTab);
-  }, [initialTab, show]);
+    // A stored or deep-linked `projects` target switches the page section.
+    if (initialTab === "projects") onOpenProjects?.();
+    else if (initialTab) show(initialTab);
+  }, [initialTab, onOpenProjects, show]);
   const raw = useMemo(() => familiars.find(item => item.id === familiar.id), [familiars, familiar.id]);
 
   return (
     <section className="familiar-tab__settings" aria-label={`Settings for ${familiar.display_name}`}>
       <div className="familiar-settings-nav">
-        <h3 className="familiar-tab__card-title">Settings</h3>
+        <span className="familiar-settings-nav__label" aria-hidden>Settings sections</span>
         <div className="familiar-settings-nav__wide">
           <Tabs<FamiliarSettingsTab> orientation="vertical" size="sm" idPrefix={idPrefix}
-            ariaLabel="Familiar settings" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
+            ariaLabel="Familiar settings" className="familiar-settings-nav__tabs" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
         </div>
         <label className="familiar-settings-nav__compact">
           <span className="sr-only">Settings section</span>
@@ -93,7 +93,10 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
       </div>
       <div className="familiar-settings-content">
         <header className="familiar-settings-content__heading">
-          <h4>{current.label}</h4>
+          <div className="familiar-settings-content__title">
+            <h3>{current.label}</h3>
+            <span className="familiar-settings-content__scope">{displayedTab === "chat" ? "Entire workspace" : familiar.display_name}</span>
+          </div>
           <p>{current.description}</p>
         </header>
         <div ref={body} className="familiar-tab__settings-body familiar-studio__body"

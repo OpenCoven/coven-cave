@@ -21,12 +21,13 @@
 // sheet ships with this chunk rather than with every route.
 import "@/styles/settings-familiars.css";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVisualViewport } from "@/lib/use-viewport";
 import type { Familiar } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { PageTabs } from "@/components/ui/tabs";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ import {
   type AdapterReport,
 } from "@/lib/harness-adapters";
 import { CHAT_OPEN_SKILLS_EVENT, consumeSkillsTabPending, consumeFamiliarSettingsPending, type FamiliarSettingsTab } from "@/lib/chat-tab-events";
+import { FAMILIAR_OPEN_PROJECTS_EVENT, consumeFamiliarProjectsPending } from "@/lib/familiar-projects-events";
+import { ProjectsView } from "@/components/lazy-surfaces";
 import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
 import { listVoiceProviders } from "@/lib/voice/registry";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
@@ -216,7 +219,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
     {
       value: "",
       label: familiar.model === "" || runtimeModelInventory.defaultOwner === "runtime"
-        ? "Runtime default"
+        ? "Harness default"
         : "Cave default",
       detail: inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading),
     },
@@ -249,7 +252,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   return <>
         <div className="familiar-tab__props">
           <StandardSelect
-            label="Runtime"
+            label="Harnesses"
             value={runtimeValue}
             onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
             options={runtimeOptions}
@@ -278,6 +281,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
 // ── Capability panel ─────────────────────────────────────────────────────────
 
 type CapabilitySnapshot = {
+  rolesAvailable: boolean;
   roles: RoleEntry[];
   localSkills: LocalSkillEntry[];
   harnessCapabilities: HarnessCapabilityManifest[];
@@ -289,6 +293,7 @@ type CapabilitySnapshot = {
 /** One shared capability loader serves both the overview and detail states. */
 function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
   const [snapshot, setSnapshot] = useState<CapabilitySnapshot>({
+    rolesAvailable: false,
     roles: [],
     localSkills: [],
     harnessCapabilities: [],
@@ -327,6 +332,7 @@ function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
       if (!capsRes.ok) errors.push(capsRes.error ?? "capabilities unavailable");
       if (!harnessesRes.ok) errors.push(harnessesRes.error ?? "harnesses unavailable");
       setSnapshot({
+        rolesAvailable: rolesRes.ok,
         roles: rolesRes.ok ? rolesRes.roles ?? [] : [],
         localSkills: skillsRes.ok ? skillsRes.skills ?? [] : [],
         harnessCapabilities: capsRes.ok ? capsRes.harness_capabilities ?? [] : [],
@@ -485,7 +491,11 @@ function FamiliarScopeOverview({
 
 // ── Section tabs ─────────────────────────────────────────────────────────────
 
-type FamiliarSectionId = "identity" | "skills" | "mcp" | "settings";
+type FamiliarSectionId = "identity" | "skills" | "mcp" | "projects" | "settings";
+
+/** A Projects handoff the page has taken from the latch or the live event.
+ *  `familiarId` is whose access it is about, when the caller named one. */
+type FamiliarProjectsRequest = { familiarId: string | null };
 
 function revealPanelFocus(panel: HTMLElement | null, target: Element | null, visualViewport: { height: number; offsetTop: number }) {
   if (!panel || !(target instanceof HTMLElement) || !panel.contains(target)) return;
@@ -502,6 +512,10 @@ function FamiliarCapabilityPanel({
   familiars,
   allFamiliars,
   daemonRunning,
+  startOnProjects = false,
+  onProjectsOpenChange,
+  projectsRequest,
+  onProjectsRequestHandled,
   onRosterChanged,
   onStartChat,
 }: {
@@ -509,17 +523,26 @@ function FamiliarCapabilityPanel({
   familiars: Familiar[];
   allFamiliars: ResolvedFamiliar[];
   daemonRunning?: boolean;
+  /** Projects was open when the page changed familiar: keep it open. */
+  startOnProjects?: boolean;
+  onProjectsOpenChange?: (open: boolean) => void;
+  /** Set once the page is on the familiar the request is about. */
+  projectsRequest?: FamiliarProjectsRequest | null;
+  onProjectsRequestHandled?: () => void;
   onRosterChanged?: () => void;
   onStartChat?: (familiarId: string) => void;
 }) {
   const harnessId = familiar.harness ?? "codex";
   const snapshot = useCapabilitySnapshot(harnessId);
-  // Visiting Familiar starts on Identity. Explicit Skills and Settings handoffs select their destination.
+  // Visiting Familiar starts on Identity. Explicit Skills, Projects and Settings handoffs select their destination.
+  // The one exception is a familiar switch made while Projects is open: the
+  // sidebar is that console's familiar picker, so Projects stays open.
   const {
     value: section,
     select: selectSection,
     show: setSection,
-  } = useSurfaceHistory<FamiliarSectionId>({ id: "familiar:capability", initial: "identity" });
+  } = useSurfaceHistory<FamiliarSectionId>({ id: "familiar:capability", initial: startOnProjects ? "projects" : "identity" });
+  useEffect(() => { onProjectsOpenChange?.(section === "projects"); }, [section, onProjectsOpenChange]);
   const [settingsTab, setSettingsTab] = useState<FamiliarSettingsTab | undefined>();
   const sectionTabPrefix = useId();
   const sectionTabsRef = useRef<HTMLDivElement>(null);
@@ -553,9 +576,24 @@ function FamiliarCapabilityPanel({
   useEffect(() => {
     const target = consumeFamiliarSettingsPending();
     if (!target) return;
+    // `projects` was a Settings tab once. It is a section of this page now.
+    if (target.tab === "projects") {
+      setSection("projects");
+      return;
+    }
     setSection("settings");
     setSettingsTab(target.tab);
-  }, []);
+  }, [setSection]);
+
+  const openProjectsSection = useCallback(() => setSection("projects"), [setSection]);
+
+  // A Projects handoff rides a mode change the Workspace already recorded, so
+  // it lands with `show` and costs one Back press, not two.
+  useEffect(() => {
+    if (!projectsRequest) return;
+    setSection("projects");
+    onProjectsRequestHandled?.();
+  }, [projectsRequest, setSection, onProjectsRequestHandled]);
 
   const data = useMemo(
     () =>
@@ -581,10 +619,15 @@ function FamiliarCapabilityPanel({
       const current = band.querySelector<HTMLElement>('[role="tab"]:focus')
         ?? band.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!current || band.clientWidth === 0) return;
-      const viewport = band.getBoundingClientRect();
-      const target = current.getBoundingClientRect();
-      if (target.left < viewport.left) band.scrollLeft += target.left - viewport.left;
-      else if (target.right > viewport.right) band.scrollLeft += target.right - viewport.right;
+      // The tablist scrolls inside the band once its tabs outgrow the pane, so
+      // move whichever of the two is clipping the tab.
+      for (const scroller of [current.closest<HTMLElement>('[role="tablist"]'), band]) {
+        if (!scroller) continue;
+        const viewport = scroller.getBoundingClientRect();
+        const target = current.getBoundingClientRect();
+        if (target.left < viewport.left) scroller.scrollLeft += target.left - viewport.left;
+        else if (target.right > viewport.right) scroller.scrollLeft += target.right - viewport.right;
+      }
     };
     revealCurrent();
     if (typeof ResizeObserver === "undefined") return;
@@ -606,6 +649,7 @@ function FamiliarCapabilityPanel({
             { id: "identity", label: "Identity" },
             { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
             { id: "mcp", label: "MCP" },
+            { id: "projects", label: "Projects" },
             { id: "settings", label: "Settings" },
           ]}
           value={section}
@@ -615,26 +659,22 @@ function FamiliarCapabilityPanel({
         />
       </div>
 
+      {/* Settings and Projects are wide editors of their own: the hero keeps
+          the name and drops the binding controls to leave them the room. */}
       <FamiliarIdentityHero
         familiar={familiar}
         harnesses={snapshot.harnesses}
         daemonRunning={daemonRunning}
         onStartChat={onStartChat}
-        settingsOpen={section === "settings"}
+        settingsOpen={section === "settings" || section === "projects"}
       />
 
-      {snapshot.errors.length > 0 ? (
-        <div
-          role="alert"
-          className="flex items-start gap-1.5 rounded border border-[color-mix(in_oklch,var(--color-warning)_30%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-2 py-1.5"
-        >
-          <Icon name="ph:warning-circle" width={12} className="mt-px shrink-0 text-[var(--color-warning)]" aria-hidden />
-          <div className="min-w-0">
-            {snapshot.errors.map((e, i) => (
-              <p key={i} className="text-[length:var(--text-2xs)] text-[var(--color-warning)]">{e}</p>
-            ))}
-          </div>
-        </div>
+      {sectionNeedsSnapshot && snapshot.errors.length > 0 ? (
+        <DisclosurePanel summary="Some familiar data is unavailable" preview={`${snapshot.errors.length} ${snapshot.errors.length === 1 ? "notice" : "notices"}`}>
+          <ul className="familiar-capability-notices">
+            {Array.from(new Set(snapshot.errors)).map(message => <li key={message}>{message}</li>)}
+          </ul>
+        </DisclosurePanel>
       ) : null}
 
       <div className="familiar-tab__section" data-section={section} role="tabpanel" id={`${sectionTabPrefix}-panel-${section}`} aria-labelledby={`${sectionTabPrefix}-tab-${section}`}>
@@ -644,23 +684,92 @@ function FamiliarCapabilityPanel({
           </div>
         ) : (
           <>
-            {section === "identity" ? <FamiliarIdentitySection data={data} /> : null}
+            {section === "identity" ? <FamiliarIdentitySection data={data} rolesAvailable={snapshot.rolesAvailable} /> : null}
             {section === "skills" ? <FamiliarSkillsSection data={data} /> : null}
             {section === "mcp" ? <FamiliarMcpSection data={data} /> : null}
           </>
         )}
+        {section === "projects" ? (
+          // This page names the familiar and the sidebar switches it, so the
+          // console is locked to that familiar and shows no picker of its own.
+          <ProjectsView familiars={familiars} activeFamiliarId={familiar.id} lockFamiliar />
+        ) : null}
         {section === "settings" ? (
           <FamiliarSettingsSection
             familiar={familiar}
             familiars={familiars}
             allFamiliars={allFamiliars}
             initialTab={settingsTab}
+            onOpenProjects={openProjectsSection}
             onRosterChanged={onRosterChanged}
             scrollWithPanel={shortViewport}
           />
         ) : null}
       </div>
     </div>
+  );
+}
+
+// ── Roster sections ──────────────────────────────────────────────────────────
+
+type FamiliarRosterSectionId = "familiars" | "projects";
+
+/**
+ * The page when it is not on one familiar: all of them, a subset, or none
+ * summoned yet. Projects stays reachable here, with its own familiar picker,
+ * because there is no page familiar to lock it to.
+ */
+function FamiliarRosterSections({
+  familiars,
+  startOnProjects,
+  onProjectsOpenChange,
+  projectsRequest,
+  onProjectsRequestHandled,
+  children,
+}: {
+  familiars: Familiar[];
+  startOnProjects: boolean;
+  onProjectsOpenChange: (open: boolean) => void;
+  projectsRequest: FamiliarProjectsRequest | null;
+  onProjectsRequestHandled: () => void;
+  children: ReactNode;
+}) {
+  const {
+    value: section,
+    select: selectSection,
+    show: setSection,
+  } = useSurfaceHistory<FamiliarRosterSectionId>({ id: "familiar:roster", initial: startOnProjects ? "projects" : "familiars" });
+  useEffect(() => { onProjectsOpenChange(section === "projects"); }, [section, onProjectsOpenChange]);
+  const [projectsFamiliarId, setProjectsFamiliarId] = useState<string | null>(null);
+  const tabPrefix = useId();
+
+  useEffect(() => {
+    if (!projectsRequest) return;
+    setProjectsFamiliarId(projectsRequest.familiarId);
+    setSection("projects");
+    onProjectsRequestHandled();
+  }, [projectsRequest, setSection, onProjectsRequestHandled]);
+
+  return (
+    <section className="chat-familiar-view familiar-roster flex h-full min-h-0 flex-col" aria-label="Familiars">
+      <div className="familiar-tab__tabs familiar-roster__tabs">
+        <PageTabs<FamiliarRosterSectionId>
+          items={[
+            { id: "familiars", label: "Familiars" },
+            { id: "projects", label: "Projects" },
+          ]}
+          value={section}
+          onChange={selectSection}
+          idPrefix={tabPrefix}
+          ariaLabel="Familiar sections"
+        />
+      </div>
+      <div className="familiar-roster__panel" data-section={section} role="tabpanel" id={`${tabPrefix}-panel-${section}`} aria-labelledby={`${tabPrefix}-tab-${section}`}>
+        {section === "projects"
+          ? <ProjectsView familiars={familiars} activeFamiliarId={projectsFamiliarId} />
+          : children}
+      </div>
+    </section>
   );
 }
 
@@ -712,6 +821,45 @@ export function ChatFamiliarCapabilities({
     error: familiarsError,
   });
 
+  // Every Projects entry point (⌘9, /projects, global search, the Board
+  // inspector, a refused send) lands here. They fire from surfaces where this
+  // page is not mounted, so the retained latch is consumed on mount and the
+  // event covers a page that is already open. The request is held until a
+  // state that can show Projects is on screen: a roster still loading, or one
+  // that failed to load, keeps it.
+  const [projectsRequest, setProjectsRequest] = useState<FamiliarProjectsRequest | null>(null);
+  useEffect(() => {
+    const open = (event?: Event) => {
+      const pending = consumeFamiliarProjectsPending();
+      if (!pending && !event) return;
+      const detail = (event as CustomEvent<{ familiarId?: string | null }> | undefined)?.detail;
+      setProjectsRequest({ familiarId: pending?.familiarId ?? detail?.familiarId ?? null });
+    };
+    open();
+    window.addEventListener(FAMILIAR_OPEN_PROJECTS_EVENT, open);
+    return () => window.removeEventListener(FAMILIAR_OPEN_PROJECTS_EVENT, open);
+  }, []);
+  const clearProjectsRequest = useCallback(() => setProjectsRequest(null), []);
+  // Whether Projects is the section on screen, across the shells below. The
+  // sidebar is the only familiar switcher, and on Projects it stands in for
+  // the console's own picker: changing familiar there must show the next
+  // familiar's access, not send the person back to Identity to reopen it.
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  // Whose access the request is about, when that familiar can be shown.
+  const requestedFamiliarId = projectsRequest?.familiarId
+    && selectableFamiliars.some((item) => item.id === projectsRequest.familiarId)
+    ? projectsRequest.familiarId
+    : null;
+  const pageFamiliarId = state.kind === "single" ? state.familiar.id : null;
+  // A refused chat can belong to a different familiar from the one the page is
+  // on (#6451). Grants shown here are always the page familiar's, so the page
+  // moves to that familiar first and opens Projects once it is there.
+  useEffect(() => {
+    if (requestedFamiliarId && pageFamiliarId && requestedFamiliarId !== pageFamiliarId) {
+      onFamiliarScopeChange(requestedFamiliarId, { preserveSurface: true });
+    }
+  }, [requestedFamiliarId, pageFamiliarId, onFamiliarScopeChange]);
+
   if (state.kind === "loading") {
     return (
       <section
@@ -747,6 +895,7 @@ export function ChatFamiliarCapabilities({
 
   if (state.kind === "empty") {
     return (
+      <FamiliarRosterSections familiars={familiars} startOnProjects={projectsOpen} onProjectsOpenChange={setProjectsOpen} projectsRequest={projectsRequest} onProjectsRequestHandled={clearProjectsRequest}>
       <section className="chat-familiar-view flex h-full min-h-0 flex-col items-center justify-center gap-3 px-6 py-8 text-center" aria-label="Empty familiar roster">
         <Icon name="ph:sparkle" width={22} className="text-[var(--text-muted)]" aria-hidden />
         <div>
@@ -768,6 +917,7 @@ export function ChatFamiliarCapabilities({
           ) : null}
         </div>
       </section>
+      </FamiliarRosterSections>
     );
   }
 
@@ -790,15 +940,17 @@ export function ChatFamiliarCapabilities({
 
   if (state.kind === "all" || state.kind === "subset") {
     return (
-      <FamiliarScopeOverview
-        kind={state.kind}
-        familiars={state.familiars}
-        missingCount={state.kind === "subset" ? state.missingIds.length : 0}
-        daemonRunning={daemonRunning}
-        rosterWarning={state.rosterWarning}
-        onRetry={onRetryFamiliars}
-        onSelect={(id) => onFamiliarScopeChange(id, { preserveSurface: true })}
-      />
+      <FamiliarRosterSections familiars={familiars} startOnProjects={projectsOpen} onProjectsOpenChange={setProjectsOpen} projectsRequest={projectsRequest} onProjectsRequestHandled={clearProjectsRequest}>
+        <FamiliarScopeOverview
+          kind={state.kind}
+          familiars={state.familiars}
+          missingCount={state.kind === "subset" ? state.missingIds.length : 0}
+          daemonRunning={daemonRunning}
+          rosterWarning={state.rosterWarning}
+          onRetry={onRetryFamiliars}
+          onSelect={(id) => onFamiliarScopeChange(id, { preserveSurface: true })}
+        />
+      </FamiliarRosterSections>
     );
   }
 
@@ -820,6 +972,10 @@ export function ChatFamiliarCapabilities({
           familiars={familiars}
           allFamiliars={resolvedFamiliars}
           daemonRunning={daemonRunning}
+          startOnProjects={projectsOpen}
+          onProjectsOpenChange={setProjectsOpen}
+          projectsRequest={!requestedFamiliarId || requestedFamiliarId === detailFamiliar.id ? projectsRequest : null}
+          onProjectsRequestHandled={clearProjectsRequest}
           onRosterChanged={onRosterChanged}
           onStartChat={onStartChat}
         />

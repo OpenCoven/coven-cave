@@ -336,6 +336,51 @@
   overscroll-behavior: contain;
 }
 
+/* Projects hosts the access console, which is a scroller of its own: the
+   section hands it the height instead of nesting a second one. The page
+   already pads the column and draws the backdrop, so the console keeps neither
+   its own gutters nor an opaque fill here. */
+.familiar-tab__section[data-section="projects"] {
+  overflow: hidden;
+}
+
+.familiar-tab__section[data-section="projects"] > .projects-access {
+  flex: 1;
+  height: auto;
+  background: transparent;
+}
+
+.familiar-tab__section[data-section="projects"] .projects-access-inner {
+  padding: var(--space-1) 0 var(--space-8);
+}
+
+/* Not on one familiar (all, a subset, or none summoned): the same tab band
+   sits above the roster and the cross-familiar Projects console. */
+.familiar-roster__tabs {
+  padding-inline: var(--space-4);
+}
+
+.familiar-roster__panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.familiar-roster__panel > * {
+  min-height: 0;
+  flex: 1;
+}
+
+/* The console shares the roster's gutter, so its heading sits under the tabs. */
+.familiar-roster__panel > .projects-access {
+  background: transparent;
+}
+
+.familiar-roster__panel .projects-access-inner {
+  padding-inline: var(--space-4);
+}
+
 /* Coarse pointers: the group toggles and CTAs are compact targets tuned for a
    cursor — grow their hit areas on touch. */
 @media (pointer: coarse) {
@@ -347,4 +392,12 @@
   .familiar-tab__cta {
     padding-block: var(--space-2);
   }
+}
+
+.familiar-capability-notices {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }

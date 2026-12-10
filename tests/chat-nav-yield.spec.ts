@@ -110,10 +110,12 @@ test.describe("Chat list fit on a narrow desktop window", () => {
     await toggle.focus();
     await page.keyboard.press("Enter");
     await expectNavSettled(page, "open");
-    // Switching Chat tabs re-announces the list; the nav must not be taken again.
-    const tabs = page.getByRole("tablist", { name: "Chat sections" });
-    await tabs.getByRole("tab", { name: "Projects", exact: true }).click();
-    await tabs.getByRole("tab", { name: "Chats", exact: true }).click();
+    // Leaving for Group chat and coming back re-announces the list; the nav
+    // must not be taken again.
+    const group = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await group.click();
     await expect(page.locator("aside.chat-inner-rail")).toBeVisible();
     await nextFrames(page);
     await expectNavSettled(page, "open");

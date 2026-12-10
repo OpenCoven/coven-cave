@@ -1,7 +1,7 @@
 /**
  * access-page.ts
  *
- * Pure derivations for the Chat → Projects "Project access" page: the
+ * Pure derivations for the Familiar → Projects "Project access" page: the
  * workspaces/repositories section split, the none → read → full click cycle,
  * the toolbar's access counts, the search filter, and the minimal mutation
  * set behind "Set all" / "Reset all". No React, no fetch — everything here

@@ -432,4 +432,35 @@ assert.match(
   "the focused primary action is Begin the first conversation when chat is wired",
 );
 
+// The circle is a modal. On a phone the bottom tab bar is sticky at z-index
+// 150, so a backdrop below that leaves the tabs on top of the dialog's footer
+// and Cancel cannot be pressed (#6713). It shares the modal layer: above app
+// navigation, below portaled popovers (400).
+const globals = await readFile(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
+const backdropLayer = Number(css.match(/\.summoning-backdrop \{[^}]*?z-index:\s*(\d+);/)?.[1]);
+const modalLayer = Number(globals.match(/\.ui-modal-backdrop \{[^}]*?z-index:\s*(\d+);/)?.[1]);
+assert.ok(Number.isFinite(modalLayer) && modalLayer > 150, "the shared modal layer sits above mobile navigation");
+assert.equal(backdropLayer, modalLayer, "the Summoning circle uses the shared modal layer");
+
 console.log("familiar-summoning-circle.test.ts: ok");
+
+
+// The first-familiar gate is mounted by the root layout on every route. It
+// must reach the circle through next/dynamic and must not import the
+// first-use picker or stylesheet statically: doing so put 191 KB of JS and a
+// 13.7 KB sheet into every route's first load (#6797).
+const gate = await readFile(new URL("./first-familiar-boundary.tsx", import.meta.url), "utf8");
+const gateStaticImports = [...gate.matchAll(/^import\s[^;]*?from\s+"([^"]+)";|^import\s+"([^"]+)";/gm)].map(match => match[1] ?? match[2]);
+assert.match(
+  gate,
+  /const SetupSummoningCircle = dynamic\(\(\) => import\("\.\/familiar-summoning-circle"\)/,
+  "the gate loads the Summoning circle on demand",
+);
+for (const heavy of ["./first-use-assistant-picker", "./familiar-summoning-circle", "./onboarding-bootstrap-overlay", "./first-use-guide", "@/styles/first-use-guide.css", "@/styles/summoning-circle.css"]) {
+  assert.ok(!gateStaticImports.includes(heavy), `the gate does not statically import ${heavy}`);
+}
+assert.ok(gateStaticImports.includes("@/styles/first-familiar-gate.css"), "the gate imports its own sheet");
+const gateCss = await readFile(new URL("../styles/first-familiar-gate.css", import.meta.url), "utf8");
+assert.ok(gateCss.length < 1024, "the gate's sheet stays small: it is root CSS");
+assert.match(gateCss, /\.first-familiar-lede \{/);
+assert.match(gateCss, /\.ui-modal-body:has\(> \.first-familiar-gate\) \{/);

@@ -17,6 +17,7 @@ type Dependencies = {
   launch?: (runtime: Runtime) => Launch;
   timeoutMs?: number;
   maxBytes?: number;
+  forceRefresh?: boolean;
   now?: () => number;
 };
 const cache = new Map<string, { expiresAt: number; models: RuntimeModelOption[] }>();
@@ -166,11 +167,12 @@ export async function listCliRuntimeModels(runtime: Runtime, familiarId?: string
   ])).digest("hex");
   const key = `${runtime}\0${familiarId ?? ""}\0${fingerprint}`;
   const cached = cache.get(key);
-  if (cached) return { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
+  if (cached && !dependencies.forceRefresh) return { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
   let pending = inFlight.get(key);
   if (!pending) {
     if (inFlight.size >= 4) return unavailable();
     pending = query(runtime, launch, env, dependencies).then((models) => {
+      if (models && models.length === 0) cache.delete(key);
       if (models?.length) {
         cache.set(key, { models, expiresAt: (dependencies.now ?? Date.now)() + 60_000 });
         while (cache.size > 64) cache.delete(cache.keys().next().value!);
