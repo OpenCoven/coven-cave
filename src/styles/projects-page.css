@@ -1,0 +1,1690 @@
+/* Projects page (#6811): the index (Rows, Grid, Access) and one page per
+   project. Imported from src/components/projects/projects-page.tsx only, so
+   no other surface pays for it. Tokens only; layout answers the page's own
+   width through the `cave-projects` container, not the viewport. */
+
+.cave-projects {
+  container: cave-projects / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  --cave-projects-gutter: var(--space-8);
+  --cave-projects-rows: minmax(0, 1fr) 104px 132px 110px 118px 86px 28px;
+}
+
+@container cave-projects (max-width: 1000px) {
+  .cave-projects__head,
+  .cave-projects__body,
+  .cave-projects__detail-head,
+  .cave-projects__detail-body {
+    --cave-projects-gutter: var(--space-5);
+  }
+}
+
+/* ── Shared type ─────────────────────────────────────────────────────────── */
+
+.cave-projects__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+.cave-projects__eyebrow {
+  margin: 0;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.cave-projects__secondary {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.cave-projects__muted {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.cave-projects__root {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.cave-projects__more:hover {
+  color: var(--text-primary);
+}
+
+.cave-projects__link-title {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cave-projects__link-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Index header ────────────────────────────────────────────────────────── */
+
+.cave-projects__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--cave-projects-gutter) 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cave-projects__head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.cave-projects__head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cave-projects__summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.cave-projects__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cave-projects__toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.cave-projects__search {
+  width: 220px;
+  max-width: 100%;
+}
+
+.cave-projects__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cave-projects__body > .cv-state,
+.cave-projects__detail-body > .cv-state {
+  margin: auto;
+}
+
+.cave-projects__loading {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--cave-projects-gutter);
+}
+
+.cave-projects__skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 56px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cave-projects__skeleton-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 320px;
+}
+
+/* ── Rows view ───────────────────────────────────────────────────────────── */
+
+.cave-projects__rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cave-projects__table {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cave-projects__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cave-projects-rows);
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: 0 var(--cave-projects-gutter);
+  border-bottom: 1px solid var(--border-hairline);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__row:not(.cave-projects__row--head):hover {
+  background: var(--bg-hover);
+}
+
+.cave-projects__row--head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 32px;
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+
+.cave-projects__sort {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cave-projects__sort:hover,
+.cave-projects__sort[data-active] {
+  color: var(--text-primary);
+}
+
+.cave-projects__cell-project {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cave-projects__name-block {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The project's name is the row's (or card's) one open action; its hit area
+   stretches over the whole row so the row reads as a link without nesting
+   interactive elements. */
+.cave-projects__open {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cave-projects__open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.cave-projects__open:focus {
+  outline: none;
+}
+
+.cave-projects__open:focus-visible::after {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: var(--ring-offset-inset);
+  border-radius: inherit;
+}
+
+.cave-projects__cell-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cave-projects__task-summary {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__taskbar {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--text-secondary) 16%, transparent);
+}
+
+.cave-projects__taskbar-seg {
+  flex: 0 0 0;
+  min-width: 6px;
+  background: var(--text-secondary);
+  background-clip: padding-box;
+}
+
+/* A hairline of the track shows between segments, so two neighbours never read as one. */
+.cave-projects__taskbar-seg + .cave-projects__taskbar-seg {
+  border-left: 2px solid transparent;
+}
+
+.cave-projects__taskbar-seg[data-lifecycle="running"] { background: var(--accent-presence); }
+.cave-projects__taskbar-seg[data-lifecycle="review"] { background: var(--color-warning); }
+.cave-projects__taskbar-seg[data-lifecycle="failed"] { background: var(--color-danger); }
+
+.cave-projects__spark {
+  display: block;
+  min-width: 0;
+}
+
+.cave-projects__last {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cave-projects__cell-pin {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cave-projects__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--cave-projects-gutter);
+  border-top: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__keys kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin: 0 var(--space-1) 0 0;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-1);
+  background: var(--bg-raised);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+
+.cave-projects__count {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* ── Shared bits ─────────────────────────────────────────────────────────── */
+
+.cave-projects__stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.cave-projects__stack-item {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--bg-base);
+}
+
+.cave-projects__stack-item + .cave-projects__stack-item,
+.cave-projects__stack-more {
+  margin-left: calc(var(--space-1) * -1);
+}
+
+.cave-projects__stack-more {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 2px var(--bg-base);
+  color: var(--text-secondary);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.cave-projects__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cave-projects__status[data-tone="accent"] { color: var(--text-primary); }
+.cave-projects__status[data-tone="warning"] { color: var(--color-warning); }
+.cave-projects__status[data-tone="danger"] { color: var(--danger-text); }
+.cave-projects__status[data-tone="muted"] { color: var(--text-muted); }
+
+.cave-projects__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-presence);
+  animation: cave-projects-pulse 1.8s var(--ease-standard) infinite;
+}
+
+.cave-projects__status--pill {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__pin {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__pin--sm {
+  width: 24px;
+  height: 24px;
+}
+
+.cave-projects__pin:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.cave-projects__pin[data-pinned] {
+  color: var(--accent-presence);
+  opacity: 1;
+}
+
+.cave-projects__row:hover .cave-projects__pin,
+.cave-projects__row:focus-within .cave-projects__pin,
+.cave-projects__card:hover .cave-projects__pin,
+.cave-projects__card:focus-within .cave-projects__pin,
+.cave-projects__pin:focus-visible {
+  opacity: 1;
+}
+
+/* Nothing to hover on a touch screen: the pin is always there. */
+@media (hover: none) {
+  .cave-projects__pin {
+    opacity: 1;
+  }
+}
+
+/* ── Grid view ───────────────────────────────────────────────────────────── */
+
+.cave-projects__grid-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--cave-projects-gutter) var(--space-8);
+}
+
+.cave-projects__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cave-projects__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.cave-projects__section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.cave-projects__section-toggle:disabled {
+  cursor: default;
+}
+
+.cave-projects__section-toggle:not(:disabled):hover {
+  color: var(--text-primary);
+}
+
+.cave-projects__section-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.cave-projects__section-peek {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__section-rule {
+  flex: 1;
+  min-width: var(--space-4);
+  height: 1px;
+  background: var(--border-hairline);
+}
+
+.cave-projects__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.cave-projects__card .cave-projects__open:focus-visible::after {
+  outline-offset: var(--ring-offset);
+  border-radius: var(--radius-card);
+}
+
+.cave-projects__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cave-projects__heat {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.cave-projects__heat-cell {
+  height: 14px;
+  border-radius: var(--radius-1);
+  background: color-mix(in oklch, var(--text-secondary) 12%, transparent);
+}
+
+.cave-projects__heat-cell[data-level="1"] { background: color-mix(in oklch, var(--accent-presence) 24%, transparent); }
+.cave-projects__heat-cell[data-level="2"] { background: color-mix(in oklch, var(--accent-presence) 36%, transparent); }
+.cave-projects__heat-cell[data-level="3"] { background: color-mix(in oklch, var(--accent-presence) 48%, transparent); }
+.cave-projects__heat-cell[data-level="4"] { background: color-mix(in oklch, var(--accent-presence) 62%, transparent); }
+.cave-projects__heat-cell[data-level="5"] { background: color-mix(in oklch, var(--accent-presence) 78%, transparent); }
+.cave-projects__heat-cell[data-level="6"] { background: var(--accent-presence); }
+
+.cave-projects__card-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cave-projects__card-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Access matrix ───────────────────────────────────────────────────────── */
+
+.cave-projects__matrix {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cave-projects__matrix-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--cave-projects-gutter);
+}
+
+.cave-projects__matrix-table {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) repeat(var(--cave-projects-cols, 1), minmax(84px, 1fr));
+  width: 100%;
+  min-width: max-content;
+  border-collapse: collapse;
+}
+
+.cave-projects__matrix-table thead,
+.cave-projects__matrix-table tbody,
+.cave-projects__matrix-table tr {
+  display: contents;
+}
+
+.cave-projects__matrix-table th,
+.cave-projects__matrix-table td {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--border-hairline);
+  font-weight: 400;
+  text-align: left;
+}
+
+.cave-projects__matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3) var(--space-1);
+  background: var(--bg-base);
+}
+
+.cave-projects__matrix-corner {
+  align-items: flex-end;
+}
+
+.cave-projects__matrix-help {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__matrix-table .cave-projects__matrix-col {
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.cave-projects__matrix-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__matrix-tally {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.cave-projects__matrix-table .cave-projects__matrix-row {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  background: var(--bg-base);
+}
+
+.cave-projects__matrix-table thead .cave-projects__matrix-corner {
+  left: 0;
+  z-index: 3;
+}
+
+.cave-projects__matrix-open {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cave-projects__matrix-open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cave-projects__matrix-lock {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* One access control, used as a matrix cell and as the Access tab's pill. */
+.cave-projects__cell {
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__cell:hover {
+  border-color: var(--border-strong);
+}
+
+.cave-projects__cell:focus {
+  outline: none;
+}
+
+.cave-projects__cell:focus-visible {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: var(--ring-offset-inset);
+}
+
+.cave-projects__cell[data-state="read"] {
+  border-color: color-mix(in oklch, var(--accent-presence) 24%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 8%, transparent);
+  color: var(--text-primary);
+}
+
+.cave-projects__cell[data-state="write"] {
+  border-color: color-mix(in oklch, var(--accent-presence) 62%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 34%, transparent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Inherited from a group: the dashed edge says the grant is not this familiar's own. */
+.cave-projects__cell[data-inherited] {
+  border-style: dashed;
+}
+
+.cave-projects__cell[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.cave-projects__cell--pill {
+  flex: none;
+  width: auto;
+  min-width: 86px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+}
+
+.cave-projects__cell--pill[data-state="none"] {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.cave-projects__matrix-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--cave-projects-gutter);
+  border-top: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__matrix-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__matrix-legend {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cave-projects__matrix-swatch {
+  width: 16px;
+  height: 12px;
+  border: 1px dashed color-mix(in oklch, var(--accent-presence) 62%, var(--border-hairline));
+  border-radius: var(--radius-1);
+}
+
+/* ── Project page ────────────────────────────────────────────────────────── */
+
+.cave-projects__detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cave-projects__detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--cave-projects-gutter) 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cave-projects__crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cave-projects__crumb-back:hover {
+  color: var(--text-primary);
+}
+
+.cave-projects__crumb-sep {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.cave-projects__crumb-current {
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.cave-projects__identity-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cave-projects__identity-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cave-projects__identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+}
+
+.cave-projects__repo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-1);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.cave-projects__repo:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.cave-projects__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cave-projects__detail-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-6) var(--cave-projects-gutter) var(--space-8);
+  animation: cave-projects-enter var(--duration-slow) var(--ease-decelerate);
+}
+
+.cave-projects__detail-body:focus {
+  outline: none;
+}
+
+.cave-projects__narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 860px;
+}
+
+.cave-projects__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.cave-projects__panel--flush {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ── Overview ────────────────────────────────────────────────────────────── */
+
+.cave-projects__overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 1160px;
+}
+
+.cave-projects__overview-main,
+.cave-projects__overview-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.cave-projects__overview-aside {
+  gap: var(--space-4);
+}
+
+.cave-projects__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--color-warning) 28%, var(--border-hairline));
+  border-radius: var(--radius-card);
+  background: color-mix(in oklch, var(--color-warning) 7%, transparent);
+}
+
+.cave-projects__banner--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.cave-projects__banner-icon {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.cave-projects__banner-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.cave-projects__banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__banner-text strong {
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.cave-projects__waiting {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__waiting-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  border-top: 1px solid color-mix(in oklch, var(--color-warning) 16%, var(--border-hairline));
+}
+
+.cave-projects__waiting-row .cave-projects__link-title {
+  flex: 1;
+}
+
+.cave-projects__notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__lifecycle {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.cave-projects__lifecycle-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 1px solid var(--border-hairline);
+}
+
+.cave-projects__lifecycle-cell:first-child {
+  border-left: 0;
+}
+
+.cave-projects__lifecycle-cell dt,
+.cave-projects__lifecycle-cell dd {
+  margin: 0;
+}
+
+.cave-projects__lifecycle-count {
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.cave-projects__section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.cave-projects__chat-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__chat-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cave-projects__chat-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__chat-row:hover {
+  background: var(--bg-hover);
+}
+
+.cave-projects__chat-row .cave-projects__link-title {
+  flex: 1;
+}
+
+.cave-projects__chat-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--text-secondary) 48%, transparent);
+}
+
+.cave-projects__chat-dot[data-state="running"] { background: var(--accent-presence); }
+.cave-projects__chat-dot[data-state="needs-you"],
+.cave-projects__chat-dot[data-state="waiting"] { background: var(--color-warning); }
+.cave-projects__chat-dot[data-state="failed"] { background: var(--color-danger); }
+
+.cave-projects__chat-git {
+  flex: none;
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__chat-diff [data-sign="add"] { color: var(--color-success); }
+.cave-projects__chat-diff [data-sign="del"] { color: var(--danger-text); }
+
+.cave-projects__chat-familiar {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cave-projects__chat-when {
+  flex: none;
+  min-width: 56px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cave-projects__here {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__here-row,
+.cave-projects__access-who {
+  min-width: 0;
+}
+
+.cave-projects__here-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cave-projects__here-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.cave-projects__presence {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-presence);
+  box-shadow: 0 0 0 2px var(--bg-raised);
+}
+
+.cave-projects__here-text,
+.cave-projects__access-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.cave-projects__here-text {
+  min-width: 0;
+}
+
+.cave-projects__here-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cave-projects__here-doing {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Tasks tab ───────────────────────────────────────────────────────────── */
+
+.cave-projects__composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.cave-projects__composer-field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cave-projects__task-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__task-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+}
+
+.cave-projects__task-row:hover {
+  background: var(--bg-hover);
+}
+
+.cave-projects__task-main {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cave-projects__task-id {
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__task-familiar {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cave-projects__task-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* ── Access tab ──────────────────────────────────────────────────────────── */
+
+.cave-projects__access {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 880px;
+}
+
+.cave-projects__access-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cave-projects__set-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cave-projects__lock-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__access-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__access-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cave-projects__access-who {
+  flex: 0 1 130px;
+}
+
+.cave-projects__chips {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cave-projects__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+
+.cave-projects__chip[data-on] {
+  border-color: color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.cave-projects__access-source {
+  flex: none;
+}
+
+.cave-projects__access-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__access-foot > span {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+/* ── Settings tab and the New project dialog ─────────────────────────────── */
+
+.cave-projects__settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 620px;
+}
+
+.cave-projects__folder {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.cave-projects__folder-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: var(--space-1);
+  color: var(--color-warning);
+}
+
+.cave-projects__folder-icon[data-confirmed] {
+  color: var(--color-success);
+}
+
+.cave-projects__folder .cave-projects__root {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cave-projects__form,
+.cave-projects__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cave-projects__form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cave-projects__form-error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
+  background: var(--danger-bg);
+}
+
+.cave-projects__danger .cave-projects__eyebrow {
+  color: var(--danger-text);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cave-projects__danger-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The dialog is portaled outside the page's container, so it wraps on its own. */
+.cave-projects__dialog-folder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cave-projects__dialog-folder > :first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.cave-projects__dialog-access {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.cave-projects__dialog-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────── */
+
+.cave-projects__row[data-flash],
+.cave-projects__card[data-flash],
+.cave-projects__task-row[data-flash] {
+  animation: cave-projects-flash 1.6s var(--ease-standard);
+}
+
+@keyframes cave-projects-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes cave-projects-flash {
+  from {
+    background: color-mix(in oklch, var(--accent-presence) 16%, transparent);
+  }
+}
+
+@keyframes cave-projects-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cave-projects__detail-body,
+  .cave-projects__status-dot,
+  .cave-projects__row[data-flash],
+  .cave-projects__card[data-flash],
+  .cave-projects__task-row[data-flash] {
+    animation: none;
+  }
+
+  .cave-projects__card:hover {
+    transform: none;
+  }
+}
+
+/* ── Narrow layouts ──────────────────────────────────────────────────────── */
+
+@container cave-projects (max-width: 900px) {
+  .cave-projects__overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container cave-projects (max-width: 760px) {
+  /* Set on the rows, not the page: a container query cannot restyle its own container. */
+  .cave-projects__row {
+    --cave-projects-rows: minmax(0, 1fr) auto 28px;
+    gap: var(--space-3);
+  }
+
+  .cave-projects__col-wide,
+  .cave-projects__keys,
+  .cave-projects__chat-git,
+  .cave-projects__task-id {
+    display: none;
+  }
+
+  .cave-projects__head-row {
+    align-items: flex-start;
+  }
+
+  .cave-projects__search {
+    flex: 1 1 160px;
+    width: auto;
+  }
+
+  .cave-projects__toolbar-end {
+    flex: 1 1 100%;
+  }
+
+  .cave-projects__identity {
+    flex-wrap: wrap;
+  }
+
+  .cave-projects__actions {
+    flex: 1 1 100%;
+  }
+
+  .cave-projects__lifecycle {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cave-projects__lifecycle-cell {
+    border-top: 1px solid var(--border-hairline);
+    border-left: 0;
+  }
+
+  .cave-projects__lifecycle-cell:nth-child(-n + 2) {
+    border-top: 0;
+  }
+
+  .cave-projects__lifecycle-cell:nth-child(even) {
+    border-left: 1px solid var(--border-hairline);
+  }
+
+  .cave-projects__lifecycle-cell:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* A task's title gets its own line, so its badge and action never squeeze it to a word. */
+  .cave-projects__waiting-row,
+  .cave-projects__task-row {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .cave-projects__waiting-row .cave-projects__link-title,
+  .cave-projects__task-main {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .cave-projects__waiting-row .cave-projects__secondary,
+  .cave-projects__task-familiar {
+    margin-left: auto;
+  }
+}

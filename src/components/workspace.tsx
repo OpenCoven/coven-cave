@@ -173,6 +173,7 @@ import {
   CommandPalette,
   FamiliarsView,
   ChatFamiliarView,
+  ProjectsPage,
   FamiliarWorkQueueView,
   FamiliarGlyphPicker,
   GrimoireView,
@@ -4078,6 +4079,14 @@ export function Workspace() {
           onRetryFamiliars={() => void loadFamiliars()} onCreateFamiliar={requestSummonFamiliar}
           onOpenOnboarding={openOnboarding} onFamiliarScopeChange={selectFamiliarScope}
           onStartChat={familiarId => startWorkspaceChat({ familiarId })} onRosterChanged={() => void loadFamiliars({ fresh: true })} />
+      </section>
+    ) : mode === "projects" ? (
+      <section className="h-full min-w-0 min-h-0" aria-label="Projects">
+        <ProjectsPage familiars={resolvedFamiliars} sessions={sessions} activeFamiliarId={activeId}
+          onStartChat={request => startWorkspaceChat(request)}
+          onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
+          onOpenTask={cardId => onPaletteIntent({ kind: "focus-card", cardId })}
+          onOpenTasksPage={() => setMode("board")} onOpenFamiliarAccess={() => openFamiliarProjects()} />
       </section>
     ) : mode === "agents" ? (
       <FamiliarsView

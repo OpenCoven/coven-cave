@@ -52,7 +52,8 @@ import { smoothScrollBehavior } from "@/lib/use-prefers-reduced-motion";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
-import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom, privateStateRefusal } from "@/lib/private-state-access";
+import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom } from "@/lib/private-state-access";
+import { AccessOpRefusal, runAccessOp } from "@/lib/projects/access-requests";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -112,9 +113,6 @@ type GrantsSnapshot = {
 
 const NO_PROJECT_IDS: ReadonlySet<string> = new Set();
 
-/** The server refused the change and said why, in words for the person. */
-class AccessOpRefusal extends Error {}
-
 type RowModel = {
   project: CaveProject;
   state: AccessState;
@@ -125,22 +123,6 @@ type RowModel = {
 
 function familiarLabel(f: Familiar): string {
   return f.display_name || f.name || f.id;
-}
-
-async function runAccessOp(familiarId: string, op: AccessOp, expectedAccess: ProjectAccessLevel | null): Promise<void> {
-  const res = await fetch("/api/project-grants", {
-    method: op.op === "grant" ? "POST" : "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(
-      op.op === "grant"
-        ? { expectedAccess, targetFamiliarId: familiarId, projectId: op.projectId, access: op.access }
-        : { expectedAccess, targetFamiliarId: familiarId, projectId: op.projectId },
-    ),
-  });
-  if (!res.ok) {
-    const refusal = await privateStateRefusal(res);
-    throw refusal ? new AccessOpRefusal(refusal) : new Error(String(res.status));
-  }
 }
 
 /** View preference: "grid" (default) | "rows" | "tree". Replaces the older

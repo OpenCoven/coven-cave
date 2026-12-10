@@ -13,6 +13,8 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
 const setupGrants = read("../lib/projects/setup-grants.ts");
 const css = read("../styles/projects.css");
+// The grant and revoke requests, shared with the Projects page (#6811).
+const requests = read("../lib/projects/access-requests.ts");
 const familiarPage = read("./chat-familiar-capabilities.tsx");
 
 test("the surface keeps its mount contract with the Familiar page", () => {
@@ -63,9 +65,13 @@ test("rows cycle a direct grant against /api/project-grants", () => {
   assert.match(view, /const data = await readProjectGrantSnapshot\(\);/, "grants snapshot comes from the validated console reader");
   assert.match(setupGrants, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "the reader takes its snapshot from the console API");
   assert.match(setupGrants, /if \(!response\.ok\) throw new Error\("Project access is unavailable\."\);/, "a failed read is an error, not an empty snapshot");
-  assert.match(view, /expectedAccess, targetFamiliarId: familiarId/, "mutations send the level the view observed");
-  assert.match(view, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
-  assert.match(view, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
+  // The requests live in the helper the Projects page shares (#6811).
+  assert.match(view, /import \{ AccessOpRefusal, runAccessOp \} from "@\/lib\/projects\/access-requests";/, "mutations go through the shared request helper");
+  assert.match(view, /await runAccessOp\(familiar\.id, op, row\.direct\);/, "a row edit sends the direct level the view observed");
+  assert.match(view, /await runAccessOp\(familiar\.id, op, directByProject\.get\(op\.projectId\) \?\? null\);/, "and so does each bulk edit");
+  assert.match(requests, /expectedAccess, targetFamiliarId: familiarId/, "mutations send the level the view observed");
+  assert.match(requests, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
+  assert.match(requests, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
   assert.match(
     view,
 /const blocked = writeBlocked\.has\(row\.project\.id\);[\s\S]{0,200}?nextAccessState\(row\.state, blocked\)/,

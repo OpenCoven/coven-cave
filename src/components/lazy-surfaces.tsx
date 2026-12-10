@@ -258,6 +258,13 @@ export const ChatFamiliarView = dynamic(
   { ssr: false, loading: SurfaceFallback },
 );
 
+export const ProjectsPage = dynamic(
+  timed("projects-page", () =>
+    import("@/components/projects/projects-page").then((m) => m.ProjectsPage),
+  ),
+  { ssr: false, loading: SurfaceFallback },
+);
+
 export const GroupChatView = dynamic(
   timed("group-chat", () =>
     import("@/components/group-chat-view").then((m) => m.GroupChatView),
