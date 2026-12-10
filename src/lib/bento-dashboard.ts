@@ -338,23 +338,6 @@ export function carouselSlides(
   return { slides, max };
 }
 
-/** SVG path pair for one carousel slide, on the design's 240×56 viewBox. */
-export function sparkPath(series: number[], max: number, width = 240, height = 56): { line: string; area: string } {
-  const n = Math.max(series.length - 1, 1);
-  const safeMax = Math.max(max, 1);
-  const pts = series.map((v, i) => ({
-    x: (i / n) * width,
-    y: height - 4 - (v / safeMax) * (height - 12),
-  }));
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  return { line, area: `${line} L${width} ${height} L0 ${height} Z` };
-}
-
-/** Y position (px, same viewBox as {@link sparkPath}) for a hover dot. */
-export function sparkY(value: number, max: number, height = 56): number {
-  return height - 4 - (value / Math.max(max, 1)) * (height - 12);
-}
-
 /** The day a carousel point covers: "jul 17". Months are spelled here, not by
  *  `Intl`, whose short names differ between engines ("Sep" and "Sept"). */
 export function carouselDay(index: number, nowMs: number, days = 14): string {
@@ -366,11 +349,6 @@ export function carouselDay(index: number, nowMs: number, days = 14): string {
 /** A session count with its noun: "1 session", "3 sessions". */
 export function sessionCount(value: number): string {
   return `${value} session${value === 1 ? "" : "s"}`;
-}
-
-/** Label for a carousel point: "jul 17 · 3 sessions". */
-export function carouselDayLabel(index: number, nowMs: number, value: number, days = 14): string {
-  return `${carouselDay(index, nowMs, days)} · ${sessionCount(value)}`;
 }
 
 /** Sessions across a slide's whole window. Zero means there is nothing to plot. */
