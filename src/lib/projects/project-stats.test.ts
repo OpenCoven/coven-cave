@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 
 import {
   CHAT_ACTIVITY_DAYS,
+  CHAT_GROUP_MIN_ROWS,
+  activeDays,
   chatActivitySummary,
+  chatDayGroups,
+  dayBarLevel,
+  taskStripSegments,
   chatBucketLabels,
   daysAgo,
   isVisibleProjectChat,
@@ -160,4 +165,39 @@ test("the activity summary carries the count in words", () => {
   assert.equal(chatActivitySummary({ recentChats: 0 }), "No chats in the last 14 days");
   assert.equal(chatActivitySummary({ recentChats: 1 }), "1 chat in the last 14 days");
   assert.equal(chatActivitySummary({ recentChats: 38 }), "38 chats in the last 14 days");
+});
+
+test("the status strip shows only the states that hold tasks, with tone on Failed and Review", () => {
+  const segments = taskStripSegments({ queued: 0, running: 2, review: 1, failed: 3, completed: 0 });
+  assert.deepEqual(
+    segments.map((s) => [s.bucket, s.label, s.count, s.tone]),
+    [
+      ["running", "Running", 2, "neutral"],
+      ["review", "Review", 1, "warning"],
+      ["failed", "Failed", 3, "danger"],
+    ],
+  );
+  // Nothing at all collapses the strip to its idle line.
+  assert.deepEqual(taskStripSegments({ queued: 0, running: 0, review: 0, failed: 0, completed: 0 }), []);
+});
+
+test("day bars step against the busiest day and never draw a busy day as empty", () => {
+  assert.equal(dayBarLevel(0, 10), 0);
+  assert.equal(dayBarLevel(10, 10), 8);
+  assert.equal(dayBarLevel(5, 10), 4);
+  assert.equal(dayBarLevel(1, 100), 1, "one chat still shows");
+  assert.equal(dayBarLevel(3, 0), 0);
+  assert.equal(activeDays([0, 1, 0, 4, 0, 2]), 3);
+});
+
+test("a project's chats group by day only once the list is long", () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, updated_at: at(i) }));
+  const short = chatDayGroups(rows(CHAT_GROUP_MIN_ROWS - 1), NOW);
+  assert.equal(short.length, 1);
+  assert.equal(short[0].label, null);
+  assert.equal(short[0].chats.length, CHAT_GROUP_MIN_ROWS - 1);
+
+  const long = chatDayGroups(rows(CHAT_GROUP_MIN_ROWS), NOW);
+  assert.deepEqual(long.map((g) => [g.label, g.chats.length]), [["Today", 1], ["Yesterday", 1], ["Earlier", CHAT_GROUP_MIN_ROWS - 2]]);
+  assert.deepEqual(chatDayGroups([], NOW), []);
 });
