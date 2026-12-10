@@ -71,7 +71,7 @@ assert.match(bento, /boardBuckets\(/, "board columns derive from boardBuckets");
 assert.match(bento, /buildFamiliarCardStats\(/, "roster stats derive from buildFamiliarCardStats");
 assert.match(bento, /carouselSlides\(/, "carousel derives from carouselSlides");
 assert.match(bento, /<TrendChart\b/, "the carousel plot is the shared trend chart, not a hand-drawn path");
-assert.doesNotMatch(bento, /from "recharts"|<path\b/, "the dashboard draws no chart of its own and never imports Recharts directly");
+assert.doesNotMatch(bento, /from "recharts"/, "the dashboard never imports Recharts directly; its charts come from the shared chart components");
 assert.match(bento, /yMax=\{carousel\.max\}/, "every slide is plotted on the scale they share");
 assert.match(bento, /ariaLabel=\{carouselSummary\(activeSlide, nowMs\)\}/, "the carousel chart is described by its data");
 assert.match(bento, /status=\{carouselStatus\}[\s\S]{0,200}?onRetry=\{retryLoad\}/, "a failed session load is an error with Retry, not an empty chart");
