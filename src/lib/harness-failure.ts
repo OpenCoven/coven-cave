@@ -165,6 +165,8 @@ export type HarnessAuthFailure = {
 
 const LOGIN_FAILURE_PATTERNS: RegExp[] = [
   /\bnot (?:signed|logged) in\b/i,
+  // The Antigravity CLI's sign-in check (#6857): "Antigravity CLI is signed out."
+  /\bis signed out\b/i,
   /\bplease (?:run )?[`'"]?\/?login\b/i,
   /\brun [`'"]?(?:codex login|claude \/login|copilot \/login|gh auth login|opencode auth login)[`'"]?/i,
   /\bauthentication (?:error|failed|required)\b/i,
@@ -187,8 +189,11 @@ const CONFIGURATION_FAILURE_PATTERNS: RegExp[] = [
 ];
 
 /** Start each runtime's interactive sign-in from a shell. Claude Code and
- * Copilot accept /login inside their TUI, after the CLI has started. */
+ * Copilot accept /login inside their TUI, after the CLI has started. The
+ * Antigravity CLI prints a sign-in address when it is signed out, then reads
+ * the authorization code from the terminal. */
 const LOGIN_COMMANDS: Record<string, string> = {
+  agy: "agy",
   claude: "claude",
   codex: "codex login",
   copilot: "copilot",

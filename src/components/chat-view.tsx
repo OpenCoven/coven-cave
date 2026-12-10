@@ -1080,7 +1080,7 @@ function ChatErrorStrip({
   // ending at raw stderr (cave-f6ol).
   const authFailure = useMemo(
     () => usageLimit ? null : parseHarnessAuthFailure(
-      code === "harness_auth_required" ? "authentication required"
+      code === "harness_auth_required" || code === "runtime_signed_out" ? "authentication required"
         : code === "harness_auth_configuration_required" ? "api key missing" : recoveryText,
       harnessId,
     ),
@@ -1120,7 +1120,7 @@ function ChatErrorStrip({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
         <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
-        {code && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
+        {code && code !== "runtime_signed_out" && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
           <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
             {code}
           </span>
@@ -1234,7 +1234,7 @@ function ChatErrorStrip({
       {!harnessFailure && authFailure ? (
         <AuthFixRow
           failure={authFailure}
-          canConnect={code === "harness_auth_required"}
+          canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
           authFamiliarId={authFamiliarId}
           buttonClassName={btn}
         />
@@ -1458,7 +1458,7 @@ function AuthFixRow({
       ) : null}
       {failure.loginCommand ? (
         <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot"].includes(failure.harness ?? "") ? (
+          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot", "agy"].includes(failure.harness ?? "") ? (
             <button type="button" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
@@ -6137,10 +6137,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       if (accessGuard.revoked()) return;
       if (!res.ok) {
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
+          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
+        // A runtime's own preflight refusal (#6857) is already user copy that
+        // names the fix; show it without the bridge prefix and code.
+        if ((refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated")
+          && typeof refusal.error === "string" && refusal.error.trim()) {
+          surfacedMessage = refusal.error.trim();
+        }
         if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
           surfacedMessage = firstSendRefusal.error;
         }
@@ -6253,7 +6259,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
           turnId: assistantId,
-          code: `HTTP ${res.status}`,
+          // A signed-out runtime refused before any turn (#6857): keep its
+          // code, so the strip offers the sign-in terminal, not only Retry.
+          code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
         });
         publishStreamHealth({

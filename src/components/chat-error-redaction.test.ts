@@ -47,8 +47,15 @@ assert.doesNotMatch(errorStrip, /<pre className=\{pre\}>\{p\.(?:detail|label)\}<
 // instead of claiming withheld detail. Only that one step changes.
 assert.match(
   source,
-  /const refusal = res\.status === 409[\s\S]{0,300}?\{ blockingRunId\?: unknown; code\?: unknown(?:; projectId\?: unknown)? \}[\s\S]*?\.\.\.\(isLocalCodexRefusalCode\(refusal\?\.code\) \? \{ localRefusal: refusal\.code \} : \{\}\)/,
+  /const refusal = res\.status === 409[\s\S]{0,300}?\{ blockingRunId\?: unknown; code\?: unknown(?:; projectId\?: unknown)?(?:; error\?: unknown)? \}[\s\S]*?\.\.\.\(isLocalCodexRefusalCode\(refusal\?\.code\) \? \{ localRefusal: refusal\.code \} : \{\}\)/,
   "the refusal code comes from the 409 body and only a listed local code is passed on",
+);
+// #6857: only a runtime preflight refusal (AGY signed out or below its floor)
+// replaces the bridge message, with the route's own fixed copy.
+assert.match(
+  source,
+  /if \(\(refusal\?\.code === "runtime_signed_out" \|\| refusal\?\.code === "runtime_outdated"\)\s*&& typeof refusal\.error === "string" && refusal\.error\.trim\(\)\) \{\s*surfacedMessage = refusal\.error\.trim\(\);/,
+  "only the runtime preflight codes show the route's own copy",
 );
 assert.match(
   errorStrip,
