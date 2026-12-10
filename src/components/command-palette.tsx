@@ -46,6 +46,7 @@ import {
 } from "@/lib/search-query";
 import { chipLabelFor, type SearchFilter, type SearchQueryState, type SearchScope } from "@/lib/search-filters";
 import { deriveImplicitScopes } from "@/lib/search-context";
+import { requestOpenWorkflowBuilder, useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
 
 // Status → dot class for session rows, mirroring the Sessions tab's colors. Only
 // "notable" states get a dot (running pulses green, failed/queued/paused tint);
@@ -562,6 +563,7 @@ export function CommandPalette({
   }, [initialQuery, open]);
 
   const familiarById = useMemo(() => new Map(familiars.map((f) => [f.id, f])), [familiars]);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const allRows: Row[] = useMemo(() => {
     const { token, rest } = parseFamiliarToken(query);
     const q = rest.trim().toLowerCase();
@@ -735,6 +737,18 @@ export function CommandPalette({
       });
     }
 
+    // Workflow builder studio (#6821), only while its preference is on.
+    const workflowLabel = "Build a workflow with a familiar";
+    if (!scoped && workflowBuilderEnabled && (!q || fz(workflowLabel) || fz("new workflow automation routine"))) {
+      shortcutRows.push({
+        id: "shortcut:workflow-builder",
+        kind: "shortcut",
+        label: workflowLabel,
+        shortcut: "",
+        action: requestOpenWorkflowBuilder,
+      });
+    }
+
     // Strip a leading "/task" so the slash command never leaks into the
     // created card's title (e.g. "/task fix login" → "fix login").
     const trimmedTitle = rest.trim().replace(/^\/task(\s+|$)/i, "").trim();
@@ -873,7 +887,7 @@ export function CommandPalette({
         ];
 
     return localRows;
-  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces]);
+  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces, workflowBuilderEnabled]);
 
   const counts = useMemo(() => paletteResultCounts(allRows), [allRows]);
   const rows = useMemo(
@@ -1423,7 +1437,7 @@ export function CommandPalette({
                   {row.kind === "shortcut" ? (
                     <>
                       <span className="flex-1 text-[var(--text-primary)]">{row.label}</span>
-                      <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd>
+                      {row.shortcut ? <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd> : null}
                     </>
                   ) : null}
                   {row.kind === "create-task" ? (
