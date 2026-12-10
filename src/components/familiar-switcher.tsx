@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, Suspense, lazy, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import { Icon } from "@/lib/icon";
+import { Icon, type IconName } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { useFamiliarStudio } from "@/lib/familiar-studio-context";
 import { computePresence, REMOTE_HARNESSES } from "@/lib/presence";
@@ -52,6 +52,10 @@ type Props = {
   aggregateDescription?: string;
   /** Disables the trigger button. Defaults to false. */
   disabled?: boolean;
+  /** Draw this glyph on the trigger instead of the active familiar's avatar,
+   *  for a host that already shows the selection (the familiar column). The
+   *  accessible name still reports the scope. */
+  triggerIcon?: IconName;
 };
 
 /**
@@ -74,6 +78,7 @@ export function FamiliarSwitcher({
   aggregateLabel = "All familiars",
   aggregateDescription,
   disabled = false,
+  triggerIcon,
 }: Props) {
   const keys = useKeySymbols();
   const { openFamiliarStudio, openFamiliarStudioListView } = useFamiliarStudio();
@@ -178,7 +183,9 @@ export function FamiliarSwitcher({
         disabled={disabled}
         style={active && !multiScope ? ({ ["--familiar-accent" as string]: active.color } as CSSProperties) : undefined}
       >
-        {active && !multiScope ? (
+        {triggerIcon ? (
+          <Icon name={triggerIcon} width={18} aria-hidden />
+        ) : active && !multiScope ? (
           <FamiliarAvatar familiar={active} size="sm" />
         ) : (
           <Icon name="ph:sparkle" width={14} aria-hidden />

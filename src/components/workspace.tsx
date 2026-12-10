@@ -84,6 +84,7 @@ import { MobileBottomTabs } from "@/components/mobile-bottom-tabs";
 import { ChatBrowseFilter } from "@/components/chat-browse-filter";
 import { WorkspaceContextSwitcher, type WorkspaceContextSwitcherProps } from "@/components/workspace-context-switcher";
 import { FamiliarColumn } from "@/components/familiar-column";
+import { FamiliarSwitcher } from "@/components/familiar-switcher";
 import { FloatingNotice, splitNoticeHeadline } from "@/components/ui/floating-notice";
 import { Icon } from "@/lib/icon";
 import { openGrimoireDoc } from "@/lib/grimoire-link";
@@ -4647,6 +4648,19 @@ export function Workspace() {
             familiars={resolvedFamiliars}
             selectedIds={scopeIds}
             onSelect={selectFamiliarScope}
+            menu={
+              <FamiliarSwitcher
+                familiars={resolvedFamiliars}
+                activeFamiliarId={activeId}
+                selectedFamiliarIds={scopeIds}
+                sessions={sessions}
+                responseNeeded={responseNeeded}
+                onSelectFamiliar={selectFamiliarScope}
+                aggregateLabel="All familiars"
+                placement="top-start"
+                triggerIcon="ph:dots-three"
+              />
+            }
           />
         }
         onOpenSearch={() => openPalette()}

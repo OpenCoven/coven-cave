@@ -41,6 +41,7 @@
 
 .familiar-column {
   display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
@@ -55,6 +56,8 @@
   margin: 0;
   padding: var(--space-1) 0;
   list-style: none;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -136,4 +139,27 @@
   .familiar-column__list > li::before { transition: none; }
   .familiar-column__btn:hover,
   .familiar-column__btn:active { transform: none; }
+}
+
+/* The familiar menu sits at the column's foot: create, manage, reorder and
+   open a profile. Its trigger takes the column's button shape so it reads as
+   one more control in the stack, not a second avatar. */
+.familiar-column__menu {
+  display: grid;
+  place-items: center;
+  margin-block-start: auto;
+  padding-block: var(--space-2);
+}
+.familiar-column__menu .familiar-switcher__trigger {
+  inline-size: var(--familiar-column-avatar);
+  block-size: var(--familiar-column-avatar);
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
+.familiar-column__menu .familiar-switcher__trigger:hover,
+.familiar-column__menu .familiar-switcher__trigger[aria-expanded="true"] {
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }

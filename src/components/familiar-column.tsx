@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Icon } from "@/lib/icon";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
@@ -14,6 +14,9 @@ type Props = {
   selectedIds: ReadonlySet<string>;
   /** A click selects only that familiar, ⌘/Ctrl-click adds or removes it, `null` is All. */
   onSelect: (id: string | null, opts?: { multi?: boolean }) => void;
+  /** The familiar menu (create, manage, reorder, open a profile), pinned to
+   *  the column's foot. It is the same menu the title bar opens on phones. */
+  menu?: ReactNode;
 };
 
 /**
@@ -25,7 +28,7 @@ type Props = {
  * clears the selection. The list takes one Tab stop; arrow keys move between
  * avatars.
  */
-export function FamiliarColumn({ familiars, selectedIds, onSelect }: Props) {
+export function FamiliarColumn({ familiars, selectedIds, onSelect, menu }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const keys = useKeySymbols();
   const addHint = platformizeHint("⌘", keys);
@@ -71,6 +74,7 @@ export function FamiliarColumn({ familiars, selectedIds, onSelect }: Props) {
           );
         })}
       </ul>
+      {menu ? <div className="familiar-column__menu">{menu}</div> : null}
     </nav>
   );
 }

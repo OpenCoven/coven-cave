@@ -780,6 +780,7 @@ export const SUITES = {
     "src/components/shell-chrome-revamp.test.ts",
     "src/components/shell-inset-layout.test.ts",
     "src/components/familiar-column-corners.test.ts",
+    "src/components/familiar-column-menu.test.ts",
     "src/components/floating-notice-layer.test.ts",
     "src/components/sidebar-footer.test.ts",
     "src/components/sidepanel-badges.test.ts",

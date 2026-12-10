@@ -254,10 +254,13 @@ test.describe("chat threads rail", () => {
       await expect(surface).toBeVisible();
       if (viewport.width >= 1024) {
         // The familiar column carries Chat's filter, as on every other page.
-        // It shows the shared Nova selection (#6495), and no dropdown repeats it.
+        // It shows the shared Nova selection (#6495), and no dropdown repeats it:
+        // the only switcher trigger is the column's own menu button (create,
+        // manage, reorder), which draws a glyph rather than the selection.
         const column = page.getByRole("navigation", { name: "Familiars", exact: true });
         await expect(column.getByRole("button", { name: "Nova", exact: true })).toHaveAttribute("aria-pressed", "true");
-        await expect(visibleTrigger(page.locator("body")), `no familiar dropdown at ${viewport.width}px`).toHaveCount(0);
+        await expect(visibleTrigger(column), `the column's familiar menu at ${viewport.width}px`).toHaveCount(1);
+        await expect(visibleTrigger(page.locator("body")), `no familiar dropdown outside the column at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
         continue;
       }
