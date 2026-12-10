@@ -224,7 +224,6 @@ export function WeaveRail({
       <aside className="wv-rail" aria-label="Weave list" data-collapsed="true">
         <CollapsedInnerRail
           ref={toggleRef}
-          label="Weaves"
           action="Show weave list"
           controls={contentId}
           onOpen={toggle}

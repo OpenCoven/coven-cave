@@ -86,6 +86,8 @@ export type ProjectsPageProps = {
   onOpenTasksPage: () => void;
   /** Familiar → Projects: one familiar's access across every project. */
   onOpenFamiliarAccess: () => void;
+  /** Re-reads the workspace's chats after one is archived here. */
+  onSessionsChanged?: () => void;
 };
 
 type Toast = { id: number; message: string; undo: () => void };
@@ -117,6 +119,7 @@ export function ProjectsPage({
   onOpenTask,
   onOpenTasksPage,
   onOpenFamiliarAccess,
+  onSessionsChanged,
 }: ProjectsPageProps) {
   const { announce } = useAnnouncer();
   const projectsState = useProjects();
@@ -544,6 +547,25 @@ export function ProjectsPage({
           }
           onStartChat={(familiarId) => onStartChat({ familiarId, projectRoot: project.root })}
           onOpenSession={onOpenSession}
+          onArchiveSession={async (session) => {
+            const title = session.title || "Untitled chat";
+            try {
+              // The same undo-safe sessions PATCH the chat list uses.
+              const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ archived: true }),
+              });
+              const json = (await res.json().catch(() => ({ ok: false }))) as { ok?: boolean };
+              if (!res.ok || !json.ok) throw new Error("refused");
+              announce(`“${title}” archived.`);
+              onSessionsChanged?.();
+              return true;
+            } catch {
+              announce(`Couldn’t archive “${title}”.`, "assertive");
+              return false;
+            }
+          }}
           onOpenTask={onOpenTask}
           onOpenTasksPage={onOpenTasksPage}
           onOpenFamiliarAccess={onOpenFamiliarAccess}
@@ -612,6 +634,7 @@ export function ProjectsPage({
             ariaLabel="Filter projects by status"
             value={filter}
             onChange={setFilter}
+            indicator="slide"
             items={INDEX_FILTERS.map((id) => ({ id, label: INDEX_FILTER_LABELS[id], count: counts[id] }))}
           />
           <div className="cave-projects__toolbar-end">

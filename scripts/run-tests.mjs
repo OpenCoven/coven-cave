@@ -813,6 +813,7 @@ export const SUITES = {
     "src/lib/projects/project-form-validation.test.ts",
     "src/lib/projects/access-requests.test.ts",
     "src/components/projects/projects-page.test.ts",
+    "src/components/projects/project-detail-luxe.test.ts",
     "src/components/dnd-context-stable-ids.test.ts",
     "src/components/onboarding-bootstrap-overlay.test.ts",
     "src/components/onboarding-setup-banner.test.ts",
@@ -1482,6 +1483,7 @@ export const SUITES = {
     "scripts/plan-doc-checkbox-hygiene.test.mjs",
     "src/components/ui/select.test.ts",
     "src/components/ui/select.behavior.test.tsx",
+    "src/components/new-chat-launch.behavior.test.tsx",
     "src/components/ui/context-menu.test.ts",
     "src/components/ui/undo-toast.test.ts",
     "src/components/ui/search-input.test.ts",
@@ -1849,6 +1851,8 @@ export const SUITES = {
     "src/lib/local-codex.test.ts",
     "src/lib/grok-bin.test.ts",
     "src/lib/grok-build.test.ts",
+    "src/lib/agy-chat.test.ts",
+    "src/lib/agy-bin.test.ts",
     "src/lib/runtime-availability.test.ts",
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",
@@ -1894,6 +1898,7 @@ export const SUITES = {
     "src/app/api/chat/send/chat-send-capabilities.test.ts",
     "src/app/api/chat/send/route-opencode.integration.test.ts",
     "src/app/api/chat/send/route-grok-compatibility.integration.test.ts",
+    "src/app/api/chat/send/route-agy.integration.test.ts",
     "src/app/api/chat/send/route-copilot-identity.integration.test.ts",
     "src/app/api/chat/send/route-launch-path-activity.integration.test.ts",
     "src/app/api/chat/send/route-hermes-boundaries.integration.test.ts",
@@ -2397,6 +2402,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/lib/agy-bin.test.ts",
   "src/components/role-surface-host-state.test.ts",
   "src/components/ui/popover.test.ts",
   "src/app/api/chat/groups/route.test.ts",
@@ -2627,6 +2633,7 @@ const ALIAS_LOADER = new Set([
   "src/app/api/chat/send/origin-server-mint.test.ts",
   "src/app/api/chat/send/route-opencode.integration.test.ts",
   "src/app/api/chat/send/route-grok-compatibility.integration.test.ts",
+  "src/app/api/chat/send/route-agy.integration.test.ts",
   "src/app/api/chat/send/route-copilot-identity.integration.test.ts",
   "src/app/api/chat/send/route-launch-path-activity.integration.test.ts",
   "src/app/api/chat/send/route-hermes-boundaries.integration.test.ts",
@@ -2914,6 +2921,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/new-chat-launch.behavior.test.tsx",
   "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
   "src/lib/server/github-device-login.test.ts",
   "src/components/ui/surface-toolbar.test.ts",

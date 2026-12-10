@@ -173,6 +173,13 @@ const resultIcon = (entityType: string): IconName => {
   }
 };
 
+/** The palette's way to Settings, which is a route rather than a workspace destination. */
+const SETTINGS_ROW = {
+  title: "Settings",
+  hint: "Preferences, appearance, connections and privacy",
+  terms: "settings preferences options configuration config appearance",
+} as const;
+
 const RESULT_LIMITS = {
   familiar: 6,
   session: 6,
@@ -764,6 +771,20 @@ export function CommandPalette({
         : [{ id: "create-task", kind: "create-task", title: assignmentTitle }]
       : [];
 
+    // Settings is its own route, not a workspace destination, so the ranked
+    // list below never offers it: typing "settings" used to reach only "Go to
+    // Familiar" (#6868). A query that starts its name leads the surface rows.
+    const settingsRow: Row[] = (scoped || slashToken) ||
+      (q && !fz(SETTINGS_ROW.title) && !SETTINGS_ROW.terms.includes(q))
+      ? []
+      : [{
+          id: "surface:settings",
+          kind: "command" as const,
+          name: `Go to ${SETTINGS_ROW.title}`,
+          hint: SETTINGS_ROW.hint,
+          intent: { kind: "open-href", href: "/settings" } as PaletteIntent,
+        }];
+    const settingsLeads = Boolean(q) && SETTINGS_ROW.title.toLowerCase().startsWith(q);
     // "Go to <surface>" rows make ⌘K a launcher for every canonical workspace
     // destination, including on-demand rows hidden from the sidebar. Hidden
     // while typing a slash command or a familiar scope (where surface nav would
@@ -771,6 +792,7 @@ export function CommandPalette({
     const surfaceRows: Row[] = (scoped || slashToken)
       ? []
       : [
+          ...(settingsLeads ? settingsRow : []),
           ...rank(
             paletteDestinations().filter((destination) => {
               // Fuzzy on the short title/id; substring-only on the long
@@ -804,6 +826,7 @@ export function CommandPalette({
             hint: room.description,
             intent: { kind: "go-to-surface", mode: room.mode, familiarId: room.familiarId } as PaletteIntent,
           })),
+          ...(settingsLeads ? [] : settingsRow),
         ];
 
     // "Open project <name>" rows jump into a project's chats (the Projects tab,
