@@ -7,7 +7,8 @@ import { openProject, openProjectsPage, projectRow } from "./fixtures/projects-p
 // fixture in tests/fixtures/projects-page.ts, and in the phone projects too:
 // the page folds its columns by its own width.
 
-test.use({ serviceWorkers: "block" });
+// UTC matches the fixture's noon clock, so day groups never straddle midnight.
+test.use({ serviceWorkers: "block", timezoneId: "UTC" });
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 600;
 

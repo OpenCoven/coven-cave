@@ -48,7 +48,20 @@ export type OpenOptions = {
   storage?: Record<string, string>;
 };
 
-const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+/**
+ * The page's clock starts at noon UTC today, so "3 hours ago" is always today
+ * and "26 hours ago" always yesterday, whenever the suite runs. A run just
+ * after midnight once put the "today" chat into yesterday (#6811).
+ * Specs using this fixture pin the browser to UTC with `timezoneId`.
+ */
+const CLOCK_START = (() => {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12);
+})();
+const RUN_START = Date.now();
+/** The fixture's present moment: noon UTC plus however long the run has taken. */
+const clockNow = () => CLOCK_START + (Date.now() - RUN_START);
+const iso = (msAgo: number) => new Date(clockNow() - msAgo).toISOString();
 
 export function seedProjects(): ProjectRow[] {
   const at = iso(40 * DAY);
@@ -157,6 +170,9 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
   let projectLoadFailures = options.failProjectLoads ?? 0;
   const privateState = options.privateStateProjectIds ?? [];
 
+  // Time keeps flowing from here; only the starting point is fixed.
+  await page.clock.install({ time: clockNow() });
+
   await page.addInitScript((storage) => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
@@ -181,7 +197,7 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
       if (!target) return route.fulfill({ status: 404, json: { ok: false, error: "not found" } });
       target.lifecycle = String(payload.to);
       target.status = payload.to === "completed" ? "done" : "backlog";
-      target.updatedAt = new Date().toISOString();
+      target.updatedAt = iso(0);
       return route.fulfill({ json: { ok: true, card: target } });
     }
     if (request.method() === "POST" && path === "/api/board") {
@@ -212,7 +228,7 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
     const payload = body(route);
     store.requests.push({ method: request.method(), path, body: payload });
     if (request.method() === "POST" && path === "/api/projects") {
-      const now = new Date().toISOString();
+      const now = iso(0);
       const root = String(payload.root);
       const created: ProjectRow = {
         id: `repo-new-${store.projects.length + 1}`,
