@@ -3801,6 +3801,25 @@ async function postAdmittedChat(
       })
     : [];
   const forwardAddDirs = addDirForwardingEnabled && !sshRuntime ? grantDirs : [];
+  // AGY edits every `--add-dir` root and its working directory in Full access,
+  // so a write grant over Cave's private state (often a group grant) is refused
+  // the way Claude's scoped write refuses it, naming the grant (#6853).
+  if (agyDirect && body.permissionMode !== "read") {
+    const overlap = await describePrivateStateWriteOverlap({
+      familiarId: body.familiarId,
+      familiarName: binding.display_name?.trim() || body.familiarId,
+      writableProjects: effectiveAccessibleProjects
+        .filter(entry => entry.access === "write")
+        .map(entry => entry.project),
+      primaryProjectId: authorizedProjectId,
+      familiarWorkspace: resolvedFamiliarWorkspace,
+      primaryRoot: cwd,
+    });
+    if (overlap) {
+      return Response.json({ ok: false, code: "scoped_write_unavailable",
+        reason: "cave_private_state_overlap", overlap, error: overlap.message }, { status: 409 });
+    }
+  }
   const runtimeAccessFingerprint = buildRuntimeAccessFingerprint({
     primaryRoot: cwd,
     permissionMode: body.permissionMode === "read" ? "read" : "full",
