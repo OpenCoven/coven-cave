@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { SUITES } from "./run-tests.mjs";
 
 // The pinned Coven release is the Automations release canary's input: bumping
 // it must run that frontend validation lane (#5217).
@@ -49,13 +53,143 @@ export function classifyCiPaths(paths) {
   };
 }
 
+// Validation lanes that test one slice of the code run when a file in that
+// slice changes, not on every frontend pull request (#6805). A lane's slice is
+// the static import closure of its entry points, computed from the checked-out
+// tree at selection time so it cannot drift from the code it describes.
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const LANE_ENTRIES = {
+  conformance: SUITES.conformance,
+  windows: ["scripts/client-v1-conformance.test.mjs"],
+  canary: ["scripts/coven-automations-release-canary.ts"],
+};
+// Inputs every lane shares: dependencies, the workflow, the shared Node setup
+// and the selector itself.
+const SHARED_LANE_PATH =
+  /^(?:package\.json$|pnpm-lock\.yaml$|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/|scripts\/ci-paths\.mjs$|scripts\/run-tests\.mjs$)/;
+const LANE_PATH = {
+  conformance: /^schemas\/research\//,
+  windows: /^\.github\/actions\/validate-windows-native\//,
+  canary: /^(?:fixtures\/coven-automations-release\/|scripts\/test-alias-register\.mjs$)/,
+};
+
+const SPECIFIER_PATTERNS = [
+  /\b(?:import|export)\s[^"'`;]*?\bfrom\s*["']([^"']+)["']/g,
+  /\bimport\s*["']([^"']+)["']/g,
+  /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+  /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+  /\bnew\s+URL\(\s*["'](\.{1,2}\/[^"']+)["']\s*,\s*import\.meta\.url/g,
+];
+const RESOLVE_SUFFIXES = ["", ".ts", ".tsx", ".mts", ".mjs", ".js", ".cjs", ".json", "/index.ts", "/index.tsx", "/index.mjs", "/index.js"];
+
+function resolveSpecifier(from, specifier, exists) {
+  let base;
+  if (specifier.startsWith("@/")) base = path.posix.join("src", specifier.slice(2));
+  else if (specifier.startsWith("./") || specifier.startsWith("../")) base = path.posix.join(path.posix.dirname(from), specifier);
+  else return null;
+  if (base.startsWith("..")) return null;
+  for (const suffix of RESOLVE_SUFFIXES) if (exists(base + suffix)) return base + suffix;
+  const source = base.replace(/\.(?:m?js|cjs)$/, "");
+  for (const suffix of [".ts", ".tsx", ".mts"]) if (exists(source + suffix)) return source + suffix;
+  return null;
+}
+
+/** Repository-relative files reachable from `entries` through local imports. */
+export function importClosure(entries, { read, exists }) {
+  const seen = new Set();
+  const pending = [...entries];
+  while (pending.length > 0) {
+    const file = pending.pop();
+    if (seen.has(file) || !exists(file)) continue;
+    seen.add(file);
+    if (!/\.(?:[cm]?[jt]sx?)$/.test(file)) continue;
+    const source = read(file);
+    for (const pattern of SPECIFIER_PATTERNS) {
+      for (const match of source.matchAll(pattern)) {
+        const resolved = resolveSpecifier(file, match[1], exists);
+        if (resolved && !seen.has(resolved)) pending.push(resolved);
+      }
+    }
+  }
+  return seen;
+}
+
+export function laneClosures(root = REPOSITORY_ROOT) {
+  const io = {
+    read: (file) => readFileSync(path.join(root, file), "utf8"),
+    exists: (file) => {
+      try {
+        return statSync(path.join(root, file)).isFile();
+      } catch {
+        return false;
+      }
+    },
+  };
+  return Object.fromEntries(
+    Object.entries(LANE_ENTRIES).map(([lane, entries]) => [lane, importClosure(entries, io)]),
+  );
+}
+
+/**
+ * Which slice-specific lanes a change needs. `full` (the `ci:full` label)
+ * selects every lane, including agentic E2E, which otherwise runs only at
+ * release candidate and nightly.
+ */
+export function selectValidationLanes(paths, { closures = laneClosures(), full = false } = {}) {
+  const normalized = paths.map((value) => value.trim()).filter(Boolean);
+  if (full) return { conformance: true, windows: true, canary: true, agentic: true };
+  const clientV1 = normalized.some((file) => CLIENT_V1_PATH.test(file));
+  const shared = normalized.some((file) => SHARED_LANE_PATH.test(file));
+  const lane = (name) =>
+    shared || normalized.some((file) => closures[name].has(file) || LANE_PATH[name].test(file));
+  return {
+    conformance: clientV1 || lane("conformance"),
+    windows: clientV1 || lane("windows"),
+    canary: lane("canary"),
+    agentic: false,
+  };
+}
+
+// The matrix entries of ci.yml's Frontend validation job, keyed by lane.
+export const VALIDATION_MATRIX = [
+  { lane: "conformance", name: "protocol conformance", command: "test:conformance" },
+  { lane: "canary", name: "Automations release canary", command: "canary:automations-release" },
+];
+
+/**
+ * Every output Select validation publishes. `paths` is null when there is no
+ * usable base; that and `full` (the `ci:full` label) select everything.
+ */
+export function selectionOutputs(paths, { full = false, closures } = {}) {
+  const everything = full || paths === null;
+  const classes = everything
+    ? { frontend: true, rust: true, e2e: true, ios: true, docs: true }
+    : classifyCiPaths(paths);
+  const lanes = selectValidationLanes(paths ?? [], { closures, full: everything });
+  const validationLanes = VALIDATION_MATRIX
+    .filter((entry) => lanes[entry.lane])
+    .map(({ name, command }) => ({ name, command }));
+  // Without the full Pixel 5 and iPhone 13 projects, four shards carry the
+  // pull-request E2E suite (#6804).
+  const shardTotal = everything ? 6 : 4;
+  return {
+    ...classes,
+    ...lanes,
+    full: everything,
+    phones: everything,
+    validation_lanes: JSON.stringify(validationLanes),
+    e2e_shards: JSON.stringify(Array.from({ length: shardTotal }, (_, index) => index + 1)),
+    e2e_shard_total: shardTotal,
+  };
+}
+
 function parseArgs(argv) {
   const values = {};
   for (let index = 0; index < argv.length; index += 2) {
     const key = argv[index];
     const value = argv[index + 1];
     if (!key?.startsWith("--") || value == null) {
-      throw new Error("usage: ci-paths.mjs --base <sha> --head <sha>");
+      throw new Error("usage: ci-paths.mjs --base <sha> --head <sha> [--full true|false]");
     }
     values[key.slice(2)] = value;
   }
@@ -98,12 +232,10 @@ function changedPaths(base, head) {
 }
 
 function main() {
-  const { base = "", head = "" } = parseArgs(process.argv.slice(2));
+  const { base = "", head = "", full = "false" } = parseArgs(process.argv.slice(2));
   if (!head) throw new Error("head SHA is required");
-  const paths = changedPaths(base, head);
-  const result = paths
-    ? classifyCiPaths(paths)
-    : { frontend: true, rust: true, e2e: true, ios: true, docs: true };
+  if (full !== "true" && full !== "false") throw new Error("--full must be true or false");
+  const result = selectionOutputs(changedPaths(base, head), { full: full === "true" });
   for (const [name, enabled] of Object.entries(result)) {
     process.stdout.write(`${name}=${enabled}\n`);
   }

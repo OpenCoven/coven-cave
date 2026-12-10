@@ -20,7 +20,7 @@ The repository has moved past the written spec. What is already true on
 
 | Piece | State |
 | --- | --- |
-| `PR checks` job in `.github/workflows/ci.yml` | **Shipped** (#4753, refined #5088) — always-reporting Ubuntu job: install, lint, typecheck, test wiring, app/API/mobile tests |
+| `PR checks` job in `.github/workflows/ci.yml` | **Shipped** (#4753, refined #5088) — Ubuntu job: install, lint, typecheck, test wiring, app/API/mobile tests. Since #6803 it runs when frontend validation is selected, `Frontend build` requires it, and the six `Frontend validation` lanes that repeated its commands are gone |
 | Classic branch protection | **Still requires `Frontend build`** — `PR checks` reports in parallel but is not yet the required context |
 | `.github/workflows/full-validation.yml` (reusable) | **Shipped** — frontend, rust, e2e (6 shards), e2e-agentic, runtime (Ubuntu/Windows/macOS), windows-native, fail-closed `Release candidate validated` rollup |
 | `.github/workflows/release-candidate.yml` | **Shipped** — signed RC-tag trigger + provenance gate calling `full-validation` |
@@ -139,6 +139,20 @@ jobs may keep consuming runners between phases, but they stop being merge
 gates after this step.
 
 ### Phase 3 — retire queue-heavy routine CI (ONE PR, docs + workflow)
+
+**9 December 2026 update (#6257).** Val kept `Frontend build` required and
+approved trimming the fanout without the protection switch, one row per PR
+(matrix and decision on #6257). Shipped so far: #6803 removed the six
+`Frontend validation` lanes that repeated `PR checks`, and `Frontend build`
+now requires `PR checks`. #6805 runs protocol conformance, Windows startup
+controls and the Automations canary only when a file they import changes,
+moves agentic E2E to release candidate, nightly and the `ci:full` label, and
+adds the canary to candidate and release web validation. #6804 leaves the
+full Pixel 5 and iPhone 13 browser projects to release candidate, nightly and
+`ci:full`, keeping only the chart specs on both phones for pull requests
+(#6738), so pull-request E2E runs 1,146 cases in four shards instead of 1,604
+in six. The single-PR plan below remains the design for a later protection
+switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
 new single required context.

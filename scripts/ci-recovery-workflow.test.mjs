@@ -64,6 +64,7 @@ assert.deepEqual(ciWorkflow.permissions, {
 });
 assert.deepEqual(ciWorkflow.jobs.build.needs, [
   "paths",
+  "pr-checks",
   "ios",
   "frontend-validation",
   "frontend-bundle",
@@ -106,16 +107,17 @@ assert.equal(
   "${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}",
   "PR and dispatch path selection use the live base snapshot; only push uses event.before",
 );
-assert.deepEqual(ciWorkflow.jobs["frontend-validation"].strategy.matrix.validation, [
-  { name: "lint", command: "lint" },
-  { name: "typecheck", command: "typecheck" },
-  { name: "test wiring", command: "check:tests-wired" },
-  { name: "protocol conformance", command: "test:conformance" },
-  { name: "app tests", command: "test:app" },
-  { name: "API tests", command: "test:api" },
-  { name: "mobile tests", command: "test:mobile" },
-  { name: "Automations release canary", command: "canary:automations-release" },
-]);
+// Lint, typecheck, test wiring and the app, API and mobile suites run once, in
+// PR checks (#6803). The remaining lanes come from Select validation, which
+// lists the ones whose imports changed (#6805).
+assert.equal(
+  ciWorkflow.jobs["frontend-validation"].strategy.matrix.validation,
+  "${{ fromJSON(needs.paths.outputs.validation_lanes) }}",
+);
+assert.equal(paths.outputs.validation_lanes, "${{ steps.paths.outputs.validation_lanes }}");
+for (const lane of ["conformance", "windows", "canary", "agentic", "full"]) {
+  assert.equal(paths.outputs[lane], `\${{ steps.paths.outputs.${lane} }}`, `Select validation exports ${lane}`);
+}
 assert.equal(ciWorkflow.jobs["frontend-validation"].strategy["fail-fast"], false);
 assert.equal(
   ciWorkflow.jobs["frontend-validation"].steps.at(-1)?.run,
@@ -156,16 +158,26 @@ const defaultE2e = ciWorkflow.jobs["frontend-e2e"].steps.find(
   (step) => step.name === "Validate end-to-end behavior",
 );
 assert.ok(defaultE2e, "CI keeps default-off end-to-end coverage");
-assert.deepEqual(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, [1, 2, 3, 4, 5, 6]);
+// Pull requests leave the full Pixel 5 and iPhone 13 projects to nightly,
+// release candidate and ci:full, in four shards instead of six (#6804).
+assert.equal(ciWorkflow.jobs["frontend-e2e"].name, "Frontend E2E (${{ matrix.shard }}/${{ needs.paths.outputs.e2e_shard_total }})");
+assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, "${{ fromJSON(needs.paths.outputs.e2e_shards) }}");
 assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy["fail-fast"], false);
+for (const output of ["phones", "e2e_shards", "e2e_shard_total"]) {
+  assert.equal(paths.outputs[output], `\${{ steps.paths.outputs.${output} }}`, `Select validation exports ${output}`);
+}
 assert.deepEqual(
   defaultE2e.env,
-  { PLAYWRIGHT_SHARD: "${{ matrix.shard }}" },
-  "the shard number is available to both the runner and its diagnostics",
+  {
+    PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
+    PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
+    CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
+  },
+  "the shard, the shard count and the phone-project choice reach the runner and its diagnostics",
 );
 assert.match(
   defaultE2e.run,
-  /node scripts\/playwright-ci-evidence\.mjs \\\n\s+--shard="\$PLAYWRIGHT_SHARD\/6" \\\n\s+--workers=1/,
+  /node scripts\/playwright-ci-evidence\.mjs \\\n\s+--shard="\$PLAYWRIGHT_SHARD\/\$PLAYWRIGHT_SHARD_TOTAL" \\\n\s+--workers=1/,
   "default end-to-end coverage is distributed across named, independently retryable runners",
 );
 assert.match(
@@ -255,18 +267,20 @@ assert.equal(
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
+  "pr-checks":
+    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
     "needs.paths.outputs.ios == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-validation":
-    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-agentic":
-    "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "needs.paths.outputs.agentic == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "windows-conformance":
-    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "needs.paths.outputs.windows == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
 };
 for (const [jobName, guard] of Object.entries(expectedSubordinateJobGuards)) {
   assert.equal(
@@ -275,12 +289,12 @@ for (const [jobName, guard] of Object.entries(expectedSubordinateJobGuards)) {
     `${jobName} must not run a recovery dispatch after the branch head moves`,
   );
 }
+assert.equal(
+  frontendBuild.if,
+  "always()",
+  "Frontend build must always report rather than skip a mismatched recovery dispatch as success",
+);
 for (const job of [prChecks, frontendBuild]) {
-  assert.equal(
-    job.if,
-    job === frontendBuild ? "always()" : undefined,
-    `${job.name} must always report rather than skip a mismatched recovery dispatch as success`,
-  );
   const mismatchCheck = job.steps[0];
   assert.equal(
     mismatchCheck?.name,
@@ -339,6 +353,8 @@ const prerequisite = ciWorkflow.jobs.build.steps.find(
 );
 assert.ok(prerequisite, "the required Frontend build aggregates prerequisite job results");
 assert.match(prerequisite.run, /test "\$IOS_RESULT" = "success"/);
+assert.equal(prerequisite.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
+assert.match(prerequisite.run, /test "\$PR_CHECKS_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_VALIDATION_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_BUNDLE_RESULT" = "success"/);
 assert.match(prerequisite.run, /test "\$FRONTEND_E2E_RESULT" = "success"/);
@@ -349,17 +365,22 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  PR_CHECKS_RESULT: "success",
+  VALIDATION_LANES: '[{"name":"protocol conformance","command":"test:conformance"}]',
   FRONTEND_VALIDATION_RESULT: "success",
   FRONTEND_BUNDLE_RESULT: "success",
+  WINDOWS_ENABLED: "true",
   WINDOWS_CONFORMANCE_RESULT: "success",
   E2E_ENABLED: "true",
   FRONTEND_E2E_RESULT: "success",
+  AGENTIC_ENABLED: "true",
   FRONTEND_E2E_AGENTIC_RESULT: "success",
   IOS_ENABLED: "true",
   IOS_RESULT: "success",
 };
 for (const field of [
   "PATHS_RESULT",
+  "PR_CHECKS_RESULT",
   "FRONTEND_VALIDATION_RESULT",
   "FRONTEND_BUNDLE_RESULT",
   "WINDOWS_CONFORMANCE_RESULT",
@@ -378,16 +399,36 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    PR_CHECKS_RESULT: "skipped",
+    VALIDATION_LANES: "[]",
     FRONTEND_VALIDATION_RESULT: "skipped",
     FRONTEND_BUNDLE_RESULT: "skipped",
+    WINDOWS_ENABLED: "false",
     WINDOWS_CONFORMANCE_RESULT: "skipped",
     E2E_ENABLED: "false",
     FRONTEND_E2E_RESULT: "skipped",
+    AGENTIC_ENABLED: "false",
     FRONTEND_E2E_AGENTIC_RESULT: "skipped",
     IOS_ENABLED: "false",
     IOS_RESULT: "skipped",
   },
 }).status, 0, "genuinely unselected lanes do not block documentation-only changes");
+// A frontend change that selects none of the slice lanes passes without them,
+// and a lost selector output fails closed rather than skipping the matrix.
+assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
+  env: {
+    ...aggregateEnvironment,
+    VALIDATION_LANES: "[]",
+    FRONTEND_VALIDATION_RESULT: "skipped",
+    WINDOWS_ENABLED: "false",
+    WINDOWS_CONFORMANCE_RESULT: "skipped",
+    AGENTIC_ENABLED: "false",
+    FRONTEND_E2E_AGENTIC_RESULT: "skipped",
+  },
+}).status, 0, "unselected slice lanes do not block a frontend change");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
+  env: { ...aggregateEnvironment, VALIDATION_LANES: "", FRONTEND_VALIDATION_RESULT: "skipped" },
+}).status, 0, "a missing lane list cannot skip the validation matrix");
 assert.equal(
   ciWorkflow.jobs.build.steps.some((step) => step.run?.includes("playwright test")),
   false,

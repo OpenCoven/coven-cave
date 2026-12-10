@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { classifyCiPaths } from "./ci-paths.mjs";
+import { classifyCiPaths, importClosure, laneClosures, selectionOutputs, selectValidationLanes } from "./ci-paths.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./ci-paths.mjs", import.meta.url));
 
@@ -64,6 +64,11 @@ function makeMovedBaseFixture(root) {
 
 function runSelector(cwd, base, head) {
   return spawnSync(process.execPath, [SCRIPT, "--base", base, "--head", head], { encoding: "utf8", cwd });
+}
+
+// The selector prints one `key=value` line per GitHub output.
+function selectorOutputs(stdout) {
+  return Object.fromEntries(stdout.trim().split("\n").map((line) => line.split(/=(.*)/s, 2)));
 }
 
 test("documentation changes run the docs contract and nothing heavier", () => {
@@ -157,10 +162,11 @@ test("protocol changes run conformance in normal Linux pull-request CI", () => {
   assert.ok(frontendValidation, "CI must retain the frontend validation job");
   assert.match(workflow, /^  pull_request:\n/m);
   assert.match(frontendValidation, /^    runs-on: ubuntu-latest$/m);
-  assert.match(
-    frontendValidation,
-    /^          - name: protocol conformance\n            command: test:conformance$/m,
-  );
+  assert.match(frontendValidation, /validation: \$\{\{ fromJSON\(needs\.paths\.outputs\.validation_lanes\) \}\}/);
+  // A protocol schema change selects the conformance lane (#6805).
+  const outputs = selectionOutputs(["schemas/research/v1/run-manifest.schema.json"]);
+  assert.equal(outputs.conformance, true);
+  assert.deepEqual(JSON.parse(outputs.validation_lanes).map((lane) => lane.command), ["test:conformance"]);
 });
 
 test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a)", () => {
@@ -326,6 +332,108 @@ test("unrelated scripts do not enter the public client v1 lane", () => {
   }
 });
 
+// #6805: protocol conformance, Windows startup controls and the Automations
+// release canary run when a file they import changes, not on every frontend
+// pull request. Agentic E2E runs at release candidate, nightly, or on request.
+test("import closure follows relative, @/ and import.meta.url references only", () => {
+  const files = {
+    "scripts/entry.test.mjs": 'import { a } from "./a.mjs";\nimport pkg from "yaml";\nconst w = new URL("./worker.mjs", import.meta.url);',
+    "scripts/a.mjs": 'export { b } from "../src/lib/b.js";\nconst lazy = () => import("@/lib/c");',
+    "scripts/worker.mjs": "",
+    "src/lib/b.ts": 'import "./side-effect";\nconst x = require("./cjs.cjs");',
+    "src/lib/side-effect.ts": "",
+    "src/lib/cjs.cjs": "",
+    "src/lib/c/index.ts": "",
+    "src/lib/unrelated.ts": "",
+  };
+  const closure = importClosure(["scripts/entry.test.mjs"], {
+    read: (file) => files[file],
+    exists: (file) => Object.hasOwn(files, file),
+  });
+  assert.deepEqual([...closure].sort(), [
+    "scripts/a.mjs",
+    "scripts/entry.test.mjs",
+    "scripts/worker.mjs",
+    "src/lib/b.ts",
+    "src/lib/c/index.ts",
+    "src/lib/cjs.cjs",
+    "src/lib/side-effect.ts",
+  ]);
+});
+
+test("validation lanes run only when a file they import changes (#6805)", () => {
+  const closures = {
+    conformance: new Set(["scripts/cross-environment.test.ts", "src/lib/coven-paths.ts"]),
+    windows: new Set(["scripts/client-v1-conformance.test.mjs", "src/lib/coven-paths.ts"]),
+    canary: new Set(["scripts/coven-automations-release-canary.ts", "src/lib/automations/history-export.ts"]),
+  };
+  const none = { conformance: false, windows: false, canary: false, agentic: false };
+  assert.deepEqual(selectValidationLanes(["src/components/chat.tsx", "docs/x.md"], { closures }), none);
+  assert.deepEqual(selectValidationLanes(["src/lib/automations/history-export.ts"], { closures }), { ...none, canary: true });
+  assert.deepEqual(selectValidationLanes(["src/lib/coven-paths.ts"], { closures }), { ...none, conformance: true, windows: true });
+  for (const shared of ["package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", ".github/actions/setup-cave-node/action.yml", "scripts/ci-paths.mjs"]) {
+    assert.deepEqual(selectValidationLanes([shared], { closures }), { ...none, conformance: true, windows: true, canary: true }, shared);
+  }
+  assert.equal(selectValidationLanes([".github/actions/validate-windows-native/action.yml"], { closures }).windows, true);
+  assert.equal(selectValidationLanes(["fixtures/coven-automations-release/package.json"], { closures }).canary, true);
+  assert.deepEqual(
+    selectValidationLanes(["src/app/api/client/v1/status/route.ts"], { closures }),
+    { ...none, conformance: true, windows: true },
+    "client-v1 changes keep running both protocol lanes",
+  );
+  assert.deepEqual(
+    selectValidationLanes(["docs/x.md"], { closures, full: true }),
+    { conformance: true, windows: true, canary: true, agentic: true },
+    "the ci:full label runs every lane, agentic E2E included",
+  );
+});
+
+test("lane closures are computed from the real entry points", () => {
+  const closures = laneClosures();
+  assert.ok(closures.conformance.has("scripts/cross-environment.test.ts"));
+  assert.ok(closures.windows.has("scripts/client-v1-conformance.mjs"));
+  assert.ok(closures.canary.has("src/lib/automations/history-export.ts"));
+  for (const [lane, closure] of Object.entries(closures)) {
+    assert.ok(closure.size < 1000, `${lane} closure should be a bounded slice of the repository, got ${closure.size}`);
+  }
+});
+
+test("Select validation publishes the lane matrix and honours ci:full", () => {
+  const closures = {
+    conformance: new Set(["src/lib/coven-paths.ts"]),
+    windows: new Set(),
+    canary: new Set(["src/lib/automations/history-export.ts"]),
+  };
+  const ui = selectionOutputs(["src/components/chat.tsx"], { closures });
+  assert.equal(ui.frontend, true);
+  assert.equal(ui.full, false);
+  assert.equal(ui.validation_lanes, "[]");
+  assert.equal(ui.windows, false);
+  assert.equal(ui.agentic, false);
+  // Pull requests leave the full phone projects to nightly and release, in
+  // four shards instead of six (#6804).
+  assert.equal(ui.phones, false);
+  assert.equal(ui.e2e_shards, "[1,2,3,4]");
+  assert.equal(ui.e2e_shard_total, 4);
+
+  const canary = selectionOutputs(["src/lib/automations/history-export.ts"], { closures });
+  assert.deepEqual(JSON.parse(canary.validation_lanes), [
+    { name: "Automations release canary", command: "canary:automations-release" },
+  ]);
+
+  for (const everything of [selectionOutputs(["docs/x.md"], { closures, full: true }), selectionOutputs(null, { closures })]) {
+    for (const key of ["frontend", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full", "phones"]) {
+      assert.equal(everything[key], true, key);
+    }
+    assert.equal(everything.e2e_shards, "[1,2,3,4,5,6]");
+    assert.equal(everything.e2e_shard_total, 6);
+    assert.deepEqual(JSON.parse(everything.validation_lanes).map((lane) => lane.command), [
+      "test:conformance",
+      "canary:automations-release",
+    ]);
+  }
+});
+
 test("a base that moved after the checkout is fetched before the selector diffs against it (#6785)", () => {
   const root = mkdtempSync(path.join(tmpdir(), "ci-paths-moved-base-"));
   try {
@@ -339,10 +447,12 @@ test("a base that moved after the checkout is fetched before the selector diffs 
     assert.equal(result.status, 0, result.stderr);
     // Only the pull request's own change is classified. The commit that moved
     // the base touched src/, and must not turn on the frontend lanes.
-    assert.equal(
-      result.stdout,
-      "frontend=false\nrust=false\ne2e=false\nios=false\ndocs=true\n",
+    const outputs = selectorOutputs(result.stdout);
+    assert.deepEqual(
+      { frontend: outputs.frontend, rust: outputs.rust, e2e: outputs.e2e, ios: outputs.ios, docs: outputs.docs },
+      { frontend: "false", rust: "false", e2e: "false", ios: "false", docs: "true" },
     );
+    assert.equal(outputs.validation_lanes, "[]");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -376,8 +486,9 @@ test("a base already in the checkout is not fetched again", () => {
     const result = runSelector(checkout, eventBase, head);
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^frontend=false\n/);
-    assert.match(result.stdout, /docs=true\n$/);
+    const outputs = selectorOutputs(result.stdout);
+    assert.equal(outputs.frontend, "false");
+    assert.equal(outputs.docs, "true");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

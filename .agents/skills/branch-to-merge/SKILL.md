@@ -228,8 +228,9 @@ gh pr view <#> --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup
 
 - `Frontend build`
 
-`PR checks` now reports in parallel during the CI migration. It does not replace
-the required `Frontend build` context. See
+`PR checks` runs the shared lint, typecheck and unit suites once and feeds
+`Frontend build` (#6803). It does not replace the required `Frontend build`
+context. See
 [cross-environment validation](../../../docs/cross-environment.md) for the rollout.
 
 CodeQL can run through GitHub default setup but is advisory, not required.
