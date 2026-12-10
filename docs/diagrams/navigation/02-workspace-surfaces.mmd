@@ -2,6 +2,8 @@
 %% Sources: workspace.tsx, src/lib/workspace-mode.ts (canonical modes +
 %% MODE_ALIASES), and every surface component referenced by renderSurface
 %% Regenerated from main@bcf9f8bdbcb1 (2026-07-18) — final IA for issue #3283.
+%% Chat and Familiar updated 2026-12-07 for #6731: Chat has no section tabs,
+%% and Projects is a section of the Familiar page.
 %%{init: {
   "theme": "base",
   "flowchart": { "curve": "basis", "nodeSpacing": 28, "rankSpacing": 62, "padding": 12 },
@@ -28,24 +30,25 @@ flowchart TB
     HOME --> HOMEACT["Open session · Open Routines<br/>Open task board"]:::action
 
     PRIMARY --> CHAT["Chat"]:::surface
-    CHAT --> CSESS["Sessions"]:::tab
+    CHAT --> CSESS["Chats"]:::view
     CSESS --> THREADLIST["Project-grouped thread list"]:::view
     CSESS --> THREAD["Conversation thread"]:::view
     THREAD --> CODERAIL["Code rail"]:::panel
     CODERAIL --> CHANGES["Changes"]:::tab
     CODERAIL --> FILES["Files"]:::tab
     CODERAIL --> TERMINAL["Terminal<br/>fullscreen rail only"]:::tab
-    CHAT --> CPROJECTS["Projects"]:::tab
-    CPROJECTS --> PLIST["Project list<br/>All / Active · A–Z / Recent"]:::view
-    CPROJECTS --> PDETAIL["Project detail"]:::view
-    PDETAIL --> PSESS["Sessions"]:::group
-    PDETAIL --> PGIT["Git"]:::group
-    PDETAIL --> PTASKS["Tasks"]:::group
-    PDETAIL --> PGRANTS["Grants"]:::group
-    CHAT --> CCANVAS["Canvas<br/>saved chat sketches"]:::tab
-    CHAT --> CFAMILIAR["Familiar<br/>identity · skills · tools"]:::tab
-    CHAT --> CSETTINGS["Settings<br/>chat archive policy"]:::tab
-    CHAT --> CGROUP["Group tab<br/>alias groupchat → chat"]:::tab
+    CHAT --> CGROUP["Group chat<br/>header toggle · alias groupchat → chat"]:::view
+
+    PRIMARY --> FAMILIAR["Familiar · mode: familiar"]:::surface
+    FAMILIAR --> FIDENTITY["Identity"]:::tab
+    FAMILIAR --> FSKILLS["Skills"]:::tab
+    FAMILIAR --> FMCP["MCP"]:::tab
+    FAMILIAR --> FPROJECTS["Projects<br/>project access for this familiar"]:::tab
+    FPROJECTS --> PACCESS["Access<br/>Grid · Rows · Tree"]:::view
+    FPROJECTS --> PGROUPS["Groups"]:::view
+    FPROJECTS --> PACTIVITY["Activity"]:::view
+    FAMILIAR --> FSETTINGS["Settings"]:::tab
+    FAMILIAR -. "all familiars, a subset, or none summoned" .-> FROSTER["Familiars · Projects"]:::tab
 
     PRIMARY --> TASKS["Tasks"]:::surface
     TASKS --> BTASKS["Tasks tab"]:::tab
