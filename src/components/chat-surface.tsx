@@ -341,7 +341,8 @@ export function ChatSurface({
         frame(() => frame(() => {
           const active = document.activeElement;
           if (active && active !== document.body) return;
-          const showing = (el: Element) => el.getClientRects().length > 0;
+          // Something that cannot report its boxes counts as showing.
+          const showing = (el: Element) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0;
           const target = trigger.isConnected && showing(trigger)
             ? trigger
             : Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>(".chat-scope-group-btn") ?? []).find(showing);
@@ -553,8 +554,12 @@ export function ChatSurface({
     group: { active: scope === "coven", onToggle: toggleGroupChat },
   };
 
+  // On desktop the strip folds away when Group chat is all it would show
+  // (Group then lives in the chat list's or the Chats rail's header,
+  // chat-list.css). It stays while it carries the code rail's sheet toggle.
+  const foldSectionHeader = scope !== "coven" && !(mobileRail && scope === "conversation");
   const sectionHeader = (
-    <div className={`chat-scope-tabs chat-scope-tabs--minimal${scope === "coven" ? "" : " chat-scope-tabs--fold-desktop"} flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4`}>
+    <div className={`chat-scope-tabs chat-scope-tabs--minimal${foldSectionHeader ? " chat-scope-tabs--fold-desktop" : ""} flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4`}>
       {/* Mobile route to the thread list. Rendered on every viewport and
           hidden by CSS above 1024px, where the docked rail and its spine
           take over — one breakpoint, declared in the same stylesheet as

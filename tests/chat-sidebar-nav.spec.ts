@@ -879,10 +879,18 @@ for (const [name, width, height, touch] of [
       if (width < 1024) await toggle.click();
       await expect(thread).toHaveAttribute("aria-current", "page");
       if (width >= 1024) {
-        // The section strip folds away on desktop (Group chat lives in the
-        // rail's header), so the rail's header starts level with the thread's.
-        const top = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().top);
-        expect(await top(rail.locator(".cnav__header"))).toBe(await top(page.locator(".chat-surface .cave-chat-linear-header:visible").first()));
+        // Where the section strip shows (it carries the code rail's sheet
+        // toggle on touch), the rail's header continues its line. Where it
+        // folds away (Group chat lives in the rail's header), the rail's
+        // header starts level with the thread's.
+        const strip = page.locator(".chat-scope-tabs:visible");
+        if (await strip.count()) {
+          const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
+          expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(strip));
+        } else {
+          const top = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().top);
+          expect(await top(rail.locator(".cnav__header"))).toBe(await top(page.locator(".chat-surface .cave-chat-linear-header:visible").first()));
+        }
       }
       const heading = rail.locator(".cnav__title-row");
       await heading.press("Enter");
