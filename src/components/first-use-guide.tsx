@@ -15,7 +15,7 @@ import { DirectoryPickerModal } from "@/components/directory-picker-modal";
 import { FirstUseProjectPreview } from "@/components/first-use-project-preview";
 import { FirstUseAssistantPicker, SetupSummoningCircle } from "@/components/first-use-assistant-picker";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useFirstUse } from "@/components/first-use-provider";
+import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
 import { resolveEffectiveAccess, type AccessGroupShape, type DirectGrantShape } from "@/lib/project-access-levels";
 import { useProjects } from "@/lib/use-projects";
 import type { Familiar } from "@/lib/types";
@@ -40,7 +40,7 @@ export function FirstUseNudge() {
   const firstUse = useFirstUse();
   const repair = firstUse.payload?.resolution.kind === "repair" ? firstUse.payload.resolution.message : null;
   const complete = firstUse.payload?.state.step === "complete";
-  if (firstUse.suppressed || (!firstUse.loaded && !firstUse.error) || (firstUse.conversationUsed && complete && !repair && !firstUse.error)) return null;
+  if (firstUseNudgeHidden(firstUse)) return null;
   const message = firstUse.error ?? (complete ? repair ?? "Your workspace is ready." : "Choose an assistant, project and access. Your progress is kept.");
   return (
     <aside className="first-use-nudge workspace-notice-surface" aria-label="Getting started">

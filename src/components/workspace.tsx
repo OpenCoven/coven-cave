@@ -5,9 +5,8 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
-import { useFirstUse } from "@/components/first-use-provider";
+import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
 import { Button } from "@/components/ui/button";
-import { FirstUseGuide, FirstUseNudge } from "@/components/first-use-guide";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
 import { parseGitHubItemUrl } from "@/lib/github-item-url";
@@ -347,6 +346,13 @@ function splitTargetTitle(target: WorkspacePaneRequest): string {
 // hidden windows and while the user is composing input.
 const GITHUB_TASKS_POLL_MS = 5 * 60_000;
 
+// Workspace setup is one module: the guide, its nudge, the folder picker and
+// their stylesheet. A returning user sees none of it, so it loads only when
+// the guide opens or the nudge has something to say (#6813).
+const loadFirstUseGuide = () => import("@/components/first-use-guide");
+const FirstUseGuide = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseGuide })));
+const FirstUseNudge = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseNudge })));
+
 const FlowExecutionLink = lazy(() => import("./flow-execution-link").then((module) => ({
   default: module.FlowExecutionLink,
 })));
@@ -379,6 +385,11 @@ function openRequestedFamiliarSettings(request: unknown): void {
 
 export function Workspace() {
   const firstUse = useFirstUse();
+  // Once the guide has opened it stays mounted, so closing and reopening it
+  // behaves as it did when it was always mounted.
+  const [firstUseGuideMounted, setFirstUseGuideMounted] = useState(false);
+  if (firstUse.open && !firstUseGuideMounted) setFirstUseGuideMounted(true);
+  const firstUseNudgeWanted = !firstUseNudgeHidden(firstUse);
   const nextRouter = useRouter();
   const tauriPlatform = useTauriPlatform();
   useSurfaceCacheInvalidation();
@@ -4520,7 +4531,7 @@ export function Workspace() {
         }
       />
       <Shell
-        setupNotice={mode === "chat" && !activeChatSessionId ? <FirstUseNudge /> : null}
+        setupNotice={mode === "chat" && !activeChatSessionId && firstUseNudgeWanted ? <Suspense fallback={null}><FirstUseNudge /></Suspense> : null}
         defaultOpenNavWidth={primaryStatusPageId === "surface:code" || primaryStatusPageId === "code" ? 220 : undefined}
         ref={shellRef}
         historyNavigation={{
@@ -4708,32 +4719,36 @@ export function Workspace() {
 
       {shortcutsOpen && <ShortcutsSheet open onClose={closeShortcuts} />}
 
-      <FirstUseGuide
-        familiars={resolvedFamiliars}
-        rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
-        canShow={onboardingResolved && !onboardingOpen}
-        onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
-        onOpenCommands={() => {
-          firstUse.closeGuide();
-          setTopSearchQuery("");
-          openPalette();
-        }}
-        onStartChat={async (defaults, draft) => {
-          const current = await firstUse.refresh();
-          if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
-            || current.state.defaults?.projectId !== defaults.projectId
-            || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
-            || !current.project) return false;
-          const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
-          if (access !== true) return false;
-          return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, "main", draft);
-        }}
-        onUseDefaults={(defaults) => {
-          if (assignmentDraft) firstUse.closeGuide();
-          if (activeChatSessionId) return;
-          setScopeIds(new Set(defaults.familiarIds));
-        }}
-      />
+      {firstUseGuideMounted ? (
+        <Suspense fallback={null}>
+          <FirstUseGuide
+            familiars={resolvedFamiliars}
+            rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
+            canShow={onboardingResolved && !onboardingOpen}
+            onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
+            onOpenCommands={() => {
+              firstUse.closeGuide();
+              setTopSearchQuery("");
+              openPalette();
+            }}
+            onStartChat={async (defaults, draft) => {
+              const current = await firstUse.refresh();
+              if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
+                || current.state.defaults?.projectId !== defaults.projectId
+                || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
+                || !current.project) return false;
+              const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
+              if (access !== true) return false;
+              return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, "main", draft);
+            }}
+            onUseDefaults={(defaults) => {
+              if (assignmentDraft) firstUse.closeGuide();
+              if (activeChatSessionId) return;
+              setScopeIds(new Set(defaults.familiarIds));
+            }}
+          />
+        </Suspense>
+      ) : null}
       {(onboardingOpen || onboardingMounted) && (
         <OnboardingOverlay
           open={onboardingOpen}
