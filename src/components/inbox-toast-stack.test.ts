@@ -95,7 +95,7 @@ assert.match(src, /stack\.style\.setProperty\("--inbox-toast-clearance"/, "the m
 const dashAct = readFileSync(new URL("../styles/dash-act.css", import.meta.url), "utf8");
 assert.match(
   dashAct,
-  /top: max\(calc\(34px \+ var\(--space-2\)\), var\(--inbox-toast-clearance, 0px\)\);/,
+  /top: max\(calc\(var\(--shell-top-band, 34px\) \+ var\(--space-2\)\), var\(--inbox-toast-clearance, 0px\)\);/,
   "desktop top never rises above the shell band and follows the measured header edge",
 );
 

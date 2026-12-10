@@ -24,7 +24,7 @@ import { SeparatorHandle } from "@/components/ui/separator-handle";
 import { Icon } from "@/lib/icon";
 import { WorkspaceRailSheet } from "@/components/workspace-rail-sheet";
 import { ChatThreadsSheet } from "@/components/chat-threads-sheet";
-import { ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
+import { ChatGroupChatButton, ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
 import { ChatThreadRail } from "@/components/chat-thread-rail";
 import { useMeasuredWidth } from "@/lib/use-measured-width";
 import { SidebarChatsSection } from "@/components/workspace-sidebar";
@@ -333,12 +333,19 @@ export function ChatSurface({
         // The router remounts on its launcher, whose composer takes focus, and
         // the list then unmounts that composer: focus would end on the page
         // body. Hand it back to the button that was pressed, if it is still
-        // there and nothing else has claimed focus.
+        // there and nothing else has claimed focus. On desktop the strip that
+        // held it folds away here, and Group chat moves to the list's header
+        // (chat-list.css): focus follows to whichever copy is showing.
         const frame = window.requestAnimationFrame;
         if (!trigger || typeof frame !== "function") return;
         frame(() => frame(() => {
           const active = document.activeElement;
-          if (trigger.isConnected && (!active || active === document.body)) trigger.focus({ preventScroll: true });
+          if (active && active !== document.body) return;
+          const showing = (el: Element) => el.getClientRects().length > 0;
+          const target = trigger.isConnected && showing(trigger)
+            ? trigger
+            : Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>(".chat-scope-group-btn") ?? []).find(showing);
+          target?.focus({ preventScroll: true });
         }));
       }, 0);
       return;
@@ -543,10 +550,11 @@ export function ChatSurface({
     codeRail: mobileRail && scope === "conversation"
       ? { open: mobileRailOpen, changeCount: changeCount ?? 0, onToggle: () => setMobileRailOpen((v) => !v) }
       : null,
+    group: { active: scope === "coven", onToggle: toggleGroupChat },
   };
 
   const sectionHeader = (
-    <div className="chat-scope-tabs chat-scope-tabs--minimal flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4">
+    <div className={`chat-scope-tabs chat-scope-tabs--minimal${scope === "coven" ? "" : " chat-scope-tabs--fold-desktop"} flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4`}>
       {/* Mobile route to the thread list. Rendered on every viewport and
           hidden by CSS above 1024px, where the docked rail and its spine
           take over — one breakpoint, declared in the same stylesheet as
@@ -619,12 +627,16 @@ export function ChatSurface({
           no way to bring it back — the same reason the Coding Desk's review
           rail keeps a spine when closed. */}
       {railAvailable && !railOpen ? (
-        <CollapsedInnerRail ref={railButton} label="Chats" action="Expand chat list" onOpen={toggleDockedRail} />
+        <div className="chat-inner-rail__spine-stack">
+          <CollapsedInnerRail ref={railButton} label="Chats" action="Expand chat list" onOpen={toggleDockedRail} />
+          <ChatGroupChatButton />
+        </div>
       ) : null}
       {railAvailable && railOpen ? (
         <ChatThreadRail availableWidth={surfaceWidth}>
           <SidebarChatsSection
             headerRef={railButton}
+            headerAction={<ChatGroupChatButton />}
             onCollapse={toggleDockedRail}
             sessions={browseSessions}
             reflectionSourceSessions={sessions}

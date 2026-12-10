@@ -454,7 +454,7 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
     await groupToggle.click();
     await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
     await groupToggle.click();
@@ -478,7 +478,7 @@ test.describe("chat threads rail", () => {
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
     await groupToggle.click();
     await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
     await groupToggle.click();
@@ -879,8 +879,10 @@ for (const [name, width, height, touch] of [
       if (width < 1024) await toggle.click();
       await expect(thread).toHaveAttribute("aria-current", "page");
       if (width >= 1024) {
-        const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
-        expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(page.locator(".chat-scope-tabs:visible")));
+        // The section strip folds away on desktop (Group chat lives in the
+        // rail's header), so the rail's header starts level with the thread's.
+        const top = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().top);
+        expect(await top(rail.locator(".cnav__header"))).toBe(await top(page.locator(".chat-surface .cave-chat-linear-header:visible").first()));
       }
       const heading = rail.locator(".cnav__title-row");
       await heading.press("Enter");

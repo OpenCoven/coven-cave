@@ -86,6 +86,14 @@ for (const [property, value] of [["border", "0"], ["box-shadow", "none"], ["back
     `desktop sidepanel sits on the frame: ${property} ${value}`,
   );
 }
+// In the browser layout the expanded page list then takes the collapsed
+// rail's shape and tone (desktop-titlebar.css): a darker tab off the
+// window's edge, rounded toward the content.
+assert.match(
+  readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8"),
+  /:root:not\(\[data-tauri-titlebar\]\) \.shell-nav-panel > \.shell-nav \{[^}]*background: color-mix\(in oklch, var\(--bg-panel\) 88%, black\);[^}]*border-start-end-radius: var\(--radius-panel\);[^}]*border-end-end-radius: var\(--radius-panel\);/,
+  "the expanded page list matches the collapsed rail's tone and rounded edge",
+);
 assert.match(
   responsiveCss,
   /@media \(max-width: 1023px\)\s*\{[\s\S]*?\.shell-detail-panel\s*\{[^}]*padding:\s*0;[^}]*background:\s*var\(--bg-base\);/,
@@ -110,4 +118,50 @@ assert.match(
   /\.shell-nav\s*\{[\s\S]*?overflow-y:\s*auto;/,
   "the shared sidebar remains vertically scrollable",
 );
+// The frame's row and main wrappers exist for the desktop familiar column.
+// Without the column they must take no box: an extra flex layer around the
+// title bar and body stalled WebKit (iPhone) once a dialog opened, so Escape
+// and Close stopped closing the image preview (#6794).
+const titlebarCss = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+assert.match(
+  titlebarCss,
+  /\.shell-frame__row,\s*\.shell-frame__main\s*\{\s*display:\s*contents;/,
+  "the frame wrappers are boxless unless the familiar column is shown",
+);
+assert.match(titlebarCss, /\.shell-frame__row--column\s*\{\s*display:\s*flex;/, "only the column row lays out as a flex row");
+// The column's tone runs on as a lip along the window's top, and the floor
+// rounds both top corners beneath it.
+assert.match(
+  titlebarCss,
+  /\.shell-frame__row--column > \.shell-frame__main\s*\{[^}]*margin-block-start:\s*var\(--shell-lip\);[^}]*border-start-start-radius:\s*var\(--radius-panel\);[^}]*border-start-end-radius:\s*var\(--radius-panel\);/,
+  "the floor drops below the lip and rounds both top corners",
+);
 console.log("shell-inset-layout.test.ts: ok");
+
+// One icon axis down the left edge (desktop-titlebar.css): the strip's end
+// hairline is paid back in its padding so its buttons centre on the strip,
+// the title bar's toggle sits over that centre, and the open list's rows
+// start where the strip's buttons do.
+{
+  const titlebar = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+  assert.match(
+    titlebar,
+    /\.shell-compact-nav \{[^}]*padding: var\(--space-1\) calc\(var\(--space-1\) - 1px\) var\(--space-1\) var\(--space-1\);/,
+    "the collapsed strip's buttons centre on the strip despite its end hairline",
+  );
+  assert.match(
+    titlebar,
+    /:root:not\(\[data-tauri-titlebar\]\) \.shell-top \{\s*padding-inline-start: calc\(\(var\(--space-12\) - 28px\) \/ 2\);/,
+    "the sidebar toggle sits over the strip's icon axis",
+  );
+  assert.match(
+    titlebar,
+    /:root:not\(\[data-tauri-titlebar\]\) \.shell-nav-panel > \.shell-nav \{[^}]*padding-inline-start: var\(--space-1\);/,
+    "the open list's rows start where the strip's buttons do",
+  );
+  assert.match(
+    titlebar,
+    /\.shell-top \.shell-top-toggle svg \{\s*width: var\(--icon-sm\);\s*height: var\(--icon-sm\);/,
+    "the title bar draws one glyph size",
+  );
+}

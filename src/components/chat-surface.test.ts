@@ -26,7 +26,7 @@ assert.doesNotMatch(
 
 assert.match(
   chatSurface,
-  /className="chat-scope-tabs chat-scope-tabs--minimal/,
+  /className=\{?`?"?chat-scope-tabs chat-scope-tabs--minimal/,
   "ChatSurface keeps its compact header row above the chat UI",
 );
 
@@ -132,8 +132,8 @@ assert.equal(
 assert.match(chatSurface, /onClick=\{\(event\) => toggleGroupChat\(event\.currentTarget\)\}/, "the header row's Group button toggles, and names itself for focus return");
 assert.match(
   chatSurface,
-  /if \(trigger\.isConnected && \(!active \|\| active === document\.body\)\) trigger\.focus\(\{ preventScroll: true \}\);/,
-  "leaving Group hands focus back to the pressed button rather than the page body, without taking it from anything else",
+  /if \(active && active !== document\.body\) return;[\s\S]{0,240}?trigger\.isConnected && showing\(trigger\)\s*\? trigger\s*: Array\.from\(surfaceRef\.current\?\.querySelectorAll<HTMLElement>\("\.chat-scope-group-btn"\)[^)]*\)\.find\(showing\);\s*target\?\.focus\(\{ preventScroll: true \}\);/,
+  "leaving Group hands focus back to the pressed button, or to the Group copy now showing when its strip folds, rather than the page body, without taking it from anything else",
 );
 assert.match(
   chatSurface,

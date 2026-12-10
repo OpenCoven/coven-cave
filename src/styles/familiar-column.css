@@ -1,17 +1,21 @@
 /* The familiar column: the window's leftmost edge on desktop, holding the
-   sidebar toggle, search and the global familiar selection as avatars.
+   global familiar selection as avatars and the familiar menu at its foot.
    Component-imported by familiar-column.tsx, not the globals facade: the root
    CSS budget has no headroom, and only the desktop shell mounts this. */
 
 .shell-familiar-column {
-  --familiar-column-avatar: calc(var(--space-8) + var(--space-1));
+  --familiar-column-avatar: var(--space-10);
+  /* Hover magnification: slow to swell, settling without overshoot. */
+  --familiar-column-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --familiar-column-hover-duration: 320ms;
   /* The gap between an avatar and its ring: the column's own colour. */
   --familiar-column-gap: var(--familiar-column-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: none;
-  width: calc(var(--space-12) + var(--space-2));
+  /* Room for a magnified avatar's ring either side. */
+  width: calc(var(--space-12) + var(--space-3));
   min-height: 0;
   padding-block: var(--space-1) var(--space-3);
   gap: var(--space-1);
@@ -29,16 +33,6 @@
   }
 }
 
-/* Toggle and search keep the title bar's control size, stacked. */
-.shell-familiar-column__chrome {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-}
-.shell-familiar-column__chrome .shell-top-toggle { margin: 0; }
-
 .familiar-column {
   display: flex;
   flex-direction: column;
@@ -51,10 +45,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: calc(var(--space-2) * 1.1);
   width: 100%;
   margin: 0;
-  padding: var(--space-1) 0;
+  /* Enough room above the first avatar and below the last for its ring to
+     swell on hover without the scroller clipping it. */
+  padding: var(--space-2) 0;
   list-style: none;
   flex: 0 1 auto;
   min-height: 0;
@@ -82,16 +78,30 @@
      portrait. */
   box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px transparent;
   transition:
-    box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+    box-shadow var(--familiar-column-hover-duration) var(--familiar-column-ease),
+    transform var(--familiar-column-hover-duration) var(--familiar-column-ease);
 }
+/* Hover: the portrait swells a touch and lifts on a soft shadow, like a
+   piece raised under glass. */
 .familiar-column__btn:hover {
-  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px var(--border-strong);
+  box-shadow:
+    0 0 0 2px var(--familiar-column-gap),
+    0 0 0 4px var(--border-strong),
+    0 var(--space-2) var(--space-4) calc(var(--space-2) * -1) color-mix(in oklch, var(--shadow-color) 70%, transparent);
 }
 .familiar-column__btn[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px var(--accent-presence);
 }
-.familiar-column__btn:active { transform: scale(0.96); }
+.familiar-column__btn[aria-pressed="true"]:hover {
+  box-shadow:
+    0 0 0 2px var(--familiar-column-gap),
+    0 0 0 4px var(--accent-presence),
+    0 var(--space-2) var(--space-4) calc(var(--space-2) * -1) color-mix(in oklch, var(--shadow-color) 70%, transparent);
+}
+.familiar-column__btn:active {
+  transform: scale(0.97);
+  transition-duration: var(--duration-fast);
+}
 
 .familiar-column__btn--all {
   background: var(--bg-raised);
@@ -126,16 +136,19 @@
 .familiar-column__list > li:has(> .familiar-column__btn[aria-pressed="true"])::before {
   block-size: calc(var(--familiar-column-avatar) * 0.55);
 }
-.familiar-column__btn:hover { transform: translateY(-1px); }
+.familiar-column__btn:hover { transform: scale(1.07); }
 
 .familiar-column__avatar {
   width: var(--familiar-column-avatar);
   height: var(--familiar-column-avatar);
   border-radius: var(--radius-control);
+  transition: filter var(--familiar-column-hover-duration) var(--familiar-column-ease);
 }
+.familiar-column__btn:hover .familiar-column__avatar { filter: brightness(1.06) saturate(1.06); }
 
 @media (prefers-reduced-motion: reduce) {
   .familiar-column__btn,
+  .familiar-column__avatar,
   .familiar-column__list > li::before { transition: none; }
   .familiar-column__btn:hover,
   .familiar-column__btn:active { transform: none; }

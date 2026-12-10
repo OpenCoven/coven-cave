@@ -40,7 +40,7 @@
 }
 
 @media (max-width: 1023px) {
-  .chat-surface > .chat-inner-rail__spine {
+  .chat-surface > :is(.chat-inner-rail__spine, .chat-inner-rail__spine-stack) {
     display: none;
   }
 }
@@ -358,8 +358,18 @@
   height: 100%;
 }
 @container chat-surface (max-width: 679px) {
-  .chat-inner-rail, .chat-surface > .chat-inner-rail__spine { display: none; }
+  .chat-inner-rail, .chat-surface > :is(.chat-inner-rail__spine, .chat-inner-rail__spine-stack) { display: none; }
   .mobile-threads-toggle { display: inline-grid; }
+}
+/* A desktop pane this narrow has no rail, so the section strip is Group
+   chat's one home again: it unfolds and the header copies stand down.
+   chat-list.css folds the strip only at desktop widths, and phones keep
+   their own strip rules. Doubled classes outrank chat-list.css's :has(). */
+@media (min-width: 1024px) {
+  @container chat-surface (max-width: 679px) {
+    .chat-surface.chat-surface .chat-scope-tabs.chat-scope-tabs--fold-desktop { display: flex; }
+    .chat-surface.chat-surface .chat-header-group-btn.chat-header-group-btn { display: none; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-inner-rail__resize::after { transition: none; }

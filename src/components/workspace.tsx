@@ -4663,7 +4663,6 @@ export function Workspace() {
             }
           />
         }
-        onOpenSearch={() => openPalette()}
         rightChat={rightChat}
         onRightChatOpenChange={setRightChatOpen}
         topBar={({ navDrawerOpen }) => (
@@ -4725,7 +4724,6 @@ export function Workspace() {
                 />
               }
               onOpenSearch={() => openPalette()}
-              showSearch={false}
               searchQuery={topSearchQuery}
               onSearchQueryChange={(query) => {
                 setTopSearchQuery(query);

@@ -3,7 +3,7 @@
 import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
-import { useEffect, useId, useMemo, useState, type Ref } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { cancelHoverPrefetch, hoverPrefetchConversation, prefetchConversation } from "@/lib/conversation-cache";
 import { chatBrowseEmptyMessage, effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 import { useMinuteTick } from "@/lib/use-minute-tick";
@@ -84,6 +84,8 @@ type Props = {
    *  effect of dismissing a sheet. */
   onCollapse?: () => void;
   headerRef?: Ref<HTMLButtonElement>;
+  /** A control placed after the title row, in the same header line. */
+  headerAction?: ReactNode;
   /** Overrides the collapse control's label for hosts where "collapse" is the
    *  wrong verb (the mobile sheet closes). */
   collapseLabel?: string;
@@ -462,6 +464,7 @@ export function SidebarChatsSection({
   onOpenUrl,
   onCollapse,
   headerRef,
+  headerAction,
   collapseLabel = "Collapse chat list",
 }: Props) {
   const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
@@ -702,6 +705,7 @@ export function SidebarChatsSection({
             <Icon name="ph:sidebar-simple-fill" width={15} aria-hidden />
           </span>
         </button>
+        {headerAction}
         </div>
         {deleteError ? (
           <div role="alert" className="cnav__error">

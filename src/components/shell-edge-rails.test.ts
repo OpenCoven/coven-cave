@@ -41,15 +41,16 @@ assert.match(
 );
 assert.match(
   shell,
-  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{showFamiliarColumn \? null : navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>[\s\S]*?\{rightChatToggle\}/,
+  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>[\s\S]*?\{rightChatToggle\}/,
   "the functional controls share one titlebar row from left toggle through search/actions to the right toggle",
 );
-// With a familiar column (desktop), the sidebar toggle and search lead that
-// column instead, at the window's left edge, above the familiar avatars.
+// With a familiar column (desktop), the column holds only the familiar
+// selection. The sidebar toggle stays first in the title bar, left of back
+// and forward, and search follows the arrows.
 assert.match(
   shell,
-  /<aside className="shell-familiar-column" aria-label="Familiar selection">[\s\S]*?\{navToggle\}[\s\S]*?aria-label="Search Cave"[\s\S]*?\{familiarColumn\}[\s\S]*?<\/aside>[\s\S]*?<div className="shell-top"/,
-  "the familiar column carries the sidebar toggle, then search, then the avatars, before the title bar",
+  /<aside className="shell-familiar-column" aria-label="Familiar selection">\s*\{familiarColumn\}\s*<\/aside>/,
+  "the familiar column carries only the familiar selection",
 );
 assert.equal(
   shell.match(/<span className="shell-window-titlebar__title">OpenCoven<\/span>/g)?.length,
@@ -86,12 +87,12 @@ assert.equal(
 );
 assert.match(
   shell,
-  /<div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" \/>\s*\{showFamiliarColumn \? null : navToggle\}/,
+  /<div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" \/>\s*\{navToggle\}/,
   "the desktop top bar exposes a dedicated non-interactive drag lane before its controls",
 );
 assert.match(
   shell,
-  /\{showFamiliarColumn \? null : navToggle\}\s*<DesktopHistoryNav navigation=\{historyNavigation\} \/>\s*<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
+  /\{navToggle\}\s*<DesktopHistoryNav navigation=\{historyNavigation\} \/>\s*<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
   "the native title strip keeps its boundary controls together before the surface top bar",
 );
 assert.match(

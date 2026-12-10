@@ -38,9 +38,9 @@ test("reference rail keeps named navigation and accessible compact navigation at
   // The familiar column owns the window's left edge. Its first control sits
   // below the native strip, clear of the traffic lights.
   const expectColumnClearOfTrafficLights = async () => {
-    const toggle = page.locator(".shell-familiar-column").getByRole("button", { name: /navigation/ });
+    const first = page.locator(".shell-familiar-column").getByRole("button", { name: "All familiars" });
     const strip = await page.locator(".shell-window-titlebar").boundingBox();
-    expect((await toggle.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
+    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
   };
   await expectColumnClearOfTrafficLights();
   await page.screenshot({ path: test.info().outputPath("reference-rail-dark.png") });

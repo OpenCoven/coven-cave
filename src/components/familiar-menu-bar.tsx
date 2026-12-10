@@ -15,8 +15,6 @@ type Props = {
   bell?: ReactNode;
   /** Open the shared context-aware search palette. */
   onOpenSearch: () => void;
-  /** False when the familiar column carries search instead (desktop shell). */
-  showSearch?: boolean;
   /** Shared top-search query, mirrored with the mobile top bar and palette. */
   searchQuery: string;
   /** Update shared top-search query. */
@@ -52,7 +50,6 @@ export function FamiliarMenuBar({
   runningStatus,
   bell,
   onOpenSearch,
-  showSearch = true,
   searchQuery,
   onSearchQueryChange,
   onEnrichTasks,
@@ -70,7 +67,6 @@ export function FamiliarMenuBar({
     <nav className="menu-bar" aria-label="Chat with familiars and view tasks">
       {/* Familiar scope moved to the sidenav header (cave-vtk9) — present on
           every page there; this bar keeps search + the task verbs. */}
-      {showSearch ? (
       <form
         className="menu-bar__search"
         role="search"
@@ -98,7 +94,6 @@ export function FamiliarMenuBar({
         />
         <kbd>{searchShortcut}</kbd>
       </form>
-      ) : null}
 
       {/* No New chat trigger here (cave-l9slw). It opened the cluster while
           ⌘J, the sidebar rail CTA, the chat project sidebar, the right-panel
