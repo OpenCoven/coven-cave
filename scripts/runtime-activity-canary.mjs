@@ -26,8 +26,8 @@ const nativeOptionsValid = nativeDestination
   ? useHttp && process.platform === 'darwin' && ['claude', 'copilot'].includes(harness)
     && /^[0-9a-f-]{36}$/i.test(nativeDestination) && path.isAbsolute(nativeDerived ?? '') && path.isAbsolute(nativeEvidence ?? '')
   : !nativeDerived && !nativeEvidence;
-if (harnessIndex < 0 || !['claude', 'codex', 'copilot', 'opencode'].includes(harness) || !args.includes('--execute') || !nativeOptionsValid || !interactiveOptionsValid || args.length !== (useHttp ? 4 : 3) + (nativeDestination ? 6 : 0) + (interactiveClient ? 4 : 0)) {
-  console.error('Usage: node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/runtime-activity-canary.mjs --harness <claude|codex|copilot|opencode> --execute [--http] [--native-client <owned-simulator-uuid> --derived-data <absolute-path> --native-evidence <new-absolute-directory> | --interactive-client <web|desktop> --interactive-evidence <new-absolute-directory>]');
+if (harnessIndex < 0 || !['agy', 'claude', 'codex', 'copilot', 'opencode'].includes(harness) || !args.includes('--execute') || !nativeOptionsValid || !interactiveOptionsValid || args.length !== (useHttp ? 4 : 3) + (nativeDestination ? 6 : 0) + (interactiveClient ? 4 : 0)) {
+  console.error('Usage: node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/runtime-activity-canary.mjs --harness <agy|claude|codex|copilot|opencode> --execute [--http] [--native-client <owned-simulator-uuid> --derived-data <absolute-path> --native-evidence <new-absolute-directory> | --interactive-client <web|desktop> --interactive-evidence <new-absolute-directory>]');
   process.exitCode = 2;
 } else {
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,7 +35,7 @@ const root = await realpath(await mkdtemp(path.join(tmpdir(), 'cave-runtime-cana
 const resolveBin = (name, override) => override && path.isAbsolute(override)
   ? override : execFileSync('which', [name], { encoding: 'utf8' }).trim();
 const covenBin = resolveBin('coven', process.env.COVEN_BIN);
-const runtimeBin = resolveBin(harness, harness === 'codex' ? process.env.CODEX_BIN : undefined);
+const runtimeBin = resolveBin(harness, harness === 'codex' ? process.env.CODEX_BIN : harness === 'agy' ? process.env.AGY_BIN : undefined);
 const covenHome = path.join(root, 'coven');
 const caveHome = path.join(covenHome, 'cave');
 const projectRoot = path.join(root, 'project');
@@ -51,6 +51,7 @@ Object.assign(process.env, {
   COVEN_BIN: covenBin,
   PATH: `${path.dirname(runtimeBin)}${path.delimiter}${process.env.PATH ?? ''}`,
   ...(harness === 'codex' ? { CODEX_BIN: runtimeBin } : {}),
+  ...(harness === 'agy' ? { AGY_BIN: runtimeBin } : {}),
   COVEN_WORKSPACE_ROOT: projectRoot, COVEN_WORKSPACES_ROOT: root,
   COVEN_VAULT_FILE: path.join(root, 'vault.yaml'),
   COVEN_CAVE_ENV_FILE: path.join(root, '.env.local'),
@@ -161,6 +162,17 @@ try {
       version: capabilities.version, probeStatus: capabilities.probeStatus, scope: 'passive-launch-probe-only' };
     report.profile = compatibility.schema?.id ?? null;
     report.limitations.push('OpenCode currently refuses Cave Read-only mode. Preserve that refusal; do not switch this canary to Full access to obtain tool evidence.');
+  } else if (harness === 'agy') {
+    // Cave launches AGY itself (#6852): the same preflight as the send route,
+    // `agy --version` and `agy usage --json`, which start no model turn.
+    const { agyLaunchCommand, agyPreflight, resetAgyPreflightCache } = await imp('src/lib/agy-bin.ts');
+    resetAgyPreflightCache();
+    const preflight = await agyPreflight({ launch: agyLaunchCommand(process.env), env: process.env, cacheKey: 'activitycanary' });
+    report.routing = { mode: 'direct-stream-json', diagnostic: preflight.state === 'ready' ? null : preflight.state,
+      version: preflight.version, scope: 'send-route-preflight' };
+    report.limitations.push('AGY signs in under the real HOME; Cave reads none of its files. Read only passes --settings that deny writes and shell commands for this turn.',
+      'AGY reports a read as a line and byte summary, not the file contents, so its tool row is proved by path and exact byte count; the marker itself is proved by the answer.');
+    assert.equal(preflight.state, 'ready', 'AGY must be installed, current and signed in');
   } else {
     const { probeCopilotCapability } = await imp('src/lib/server/copilot-capability-probe.ts');
     const { resolveRuntimeCompatibility } = await imp('src/lib/server/runtime-compatibility-registry.ts');
@@ -210,7 +222,7 @@ try {
     })().catch(() => { report.stopRequested = false; });
   }, 120_000);
   const toolInstruction = harness === 'claude' ? 'Use the Read tool once to read marker.txt.'
-    : harness === 'copilot' || harness === 'opencode' ? 'Use the file-reading tool once to read marker.txt.'
+    : harness === 'copilot' || harness === 'opencode' || harness === 'agy' ? 'Use the file-reading tool once to read marker.txt.'
     : 'Use the shell tool once to run cat marker.txt.';
   const sendInit = {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -238,7 +250,15 @@ try {
   report.path = report.identity?.activity?.path;
   report.done = { isError: done?.isError === true, cancelled: done?.cancelled === true, persisted: Boolean(done?.persistedTurnId) };
   const toolEvents = events.filter((event) => event.kind === 'tool_use');
-  report.tools = toolEvents.map((event) => ({ id: event.id, name: ['Read', 'Bash', 'bash', 'view', 'command_execution'].includes(event.name) ? event.name : 'other', status: event.status, outputContainsMarker: String(event.output ?? '').includes(marker) }));
+  // AGY's stream reports a read as a summary ("1 lines, 51 bytes"), never the
+  // file's contents (#6861). Its proof is a successful read of marker.txt whose
+  // reported size is the marker file's exact byte count.
+  const markerBytes = Buffer.byteLength(marker + '\n');
+  const toolObserved = (tool) => tool.status === 'ok' && (harness === 'agy'
+    ? /marker\.txt/.test(typeof tool.input === 'string' ? tool.input : JSON.stringify(tool.input ?? {}))
+      && new RegExp(`\\b${markerBytes} bytes\\b`).test(String(tool.output ?? ''))
+    : String(tool.output ?? '').includes(marker));
+  report.tools = toolEvents.map((event) => ({ id: event.id, name: ['Read', 'Bash', 'bash', 'view', 'command_execution', 'read_file'].includes(event.name) ? event.name : 'other', status: event.status, outputContainsMarker: String(event.output ?? '').includes(marker), ...(harness === 'agy' ? { observed: toolObserved(event) } : {}) }));
   const answer = assistantText(events);
   report.answerContainsMarker = answer.includes(marker);
   let saved = null;
@@ -258,7 +278,7 @@ try {
     answerMatches: turn?.text === answer, answerMatchesPersistencePolicy: turn?.text === answer.trim(),
     identityMatches: JSON.stringify(turn?.responseMetadata?.runtimeIdentity) === JSON.stringify(report.identity),
     toolCount: turn?.tools?.length ?? 0,
-    toolOutputContainsMarker: turn?.tools?.some((tool) => tool.status === 'ok' && String(tool.output ?? '').includes(marker)) ?? false };
+    toolOutputContainsMarker: turn?.tools?.some((tool) => toolObserved(tool)) ?? false };
   report.answerComparison = { liveLength: answer.length, savedLength: turn?.text.length ?? null,
     savedMatchesTrimmedLive: turn?.text === answer.trim(),
     liveLeadingWhitespace: answer.length - answer.trimStart().length,
@@ -280,11 +300,13 @@ try {
   report.replay = { finished: replayFinished, toolsMatch: JSON.stringify(replayEvents.filter((event) => event.kind === 'tool_use')) === JSON.stringify(toolEvents), answerContainsMarker: assistantText(replayEvents).includes(marker), answerMatches: assistantText(replayEvents) === answer, identityMatches: JSON.stringify(replayEvents.findLast((event) => event.kind === 'done')?.responseMetadata?.runtimeIdentity) === JSON.stringify(report.identity) };
   assert.ok(done && !done.isError, 'real turn must complete successfully');
   assert.ok(report.answerContainsMarker, 'live answer must include the unpredictable marker');
-  assert.ok(toolEvents.some((event) => event.status === 'ok' && String(event.output ?? '').includes(marker)), 'successful native tool output must include the marker');
+  assert.ok(toolEvents.some(toolObserved), harness === 'agy'
+    ? 'a successful read_file of marker.txt must report the marker file\'s byte count'
+    : 'successful native tool output must include the marker');
   assert.ok(report.saved.answerContainsMarker && report.saved.answerMatchesPersistencePolicy && report.saved.identityMatches && report.saved.toolOutputContainsMarker, 'history must retain the real observations under the structured-path persistence policy');
   assert.ok(report.replay.finished && report.replay.toolsMatch && report.replay.answerContainsMarker && report.replay.answerMatches && report.replay.identityMatches, 'retained replay must match the live turn');
   assert.equal(report.identity?.harness, harness);
-  if (harness === 'copilot') assert.equal(report.identity?.version, report.routing.version, 'reported version must match the canonical launch probe');
+  if (harness === 'copilot' || harness === 'agy') assert.equal(report.identity?.version, report.routing.version, 'reported version must match the canonical launch probe');
   if (harness === 'claude' || harness === 'copilot') assert.ok(report.identity?.model, 'the native model report must be present');
   if (nativeDestination) {
     const { runNativeProviderCanary } = await import('./runtime-activity-native-provider.mjs');
