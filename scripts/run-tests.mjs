@@ -1850,6 +1850,8 @@ export const SUITES = {
     "src/lib/local-codex.test.ts",
     "src/lib/grok-bin.test.ts",
     "src/lib/grok-build.test.ts",
+    "src/lib/agy-chat.test.ts",
+    "src/lib/agy-bin.test.ts",
     "src/lib/runtime-availability.test.ts",
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",
@@ -1895,6 +1897,7 @@ export const SUITES = {
     "src/app/api/chat/send/chat-send-capabilities.test.ts",
     "src/app/api/chat/send/route-opencode.integration.test.ts",
     "src/app/api/chat/send/route-grok-compatibility.integration.test.ts",
+    "src/app/api/chat/send/route-agy.integration.test.ts",
     "src/app/api/chat/send/route-copilot-identity.integration.test.ts",
     "src/app/api/chat/send/route-launch-path-activity.integration.test.ts",
     "src/app/api/chat/send/route-hermes-boundaries.integration.test.ts",
@@ -2397,6 +2400,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/lib/agy-bin.test.ts",
   "src/components/role-surface-host-state.test.ts",
   "src/components/ui/popover.test.ts",
   "src/app/api/chat/groups/route.test.ts",
@@ -2627,6 +2631,7 @@ const ALIAS_LOADER = new Set([
   "src/app/api/chat/send/origin-server-mint.test.ts",
   "src/app/api/chat/send/route-opencode.integration.test.ts",
   "src/app/api/chat/send/route-grok-compatibility.integration.test.ts",
+  "src/app/api/chat/send/route-agy.integration.test.ts",
   "src/app/api/chat/send/route-copilot-identity.integration.test.ts",
   "src/app/api/chat/send/route-launch-path-activity.integration.test.ts",
   "src/app/api/chat/send/route-hermes-boundaries.integration.test.ts",
