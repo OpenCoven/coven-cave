@@ -8,7 +8,7 @@ import {
 } from "../src/lib/onboarding-bootstrap";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 import {
-  clsOf, interactionsFrom, JOURNEY_PERFORMANCE_PROFILE as profile, longTaskSummary, summariseJourney,
+  clsOf, gradeJourney, interactionsFrom, JOURNEY_BUDGETS, JOURNEY_PERFORMANCE_PROFILE as profile, longTaskSummary, summariseJourney,
   type EventEntry, type JourneyName, type JourneyTrial, type LongTaskEntry, type ShiftEntry, type ViewportName,
 } from "./fixtures/journey-performance";
 import { SHELL_BOOT_PERFORMANCE_PROFILE } from "./fixtures/shell-boot-performance";
@@ -30,6 +30,9 @@ const renderer = process.env.CAVE_JOURNEY_RENDERER === "software" ? "software" :
 // --media reduced-transparency asks every page for `prefers-reduced-transparency:
 // reduce` through the DevTools protocol; Playwright's emulateMedia has no option for it.
 const media = process.env.CAVE_JOURNEY_MEDIA === "reduced-transparency" ? "reduced-transparency" : null;
+// Budgets belong to the hosted lane's renderer and default media. --record
+// measures without grading, for seeding them; every other run is reported only.
+const graded = renderer === "software" && media === null && process.env.CAVE_JOURNEY_RECORD !== "1";
 
 async function newJourneyPage(context: BrowserContext) {
   const page = await context.newPage();
@@ -220,6 +223,11 @@ async function routeJourneys(context: BrowserContext, baseURL: string, state: Co
     if (url.origin !== baseURL) return route.abort();
     if (state.counting) state.apiRequests.push(`${request.method()} ${url.pathname}`);
     if (url.pathname === "/api/inbox/stream") return route.fulfill({ status: 204 });
+    // No backdrop image, for the app or any familiar: a JSON 200 here reads as an
+    // uploaded photo and turns on the photo-mode glass, which is not the default look.
+    if (url.pathname === "/api/preferences/backdrop" || /^\/api\/familiars\/[^/]+\/backdrop$/.test(url.pathname)) {
+      return route.fulfill({ status: 204 });
+    }
     if (request.method() !== "GET") return route.fulfill({ json: { ok: true } });
     let payload: object = { ok: true };
     const pathname = url.pathname;
@@ -562,6 +570,7 @@ for (const viewport of viewports) {
           "The phone viewport is Chromium mobile emulation on this machine's CPU, not a phone",
           "Daemon, provider, native shell and real-profile data are excluded",
         ],
+        graded, budget: JOURNEY_BUDGETS.software[`${journey}/${viewport}`] ?? null,
         summary: summariseJourney(journey, viewport, trials), trials,
       }, null, 2));
       const state: Counters = { daemonRunning: true, counting: false, apiRequests: [] };
@@ -592,6 +601,7 @@ for (const viewport of viewports) {
       }
       const summary = summariseJourney(journey, viewport, trials);
       expect(summary.failures, JSON.stringify(summary)).toEqual([]);
+      if (graded) expect(gradeJourney(summary, JOURNEY_BUDGETS.software[`${journey}/${viewport}`]), JSON.stringify(summary)).toEqual([]);
     });
   }
 }

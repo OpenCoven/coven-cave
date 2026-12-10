@@ -166,3 +166,47 @@ export function summariseJourney(journey: JourneyName, viewport: ViewportName, t
 function round(value: number | null) {
   return value === null ? null : Math.round(value);
 }
+
+/**
+ * Ceilings for one journey on one viewport. INP, blocking time and CLS are
+ * graded at p95; API requests at the median, so one retry does not trip it.
+ * Steps are a ceiling, so a shorter journey passes and the budget is then
+ * lowered to match it.
+ */
+export type JourneyBudget = {
+  inpP95Ms: number;
+  totalBlockingP95Ms: number;
+  clsP95: number;
+  steps: number;
+  apiRequestsP50: number;
+};
+
+export type JourneyBudgetKey = `${JourneyName}/${ViewportName}`;
+
+/**
+ * Budgets for the hosted lane's renderer (software compositing on an
+ * ubuntu-24.04 runner), seeded from hosted measurements after the #6868 fixes
+ * plus noise headroom. They are not raised to make a run pass. A local GPU run
+ * is reported, not graded: its numbers come from a different renderer.
+ */
+export const JOURNEY_BUDGETS: Readonly<Record<"software", Readonly<Partial<Record<JourneyBudgetKey, JourneyBudget>>>>> = Object.freeze({
+  software: Object.freeze({}),
+});
+
+/** Budget breaches for a summary; an absent budget or a measured null fails closed. */
+export function gradeJourney(summary: JourneySummary, budget: JourneyBudget | undefined): string[] {
+  if (!budget) return [`No budget for ${summary.journey}/${summary.viewport}`];
+  const breaches: string[] = [];
+  const checks: Array<[keyof JourneyBudget, number | null, string]> = [
+    ["inpP95Ms", summary.inpP95Ms, "INP p95"],
+    ["totalBlockingP95Ms", summary.totalBlockingP95Ms, "Total blocking p95"],
+    ["clsP95", summary.clsP95, "CLS p95"],
+    ["steps", summary.steps, "Steps"],
+    ["apiRequestsP50", summary.apiRequestsP50, "API requests p50"],
+  ];
+  for (const [key, measured, label] of checks) {
+    if (measured === null) breaches.push(`${label} was not measured`);
+    else if (measured > budget[key]) breaches.push(`${label} ${measured} exceeds ${budget[key]}`);
+  }
+  return breaches;
+}

@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parse } from "yaml";
 import { buildJourneyInvocation, parseJourneyArguments } from "./run-journey-performance.mjs";
 import {
-  clsOf, interactionsFrom, JOURNEY_PERFORMANCE_PROFILE, longTaskSummary, percentile, summariseJourney,
+  clsOf, interactionsFrom, JOURNEY_PERFORMANCE_PROFILE, longTaskSummary, percentile, summariseJourney, gradeJourney, JOURNEY_BUDGETS,
 } from "../tests/fixtures/journey-performance.ts";
 
 test("the runner accepts only known journeys and viewports", () => {
-  assert.deepEqual(parseJourneyArguments([]), { only: null, viewports: null, renderer: "gpu", media: null });
+  assert.deepEqual(parseJourneyArguments([]), { only: null, viewports: null, renderer: "gpu", media: null, record: false });
   assert.deepEqual(parseJourneyArguments(["--only", "switch-chats,type-while-streaming", "--viewports", "phone", "--renderer", "software", "--media", "reduced-transparency"]),
-    { only: ["switch-chats", "type-while-streaming"], viewports: ["phone"], renderer: "software", media: "reduced-transparency" });
+    { only: ["switch-chats", "type-while-streaming"], viewports: ["phone"], renderer: "software", media: "reduced-transparency", record: false });
+  assert.deepEqual(parseJourneyArguments(["--record", "--renderer", "software"]),
+    { only: null, viewports: null, renderer: "software", media: null, record: true });
+  assert.throws(() => parseJourneyArguments(["--record", "--record"]), /Usage/);
   assert.throws(() => parseJourneyArguments(["--media", "dark"]), /Usage/);
   assert.throws(() => parseJourneyArguments(["--renderer", "metal"]), /Usage/);
   assert.throws(() => parseJourneyArguments(["--only", "made-up"]), /comma-separated subset/);
@@ -38,6 +43,7 @@ test("the invocation is isolated and carries only the gate's own flags", () => {
   assert.equal(invocation.env.CAVE_JOURNEY_VIEWPORTS, undefined);
   assert.equal(invocation.env.CAVE_JOURNEY_RENDERER, "gpu");
   assert.equal(invocation.env.CAVE_JOURNEY_MEDIA, undefined);
+  assert.equal(invocation.env.CAVE_JOURNEY_RECORD, undefined);
   assert.ok(invocation.args.includes("tests/journey-performance.spec.ts"));
   assert.ok(invocation.args.includes("--retries=0"));
 });
@@ -95,4 +101,30 @@ test("missing, incomplete and inconsistent trials fail the summary", () => {
   const failures = summariseJourney("switch-chats", "phone", trials).failures.join(" | ");
   assert.match(failures, /1 incomplete trial/);
   assert.match(failures, /Step count varied across trials: 3, 5/);
+});
+
+test("budgets grade every ceiling and fail closed on a missing budget or measurement", () => {
+  const budget = { inpP95Ms: 80, totalBlockingP95Ms: 0, clsP95: 0.05, steps: 3, apiRequestsP50: 4 };
+  const summary = { journey: "switch-chats", viewport: "desktop", inpP95Ms: 80, totalBlockingP95Ms: 0, clsP95: 0.05, steps: 3, apiRequestsP50: 4 };
+  assert.deepEqual(gradeJourney(summary, budget), []);
+  assert.deepEqual(gradeJourney({ ...summary, inpP95Ms: 81, steps: 4 }, budget), ["INP p95 81 exceeds 80", "Steps 4 exceeds 3"]);
+  assert.deepEqual(gradeJourney({ ...summary, steps: 2 }, budget), [], "a shorter journey passes");
+  assert.deepEqual(gradeJourney({ ...summary, apiRequestsP50: null }, budget), ["API requests p50 was not measured"]);
+  assert.deepEqual(gradeJourney(summary, undefined), ["No budget for switch-chats/desktop"]);
+  assert.ok(Object.isFrozen(JOURNEY_BUDGETS.software));
+});
+
+test("the nightly lane grades the journeys on the renderer their budgets were seeded on", () => {
+  const workflow = parse(readFileSync(new URL("../.github/workflows/cave-performance.yml", import.meta.url), "utf8"));
+  const job = workflow.jobs.journeys;
+  assert.ok(workflow.on.schedule, "the lane runs nightly");
+  assert.equal(job.if, undefined, "a scheduled run always includes the journeys");
+  const measure = job.steps.find((step) => /Measure the six core journeys/.test(step.name ?? ""));
+  assert.match(measure.run, /pnpm performance:journeys --renderer software$/m, "the graded command uses the software renderer");
+  assert.match(measure.run, /if \[ "\$JOURNEY_RECORD" = "true" \]/, "--record only when a dispatch asks for it");
+  assert.equal(workflow.on.workflow_dispatch.inputs.journeys_record.default, false);
+  const upload = job.steps.find((step) => /upload-artifact/.test(step.uses ?? ""));
+  assert.equal(upload.if, "always()");
+  assert.equal(upload.with.path, "artifacts/journey-performance");
+  assert.equal(upload.with["if-no-files-found"], "error");
 });
