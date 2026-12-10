@@ -259,6 +259,15 @@ export function catalogForRuntime(runtime: string): RuntimeModelCatalog | null {
   return null;
 }
 
+/** The runtimes the composer's Harnesses menu offers: every catalog runtime,
+ * plus the Antigravity CLI, which has no catalog because its model menu is
+ * its live `agy models` list (#6851, #6855). */
+export function runtimePickerCatalogs(): RuntimeModelCatalog[] {
+  const catalogs = Object.values(RUNTIME_MODEL_CATALOG);
+  const agy = RUNTIME_MODEL_CATALOG.agy ? null : catalogForRuntime("agy");
+  return agy ? [...catalogs, agy] : catalogs;
+}
+
 /** An unconfigured selection belongs to the runtime; a catalog seed cannot
  * establish its current configured or authenticated default. */
 export function defaultModelForRuntime(_runtime: string): string {

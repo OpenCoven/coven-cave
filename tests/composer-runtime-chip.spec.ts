@@ -37,6 +37,27 @@ const FAMILIAR_BASE = {
 
 const CODEX_MODEL = { id: "openai/gpt-6.1-sol", label: "GPT-6.1 Sol" };
 const CLAUDE_MODEL = { id: "claude-sonnet-5", label: "Claude Sonnet 5" };
+// The Antigravity CLI lists families, each with its own efforts (#6851).
+const AGY_MODELS = [
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", efforts: ["low", "medium", "high"] },
+  { id: "gemini-pro-orchestrator", label: "Orchestrator (Carbon)", efforts: [] },
+];
+const AGY_EFFORT_LABELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high" };
+
+// What /api/chat/model-state reports for a local AGY binding: the selected
+// family's own efforts as `--effort`, and nothing for the runtime default.
+function agyControls(model: string) {
+  const efforts = AGY_MODELS.find((family) => family.id === model)?.efforts ?? [];
+  return efforts.length === 0 ? [] : [{
+    family: "reasoning",
+    label: "Reasoning",
+    delivery: "runtime-cli",
+    parameter: "--effort",
+    values: efforts.map((value) => ({ value, label: AGY_EFFORT_LABELS[value] })),
+    validation: {},
+  }];
+}
 
 // The shape /api/chat/model-state reports for a local Claude binding whose
 // installed coven CLI advertises `--speed` (see model-control-capabilities).
@@ -126,7 +147,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     const url = new URL(route.request().url());
     const runtime = decodeURIComponent(url.pathname.split("/").pop() ?? "");
     const models = inventoryAvailable
-      ? runtime === "codex" ? [CODEX_MODEL] : runtime === "claude" ? [CLAUDE_MODEL] : []
+      ? runtime === "codex" ? [CODEX_MODEL] : runtime === "claude" ? [CLAUDE_MODEL] : runtime === "agy" ? AGY_MODELS : []
       : [];
     const provenance = models.length > 0 ? "live" : "unavailable";
     return route.fulfill({
@@ -172,7 +193,10 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
         // the runtime Speed flag; Codex reports its native reasoning level only
         // when the test opts in (the real route gates it on the direct
         // transport), so the default Codex fixture shows no chips.
-        controls: state.harness === "claude" ? CLAUDE_CONTROLS : state.harness === "codex" && state.codexControls ? CODEX_CONTROLS : [],
+        controls: state.harness === "claude" ? CLAUDE_CONTROLS
+          : state.harness === "codex" && state.codexControls ? CODEX_CONTROLS
+          : state.harness === "agy" ? agyControls(state.effectiveModel)
+          : [],
       },
     });
   });
@@ -455,6 +479,81 @@ test.describe("composer runtime picker (context chips)", () => {
     })).toHaveCount(0);
     await expect(menu.getByRole("menuitemradio", { name: "Harness default", exact: true })).toBeEnabled();
   });
+  test("switching onto the Antigravity CLI offers its families, and Thinking holds only the picked family's efforts (#6855)", async ({ page }) => {
+    const state = await seed(page);
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
+    const modelChip = main.getByRole("button", { name: /change model/ });
+    await expect(runtimeChip).toContainText("Codex", { timeout: 45_000 });
+
+    await runtimeChip.click();
+    const runtimeMenu = page.getByRole("menu", { name: "Harnesses", exact: true });
+    await runtimeMenu.getByRole("menuitemradio", { name: "Antigravity CLI", exact: true }).click();
+    const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
+    await expect(modelMenu).toBeVisible();
+    await expect(() => {
+      const fam = state.configPatches.at(-1)?.familiars as Record<string, { harness?: string; model?: string }> | undefined;
+      expect(fam?.nova?.harness).toBe("agy");
+      expect(fam?.nova?.model).toBe("");
+    }).toPass({ timeout: 10_000 });
+    await expect(runtimeChip).toContainText("Antigravity CLI", { timeout: 10_000 });
+
+    // Each family appears once: no effort-suffixed ids in the menu.
+    for (const family of AGY_MODELS) {
+      await expect(modelMenu.getByRole("menuitemradio", { name: `${family.label} · ${family.id}`, exact: true })).toBeVisible();
+    }
+    await expect(modelMenu.getByRole("menuitemradio", { name: /gemini-4-neon-low/ })).toHaveCount(0);
+    await modelMenu.getByRole("menuitemradio", { name: "Gemini 4 Neon · gemini-4-neon", exact: true }).click();
+    await expect(modelChip).toContainText("gemini-4-neon", { timeout: 10_000 });
+
+    await main.getByRole("button", { name: "More composer options", exact: true }).click();
+    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
+    await expect(thinkingChip).toBeVisible({ timeout: 10_000 });
+    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    // AGY has no Speed control.
+    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
+    await thinkingChip.click();
+    const menu = page.getByRole("menu", { name: "Thinking", exact: true });
+    for (const name of ["Low", "Medium", "High", "Extra high"]) {
+      await expect(menu.getByRole("menuitemradio", { name, exact: true })).toBeVisible();
+    }
+    await expect(menu.getByRole("menuitemradio", { name: "Max", exact: true })).toHaveCount(0);
+    await menu.getByRole("menuitemradio", { name: "Extra high", exact: true }).click();
+    await expect(thinkingChip).toContainText("Thinking · Extra high");
+
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Plan the release");
+    await composer.press("Enter");
+    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+    const sent = state.sendBodies.at(-1) as { modelControls?: Record<string, string> };
+    expect(state.harness).toBe("agy");
+    expect(sent.modelControls).toEqual({ reasoning: "xhigh" });
+  });
+
+  test("an AGY chat's Response options list its families and only the selected family's efforts (#6855)", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    const state = await seed(page, true, "agy");
+    state.effectiveModel = "gemini-4-carbon";
+    await openModelChat(page, isMobile);
+    const main = page.getByTestId("chat-main");
+    await main.getByRole("button", { name: "Tools" }).click();
+    const options = page.getByRole("menuitem", { name: /Response options/ });
+    if (isMobile) await options.tap();
+    else await options.hover();
+    const panel = page.getByRole("dialog", { name: "Response options", exact: true });
+    const models = panel.getByRole("radiogroup", { name: /^Model/ });
+    for (const family of AGY_MODELS) {
+      await expect(models.getByRole("radio", { name: family.label, exact: true })).toBeVisible();
+    }
+    await expect(models.getByRole("radio", { name: "Gemini 4 Carbon", exact: true })).toBeChecked();
+    // Carbon lists Low to High: no Extra high, which Neon has.
+    const efforts = panel.getByRole("radiogroup", { name: /^Reasoning/ });
+    for (const name of ["Not set", "Low", "Medium", "High"]) {
+      await expect(efforts.getByRole("radio", { name, exact: true })).toBeVisible();
+    }
+    await expect(efforts.getByRole("radio", { name: "Extra high", exact: true })).toHaveCount(0);
+  });
+
   test("Codex gets a Thinking chip when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
     const state = await seed(page);
     state.codexControls = true;
