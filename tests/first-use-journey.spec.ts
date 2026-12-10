@@ -247,6 +247,47 @@ test("empty workspace setup hands off to Summon and waits for an explicit roster
   expect(posts).toBe(1);
 });
 
+// AGY is summonable on this host (#6855) and, like Grok, never offered for a
+// remote machine: Cave launches it directly, with no SSH launcher.
+test("a familiar is summoned onto the Antigravity CLI on this host, and AGY is not offered over SSH", { tag: "@canonical-checkbox" }, async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/harnesses**", (route) => route.fulfill({ json: { ok: true, harnesses: [
+    { id: "codex", label: "Codex", installed: true, chatSupported: true },
+    { id: "agy", label: "Antigravity CLI", installed: true, chatSupported: true, version: "1.5.27", availability: { state: "ready" } },
+  ] } }));
+  let created = false;
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/familiars**", route => {
+    if (route.request().method() === "POST") {
+      posts.push(route.request().postDataJSON().familiar);
+      created = true;
+      return route.fulfill({ json: { ok: true, id: "nova" } });
+    }
+    return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
+  });
+  await page.goto("/");
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("button", { name: "Summon a familiar" }).click();
+  const circle = page.getByRole("dialog", { name: "Summoning circle" });
+  await circle.getByRole("radio", { name: /A remote machine/ }).click();
+  await expect(circle.getByRole("radio", { name: /Codex/i })).toBeVisible();
+  await expect(circle.getByRole("radio", { name: /Antigravity CLI/ })).toHaveCount(0);
+  // A chosen vessel collapses into a summary; Change reopens the choice.
+  await circle.getByRole("button", { name: "Change vessel" }).click();
+  await circle.getByRole("radio", { name: /This Cave host/ }).click();
+  await circle.getByRole("radio", { name: /Antigravity CLI/ }).click();
+  const next = circle.getByRole("button", { name: "Continue" });
+  await next.click();
+  await circle.getByPlaceholder("e.g. Wren").fill("Nova");
+  await circle.getByPlaceholder("A short description of this familiar’s focus.").fill("Plan projects.");
+  await next.click();
+  await next.click();
+  await circle.getByRole("button", { name: "Summon", exact: true }).click();
+  await circle.getByRole("button", { name: "Done" }).click();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ id: "nova", displayName: "Nova", harness: "agy" });
+});
+
 test("short setup retains the first failed request for Retry and Stop reaches cancellation", async ({ page }) => {
   const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
   const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });

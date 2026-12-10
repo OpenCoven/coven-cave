@@ -24,7 +24,7 @@ import {
   PopoverSeparator,
 } from "@/components/ui/popover";
 import {
-  RUNTIME_MODEL_CATALOG,
+  runtimePickerCatalogs,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
 import type {
@@ -173,7 +173,7 @@ export function ComposerRuntimePopover({
       >
         <PopoverBody role="menu" ariaLabel="Harnesses">
           <PopoverLabel>Harnesses</PopoverLabel>
-          {Object.values(RUNTIME_MODEL_CATALOG).map((catalog) => (
+          {runtimePickerCatalogs().map((catalog) => (
             <PopoverItem
               key={catalog.runtime}
               leading={

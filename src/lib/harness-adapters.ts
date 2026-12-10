@@ -209,7 +209,8 @@ export const COMPATIBILITY_ADAPTERS: CompatibilityAdapter[] = [
 // The familiar creation flow can only complete local/SSH summoning for the
 // runtimes it has explicit setup/copy/model behavior for today. OpenClaw is a
 // separate agent vessel, and registry additions stay hidden here until the
-// circle grows first-class support for their install and binding flow.
+// circle grows first-class support for their install and binding flow. The
+// Antigravity CLI is host-only, like Grok, so the circle hides it for SSH.
 export const SUMMONABLE_LOCAL_HARNESS_IDS = [
   "codex",
   "codex-ollama",
@@ -218,6 +219,7 @@ export const SUMMONABLE_LOCAL_HARNESS_IDS = [
   "copilot",
   "hermes",
   "grok",
+  "agy",
 ] as const;
 
 // Runtimes that run only on the Cave host, never over SSH: Grok Build and the

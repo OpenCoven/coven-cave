@@ -205,6 +205,44 @@ try {
   assert.match(retried.body, /Here are t/);
   assert.doesNotMatch(retried.body, /did not finish the turn/);
 
+  // Switching a chat from another runtime onto AGY (#6855) starts a fresh AGY
+  // conversation with the history replayed. The old runtime's thread id is a
+  // UUID too, and must never reach AGY as --conversation.
+  {
+    const { saveConversation } = await import("@/lib/cave-conversations");
+    const { PATCH: patchModelState } = await import("../model-state/route.ts");
+    const now = new Date().toISOString();
+    await saveConversation({
+      sessionId: "switched-chat",
+      familiarId: "lyra",
+      harness: "codex",
+      harnessSessionId: "00000000-0000-4000-8000-0000000000c0",
+      createdAt: now,
+      updatedAt: now,
+      turns: [
+        { id: "u1", role: "user", text: "remember the word heliotrope", createdAt: now },
+        { id: "a1", parentId: "u1", role: "assistant", text: "Noted: heliotrope.", createdAt: now },
+      ],
+    });
+    const switched = await patchModelState(new Request("http://localhost/api/chat/model-state", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ familiarId: "lyra", sessionId: "switched-chat", scope: "runtime-handoff", runtime: "agy" }),
+    }));
+    assert.equal(switched.status, 200, JSON.stringify(await switched.clone().json()));
+    process.env.AGY_TEST_MODE = "turn";
+    const handoffTurn = await readSse(await send({ prompt: "which word?", sessionId: "switched-chat" }));
+    const handoffArgs = (await argvCalls()).at(-1);
+    assert.ok(!handoffArgs.includes("--conversation"), "the first AGY turn after a switch starts fresh");
+    assert.ok(!handoffArgs.join(" ").includes("0000000000c0"), "the old runtime's thread id never reaches AGY");
+    assert.match(handoffArgs.at(-1), /heliotrope/, "the earlier history is replayed into the fresh conversation");
+    assert.ok(handoffTurn.events.some((event) => event.kind === "done"));
+    const afterSwitch = await loadConversation("switched-chat");
+    assert.equal(afterSwitch?.harness, "agy");
+    assert.equal(afterSwitch?.pendingRuntimeHandoff, undefined, "a completed AGY turn settles the switch");
+    assert.equal(afterSwitch?.harnessSessionId, "00000000-0000-4000-8000-000000000040", "the AGY conversation is saved for resume");
+  }
+
   // A crash before any event is a generic process failure; stderr stays private.
   process.env.AGY_TEST_MODE = "crash";
   const crashed = await readSse(await send({ prompt: "crash" }));
