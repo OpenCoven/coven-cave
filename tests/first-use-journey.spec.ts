@@ -474,6 +474,31 @@ test("an unavailable runtime has a repair action and cannot finish default confi
   expect(f.getState().completedAt).toBeNull();
 });
 
+test("an unavailable Antigravity CLI assistant is sent to its Settings page, not generic setup (#6857)", async ({ page }) => {
+  let state = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  state = { ...state, defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" } };
+  const f = await fixture(page, state);
+  // Registered after the fixture, so it answers first: the assistant runs on AGY, which isn't ready.
+  await page.route("**/api/onboarding/journey?runtimeFamiliarId=*", (route) => route.fulfill({ json: { ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "local", state: "unavailable" } } }));
+  await page.route("**/api/runtimes/agy", (route) => route.fulfill({ json: { ok: true, status: {
+    installed: true, source: "homebrew", version: "1.5.27", minimumVersion: "1.5.22", belowFloor: false, signIn: "signed-out",
+    canInstall: false, canUpdate: true, manualCommand: "brew upgrade --cask antigravity-cli", guidance: "Installed with Homebrew, which keeps it up to date.",
+  } } }));
+  await page.goto("/?mode=home");
+  await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await expect(guide.getByRole("alert").filter({ hasText: "The Antigravity CLI isn’t ready for this assistant. Install it, update it or sign in from Settings." })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Open setup", exact: true })).toHaveCount(0);
+  await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
+  expect(f.getState().completedAt).toBeNull();
+  await guide.getByRole("button", { name: "Open Antigravity CLI settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings#agy$/);
+  const settings = page.getByRole("group", { name: "Install and sign-in", exact: true });
+  await expect(settings.getByRole("status").filter({ hasText: "Version 1.5.27 · signed out" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Sign in to Antigravity CLI" })).toBeVisible();
+});
+
 test("Tasks opens the introduction before a task launch can mutate or execute", async ({ page }) => {
   const f = await fixture(page, advanceFirstUse(createFirstUseState(), { kind: "outcome", outcome: "plan" }));
   const card = { id: "first-task", title: "Plan the garden", notes: "", status: "running", priority: "high", familiarId: "nova", sessionId: null, projectId: PROJECT.id, cwd: PROJECT.root, links: [], github: [], asana: [], labels: [], steps: [], lifecycle: "running", lifecycleAt: "2026-11-11T00:00:00.000Z", retryCount: 0, maxRetries: 3, createdAt: "2026-11-11T00:00:00.000Z", updatedAt: "2026-11-11T00:00:00.000Z", dependencies: [] };
