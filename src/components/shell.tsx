@@ -1609,7 +1609,7 @@ function ShellInner({
           inside .menu-bar / .top-bar wrappers would short-circuit the walk and
           never drag. `deep` makes the whole subtree a drag region while
           clickable descendants still opt out. */}
-      <div className="shell-frame__row">
+      <div className={showFamiliarColumn ? "shell-frame__row shell-frame__row--column" : "shell-frame__row"}>
       {showFamiliarColumn ? (
         <aside className="shell-familiar-column" aria-label="Familiar selection">
           <div className="shell-familiar-column__chrome">

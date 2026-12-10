@@ -2,14 +2,23 @@
    adding a second window/navigation system to the global primitive bundle. */
 
 /* The frame's row: the familiar column (desktop, when a page provides one)
-   at the window's left edge, and the title bar and body stacked beside it. */
-.shell-frame__row {
+   at the window's left edge, and the title bar and body stacked beside it.
+   Without the column the two wrappers take no box at all, so the title bar
+   and body lay out exactly as direct children of the frame, as they do on
+   phones (an extra flex box there stalled WebKit's input handling once a
+   dialog opened, #6794). Shell sets the --column modifier, since it already
+   knows whether the column is shown. */
+.shell-frame__row,
+.shell-frame__main {
+  display: contents;
+}
+.shell-frame__row--column {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
 }
-.shell-frame__main {
+.shell-frame__row--column > .shell-frame__main {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -31,10 +40,10 @@
   /* Browser layout: the floor carries the rounded inner corners. The macOS
      overlay title bar keeps its own inset body card for that edge (below),
      and its drag strip would cover the floor's top corner anyway. */
-  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) {
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column {
     background: var(--familiar-column-bg);
   }
-  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) > .shell-frame__main {
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main {
     border-start-start-radius: var(--radius-panel);
     border-end-start-radius: var(--radius-panel);
     background: var(--shell-floor);
@@ -44,7 +53,7 @@
   }
   /* The floor paints the frame tone once; the layers inside it stay clear so
      its rounded corners show. */
-  :root:not([data-tauri-titlebar]) .shell-frame__row:has(> .shell-familiar-column) > .shell-frame__main :is(.shell-top, .shell-body, .shell-root) {
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main :is(.shell-top, .shell-body, .shell-root) {
     background: transparent;
   }
   :root[data-tauri-titlebar] .shell-familiar-column {
