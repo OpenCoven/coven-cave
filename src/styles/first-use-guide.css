@@ -17,15 +17,24 @@
   font-size: var(--text-base);
   --guide-gutter: var(--space-6);
 }
-.first-use-header, .first-use-footer {
-  flex: none;
+/* Card stepper layout (#6788): a tinted header band holds the title row and
+   the step indicator, the body shows one step at a time, and the footer
+   carries Back and the step's primary action. */
+.first-use-header-row, .first-use-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--guide-gutter);
 }
-.first-use-header { border-block-end: 1px solid var(--border-hairline); }
+.first-use-footer { flex: none; padding: var(--space-3) var(--guide-gutter); }
+.first-use-header {
+  flex: none;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--guide-gutter) var(--space-5);
+  background: color-mix(in oklch, var(--bg-sunken) 60%, var(--bg-panel));
+  border-block-end: 1px solid var(--border-hairline);
+}
 .first-use-header strong, .first-use-header-actions, .first-use-next {
   display: flex;
   align-items: center;
@@ -36,24 +45,73 @@
 .first-use-header-actions { gap: var(--space-1); }
 .first-use-header-actions button { min-width: var(--space-8); min-height: var(--space-8); }
 .first-use-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-5) var(--guide-gutter); display: grid; gap: var(--space-5); }
-.first-use-progress { padding: 0; margin: 0; display: flex; align-items: center; gap: var(--space-2); list-style: none; }
-.first-use-progress li { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.first-use-progress li:not(:last-child)::after { content: ""; width: var(--space-5); height: 1px; background: var(--border-hairline); }
-.first-use-progress-mark { inline-size: var(--space-5); block-size: var(--space-5); display: grid; place-items: center; border: 1px solid var(--border-hairline); border-radius: var(--radius-pill); font-variant-numeric: tabular-nums; }
-.first-use-progress [aria-current] { color: var(--text-primary); font-weight: 600; }
-.first-use-progress [aria-current] .first-use-progress-mark { background: var(--accent-presence); border-color: transparent; color: var(--bg-base); }
-.first-use-progress [data-complete="true"] .first-use-progress-mark { color: var(--accent-presence); }
+.first-use-progress { padding: 0; margin: 0; display: flex; align-items: flex-start; list-style: none; }
+.first-use-progress li { display: flex; align-items: flex-start; flex: 1 1 0; min-width: 0; color: var(--text-secondary); font-size: var(--text-xs); }
+.first-use-progress li:last-child { flex: none; }
+.first-use-progress-step { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--space-2); flex: none; }
+.first-use-progress-mark {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--bg-panel);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--duration-base) var(--ease-standard), border-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard), scale var(--duration-base) var(--ease-standard);
+}
+.first-use-progress-name { white-space: nowrap; font-weight: 500; }
+.first-use-progress :is([aria-current], [data-complete="true"]) .first-use-progress-mark { background: var(--accent-presence); border-color: transparent; color: var(--bg-base); }
+.first-use-progress [aria-current] .first-use-progress-mark { scale: 1.08; box-shadow: 0 0 0 var(--space-1) color-mix(in oklch, var(--accent-presence) 18%, transparent); }
+.first-use-progress :is([aria-current], [data-complete="true"]) .first-use-progress-name { color: var(--text-primary); }
+.first-use-progress [aria-current] .first-use-progress-name { font-weight: 600; }
+/* The connector sits on the marks' centre line and tucks under the wider name
+   columns; its fill sweeps across when the step before it completes. */
+.first-use-progress-bar {
+  position: relative;
+  flex: 1 1 auto;
+  block-size: 2px;
+  margin-block-start: calc(var(--space-6) / 2 - 1px);
+  margin-inline: calc(-1 * var(--space-3));
+  border-radius: var(--radius-pill);
+  background: var(--border-hairline);
+  overflow: hidden;
+}
+.first-use-progress-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-presence);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-slow) var(--ease-emphasized);
+}
+.first-use-progress-bar:dir(rtl)::before { transform-origin: right center; }
+.first-use-progress [data-complete="true"] .first-use-progress-bar::before { transform: scaleX(1); }
 .first-use-guide h1, .first-use-guide h2, .first-use-guide h3, .first-use-guide strong, .first-use-guide legend { color: var(--text-primary); }
 .first-use-guide h1 { margin: 0; font: 500 clamp(var(--text-xl), 5cqi, var(--space-8))/var(--leading-tight) var(--font-serif); overflow-wrap: anywhere; }
 .first-use-guide h1:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: var(--space-1); border-radius: var(--radius-control); }
 .first-use-guide h2 { margin: 0; font-size: var(--text-lg); }
 .first-use-guide p { margin: 0; line-height: var(--leading-relaxed); }
-.first-use-stage { display: grid; gap: var(--space-5); }
+.first-use-stage { display: grid; gap: var(--space-5); --step-from: var(--space-6); }
+.first-use-stage[data-travel="back"] { --step-from: calc(-1 * var(--space-6)); }
+.first-use-stage:dir(rtl) { --step-from: calc(-1 * var(--space-6)); }
+.first-use-stage[data-travel="back"]:dir(rtl) { --step-from: var(--space-6); }
+@media (prefers-reduced-motion: no-preference) {
+  .first-use-stage { animation: first-use-step-in var(--duration-slow) var(--ease-decelerate) both; }
+}
+@keyframes first-use-step-in {
+  from { opacity: 0; translate: var(--step-from) 0; filter: blur(2px); }
+}
 .first-use-stage[data-step="project"]:where([data-has-project="true"]) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .first-use-form, .first-use-preview { display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
 .first-use-intro { display: grid; gap: var(--space-1); }
 .first-use-footer { border-top: 1px solid var(--border-hairline); background: var(--bg-base); }
 .first-use-footer .ui-btn--primary { min-height: var(--touch-target); gap: var(--space-3); }
+.first-use-footer .ui-btn--primary > svg:last-child { transition: translate var(--duration-fast) var(--ease-standard); }
+.first-use-footer .ui-btn--primary:hover:not(:disabled) > svg:last-child { translate: calc(var(--space-1) / 2) 0; }
 .first-use-footer .first-use-fine { color: var(--text-secondary); }
 .first-use-next { font-size: var(--text-xs); }
 .first-use-eyebrow { font: var(--text-2xs) var(--font-mono); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: var(--text-muted); }
@@ -86,8 +144,6 @@
 .first-use-file-preview code { font-size: var(--text-2xs); overflow-wrap: anywhere; }
 .first-use-preview-note { display: flex; align-items: flex-start; gap: var(--space-3); border-top: 1px solid var(--border-hairline); padding-top: var(--space-5); }
 .first-use-preview-note > svg { flex-shrink: 0; }
-.first-familiar-lede { color: var(--text-secondary); font-size: var(--text-sm); }
-.ui-modal-body:has(> .first-familiar-gate) { padding: var(--space-6); }
 .first-use-assistant-deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); }
 .first-use-assistant-deck .first-use-assistant-card {
   display: grid; grid-template-columns: auto minmax(0,1fr); align-content: start; align-items: center;
@@ -142,10 +198,9 @@
 }
 @container first-use (max-width: 32rem) {
   .first-use-header, .first-use-scroll, .first-use-footer { padding-inline: var(--space-4); }
+  .first-use-header { gap: var(--space-3); padding-block-end: var(--space-4); }
+  .first-use-progress-name { font-size: var(--text-2xs); }
   .first-use-scroll { gap: var(--space-4); padding-block: var(--space-4); }
-  .first-use-progress { justify-content: space-between; gap: var(--space-1); }
-  .first-use-progress li { gap: var(--space-1); }
-  .first-use-progress li:not(:last-child)::after { display: none; }
   .first-use-assistant-deck { grid-template-columns: 1fr; }
   .first-use-select, .first-use-field input, .first-use-field textarea { font-size: var(--text-lg); }
   .first-use-context-summary { flex-wrap: wrap; padding: var(--space-3); }

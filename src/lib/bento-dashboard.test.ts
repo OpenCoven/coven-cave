@@ -4,8 +4,13 @@ import { NO_CHAT_ATTENTION } from "./chat-attention.ts";
 import {
   activityFeed,
   boardBuckets,
+  carouselDay,
   carouselDayLabel,
   carouselSlides,
+  carouselSummary,
+  carouselTotal,
+  ciCheckCounts,
+  ciCheckSummary,
   ciSummary,
   feedTime,
   githubByRepo,
@@ -13,6 +18,7 @@ import {
   longestStreak,
   matrixLevel,
   matrixRows,
+  sessionCount,
   sessionTotals,
   sparkPath,
   sparkY,
@@ -378,6 +384,60 @@ describe("sparkPath / sparkY / carouselDayLabel", () => {
   });
 });
 
+describe("carousel chart text", () => {
+  const slide = (series: number[], name = "wisp") => {
+    const weekTotal = series.slice(7).reduce((sum, value) => sum + value, 0);
+    const previous = series.slice(0, 7).reduce((sum, value) => sum + value, 0);
+    return { familiarId: "wisp", name, series, weekTotal, weekDelta: weekTotal - previous };
+  };
+
+  it("names a point's day without Intl, so every engine prints the same month", () => {
+    assert.equal(carouselDay(13, NOW), "jul 18");
+    assert.equal(carouselDay(0, NOW), "jul 5");
+    assert.equal(carouselDayLabel(13, NOW, 3), `${carouselDay(13, NOW)} · ${sessionCount(3)}`);
+  });
+
+  it("counts sessions with the right noun", () => {
+    assert.equal(sessionCount(0), "0 sessions");
+    assert.equal(sessionCount(1), "1 session");
+    assert.equal(sessionCount(12), "12 sessions");
+  });
+
+  it("totals a slide's window, so an all-zero slide is known to have nothing to plot", () => {
+    assert.equal(carouselTotal(slide(Array.from({ length: 14 }, () => 0))), 0);
+    assert.equal(carouselTotal(slide([0, 1, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 1])), 7);
+  });
+
+  it("summarizes a slide: whose it is, the span, the week against the last, the busiest day", () => {
+    const up = slide([0, 1, 0, 0, 2, 0, 0, 0, 0, 3, 0, 0, 0, 1]);
+    assert.equal(
+      carouselSummary(up, NOW),
+      "Sessions per day for wisp, jul 5 to jul 18. 4 sessions in the last 7 days, 1 more than the week before. Busiest day jul 14 with 3 sessions.",
+    );
+    const down = slide([2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "all familiars");
+    assert.equal(
+      carouselSummary(down, NOW),
+      "Sessions per day for all familiars, jul 5 to jul 18. 1 session in the last 7 days, 3 fewer than the week before. Busiest day jul 6 with 2 sessions.",
+    );
+  });
+
+  it("names the most recent day when the peak repeats, and says when the weeks match", () => {
+    const level = slide([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert.equal(
+      carouselSummary(level, NOW),
+      "Sessions per day for wisp, jul 5 to jul 18. 1 session in the last 7 days, the same as the week before. Busiest day jul 18 with 1 session.",
+    );
+  });
+
+  it("claims no busiest day when there were no sessions", () => {
+    const quiet = slide(Array.from({ length: 14 }, () => 0));
+    assert.equal(
+      carouselSummary(quiet, NOW),
+      "Sessions per day for wisp, jul 5 to jul 18. 0 sessions in the last 7 days, the same as the week before.",
+    );
+  });
+});
+
 describe("matrix", () => {
   it("buckets values on the design ramp", () => {
     assert.equal(matrixLevel(90), 4);
@@ -419,6 +479,56 @@ describe("githubByRepo / ciSummary", () => {
     assert.equal(ciSummary([ghItem({ checkStatus: "passing" }), ghItem({ checkStatus: "pending" })]), "pending");
     assert.equal(ciSummary([ghItem({ checkStatus: "passing" })]), "passing");
     assert.equal(ciSummary([ghItem({})]), null);
+  });
+});
+
+describe("ciCheckCounts / ciCheckSummary", () => {
+  const items = [
+    ghItem({ checkStatus: "passing" }),
+    ghItem({ checkStatus: "passing" }),
+    ghItem({ checkStatus: "pending" }),
+    ghItem({ checkStatus: "failing" }),
+    ghItem({ kind: "review_request", checkStatus: "passing" }),
+    ghItem({}),
+    ghItem({ kind: "review_request", checkStatus: null }),
+    ghItem({ kind: "issue" }),
+    ghItem({ kind: "notification" }),
+  ];
+
+  it("counts pull requests by check state and keeps unreported ones apart", () => {
+    assert.deepEqual(ciCheckCounts(items), { passing: 3, pending: 1, failing: 1, reported: 5, unreported: 2 });
+  });
+
+  it("never counts an issue or a notification: they have no checks", () => {
+    assert.deepEqual(ciCheckCounts([ghItem({ kind: "issue" }), ghItem({ kind: "notification" })]), {
+      passing: 0, pending: 0, failing: 0, reported: 0, unreported: 0,
+    });
+  });
+
+  it("agrees with the rollup word: any failing count means failing", () => {
+    const counts = ciCheckCounts(items);
+    assert.equal(ciSummary(items), "failing");
+    assert.ok(counts.failing > 0);
+    assert.equal(ciSummary([ghItem({})]), null);
+    assert.equal(ciCheckCounts([ghItem({})]).reported, 0);
+  });
+
+  it("writes the split as one sentence", () => {
+    assert.equal(
+      ciCheckSummary(ciCheckCounts(items), true),
+      "Checks on 5 pull requests: 3 passing, 1 pending, 1 failing. 2 more report no checks.",
+    );
+    assert.equal(
+      ciCheckSummary({ passing: 1, pending: 0, failing: 0, reported: 1, unreported: 1 }, true),
+      "Checks on 1 pull request: 1 passing, 0 pending, 0 failing. 1 more reports no checks.",
+    );
+  });
+
+  it("says a partial read is a lower bound", () => {
+    assert.equal(
+      ciCheckSummary({ passing: 2, pending: 0, failing: 0, reported: 2, unreported: 0 }, false),
+      "Checks on at least 2 pull requests: 2 passing, 0 pending, 0 failing.",
+    );
   });
 });
 

@@ -8,6 +8,16 @@ test("Relations preserves reader traversal and clears it when the familiar scope
   await openMemoriesFixture(page);
   await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
+  const rail = page.getByRole("complementary", { name: "Relations explorer" });
+  const graph = page.locator(".grimoire-graph-stage");
+  const bounds = await rail.boundingBox();
+  const stage = await graph.boundingBox();
+  expect(bounds && stage && bounds.x + bounds.width <= stage.x + 1).toBeTruthy();
+  await rail.getByRole("button", { name: "Collapse explorer" }).click();
+  const reopen = rail.getByRole("button", { name: "Explore", exact: true });
+  await expect(reopen).toBeFocused();
+  await reopen.press("Enter");
+  await expect(rail.getByRole("button", { name: "Collapse explorer" })).toBeFocused();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Release decisions" }).click();
   await expect(page.getByRole("region", { name: "Selected: Release decisions" })).toBeVisible();
   await page.locator(".grimoire-graph-node").filter({ hasText: "Deployment guide" }).click({ modifiers: ["Meta"] });
@@ -124,4 +134,51 @@ test("a stitch keeps its format, captures a source and opens the manually sewn e
   await intake.getByRole("button", { name: "Sew manually" }).click();
   expect((await sew).postDataJSON()).toMatchObject({ mode: "manual", title: thread.title, patternId: "decision-record" });
   await expect(page.locator(".grimoire-reader")).toContainText("Use the verified release checklist.");
+});
+
+test.describe("Library at phone width", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("gives the search its own row and every control a touch-size target (#6779)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await openMemoriesFixture(page);
+    const navigator = page.locator(".grimoire-navigator");
+    await expect(navigator.getByRole("button", { name: "Deployment guide" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    // The familiar select and the search no longer share a row, so neither label is cut.
+    const select = page.getByRole("button", { name: "Filter memories by familiar", exact: true });
+    const search = page.getByRole("searchbox", { name: "Search grimoire documents" });
+    const selectBox = (await select.boundingBox())!;
+    const searchBox = (await search.boundingBox())!;
+    expect(searchBox.y, "the search sits below the familiar select").toBeGreaterThanOrEqual(selectBox.y + selectBox.height);
+    const placeholderFits = await search.evaluate((el: HTMLInputElement) => {
+      const style = getComputedStyle(el);
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const needed = context.measureText(el.placeholder).width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      return el.clientWidth >= needed;
+    });
+    expect(placeholderFits, "the search placeholder is shown in full").toBe(true);
+    expect(await select.evaluate((el) => [...el.querySelectorAll("*")].every((child) => child.scrollWidth <= child.clientWidth + 1)), "the select's label is shown in full").toBe(true);
+
+    const square = {
+      "More Memories actions": page.getByRole("button", { name: "More Memories actions" }),
+      "Collapse Memories sidebar": page.getByRole("button", { name: "Collapse Memories sidebar" }),
+    };
+    for (const [label, control] of Object.entries(square)) {
+      const box = (await control.boundingBox())!;
+      expect(box.width, `${label} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    const rows = await navigator.locator("[data-rail-item]").evaluateAll((els) => els.map((el) => ({ name: (el.textContent ?? "").trim().slice(0, 24), height: el.getBoundingClientRect().height })));
+    expect(rows.length).toBeGreaterThanOrEqual(5);
+    for (const row of rows) expect(row.height, `"${row.name}" is tall enough to tap`).toBeGreaterThanOrEqual(44);
+
+    // The section toggle still works at its new size.
+    const stitches = navigator.locator('[data-rail-section="knowledge"]');
+    await stitches.tap();
+    await expect(stitches).toHaveAttribute("aria-expanded", "false");
+  });
 });

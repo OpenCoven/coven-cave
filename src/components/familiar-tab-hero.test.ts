@@ -93,7 +93,7 @@ test("the workspace presents four sections through the shared tab control", () =
   // One derivation feeds every section — provenance math can't drift per tab.
   assert.match(src, /deriveFamiliarSectionData\(\{/, "sections share one derived model");
   for (const mount of [
-    "<FamiliarIdentitySection data={data} />",
+    "<FamiliarIdentitySection data={data} rolesAvailable={snapshot.rolesAvailable} />",
     "<FamiliarSkillsSection data={data} />",
     "<FamiliarMcpSection data={data} />",
   ]) {

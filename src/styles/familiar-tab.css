@@ -393,3 +393,11 @@
     padding-block: var(--space-2);
   }
 }
+
+.familiar-capability-notices {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}

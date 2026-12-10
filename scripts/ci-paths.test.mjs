@@ -27,10 +27,10 @@ function commitFile(repo, relPath, contents, message) {
   return git(["rev-parse", "HEAD"], repo);
 }
 
-// A fixture "GitHub" and the checkout a queued Select validation job gets: a
-// full clone taken when the pull_request event fired, holding `main` as it
-// stood then. `main` then moves on the remote, as it does when another pull
-// request merges while this run waits for a runner.
+// A fixture "GitHub" and the checkout a Select validation job holds: a full
+// clone taken when the job's checkout step ran, holding `main` as it stood
+// then. `main` then moves on the remote, as it does when another pull request
+// merges before the job reads the base ref's live tip.
 function makeMovedBaseFixture(root) {
   const origin = path.join(root, "origin.git");
   const seed = path.join(root, "seed");
@@ -51,7 +51,7 @@ function makeMovedBaseFixture(root) {
   const head = commitFile(seed, "docs/guide.md", "guide\n", "pull request: docs only");
   git(["push", "-q", "origin", "pr"], seed);
 
-  // The event fires here: the job's checkout is cloned before `main` moves.
+  // The job's checkout step runs here: it is cloned before `main` moves.
   git(["clone", "-q", origin, checkout]);
   git(["fetch", "-q", "origin", "pr"], checkout);
 
@@ -326,7 +326,7 @@ test("unrelated scripts do not enter the public client v1 lane", () => {
   }
 });
 
-test("a base that moved after the event is fetched before the selector diffs against it (#6785)", () => {
+test("a base that moved after the checkout is fetched before the selector diffs against it (#6785)", () => {
   const root = mkdtempSync(path.join(tmpdir(), "ci-paths-moved-base-"));
   try {
     const { checkout, head, movedBase } = makeMovedBaseFixture(root);
