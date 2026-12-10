@@ -263,8 +263,10 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {isMobile && !pickerView ? "Settings" : "Back"}
         </Button>
         {/* The mobile picker is already titled "Settings" by the app top bar,
-            so the band keeps only Back there (#6243). */}
-        {showPicker ? null : (
+            so the band keeps only Back there (#6243). That title is not a
+            heading, and no section page is open to supply one, so the picker
+            carries the page heading itself (#6780). */}
+        {showPicker ? <h1 className="sr-only">Settings</h1> : (
           <div className="min-w-0">
             <span className="surface-compact-title block truncate">
               {activeSection?.label ?? "Settings"}

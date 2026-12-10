@@ -2,7 +2,7 @@
 
 // The access page's styling (every `projects-access-*` class) lives in
 // projects.css. Import it directly so the surface is always styled — it's
-// reachable straight from the Chat → Projects tab, before any other surface
+// reachable straight from the Familiar → Projects tab, before any other surface
 // has ever mounted.
 import { toggleSetMember } from "@/lib/toggle-set-member";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -149,7 +149,7 @@ async function runAccessOp(familiarId: string, op: AccessOp, expectedAccess: Pro
 const VIEW_STORAGE_KEY = "cave:projects:view";
 
 /**
- * The Chat → Projects surface: one familiar's project-access map. Pick a
+ * The Familiar → Projects surface: one familiar's project-access map. Pick a
  * familiar, see every registered project — grouped by organization in Grid,
  * or reordered into Rows and Tree audits via the persisted toolbar switcher —
  * and click a row to cycle its direct grant — no access → read → full → none

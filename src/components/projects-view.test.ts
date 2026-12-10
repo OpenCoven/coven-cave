@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Source contracts for the Chat → Projects "Project access" page: one
+// Source contracts for the Familiar → Projects "Project access" page: one
 // familiar's access map over every registered project, cycled per row against
 // /api/project-grants. Pure derivations (sections, cycle, counts, filter,
 // bulk ops) are behaviorally tested in src/lib/projects/access-page.test.ts;

@@ -11,7 +11,7 @@ valid authority boundary and must not be silently treated as access.
 
 `GET /api/project-grants` includes a read-only `integrity` report with counts
 for stale direct grants, group grants, proposals, and their orphan project IDs.
-The Chat → Projects screen presents a repair action only when that report is
+The Familiar → Projects screen presents a repair action only when that report is
 non-empty.
 
 Repair requires an explicit local human confirmation. `POST /api/project-grants`
@@ -78,9 +78,12 @@ it change its own grants or read another turn's credentials.
   Its `overlap` names the project and folder, and says whether the access comes
   from the familiar's own grant, access groups, its workspace or the chat's
   folder. Chat shows that message and offers **Open projects**, which opens
-  the Access pane for the chat's familiar with the project in view. Projects
-  replaces the chat, so the refused message goes back in the composer;
-  attachments aren't carried.
+  Familiar → Projects on the Access pane for the chat's familiar with the
+  project in view. The Familiar page replaces the chat. Returning to Chat, or
+  pressing Back, reopens the same chat with **Retry**, which resends the
+  refused message with its attachments and controls; the message text is also
+  back in the composer. Opening another chat or changing familiar discards
+  that Retry.
 - Other harnesses aren't checked when a turn starts. An existing Write grant
   can still reach Codex and the others through `--add-dir`, so narrow it in
   Projects.

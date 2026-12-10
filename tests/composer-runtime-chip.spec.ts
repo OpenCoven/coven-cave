@@ -352,7 +352,9 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(project).toContainText("Nova workspace");
     await project.click();
     const filter = page.getByRole("textbox", { name: "Filter projects" });
-    await filter.fill("Cave");
+    await expect(filter).toBeFocused();
+    await page.keyboard.type("Cave");
+    await expect(filter).toHaveValue("Cave");
     await filter.press("Enter");
     await expect(project).toContainText("Cave");
     await expect(project).toBeFocused();
@@ -373,7 +375,13 @@ test.describe("composer runtime picker (context chips)", () => {
       expect(Math.round(target!.height * 1000) / 1000).toBeGreaterThanOrEqual(44);
     }
     await expect(draft).toHaveValue("Project-specific draft");
-    await project.click();
+    await project.focus();
+    await project.press("Enter");
+    await expect(filter).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(project).toBeFocused();
+    await project.press("Enter");
+    await expect(filter).toBeFocused();
     await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
     await expect(draft).toHaveValue("Keep this draft while inspecting context");
   });
