@@ -878,6 +878,25 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
           const next = selectFamiliarForChat(session?.familiarId ?? null);
           setView({ kind: "chat", sessionId, familiarId: next?.id ?? session?.familiarId ?? null });
         }}
+        onArchive={async (session) => {
+          const title = session.title || "New chat";
+          try {
+            // The same undo-safe sessions PATCH the chat list uses.
+            const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ archived: true }),
+            });
+            const json = (await res.json().catch(() => ({ ok: false }))) as { ok?: boolean };
+            if (!res.ok || !json.ok) throw new Error("refused");
+            announce(`“${title}” archived.`);
+            onSessionsChanged?.();
+            return true;
+          } catch {
+            announce(`Couldn’t archive “${title}”.`, "assertive");
+            return false;
+          }
+        }}
       />
     );
   }
