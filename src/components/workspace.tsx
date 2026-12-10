@@ -4090,7 +4090,8 @@ export function Workspace() {
           onStartChat={request => startWorkspaceChat(request)}
           onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
           onOpenTask={cardId => onPaletteIntent({ kind: "focus-card", cardId })}
-          onOpenTasksPage={() => setMode("board")} onOpenFamiliarAccess={() => openFamiliarProjects()} />
+          onOpenTasksPage={() => setMode("board")} onOpenFamiliarAccess={() => openFamiliarProjects()}
+          onSessionsChanged={loadSessions} />
       </section>
     ) : mode === "agents" ? (
       <FamiliarsView

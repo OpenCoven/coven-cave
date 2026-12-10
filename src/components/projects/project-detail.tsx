@@ -1,16 +1,15 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
 import { OriginChip } from "@/components/ui/origin-chip";
+import { Popover } from "@/components/ui/popover";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { Sparkline } from "@/components/ui/sparkline";
 import { Tabs } from "@/components/ui/tabs";
 import { Icon } from "@/lib/icon";
 import type { Card } from "@/lib/cave-board-types";
@@ -18,19 +17,30 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { ConsoleAccessGroup } from "@/lib/permissions-console";
 import type { AccessState } from "@/lib/projects/access-page";
 import type { AccessCell } from "@/lib/projects/project-access-matrix";
+import { copyText } from "@/lib/clipboard";
+import { revealLocalPath, revealLocalPathLabel } from "@/lib/local-path-link";
 import {
-  TASK_BUCKETS,
-  chatActivitySummary,
+  ACTIVITY_BARS_MIN_DAYS,
+  activeDays,
   chatBucketLabels,
-  daysAgo,
+  chatDayGroups,
   isRunningChatStatus,
+  type TaskBucket,
 } from "@/lib/projects/project-stats";
 import { PROJECT_TABS, PROJECT_TAB_LABELS, type ProjectTab } from "@/lib/projects/projects-page-state";
-import { sessionLifecycle, sessionLifecycleLabel } from "@/lib/session-lifecycle";
+import { sessionLifecycle } from "@/lib/session-lifecycle";
 import type { SessionRow } from "@/lib/types";
 import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 
-import { Eyebrow, MoreButton, ProjectStatusLabel, TitleButton } from "./project-bits";
+import {
+  ActivityBars,
+  MoreButton,
+  ProjectStatusLabel,
+  SectionHeader,
+  TaskStatusChip,
+  TaskStrip,
+  TitleButton,
+} from "./project-bits";
 import { ProjectAccessTab, ProjectSettingsTab, ProjectTasksTab, TaskAction, type TaskTransition } from "./project-tabs";
 import type { IndexRow } from "./projects-index-views";
 
@@ -60,6 +70,8 @@ export type ProjectDetailProps = {
   onSetAllAccess: (target: AccessState) => void;
   onStartChat: (familiarId: string) => void;
   onOpenSession: (sessionId: string, familiarId?: string | null) => void;
+  /** Archives a chat; resolves false when the desktop refused. */
+  onArchiveSession: (session: SessionRow) => Promise<boolean>;
   onOpenTask: (cardId: string) => void;
   onOpenTasksPage: () => void;
   onOpenFamiliarAccess: () => void;
@@ -93,6 +105,12 @@ export function ProjectDetail(props: ProjectDetailProps) {
   const { project, stats, status } = row;
   const idPrefix = useId().replace(/:/g, "");
   const [composerFocus, setComposerFocus] = useState(0);
+  // A state picked on the Overview's strip narrows the Tasks tab until the
+  // person clears it or leaves Tasks.
+  const [taskFilter, setTaskFilter] = useState<TaskBucket | null>(null);
+  // Archived here but not yet gone from the workspace poll.
+  const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const shownChats = useMemo(() => chats.filter((chat) => !archivedIds.has(chat.id)), [chats, archivedIds]);
 
   const familiarById = useMemo(() => new Map(familiars.map((familiar) => [familiar.id, familiar])), [familiars]);
   const reach = useMemo(() => cells.filter((cell) => cell.state !== "none"), [cells]);
@@ -114,15 +132,37 @@ export function ProjectDetail(props: ProjectDetailProps) {
   const startChat = () => {
     if (chatFamiliarId && !chatBlocked) props.onStartChat(chatFamiliarId);
   };
+  const goTab = (next: ProjectTab) => {
+    if (next !== "tasks") setTaskFilter(null);
+    props.onTab(next);
+  };
   const newTask = () => {
+    setTaskFilter(null);
     props.onTab("tasks");
     setComposerFocus((value) => value + 1);
   };
+  const openTaskState = (bucket: TaskBucket) => {
+    setTaskFilter(bucket);
+    props.onTab("tasks");
+  };
+  const archiveChat = async (session: SessionRow) => {
+    setArchivedIds((ids) => new Set(ids).add(session.id));
+    const ok = await props.onArchiveSession(session);
+    if (!ok) {
+      setArchivedIds((ids) => {
+        const next = new Set(ids);
+        next.delete(session.id);
+        return next;
+      });
+    }
+  };
 
+  // A zero count is noise; only counts that carry something show.
+  const nonZero = (value: number | undefined) => (value ? value : undefined);
   const counts: Partial<Record<ProjectTab, number>> = {
-    chats: stats.chats,
-    tasks: props.tasksUnavailable ? undefined : stats.open,
-    access: props.accessUnavailable ? undefined : reach.length,
+    chats: nonZero(stats.chats),
+    tasks: props.tasksUnavailable ? undefined : nonZero(stats.open),
+    access: props.accessUnavailable ? undefined : nonZero(reach.length),
   };
 
   return (
@@ -144,25 +184,22 @@ export function ProjectDetail(props: ProjectDetailProps) {
               {status.live ? <ProjectStatusLabel status={status} pill /> : null}
             </div>
             <div className="cave-projects__identity-meta">
-              <span className="cave-projects__root" title={project.root}>{row.displayRoot}</span>
-              {row.repoSlug && project.repoUrl ? (
-                <a className="cave-projects__repo focus-ring" href={project.repoUrl} target="_blank" rel="noreferrer">
-                  <Icon name="ph:github-logo" width={12} aria-hidden />
-                  {row.repoSlug}
-                </a>
-              ) : null}
+              <ProjectDetailsButton row={row} onOpenSettings={() => goTab("settings")} />
             </div>
           </div>
           <div className="cave-projects__actions">
             <IconButton
               icon={row.pinned ? "ph:push-pin-fill" : "ph:push-pin"}
               aria-label={row.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
-              title={row.pinned ? "Unpin" : "Pin to the top"}
-              active={row.pinned}
+              aria-pressed={row.pinned}
+              title={row.pinned ? "Pinned. Unpin" : "Pin to the top"}
+              className="cave-projects__head-pin"
+              data-pinned={row.pinned || undefined}
+              size="sm"
               onClick={props.onTogglePin}
             />
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               leadingIcon="ph:chats-circle"
               disabled={Boolean(chatBlocked)}
@@ -184,7 +221,8 @@ export function ProjectDetail(props: ProjectDetailProps) {
           ariaLabel={`${project.name} sections`}
           idPrefix={idPrefix}
           value={tab}
-          onChange={props.onTab}
+          onChange={goTab}
+          indicator="slide"
           items={PROJECT_TABS.map((id) => ({ id, label: PROJECT_TAB_LABELS[id], count: counts[id] }))}
         />
       </header>
@@ -199,6 +237,11 @@ export function ProjectDetail(props: ProjectDetailProps) {
         {tab === "overview" ? (
           <ProjectOverview
             {...props}
+            chats={shownChats}
+            onTab={goTab}
+            onOpenTaskState={openTaskState}
+            onNewTask={newTask}
+            onArchiveChat={archiveChat}
             familiarById={familiarById}
             reach={reach}
             openTasks={openTasks}
@@ -207,7 +250,8 @@ export function ProjectDetail(props: ProjectDetailProps) {
           />
         ) : tab === "chats" ? (
           <ProjectChats
-            chats={chats}
+            chats={shownChats}
+            onArchiveChat={archiveChat}
             now={now}
             familiarById={familiarById}
             chatBlocked={chatBlocked}
@@ -217,6 +261,8 @@ export function ProjectDetail(props: ProjectDetailProps) {
         ) : tab === "tasks" ? (
           <ProjectTasksTab
             tasks={tasks}
+            stateFilter={taskFilter}
+            onClearFilter={() => setTaskFilter(null)}
             openTasks={openTasks}
             completed={stats.tasks.completed}
             unavailable={props.tasksUnavailable}
@@ -294,6 +340,95 @@ function ConfirmFolderBanner({ onConfirmRoot }: { onConfirmRoot: () => Promise<C
   );
 }
 
+/**
+ * The folder and repository, out of the header until asked for: one quiet
+ * trigger at rest, and a popover that copies the path, shows the folder and
+ * opens the repository.
+ */
+function ProjectDetailsButton({ row, onOpenSettings }: { row: IndexRow; onOpenSettings: () => void }) {
+  const { project } = row;
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const revealLabel = revealLocalPathLabel();
+  const copy = async () => {
+    setNote((await copyText(project.root)) ? "Path copied." : "Couldn’t copy the path.");
+  };
+  const reveal = async () => {
+    const outcome = await revealLocalPath(project.root);
+    setNote(outcome === "revealed" ? null : outcome === "copied" ? "This window can’t open folders, so the path was copied." : "Couldn’t open the folder.");
+  };
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        className="cave-projects__details-trigger focus-ring"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setNote(null);
+          setOpen((value) => !value);
+        }}
+      >
+        <Icon name="ph:folder" width={12} aria-hidden />
+        <span className="cave-projects__details-summary">{row.repoSlug ?? row.displayRoot}</span>
+        <Icon name="ph:caret-down" width={10} aria-hidden />
+        <span className="sr-only">, folder and repository details</span>
+      </button>
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        anchorRef={anchorRef}
+        placement="bottom-start"
+        minWidth={320}
+        ariaLabel={`${project.name} details`}
+        className="cave-projects__details"
+      >
+        <div className="cave-projects__details-body">
+          <section className="cave-projects__details-group" aria-label="Folder">
+            <SectionHeader as="h4" label="Folder" />
+            <p className="cave-projects__details-path" title={project.root}>{project.root}</p>
+            <div className="cave-projects__details-actions">
+              <Button variant="secondary" size="xs" leadingIcon="ph:copy" onClick={() => void copy()}>
+                Copy path
+              </Button>
+              <Button variant="ghost" size="xs" leadingIcon="ph:folder-open" onClick={() => void reveal()}>
+                {revealLabel}
+              </Button>
+            </div>
+          </section>
+          <section className="cave-projects__details-group" aria-label="Repository">
+            <SectionHeader as="h4" label="Repository" />
+            {row.repoSlug && project.repoUrl ? (
+              <a className="cave-projects__details-repo focus-ring" href={project.repoUrl} target="_blank" rel="noreferrer">
+                <Icon name="ph:github-logo" width={14} aria-hidden />
+                {row.repoSlug}
+                <span className="cave-projects__muted">Open on GitHub</span>
+              </a>
+            ) : (
+              <p className="cave-projects__muted">
+                No repository linked.{" "}
+                <button
+                  type="button"
+                  className="cave-projects__inline-action focus-ring"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenSettings();
+                  }}
+                >
+                  Add one in Settings
+                </button>
+              </p>
+            )}
+          </section>
+          <p className="cave-projects__details-note" role="status">{note ?? ""}</p>
+        </div>
+      </Popover>
+    </>
+  );
+}
+
 function ProjectOverview({
   row,
   now,
@@ -310,18 +445,24 @@ function ProjectOverview({
   onConfirmRoot,
   onRetryTasks,
   onStartProjectChat,
+  onOpenTaskState,
+  onNewTask,
+  onArchiveChat,
 }: ProjectDetailProps & {
   familiarById: FamiliarLookup;
   reach: readonly AccessCell[];
   openTasks: readonly Card[];
   chatBlocked: string | null;
   onStartProjectChat: () => void;
+  onOpenTaskState: (bucket: TaskBucket) => void;
+  onNewTask: () => void;
+  onArchiveChat: (session: SessionRow) => Promise<void>;
 }) {
   const { project, stats } = row;
   const waiting = openTasks.filter((card) => card.lifecycle === "review" || card.lifecycle === "failed");
   const recent = chats.slice(0, 5);
   const labels = useMemo(() => chatBucketLabels(now), [now]);
-  const points = stats.chatBuckets.map((value, index) => ({ label: labels[index] ?? "", value }));
+  const showBars = activeDays(stats.chatBuckets) >= ACTIVITY_BARS_MIN_DAYS;
 
   return (
     <div className="cave-projects__overview">
@@ -340,7 +481,7 @@ function ProjectOverview({
                   <span className="cave-projects__secondary">
                     {(card.familiarId && familiarById.get(card.familiarId)?.display_name) || "Unassigned"}
                   </span>
-                  <LifecycleBadge lifecycle={card.lifecycle} needsHuman={card.lifecycle === "review"} />
+                  <TaskStatusChip lifecycle={card.lifecycle} />
                   <TaskAction card={card} onTransition={onTransitionTask} />
                 </li>
               ))}
@@ -354,25 +495,16 @@ function ProjectOverview({
             <Button variant="secondary" size="xs" onClick={onRetryTasks}>Retry</Button>
           </section>
         ) : (
-          <section aria-label="Tasks by state">
-            <dl className="cave-projects__lifecycle">
-              {TASK_BUCKETS.map((bucket) => (
-                <div key={bucket} className="cave-projects__lifecycle-cell">
-                  <dt><LifecycleBadge lifecycle={bucket} /></dt>
-                  <dd className="cave-projects__lifecycle-count">{stats.tasks[bucket]}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          <TaskStrip tasks={stats.tasks} onOpenState={onOpenTaskState} onStart={onNewTask} />
         )}
 
         <section aria-labelledby="cave-projects-recent-chats">
-          <div className="cave-projects__section-row">
-            <Eyebrow><span id="cave-projects-recent-chats">Recent chats</span></Eyebrow>
-            {chats.length > recent.length ? (
-              <MoreButton onClick={() => onTab("chats")}>All {chats.length}</MoreButton>
-            ) : null}
-          </div>
+          <SectionHeader
+            id="cave-projects-recent-chats"
+            label="Recent chats"
+            count={chats.length > 0 ? chats.length : undefined}
+            action={chats.length > recent.length ? <MoreButton onClick={() => onTab("chats")}>All chats</MoreButton> : null}
+          />
           {recent.length === 0 ? (
             <EmptyState
               compact
@@ -388,7 +520,15 @@ function ProjectOverview({
           ) : (
             <ul className="cave-projects__chat-list">
               {recent.map((chat) => (
-                <ChatRow key={chat.id} chat={chat} now={now} familiarById={familiarById} onOpenSession={onOpenSession} compact />
+                <ChatRow
+                  key={chat.id}
+                  chat={chat}
+                  now={now}
+                  familiarById={familiarById}
+                  onOpenSession={onOpenSession}
+                  onArchive={onArchiveChat}
+                  compact
+                />
               ))}
             </ul>
           )}
@@ -397,7 +537,12 @@ function ProjectOverview({
 
       <aside className="cave-projects__overview-aside">
         <section className="cave-projects__panel" aria-labelledby="cave-projects-familiars-here">
-          <Eyebrow><span id="cave-projects-familiars-here">Familiars here</span></Eyebrow>
+          <SectionHeader
+            id="cave-projects-familiars-here"
+            label="Familiars here"
+            count={reach.length > 0 ? reach.length : undefined}
+            action={<MoreButton onClick={() => onTab("access")}>Manage</MoreButton>}
+          />
           {reach.length === 0 ? (
             <p className="cave-projects__muted">No familiar can see this project yet.</p>
           ) : (
@@ -422,18 +567,19 @@ function ProjectOverview({
               })}
             </ul>
           )}
-          <MoreButton onClick={() => onTab("access")}>Manage access</MoreButton>
         </section>
         <section className="cave-projects__panel" aria-labelledby="cave-projects-activity">
-          <Eyebrow><span id="cave-projects-activity">Activity</span></Eyebrow>
-          <span className="cave-projects__spark" role="img" aria-label={chatActivitySummary(stats)}>
-            <Sparkline points={points} color="var(--accent-presence)" height={48} />
-          </span>
-          <p className="cave-projects__secondary">
-            {stats.recentChats} chat{stats.recentChats === 1 ? "" : "s"} · 14 days
-          </p>
-          <p className="cave-projects__muted">
-            Last active <RelativeTime iso={stats.lastActiveAt} now={now} fallback="never" />
+          <SectionHeader id="cave-projects-activity" label="Activity" />
+          {showBars ? <ActivityBars buckets={stats.chatBuckets} labels={labels} /> : null}
+          <p className="cave-projects__activity-line">
+            {stats.recentChats === 0
+              ? "No chats in 14 days"
+              : `${stats.recentChats} chat${stats.recentChats === 1 ? "" : "s"} in 14 days`}
+            {stats.lastActiveAt ? (
+              <>
+                , last active <RelativeTime iso={stats.lastActiveAt} now={now} />
+              </>
+            ) : null}
           </p>
         </section>
       </aside>
@@ -441,52 +587,86 @@ function ProjectOverview({
   );
 }
 
+/** What a chat row says about its state: live work, a question waiting on
+ *  you, or a failure. A settled or idle chat says nothing. */
+function chatState(chat: SessionRow): { label: string; tone: "accent" | "warning" | "danger" } | null {
+  const lifecycle = sessionLifecycle({ status: chat.status, attention: chat.attention });
+  if (lifecycle === "running") return { label: "Running", tone: "accent" };
+  if (lifecycle === "awaiting" || lifecycle === "blocked") return { label: "Needs you", tone: "warning" };
+  if (lifecycle === "failed") return { label: "Failed", tone: "danger" };
+  return null;
+}
+
 function ChatRow({
   chat,
   now,
   familiarById,
   onOpenSession,
+  onArchive,
   compact = false,
 }: {
   chat: SessionRow;
   now: number;
   familiarById: FamiliarLookup;
   onOpenSession: (sessionId: string, familiarId?: string | null) => void;
+  onArchive: (session: SessionRow) => Promise<void>;
   compact?: boolean;
 }) {
-  const lifecycle = sessionLifecycle({ status: chat.status, attention: chat.attention });
-  const stateLabel = sessionLifecycleLabel(lifecycle);
+  const state = chatState(chat);
   const familiar = chat.familiarId ? familiarById.get(chat.familiarId) : undefined;
   const branch = chat.workBranch ?? chat.git?.branch ?? null;
+  const title = chat.title || "Untitled chat";
+  const open = () => onOpenSession(chat.id, chat.familiarId);
   return (
-    <li className="cave-projects__chat-row">
-      <span className="cave-projects__chat-dot" data-state={lifecycle} role="img" aria-label={stateLabel} title={stateLabel} />
+    <li className="cave-projects__chat-row reveal-scope">
+      {familiar ? (
+        <span className="cave-projects__chat-face" role="img" aria-label={familiar.display_name} title={familiar.display_name}>
+          <FamiliarAvatar familiar={familiar} size="sm" />
+        </span>
+      ) : (
+        <span className="cave-projects__chat-face cave-projects__chat-face--none" aria-hidden />
+      )}
       {compact || !chat.origin ? null : <OriginChip origin={chat.origin} iconOnly />}
-      <TitleButton onClick={() => onOpenSession(chat.id, chat.familiarId)}>{chat.title || "Untitled chat"}</TitleButton>
-      {compact || !branch ? null : (
-        <span className="cave-projects__chat-git">
-          {branch}
-          {chat.diff ? (
-            <span className="cave-projects__chat-diff">
-              {" "}
-              <span data-sign="add">+{chat.diff.additions}</span> <span data-sign="del">−{chat.diff.deletions}</span>
+      {/* Title and meta share a column, so a narrow row puts the meta under
+          the title instead of squeezing the title to a word. */}
+      <span className="cave-projects__chat-main">
+        <TitleButton onClick={open}>{title}</TitleButton>
+        <span className="cave-projects__chat-meta">
+          {compact || !branch ? null : (
+            <span className="cave-projects__chat-git">
+              {branch}
+              {chat.diff ? (
+                <span className="cave-projects__chat-diff">
+                  {" "}
+                  <span data-sign="add">+{chat.diff.additions}</span> <span data-sign="del">−{chat.diff.deletions}</span>
+                </span>
+              ) : null}
+            </span>
+          )}
+          {state ? (
+            <span className="cave-projects__status cave-projects__status--chip" data-tone={state.tone}>
+              {state.tone === "accent" ? <span className="cave-projects__status-dot" aria-hidden /> : null}
+              {state.label}
             </span>
           ) : null}
+          <span className="cave-projects__chat-when">
+            {state?.tone === "accent" ? "Now" : <RelativeTime iso={chat.updated_at} now={now} />}
+          </span>
         </span>
-      )}
-      <span className="cave-projects__secondary cave-projects__chat-familiar">{familiar?.display_name ?? ""}</span>
-      <span className="cave-projects__chat-when">
-        {lifecycle === "running" ? "Now" : <RelativeTime iso={chat.updated_at} now={now} />}
+      </span>
+      <span className="cave-projects__chat-actions reveal-on-hover">
+        <IconButton icon="ph:arrow-up-right" size="sm" aria-label={`Open “${title}”`} title="Open" onClick={open} />
+        <IconButton
+          icon="ph:archive"
+          size="sm"
+          aria-label={`Archive “${title}”`}
+          title="Archive"
+          onClick={() => void onArchive(chat)}
+        />
       </span>
     </li>
   );
 }
-
-const CHAT_GROUPS = [
-  { label: "Today", match: (age: number) => age <= 0 },
-  { label: "Yesterday", match: (age: number) => age === 1 },
-  { label: "Earlier", match: (age: number) => age > 1 },
-] as const;
 
 function ProjectChats({
   chats,
@@ -495,6 +675,7 @@ function ProjectChats({
   chatBlocked,
   onStartProjectChat,
   onOpenSession,
+  onArchiveChat,
 }: {
   chats: readonly SessionRow[];
   now: number;
@@ -502,17 +683,9 @@ function ProjectChats({
   chatBlocked: string | null;
   onStartProjectChat: () => void;
   onOpenSession: (sessionId: string, familiarId?: string | null) => void;
+  onArchiveChat: (session: SessionRow) => Promise<void>;
 }) {
-  const groups = useMemo(() => {
-    const aged = chats.map((chat) => {
-      const updated = Date.parse(chat.updated_at);
-      return { chat, age: Number.isFinite(updated) ? daysAgo(updated, now) : Number.POSITIVE_INFINITY };
-    });
-    return CHAT_GROUPS.map((group) => ({
-      label: group.label,
-      chats: aged.filter((entry) => group.match(entry.age)).map((entry) => entry.chat),
-    })).filter((group) => group.chats.length > 0);
-  }, [chats, now]);
+  const groups = useMemo(() => chatDayGroups(chats, now), [chats, now]);
 
   if (chats.length === 0) {
     return (
@@ -528,18 +701,27 @@ function ProjectChats({
       />
     );
   }
+  const rows = (list: readonly SessionRow[]) => (
+    <ul className="cave-projects__chat-list">
+      {list.map((chat) => (
+        <ChatRow key={chat.id} chat={chat} now={now} familiarById={familiarById} onOpenSession={onOpenSession} onArchive={onArchiveChat} />
+      ))}
+    </ul>
+  );
   return (
     <div className="cave-projects__narrow">
-      {groups.map((group) => (
-        <section key={group.label} className="cave-projects__chat-group" aria-label={`${group.label}’s chats`}>
-          <Eyebrow>{group.label}</Eyebrow>
-          <ul className="cave-projects__chat-list">
-            {group.chats.map((chat) => (
-              <ChatRow key={chat.id} chat={chat} now={now} familiarById={familiarById} onOpenSession={onOpenSession} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {groups.map((group) =>
+        group.label ? (
+          <section key={group.label} className="cave-projects__chat-group" aria-label={`${group.label}’s chats`}>
+            <SectionHeader label={group.label} count={group.chats.length} />
+            {rows(group.chats)}
+          </section>
+        ) : (
+          <section key="all" className="cave-projects__chat-group" aria-label="Chats">
+            {rows(group.chats)}
+          </section>
+        ),
+      )}
     </div>
   );
 }

@@ -34,6 +34,8 @@ export type ProjectsStore = {
   projects: ProjectRow[];
   grants: GrantRow[];
   cards: CardRow[];
+  /** Chats archived through the page; the list leaves them out. */
+  archivedSessionIds: string[];
   /** Every mutating request the page sent, in order. */
   requests: Array<{ method: string; path: string; body: unknown }>;
 };
@@ -165,6 +167,7 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
     projects: options.projects ?? seedProjects(),
     grants: [...(options.grants ?? SEED_GRANTS)],
     cards: seedCards(),
+    archivedSessionIds: [],
     requests: [],
   };
   let projectLoadFailures = options.failProjectLoads ?? 0;
@@ -183,7 +186,20 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
   }, options.storage ?? {});
 
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: SESSIONS } }));
+  // Registered first so the list route below answers list reads before it.
+  await page.route("**/api/sessions/*", async (route) => {
+    const request = route.request();
+    if (request.method() !== "PATCH") return route.fallback();
+    const path = new URL(request.url()).pathname;
+    const payload = body(route);
+    store.requests.push({ method: "PATCH", path, body: payload });
+    const id = decodeURIComponent(path.split("/").pop() ?? "");
+    if (payload.archived === true) store.archivedSessionIds.push(id);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/sessions/list**", (route) =>
+    route.fulfill({ json: { ok: true, sessions: SESSIONS.filter((s) => !store.archivedSessionIds.includes(s.id)) } }),
+  );
 
   await page.route("**/api/board**", async (route) => {
     const request = route.request();
