@@ -7,7 +7,10 @@
    following siblings. */
 .floating-notice-anchor {
   position: relative;
-  z-index: 30;
+  /* Above the page's own sticky layers (the phone chat list's header sits at
+     45 and shares this stacking context), below popovers and menus (50+), so
+     the notice is never covered by the content it floats over. */
+  z-index: 48;
   flex: none;
   block-size: 0;
   inline-size: 100%;

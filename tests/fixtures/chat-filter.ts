@@ -67,3 +67,12 @@ export function chatFilterAtAllChats(page: Page): Locator {
     // The phone chat-list sheet repeats the button while it is open.
     : page.getByRole("button", { name: "Filter chats: All familiars", exact: true }).first();
 }
+
+/**
+ * Cave's search entry: the title-bar search field on phones, or the search
+ * button at the top of the familiar column from 1024px. Either one painting is
+ * the shell's "chrome is up" signal that specs used to read off the field.
+ */
+export function shellSearchEntry(page: Page): Locator {
+  return page.getByRole("searchbox").or(page.getByRole("button", { name: "Search Cave", exact: true })).first();
+}
