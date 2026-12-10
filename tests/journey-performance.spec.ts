@@ -277,9 +277,16 @@ const replyMarker = (page: Page, marker = "JOURNEY-REPLY-END") =>
   chatMain(page).locator(".cave-bubble-assistant").last().getByText(marker);
 
 /** A thread in the chat list: the rail on desktop, the Chats list on phones. */
-function threadRow(page: Page, letter: string): Locator {
-  return page.locator(".cnav__thread-main", { hasText: `Journey thread ${letter}` })
-    .or(page.locator(".chat-surface").getByRole("button", { name: new RegExp(`Journey thread ${letter}`) }))
+/**
+ * The row a tap actually reaches. On phones the navigation drawer can open over
+ * the chat list, and both lists stay "visible" to Playwright, so prefer the
+ * drawer's row when it is showing; the chat list's row underneath would only
+ * take the drawer's click.
+ */
+async function threadRow(page: Page, letter: string): Promise<Locator> {
+  const drawerRow = page.locator(".cnav__thread-main", { hasText: `Journey thread ${letter}` }).filter({ visible: true });
+  if (await drawerRow.count()) return drawerRow.first();
+  return page.locator(".chat-surface").getByRole("button", { name: new RegExp(`Journey thread ${letter}`) })
     .filter({ visible: true }).first();
 }
 
@@ -317,12 +324,11 @@ async function ensureComposer(run: Run) {
 /** Open a thread from wherever the chat list lives at this viewport. */
 async function openThread(run: Run, letter: string) {
   const { page } = run;
-  const row = threadRow(page, letter);
-  if (!(await row.isVisible())) {
+  if (!(await (await threadRow(page, letter)).isVisible())) {
     // Phones show one thread at a time; the list is behind Show chat list.
     await run.step(() => page.getByRole("button", { name: "Show chat list", exact: true }).filter({ visible: true }).first().click());
   }
-  await run.step(() => threadRow(page, letter).click());
+  await run.step(async () => (await threadRow(page, letter)).click());
   await lastTurnOf(page, letter);
 }
 

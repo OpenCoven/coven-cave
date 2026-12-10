@@ -67,7 +67,9 @@ export function agyFamiliesToOptions(families: readonly AgyModelFamily[]): Runti
   }));
 }
 
-const defaultRun: NonNullable<AgyModelDependencies["run"]> = (command, args, env, timeoutMs, maxBytes) =>
+/** Run one bounded `agy` subcommand: stdout only, killed past its time or
+ * byte budget. Shared with the quota reader (#6854). */
+export const runAgyCommand: NonNullable<AgyModelDependencies["run"]> = (command, args, env, timeoutMs, maxBytes) =>
   new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
     try {
@@ -185,7 +187,7 @@ export async function listAgyModelInventory(
   let discovery = inFlight.get(key);
   if (!discovery) {
     discovery = (async () => {
-      const result = await (dependencies.run ?? defaultRun)(
+      const result = await (dependencies.run ?? runAgyCommand)(
         launch.command,
         [...launch.fixedArgs, "models"],
         env,
