@@ -159,11 +159,15 @@ const defaultE2e = ciWorkflow.jobs["frontend-e2e"].steps.find(
 );
 assert.ok(defaultE2e, "CI keeps default-off end-to-end coverage");
 // Pull requests leave the full Pixel 5 and iPhone 13 projects to nightly,
-// release candidate and ci:full, in four shards instead of six (#6804).
-assert.equal(ciWorkflow.jobs["frontend-e2e"].name, "Frontend E2E (${{ matrix.shard }}/${{ needs.paths.outputs.e2e_shard_total }})");
+// release candidate and ci:full, in four shards instead of six (#6804). A
+// pull request that changes specs runs only those, in one job (#6822).
+assert.equal(
+  ciWorkflow.jobs["frontend-e2e"].name,
+  "Frontend E2E (${{ needs.paths.outputs.e2e_mode == 'specs' && 'changed specs' || format('{0}/{1}', matrix.shard, needs.paths.outputs.e2e_shard_total) }})",
+);
 assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy.matrix.shard, "${{ fromJSON(needs.paths.outputs.e2e_shards) }}");
 assert.equal(ciWorkflow.jobs["frontend-e2e"].strategy["fail-fast"], false);
-for (const output of ["phones", "e2e_shards", "e2e_shard_total"]) {
+for (const output of ["phones", "e2e_shards", "e2e_shard_total", "e2e_mode", "e2e_specs"]) {
   assert.equal(paths.outputs[output], `\${{ steps.paths.outputs.${output} }}`, `Select validation exports ${output}`);
 }
 assert.deepEqual(
@@ -172,8 +176,21 @@ assert.deepEqual(
     PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
     PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
     CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
+    CAVE_E2E_SPEC_FILES: "${{ needs.paths.outputs.e2e_specs }}",
   },
-  "the shard, the shard count and the phone-project choice reach the runner and its diagnostics",
+  "the shard, the shard count, the phone-project choice and the changed specs reach the runner and its diagnostics",
+);
+// The spec list comes from a pull request's file names. It reaches the runner
+// as an environment value and is never expanded into a shell line.
+for (const [id, job] of Object.entries(ciWorkflow.jobs)) {
+  for (const step of job.steps ?? []) {
+    assert.doesNotMatch(step.run ?? "", /e2e_specs/, `${id} must not interpolate the changed-spec list into a script`);
+  }
+}
+assert.match(
+  pathSelector.run,
+  /changed_specs=false\n\s*if \[ -n "\$PR_NUMBER" \]; then\n[\s\S]*changed_specs=true\n\s*fi\n\s*node scripts\/ci-paths\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --full "\$full" --changed-specs "\$changed_specs" >> "\$GITHUB_OUTPUT"/,
+  "only a pull request (or a recovery run that names one) runs just its changed specs; a push keeps the path-based suite",
 );
 assert.match(
   defaultE2e.run,
@@ -429,6 +446,19 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
 assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
   env: { ...aggregateEnvironment, VALIDATION_LANES: "", FRONTEND_VALIDATION_RESULT: "skipped" },
 }).status, 0, "a missing lane list cannot skip the validation matrix");
+// A pull request that changes no spec selects no browser job (#6822): the
+// gate passes without one, and still fails when a selected one was skipped.
+const noBrowserJob = {
+  ...aggregateEnvironment,
+  E2E_ENABLED: "false",
+  FRONTEND_E2E_RESULT: "skipped",
+  AGENTIC_ENABLED: "false",
+  FRONTEND_E2E_AGENTIC_RESULT: "skipped",
+};
+assert.equal(spawnSync("bash", ["-c", prerequisite.run], { env: noBrowserJob }).status, 0,
+  "a frontend change that selects no spec does not wait for a browser job");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], { env: { ...noBrowserJob, E2E_ENABLED: "true" } }).status, 0,
+  "a selected browser job that was skipped cannot pass");
 assert.equal(
   ciWorkflow.jobs.build.steps.some((step) => step.run?.includes("playwright test")),
   false,

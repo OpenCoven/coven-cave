@@ -153,6 +153,8 @@ jobs:
       phones: ${{ steps.paths.outputs.phones }}
       e2e_shards: ${{ steps.paths.outputs.e2e_shards }}
       e2e_shard_total: ${{ steps.paths.outputs.e2e_shard_total }}
+      e2e_mode: ${{ steps.paths.outputs.e2e_mode }}
+      e2e_specs: ${{ steps.paths.outputs.e2e_specs }}
       validation_lanes: ${{ steps.paths.outputs.validation_lanes }}
       run_base_ref: ${{ steps.base_snapshot.outputs.run_base_ref }}
       run_base_sha: ${{ steps.base_snapshot.outputs.run_base_sha }}
@@ -191,6 +193,9 @@ jobs:
       # when a file they import changes; agentic E2E runs at release candidate
       # and nightly (#6805). The `ci:full` label runs every lane. It is read
       # live, so adding it and re-running the workflow (or pushing) applies it.
+      # A pull request runs only the Playwright specs it changes, in one job,
+      # and none when it changes no spec (#6822); a push keeps the path-based
+      # suite. The selector prints its reason to this step's log.
       - id: paths
         name: Select path-aware validation
         env:
@@ -201,10 +206,12 @@ jobs:
         run: |
           set -euo pipefail
           full=false
+          changed_specs=false
           if [ -n "$PR_NUMBER" ]; then
             full="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'any(.labels[]; .name == "ci:full")')"
+            changed_specs=true
           fi
-          node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --full "$full" >> "$GITHUB_OUTPUT"
+          node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --full "$full" --changed-specs "$changed_specs" >> "$GITHUB_OUTPUT"
 
       - run: node scripts/check-conflict-markers.mjs
       - run: node --test scripts/ci-paths.test.mjs
@@ -520,7 +527,7 @@ jobs:
         run: node scripts/build-with-retry.mjs
 
   frontend-e2e:
-    name: Frontend E2E (${{ matrix.shard }}/${{ needs.paths.outputs.e2e_shard_total }})
+    name: Frontend E2E (${{ needs.paths.outputs.e2e_mode == 'specs' && 'changed specs' || format('{0}/{1}', matrix.shard, needs.paths.outputs.e2e_shard_total) }})
     needs: paths
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
@@ -532,8 +539,9 @@ jobs:
         # Six partitions retain every case without splitting serial suites.
         # Pull requests run only the chart specs on Pixel 5 and iPhone 13
         # (#6738) and leave the full phone projects to nightly, release
-        # candidate and ci:full, in four shards (#6804). Select validation
-        # chooses both.
+        # candidate and ci:full, in four shards (#6804). A pull request that
+        # changes specs runs only those files, in one job with the phone
+        # projects whole (#6822). Select validation chooses all of it.
         shard: ${{ fromJSON(needs.paths.outputs.e2e_shards) }}
     env:
       NEXT_PUBLIC_CAVE_CRAFTS: "1"
@@ -576,6 +584,9 @@ jobs:
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}
           PLAYWRIGHT_SHARD_TOTAL: ${{ needs.paths.outputs.e2e_shard_total }}
           CAVE_E2E_PHONE_PROJECTS: ${{ needs.paths.outputs.phones }}
+          # The changed specs, as JSON. The evidence runner validates and
+          # applies the list; it is never expanded into this script.
+          CAVE_E2E_SPEC_FILES: ${{ needs.paths.outputs.e2e_specs }}
         run: |
           set -euo pipefail
 
@@ -846,7 +857,7 @@ jobs:
         run: |
           echo "frontend=${{ needs.paths.outputs.frontend }}"
           echo "rust=${{ needs.paths.outputs.rust }}"
-          echo "e2e=${{ needs.paths.outputs.e2e }}"
+          echo "e2e=${{ needs.paths.outputs.e2e }} (browser mode: ${{ needs.paths.outputs.e2e_mode }})"
           echo "ios=${{ needs.paths.outputs.ios }} (${{ needs.ios.result }})"
           echo "docs=${{ needs.paths.outputs.docs }}"
           echo "conformance=${{ needs.paths.outputs.conformance }}"

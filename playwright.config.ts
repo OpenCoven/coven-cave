@@ -149,10 +149,11 @@ writeFileSync(E2E_QUEUE_PROJECT_PATH, JSON.stringify({ version: 1, projectId: "e
 // Seed real durable progress rather than adding a production test bypass.
 mkdirSync(E2E_CAVE_HOME, { recursive: true });
 const firstFamiliarGate = process.env.CAVE_FIRST_FAMILIAR_E2E === "1";
-// Pull requests run desktop Chromium, the targeted WebKit/iPhone projects and
-// only the chart specs on Pixel 5 and iPhone 13, so a chart PR still proves
-// phone-width readability (#6738). The full phone projects run nightly, at
-// release candidate and with the ci:full label (#6804). Unset keeps every
+// The pull-request suite runs desktop Chromium, the targeted WebKit/iPhone
+// projects and only the chart specs on Pixel 5 and iPhone 13, so a chart PR
+// still proves phone-width readability (#6738). The full phone projects run
+// nightly, at release candidate and with the ci:full label (#6804), and when
+// a pull request runs just the specs it changed (#6822). Unset keeps every
 // project whole.
 const phoneProjectsSetting = process.env.CAVE_E2E_PHONE_PROJECTS ?? "true";
 if (phoneProjectsSetting !== "true" && phoneProjectsSetting !== "false") {
