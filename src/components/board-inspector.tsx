@@ -72,6 +72,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { BoardGateReview } from "./board-gate-review";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { caveAgenticRecommendations } from "@/lib/feature-flags";
+import { AGY_SURFACE_UNAVAILABLE } from "@/lib/agy-surfaces";
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
@@ -1485,6 +1486,7 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
       const body = (await response.json().catch(() => null)) as {
         ok?: boolean;
         card?: Card;
+        code?: string;
         error?: string;
       } | null;
       if (
@@ -1494,7 +1496,9 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
         return;
       }
       if (!response.ok || !body?.ok || !body.card) {
-        const message = action === "generate"
+        const message = body?.code === AGY_SURFACE_UNAVAILABLE && body.error
+          ? body.error
+          : action === "generate"
           ? body?.error === "stale_context"
             ? "The task changed before recommendations could be generated. Try Enhance again."
             : "Recommendations could not be generated. Try Enhance again."

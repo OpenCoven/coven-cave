@@ -964,6 +964,34 @@ try {
     [["cancelled", "cancelled"]],
   );
 
+  // #6856: an AGY familiar is refused with readable copy before `coven run`,
+  // which has no AGY runtime until #6860.
+  {
+    const target = await board.createCard({ title: "AGY enhance target" });
+    const context = enhance.buildBoardAgenticContext(target, (await board.loadBoard()).cards);
+    const runs: unknown[][] = [];
+    const route = createBoardEnhanceRoute({
+      loadBoard: board.loadBoard,
+      loadConfig: async () => ({}) as never,
+      bindingFor: () => ({ harness: "agy" }) as never,
+      isTrustedHarness: () => true,
+      resolveWorkspace: async () => undefined,
+      supportsModel: async () => true,
+      runFamiliar: async (...args: unknown[]) => { runs.push(args); return ""; },
+    });
+    const refused = await route(
+      request(target.id, { intent: "board-agentic-enhance", action: "generate", familiarId: "vega", contextFingerprint: context.fingerprint }),
+      { params: Promise.resolve({ id: target.id }) },
+    );
+    assert.equal(refused.status, 501);
+    assert.deepEqual(await refused.json(), {
+      ok: false,
+      code: "agy_surface_unavailable",
+      error: "Enhance can't use the Antigravity CLI yet. It runs in Chat and board tasks only. Choose a familiar on another runtime.",
+    });
+    assert.equal(runs.length, 0, "no coven run starts for AGY");
+  }
+
   const routeSource = await readFile(new URL("./route.ts", import.meta.url), "utf8");
   assert.doesNotMatch(routeSource, /transitionCard|dispatch/i, "Enhance never dispatches or transitions work");
 

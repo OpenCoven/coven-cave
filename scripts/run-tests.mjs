@@ -1857,6 +1857,7 @@ export const SUITES = {
     "src/lib/agy-bin.test.ts",
     "src/lib/agy-models.test.ts",
     "src/lib/agy-quota.test.ts",
+    "src/lib/agy-surfaces.test.ts",
     "src/lib/runtime-availability.test.ts",
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",
