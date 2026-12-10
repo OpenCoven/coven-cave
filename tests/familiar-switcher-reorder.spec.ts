@@ -19,14 +19,20 @@ test("familiars reorder by keyboard from the switcher and the order is saved", a
     .getByRole("button", { name: /^Drag to reorder / });
   await expect(rows).toHaveText(["Cody", "Sage"]);
 
-  // The keyboard sensor starts listening for arrow keys a tick after pick-up,
-  // and reports each step in its live region, so wait on both.
+  // dnd-kit's keyboard sensor marks the row picked up at once but adds its
+  // arrow-key listener in a timeout, and nothing on the page shows when that
+  // has happened. On a busy runner an ArrowDown sent right after pick-up
+  // arrives first and is lost (#6830), so press it until the move is
+  // announced. Once Cody is over Sage, a further press has no row below to go to.
   const cody = rows.filter({ hasText: "Cody" });
   await cody.focus();
   await page.keyboard.press("Space");
   await expect(cody).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByText("Draggable item cody was moved over droppable area sage.")).toBeAttached();
+  const movedOverSage = page.getByText("Draggable item cody was moved over droppable area sage.");
+  await expect(async () => {
+    await page.keyboard.press("ArrowDown");
+    await expect(movedOverSage).toBeAttached({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await page.keyboard.press("Space");
 
   await expect(rows).toHaveText(["Sage", "Cody"]);
