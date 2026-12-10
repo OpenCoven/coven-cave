@@ -3,11 +3,11 @@
 import { useMemo } from "react";
 import { Icon } from "@/lib/icon";
 import type { IconName } from "@/lib/icon";
-import { PulseBars } from "@/components/ui/pulse-bars";
+import { BarChart, type BarDatum } from "@/components/ui/charts/bar-chart";
 import { RelativeTime } from "@/components/ui/relative-time";
 import type { FamiliarCardStats } from "@/components/familiars-view-stats";
 import type { FamiliarGrowthReport as FamiliarGrowthReportModel, GrowthSignal } from "@/lib/familiar-growth-signals";
-import { buildSessionPulse, pulseDelta, pulseTotal } from "@/lib/session-pulse";
+import { buildSessionPulse, pulseDelta, pulseSummary, pulseTotal, sessionCountLabel } from "@/lib/session-pulse";
 import type { RetroOutcome, RetroRun, RetroTrack } from "@/lib/retro-runs";
 import type { Familiar, SessionRow } from "@/lib/types";
 
@@ -156,6 +156,13 @@ export function FamiliarGrowthReport({
   );
   const weekDelta = pulseDelta(pulse);
   const totalSessions14d = pulseTotal(pulse);
+  // A window with no sessions passes nothing, so the chart says so and offers
+  // a next step instead of drawing fourteen empty columns.
+  const activity = useMemo<BarDatum[]>(
+    () => (totalSessions14d === 0 ? [] : pulse.map((day) => ({ label: day.label, value: day.count }))),
+    [pulse, totalSessions14d],
+  );
+  const familiarName = familiar.display_name || familiar.id;
   const acceptedRuns = TRACKS.reduce((sum, track) => sum + report.trackStats[track].accepted, 0);
   const totalRuns = TRACKS.reduce((sum, track) => sum + report.trackStats[track].total, 0);
 
@@ -226,12 +233,31 @@ export function FamiliarGrowthReport({
             <Icon name="ph:caret-right" width={11} aria-hidden />
           </a>
         </div>
-        <PulseBars
-          pulse={pulse}
-          size="lg"
-          showTips
-          label={`Session activity over the last 14 days: ${totalSessions14d} session${totalSessions14d === 1 ? "" : "s"}`}
-        />
+        <div className="growth-activity-chart">
+          <BarChart
+            data={activity}
+            height={112}
+            defaultColor="var(--chart-1)"
+            ariaLabel={pulseSummary(pulse, familiarName)}
+            formatValue={sessionCountLabel}
+            subject="session activity"
+            emptyHint={
+              <>
+                No sessions with {familiarName} in the last 14 days.{" "}
+                {latestSession ? (
+                  <a className="focus-ring" href={`/#chat-${encodeURIComponent(latestSession.id)}`}>
+                    Resume the latest session
+                  </a>
+                ) : (
+                  <a className="focus-ring" href="/?mode=chat">
+                    Start a chat
+                  </a>
+                )}{" "}
+                and its activity shows here.
+              </>
+            }
+          />
+        </div>
       </section>
 
       <section className="growth-section" aria-labelledby="growth-retro-tracks">

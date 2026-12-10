@@ -136,8 +136,15 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* Start and Open are the card's one action. The stack only renders on phones,
+   so they take the touch target outright; at 22px they were half of it
+   (#6779). */
+.board-card-stack__row-footer > .ui-btn {
+  min-height: var(--touch-target);
+  padding-inline: var(--space-3);
+}
 .board-card-stack__priority-pill {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;

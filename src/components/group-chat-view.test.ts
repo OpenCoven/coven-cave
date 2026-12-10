@@ -423,7 +423,7 @@ test("Group Chat is a tab inside the Chat surface, not a standalone page", () =>
   );
   assert.match(
     chatSurface,
-    /chat-scope-group-btn[\s\S]*onClick=\{\(\) => window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\)\}/,
+    /const toggleGroupChat = useCallback\([\s\S]*?window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);[\s\S]*?chat-scope-group-btn[\s\S]*?onClick=\{\(event\) => toggleGroupChat\(event\.currentTarget\)\}/,
     "ChatSurface routes its demoted Group icon through workspace navigation so history preserves the coven scope",
   );
   assert.match(

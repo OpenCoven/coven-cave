@@ -953,7 +953,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
           {!compact && (
             <>
-              <span role="group" aria-label="Filter sessions by status" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+              <span role="group" aria-label="Filter sessions by status" className="chat-sessions-status flex min-w-0 items-center gap-0.5 overflow-x-auto">
                 <Button
                   variant="ghost"
                   size="sm"
