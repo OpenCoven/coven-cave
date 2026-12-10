@@ -1,0 +1,7 @@
+Authentication required. Please visit the URL to log in:
+  https://example.invalid/sign-in
+
+Waiting for authentication (timeout 60s)...
+Or, paste the authorization code here and press Enter:
+Error: authentication timed out.
+error: authentication failed or timed out
