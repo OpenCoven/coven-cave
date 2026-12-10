@@ -202,9 +202,16 @@ test("the Chats and Tasks tabs list the project's work and add a task", async ({
   await openProject(page, "Coven Cave");
 
   await page.getByRole("tab", { name: /^Chats/ }).click();
-  await expect(page.getByRole("region", { name: "Today’s chats" }).locator(".cave-projects__chat-row")).toHaveCount(2);
-  await expect(page.getByRole("region", { name: "Yesterday’s chats" })).toContainText("Soak lane triage");
-  await expect(page.getByRole("region", { name: "Earlier’s chats" })).toContainText("Token drift sweep");
+  // Four chats read as one list; day groups wait until a list is long (unit-tested in project-stats).
+  const list = page.getByRole("region", { name: "Chats", exact: true });
+  await expect(list.locator(".cave-projects__chat-row")).toHaveCount(4);
+  await expect(list).toContainText("Soak lane triage");
+  await expect(list).toContainText("Token drift sweep");
+  // Each row shows its familiar's face, named for assistive tech, and a real state only when there is one.
+  const live = list.locator(".cave-projects__chat-row", { hasText: "Rail refactor pairing" });
+  await expect(live.getByRole("img", { name: "Nova" })).toBeVisible();
+  await expect(live.locator(".cave-projects__status--chip")).toHaveText("Running");
+  await expect(list.locator(".cave-projects__chat-row", { hasText: "Soak lane triage" }).locator(".cave-projects__status--chip")).toHaveCount(0);
 
   // New task jumps to the Tasks tab with the composer focused.
   await page.getByRole("button", { name: "New task", exact: true }).click();
@@ -385,4 +392,78 @@ test("the page never scrolls sideways, at any tab", async ({ page }) => {
     const inner = await page.getByRole("tabpanel").evaluate((panel) => panel.scrollWidth - panel.clientWidth);
     expect(inner, `${tab} panel`).toBeLessThanOrEqual(1);
   }
+});
+
+test("the overview strip shows only states with tasks and opens Tasks on one", async ({ page }) => {
+  await openProjectsPage(page);
+  await openProject(page, "Coven Cave");
+
+  const strip = page.getByRole("group", { name: "Tasks by state" });
+  await expect(strip.getByRole("button")).toHaveText([/^Queued1/, /^Running1/, /^Review1/, /^Failed1/, /^Completed1/]);
+  await strip.getByRole("button", { name: /^Failed\s*1\s+task, show in Tasks$/ }).click();
+
+  await expect(page.getByRole("tab", { name: /^Tasks/ })).toHaveAttribute("aria-selected", "true");
+  const failed = page.getByRole("list", { name: "Failed tasks" });
+  await expect(failed.getByRole("listitem")).toHaveCount(1);
+  await expect(failed).toContainText("Fix the flaky soak lane");
+  await expect(failed.locator(".cave-projects__status--chip")).toHaveText("Failed");
+  await page.getByRole("button", { name: "Show all open tasks" }).click();
+  await expect(page.getByRole("list", { name: "Open tasks" }).getByRole("listitem")).toHaveCount(4);
+});
+
+test("a project with no tasks says so in one line, and tabs hide zero counts", async ({ page }) => {
+  await openProjectsPage(page);
+  await openProject(page, "Atlas");
+
+  await expect(page.getByRole("group", { name: "Tasks by state" })).toHaveCount(0);
+  await expect(page.locator(".cave-projects__strip-idle")).toHaveText("No tasks yet. Start one");
+  await expect(page.getByRole("tab", { name: /^Tasks/ }).locator(".cv-tab-count")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^Chats/ }).locator(".cv-tab-count")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Start one" }).click();
+  await expect(page.getByRole("textbox", { name: "New task" })).toBeFocused();
+});
+
+test("the header keeps the folder and repository behind Details", async ({ page }) => {
+  await openProjectsPage(page);
+  await openProject(page, "Coven Cave");
+
+  await expect(page.locator(".cave-projects__detail-head")).not.toContainText("/workspace/coven-cave");
+  const details = page.getByRole("button", { name: /folder and repository details/ });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.click();
+  const dialog = page.getByRole("dialog", { name: "Coven Cave details" });
+  await expect(dialog).toContainText("/workspace/coven-cave");
+  await expect(dialog.getByRole("link", { name: /OpenCoven\/coven-cave/ })).toHaveAttribute("href", "https://github.com/OpenCoven/coven-cave");
+  await expect(dialog.getByRole("button", { name: "Copy path" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // The pin is a quiet icon that states its own state.
+  const pin = page.locator(".cave-projects__actions").getByRole("button", { name: /^(Pin|Unpin) Coven Cave$/ });
+  const before = await pin.getAttribute("aria-pressed");
+  await pin.click();
+  await expect(pin).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+});
+
+test("activity reads each day by keyboard, and a chat archives from its row", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Coven Cave");
+
+  const bars = page.getByRole("img", { name: /chats in the last 14 days/ });
+  await bars.focus();
+  const readout = page.locator(".cave-projects__days-readout");
+  await expect(readout).toHaveText(/: 2 chats$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(readout).toHaveText(/: 1 chat$/);
+  await expect(page.locator(".cave-projects__activity-line")).toHaveText(/^4 chats in 14 days, last active /);
+
+  const row = page.locator(".cave-projects__chat-row", { hasText: "Soak lane triage" });
+  await row.getByRole("button", { name: "Archive “Soak lane triage”" }).click();
+  await expect(row).toHaveCount(0);
+  await expect.poll(() => store.requests.find((r) => r.method === "PATCH")).toEqual({
+    method: "PATCH",
+    path: "/api/sessions/chat-yesterday",
+    body: { archived: true },
+  });
 });

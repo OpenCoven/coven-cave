@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Field } from "@/components/ui/field";
-import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
 import { StandardSelect } from "@/components/ui/select";
 import { TextInput } from "@/components/ui/text-input";
 import { Icon } from "@/lib/icon";
@@ -22,6 +21,7 @@ import {
   accessSourcePhrase,
   type AccessCell,
 } from "@/lib/projects/project-access-matrix";
+import { TASK_BUCKET_PRESENTATION, taskBucket, type TaskBucket } from "@/lib/projects/project-stats";
 import {
   validateProjectName,
   validateRepoDraft,
@@ -29,7 +29,7 @@ import {
 } from "@/lib/projects/project-form-validation";
 import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 
-import { Eyebrow, MoreButton, TitleButton } from "./project-bits";
+import { MoreButton, SectionHeader, TaskStatusChip, TitleButton } from "./project-bits";
 
 export type TaskTransition = "approve" | "retry";
 
@@ -69,6 +69,9 @@ export function TaskAction({
 const UNASSIGNED = "__unassigned";
 
 export function ProjectTasksTab({
+  tasks,
+  stateFilter,
+  onClearFilter,
   openTasks,
   completed,
   unavailable,
@@ -83,6 +86,9 @@ export function ProjectTasksTab({
   onRetry,
 }: {
   tasks: readonly Card[];
+  /** A state picked on the Overview's status strip; null lists every open task. */
+  stateFilter: TaskBucket | null;
+  onClearFilter: () => void;
   openTasks: readonly Card[];
   completed: number;
   unavailable: boolean;
@@ -132,6 +138,13 @@ export function ProjectTasksTab({
     inputRef.current?.focus();
   };
 
+  const filterLabel = stateFilter ? TASK_BUCKET_PRESENTATION[stateFilter].label : null;
+  const listed = stateFilter
+    ? tasks
+        .filter((card) => taskBucket(card.lifecycle) === stateFilter)
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    : openTasks;
+
   if (unavailable) {
     return (
       <ErrorState
@@ -172,18 +185,27 @@ export function ProjectTasksTab({
         </Button>
       </form>
 
-      {openTasks.length === 0 ? (
+      {filterLabel ? (
+        <p className="cave-projects__filter-note" role="status">
+          Showing {filterLabel.toLowerCase()} tasks.{" "}
+          <button type="button" className="cave-projects__inline-action focus-ring" onClick={onClearFilter}>
+            Show all open tasks
+          </button>
+        </p>
+      ) : null}
+
+      {listed.length === 0 ? (
         <EmptyState
           compact
           icon="ph:kanban"
-          headline="No open tasks"
+          headline={filterLabel ? `No ${filterLabel.toLowerCase()} tasks` : "No open tasks"}
           subtitle="Add one above, and a familiar with access here can pick it up."
         />
       ) : (
-        <ul className="cave-projects__task-list" aria-label="Open tasks">
-          {openTasks.map((card) => (
+        <ul className="cave-projects__task-list" aria-label={filterLabel ? `${filterLabel} tasks` : "Open tasks"}>
+          {listed.map((card) => (
             <li key={card.id} className="cave-projects__task-row" data-flash={flashTaskId === card.id || undefined}>
-              <LifecycleBadge lifecycle={card.lifecycle} needsHuman={card.lifecycle === "review"} />
+              <TaskStatusChip lifecycle={card.lifecycle} />
               <span className="cave-projects__task-main">
                 <TitleButton onClick={() => onOpenTask(card.id)}>{card.title}</TitleButton>
                 <span className="cave-projects__task-id">{card.id.slice(0, 8)}</span>
@@ -484,7 +506,7 @@ export function ProjectSettingsTab({
 
       <section className="cave-projects__danger" aria-labelledby="cave-projects-remove-title">
         <div className="cave-projects__banner-text">
-          <Eyebrow as="span"><span id="cave-projects-remove-title">Remove from registry</span></Eyebrow>
+          <SectionHeader as="span" id="cave-projects-remove-title" label="Remove from registry" />
           <span>Unregisters the project and revokes its access grants. The folder on disk is untouched.</span>
         </div>
         {removeArmed ? (
