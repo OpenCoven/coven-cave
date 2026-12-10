@@ -32,16 +32,19 @@ const streamPerformance = process.env.CAVE_STREAM_PERFORMANCE === "1";
 const shellPerformance = process.env.CAVE_SHELL_PERFORMANCE === "1";
 const doctorPerformance = process.env.CAVE_DOCTOR_PERFORMANCE === "1";
 const soakPerformance = process.env.CAVE_SOAK_PERFORMANCE === "1";
-const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance;
+const journeyPerformance = process.env.CAVE_JOURNEY_PERFORMANCE === "1";
+const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance || journeyPerformance;
 const performanceStateRoot = streamPerformance
   ? process.env.CAVE_STREAM_STATE_ROOT
   : shellPerformance
     ? process.env.CAVE_SHELL_STATE_ROOT
     : doctorPerformance
       ? process.env.CAVE_DOCTOR_STATE_ROOT
-      : process.env.CAVE_SOAK_STATE_ROOT;
+      : journeyPerformance
+        ? process.env.CAVE_JOURNEY_STATE_ROOT
+        : process.env.CAVE_SOAK_STATE_ROOT;
 if (browserPerformance && (!performanceStateRoot || !isAbsolute(performanceStateRoot) || !existsSync(performanceStateRoot))) {
-  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor or pnpm performance:soak for isolated state");
+  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor, pnpm performance:soak or pnpm performance:journeys for isolated state");
 }
 // The soak lane's duration is its only input (#6347). The launcher validates
 // it; a direct spec invocation is refused here rather than after the build.
@@ -177,8 +180,10 @@ export default defineConfig({
   // the 6 s ceiling plus the route's termination grace (about 12 minutes); the
   // stream gate's two patterns fit its original 20 minutes; the soak lane runs
   // for its requested minutes after the build (#6347).
+  // The journey gate runs twelve journey-viewport pairs of ten trials each.
   globalTimeout: soakPerformance
     ? (soakMinutes + 35) * 60_000
+    : journeyPerformance ? 90 * 60_000
     : shellPerformance || doctorPerformance ? 35 * 60_000 : streamPerformance ? 20 * 60_000 : undefined,
   forbidOnly: !!process.env.CI,
   // Retry once everywhere: the dev server compiles routes on first hit, so under
