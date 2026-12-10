@@ -58,6 +58,7 @@ const SettingsClientAccess = dynamic(() => import("./settings-client-access").th
 const VoiceEngineSettings = dynamic(() => import("@/components/voice-engine-settings").then((m) => m.VoiceEngineSettings), { loading: SettingsSectionFallback });
 const VoiceProviderSettings = dynamic(() => import("@/components/voice-provider-settings").then((m) => m.VoiceProviderSettings), { loading: SettingsSectionFallback });
 const LocalModelsSection = dynamic(() => import("./settings-local-models").then((m) => m.LocalModelsSection), { loading: SettingsSectionFallback });
+const AgySection = dynamic(() => import("./settings-agy").then((m) => m.AgySection), { loading: SettingsSectionFallback });
 
 // ─── Shell ────────────────────────────────────────────────────────────────────
 
@@ -368,6 +369,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {section === "general" && <GeneralSection />}
           {section === "voice" && <VoiceSection />}
           {section === "local-models" && <LocalModelsSection />}
+          {section === "agy" && <AgySection />}
           {section === "daemon" && (
             <DaemonSection
               suggestedHubUrl={suggestedHubUrl}
