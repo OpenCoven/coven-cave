@@ -103,6 +103,13 @@ type Selection = WeavesSelection;
 
 /** Remembered per device: an operator who hides the list wants it hidden next time. */
 const LIST_COLLAPSED_KEY = "cave:weaves:list-collapsed";
+
+/** Whether the explicit choice names this weave. A deep link to a weave the
+ *  rail can't show (outside the familiar selection) leaves `chosen` naming it
+ *  while another weave is on screen. */
+function choosesWeave(chosen: Selection | null, weaveId: string): boolean {
+  return chosen?.kind === "weave" && chosen.id === weaveId;
+}
 /** How long a hover or focus prefetch may stand in for the read on open. */
 const PREFETCH_TTL_MS = 10_000;
 
@@ -522,7 +529,7 @@ export function WeavesView() {
   // where the evidence is rather than back at the top of the pane.
   const openThreadFromMap = useCallback(
     (threadId: string) => {
-      if (chosen === null && selected) setChosen({ kind: "weave", id: selected.id });
+      if (selected && !choosesWeave(chosen, selected.id)) setChosen({ kind: "weave", id: selected.id });
       setOpenThreadId(threadId);
       setRevealThreadId(threadId);
     },
@@ -612,7 +619,11 @@ export function WeavesView() {
     setNarrowPane("list");
     if (collapsed) {
       setCollapsed(false);
-      window.localStorage.setItem(LIST_COLLAPSED_KEY, "0");
+      try {
+        window.localStorage.setItem(LIST_COLLAPSED_KEY, "0");
+      } catch {
+        // Storage unavailable: the list still opens for this visit.
+      }
     }
     const count = entries.filter((entry) => matchesScope(entry, target)).length;
     announce(`${count} familiar${count === 1 ? "" : "s"} shown.`, "polite");
@@ -857,9 +868,10 @@ export function WeavesView() {
                     knownProposalIds={knownProposalIds}
                     auditByThread={weaveAudit}
                     onToggleThread={(id) => {
-                      // Opening a thread on the default weave makes that weave an
-                      // explicit choice, so the thread can be written to the URL.
-                      if (chosen === null && selected) setChosen({ kind: "weave", id: selected.id });
+                      // Opening a thread on the weave on screen makes it the
+                      // explicit choice, so the URL names the weave the thread
+                      // belongs to: also when a deep-linked weave isn't shown.
+                      if (selected && !choosesWeave(chosen, selected.id)) setChosen({ kind: "weave", id: selected.id });
                       setOpenThreadId(id === openThreadId ? null : id);
                     }}
                     onTraceThread={onTraceThread}

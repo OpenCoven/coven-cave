@@ -55,6 +55,9 @@ export function FloatingNotice({ label, tone = "info", title, children, actions 
  * leads, the rest follows as detail.
  */
 export function splitNoticeHeadline(text: string): { headline: string; detail: string } {
-  const [headline = "", ...rest] = text.split(/(?<=[.!?])\s+/);
+  // No lookbehind: older system WebKit builds reject it when the bundle is
+  // parsed, which would take the whole workspace down with this notice.
+  const sentences = text.replace(/([.!?])\s+/g, "$1\u0000").split("\u0000");
+  const [headline = "", ...rest] = sentences;
   return { headline, detail: rest.join(" ") };
 }

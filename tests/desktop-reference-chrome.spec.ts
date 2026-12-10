@@ -127,7 +127,7 @@ test("a long familiar name keeps its full accessible name in the column and the 
   const familiar = columnFamiliar(page, longName);
   await familiar.click();
   await expect(familiar).toHaveAttribute("aria-pressed", "true");
-  // The avatar is a fixed circle however long the name; the column never widens.
+  // The avatar keeps its size however long the name; the column never widens.
   const column = await page.locator(".shell-familiar-column").boundingBox();
   const body = await page.locator(".shell-body").boundingBox();
   expect(column!.x + column!.width).toBeLessThanOrEqual(body!.x);
