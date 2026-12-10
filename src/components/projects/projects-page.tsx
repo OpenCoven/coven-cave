@@ -23,27 +23,35 @@ import { AccessOpRefusal, StaleAccessError, runAccessOp } from "@/lib/projects/a
 import {
   accessCell,
   accessCellOp,
+  draftAccessOps,
+  nextDirectState,
   setAllFamiliarOps,
   stateAfterClick,
+  withDirect,
   type AccessCell,
   type FamiliarAccessOp,
 } from "@/lib/projects/project-access-matrix";
+import type { ProjectAccessLevel } from "@/lib/project-access-levels";
 import { isVisibleProjectChat, projectStatsById, taskProjectId } from "@/lib/projects/project-stats";
 import {
+  EMPTY_FILTER_REASONS,
   INDEX_FILTERS,
   INDEX_FILTER_LABELS,
-  INDEX_VIEWS,
+  INDEX_LAYOUTS,
   INDEX_VIEW_LABELS,
   buildIndexRows,
+  filterTabDisabled,
+  indexEmptyState,
   indexFilterCounts,
   indexSections,
-  indexSummary,
+  indexSummaryParts,
   moveRowFocus,
   nextIndexSort,
   visibleIndexRows,
   type IndexFilter,
   type IndexSort,
   type IndexSortKey,
+  type IndexLayout,
   type IndexView,
 } from "@/lib/projects/projects-index";
 import {
@@ -150,6 +158,9 @@ export function ProjectsPage({
     : resolveProjectsRoute(requestedRoute, knownIds);
 
   const [view, setView] = useState<IndexView>("rows");
+  // The layout Access returns to; Access itself is a separate mode (#6843).
+  const [layout, setLayout] = useState<IndexLayout>("rows");
+  const accessMode = view === "access";
   const [sort, setSort] = useState<IndexSort>(() => parseIndexSort(null));
   const [pins, setPins] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -163,7 +174,9 @@ export function ProjectsPage({
 
   // Stored preferences are read after mount so the first render matches the server's.
   useEffect(() => {
-    setView(parseIndexView(readStoredValue(INDEX_VIEW_STORAGE_KEY)));
+    const storedView = parseIndexView(readStoredValue(INDEX_VIEW_STORAGE_KEY));
+    setView(storedView);
+    if (storedView !== "access") setLayout(storedView);
     setSort(parseIndexSort(readStoredValue(INDEX_SORT_STORAGE_KEY)));
     setPins(parseIdList(readStoredValue(PINS_STORAGE_KEY)));
     setCollapsed(parseIdList(readStoredValue(COLLAPSED_STORAGE_KEY)));
@@ -185,9 +198,12 @@ export function ProjectsPage({
   }, [flashId, flashTaskId]);
 
   const chooseView = (next: IndexView) => {
+    if (next !== "access") setLayout(next);
     setView(next);
     writeStoredValue(INDEX_VIEW_STORAGE_KEY, next);
   };
+  const toggleAccessMode = () => chooseView(accessMode ? layout : "access");
+  const layoutChangedRef = useRef(false);
   const chooseSort = (key: IndexSortKey) => {
     const next = nextIndexSort(sort, key);
     setSort(next);
@@ -234,6 +250,11 @@ export function ProjectsPage({
   // server's own snapshot replaces them.
   const [optimistic, setOptimistic] = useState<ReadonlyMap<string, AccessState>>(new Map());
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(new Set());
+  // The matrix is read first; "Edit access" opens a draft that Save sends as
+  // one batch (#6844). Keyed `familiarId:projectId`, valued the own grant.
+  const [editingAccess, setEditingAccess] = useState(false);
+  const [accessDraft, setAccessDraft] = useState<ReadonlyMap<string, ProjectAccessLevel | null>>(new Map());
+  const [differsOnly, setDiffersOnly] = useState(false);
 
   const effectiveGrants = useMemo(() => {
     if (optimistic.size === 0) return snapshot.grants;
@@ -257,6 +278,16 @@ export function ProjectsPage({
       }),
     [effectiveGrants, snapshot],
   );
+
+  const draftCellFor = useCallback(
+    (projectId: string, familiarId: string): AccessCell => {
+      const cell = cellFor(projectId, familiarId);
+      const key = `${familiarId}:${projectId}`;
+      return accessDraft.has(key) ? withDirect(cell, accessDraft.get(key) ?? null) : cell;
+    },
+    [cellFor, accessDraft],
+  );
+  const draftKeys = useMemo(() => new Set(accessDraft.keys()), [accessDraft]);
 
   const accessByProject = useMemo(() => {
     const map = new Map<string, FamiliarAccess[]>();
@@ -348,6 +379,39 @@ export function ProjectsPage({
     [applyAccessOps, familiars, pendingKeys, projects],
   );
 
+  // Cycles the draft, not the server. Landing back on the saved grant drops
+  // the edit, so the pending count only counts real changes.
+  const cycleDraft = useCallback(
+    (shown: AccessCell) => {
+      const key = `${shown.familiarId}:${shown.projectId}`;
+      const saved = cellFor(shown.projectId, shown.familiarId);
+      const next = nextDirectState(shown);
+      const direct = next === "none" ? null : next;
+      setAccessDraft((current) => {
+        const draft = new Map(current);
+        if (direct === saved.direct) draft.delete(key);
+        else draft.set(key, direct);
+        return draft;
+      });
+      const familiar = familiars.find((entry) => entry.id === shown.familiarId)?.display_name ?? "Familiar";
+      const after = withDirect(saved, direct).state;
+      announce(`${familiar}: ${after === "write" ? "Full access" : after === "read" ? "Read access" : "No access"}, not saved yet.`);
+    },
+    [announce, cellFor, familiars],
+  );
+  const saveAccessDraft = () => {
+    const ops = draftAccessOps(accessDraft);
+    setAccessDraft(new Map());
+    setEditingAccess(false);
+    void applyAccessOps(ops, `${ops.length} access change${ops.length === 1 ? "" : "s"} saved.`);
+  };
+  const discardAccessDraft = () => {
+    const had = accessDraft.size;
+    setAccessDraft(new Map());
+    setEditingAccess(false);
+    if (had > 0) announce(`${had} unsaved change${had === 1 ? "" : "s"} discarded.`);
+  };
+
   // ── Keyboard ──────────────────────────────────────────────────────────────
   const searchRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -372,6 +436,11 @@ export function ProjectsPage({
         setDialogOpen(true);
         return;
       }
+      if (event.key === "a" || event.key === "A") {
+        event.preventDefault();
+        toggleAccessMode();
+        return;
+      }
       if (view !== "rows") return;
       const delta = event.key === "ArrowDown" || event.key === "j" ? 1 : event.key === "ArrowUp" || event.key === "k" ? -1 : 0;
       if (delta === 0) return;
@@ -384,7 +453,9 @@ export function ProjectsPage({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onIndex, dialogOpen, view, visibleRows.length]);
+    // toggleAccessMode reads only view and layout, both listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onIndex, dialogOpen, view, layout, visibleRows.length]);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
   const addProject = async (input: NewProjectInput): Promise<string | null> => {
@@ -608,9 +679,12 @@ export function ProjectsPage({
 
   const loading = projectsState.loading && projects.length === 0;
   const loadFailed = Boolean(projectsState.error) && projects.length === 0;
-  const clearFilters = () => {
-    setQuery("");
-    setFilter("all");
+  const summary = indexSummaryParts(rows);
+  const empty = indexEmptyState(filter, query);
+  const onEmptyAction = () => {
+    if (empty.action.kind === "clear-search") setQuery("");
+    else if (empty.action.kind === "start-task") onOpenTasksPage();
+    else setFilter("all");
   };
 
   return (
@@ -620,7 +694,28 @@ export function ProjectsPage({
           <div className="cave-projects__head-text">
             <h2 className="cave-projects__title">Projects</h2>
             <p className="cave-projects__summary">
-              {loading ? "Loading projects…" : loadFailed ? "Projects unavailable" : indexSummary(rows)}
+              {loading ? (
+                "Loading projects…"
+              ) : loadFailed ? (
+                "Projects unavailable"
+              ) : (
+                <>
+                  {summary.lead}
+                  {summary.needs > 0 ? (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        className="cave-projects__inline-action focus-ring"
+                        aria-pressed={filter === "needs"}
+                        onClick={() => setFilter("needs")}
+                      >
+                        {summary.needs} {summary.needs === 1 ? "needs" : "need"} you
+                      </button>
+                    </>
+                  ) : null}
+                </>
+              )}
             </p>
           </div>
           <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" aria-keyshortcuts="N" onClick={() => setDialogOpen(true)}>
@@ -635,7 +730,19 @@ export function ProjectsPage({
             value={filter}
             onChange={setFilter}
             indicator="slide"
-            items={INDEX_FILTERS.map((id) => ({ id, label: INDEX_FILTER_LABELS[id], count: counts[id] }))}
+            // An empty status tab is disabled, not hidden: the bar keeps its
+            // shape as work starts and stops, and the reason is its tooltip
+            // and description (#6842).
+            items={INDEX_FILTERS.map((id) => {
+              const disabled = filterTabDisabled(id, counts[id], filter);
+              return {
+                id,
+                label: INDEX_FILTER_LABELS[id],
+                count: counts[id],
+                disabled,
+                title: disabled && id !== "all" ? EMPTY_FILTER_REASONS[id] : undefined,
+              };
+            })}
           />
           <div className="cave-projects__toolbar-end">
             <SearchInput
@@ -648,13 +755,39 @@ export function ProjectsPage({
               aria-keyshortcuts="/"
               containerClassName="cave-projects__search"
             />
-            <Segmented
-              ariaLabel="View"
-              options={[...INDEX_VIEWS]}
-              value={view}
-              onChange={chooseView}
-              getLabel={(option) => INDEX_VIEW_LABELS[option]}
-            />
+            {/* In Access mode the switch keeps the layout Access returns to,
+                dimmed; choosing either layout, even that one, leaves Access. */}
+            <span
+              className="cave-projects__layout"
+              data-dimmed={accessMode || undefined}
+              onClick={() => {
+                if (accessMode && !layoutChangedRef.current) chooseView(layout);
+                layoutChangedRef.current = false;
+              }}
+            >
+              <Segmented
+                ariaLabel="View"
+                options={[...INDEX_LAYOUTS]}
+                value={layout}
+                onChange={(next) => {
+                  layoutChangedRef.current = true;
+                  chooseView(next);
+                }}
+                getLabel={(option) => INDEX_VIEW_LABELS[option]}
+              />
+            </span>
+            <Button
+              variant={accessMode ? "secondary" : "ghost"}
+              size="sm"
+              leadingIcon="ph:users-three"
+              aria-pressed={accessMode}
+              aria-keyshortcuts="A"
+              className="cave-projects__access-toggle"
+              data-pressed={accessMode || undefined}
+              onClick={toggleAccessMode}
+            >
+              Access matrix
+            </Button>
           </div>
         </div>
       </header>
@@ -695,11 +828,10 @@ export function ProjectsPage({
           />
         ) : visibleRows.length === 0 ? (
           <EmptyState
-            compact
-            icon="ph:magnifying-glass"
-            headline={searching ? `No projects match “${query.trim()}”` : `No ${INDEX_FILTER_LABELS[filter].toLowerCase()} projects`}
-            subtitle={searching ? "Projects match on name, path and repository." : "Nothing is in this state right now."}
-            actions={<Button variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>}
+            className="cave-projects__empty"
+            icon={empty.icon}
+            headline={empty.headline}
+            actions={<Button variant="secondary" size="sm" onClick={onEmptyAction}>{empty.action.label}</Button>}
           />
         ) : view === "rows" ? (
           <ProjectsRowsView
@@ -747,11 +879,18 @@ export function ProjectsPage({
           <ProjectsAccessView
             rows={visibleRows}
             familiars={familiars}
-            cellFor={cellFor}
+            cellFor={draftCellFor}
+            changedKeys={draftKeys}
             pendingKeys={pendingKeys}
             privateStateIds={snapshot.privateStateProjectIds}
+            editing={editingAccess}
+            differsOnly={differsOnly}
+            onToggleDiffers={() => setDiffersOnly((value) => !value)}
+            onEdit={() => setEditingAccess(true)}
+            onDiscard={discardAccessDraft}
+            onSave={saveAccessDraft}
             onOpen={(projectId) => openProject(projectId, "access")}
-            onCycle={cycleAccess}
+            onCycle={cycleDraft}
           />
         )}
       </div>

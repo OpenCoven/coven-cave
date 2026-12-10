@@ -4,8 +4,13 @@ import assert from "node:assert/strict";
 
 import {
   DEFAULT_INDEX_SORT,
+  EMPTY_FILTER_REASONS,
+  INDEX_LAYOUTS,
   PINNED_SECTION_KEY,
   buildIndexRows,
+  filterTabDisabled,
+  indexEmptyState,
+  indexSummaryParts,
   displayProjectRoot,
   indexFilterCounts,
   indexSections,
@@ -154,4 +159,34 @@ test("row focus moves inside the list and starts at the nearest end", () => {
   assert.equal(moveRowFocus(0, -1, 3), 0);
   assert.equal(moveRowFocus(1, 1, 3), 2);
   assert.equal(moveRowFocus(0, 1, 0), null);
+});
+
+// ── Filters and calm empty states (#6842, #6843) ───────────────────────────
+
+test("an empty status tab is disabled with a reason, except All and the tab already chosen", () => {
+  assert.equal(filterTabDisabled("active", 0, "all"), true);
+  assert.equal(filterTabDisabled("active", 2, "all"), false);
+  assert.equal(filterTabDisabled("all", 0, "active"), false);
+  assert.equal(filterTabDisabled("needs", 0, "needs"), false, "a tab that empties under you keeps you there");
+  for (const reason of Object.values(EMPTY_FILTER_REASONS)) {
+    assert.match(reason, /^[A-Z][^!]*\.$/, "one sentence, sentence case, no exclamation");
+  }
+});
+
+test("each empty state offers one action that fits it", () => {
+  assert.deepEqual(indexEmptyState("active", "").action, { label: "Start a task in a project", kind: "start-task" });
+  assert.equal(indexEmptyState("needs", "").action.kind, "show-all");
+  assert.equal(indexEmptyState("quiet", "").headline, "Every project has seen work lately.");
+  const search = indexEmptyState("active", "  zzz ");
+  assert.equal(search.headline, "No projects match “zzz”.");
+  assert.equal(search.action.kind, "clear-search", "a search outranks the tab");
+});
+
+test("the subtitle splits off the needs-you count so it can link to that tab", () => {
+  const parts = indexSummaryParts(rows());
+  assert.equal(`${parts.lead} · ${parts.needs} ${parts.needs === 1 ? "needs" : "need"} you`, indexSummary(rows()));
+});
+
+test("Rows and Grid are the layouts; Access is a mode of its own", () => {
+  assert.deepEqual([...INDEX_LAYOUTS], ["rows", "grid"]);
 });
