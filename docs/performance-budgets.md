@@ -311,6 +311,8 @@ Each journey runs ten fresh pages in one primed context at 1440×900 and at a 39
 
 **Renderer.** By default the lane runs full headless Chromium on the machine's GPU, which is how a desktop Cave composites, and each report records the WebGL renderer it actually got. `--renderer software` runs the headless shell, which composites with SwiftShader. The difference is not small: on the first baseline, typing while a reply streamed measured INP p75 224 ms in software and 40 ms on Metal, almost all of it frame-presentation delay from the desktop shell's `backdrop-filter` surfaces. Compare numbers only within one renderer.
 
+`--media reduced-transparency` asks every page for `prefers-reduced-transparency: reduce` through the DevTools protocol, for measuring the reduced-transparency path. Each report records the media it ran with. Each trial also records the API requests it made (`apiRequests`), in total and for each named interval.
+
 `CAVE_JOURNEY_TRACE=1` also records a Chrome trace of each journey's first trial (`<journey>-<viewport>.trace.json`), for finding what a cost is made of. Chromium is the only engine measured, because WebKit, the macOS app's renderer, has neither Event Timing nor Long Tasks. The phone viewport is Chromium mobile emulation on the measuring machine's CPU, not a phone.
 
 ## Missing measurements fail closed

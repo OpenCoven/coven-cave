@@ -27,6 +27,18 @@ test.skip(process.env.CAVE_JOURNEY_PERFORMANCE !== "1", "Run pnpm performance:jo
 // question for machines without GPU compositing, asked with --renderer
 // software. Each report records the renderer it actually got.
 const renderer = process.env.CAVE_JOURNEY_RENDERER === "software" ? "software" : "gpu";
+// --media reduced-transparency asks every page for `prefers-reduced-transparency:
+// reduce` through the DevTools protocol; Playwright's emulateMedia has no option for it.
+const media = process.env.CAVE_JOURNEY_MEDIA === "reduced-transparency" ? "reduced-transparency" : null;
+
+async function newJourneyPage(context: BrowserContext) {
+  const page = await context.newPage();
+  if (media === "reduced-transparency") {
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  }
+  return page;
+}
 if (renderer === "gpu") {
   test.use({ channel: "chromium", launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "darwin" ? ["--use-angle=metal"] : [])] } });
 }
@@ -441,7 +453,7 @@ async function runTrial(browser: Browser, context: BrowserContext, journey: Jour
     index, complete: false, journeyMs: NaN, intervals: {}, steps: 0, interactions: [],
     longTasks: { count: 0, totalBlockingMs: 0, longestMs: 0 }, cls: 0,
   };
-  const page = await context.newPage();
+  const page = await newJourneyPage(context);
   // Actions otherwise wait for the whole test timeout; a stuck step should fail the trial.
   page.setDefaultTimeout(30_000);
   page.setDefaultNavigationTimeout(60_000);
@@ -539,7 +551,7 @@ for (const viewport of viewports) {
       const save = () => writeFileSync(output, JSON.stringify({
         invocation: JSON.parse(readFileSync(invocationPath, "utf8")),
         buildId: readFileSync(path.join(process.cwd(), ".next/BUILD_ID"), "utf8").trim(),
-        browser: browser.version(), renderer, glRenderer, journey, viewport, profile,
+        browser: browser.version(), renderer, glRenderer, media, journey, viewport, profile,
         measurement: "Interaction latency is Event Timing duration per interaction (the basis of INP); interactions under 16 ms are " +
           "counted at 16 ms. Long tasks, blocking time and layout shift are taken inside the journey window, which starts at its " +
           "first step and ends two frames after its finish condition. Steps count deliberate actions; a typed field is one step.",
@@ -559,7 +571,7 @@ for (const viewport of viewports) {
       try {
         await routeJourneys(context, baseURL, state);
         // Prime the server and browser with one full Chat load (not graded).
-        const primer = await context.newPage();
+        const primer = await newJourneyPage(context);
         await readyChat(primer);
         glRenderer = await primer.evaluate(() => {
           const gl = document.createElement("canvas").getContext("webgl");
