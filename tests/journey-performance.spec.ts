@@ -169,8 +169,11 @@ async function routeJourneys(context: BrowserContext, baseURL: string, state: Co
         for (const entry of list.getEntries()) probe.longTasks.push({ start: entry.startTime, duration: entry.duration });
       }).observe({ type: "longtask", buffered: true });
       new PerformanceObserver((list) => {
-        for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) {
-          probe.shifts.push({ start: entry.startTime, value: entry.value, hadRecentInput: entry.hadRecentInput });
+        for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: Array<{ node: Node | null }> }>) {
+          probe.shifts.push({
+            start: entry.startTime, value: entry.value, hadRecentInput: entry.hadRecentInput,
+            sources: (entry.sources ?? []).map((source) => describe(source.node)).filter(Boolean),
+          });
         }
       }).observe({ type: "layout-shift", buffered: true });
     } catch { /* a browser without these entry types leaves the lists empty */ }
@@ -529,6 +532,9 @@ async function runTrial(browser: Browser, context: BrowserContext, journey: Jour
     }))];
     trial.longTasks = longTaskSummary(observed.longTasks, from, to);
     trial.cls = clsOf(observed.shifts, from, to);
+    trial.shifts = observed.shifts
+      .filter((shift) => !shift.hadRecentInput && shift.start >= from && shift.start <= to && shift.value >= 0.01)
+      .map((shift) => ({ atMs: Math.round(shift.start - from), value: Number(shift.value.toFixed(4)), sources: shift.sources ?? [] }));
     trial.journeyMs = Math.round(to - from);
     (trial as JourneyTrial & { focusAfter?: string }).focusAfter = observed.focus;
     trial.complete = errors.length === 0;

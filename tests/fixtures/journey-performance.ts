@@ -32,7 +32,7 @@ export type ViewportName = keyof typeof JOURNEY_PERFORMANCE_PROFILE.viewports;
 
 export type EventEntry = { name: string; interactionId: number; start: number; duration: number; inputDelay: number; processing: number; presentation: number; target: string };
 export type LongTaskEntry = { start: number; duration: number };
-export type ShiftEntry = { start: number; value: number; hadRecentInput: boolean };
+export type ShiftEntry = { start: number; value: number; hadRecentInput: boolean; sources?: string[] };
 
 export type JourneyTrial = {
   index: number;
@@ -53,6 +53,8 @@ export type JourneyTrial = {
   apiRequestPaths?: string[];
   /** API requests made inside each named interval. */
   intervalRequests?: Record<string, number>;
+  /** Layout shifts of 0.01 or more inside the journey window, with the elements that moved. */
+  shifts?: Array<{ atMs: number; value: number; sources: string[] }>;
 };
 
 /** Nearest-rank percentile; null for an empty list. */
@@ -185,14 +187,15 @@ export type JourneyBudgetKey = `${JourneyName}/${ViewportName}`;
 
 /**
  * Budgets for the hosted lane's renderer (software compositing on an
- * ubuntu-24.04 runner), seeded on 2026-12-10 from three Cave Performance
- * runs: 48525301557 (before the #6868 fixes), and 48535171344 and 48537479841
- * (after them). Typing while streaming and the palette round trip were changed
- * by the fixes and use the worse of the two post-fix runs; the other journeys
- * use the worse of all three. Steps and API requests come from the post-fix
- * runs. Hosted runners differ: the same build measured the palette's Settings
- * click at 32 ms on one and 192 ms on another, so one sample is not a noise
- * envelope.
+ * ubuntu-24.04 runner), seeded on 2026-12-10 from four Cave Performance
+ * runs: 48525301557 (before the #6868 fixes) and 48535171344, 48537479841 and
+ * 48540290257 (after them). Typing while streaming and the palette round trip
+ * were changed by the fixes and use the worst post-fix run; the other journeys
+ * use the worst of all four. Steps and API requests come from the post-fix
+ * runs. Hosted runners fall into a faster and a slower class: on the slower
+ * one, the palette's Settings click takes about 200 ms instead of 32 ms, and
+ * typing while a reply streams shifts the layout (CLS up to 0.195 on phone).
+ * The budgets cover both classes; the shift is listed as a cost on #6868.
  * Headroom: INP p95 + max(32 ms, 50%) on the 8 ms Event Timing grid;
  * blocking + max(100 ms, 100%); CLS + max(0.05, 50%); API requests + 2; steps
  * exact. Lower a budget when a journey improves; never raise one to make a run
@@ -201,18 +204,18 @@ export type JourneyBudgetKey = `${JourneyName}/${ViewportName}`;
  */
 export const JOURNEY_BUDGETS: Readonly<Record<"software", Readonly<Partial<Record<JourneyBudgetKey, JourneyBudget>>>>> = Object.freeze({
   software: Object.freeze({
-    "launch-to-first-message/desktop": Object.freeze({ inpP95Ms: 208, totalBlockingP95Ms: 140, clsP95: 0.05, steps: 2, apiRequestsP50: 7 }), // worse of three runs
-    "launch-to-first-message/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 180, clsP95: 0.05, steps: 3, apiRequestsP50: 13 }), // worse of three runs
-    "type-while-streaming/desktop": Object.freeze({ inpP95Ms: 88, totalBlockingP95Ms: 100, clsP95: 0.13, steps: 3, apiRequestsP50: 8 }), // worse of the two post-fix runs
-    "type-while-streaming/phone": Object.freeze({ inpP95Ms: 80, totalBlockingP95Ms: 110, clsP95: 0.06, steps: 3, apiRequestsP50: 5 }), // worse of the two post-fix runs
-    "switch-chats/desktop": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 160, clsP95: 0.05, steps: 3, apiRequestsP50: 10 }), // worse of three runs
-    "switch-chats/phone": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 170, clsP95: 0.05, steps: 6, apiRequestsP50: 10 }), // worse of three runs
-    "project-chat-from-projects/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 200, clsP95: 0.05, steps: 5, apiRequestsP50: 21 }), // worse of three runs
-    "project-chat-from-projects/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 190, clsP95: 0.05, steps: 6, apiRequestsP50: 18 }), // worse of three runs
-    "recover-failed-turn/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 140, clsP95: 0.06, steps: 6, apiRequestsP50: 10 }), // worse of three runs
-    "recover-failed-turn/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 180, clsP95: 0.11, steps: 7, apiRequestsP50: 16 }), // worse of three runs
-    "palette-to-settings-and-back/desktop": Object.freeze({ inpP95Ms: 304, totalBlockingP95Ms: 130, clsP95: 0.06, steps: 4, apiRequestsP50: 28 }), // worse of the two post-fix runs
-    "palette-to-settings-and-back/phone": Object.freeze({ inpP95Ms: 120, totalBlockingP95Ms: 110, clsP95: 0.07, steps: 4, apiRequestsP50: 24 }), // worse of the two post-fix runs
+    "launch-to-first-message/desktop": Object.freeze({ inpP95Ms: 208, totalBlockingP95Ms: 150, clsP95: 0.05, steps: 2, apiRequestsP50: 7 }), // worst of four runs
+    "launch-to-first-message/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 180, clsP95: 0.05, steps: 3, apiRequestsP50: 13 }), // worst of four runs
+    "type-while-streaming/desktop": Object.freeze({ inpP95Ms: 88, totalBlockingP95Ms: 110, clsP95: 0.13, steps: 3, apiRequestsP50: 8 }), // worst post-fix run
+    "type-while-streaming/phone": Object.freeze({ inpP95Ms: 88, totalBlockingP95Ms: 130, clsP95: 0.3, steps: 3, apiRequestsP50: 7 }), // worst post-fix run
+    "switch-chats/desktop": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 160, clsP95: 0.05, steps: 3, apiRequestsP50: 10 }), // worst of four runs
+    "switch-chats/phone": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 170, clsP95: 0.05, steps: 6, apiRequestsP50: 10 }), // worst of four runs
+    "project-chat-from-projects/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 200, clsP95: 0.05, steps: 5, apiRequestsP50: 21 }), // worst of four runs
+    "project-chat-from-projects/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 190, clsP95: 0.05, steps: 6, apiRequestsP50: 18 }), // worst of four runs
+    "recover-failed-turn/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 150, clsP95: 0.06, steps: 6, apiRequestsP50: 11 }), // worst of four runs
+    "recover-failed-turn/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 190, clsP95: 0.11, steps: 7, apiRequestsP50: 16 }), // worst of four runs
+    "palette-to-settings-and-back/desktop": Object.freeze({ inpP95Ms: 336, totalBlockingP95Ms: 160, clsP95: 0.06, steps: 4, apiRequestsP50: 28 }), // worst post-fix run
+    "palette-to-settings-and-back/phone": Object.freeze({ inpP95Ms: 136, totalBlockingP95Ms: 110, clsP95: 0.07, steps: 4, apiRequestsP50: 24 }), // worst post-fix run
   }),
 });
 
