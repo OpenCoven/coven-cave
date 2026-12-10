@@ -253,12 +253,14 @@ test.describe("chat threads rail", () => {
       await page.setViewportSize(viewport);
       await expect(surface).toBeVisible();
       if (viewport.width >= 1024) {
-        // The title bar carries Chat's filter, as on every other page (#6478).
-        // Its familiar matches the shared Nova selection (#6495).
-        const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
-        await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-        await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
+        // The familiar column carries Chat's filter, as on every other page.
+        // It shows the shared Nova selection (#6495), and no dropdown repeats it:
+        // the only switcher trigger is the column's own menu button (create,
+        // manage, reorder), which draws a glyph rather than the selection.
+        const column = page.getByRole("navigation", { name: "Familiars", exact: true });
+        await expect(column.getByRole("button", { name: "Nova", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(visibleTrigger(column), `the column's familiar menu at ${viewport.width}px`).toHaveCount(1);
+        await expect(visibleTrigger(page.locator("body")), `no familiar dropdown outside the column at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
         continue;
       }
@@ -452,7 +454,7 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
     await groupToggle.click();
     await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
     await groupToggle.click();
@@ -476,7 +478,7 @@ test.describe("chat threads rail", () => {
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    const groupToggle = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
     await groupToggle.click();
     await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
     await groupToggle.click();
@@ -877,8 +879,18 @@ for (const [name, width, height, touch] of [
       if (width < 1024) await toggle.click();
       await expect(thread).toHaveAttribute("aria-current", "page");
       if (width >= 1024) {
-        const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
-        expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(page.locator(".chat-scope-tabs:visible")));
+        // Where the section strip shows (it carries the code rail's sheet
+        // toggle on touch), the rail's header continues its line. Where it
+        // folds away (Group chat lives in the rail's header), the rail's
+        // header starts level with the thread's.
+        const strip = page.locator(".chat-scope-tabs:visible");
+        if (await strip.count()) {
+          const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
+          expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(strip));
+        } else {
+          const top = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().top);
+          expect(await top(rail.locator(".cnav__header"))).toBe(await top(page.locator(".chat-surface .cave-chat-linear-header:visible").first()));
+        }
       }
       const heading = rail.locator(".cnav__title-row");
       await heading.press("Enter");

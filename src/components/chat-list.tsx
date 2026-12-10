@@ -2,6 +2,7 @@
 
 import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/chat-list.css";
+import { ChatGroupChatButton } from "@/components/chat-phone-header-controls";
 
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef, useCallback } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -890,6 +891,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               );
             })}
           </div>
+          <ChatGroupChatButton />
           <Button
             variant="primary"
             size="sm"

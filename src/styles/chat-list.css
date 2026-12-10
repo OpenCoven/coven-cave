@@ -451,3 +451,46 @@
 .chat-list-search-control input::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
+
+/* From 1024px the chat section strip held only the Group chat button (the
+   other controls there are for narrower windows), so it folds away and the
+   button joins the header row below: the chat list's, or the conversation's.
+   The strip stays while Group chat is open: its pressed button leads back. */
+.chat-header-group-btn { display: none; }
+@media (min-width: 1024px) {
+  /* The strip folds only where Group chat has another home on this surface:
+     the chat list's header, the Chats rail's header, or its collapsed spine.
+     A pane too narrow for the rail keeps the strip. */
+  .chat-surface:has(:is(.chat-list-new-button, .cnav__header, .chat-inner-rail__spine-stack)) .chat-scope-tabs--fold-desktop {
+    display: none;
+  }
+  .chat-header-group-btn { display: inline-grid; }
+  /* In Group chat the strip is back, and its button is the one. */
+  .chat-surface:has(.chat-scope-tabs:not(.chat-scope-tabs--fold-desktop)) .chat-header-group-btn {
+    display: none;
+  }
+  /* One copy at a time: the chat list's header when the list is showing,
+     otherwise the Chats rail (its header when open, under its spine when
+     collapsed). */
+  .chat-surface:has(.chat-list-new-button) :is(.cnav__header, .chat-inner-rail__spine-stack) .chat-header-group-btn {
+    display: none;
+  }
+  .cnav__header .chat-header-group-btn { margin-inline-end: var(--space-2); }
+}
+/* The collapsed rail: the spine, then Group chat beneath it. */
+.chat-inner-rail__spine-stack {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  border-inline-end: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+}
+.chat-inner-rail__spine-stack > .chat-inner-rail__spine {
+  flex: 1 1 auto;
+  border-inline-end: 0;
+}
+.chat-inner-rail__spine-stack > .chat-header-group-btn {
+  margin-block: var(--space-2);
+}

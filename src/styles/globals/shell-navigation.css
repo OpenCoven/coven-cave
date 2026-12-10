@@ -127,19 +127,27 @@
   overflow-y: auto;
 }
 
-/* Inset-shell layout: the sidepanel and the main content are both elevated
-   cards floating on the shell floor. The navigation sits INSET around the
-   content — a tokenized margin, rounded corners, the same hairline border, and
-   the same restrained elevation as the detail card — instead of flush
-   edge-to-edge. */
+/* One frame, one canvas. The familiar column, the title bar and the sidebar
+   are the window's frame: one tone (--shell-floor), no borders of their own.
+   Only the content is raised, as a single inset card. A second card for the
+   sidebar read as three separate boxes side by side. */
 @media (min-width: 1024px) {
+  .shell-frame,
+  .shell-body,
+  .shell-root {
+    background: var(--shell-floor);
+  }
+
   .shell-nav-panel > .shell-nav {
     flex: 1 1 auto;
     width: 100%;
-    margin: var(--space-2);
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-panel);
-    box-shadow: 0 14px 36px -28px var(--shadow-color);
+    margin: var(--space-2) 0 var(--space-2) var(--space-1);
+    padding-top: var(--space-1);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
     overflow-x: hidden;
   }
 
@@ -154,7 +162,13 @@
   .shell-detail {
     border: 1px solid var(--border-hairline);
     border-radius: var(--radius-panel);
-    box-shadow: 0 14px 36px -28px var(--shadow-color);
+    /* Layered depth: a faint top light on the card's edge, a tight contact
+       shadow, and a long soft one, so the canvas lifts off the frame
+       without a hard drop. */
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--text-primary) 4%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow-color) 22%, transparent),
+      0 18px 40px -24px color-mix(in oklch, var(--shadow-color) 60%, transparent);
     overflow-x: hidden;
   }
 }
@@ -210,14 +224,19 @@
      to supply their own horizontal inset were zeroed in the same change. */
   padding-inline: var(--rail-pad);
   padding-bottom: var(--space-2);
+  /* Quiet at rest: the thumb appears while the list is pointed at or
+     focused, so a resting window shows content, not scroll chrome. */
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklch, var(--foreground) 13%, transparent) transparent;
+  scrollbar-color: transparent transparent;
+}
+.cnav__scroll:is(:hover, :focus-within) {
+  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
 }
 .cnav__scroll::-webkit-scrollbar {
   width: 9px;
 }
 .cnav__scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+  background: transparent;
   border-radius: var(--radius-pill);
   border: 3px solid transparent;
   background-clip: padding-box;

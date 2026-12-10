@@ -112,7 +112,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
     await expectNavSettled(page, "open");
     // Leaving for Group chat and coming back re-announces the list; the nav
     // must not be taken again.
-    const group = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+    const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
     await group.click();
     await expect(group).toHaveAttribute("aria-pressed", "true");
     await group.click();

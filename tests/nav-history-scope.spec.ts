@@ -130,7 +130,7 @@ test.describe("section strip history", () => {
 test("leaving Group chat with its button records one step: Back returns to Group", async ({ page }) => {
   await gotoFamiliar(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
-  const group = page.locator(".chat-surface .chat-scope-tabs").getByRole("button", { name: /^Group chat/ });
+  const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
   await expect(group).toHaveAttribute("aria-pressed", "false", { timeout: 30_000 });
 
   await group.click();

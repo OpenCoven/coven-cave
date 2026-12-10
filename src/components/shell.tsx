@@ -293,6 +293,9 @@ const NAV_COLLAPSED_PX = 0;
 // basis for the minimized-by-default layout injection.
 const NAV_OPEN_PX = SHELL_NAV_DEFAULT_PX;
 const NAV_OPEN_THRESHOLD_PX = NAV_COLLAPSED_PX + 1;
+/** How long a user toggle marks the shell for the rail's swing: the longest
+ *  CSS transition in desktop-titlebar.css (620ms) plus a frame of slack. */
+const NAV_MOTION_MS = 680;
 const NAV_EDGE_SWIPE_START_PX = 24;
 const NAV_SWIPE_VERTICAL_CANCEL_PX = 12;
 
@@ -346,6 +349,7 @@ function ShellInner({
   listPolicy = "collapsible",
   panelShortcutOverrides,
   historyNavigation,
+  familiarColumn,
 }: {
   nav: ReactNode;
   list?: ReactNode;
@@ -371,6 +375,12 @@ function ShellInner({
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
   historyNavigation?: WorkspaceHistoryNavigation;
+  /**
+   * The global familiar selection, as a column of avatars at the window's
+   * left edge (desktop). The title bar keeps the sidebar toggle, history and
+   * search.
+   */
+  familiarColumn?: ReactNode;
 }, ref: ForwardedRef<ShellHandle>) {
   const keys = useKeySymbols();
   const navRef = useRef<PanelImperativeHandle | null>(null);
@@ -401,6 +411,23 @@ function ShellInner({
   const chatRailNavRef = useRef<ChatRailNavState>(CHAT_RAIL_NAV_IDLE);
   const [chatRail, setChatRail] = useState<ChatRailVisibility>(() => readChatRailVisibility());
   const navAsideRef = useRef<HTMLElement | null>(null);
+  // A user toggle swings the left rail like a well-weighted door: the panels
+  // ease across (CSS, keyed on data-nav-motion), the icon rail folds away or
+  // back in step, and the page list settles in last. Programmatic collapses
+  // (fit rules, restore) and separator drags stay immediate.
+  const [navMotion, setNavMotion] = useState<"open" | "close" | null>(null);
+  const navMotionTimerRef = useRef<number | null>(null);
+  const markNavMotion = (direction: "open" | "close") => {
+    if (navMotionTimerRef.current !== null) window.clearTimeout(navMotionTimerRef.current);
+    setNavMotion(direction);
+    navMotionTimerRef.current = window.setTimeout(() => {
+      navMotionTimerRef.current = null;
+      setNavMotion(null);
+    }, NAV_MOTION_MS);
+  };
+  useEffect(() => () => {
+    if (navMotionTimerRef.current !== null) window.clearTimeout(navMotionTimerRef.current);
+  }, []);
   const [savedNavWidth, setSavedNavWidth] = useState(readNavWidthPref);
   const preferredNavWidth = savedNavWidth === null ? defaultOpenNavWidth : resolveShellNavWidth(savedNavWidth);
   const [mounted, setMounted] = useState(false);
@@ -491,6 +518,8 @@ function ShellInner({
     rightChatDrawerOpen: isMobile && mobileDrawer === "right-chat",
   };
   const renderedTopBar = typeof topBar === "function" ? topBar(mobileChromeState) : topBar;
+  // Desktop only: phones keep the mobile bar and its familiar control.
+  const showFamiliarColumn = Boolean(familiarColumn) && mounted && !isMobile;
   const panelShortcuts = useMemo(
     () => getPanelShortcutBindings(panelShortcutOverrides),
     [panelShortcutOverrides],
@@ -612,6 +641,7 @@ function ShellInner({
         if (isMobile) { toggleDrawer("nav"); return; }
         const panel = navRef.current;
         if (!panel) return;
+        markNavMotion(panel.isCollapsed() ? "open" : "close");
         if (panel.isCollapsed()) panel.expand();
         else { changeNavPin(false); panel.collapse(); }
       },
@@ -1032,6 +1062,7 @@ function ShellInner({
 
       markShellMinimizeApplied(groupId);
       if (navPolicy === "remembered") writeNavOpenPref(panel.isCollapsed(), "user");
+      markNavMotion(panel.isCollapsed() ? "open" : "close");
       if (panel.isCollapsed()) {
         panel.expand();
       } else {
@@ -1513,6 +1544,7 @@ function ShellInner({
     // No optimistic setNavOpen here: navOpen is derived from the panel's
     // measured width by the Panel onResize callback, so the toggle drives
     // the Panel and the callback converges the aria state (cave-az3ha).
+    markNavMotion(panel.isCollapsed() ? "open" : "close");
     if (panel.isCollapsed()) panel.expand();
     else { changeNavPin(false); panel.collapse(); }
   };
@@ -1596,6 +1628,13 @@ function ShellInner({
           inside .menu-bar / .top-bar wrappers would short-circuit the walk and
           never drag. `deep` makes the whole subtree a drag region while
           clickable descendants still opt out. */}
+      <div className={showFamiliarColumn ? "shell-frame__row shell-frame__row--column" : "shell-frame__row"}>
+      {showFamiliarColumn ? (
+        <aside className="shell-familiar-column" aria-label="Familiar selection">
+          {familiarColumn}
+        </aside>
+      ) : null}
+      <div className="shell-frame__main">
       <div className="shell-top" data-tauri-drag-region="deep">
         <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
         {navToggle}
@@ -1604,8 +1643,21 @@ function ShellInner({
         <ConnectionStatusMenu />
         {rightChatToggle}
       </div>
-      <div className="shell-body flex flex-1 min-h-0">
-        {mounted && !isMobile && !navOpen && <aside className="shell-compact-nav" aria-label="Compact sidebar">{nav}</aside>}
+      {/* During a swing the icon strip stays mounted (one element, so its
+          animation survives navOpen flipping mid-swing): it folds away as
+          the panel opens and unfolds while the panel closes, so the content
+          edge glides instead of jumping by the strip's width. */}
+      <div className="shell-body flex flex-1 min-h-0" data-nav-motion={navMotion ?? undefined}>
+        {mounted && !isMobile && (!navOpen || navMotion !== null) ? (
+          <aside
+            className={`shell-compact-nav${navOpen && navMotion === "open" ? " shell-compact-nav--leaving" : ""}`}
+            aria-label="Compact sidebar"
+            aria-hidden={navOpen || undefined}
+            inert={navOpen || undefined}
+          >
+            {nav}
+          </aside>
+        ) : null}
         {hasBottom ? (
           <Group
             className="flex-1 min-h-0"
@@ -1632,6 +1684,8 @@ function ShellInner({
         ) : (
           horizontalGroup
         )}
+      </div>
+      </div>
       </div>
       {mobileTabs ?? null}
       <MobileDrawer

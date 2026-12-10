@@ -77,7 +77,7 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
   // The surface lands on the new-chat launcher. The Group button is a toggle,
   // and leaving Group makes the router hand back the list.
-  const group = page.locator(".chat-scope-tabs .chat-scope-group-btn");
+  const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
   await group.click();
   await expect(group).toHaveAttribute("aria-pressed", "true");
   await group.click();

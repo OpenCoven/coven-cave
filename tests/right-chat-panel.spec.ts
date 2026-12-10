@@ -187,12 +187,11 @@ test("desktop keeps the panel across surfaces and supports a second Chat convers
   await expect(panel).toContainText("Newest Cody chat");
   await expect(panel).not.toContainText("Nova must not be selected");
 
-  const titlebarContext = page.locator(".workspace-titlebar-context");
-  await expect(titlebarContext).toBeVisible();
+  const column = page.getByRole("navigation", { name: "Familiars", exact: true });
+  await expect(column).toBeVisible();
 
   const chooseFamiliar = async (name: string) => {
-    await titlebarContext.locator('button[aria-label^="Switch familiar"]').click();
-    await page.getByRole("dialog", { name: "Familiars" }).getByText(name, { exact: true }).last().click();
+    await column.getByRole("button", { name, exact: true }).click();
   };
 
   const panelDraft = panel.getByRole("textbox", { name: "Message" });
@@ -594,7 +593,7 @@ test("fix-thread bridge retains the requested actor when main Chat belongs to an
   await expect(fixture.main.getByText("Main conversation stays here.", { exact: true })).toBeVisible();
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   await expect(page).toHaveURL(/#chat-cody-new$/);
-  await expect(page.getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Familiars", exact: true }).getByRole("button", { name: "Cody", exact: true })).toHaveAttribute("aria-pressed", "true");
   const follow = panel.getByRole("button", { name: "Follow main chat" });
   await expect(follow).toHaveAttribute("data-slot", "button");
   await follow.click();

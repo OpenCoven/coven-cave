@@ -1,4 +1,5 @@
 import { expect, test, type Request } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 test("open sidebar places Dashboard directly above Settings", async ({ page }) => {
   await page.addInitScript(() => {
@@ -34,7 +35,7 @@ test("Dashboard uses client navigation from Home and Chat without reloading the 
 
   for (const startPath of ["/?demo=1", "/?mode=chat&demo=1"]) {
     await page.goto(startPath, { waitUntil: "domcontentloaded", timeout: 120_000 });
-    await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 60_000 });
+    await shellSearchEntry(page).waitFor({ state: "visible", timeout: 60_000 });
     const dashboard = page.locator(".sidebar-foot").getByRole("link", { name: "Dashboard", exact: true });
     await expect(dashboard).toBeVisible({ timeout: 60_000 });
 

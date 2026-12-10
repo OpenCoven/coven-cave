@@ -1,0 +1,178 @@
+/* The familiar column: the window's leftmost edge on desktop, holding the
+   global familiar selection as avatars and the familiar menu at its foot.
+   Component-imported by familiar-column.tsx, not the globals facade: the root
+   CSS budget has no headroom, and only the desktop shell mounts this. */
+
+.shell-familiar-column {
+  --familiar-column-avatar: var(--space-10);
+  /* Hover magnification: slow to swell, settling without overshoot. */
+  --familiar-column-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --familiar-column-hover-duration: 320ms;
+  /* The gap between an avatar and its ring: the column's own colour. */
+  --familiar-column-gap: var(--familiar-column-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  /* Room for a magnified avatar's ring either side. */
+  width: calc(var(--space-12) + var(--space-3));
+  min-height: 0;
+  padding-block: var(--space-1) var(--space-3);
+  gap: var(--space-1);
+  /* The column's tone comes from the row behind it (desktop-titlebar.css),
+     so the floor's rounded inner corners have the same colour around them. */
+  background: transparent;
+  overflow: hidden;
+}
+
+/* macOS overlay title bar: the traffic lights and the drag strip own the
+   window's top edge, so the column starts below them, level with the body. */
+@media (min-width: 1024px) {
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    padding-block-start: var(--shell-native-titlebar-height);
+  }
+}
+
+.familiar-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding-top: var(--space-3);
+}
+.familiar-column__list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-2) * 1.1);
+  width: 100%;
+  margin: 0;
+  /* Enough room above the first avatar and below the last for its ring to
+     swell on hover without the scroller clipping it. */
+  padding: var(--space-2) 0;
+  list-style: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.familiar-column__list::-webkit-scrollbar { display: none; }
+
+.familiar-column__btn {
+  display: grid;
+  place-items: center;
+  width: var(--familiar-column-avatar);
+  height: var(--familiar-column-avatar);
+  padding: 0;
+  border: 0;
+  /* The same corner every familiar avatar uses (FamiliarAvatar's default),
+     so the column follows Settings → Appearance → Corner radius. The ring is
+     a box-shadow, so it takes this shape too. */
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  /* The ring sits outside the avatar with a gap of the column's own surface,
+     as in a server list: selected reads at a glance without recolouring the
+     portrait. */
+  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px transparent;
+  transition:
+    box-shadow var(--familiar-column-hover-duration) var(--familiar-column-ease),
+    transform var(--familiar-column-hover-duration) var(--familiar-column-ease);
+}
+/* Hover: the portrait swells a touch and lifts on a soft shadow, like a
+   piece raised under glass. */
+.familiar-column__btn:hover {
+  box-shadow:
+    0 0 0 2px var(--familiar-column-gap),
+    0 0 0 4px var(--border-strong),
+    0 var(--space-2) var(--space-4) calc(var(--space-2) * -1) color-mix(in oklch, var(--shadow-color) 70%, transparent);
+}
+.familiar-column__btn[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--familiar-column-gap), 0 0 0 4px var(--accent-presence);
+}
+.familiar-column__btn[aria-pressed="true"]:hover {
+  box-shadow:
+    0 0 0 2px var(--familiar-column-gap),
+    0 0 0 4px var(--accent-presence),
+    0 var(--space-2) var(--space-4) calc(var(--space-2) * -1) color-mix(in oklch, var(--shadow-color) 70%, transparent);
+}
+.familiar-column__btn:active {
+  transform: scale(0.97);
+  transition-duration: var(--duration-fast);
+}
+
+.familiar-column__btn--all {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+}
+.familiar-column__btn--all[aria-pressed="true"] { color: var(--text-primary); }
+
+/* The selection pill: a short bar at the window's edge beside each selected
+   familiar, grown from a dot on hover. It says "selected" without colour
+   alone, and reads at a glance down the whole column. */
+.familiar-column__list > li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+}
+.familiar-column__list > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  inline-size: 3px;
+  block-size: 0;
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+  background: var(--text-primary);
+  transform: translateY(-50%);
+  transition: block-size var(--duration-base) var(--ease-standard);
+  pointer-events: none;
+}
+.familiar-column__list > li:has(> .familiar-column__btn:hover)::before { block-size: var(--space-2); }
+.familiar-column__list > li:has(> .familiar-column__btn[aria-pressed="true"])::before {
+  block-size: calc(var(--familiar-column-avatar) * 0.55);
+}
+.familiar-column__btn:hover { transform: scale(1.07); }
+
+.familiar-column__avatar {
+  width: var(--familiar-column-avatar);
+  height: var(--familiar-column-avatar);
+  border-radius: var(--radius-control);
+  transition: filter var(--familiar-column-hover-duration) var(--familiar-column-ease);
+}
+.familiar-column__btn:hover .familiar-column__avatar { filter: brightness(1.06) saturate(1.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .familiar-column__btn,
+  .familiar-column__avatar,
+  .familiar-column__list > li::before { transition: none; }
+  .familiar-column__btn:hover,
+  .familiar-column__btn:active { transform: none; }
+}
+
+/* The familiar menu sits at the column's foot: create, manage, reorder and
+   open a profile. Its trigger takes the column's button shape so it reads as
+   one more control in the stack, not a second avatar. */
+.familiar-column__menu {
+  display: grid;
+  place-items: center;
+  margin-block-start: auto;
+  padding-block: var(--space-2);
+}
+.familiar-column__menu .familiar-switcher__trigger {
+  inline-size: var(--familiar-column-avatar);
+  block-size: var(--familiar-column-avatar);
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
+.familiar-column__menu .familiar-switcher__trigger:hover,
+.familiar-column__menu .familiar-switcher__trigger[aria-expanded="true"] {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
