@@ -20,6 +20,7 @@ import {
 import { Popover, PopoverBody } from "@/components/ui/popover";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
+import { applySetupGrants, type SetupGrantHistory } from "@/lib/projects/setup-grants";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
 import { emitProjectRegistryMutation } from "@/lib/project-registry-events";
 import { PROJECT_SETUP_COLOR_CHOICES } from "@/lib/project-setup-offer";
@@ -80,6 +81,7 @@ export function ProjectSetupModal({
   const [familiarAccess, setFamiliarAccess] = useState<AccessChoice>("write");
   const [groupLevels, setGroupLevels] = useState<Record<string, AccessChoice>>({});
   const [groups, setGroups] = useState<SetupAccessGroup[]>([]);
+  const grantHistory = useRef<SetupGrantHistory>(new Map());
   const [createdProject, setCreatedProject] = useState<CaveProject | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +109,8 @@ export function ProjectSetupModal({
     setFamiliarAccess("write");
     setGroupLevels({});
     setCreatedProject(null);
+    grantHistory.current = new Map();
+    setGroups([]);
     setBusy(false);
     setError(null);
     setErrorCode(null);
@@ -206,11 +210,6 @@ export function ProjectSetupModal({
     // Creation succeeded but a later grant failed → the project exists, so
     // fan the partial registry mutation out before surfacing the error
     // (mirrors addChatProject).
-    const failAfterCreate = (message: string) => {
-      emitProjectRegistryMutation();
-      setError(message);
-      setErrorCode(null);
-    };
     let resolvedProject = createdProject;
     try {
       let project = createdProject;
@@ -223,61 +222,23 @@ export function ProjectSetupModal({
         setCreatedProject(project);
         resolvedProject = project;
       }
-      // The supreme familiar is granted like any other: the server gives it no
-      // access beyond its real grants (#6473).
-      if (familiar.id && familiarAccess !== "none") {
-        const res = await fetch("/api/project-grants", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetFamiliarId: familiar.id,
-            projectId: project.id,
-            access: familiarAccess,
-          }),
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({} as { error?: string }));
-          failAfterCreate(
-            data.error
-              ? `Project registered, but granting ${familiar.name} failed: ${data.error}`
-              : `Project registered, but granting ${familiar.name} failed — retry, or grant it from Permissions.`,
-          );
-          return;
-        }
-        publishProjectAccessChanged(project.id);
-      }
-      for (const group of memberGroups) {
-        const level = groupLevels[group.id] ?? "none";
-        if (level === "none") continue;
-        const projectGrants = group.projectGrants
-          .filter((grant) => grant.projectId !== project.id)
-          .map((grant) => ({ projectId: grant.projectId, access: grant.access ?? "write" }));
-        projectGrants.push({ projectId: project.id, access: level });
-        const res = await fetch(`/api/access-groups/${group.id}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ projectGrants }),
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({} as { error?: string }));
-          failAfterCreate(
-            data.error
-              ? `Project registered, but granting the ${group.name} group failed: ${data.error}`
-              : `Project registered, but granting the ${group.name} group failed — retry, or grant it from Permissions.`,
-          );
-          return;
-        }
-        publishProjectAccessChanged(project.id);
-      }
+      await applySetupGrants(project.id, [
+        ...(familiar.id ? [{ kind: "familiar" as const, id: familiar.id, level: familiarAccess === "none" ? null : familiarAccess }] : []),
+        ...memberGroups.map(group => {
+          const level = groupLevels[group.id] ?? "none";
+          return { kind: "group" as const, id: group.id, level: level === "none" ? null : level };
+        }),
+      ], grantHistory.current, () => publishProjectAccessChanged(project.id));
       emitProjectRegistryMutation();
       announce("Project created.");
       onCreated(project.id);
       onClose();
     } catch (error) {
       if (resolvedProject) {
-        failAfterCreate(
-          "Project registered, but applying access failed — retry, or grant it from Permissions.",
-        );
+        publishProjectAccessChanged(resolvedProject.id);
+        emitProjectRegistryMutation();
+        setError(`Project registered. ${error instanceof Error ? error.message : "Couldn’t confirm access. Try again."}`);
+        setErrorCode(null);
       } else {
         setError(
           error instanceof Error && error.message
@@ -504,6 +465,7 @@ export function ProjectSetupModal({
           <>
             <StandardSelect
               label={`${familiar.name}'s access`}
+              disabled={busy}
               value={familiarAccess}
               onChange={setFamiliarAccess}
               options={ACCESS_OPTIONS}
@@ -538,6 +500,7 @@ export function ProjectSetupModal({
                 </span>
                 <StandardSelect
                   label={`${group.name} group access`}
+                  disabled={busy}
                   value={groupLevels[group.id] ?? "none"}
                   onChange={(level) =>
                     setGroupLevels((prev) => ({ ...prev, [group.id]: level }))

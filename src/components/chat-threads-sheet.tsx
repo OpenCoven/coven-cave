@@ -51,8 +51,9 @@ export function ChatThreadsSheet({
   onDeleteSession: (session: SessionRow) => Promise<void>;
   onSessionsChanged?: () => void;
   onOpenUrl?: (url: string) => void;
-  /** The chat section tabs (#5529). On a phone an open thread folds the tabs
-   *  strip away, so the sheet is where Sessions / Projects / Familiar live. */
+  /** Header-row controls for the sheet (#5529). On a phone an open thread
+   *  folds Chat's header row away, so its browse filter and Group button
+   *  live here. There are no section tabs since #6731. */
   sections?: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);

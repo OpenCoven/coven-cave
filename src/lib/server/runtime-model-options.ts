@@ -25,6 +25,7 @@ import { localModelRunsHere, localModelsAllowRemote, probeLocalCodexBackend } fr
 import { readLocalModelSettings } from "./local-models-settings.ts";
 
 export type RuntimeModelOptionsDependencies = {
+  forceRefresh?: boolean;
   allowOpenCodeInventory?: boolean;
   inventoryRestriction?: RuntimeModelDiscoveryIssue;
   /** Local discovery cannot describe an SSH/profile-bound runtime. */
@@ -136,17 +137,17 @@ export async function listRuntimeModelInventory(
     } | null = null;
     if (canonicalRuntime === "codex") {
       if (dependencies.allowCliInventory === false) return degraded;
-      result = await (dependencies.listCodexInventory ?? ((id) => listCliRuntimeModels("codex", id)))(familiarId);
+      result = await (dependencies.listCodexInventory ?? ((id) => listCliRuntimeModels("codex", id, { forceRefresh: dependencies.forceRefresh })))(familiarId);
     } else if (canonicalRuntime === "claude") {
       if (dependencies.allowCliInventory === false) return degraded;
       const discovery = dependencies.listClaude
         ? { models: await dependencies.listClaude(familiarId), provenance: "live" as const }
-        : await (dependencies.listClaudeInventory ?? ((id) => listCliRuntimeModels("claude", id)))(familiarId);
+        : await (dependencies.listClaudeInventory ?? ((id) => listCliRuntimeModels("claude", id, { forceRefresh: dependencies.forceRefresh })))(familiarId);
       result = discovery;
     } else if (canonicalRuntime === "copilot") {
       const discovery = dependencies.listCopilot
         ? { models: await dependencies.listCopilot(familiarId), provenance: "live" as const }
-        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId);
+        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId, { forceRefresh: dependencies.forceRefresh });
       result = discovery;
     } else if (canonicalRuntime === "grok") {
       result = {
@@ -157,7 +158,7 @@ export async function listRuntimeModelInventory(
       if (dependencies.allowHermesInventory !== true) return degraded;
       const discovery = dependencies.listHermes
         ? { models: await dependencies.listHermes(familiarId), provenance: "live" as const }
-        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId);
+        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId, { forceRefresh: dependencies.forceRefresh });
       result = discovery;
     } else if (localCodexBackendInfo(canonicalRuntime)) {
       // Codex local mode lists what the server itself reports. Only chat
@@ -196,6 +197,12 @@ export async function listRuntimeModelInventory(
       };
     }
 
+    // The CLI protocol distinguishes an acknowledged empty list from a failed probe.
+    // Legacy array-only discovery adapters use [] for both outcomes.
+    if (result?.provenance === "live" && result.models.length === 0 &&
+        (canonicalRuntime === "codex" || (canonicalRuntime === "claude" && !dependencies.listClaude))) {
+      return { ...degraded, discoveryIssue: "no-models" };
+    }
     if (result && result.models.length > 0) {
       const models = sanitizeModels(canonicalRuntime, result.models);
       if (models.length === 0) return degraded;

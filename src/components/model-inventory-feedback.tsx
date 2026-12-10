@@ -23,18 +23,22 @@ export function ModelInventoryFeedback({ runtime, modelInventory, modelCount, me
   const name = runtimeDisplayName(runtime);
   // Local servers have no runtime default to fall back on, so their copy says what to do instead.
   const local = localCodexBackendInfo(runtime);
-  const status = loading ? `Loading ${name} models…`
+  const status = loading && modelCount > 0 ? `Refreshing ${name} models… Showing the cached list.`
+    : loading ? `Loading ${name} models…`
     : local && issue === "local-server-unavailable" ? `${local.product} isn’t answering. ${local.startHint} Then retry model discovery.`
     : local && issue === "local-endpoint-invalid" ? `${local.endpointEnv} isn’t a usable endpoint for ${local.product}. Fix or unset it, then retry.`
     : local && issue === "local-no-tool-models" ? `${local.product} has no model with tool support, which Codex needs. ${local.addModelHint}`
     : local && issue === "local-models-on-other-computers" ? `${local.product}’s tool-capable models run on another computer through LM Link. Load one on this computer, or allow servers on other computers in Settings → Local models.`
     : local && issue === "local-models-in-cloud" ? `${local.product}’s tool-capable models are all cloud models, which run off this computer. ${local.addModelHint}`
-    : issue === "remote-runtime" ? "Models are managed on the remote machine. Use runtime default or set a model with /model."
-    : issue === "local-only" ? "Open Cave on this computer to discover models. You can still use runtime default or /model."
-    : issue === "profile-managed" ? "This profile manages its own models. Use runtime default or set a model with /model."
-    : managed ? `${name} manages its own models. Use runtime default or set a model with /model.`
-    : modelCount === 0 ? `Couldn’t load ${name} models. Retry discovery, or continue with runtime default. If it persists, check the runtime’s setup and sign-in in Settings.`
-    : modelInventory?.provenance === "cached" ? "Showing the runtime’s cached model list."
+    : local && issue === "remote-runtime" ? "Choose a model on the remote computer."
+    : local && modelCount === 0 ? `Couldn’t load ${name} models. Check the local server and retry discovery.`
+    : issue === "remote-runtime" ? "Models are managed on the remote machine. Use harness default or set a model with /model."
+    : issue === "local-only" ? "Open Cave on this computer to discover models. You can still use harness default or /model."
+    : issue === "profile-managed" ? "This profile manages its own models. Use harness default or set a model with /model."
+    : managed ? `${name} manages its own models. Use harness default or set a model with /model.`
+    : issue === "no-models" ? `${name} reported no models.`
+    : modelCount === 0 ? `Couldn’t load ${name} models. Retry discovery, or continue with harness default. If it persists, check the harness setup and sign-in in Settings.`
+    : modelInventory?.provenance === "cached" ? (issue === "discovery-failed" ? "Refresh failed. Showing the cached model list." : "Showing the cached model list.")
     : null;
 
   const action = loading ? "Refreshing models…" : modelCount === 0 ? "Retry model discovery" : "Refresh models";

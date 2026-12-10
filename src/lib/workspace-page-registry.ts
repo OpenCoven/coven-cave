@@ -93,6 +93,17 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     split: "contextual",
     landmark: "Familiar",
   },
+  projects: {
+    id: "projects",
+    title: "Projects",
+    canonicalId: "projects",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
+    statusContext: "contextual",
+    split: "contextual",
+    landmark: "Projects",
+  },
   groupchat: {
     id: "groupchat",
     title: "Group chat",

@@ -170,7 +170,7 @@ assert.match(
 );
 assert.match(
   source,
-  /const runtimeMutation = runtimeMutationRef\.current;[\s\S]*?await runtimeMutation[\s\S]*?Runtime selection could not be saved; message not sent\./,
+  /const runtimeMutation = runtimeMutationRef\.current;[\s\S]*?await runtimeMutation[\s\S]*?Harness selection could not be saved. Your message was not sent\./,
   "a send waits for the runtime binding write instead of launching the previous harness",
 );
 assert.doesNotMatch(source, /<ComposerPlusMenu/, "legacy plus-menu composition should be gone");

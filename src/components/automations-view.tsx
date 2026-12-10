@@ -69,6 +69,7 @@ import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { invalidateSurfaceResources, readSurfaceResource } from "@/lib/surface-warmup-registry";
+import { useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
 // Component-imported, not added to the globals.css facade: this sheet then
 // ships with the dynamically-imported AutomationsView chunk instead of the
 // root bundle every route downloads (#3264 pattern). On the facade it put the
@@ -85,6 +86,8 @@ import "@/styles/rituals-crons.css";
 type Props = {
   familiars: Familiar[];
   onNewReminder?: () => void;
+  /** Opens the workflow builder studio (#6821); listed only while its preference is on. */
+  onBuildWorkflow?: () => void;
   onEdit?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   routineTarget?: { id?: string } | null;
@@ -116,7 +119,7 @@ function navigateToMode(mode: string) {
 // ── Routine overview ──────────────────────────────────────────────────────────
 
 // ── Root ──────────────────────────────────────────────────────────────────────
-export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed }: Props) {
+export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed }: Props) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const ritualNow = useRitualNow();
   const confirm = useConfirm(); // still used by "Run now" (a non-delete action)
@@ -161,6 +164,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     setStoredActiveTab(tab);
   }, [setStoredActiveTab]);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const [manageMenuOpen, setManageMenuOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(true);
   const [overviewPane, setOverviewPane] = useState<RitualOverviewPane>("log");
@@ -1131,6 +1135,11 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                     <PopoverItem icon="ph:clock-countdown" onSelect={() => { setNewMenuOpen(false); setCreateOpen(true); }}>
                       New scheduled job
                     </PopoverItem>
+                    {workflowBuilderEnabled && onBuildWorkflow ? (
+                      <PopoverItem icon="ph:tree-structure" onSelect={() => { setNewMenuOpen(false); onBuildWorkflow(); }}>
+                        Build a workflow with a familiar
+                      </PopoverItem>
+                    ) : null}
                   </PopoverBody>
                 </Popover>
                 <Button

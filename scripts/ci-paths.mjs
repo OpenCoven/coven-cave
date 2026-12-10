@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -196,8 +196,36 @@ function parseArgs(argv) {
   return values;
 }
 
+// The run base is the base ref's live tip, read after this job's checkout
+// (capture-ci-base-snapshot.mjs). The checkout holds the base as it stood when
+// its own fetch ran. If another pull request merges between that fetch and the
+// read, the tip is not in the checkout, and the diff below used to die with
+// "Invalid symmetric difference expression" on a pull request whose own
+// change was fine (#6785). Fetching the commit turns "cannot resolve
+// the base" into a real comparison. The merge-tree freshness guard is a
+// separate check and still refuses a checkout that is stale in content.
+export function ensureBaseCommit(base, { remote = "origin", cwd = process.cwd() } = {}) {
+  if (!/^[0-9a-f]{40}$/.test(base)) return "unchecked";
+  const present = () =>
+    spawnSync("git", ["cat-file", "-e", `${base}^{commit}`], { cwd, stdio: "ignore" }).status === 0;
+  if (present()) return "present";
+  const fetched = spawnSync("git", ["fetch", "--no-tags", "--quiet", remote, base], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  if (fetched.status !== 0 || !present()) {
+    const detail = (fetched.stderr || fetched.stdout || "").trim();
+    throw new Error(
+      `cannot fetch the run base ${base} from ${remote}; the checkout does not contain it and path selection cannot compare against it${detail ? `: ${detail}` : ""}`,
+    );
+  }
+  return "fetched";
+}
+
 function changedPaths(base, head) {
   if (!base || /^0+$/.test(base)) return null;
+  ensureBaseCommit(base);
   return execFileSync("git", ["diff", "--name-only", `${base}...${head}`], {
     encoding: "utf8",
   }).split("\n");
@@ -214,5 +242,10 @@ function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 }

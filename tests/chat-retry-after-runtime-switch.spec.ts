@@ -152,9 +152,9 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
 }
 
 async function switchToCodex(page: Page, chat: ReturnType<Page["getByTestId"]>) {
-  const runtimeChip = chat.getByRole("button", { name: /change runtime/ });
+  const runtimeChip = chat.getByRole("button", { name: /Choose harness, current selection/ });
   await runtimeChip.click();
-  await page.getByRole("menu", { name: "Runtime", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+  await page.getByRole("menu", { name: "Harnesses", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
   await expect(runtimeChip).toContainText("Codex", { timeout: 10_000 });
   const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(modelMenu).toBeVisible();
@@ -201,7 +201,7 @@ test.describe("Retry after the runtime or model changed (#6419)", () => {
     await retry.click();
     await expect.poll(() => state.sends.length).toBe(2);
     expect(state.sends[1].modelOverride).toBe(CLAUDE_MODEL);
-    await expect(chat.getByRole("button", { name: /change runtime/ })).toContainText("Codex", { timeout: 10_000 });
+    await expect(chat.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 10_000 });
 
     await chat.getByRole("button", { name: "Retry", exact: true }).click();
     await expect.poll(() => state.sends.length).toBe(3);

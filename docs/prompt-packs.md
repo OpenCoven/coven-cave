@@ -40,8 +40,8 @@ Write launch release notes for {{product|the app}} covering the changes since
 - **Filename is the id.** `release-notes-launch.md` → id `release-notes-launch`.
   Ids must be unique across every pack and the built-ins (the merge is by id).
 - `name` (falls back to the id), `description`, `icon` (a Phosphor name from the
-  curated set — invalid names fall back to a default glyph), and `tags` are all
-  optional. Tags power the picker's filter chips and match the `/prompt` search.
+  curated set, which is `ICON_NAMES` in `src/lib/icon.tsx`; a name outside it
+  falls back to the default glyph), and `tags` are all optional. Tags power the picker's filter chips and match the `/prompt` search.
 - A file with frontmatter but **no body** is skipped — there is nothing to
   insert.
 
