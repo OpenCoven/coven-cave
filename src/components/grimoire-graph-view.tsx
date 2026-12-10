@@ -1514,7 +1514,7 @@ export function GrimoireGraphView({
             <span className="cnav__title">Explore</span>
             <Icon className="cnav__title-toggle" name="ph:sidebar-simple" width={15} aria-hidden />
           </CovenButton>
-        ) : <CollapsedInnerRail ref={railToggle} label="Explore" action="Explore" controls={explorerId} onOpen={toggleExplorer} />}
+        ) : <CollapsedInnerRail ref={railToggle} action="Explore" controls={explorerId} onOpen={toggleExplorer} />}
         <div id={explorerId} role="region" aria-label={selected ? `Selected: ${selected.title}` : "Explore the graph"} className="grimoire-graph-explorer__body" hidden={!explorerOpen}>
         {explorerOpen && (selected ? (
           <>

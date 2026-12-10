@@ -633,7 +633,7 @@ export function ChatSurface({
           rail keeps a spine when closed. */}
       {railAvailable && !railOpen ? (
         <div className="chat-inner-rail__spine-stack">
-          <CollapsedInnerRail ref={railButton} label="Chats" action="Expand chat list" onOpen={toggleDockedRail} />
+          <CollapsedInnerRail ref={railButton} action="Expand chat list" onOpen={toggleDockedRail} />
           <ChatGroupChatButton />
         </div>
       ) : null}

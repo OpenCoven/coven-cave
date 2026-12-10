@@ -1481,6 +1481,7 @@ export const SUITES = {
     "scripts/plan-doc-checkbox-hygiene.test.mjs",
     "src/components/ui/select.test.ts",
     "src/components/ui/select.behavior.test.tsx",
+    "src/components/new-chat-launch.behavior.test.tsx",
     "src/components/ui/context-menu.test.ts",
     "src/components/ui/undo-toast.test.ts",
     "src/components/ui/search-input.test.ts",
@@ -2912,6 +2913,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/new-chat-launch.behavior.test.tsx",
   "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
   "src/lib/server/github-device-login.test.ts",
   "src/components/ui/surface-toolbar.test.ts",
