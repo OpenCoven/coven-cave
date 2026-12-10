@@ -185,12 +185,32 @@ export type JourneyBudgetKey = `${JourneyName}/${ViewportName}`;
 
 /**
  * Budgets for the hosted lane's renderer (software compositing on an
- * ubuntu-24.04 runner), seeded from hosted measurements after the #6868 fixes
- * plus noise headroom. They are not raised to make a run pass. A local GPU run
- * is reported, not graded: its numbers come from a different renderer.
+ * ubuntu-24.04 runner), seeded on 2026-12-10 from Cave Performance runs
+ * 48525301557 (before the #6868 fixes) and 48535171344 (after them). The two
+ * journeys the fixes changed, typing while streaming and the palette round
+ * trip, use the post-fix run alone. The rest use the worse of the two runs as
+ * their noise envelope. Steps and API requests come from the post-fix run.
+ * Headroom: INP p95 + max(32 ms, 50%) on the 8 ms Event Timing grid;
+ * blocking + max(100 ms, 100%); CLS + max(0.05, 50%); API requests + 2; steps
+ * exact. Lower a budget when a journey improves; never raise one to make a run
+ * pass. A local GPU run is reported, not graded: its numbers come from a
+ * different renderer.
  */
 export const JOURNEY_BUDGETS: Readonly<Record<"software", Readonly<Partial<Record<JourneyBudgetKey, JourneyBudget>>>>> = Object.freeze({
-  software: Object.freeze({}),
+  software: Object.freeze({
+    "launch-to-first-message/desktop": Object.freeze({ inpP95Ms: 208, totalBlockingP95Ms: 140, clsP95: 0.05, steps: 2, apiRequestsP50: 7 }), // worse of two runs
+    "launch-to-first-message/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 180, clsP95: 0.05, steps: 3, apiRequestsP50: 13 }), // worse of two runs
+    "type-while-streaming/desktop": Object.freeze({ inpP95Ms: 80, totalBlockingP95Ms: 100, clsP95: 0.05, steps: 3, apiRequestsP50: 5 }), // post-fix run
+    "type-while-streaming/phone": Object.freeze({ inpP95Ms: 72, totalBlockingP95Ms: 100, clsP95: 0.06, steps: 3, apiRequestsP50: 4 }), // post-fix run
+    "switch-chats/desktop": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 160, clsP95: 0.05, steps: 3, apiRequestsP50: 10 }), // worse of two runs
+    "switch-chats/phone": Object.freeze({ inpP95Ms: 168, totalBlockingP95Ms: 170, clsP95: 0.05, steps: 6, apiRequestsP50: 10 }), // worse of two runs
+    "project-chat-from-projects/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 200, clsP95: 0.05, steps: 5, apiRequestsP50: 21 }), // worse of two runs
+    "project-chat-from-projects/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 190, clsP95: 0.05, steps: 6, apiRequestsP50: 18 }), // worse of two runs
+    "recover-failed-turn/desktop": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 140, clsP95: 0.06, steps: 6, apiRequestsP50: 10 }), // worse of two runs
+    "recover-failed-turn/phone": Object.freeze({ inpP95Ms: 192, totalBlockingP95Ms: 180, clsP95: 0.11, steps: 7, apiRequestsP50: 16 }), // worse of two runs
+    "palette-to-settings-and-back/desktop": Object.freeze({ inpP95Ms: 64, totalBlockingP95Ms: 100, clsP95: 0.06, steps: 4, apiRequestsP50: 28 }), // post-fix run
+    "palette-to-settings-and-back/phone": Object.freeze({ inpP95Ms: 72, totalBlockingP95Ms: 100, clsP95: 0.07, steps: 4, apiRequestsP50: 24 }), // post-fix run
+  }),
 });
 
 /** Budget breaches for a summary; an absent budget or a measured null fails closed. */

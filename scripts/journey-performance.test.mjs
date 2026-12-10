@@ -128,3 +128,13 @@ test("the nightly lane grades the journeys on the renderer their budgets were se
   assert.equal(upload.with.path, "artifacts/journey-performance");
   assert.equal(upload.with["if-no-files-found"], "error");
 });
+
+test("every journey has a software budget on both viewports, and only those", () => {
+  const expected = JOURNEY_PERFORMANCE_PROFILE.journeys.flatMap((journey) =>
+    Object.keys(JOURNEY_PERFORMANCE_PROFILE.viewports).map((viewport) => `${journey}/${viewport}`));
+  assert.deepEqual(Object.keys(JOURNEY_BUDGETS.software).sort(), expected.sort());
+  for (const [key, budget] of Object.entries(JOURNEY_BUDGETS.software)) {
+    assert.ok(Object.isFrozen(budget), `${key} is frozen`);
+    for (const value of Object.values(budget)) assert.ok(Number.isFinite(value) && value >= 0, `${key} has finite ceilings`);
+  }
+});
