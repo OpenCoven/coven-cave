@@ -81,6 +81,9 @@ test("a complete run summarises without failures", () => {
   assert.equal(summary.worstInteractionMs, 130);
   assert.equal(summary.intervalsP95Ms.switch, 109);
   assert.equal(summary.longestTaskMs, 59);
+  assert.equal(summary.apiRequestsP50, null);
+  const counted = summariseJourney("switch-chats", "desktop", trials.map((entry, index) => ({ ...entry, apiRequests: index })));
+  assert.equal(counted.apiRequestsP50, 4);
 });
 
 test("missing, incomplete and inconsistent trials fail the summary", () => {

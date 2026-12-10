@@ -115,7 +115,7 @@ function reply(sessionId: string, { chunks = 20, tools = 0, marker = "JOURNEY-RE
   return frames;
 }
 
-type Counters = { daemonRunning: boolean };
+type Counters = { daemonRunning: boolean; counting: boolean; apiRequests: string[] };
 
 async function routeJourneys(context: BrowserContext, baseURL: string, state: Counters) {
   await context.addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
@@ -206,6 +206,7 @@ async function routeJourneys(context: BrowserContext, baseURL: string, state: Co
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== baseURL) return route.abort();
+    if (state.counting) state.apiRequests.push(`${request.method()} ${url.pathname}`);
     if (url.pathname === "/api/inbox/stream") return route.fulfill({ status: 204 });
     if (request.method() !== "GET") return route.fulfill({ json: { ok: true } });
     let payload: object = { ok: true };
@@ -449,13 +450,19 @@ async function runTrial(browser: Browser, context: BrowserContext, journey: Jour
   const nowIn = () => page.evaluate(() => performance.now());
   try {
     state.daemonRunning = true;
+    state.counting = false;
+    state.apiRequests = [];
     let counting = false;
     const run: Run = {
       page, state, viewport,
       step: async (action) => { if (counting) trial.steps += 1; return action(); },
       mark: async (name) => {
         const from = await nowIn();
-        return async () => { trial.intervals[name] = Math.round((await nowIn()) - from); };
+        const firstRequest = state.apiRequests.length;
+        return async () => {
+          trial.intervals[name] = Math.round((await nowIn()) - from);
+          (trial.intervalRequests ??= {})[name] = state.apiRequests.length - firstRequest;
+        };
       },
     };
     await readyChat(page);
@@ -477,12 +484,16 @@ async function runTrial(browser: Browser, context: BrowserContext, journey: Jour
     }
     const from = await nowIn();
     counting = true;
+    state.counting = true;
     await JOURNEYS[journey].run(run);
     counting = false;
     if (tracing) await browser.stopTracing();
     // Two frames so the finishing paint is inside the window.
     const to = await page.evaluate(() => new Promise<number>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))));
+    state.counting = false;
+    trial.apiRequests = state.apiRequests.length;
+    trial.apiRequestPaths = [...state.apiRequests];
     const observed = await page.evaluate(() => ({
       events: window.__journey.events, longTasks: window.__journey.longTasks, shifts: window.__journey.shifts,
       interactionCount: (performance as unknown as { interactionCount?: number }).interactionCount ?? 0,
@@ -541,7 +552,7 @@ for (const viewport of viewports) {
         ],
         summary: summariseJourney(journey, viewport, trials), trials,
       }, null, 2));
-      const state: Counters = { daemonRunning: true };
+      const state: Counters = { daemonRunning: true, counting: false, apiRequests: [] };
       let glRenderer: string | null = null;
       const { width, height, ...device } = profile.viewports[viewport];
       const context = await browser.newContext({ baseURL, extraHTTPHeaders, viewport: { width, height }, ...device, serviceWorkers: "block" });

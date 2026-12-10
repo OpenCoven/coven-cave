@@ -48,6 +48,11 @@ export type JourneyTrial = {
   interactions: Array<{ id: number; name: string; durationMs: number; inputDelayMs: number; processingMs: number; presentationMs: number; target: string }>;
   longTasks: { count: number; totalBlockingMs: number; longestMs: number };
   cls: number;
+  /** API requests the page made inside the journey window (scripted sends are answered in the page and not counted). */
+  apiRequests?: number;
+  apiRequestPaths?: string[];
+  /** API requests made inside each named interval. */
+  intervalRequests?: Record<string, number>;
 };
 
 /** Nearest-rank percentile; null for an empty list. */
@@ -113,6 +118,7 @@ export type JourneySummary = {
   totalBlockingP95Ms: number | null;
   longestTaskMs: number | null;
   clsP95: number | null;
+  apiRequestsP50: number | null;
   steps: number | null;
   failures: string[];
 };
@@ -151,6 +157,7 @@ export function summariseJourney(journey: JourneyName, viewport: ViewportName, t
     totalBlockingP95Ms: percentile(complete.map((trial) => trial.longTasks.totalBlockingMs), 95),
     longestTaskMs: complete.length ? Math.max(...complete.map((trial) => trial.longTasks.longestMs)) : null,
     clsP95: percentile(complete.map((trial) => trial.cls), 95),
+    apiRequestsP50: percentile(complete.map((trial) => trial.apiRequests).filter((value): value is number => typeof value === "number"), 50),
     steps: complete[0]?.steps ?? null,
     failures,
   };
