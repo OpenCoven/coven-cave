@@ -31,7 +31,14 @@ minutes.
 
 To sign in, choose **Sign in to Antigravity CLI**. Cave runs `agy` in a
 terminal. Open the sign-in address it prints, then paste the authorization
-code back. Cave never reads AGY's credentials or settings files.
+code back. Cave never reads AGY's credentials or settings files. The
+terminal is a login shell, and Cave adds Homebrew's folders to its `PATH`. An
+`install.sh` install needs `~/.local/bin` on your shell profile's `PATH`,
+which AGY's installer sets up.
+
+The desktop app gives Cave's server only the system `PATH`. Cave finds `agy`
+in the install folders above, and runs Homebrew by its full path. This was
+checked against a packaged sidecar on #6858.
 
 Cave checks readiness with `agy --version` and `agy usage --json`. Neither
 starts a model turn or spends quota. A signed-out chat turn shows the sign-in
