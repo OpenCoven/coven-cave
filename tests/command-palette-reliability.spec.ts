@@ -114,3 +114,19 @@ test("Tab cycles inside the palette and never lands on the results scroller or t
   }
   await expect(palette).toBeVisible();
 });
+
+test("typing settings offers Settings first, and Enter opens it (#6872)", async ({ page }) => {
+  const { palette, input } = await openPalette(page);
+  await input.fill("settings");
+  const first = palette.getByRole("option").first();
+  await expect(first).toContainText("Go to Settings");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings(?:[?#]|$)/);
+});
+
+test("the Settings row stays out of unrelated searches (#6872)", async ({ page }) => {
+  const { palette, input } = await openPalette(page);
+  await input.fill("calendar");
+  await expect(palette.getByRole("option").first()).toBeVisible();
+  await expect(palette.getByRole("option", { name: /Go to Settings/ })).toHaveCount(0);
+});
