@@ -67,6 +67,7 @@ export async function GET(
     : runtime === "hermes" && !allowHermesInventory ? "profile-managed"
     : undefined;
   const inventory = await listRuntimeModelInventory(runtime, familiarId, {
+    forceRefresh: new URL(req.url).searchParams.get("refresh") === "1",
     allowCliInventory,
     inventoryRestriction,
     allowOpenCodeInventory: runtime === "opencode" && localInventoryRequest,

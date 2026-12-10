@@ -32,6 +32,7 @@ import { useIsMobile } from "@/lib/use-viewport";
 import { isMacDesktopShell, useIsTauriDesktop } from "@/lib/tauri-platform";
 import { useCelebrationsEnabled, writeCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { quickChatShortcutLabel, setQuickChatShortcutEnabled, useQuickChatShortcutEnabled } from "@/lib/quick-chat-shortcut-pref";
+import { setWorkflowBuilderEnabled, useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
 import { STOP_PHRASE_MAX_LENGTH, appendStopPhrase, parseStopPhrases, removeStopPhraseAt, useStopPhrase, writeStopPhrase } from "@/lib/stop-phrase";
 import { SECTIONS, SETTINGS_INDEX, settingsSectionLabel, type Section, type SettingsIndexEntry } from "./settings-sections";
 import { getBackupPassphraseGuidance } from "@/lib/backup-passphrase-strength";
@@ -263,8 +264,10 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {isMobile && !pickerView ? "Settings" : "Back"}
         </Button>
         {/* The mobile picker is already titled "Settings" by the app top bar,
-            so the band keeps only Back there (#6243). */}
-        {showPicker ? null : (
+            so the band keeps only Back there (#6243). That title is not a
+            heading, and no section page is open to supply one, so the picker
+            carries the page heading itself (#6780). */}
+        {showPicker ? <h1 className="sr-only">Settings</h1> : (
           <div className="min-w-0">
             <span className="surface-compact-title block truncate">
               {activeSection?.label ?? "Settings"}
@@ -402,6 +405,9 @@ function GeneralSection() {
         <StopPhraseField />
         <QuickChatShortcutToggle />
       </SettingsGroup>
+      <SettingsGroup label="Routines" variant="ruled" panel={false}>
+        <WorkflowBuilderToggle />
+      </SettingsGroup>
       <SettingsGroup label="Progression" variant="ruled" panel={false}>
         <div className="settings-progression-card">
           <CelebrationsToggle />
@@ -445,6 +451,31 @@ function VoiceSection() {
         <VoiceProviderSettings localSpeechSettings={<VoiceEngineSettings />} />
       </SettingsPage>
     </div>
+  );
+}
+
+// Opt-in workflow builder (#6821). Off by default while the Smaller Cave MVP
+// keeps new surfaces behind an explicit choice (#6396). Turning it on adds
+// "Build a workflow" to Routines' New menu and a ⌘K command; it changes no
+// saved workflow and grants no familiar any new authority.
+function WorkflowBuilderToggle() {
+  const enabled = useWorkflowBuilderEnabled();
+  const { announce } = useAnnouncer();
+  return (
+    <SettingsRow
+      label="Workflow builder"
+      description="Build a workflow by chatting with a familiar while it drafts the steps beside you. You save and test every change yourself."
+    >
+      <Switch
+        checked={enabled}
+        aria-label="Workflow builder"
+        onCheckedChange={() => {
+          setWorkflowBuilderEnabled(!enabled);
+          announce(enabled ? "Workflow builder is off." : "Workflow builder is on. Find it in Routines under New.");
+          void showSettingsSavedAfterPreferencesFlush();
+        }}
+      />
+    </SettingsRow>
   );
 }
 
