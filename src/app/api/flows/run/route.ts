@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   const result = await startFlowSession(runFlowDoc, { projectRoot: rawRoot, targetNodeId, mode: "manual" });
   if (!result.ok) {
     return NextResponse.json(
-      { ok: false, unavailable: result.unavailable, error: result.error },
+      { ok: false, unavailable: result.unavailable, ...(result.code ? { code: result.code } : {}), error: result.error },
       { status: result.status ?? 200 },
     );
   }

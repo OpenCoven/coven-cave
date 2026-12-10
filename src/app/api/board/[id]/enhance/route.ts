@@ -30,6 +30,7 @@ import { containsSecretText } from "@/lib/secret-redaction";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime, runtimeModelIdForLaunch } from "@/lib/runtime-models";
 import { covenRunSupportsModel } from "@/app/api/chat/send/chat-send-capabilities";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
 
 export const dynamic = "force-dynamic";
 
@@ -291,6 +292,13 @@ export function createBoardEnhanceRoute(deps: BoardEnhanceRouteDeps) {
     if (!binding?.harness || !deps.isTrustedHarness(binding.harness)) {
       return NextResponse.json(
         { ok: false, error: "enhance unavailable for this familiar" },
+        { status: 501 },
+      );
+    }
+    // #6856: `coven run` has no AGY runtime until #6860.
+    if (isAgyHarness(binding.harness)) {
+      return NextResponse.json(
+        { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("enhance") },
         { status: 501 },
       );
     }

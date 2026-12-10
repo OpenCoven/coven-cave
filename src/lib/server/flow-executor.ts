@@ -63,6 +63,7 @@ import {
   validatedResearchLaunchAddDirs,
 } from "@/lib/server/research-launch-policy";
 import { daemonSessionAlreadyGone } from "@/lib/server/daemon-session-error";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
 import type {
   ResearchSessionAuthority,
   ResearchSessionOwnerKind,
@@ -89,6 +90,8 @@ export type StartFlowSessionResult = {
   cleanupUnconfirmed?: boolean;
   /** Exact in-process owner cleanup; functions are intentionally not persisted. */
   cleanupSession?: () => Promise<void>;
+  /** A stable refusal code, such as `agy_surface_unavailable` (#6856). */
+  code?: string;
   error?: string;
 };
 
@@ -215,6 +218,16 @@ export async function startFlowSession(
     return {
       ok: false,
       error: `harness '${harness}' can't run as an agent session`,
+      status: 409,
+    };
+  }
+  // #6856: flow and mission sessions run on the daemon, which has no AGY
+  // runtime until #6860. Refuse before anything starts.
+  if (isAgyHarness(harness)) {
+    return {
+      ok: false,
+      code: AGY_SURFACE_UNAVAILABLE,
+      error: agySurfaceUnavailableMessage(options.missionId || options.trustedLocalResearch ? "research" : "flows"),
       status: 409,
     };
   }
