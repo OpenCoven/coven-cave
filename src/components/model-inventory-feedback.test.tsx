@@ -51,3 +51,17 @@ describe("ModelInventoryFeedback for local servers", () => {
     expect(status("codex", "discovery-failed")).toMatch(/^Couldn’t load Codex models\./);
   });
 });
+
+describe("managed inventories", () => {
+  it.each([
+    ["remote-runtime", "remote machine"],
+    ["local-only", "Open Cave on this computer"],
+    ["profile-managed", "This profile manages its own models"],
+  ])("gives %s its supported recovery action", (issue, message) => {
+    const markup = renderToStaticMarkup(
+      <ModelInventoryFeedback runtime="hermes" modelInventory={inventory(issue)} modelCount={0} />,
+    );
+    expect(markup).toContain(message);
+    expect(markup).not.toContain("<button");
+  });
+});

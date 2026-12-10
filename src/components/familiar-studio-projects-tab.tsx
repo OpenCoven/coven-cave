@@ -60,7 +60,7 @@ import {
  * only the panels that have no counterpart elsewhere — inherited groups,
  * pending requests, request history, access changes, and decisions.
  *
- * The split exists because Chat → Projects already owns a richer copy of that
+ * The split exists because Familiar → Projects already owns a richer copy of that
  * matrix over the same `/api/project-grants`. Mounting this component in
  * `activity` mode beside it consolidates the two surfaces without duplicating
  * the governance panels into a second implementation that could drift.
@@ -432,7 +432,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
       ) : null}
 
       {/* ── Project access (the grant matrix, one familiar) ──
-          Suppressed in `activity` mode: Chat → Projects already renders this
+          Suppressed in `activity` mode: Familiar → Projects already renders this
           map, and two live copies of the same grants is what this variant
           exists to end. */}
       {/* The supreme familiar gets the same matrix: the server gives it no

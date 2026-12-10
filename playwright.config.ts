@@ -66,6 +66,11 @@ const E2E_AGENTIC_RECOMMENDATIONS =
   process.env.NEXT_PUBLIC_CAVE_AGENTIC_RECOMMENDATIONS ?? "false";
 
 const PERSISTED_SCREEN_SCALE_TEST = /persisted screen magnification scales the app without window scroll$/;
+// Every `*-charts` spec runs on the phone projects as well (#6738): a chart
+// moved onto the chart base has to be shown readable at phone width on the
+// surface that draws it. Kept apart from MOBILE_SURFACE_SPECS, so a new chart
+// spec needs no edit to that list.
+const CHART_SURFACE_SPECS = /[a-z-]+-charts\.spec\.ts/;
 // #6521: composer pre-fill rows must pass in WebKit too (the macOS app runs
 // in WKWebView, whose undo grouping differs from Chromium's).
 const COMPOSER_PREFILL_TESTS = /pre-fill into|undo no longer restores the earlier draft/;
@@ -336,14 +341,14 @@ export default defineConfig({
     {
       name: "pixel-5",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["Pixel 5"] },
     },
     {
       name: "iphone-13",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["iPhone 13"] },
     },

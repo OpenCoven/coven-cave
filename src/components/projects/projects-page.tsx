@@ -19,7 +19,7 @@ import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { PRIVATE_STATE_READ_ONLY_NOTE } from "@/lib/private-state-access";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
 import type { AccessState } from "@/lib/projects/access-page";
-import { AccessOpRefusal, runAccessOp } from "@/lib/projects/access-requests";
+import { AccessOpRefusal, StaleAccessError, runAccessOp } from "@/lib/projects/access-requests";
 import {
   accessCell,
   accessCellOp,
@@ -271,6 +271,21 @@ export function ProjectsPage({
   const applyAccessOps = useCallback(
     async (ops: readonly FamiliarAccessOp[], done: string) => {
       if (ops.length === 0) return;
+      const observed = grantsState.data;
+      if (!observed) {
+        announce("Project access couldn’t be read, so nothing was changed.", "assertive");
+        return;
+      }
+      // Each edit carries the familiar's own grant as last read. The server
+      // refuses the edit if it changed since, rather than overwriting it.
+      const expectedFor = (entry: FamiliarAccessOp) =>
+        accessCell({
+          grants: observed.grants,
+          groups: observed.groups,
+          familiarId: entry.familiarId,
+          projectId: entry.op.projectId,
+          writeBlocked: false,
+        }).direct;
       const keys = ops.map((entry) => `${entry.familiarId}:${entry.op.projectId}`);
       setPendingKeys((current) => new Set([...current, ...keys]));
       setOptimistic((current) => {
@@ -280,7 +295,7 @@ export function ProjectsPage({
         }
         return next;
       });
-      const results = await Promise.allSettled(ops.map((entry) => runAccessOp(entry.familiarId, entry.op)));
+      const results = await Promise.allSettled(ops.map((entry) => runAccessOp(entry.familiarId, entry.op, expectedFor(entry))));
       await grantsState.reload();
       setOptimistic((current) => {
         const next = new Map(current);
@@ -299,10 +314,13 @@ export function ProjectsPage({
         return;
       }
       const refusal = failed.find((result) => result.reason instanceof AccessOpRefusal);
+      const stale = failed.some((result) => result.reason instanceof StaleAccessError);
       announce(
         refusal
           ? (refusal.reason as Error).message
-          : failed.length === ops.length
+          : stale
+            ? "Access changed somewhere else, so that change wasn’t saved. The page now shows the current access."
+            : failed.length === ops.length
             ? "Couldn’t change access. Is the desktop reachable?"
             : `${failed.length} of ${ops.length} access changes didn’t save.`,
         "assertive",
@@ -378,12 +396,13 @@ export function ProjectsPage({
     let note = "";
     if (activeFamiliarId && input.access !== "none") {
       try {
-        await runAccessOp(activeFamiliarId, { projectId: created.id, op: "grant", access: input.access });
+        // A project registered a moment ago has no grants yet.
+        await runAccessOp(activeFamiliarId, { projectId: created.id, op: "grant", access: input.access }, null);
       } catch (error) {
         if (error instanceof AccessOpRefusal) {
           // The folder holds Cave's private state: Read is the most it takes.
           try {
-            await runAccessOp(activeFamiliarId, { projectId: created.id, op: "grant", access: "read" });
+            await runAccessOp(activeFamiliarId, { projectId: created.id, op: "grant", access: "read" }, null);
             note = ` ${PRIVATE_STATE_READ_ONLY_NOTE}`;
           } catch {
             note = " Access wasn’t granted; set it from the Access tab.";

@@ -6,6 +6,7 @@ import type { Card } from "@/lib/cave-board-types";
 import type { ConsoleAccessGroup, ConsoleGrant } from "@/lib/permissions-console";
 import { privateStateProjectIdsFrom } from "@/lib/private-state-access";
 import { PROJECT_ACCESS_CHANGED_EVENT } from "@/lib/project-access-events";
+import { readProjectGrantSnapshot } from "@/lib/projects/setup-grants";
 import { invalidateSurfaceResources, readSurfaceResource } from "@/lib/surface-warmup-registry";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 
@@ -19,7 +20,11 @@ export type GrantsSnapshot = {
 export type ProjectGrantsState = {
   data: GrantsSnapshot | null;
   loading: boolean;
-  /** True when the last read failed. Earlier data, if any, stays in `data`. */
+  /**
+   * True when the last read failed or came back malformed. `data` is then
+   * null: the page shows access as unavailable rather than editing over an
+   * old or empty picture (#6710).
+   */
   failed: boolean;
   reload: () => Promise<void>;
 };
@@ -34,19 +39,18 @@ export function useProjectGrants(): ProjectGrantsState {
   const reload = useCallback(async () => {
     const sequence = ++sequenceRef.current;
     try {
-      const res = await fetch("/api/project-grants", { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const body: unknown = await res.json();
+      const body = await readProjectGrantSnapshot();
       if (sequence !== sequenceRef.current) return;
-      const record = (body ?? {}) as { grants?: unknown; accessGroups?: unknown };
       setData({
-        grants: Array.isArray(record.grants) ? (record.grants as ConsoleGrant[]) : [],
-        groups: Array.isArray(record.accessGroups) ? (record.accessGroups as ConsoleAccessGroup[]) : [],
+        grants: body.grants,
+        groups: body.accessGroups,
         privateStateProjectIds: privateStateProjectIdsFrom(body),
       });
       setFailed(false);
     } catch {
-      if (sequence === sequenceRef.current) setFailed(true);
+      if (sequence !== sequenceRef.current) return;
+      setData(null);
+      setFailed(true);
     } finally {
       if (sequence === sequenceRef.current) setLoading(false);
     }

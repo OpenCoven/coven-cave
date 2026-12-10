@@ -125,11 +125,35 @@ test("the access matrix cycles a familiar's own grant and marks group access", a
   await target.click();
   await expect(target).toHaveText("—");
   await expect.poll(() => store.grants.some((g) => g.familiarId === "echo" && g.projectId === "repo-atlas")).toBe(false);
+  // Every edit named the level it was made over, so the server could refuse a stale one.
+  expect(
+    store.requests
+      .filter((r) => r.path === "/api/project-grants")
+      .map((r) => (r.body as { expectedAccess?: unknown }).expectedAccess),
+  ).toEqual([null, "read", "write"]);
 
   // A project name opens that project on its Access tab.
   await page.locator(".cave-projects__matrix-open", { hasText: "Coven Docs" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Coven Docs" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("an edit over a grant that changed elsewhere is refused and the matrix catches up", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await viewOption(page, "Access").click();
+  const target = page.getByRole("button", { name: /^Echo on Coven Docs:/ });
+  await expect(target).toHaveText("—");
+
+  // Another surface grants Echo Full while this page still shows no access.
+  store.grants.push({ familiarId: "echo", projectId: "repo-docs", access: "write" });
+  await target.click();
+
+  // The server refuses the stale edit; the grant made elsewhere survives and the cell shows it.
+  await expect(page.locator("[aria-live=assertive]").filter({ hasText: "Access changed somewhere else, so that change wasn’t saved." })).toHaveCount(1);
+  await expect(target).toHaveText("Full");
+  expect(store.grants.filter((g) => g.familiarId === "echo" && g.projectId === "repo-docs")).toEqual([
+    { familiarId: "echo", projectId: "repo-docs", access: "write" },
+  ]);
 });
 
 test("a private-state project never takes Full from the matrix", async ({ page }) => {

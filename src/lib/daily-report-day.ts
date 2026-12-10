@@ -132,6 +132,24 @@ export type TrendPoint = {
   sessions: number;
   /** False when no report exists for that day — charted as a gap, not a zero. */
   hasReport: boolean;
+  /** False when the day's report carries no merge count: an older report, or
+   *  one written while GitHub was unreachable. Also a gap, not a zero. */
+  mergesKnown: boolean;
+};
+
+/** The two counts a day's report carries for every day of the trailing week. */
+export type WeekMeasure = "merges" | "sessions";
+
+/** One bar of a trailing-week chart. `value` is null when the day has no
+ *  count to draw, and `reason` then says why. */
+export type WeekBar = {
+  slug: string;
+  /** "JUL 21" */
+  label: string;
+  /** "21": the day of the month, for the axis. */
+  day: string;
+  value: number | null;
+  reason: "no report" | "no merge count" | null;
 };
 
 /** A line on the spine. Merges collapse per chapter so a 33-merge day reads
@@ -560,9 +578,97 @@ export function deriveTrend(recent: RecentReport[], day: Date): TrendPoint[] {
       merges: stats?.prsMerged ?? 0,
       sessions: stats?.sessions ?? 0,
       hasReport: Boolean(stats),
+      mergesKnown: typeof stats?.prsMerged === "number",
     });
   }
   return out;
+}
+
+const WEEK_NOUN: Record<WeekMeasure, [string, string]> = {
+  merges: ["merge", "merges"],
+  sessions: ["session", "sessions"],
+};
+
+/** "1 merge" / "12 sessions" */
+export function weekCount(measure: WeekMeasure, value: number): string {
+  const [one, many] = WEEK_NOUN[measure];
+  return `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`;
+}
+
+/** The trailing week as bars of one measure. A day with nothing to count is a
+ *  gap with its reason, never a zero. */
+export function weekBars(trend: TrendPoint[], measure: WeekMeasure): WeekBar[] {
+  return trend.map((point) => {
+    const reason = !point.hasReport
+      ? ("no report" as const)
+      : measure === "merges" && !point.mergesKnown
+        ? ("no merge count" as const)
+        : null;
+    return {
+      slug: point.slug,
+      label: point.label,
+      day: String(Number(point.slug.slice(-2))),
+      value: reason ? null : measure === "merges" ? point.merges : point.sessions,
+      reason,
+    };
+  });
+}
+
+/** What a trailing-week chart says, for the figures beside it and for its
+ *  text summary. */
+export type WeekBarsReading = {
+  /** Days with a count. */
+  counted: number;
+  /** Days without one. */
+  gaps: number;
+  total: number;
+  peak: number;
+  /** The most recent day that reached the peak; null when nothing was counted or the peak is zero. */
+  peakLabel: string | null;
+  /** The report's own day (the last bar); null when it has no count. */
+  today: number | null;
+};
+
+export function readWeekBars(bars: WeekBar[]): WeekBarsReading {
+  const counted = bars.filter((bar) => bar.value !== null);
+  const peak = counted.reduce((max, bar) => Math.max(max, bar.value ?? 0), 0);
+  let peakLabel: string | null = null;
+  if (peak > 0) for (const bar of counted) if (bar.value === peak) peakLabel = bar.label;
+  return {
+    counted: counted.length,
+    gaps: bars.length - counted.length,
+    total: counted.reduce((sum, bar) => sum + (bar.value ?? 0), 0),
+    peak,
+    peakLabel,
+    today: bars.at(-1)?.value ?? null,
+  };
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}
+
+/** One sentence per fact, so a screen reader hears what the bars show: the
+ *  span, the total and how many days it covers, the busiest day, and every gap. */
+export function weekBarsSummary(bars: WeekBar[], measure: WeekMeasure): string {
+  if (bars.length === 0) return "";
+  const reading = readWeekBars(bars);
+  const title = measure === "merges" ? "Merges" : "Sessions";
+  const parts = [`${title} per day, ${bars[0].label} to ${bars.at(-1)?.label}.`];
+  if (reading.counted === 0) {
+    parts.push("No day in this week has a count.");
+    return parts.join(" ");
+  }
+  parts.push(
+    `${weekCount(measure, reading.total)} over ${reading.counted} ${reading.counted === 1 ? "day" : "days"}.`,
+  );
+  if (reading.peakLabel) parts.push(`Busiest day ${reading.peakLabel} with ${weekCount(measure, reading.peak)}.`);
+  for (const reason of ["no report", "no merge count"] as const) {
+    const labels = bars.filter((bar) => bar.reason === reason).map((bar) => bar.label);
+    if (labels.length > 0) parts.push(`${reason === "no report" ? "No report" : "No merge count"} for ${joinLabels(labels)}.`);
+  }
+  return parts.join(" ");
 }
 
 // ── hours / window ──────────────────────────────────────────────────────────

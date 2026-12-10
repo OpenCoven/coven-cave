@@ -56,6 +56,7 @@ export type RuntimeModelInventoryScope = {
 };
 
 export type RuntimeModelDiscoveryIssue =
+  | "no-models"
   | "discovery-failed"
   | "runtime-managed"
   | "remote-runtime"

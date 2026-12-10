@@ -276,11 +276,31 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
         },
       });
     }
-    const payload = body(route) as { targetFamiliarId: string; projectId: string; access?: "read" | "write" };
+    const payload = body(route) as {
+      targetFamiliarId: string;
+      projectId: string;
+      access?: "read" | "write";
+      expectedAccess?: "read" | "write" | null;
+    };
     store.requests.push({ method: request.method(), path: "/api/project-grants", body: payload });
     const index = store.grants.findIndex(
       (grant) => grant.familiarId === payload.targetFamiliarId && grant.projectId === payload.projectId,
     );
+    // The route's compare-and-set: an edit made over a stale view is refused.
+    if ("expectedAccess" in payload) {
+      const current = index >= 0 ? store.grants[index]!.access : null;
+      if (payload.expectedAccess !== current) {
+        return route.fulfill({
+          status: 409,
+          json: {
+            ok: false,
+            code: "grant_changed",
+            error: "This familiar's access to the project changed after it was shown. Review it in Projects, then try again.",
+            current,
+          },
+        });
+      }
+    }
     if (request.method() === "POST") {
       if (payload.access === "write" && privateState.includes(payload.projectId)) {
         return route.fulfill({

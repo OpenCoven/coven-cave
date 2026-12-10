@@ -1,3 +1,8 @@
+/* Imported by command-palette.tsx, which loads through next/dynamic, so these
+   rules ship with the palette instead of in the root sheet every route pays
+   for (#6775). Nothing after primitives.css in the root facade names these
+   classes, so loading later does not change which rule wins. */
+
 /* Command palette — compact, search-first global navigation. */
 
 .command-palette {
@@ -208,3 +213,19 @@
 .palette-assignment label:not(:first-child) { margin-top: var(--space-2); }
 .palette-assignment-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-hairline); }
 .palette-assignment-footer span { color: var(--text-secondary); font-size: var(--text-sm); }
+
+/* Mono keycap chip used by the command palette (footer hints + shortcut
+   rows) — one consistent kbd treatment instead of ad-hoc text. */
+.palette-kbd {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  padding: 0 var(--space-1);
+  min-height: 15px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
