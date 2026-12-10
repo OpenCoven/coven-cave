@@ -285,28 +285,59 @@ test("Settings renames, confirms the folder and removes in two steps", async ({ 
   expect(store.projects.some((p) => p.id === "repo-ui")).toBe(false);
 });
 
-test("the New project dialog validates, registers the folder and grants access", async ({ page }) => {
+test("the New project dialog infers, then asks, and validates politely", async ({ page }) => {
   const store = await openProjectsPage(page);
+  // The folder's git remote, read on the server without running git (#6845).
+  const remotes: Record<string, string | null> = { "/workspace/grimoire-app": "OpenCoven/grimoire" };
+  await page.route("**/api/fs-browse?remote=1**", (route) => {
+    const dir = new URL(route.request().url()).searchParams.get("dir") ?? "";
+    return route.fulfill({ json: { ok: true, remote: remotes[dir] ?? null } });
+  });
   await page.getByRole("button", { name: "New project" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("textbox", { name: "Folder" })).toBeFocused();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  const folder = dialog.getByRole("textbox", { name: "Folder" });
+  await expect(folder).toBeFocused();
+  // A plain title, no breadcrumb.
+  await expect(dialog.getByRole("heading", { name: "New project" })).toBeVisible();
+  await expect(dialog.locator(".ui-modal-header-breadcrumb")).toHaveCount(0);
 
-  // Nothing is sent until the folder is absolute and new.
-  await dialog.getByRole("button", { name: "Add project" }).click();
-  await expect(dialog.getByText("Choose a folder or type its path.")).toBeVisible();
-  await dialog.getByRole("textbox", { name: "Folder" }).fill("code/app");
+  // Add project waits for a valid folder, and nothing is sent until then.
+  const add = dialog.getByRole("button", { name: "Add project" });
+  await expect(add).toBeDisabled();
+  // The repository waits under More options until there's a reason to show it.
+  await expect(dialog.getByRole("textbox", { name: "GitHub repository" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "More options" })).toBeVisible();
+
+  // Validation speaks once you leave the field, never mid-typing.
+  await folder.fill("code/app");
+  await expect(dialog.getByText(/^Use an absolute path/)).toHaveCount(0);
+  await folder.press("Tab");
   await expect(dialog.getByText(/^Use an absolute path/)).toBeVisible();
-  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/coven-cave/");
+  await folder.fill("/workspace/coven-cave/");
   await expect(dialog.getByText("Already registered as Coven Cave.")).toBeVisible();
+  await expect(add).toBeDisabled();
   expect(store.requests).toHaveLength(0);
 
-  // The name follows the folder until someone types their own.
-  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire");
+  // Choose folder… sits beside the field at its height, on phones too.
+  const field = await folder.boundingBox();
+  const choose = await dialog.getByRole("button", { name: "Choose folder…" }).boundingBox();
+  expect(Math.abs(field!.height - choose!.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(field!.y - choose!.y)).toBeLessThanOrEqual(1);
+
+  // The name follows the folder until someone types their own, marked as detected.
+  await folder.fill("/workspace/grimoire");
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
+  await expect(dialog.getByText("Detected from the folder name.", { exact: false })).toBeVisible();
   await dialog.getByRole("textbox", { name: "Name" }).fill("Grimoire");
-  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire-app");
+  await expect(dialog.getByText("Detected from the folder name.", { exact: false })).toHaveCount(0);
+
+  // A folder with a GitHub origin brings the repository into view, filled in.
+  await folder.fill("/workspace/grimoire-app");
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Grimoire");
-  await dialog.getByRole("textbox", { name: "GitHub repository" }).fill("OpenCoven/grimoire");
+  const repo = dialog.getByRole("textbox", { name: "GitHub repository" });
+  await expect(repo).toHaveValue("OpenCoven/grimoire");
+  await expect(dialog.getByText("Detected from the folder’s git remote.")).toBeVisible();
+  await expect(add).toBeEnabled();
   // The active familiar's access is offered once the roster has loaded, and starts at Full.
   await expect(dialog.getByText("Nova’s access")).toBeVisible();
   await dialog.getByRole("button", { name: "Add project" }).click();
@@ -327,6 +358,19 @@ test("the New project dialog validates, registers the folder and grants access",
   await page.getByRole("status").filter({ hasText: "Added Grimoire." }).getByRole("button", { name: /Undo/ }).click();
   await expect(projectRow(page, "Grimoire")).toHaveCount(0);
   expect(store.projects.some((p) => p.name === "Grimoire")).toBe(false);
+});
+
+test("More options reveals the repository field and moves focus into it", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.route("**/api/fs-browse?remote=1**", (route) => route.fulfill({ json: { ok: true, remote: null } }));
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/no-remote");
+  await dialog.getByRole("button", { name: "More options" }).click();
+  const repo = dialog.getByRole("textbox", { name: "GitHub repository" });
+  await expect(repo).toBeFocused();
+  await expect(repo).toHaveValue("");
+  await expect(dialog.getByText("Detected from the folder’s git remote.")).toHaveCount(0);
 });
 
 test("a failed load says so and recovers on Retry; an empty registry invites the first project", async ({ page }) => {

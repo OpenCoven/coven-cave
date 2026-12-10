@@ -12,6 +12,7 @@ import type { AccessState } from "@/lib/projects/access-page";
 import {
   folderLeaf,
   hasFieldErrors,
+  isAbsoluteFolder,
   validateNewProject,
   type NewProjectDraft,
 } from "@/lib/projects/project-form-validation";
@@ -24,11 +25,30 @@ const ACCESS_LABELS: Record<AccessState, string> = { none: "None", read: "Read",
 
 const EMPTY: NewProjectDraft = { folder: "", name: "", repo: "" };
 
+type Touched = { folder: boolean; name: boolean; repo: boolean };
+const UNTOUCHED: Touched = { folder: false, name: false, repo: false };
+
+/** The folder's GitHub `origin` as `owner/repo`, or null. Read-only on the server. */
+async function detectRemote(folder: string, signal: AbortSignal): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/fs-browse?remote=1&dir=${encodeURIComponent(folder)}`, { signal });
+    const json = (await res.json()) as { ok?: boolean; remote?: string | null };
+    return res.ok && json.ok && typeof json.remote === "string" ? json.remote : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Register a folder as a project. The name follows the folder's last segment
- * until someone types their own; the active familiar's access is set in the
- * same step so a new project is never registered with nobody able to reach it
- * by accident.
+ * Register a folder as a project: infer, then ask (#6845). Choosing a folder
+ * fills the name from its last segment and the GitHub repository from its git
+ * remote, both still editable and marked as detected. The repository waits
+ * under More options unless one was found. The active familiar's access is
+ * set in the same step, so a new project is never registered with nobody
+ * able to reach it by accident.
+ *
+ * Validation is polite: a field speaks up once you leave it or try to add,
+ * never while you type, and Add project waits for a valid folder.
  */
 export function NewProjectDialog({
   open,
@@ -48,25 +68,67 @@ export function NewProjectDialog({
 }) {
   const [draft, setDraft] = useState<NewProjectDraft>(EMPTY);
   const [nameEdited, setNameEdited] = useState(false);
+  const [repoEdited, setRepoEdited] = useState(false);
+  const [detectedRepo, setDetectedRepo] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [access, setAccess] = useState<AccessState>("write");
-  const [touched, setTouched] = useState(false);
+  const [touched, setTouched] = useState<Touched>(UNTOUCHED);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const folderRef = useRef<HTMLInputElement>(null);
+  const repoRef = useRef<HTMLInputElement>(null);
 
   // Each opening starts from an empty form.
   useEffect(() => {
     if (!open) return;
     setDraft(EMPTY);
     setNameEdited(false);
+    setRepoEdited(false);
+    setDetectedRepo(null);
+    setMoreOpen(false);
     setAccess("write");
-    setTouched(false);
+    setTouched(UNTOUCHED);
     setBusy(false);
     setFailure(null);
   }, [open]);
 
   const errors = validateNewProject(draft, registered);
+  const folderReady = !errors.folder;
+  const nameDetected = !nameEdited && draft.name.length > 0;
+  const repoDetected = !repoEdited && detectedRepo !== null && draft.repo === detectedRepo;
+  // Detected, typed, or asked for: the field is in view; otherwise it waits.
+  const repoShown = repoDetected || draft.repo.length > 0 || moreOpen;
+
+  // Look for a GitHub origin once the folder path settles.
+  const folder = draft.folder.trim();
+  useEffect(() => {
+    if (!open || !isAbsoluteFolder(folder)) {
+      setDetectedRepo(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void detectRemote(folder, controller.signal).then((remote) => {
+        if (controller.signal.aborted) return;
+        setDetectedRepo(remote);
+        setDraft((current) => (repoEditedRef.current ? current : { ...current, repo: remote ?? "" }));
+      });
+    }, 250);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [open, folder]);
+  const repoEditedRef = useRef(false);
+  repoEditedRef.current = repoEdited;
+
+  // More options swaps itself for the field it hid: focus follows into it.
+  useEffect(() => {
+    if (moreOpen) repoRef.current?.focus();
+  }, [moreOpen]);
+
+  const fieldError = (field: keyof Touched) => (touched[field] ? errors[field] : null);
 
   const setFolder = (folder: string) => {
     setDraft((current) => ({ ...current, folder, name: nameEdited ? current.name : folderLeaf(folder) }));
@@ -92,7 +154,7 @@ export function NewProjectDialog({
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    setTouched(true);
+    setTouched({ folder: true, name: true, repo: true });
     if (hasFieldErrors(errors)) {
       if (errors.folder) folderRef.current?.focus();
       return;
@@ -114,7 +176,7 @@ export function NewProjectDialog({
       <Modal
         open={open}
         onClose={onClose}
-        breadcrumb={["Projects", "New project"]}
+        title="New project"
         dismissOnEscape={!busy}
         dismissOnBackdrop={!busy}
         initialFocusRef={folderRef}
@@ -123,14 +185,21 @@ export function NewProjectDialog({
             <Button variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
-            <Button variant="primary" leadingIcon="ph:plus-bold" loading={busy} onClick={() => void submit()}>
+            <Button
+              variant="primary"
+              leadingIcon="ph:plus-bold"
+              loading={busy}
+              disabled={!folderReady}
+              title={folderReady ? undefined : "Choose a folder first."}
+              onClick={() => void submit()}
+            >
               Add project
             </Button>
           </>
         }
       >
         <form className="cave-projects__dialog" onSubmit={(event) => void submit(event)} noValidate>
-          <Field label="Folder" error={touched ? errors.folder : null}>
+          <Field label="Folder" error={fieldError("folder")}>
             <div className="cave-projects__dialog-folder">
               <TextInput
                 ref={folderRef}
@@ -139,13 +208,18 @@ export function NewProjectDialog({
                 spellCheck={false}
                 placeholder="/Users/you/code/app or ~/code/app"
                 onChange={(event) => setFolder(event.target.value)}
+                onBlur={() => draft.folder && setTouched((current) => ({ ...current, folder: true }))}
               />
-              <Button variant="secondary" size="sm" leadingIcon="ph:folder-open" onClick={chooseFolder}>
+              <Button variant="secondary" leadingIcon="ph:folder-open" onClick={chooseFolder}>
                 Choose folder…
               </Button>
             </div>
           </Field>
-          <Field label="Name" description="Shown in the session rail and on tasks." error={touched ? errors.name : null}>
+          <Field
+            label="Name"
+            description={nameDetected ? "Detected from the folder name. Shown in the session rail and on tasks." : "Shown in the session rail and on tasks."}
+            error={fieldError("name")}
+          >
             <TextInput
               value={draft.name}
               autoComplete="off"
@@ -153,17 +227,41 @@ export function NewProjectDialog({
                 setNameEdited(true);
                 setDraft((current) => ({ ...current, name: event.target.value }));
               }}
+              onBlur={() => setTouched((current) => ({ ...current, name: true }))}
             />
           </Field>
-          <Field label="GitHub repository" optional error={touched ? errors.repo : null}>
-            <TextInput
-              value={draft.repo}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="owner/repo or https://github.com/owner/repo"
-              onChange={(event) => setDraft((current) => ({ ...current, repo: event.target.value }))}
-            />
-          </Field>
+          {repoShown ? (
+            <Field
+              label="GitHub repository"
+              optional
+              description={repoDetected ? "Detected from the folder’s git remote." : undefined}
+              error={fieldError("repo")}
+            >
+              <TextInput
+                value={draft.repo}
+                autoComplete="off"
+                spellCheck={false}
+                ref={repoRef}
+                placeholder="owner/repo or https://github.com/owner/repo"
+                onChange={(event) => {
+                  setRepoEdited(true);
+                  setDraft((current) => ({ ...current, repo: event.target.value }));
+                }}
+                onBlur={() => setTouched((current) => ({ ...current, repo: true }))}
+              />
+            </Field>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              leadingIcon="ph:caret-right"
+              aria-expanded={false}
+              className="cave-projects__dialog-more"
+              onClick={() => setMoreOpen(true)}
+            >
+              More options
+            </Button>
+          )}
           {familiarName ? (
             <div className="cave-projects__dialog-access">
               <span className="cave-projects__dialog-label">{familiarName}’s access</span>

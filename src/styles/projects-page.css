@@ -1786,15 +1786,26 @@
   gap: var(--space-2);
 }
 
-/* The dialog is portaled outside the page's container, so it wraps on its own. */
+/* One row at every width, so Choose folder… always sits beside the field at
+   its height rather than wrapping under it at a smaller one. */
 .cave-projects__dialog-folder {
   display: flex;
-  flex-wrap: wrap;
+  align-items: stretch;
   gap: var(--space-2);
 }
 
+.cave-projects__dialog-folder > button {
+  flex: none;
+  height: auto;
+  min-height: 0;
+}
+
+.cave-projects__dialog-more {
+  align-self: flex-start;
+}
+
 .cave-projects__dialog-folder > :first-child {
-  flex: 1 1 220px;
+  flex: 1 1 0;
   min-width: 0;
 }
 
