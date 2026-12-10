@@ -160,3 +160,7 @@
 .calendar-page[data-compact=true] .calendar-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; height: auto; }
 .calendar-page[data-compact=true] .calendar-toolbar [role=tablist] { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 .calendar-page[data-compact=true] .calendar-toolbar-end { grid-area: 1 / 2; }
+/* A short label ("Day") made a 37px-wide tab; the height was already 44px. */
+@media (hover: none) and (pointer: coarse) {
+  .calendar-toolbar [role=tab] { min-width: var(--touch-target); justify-content: center; }
+}
