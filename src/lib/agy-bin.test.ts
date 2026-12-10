@@ -25,7 +25,7 @@ assert.deepEqual(agyFallbackDirs("darwin", noEnv, "/home/user"), [
   "/usr/local/bin",
 ]);
 assert.deepEqual(
-  agyFallbackDirs("win32", { LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local" } as NodeJS.ProcessEnv, "C:\\Users\\user"),
+  agyFallbackDirs("win32", { ...noEnv, LOCALAPPDATA: "C:\\Users\\user\\AppData\\Local" }, "C:\\Users\\user"),
   ["C:\\Users\\user\\AppData\\Local\\agy\\bin"],
 );
 

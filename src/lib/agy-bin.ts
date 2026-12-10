@@ -36,9 +36,10 @@ export function agyFallbackDirs(
 ): string[] {
   if (platform === "win32") {
     const localAppData = env.LOCALAPPDATA || path.win32.join(home, "AppData", "Local");
-    return [path.win32.join(localAppData, "agy", "bin")];
+    // Runtime install folders, not bundled files: keep Turbopack's tracer out.
+    return [path.win32.join(/* turbopackIgnore: true */ localAppData, "agy", "bin")];
   }
-  return [path.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
+  return [path.join(/* turbopackIgnore: true */ home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
 }
 
 function isLaunchable(candidate: string): boolean {

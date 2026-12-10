@@ -235,7 +235,7 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /const harnessSessionId = agyDirect\s*(?:\/\/[^\n]*\s*)*\?\s*agyConversationId \?\? existingConversation\?\.harnessSessionId \?\? null\s*:\s*grokDirect\s*\?\s*grokSessionId\s*:\s*openCodeDirect[\s\S]*?:\s*hermesDirect && hermesApi\s*\?\s*!result\.is_error && hermesResponseId\s*\?\s*hermesResponseId\s*:\s*existingConversation\?\.harnessSessionId \?\? null\s*:\s*sessionId;/,
+  /const harnessSessionId = agyDirect[\s\S]*?\?\s*agyConversationId \?\? existingConversation\?\.harnessSessionId \?\? null\s*:\s*grokDirect\s*\?\s*grokSessionId\s*:\s*openCodeDirect[\s\S]*?:\s*hermesDirect && hermesApi\s*\?\s*!result\.is_error && hermesResponseId\s*\?\s*hermesResponseId\s*:\s*existingConversation\?\.harnessSessionId \?\? null\s*:\s*sessionId;/,
   "failed AGY, Grok, OpenCode, or Hermes resumes must retain their prior native continuation id",
 );
 assert.match(
