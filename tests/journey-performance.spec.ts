@@ -20,6 +20,17 @@ import { SHELL_BOOT_PERFORMANCE_PROFILE } from "./fixtures/shell-boot-performanc
 
 test.skip(process.env.CAVE_JOURNEY_PERFORMANCE !== "1", "Run pnpm performance:journeys");
 
+// The default renderer is Chromium's full headless mode with the machine's
+// GPU, which is how a desktop Cave composites. The headless shell composites
+// in software (SwiftShader), where large backdrop-filter surfaces cost five
+// times the interaction latency they cost on a GPU; that is a separate
+// question for machines without GPU compositing, asked with --renderer
+// software. Each report records the renderer it actually got.
+const renderer = process.env.CAVE_JOURNEY_RENDERER === "software" ? "software" : "gpu";
+if (renderer === "gpu") {
+  test.use({ channel: "chromium", launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "darwin" ? ["--use-angle=metal"] : [])] } });
+}
+
 type Probe = {
   events: EventEntry[];
   longTasks: LongTaskEntry[];
@@ -517,10 +528,21 @@ for (const viewport of viewports) {
       const save = () => writeFileSync(output, JSON.stringify({
         invocation: JSON.parse(readFileSync(invocationPath, "utf8")),
         buildId: readFileSync(path.join(process.cwd(), ".next/BUILD_ID"), "utf8").trim(),
-        browser: browser.version(), journey, viewport, profile,
+        browser: browser.version(), renderer, glRenderer, journey, viewport, profile,
+        measurement: "Interaction latency is Event Timing duration per interaction (the basis of INP); interactions under 16 ms are " +
+          "counted at 16 ms. Long tasks, blocking time and layout shift are taken inside the journey window, which starts at its " +
+          "first step and ends two frames after its finish condition. Steps count deliberate actions; a typed field is one step.",
+        limitations: [
+          "Production web renderer served by the built standalone server on loopback with synthetic API data and scripted replies",
+          "One primed browser context per journey and viewport; each trial is a fresh page, and request interception disables the HTTP cache",
+          "Chromium only: WebKit (the macOS app's renderer) has neither Event Timing nor Long Tasks",
+          "The phone viewport is Chromium mobile emulation on this machine's CPU, not a phone",
+          "Daemon, provider, native shell and real-profile data are excluded",
+        ],
         summary: summariseJourney(journey, viewport, trials), trials,
       }, null, 2));
       const state: Counters = { daemonRunning: true };
+      let glRenderer: string | null = null;
       const { width, height, ...device } = profile.viewports[viewport];
       const context = await browser.newContext({ baseURL, extraHTTPHeaders, viewport: { width, height }, ...device, serviceWorkers: "block" });
       try {
@@ -528,6 +550,11 @@ for (const viewport of viewports) {
         // Prime the server and browser with one full Chat load (not graded).
         const primer = await context.newPage();
         await readyChat(primer);
+        glRenderer = await primer.evaluate(() => {
+          const gl = document.createElement("canvas").getContext("webgl");
+          const info = gl?.getExtension("WEBGL_debug_renderer_info");
+          return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : null;
+        });
         await primer.close();
         for (let index = 0; index < profile.trials; index++) {
           const trial = await runTrial(browser, context, journey, viewport, index, state, artifactRoot);

@@ -1,4 +1,4 @@
-// `pnpm performance:journeys [--only a,b] [--viewports desktop,phone]`: the
+// `pnpm performance:journeys [--only a,b] [--viewports desktop,phone] [--renderer gpu|software]`: the
 // isolated production browser gate for the core journeys (#6868). Same
 // isolation as the shell and stream gates: allowlisted environment, synthetic
 // state root, built production server owned by Playwright, evidence per
@@ -17,7 +17,8 @@ const JOURNEYS = [
   "project-chat-from-projects", "recover-failed-turn", "palette-to-settings-and-back",
 ];
 const VIEWPORTS = ["desktop", "phone"];
-const USAGE = "Usage: pnpm performance:journeys [--only <journey,...>] [--viewports <desktop,phone>]";
+const RENDERERS = ["gpu", "software"];
+const USAGE = "Usage: pnpm performance:journeys [--only <journey,...>] [--viewports <desktop,phone>] [--renderer <gpu|software>]";
 
 function list(value, allowed, flag) {
   const items = (value ?? "").split(",").filter(Boolean);
@@ -28,23 +29,26 @@ function list(value, allowed, flag) {
 }
 
 export function parseJourneyArguments(args) {
-  const parsed = { only: null, viewports: null };
+  const parsed = { only: null, viewports: null, renderer: null };
   for (let index = 0; index < args.length; index += 2) {
     const [flag, value] = [args[index], args[index + 1]];
     if (flag === "--only" && parsed.only === null) parsed.only = list(value, JOURNEYS, flag);
     else if (flag === "--viewports" && parsed.viewports === null) parsed.viewports = list(value, VIEWPORTS, flag);
+    else if (flag === "--renderer" && parsed.renderer === null && RENDERERS.includes(value)) parsed.renderer = value;
     else throw new Error(USAGE);
   }
+  parsed.renderer ??= "gpu";
   return parsed;
 }
 
-export function buildJourneyInvocation({ sourceEnv, stateRoot, artifactRoot, only, viewports }) {
+export function buildJourneyInvocation({ sourceEnv, stateRoot, artifactRoot, only, viewports, renderer = "gpu" }) {
   return buildBrowserPerformanceInvocation({
     sourceEnv, artifactRoot, spec: "tests/journey-performance.spec.ts",
     env: {
       CAVE_JOURNEY_PERFORMANCE: "1",
       CAVE_JOURNEY_STATE_ROOT: stateRoot,
       CAVE_JOURNEY_ARTIFACT_ROOT: artifactRoot,
+      CAVE_JOURNEY_RENDERER: renderer,
       ...(only ? { CAVE_JOURNEY_ONLY: only.join(",") } : {}),
       ...(viewports ? { CAVE_JOURNEY_VIEWPORTS: viewports.join(",") } : {}),
     },
@@ -52,14 +56,14 @@ export function buildJourneyInvocation({ sourceEnv, stateRoot, artifactRoot, onl
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  const { only, viewports } = parseJourneyArguments(process.argv.slice(2));
+  const { only, viewports, renderer } = parseJourneyArguments(process.argv.slice(2));
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   assertIsolatedPerformanceBuild(root);
   process.chdir(root);
   const { artifactRoot, stateRoot } = prepareBrowserPerformanceInvocation({
-    root, gate: "journey-performance", record: { only, viewports },
+    root, gate: "journey-performance", record: { only, viewports, renderer },
   });
-  const invocation = buildJourneyInvocation({ sourceEnv: process.env, stateRoot, artifactRoot, only, viewports });
+  const invocation = buildJourneyInvocation({ sourceEnv: process.env, stateRoot, artifactRoot, only, viewports, renderer });
   console.log(`Journey performance evidence: ${artifactRoot}`);
   await launchPlaywright(invocation);
 }

@@ -6,9 +6,10 @@ import {
 } from "../tests/fixtures/journey-performance.ts";
 
 test("the runner accepts only known journeys and viewports", () => {
-  assert.deepEqual(parseJourneyArguments([]), { only: null, viewports: null });
-  assert.deepEqual(parseJourneyArguments(["--only", "switch-chats,type-while-streaming", "--viewports", "phone"]),
-    { only: ["switch-chats", "type-while-streaming"], viewports: ["phone"] });
+  assert.deepEqual(parseJourneyArguments([]), { only: null, viewports: null, renderer: "gpu" });
+  assert.deepEqual(parseJourneyArguments(["--only", "switch-chats,type-while-streaming", "--viewports", "phone", "--renderer", "software"]),
+    { only: ["switch-chats", "type-while-streaming"], viewports: ["phone"], renderer: "software" });
+  assert.throws(() => parseJourneyArguments(["--renderer", "metal"]), /Usage/);
   assert.throws(() => parseJourneyArguments(["--only", "made-up"]), /comma-separated subset/);
   assert.throws(() => parseJourneyArguments(["--viewports", "tablet"]), /comma-separated subset/);
   assert.throws(() => parseJourneyArguments(["--only"]), /comma-separated subset/);
@@ -34,6 +35,7 @@ test("the invocation is isolated and carries only the gate's own flags", () => {
   assert.equal(invocation.env.CAVE_JOURNEY_STATE_ROOT, "/state");
   assert.equal(invocation.env.CAVE_JOURNEY_ONLY, "switch-chats");
   assert.equal(invocation.env.CAVE_JOURNEY_VIEWPORTS, undefined);
+  assert.equal(invocation.env.CAVE_JOURNEY_RENDERER, "gpu");
   assert.ok(invocation.args.includes("tests/journey-performance.spec.ts"));
   assert.ok(invocation.args.includes("--retries=0"));
 });
