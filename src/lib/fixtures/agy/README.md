@@ -25,7 +25,8 @@ Captures that changed nothing:
 
 - `agy --help`, `agy models`, `agy usage --json`;
 - `agy -p /model --output-format json` (a slash command: no turn and no quota);
-- every signed-out capture.
+- every signed-out capture;
+- the unknown-conversation capture (`num_turns: 0`; its ID is synthetic).
 
 All other files are real model turns. Step 0 spent 3.0% of the weekly
 "Gemini Models" quota and 5.7% of its 5-hour quota. It spent nothing from the
@@ -82,6 +83,7 @@ The exit code is AGY's own.
 | `1.5.27-sandbox-escalation.stream.jsonl` | `--sandbox`: a shell write outside, retried unsandboxed | 0 |
 | `1.5.27-deny-rule-write.stream.jsonl` | `--settings '{"permissions":{"deny":["write_file(*)","command(*)"]}}'`: a file write | 0 |
 | `1.5.27-deny-rule-command.stream.jsonl` | the same deny rules: a shell command | 0 |
+| `1.5.27-unknown-conversation.stream.jsonl`, `1.5.27-unknown-conversation.stderr.txt` | `--conversation <unknown id> -p=…` (captured 2026-12-10 for #6852; no turn ran) | 1 |
 | `1.5.27-parallel-tools-denied.stream.jsonl`, `1.5.27-parallel-tools-denied.stderr.txt` | no `--mode`: five writes in one turn, one denied | 0 |
 
 ## What the captures show
@@ -125,6 +127,7 @@ The exit code is AGY's own.
 | Unknown model | 1 | `result` only (no `init`), `status: ERROR`, with the list of available models | `error: invalid model selection …` |
 | Print timeout | 3 | `result`, `status: ERROR`, `finished_reason: print_timeout`, partial `response`, zero `usage` | `AGY_ERROR: {"status":"DEADLINE_EXCEEDED","retryable":false,"reason":"print_timeout",…}` |
 | SIGINT or SIGTERM | 1, within about 0.3 s | `result`, `status: ERROR`, `error: interrupted`, `finished_reason: interrupted`, usage so far | `error: interrupted` |
+| Unknown `--conversation` | 1, at once | `result` only, `status: ERROR`, `error: conversation "<id>" not found`, `finished_reason: error` | `error: conversation "<id>" not found` |
 | Signed out | 1, after 60 s | `result`, `error: authentication failed or timed out`, `finished_reason: error` | A sign-in URL, then a prompt for an authorization code on stdin |
 | A permission AGY cannot ask for headless | 0 | The tool step ends `ERROR` with `TOOL_ERROR`; `result` is `SUCCESS` with `denied_actions` | `jetski: no output produced — …` when the turn produced no text |
 | A `--settings` deny rule | 0 | The same `TOOL_ERROR` ("Matches" a deny rule); `denied_actions` stays empty | — |
