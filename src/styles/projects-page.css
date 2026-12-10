@@ -210,6 +210,14 @@
   margin: auto;
 }
 
+/* The index's empty state sits centred in the floor, unframed: one icon,
+   one sentence, one action (#6842). */
+.cave-projects__body > .cave-projects__empty {
+  margin: auto;
+  border: 0;
+  background: transparent;
+}
+
 .cave-projects__loading {
   display: flex;
   flex-direction: column;
@@ -712,7 +720,7 @@
 
 .cave-projects__matrix-table {
   display: grid;
-  grid-template-columns: minmax(150px, 1.4fr) repeat(var(--cave-projects-cols, 1), minmax(84px, 1fr));
+  grid-template-columns: minmax(160px, 1.6fr) repeat(var(--cave-projects-cols, 1), minmax(64px, 1fr));
   width: 100%;
   min-width: max-content;
   border-collapse: collapse;
@@ -747,11 +755,6 @@
   align-items: flex-end;
 }
 
-.cave-projects__matrix-help {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
 .cave-projects__matrix-table .cave-projects__matrix-col {
   flex-direction: column;
   justify-content: flex-end;
@@ -768,11 +771,34 @@
   white-space: nowrap;
 }
 
+/* Column totals: two small mono figures, each led by its mark. */
 .cave-projects__matrix-tally {
+  display: inline-flex;
+  gap: var(--space-2);
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.cave-projects__matrix-tally > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cave-projects__matrix-tally > span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-presence);
+}
+
+.cave-projects__matrix-tally > [data-level="read"]::before {
+  background: linear-gradient(90deg, var(--accent-presence) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 1px var(--accent-presence);
 }
 
 .cave-projects__matrix-table .cave-projects__matrix-row {
@@ -884,36 +910,197 @@
   color: var(--text-secondary);
 }
 
-.cave-projects__matrix-foot {
+/* View mode: quiet marks, no borders. Full is a filled dot, Read a half
+   dot, no access nothing at all. A dashed ring says the access comes from a
+   group rather than the familiar's own grant. */
+.cave-projects__matrix-head {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) var(--cave-projects-gutter);
-  border-top: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--cave-projects-gutter) var(--space-3);
 }
 
-.cave-projects__matrix-hint {
+.cave-projects__matrix-intro {
+  display: grid;
+  gap: var(--space-1);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.cave-projects__matrix-legend {
-  display: inline-flex;
-  flex: none;
+.cave-projects__matrix-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.cave-projects__matrix-explain,
+.cave-projects__matrix-none {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cave-projects__matrix-none {
+  padding: var(--space-6) var(--cave-projects-gutter);
+  text-align: center;
+}
+
+.cave-projects__matrix-tools {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.cave-projects__matrix-swatch {
-  width: 16px;
-  height: 12px;
-  border: 1px dashed color-mix(in oklch, var(--accent-presence) 62%, var(--border-hairline));
-  border-radius: var(--radius-1);
+.cave-projects__matrix-differs[data-pressed] {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.cave-projects__matrix-pending {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.cave-projects__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+}
+
+.cave-projects__mark[data-level="write"] {
+  background: var(--accent-presence);
+}
+
+.cave-projects__mark[data-level="read"] {
+  background: linear-gradient(90deg, var(--accent-presence) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 1.5px var(--accent-presence);
+}
+
+.cave-projects__mark[data-inherited] {
+  outline: 1px dashed color-mix(in oklch, var(--accent-presence) 70%, var(--border-strong));
+  outline-offset: 3px;
+}
+
+.cave-projects__matrix-table .cave-projects__matrix-cell {
+  justify-content: center;
+  gap: var(--space-2);
+  height: 40px;
+  border-radius: 0;
+  cursor: default;
+}
+
+.cave-projects__matrix-cell:hover {
+  background: var(--bg-hover);
+}
+
+.cave-projects__matrix-cell:focus {
+  outline: none;
+}
+
+.cave-projects__matrix-cell:focus-visible {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: var(--ring-offset-inset);
+}
+
+/* Edit mode: each cell becomes a control, and unsaved ones are marked. */
+.cave-projects__matrix-table[data-editing] .cave-projects__matrix-cell {
+  margin: 3px;
+  border-radius: var(--radius-control);
+  height: 34px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+
+.cave-projects__matrix-table[data-editing] .cave-projects__matrix-cell:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.cave-projects__matrix-cell[data-changed] {
+  border-color: var(--accent-presence);
+  box-shadow: inset 0 0 0 1px var(--accent-presence);
+}
+
+.cave-projects__matrix-cell[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.cave-projects__matrix-cell-word {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.cave-projects__legend-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.cave-projects__legend-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.cave-projects__legend-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cave-projects__legend-list .cave-projects__mark[data-level="none"] {
+  border: 1px dashed var(--border-strong);
+}
+
+.cave-projects__legend-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* Narrow: a slimmer project column and glyph-width familiar columns, so a
+   phone shows several familiars before the matrix scrolls in its frame. */
+@media (max-width: 760px) {
+  .cave-projects__matrix-table {
+    grid-template-columns: minmax(112px, 1fr) repeat(var(--cave-projects-cols, 1), 56px);
+  }
+
+  .cave-projects__matrix-table .cave-projects__matrix-row {
+    padding-inline-end: var(--space-1);
+  }
+}
+
+/* Access is its own mode; the layout switch dims while it is on. */
+.cave-projects__layout {
+  display: inline-flex;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.cave-projects__layout[data-dimmed] {
+  opacity: 0.55;
+}
+
+.cave-projects__layout[data-dimmed]:hover,
+.cave-projects__layout[data-dimmed]:focus-within {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cave-projects__layout {
+    transition: none;
+  }
 }
 
 /* ── Project page ────────────────────────────────────────────────────────── */

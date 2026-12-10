@@ -6,6 +6,7 @@
  * and the card grid's sections. No React, no storage.
  */
 
+import type { IconName } from "../icon.tsx";
 import { projectOrganization } from "../project-organizations.ts";
 import { gitHubRepoSlug } from "../github-repo-link.ts";
 import { projectPageStatus, type ProjectPageStatus } from "./project-page-status.ts";
@@ -51,6 +52,14 @@ export const INDEX_VIEW_LABELS: Record<IndexView, string> = {
   grid: "Grid",
   access: "Access",
 };
+
+/**
+ * Rows and Grid are layouts of one list; Access is a different tool, so it is
+ * its own toggle rather than a third layout (#6843). The stored view keeps
+ * all three values, so a saved "access" still opens the matrix.
+ */
+export const INDEX_LAYOUTS = ["rows", "grid"] as const;
+export type IndexLayout = (typeof INDEX_LAYOUTS)[number];
 
 export const INDEX_SORT_KEYS = ["recent", "name", "tasks"] as const;
 export type IndexSortKey = (typeof INDEX_SORT_KEYS)[number];
@@ -219,6 +228,51 @@ export function sectionNamePeek(names: readonly string[], shown = 3): string {
   const head = names.slice(0, shown).join(", ");
   const rest = names.length - shown;
   return rest > 0 ? `${head} +${rest}` : head;
+}
+
+/**
+ * Why an empty status tab is disabled, as its description. All is never
+ * disabled, and neither is the tab already chosen: a tab that empties while
+ * you are on it keeps you there, with its empty state, rather than jumping.
+ */
+export const EMPTY_FILTER_REASONS: Record<Exclude<IndexFilter, "all">, string> = {
+  active: "No project is running anything right now.",
+  needs: "Nothing needs you right now.",
+  quiet: "Every project has seen work lately.",
+};
+
+export function filterTabDisabled(id: IndexFilter, count: number, selected: IndexFilter): boolean {
+  return id !== "all" && id !== selected && count === 0;
+}
+
+export type IndexEmptyAction = "clear-search" | "show-all" | "start-task";
+
+/** The index's empty state: one icon, one sentence, one action. */
+export function indexEmptyState(
+  filter: IndexFilter,
+  query: string,
+): { icon: IconName; headline: string; action: { label: string; kind: IndexEmptyAction } } {
+  const q = query.trim();
+  if (q) return { icon: "ph:magnifying-glass", headline: `No projects match “${q}”.`, action: { label: "Clear search", kind: "clear-search" } };
+  if (filter === "active") {
+    return { icon: "ph:play", headline: EMPTY_FILTER_REASONS.active, action: { label: "Start a task in a project", kind: "start-task" } };
+  }
+  if (filter === "needs") {
+    return { icon: "ph:check-circle", headline: EMPTY_FILTER_REASONS.needs, action: { label: "Show all projects", kind: "show-all" } };
+  }
+  if (filter === "quiet") {
+    return { icon: "ph:moon", headline: EMPTY_FILTER_REASONS.quiet, action: { label: "Show all projects", kind: "show-all" } };
+  }
+  return { icon: "ph:folder-open", headline: "No projects to show.", action: { label: "Show all projects", kind: "show-all" } };
+}
+
+/** The subtitle in parts, so "3 need you" can link to that tab. */
+export function indexSummaryParts(rows: readonly ProjectIndexRow[]): { lead: string; needs: number } {
+  const total = rows.length;
+  const active = rows.filter((row) => row.stats.running > 0).length;
+  const needs = rows.filter((row) => row.stats.needsYou > 0).length;
+  const lead = [`${total} project${total === 1 ? "" : "s"}`, ...(active > 0 ? [`${active} active`] : [])].join(" · ");
+  return { lead, needs };
 }
 
 /** "13 projects · 4 active · 3 need you" under the page title. */

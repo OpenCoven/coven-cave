@@ -48,6 +48,8 @@ export type OpenOptions = {
   /** Project ids whose folder holds Cave's private state. */
   privateStateProjectIds?: string[];
   storage?: Record<string, string>;
+  /** The roster; the three seed familiars when omitted. */
+  familiars?: typeof FAMILIARS;
 };
 
 /**
@@ -87,6 +89,18 @@ const FAMILIARS = [
   { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" },
   { id: "echo", display_name: "Echo", role: "Researcher", status: "active", icon: "ph:sparkle-fill" },
   { id: "cody", display_name: "Cody", role: "Engineer", status: "active", icon: "ph:sparkle-fill" },
+];
+
+/** A full coven of nine, for the matrix's width budget (#6844). */
+export const NINE_FAMILIARS: typeof FAMILIARS = [
+  ...FAMILIARS,
+  ...["Sage", "Wren", "Moss", "Iris", "Rook", "Lumen"].map((name) => ({
+    id: name.toLowerCase(),
+    display_name: name,
+    role: "Helper",
+    status: "active",
+    icon: "ph:sparkle-fill",
+  })),
 ];
 
 // Cody has no grant of its own: the Coders group gives it Full on Coven Cave.
@@ -185,7 +199,7 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
     }
   }, options.storage ?? {});
 
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: options.familiars ?? FAMILIARS } }));
   // Registered first so the list route below answers list reads before it.
   await page.route("**/api/sessions/*", async (route) => {
     const request = route.request();
