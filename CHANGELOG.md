@@ -158,6 +158,10 @@ calmer shell (#6794), and **charts move to one system** (#6737).
 - CI, tooling and tests: #6894, #6862, #6816, #6810, #6869, #6831, #6796, #6863,
   #6891, #6672, #6671, #6634, #6666, #6663, #6694, #6722, #6867, #6644 and
   `3d1a78e7f`.
+- Release packaging: Windows builds extract their bundled runtimes without
+  `unzip`, which the current Windows runner image no longer has, and the
+  packaged runtime's file ceiling becomes 9,297 for this release's new
+  routes and on-demand chunks (#6906).
 - Docs: #6890, #6756, #6755, #6706, #6698, #6679, #6664, #6629.
 
 ## [0.5.24] - 2026-12-03
