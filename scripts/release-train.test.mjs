@@ -197,3 +197,17 @@ test("packaging records count retry eligibility from job creation and exclude in
   const jobs = dependencies.map(name => ({ name, conclusion: "success", completed_at: "2026-12-03T14:44:46Z" }));
   assert.equal(packagingRows([...jobs, earlier, retry], 2)[0][7], 4);
 });
+
+test("release record distinguishes attempt publication from the latest replacement asset", async () => {
+  const { packagingRecord } = await import("./release-packaging-timings.mjs");
+  const upload = "Upload latest.json to GitHub Release";
+  const record = packagingRecord(route => {
+    if (route.startsWith("actions/workflows/")) return { workflow_runs: [{ id: 35, head_sha: "abc", run_attempt: 2 }] };
+    if (route.startsWith("releases/tags/")) return { assets: [{ name: "latest.json", updated_at: "later" }] };
+    const attempt = Number(route.match(/attempts\/(\d+)/)[1]);
+    return { total_count: 1, jobs: [{ name: "Publish updater manifest (latest.json)", run_attempt: attempt, conclusion: "success", steps: [{ name: upload, conclusion: "success", completed_at: "published-" + attempt }] }] };
+  }, "v0.5.24", "abc");
+  assert.match(record, /Attempt 1 updater job success, upload success, available by published-1/);
+  assert.match(record, /Attempt 2 updater job success, upload success, available by published-2/);
+  assert.match(record, /latest.json last updated later/);
+});

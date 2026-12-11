@@ -34,6 +34,7 @@ export function packagingRecord(read, tag, commit) {
   if (!run || run.head_sha !== commit) return "No matching final-tag push run recorded.";
   const rows = [];
   const seenJobs = new Set();
+  const updater = [];
   for (let attempt = 1; attempt <= run.run_attempt; attempt++) {
     const jobs = [];
     for (let page = 1; ; page++) {
@@ -42,6 +43,12 @@ export function packagingRecord(read, tag, commit) {
       if (jobs.length >= result.total_count || result.jobs.length < 100) break;
     }
     rows.push(...packagingRows(jobs, attempt, seenJobs));
+    const publication = jobs.find(job => job.run_attempt === attempt && job.name === "Publish updater manifest (latest.json)");
+    if (publication) {
+      const upload = publication.steps?.find(step => step.name === "Upload latest.json to GitHub Release");
+      const available = upload?.conclusion === "success" ? upload.completed_at : null;
+      updater.push(`- Attempt ${attempt} updater job ${publication.conclusion ?? publication.status}, upload ${upload?.conclusion ?? "unrecorded"}, available by ${available ?? "unrecorded"}.`);
+    }
   }
   const assets = read(`releases/tags/${encodeURIComponent(tag)}`).assets;
   const lines = [
@@ -50,6 +57,8 @@ export function packagingRecord(read, tag, commit) {
     "| macOS job | Attempt | Runner labels | Result | Prerequisites complete | Job created | Eligible | Eligible to start (s) | Started | Finished | DMG build and signing | Notarization verification | DMG upload complete | First failed step |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map(row => `| ${row.map(value => value ?? "unrecorded").join(" | ")} |`),
+    "",
+    ...(updater.length ? updater : ["- Updater publication attempt unrecorded."]),
     "",
     ...assets.filter(asset => asset.name === "latest.json" || /(?:dmg|app\.tar\.gz(?:\.sig)?)$/.test(asset.name)).map(asset => `- ${asset.name} last updated ${asset.updated_at ?? "unrecorded"}`),
   ];
