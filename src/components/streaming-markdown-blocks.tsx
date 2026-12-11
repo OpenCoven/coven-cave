@@ -2,7 +2,7 @@
 
 import { memo, useContext } from "react";
 
-import type { StreamingContentBlock } from "@/lib/streaming-markdown-blocks";
+import { partitionStreamingMarkdown, type StreamingContentBlock } from "@/lib/streaming-markdown-blocks";
 import { isLiveUiFenceAfter, isPartialUiFenceOpener, stableUiBlockKey, uiFenceBody } from "@/lib/ui-blocks";
 import { ChatUiBlock, UiBlockHostContext } from "./chat-ui-block";
 import { ProgressiveMarkdownBlock } from "./message-bubble";
@@ -183,4 +183,11 @@ export function StreamingMarkdownBlocks({
       })}
     </div>
   );
+}
+
+// The completed document renders asynchronously. Its individual streamed
+// blocks already have cached HTML and can stay readable during that pass.
+export function SettlingMarkdownBlock({ text, turnId }: { text: string; turnId: string }) {
+  const blocks = partitionStreamingMarkdown(text, { turnId, settled: true });
+  return <StreamingMarkdownBlocks {...blocks} live={false} />;
 }

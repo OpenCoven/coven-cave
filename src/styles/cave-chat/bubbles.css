@@ -899,6 +899,7 @@
   line-height: var(--response-leading);
 }
 
+.cave-response-body .streaming-markdown-blocks > [data-stream-block-id] + [data-stream-block-id],
 .cave-response-body .cave-md > * + * {
   margin-top: var(--response-block-gap);
 }

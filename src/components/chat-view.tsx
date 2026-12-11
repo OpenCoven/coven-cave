@@ -413,7 +413,7 @@ import { ChatReasoningDisclosure } from "./chat-reasoning-disclosure";
 import { ChatTurnTimeline } from "./chat-turn-timeline";
 import { chatActivityTimeline } from "@/lib/chat-activity-timeline";
 import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
-import { StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
+import { SettlingMarkdownBlock, StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
 import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
@@ -10332,6 +10332,9 @@ function TurnRowImpl({
   );
   const rawText = turn.role === "assistant" ? turn.text : "";
   const pending = turn.role === "assistant" && Boolean(turn.pending);
+  const [streamedTurnId, setStreamedTurnId] = useState(pending ? turn.id : null);
+  if (pending && streamedTurnId !== turn.id) setStreamedTurnId(turn.id);
+
   // Main Chat accepts authoritative assistant_replace events in addition to
   // accumulated chunks. Buffer the raw protocol source in replacement-safe mode,
   // then project markers; treating the already-projected visible text as
@@ -10627,6 +10630,10 @@ function TurnRowImpl({
         )
       : undefined;
 
+  const settlingFallback = (text: string) => streamedTurnId === turn.id
+    ? <SettlingMarkdownBlock text={text} turnId={turn.id} />
+    : undefined;
+
   const proseContent =
     !pending
       ? renderSegments
@@ -10635,12 +10642,13 @@ function TurnRowImpl({
               <ProgressiveMarkdownBlock
                 key={`rich-prose-${index}`}
                 text={segment.text}
+                renderingFallback={settlingFallback(segment.text)}
               />
             ) : (
               <div key={segment.key} className="my-2">{segment.node}</div>
             ),
           )
-        : <ProgressiveMarkdownBlock text={visible} />
+        : <ProgressiveMarkdownBlock text={visible} renderingFallback={settlingFallback(visible)} />
       : undefined;
   const transcriptContent = timeline ? <>
     {reasoningContent}
@@ -10658,7 +10666,7 @@ function TurnRowImpl({
           return <UiBlockStateScope key={key}><StreamingMarkdownBlocks {...blocks} live={trailing} /></UiBlockStateScope>;
         }
         return <UiBlockStateScope key={key}>{richProseSegments(projection.cardText).map((segment, index) => segment.kind === "text"
-          ? <ProgressiveMarkdownBlock key={`prose-${index}`} text={segment.text} />
+          ? <ProgressiveMarkdownBlock key={`prose-${index}`} text={segment.text} renderingFallback={settlingFallback(segment.text)} />
           : <div key={segment.key} className="my-2">{segment.node}</div>)}</UiBlockStateScope>;
       }} />
     {rehydratedResearchBlock?.kind === "block" ? rehydratedResearchBlock.node : null}

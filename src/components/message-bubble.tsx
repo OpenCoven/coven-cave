@@ -855,6 +855,7 @@ async function mdToHtml(
 
 type MarkdownContentProps = {
   text: string;
+  renderingFallback?: ReactNode;
   pending?: boolean;
   showCaret?: boolean;
   onOpenUrl?: (url: string) => void;
@@ -931,6 +932,7 @@ export function AssistantMarkdownRenderProvider({
 
 function MarkdownContent({
   text,
+  renderingFallback,
   pending,
   showCaret = true,
   onOpenUrl,
@@ -1047,6 +1049,7 @@ function MarkdownContent({
   }
 
   if (!html) {
+    if (renderingFallback !== undefined) return renderingFallback;
     if (!decorateResponse) {
       return (
         <span className={`whitespace-pre-wrap break-words text-[length:var(--text-md)] leading-relaxed${className ? ` ${className}` : ""}`}>
@@ -1109,6 +1112,7 @@ function MarkdownContent({
 
 export function ProgressiveMarkdownBlock({
   text,
+  renderingFallback,
   pending,
   onOpenUrl,
   citations,
@@ -1122,7 +1126,7 @@ export function ProgressiveMarkdownBlock({
     ? renderCitationReferences(text, assistantContext.parsedCitations)
     : text;
   return (
-    <MarkdownContent text={renderedText} pending={pending}
+    <MarkdownContent text={renderedText} pending={pending} renderingFallback={renderingFallback}
       onOpenUrl={onOpenUrl ?? assistantContext?.onOpenUrl}
       citations={citations ?? assistantContext?.citations}
       decorateResponse={decorateResponse ?? assistantContext?.decorateResponse}
