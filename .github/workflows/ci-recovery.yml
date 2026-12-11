@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: write
+  actions: read
   contents: read
   pull-requests: read
 
@@ -38,4 +38,4 @@ jobs:
         # Missing PR events, approval gates, stale snapshots and partial guards
         # report the exact maintainer action. API/evidence faults fail this job.
         # A rerun request is not a passing required check or merge permission.
-        run: node scripts/ci-recovery.mjs --apply
+        run: node scripts/ci-recovery.mjs
