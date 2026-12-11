@@ -18,8 +18,14 @@
  * Height is yours, not a preset: a grip on the drawer's top edge drags
  * (pointer) or steps (keyboard), the value is remembered on this device, and
  * every read of it is clamped to the room so a height saved on a tall window
- * cannot swallow the source viewer on a short one. Taller/Shorter remains as
- * the two-preset toggle.
+ * cannot swallow the source viewer on a short one. Until you choose one, it
+ * opens at a share of the work area rather than a fixed height (#6911).
+ * Taller/Shorter remains as the two-preset toggle.
+ *
+ * On a split-width desk the pane controls (Focus, Split, Broadcast, Taller)
+ * ride in this bar while the drawer is open (#6911): a toolbar row of its own
+ * cost the shell a line. A narrow desk keeps them over the panes, where their
+ * touch-size wrap spends the drawer's height rather than the room's.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -49,8 +55,10 @@ import {
   CODE_TERMINAL_DEFAULT_HEIGHT_PX,
   CODE_TERMINAL_MIN_HEIGHT_PX,
   clampCodeTerminalHeight,
+  defaultCodeTerminalHeight,
   isCodeTerminalTall,
   readCodeTerminalHeight,
+  readStoredCodeTerminalHeight,
   toggleCodeTerminalHeight,
   writeCodeTerminalHeight,
 } from "@/lib/code-terminal-drawer-height";
@@ -178,6 +186,8 @@ export type CodeTerminalDrawerProps = {
   toggleHint?: readonly string[];
   /** The toggle's key test, so a focused terminal hands it to the desk. */
   releaseKey?: (event: KeyboardEvent) => boolean;
+  /** Render the pane controls in the bar row (split-width desks, #6911). */
+  toolsInBar?: boolean;
 };
 
 export function CodeTerminalDrawer({
@@ -189,9 +199,13 @@ export function CodeTerminalDrawer({
   workAreaHeightPx = null,
   toggleHint = ["⌃", "`"],
   releaseKey,
+  toolsInBar = false,
 }: CodeTerminalDrawerProps) {
   const { announce } = useAnnouncer();
-  const [heightPx, setHeightPx] = useState(CODE_TERMINAL_DEFAULT_HEIGHT_PX);
+  const [storedHeightPx, setHeightPx] = useState(CODE_TERMINAL_DEFAULT_HEIGHT_PX);
+  // Whether the height is one you chose (remembered, dragged, stepped or
+  // toggled). Until then the drawer follows its measured default (#6911).
+  const [heightChosen, setHeightChosen] = useState(false);
   // The session's saved layout (#5745): a session switch or a reload used to
   // remount this drawer with one pane, orphaning every split's shell.
   const [saved] = useState(() => readTerminalLayout(sessionId));
@@ -230,7 +244,10 @@ export function CodeTerminalDrawer({
     wasOpenRef.current = open;
     if (opened && !hostRef.current?.contains(document.activeElement)) barRef.current?.focus();
   }, [open]);
-  const barHeight = useMeasuredHeight(barRef);
+  // The bar row: the open/close strip and, while open, the pane controls.
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
+  const barHeight = useMeasuredHeight(headRef);
   const roomHeightPx = workAreaHeightPx === null || barHeight === null
     ? null
     : Math.max(0, workAreaHeightPx - barHeight);
@@ -239,8 +256,12 @@ export function CodeTerminalDrawer({
   // Read the remembered height after mount — the server render and the first
   // client paint must agree, and localStorage is client-only.
   useEffect(() => {
+    setHeightChosen(readStoredCodeTerminalHeight(safeStorage()) !== null);
     setHeightPx(readCodeTerminalHeight(safeStorage()));
   }, []);
+
+  const defaultHeightPx = defaultCodeTerminalHeight(workAreaHeightPx);
+  const heightPx = heightChosen ? storedHeightPx : clampCodeTerminalHeight(defaultHeightPx, roomHeightPx);
 
   // The room shrank under a remembered height: re-clamp, but do not persist —
   // the preference is still the taller one for the next big window.
@@ -256,6 +277,7 @@ export function CodeTerminalDrawer({
   const commitHeight = useCallback(
     (next: number) => {
       const clamped = clampCodeTerminalHeight(next, roomHeightPx);
+      setHeightChosen(true);
       setHeightPx(clamped);
       writeCodeTerminalHeight(safeStorage(), clamped);
       return clamped;
@@ -306,6 +328,7 @@ export function CodeTerminalDrawer({
       const move = (moveEvent: PointerEvent) => {
         const drag = dragRef.current;
         if (!drag) return;
+        setHeightChosen(true);
         setHeightPx(clampCodeTerminalHeight(drag.startHeight - (moveEvent.clientY - drag.startY), roomHeightPx));
       };
       const up = (upEvent: PointerEvent) => {
@@ -343,10 +366,10 @@ export function CodeTerminalDrawer({
         commitHeight(heightPx - step);
       } else if (event.key === "Enter") {
         event.preventDefault();
-        commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx));
+        commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx, defaultHeightPx));
       }
     },
-    [commitHeight, heightPx, roomHeightPx],
+    [commitHeight, defaultHeightPx, heightPx, roomHeightPx],
   );
 
   const tall = isCodeTerminalTall(heightPx, roomHeightPx);
@@ -356,53 +379,57 @@ export function CodeTerminalDrawer({
     // The terminal's host (#5781): focus on the drawer's bar or in the drawer
     // lets a shell that starts take it; focus anywhere else is kept.
     <div className="code-term" data-open={open ? "true" : undefined} data-terminal-host="" ref={hostRef}>
-      <button
-        ref={barRef}
-        type="button"
-        className="focus-ring code-term__bar"
-        aria-expanded={open}
-        aria-controls={`code-term-drawer-${sessionId}`}
-        // The bar's visible content is a status readout — shell state, cwd,
-        // pane count — which makes a terrible accessible name for the control
-        // that opens the drawer. Naming it explicitly keeps the visible word
-        // "Terminal" inside the name (WCAG 2.5.3) while saying what it does.
-        aria-label={open ? "Close the terminal drawer" : "Open the terminal drawer"}
-        onClick={toggle}
-        title={open ? "Close the terminal drawer" : "Open the terminal drawer"}
-      >
-        <span className="code-term__glyph" aria-hidden="true">
-          ❯
-        </span>
-        <span className="code-term__label">Terminal</span>
-        {/* State reads as a word beside the dot, never the dot alone. */}
-        <span className="code-term__state" data-running={running ? "true" : undefined}>
-          <span className="code-term__dot" aria-hidden="true" />
-          {running ? "session running" : "idle"}
-        </span>
-        <span className="code-term__sep" aria-hidden="true" />
-        <span className="code-term__meta">
-          <span className="code-term__meta-key">cwd</span>
-          <span className="code-term__meta-value" title={projectRoot}>
-            {shortRoot(projectRoot)}
+      <div className="code-term__head" ref={headRef}>
+        <button
+          ref={barRef}
+          type="button"
+          className="focus-ring code-term__bar"
+          aria-expanded={open}
+          aria-controls={`code-term-drawer-${sessionId}`}
+          // The bar's visible content is a status readout — shell state, cwd,
+          // pane count — which makes a terrible accessible name for the control
+          // that opens the drawer. Naming it explicitly keeps the visible word
+          // "Terminal" inside the name (WCAG 2.5.3) while saying what it does.
+          aria-label={open ? "Close the terminal drawer" : "Open the terminal drawer"}
+          onClick={toggle}
+          title={open ? "Close the terminal drawer" : "Open the terminal drawer"}
+        >
+          <span className="code-term__glyph" aria-hidden="true">
+            ❯
           </span>
-        </span>
-        {panes > 1 ? (
+          <span className="code-term__label">Terminal</span>
+          {/* State reads as a word beside the dot, never the dot alone. */}
+          <span className="code-term__state" data-running={running ? "true" : undefined}>
+            <span className="code-term__dot" aria-hidden="true" />
+            {running ? "session running" : "idle"}
+          </span>
+          <span className="code-term__sep" aria-hidden="true" />
           <span className="code-term__meta">
-            <span className="code-term__meta-key">panes</span>
-            <span className="code-term__meta-value">{panes}</span>
+            <span className="code-term__meta-key">cwd</span>
+            <span className="code-term__meta-value" title={projectRoot}>
+              {shortRoot(projectRoot)}
+            </span>
           </span>
-        ) : null}
-        <span className="code-term__spacer" />
-        {toggleHint.length ? (
-          <span className="code-term__hint">
-            {/* The bound combo, not a hard-coded one — this hint is the
-                advertised way back out of a focused terminal (#5729). */}
-            <kbd className="code-term__kbd">{toggleHint.join("")}</kbd>
-            {open ? "close" : "open"}
-          </span>
-        ) : null}
-        <Icon name={open ? "ph:caret-down" : "ph:caret-up"} width={11} height={11} aria-hidden />
-      </button>
+          {panes > 1 ? (
+            <span className="code-term__meta">
+              <span className="code-term__meta-key">panes</span>
+              <span className="code-term__meta-value">{panes}</span>
+            </span>
+          ) : null}
+          <span className="code-term__spacer" />
+          {toggleHint.length ? (
+            <span className="code-term__hint">
+              {/* The bound combo, not a hard-coded one — this hint is the
+                  advertised way back out of a focused terminal (#5729). */}
+              <kbd className="code-term__kbd">{toggleHint.join("")}</kbd>
+              {open ? "close" : "open"}
+            </span>
+          ) : null}
+          <Icon name={open ? "ph:caret-down" : "ph:caret-up"} width={11} height={11} aria-hidden />
+        </button>
+        {/* The open workspace renders its pane controls here. */}
+        <div className="code-term__tools" ref={setToolbarHost} />
+      </div>
       <div
         id={`code-term-drawer-${sessionId}`}
         className="code-term__drawer"
@@ -426,7 +453,7 @@ export function CodeTerminalDrawer({
               tabIndex={0}
               className="focus-ring code-term__grip"
               onPointerDown={onGripPointerDown}
-              onDoubleClick={() => commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx))}
+              onDoubleClick={() => commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx, defaultHeightPx))}
               onKeyDown={onGripKeyDown}
               title="Drag to resize · double-click to toggle tall"
             />
@@ -446,6 +473,7 @@ export function CodeTerminalDrawer({
             onClosePane={handleClosePane}
             onToggleBroadcast={() => setBroadcast((on) => !on)}
             releaseKey={releaseKey}
+            toolbarHost={toolsInBar ? toolbarHost : undefined}
             // The height toggle lives in the pane bar: a separate "Terminal ·
             // this worktree" bar above it repeated the status strip and cost
             // the shell a row (#5718).
@@ -461,7 +489,7 @@ export function CodeTerminalDrawer({
                 size="sm"
                 leadingIcon={tall ? "ph:caret-down" : "ph:caret-up"}
                 className="code-terminal-workspace__action"
-                onClick={() => commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx))}
+                onClick={() => commitHeight(toggleCodeTerminalHeight(heightPx, roomHeightPx, defaultHeightPx))}
               >
                 Taller
               </Button>
