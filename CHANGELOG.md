@@ -6009,3 +6009,5 @@ the workflow.
 Earlier releases are tracked only by tag on
 [GitHub Releases](https://github.com/OpenCoven/coven-cave/releases).
 This file starts at the Familiar Studio cut.
+
+<!-- Hosted selector qualification for #6931. -->
