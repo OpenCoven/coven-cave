@@ -323,3 +323,19 @@ test("release eligibility gates the consumer suite and the credentialed proposal
   assert.equal(publish.if, verify.if);
   assert.equal(publish.env.GH_TOKEN, "${{ secrets.CANONICAL_UI_SYNC_TOKEN }}");
 });
+
+test("the no-op path requires the vendored bytes, package pin, importer, snapshot and resolution integrity", async () => {
+  const { pinMatches } = await import("./canonical-ui-pin-matches.mjs");
+  const { readFileSync } = await import("node:fs");
+  const root = new URL("../", import.meta.url);
+  const read = (file, ...args) => readFileSync(new URL(file, root), ...args);
+  const pin = JSON.parse(read("package.json")).dependencies["@opencoven/ui"];
+  const version = pin.match(/opencoven-ui-(\d+\.\d+\.\d+)\.tgz$/)[1];
+  const sha = createHash("sha256").update(read(pin.slice(5))).digest("hex");
+  assert.equal(pinMatches(version, sha, read), true);
+  assert.equal(pinMatches("999.0.0", sha, read), false);
+  assert.equal(pinMatches(version, "0".repeat(64), read), false);
+  for (const damaged of [pin.slice(5), "package.json", "pnpm-lock.yaml"]) {
+    assert.equal(pinMatches(version, sha, (file, ...args) => file === damaged ? Buffer.from("{}") : read(file, ...args)), false);
+  }
+});
