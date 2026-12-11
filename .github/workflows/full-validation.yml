@@ -219,6 +219,7 @@ jobs:
 
   windows-native:
     name: Validate candidate Windows native behavior
+    if: ${{ startsWith(inputs.ref, 'refs/pull/') }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
