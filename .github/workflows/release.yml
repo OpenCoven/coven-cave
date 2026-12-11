@@ -267,9 +267,9 @@ jobs:
     permissions:
       contents: read
     outputs:
+      release-commit: ${{ steps.release.outputs.commit }}
       candidate-tag: ${{ needs.authorize-release-promotion.outputs.candidate-tag }}
       candidate-run-id: ${{ needs.authorize-release-promotion.outputs.candidate-run-id }}
-      release-commit: ${{ steps.release.outputs.commit }}
     steps:
       - name: Resolve stable release tag
         id: release
