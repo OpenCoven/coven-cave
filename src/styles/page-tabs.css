@@ -18,3 +18,16 @@
 @media (pointer: coarse) {
   .cave-page-tabs[role="tablist"] > [role="tab"] { min-height: var(--touch-target); }
 }
+/* Sliding underline (Tabs indicator="slide"): one bar that glides to the
+   selected tab. The tab's own underline yields to it once it is placed. */
+.cv-tab-slider {
+  position: absolute; bottom: 0; left: 0; height: 2px; pointer-events: none;
+  width: var(--cv-slider-w, 0); transform: translateX(var(--cv-slider-x, 0));
+  border-radius: var(--radius-pill); background: var(--text-primary); opacity: 0;
+}
+.cv-tabs--slide[data-slider-ready] > .cv-tab-slider { opacity: 1; }
+.cv-tab-slider[data-glide] {
+  transition: transform var(--duration-base) var(--ease-standard), width var(--duration-base) var(--ease-standard);
+}
+.cv-tabs--slide[data-slider-ready] > [role="tab"][aria-selected="true"]::after { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .cv-tab-slider[data-glide] { transition: none; } }

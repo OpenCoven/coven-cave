@@ -28,7 +28,11 @@ vi.mock("react-resizable-panels", () => ({
   useDefaultLayout: () => ({}), Group: ({ children }) => <div>{children}</div>,
   Panel: ({ children }) => <div>{children}</div>, Separator: () => null,
 }));
-vi.mock("@/components/ui/tabs", () => ({ PageTabs: ({ value, items }) => <div data-scope={value} data-tabs={items.map((item) => item.id).join(",")} /> }));
+
+// The header row has no tablist; the Group toggle's pressed state shows which
+// scope Chat is on.
+const groupButton = (renderer) => renderer.root.find((node) => node.type === "button" && String(node.props.className).includes("chat-scope-group-btn"));
+const tablists = (renderer) => renderer.root.findAll((node) => node.props?.role === "tablist" || node.props?.ariaLabel === "Chat sections");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { consumeFamiliarProjectsPending(); globalThis.__retryRoute = undefined; router.props = []; vi.unstubAllGlobals(); });
@@ -55,12 +59,13 @@ const props = { familiars: [], sessions: [], activeFamiliar: null, activeFamilia
   onSlashFromChat() {}, onOpenOnboarding() {}, onSessionsDeleted() {}, hideThreadRail: true,
 };
 
-test("Chat offers only Chats and sends a pending Projects request on to the Familiar page", async () => {
+test("Chat has no section tablist and sends a pending Projects request on to the Familiar page", async () => {
   const navigations = stubWindow();
   markFamiliarProjectsPending("sage");
   let renderer;
   await act(async () => { renderer = create(<ChatSurface {...props} />); });
-  expect(renderer.root.findByProps({ "data-scope": "conversation" }).props["data-tabs"], "Chats is the only section").toBe("conversation");
+  expect(tablists(renderer), "one section needs no tablist").toHaveLength(0);
+  expect(groupButton(renderer).props["aria-pressed"], "Chat is on its conversations").toBe(false);
   expect(navigations, "the request is redirected, not dropped").toContain("familiar");
   expect(hasFamiliarProjectsPending(), "the latch is left for the Familiar page to consume").toBe(true);
   expect(consumeFamiliarProjectsPending(), "with the familiar it named").toEqual({ familiarId: "sage" });
@@ -73,7 +78,8 @@ test("a restored projects scope redirects to Familiar → Projects instead of re
   await act(async () => { renderer = create(<ChatSurface {...props} initialScope="projects" />); });
   expect(navigations).toContain("familiar");
   expect(hasFamiliarProjectsPending(), "the redirect is a real Projects request").toBe(true);
-  expect(renderer.root.findAllByProps({ "data-scope": "conversation" }).length, "Chat settles back on Chats").toBe(1);
+  expect(groupButton(renderer).props["aria-pressed"], "Chat settles back on its conversations").toBe(false);
+  expect(router.props.length, "and renders the chat router again").toBeGreaterThan(0);
   await act(async () => { renderer.unmount(); });
 });
 
@@ -93,5 +99,37 @@ test("returning to Chat after fixing access reopens the refused chat with its Re
   router.props = [];
   await act(async () => { renderer = create(<ChatSurface {...props} />); });
   expect(router.props.at(-1).initialProjectsRetryRoute).toBeNull();
+  await act(async () => { renderer.unmount(); });
+});
+
+test("the Group button is a toggle: it opens Group through the Workspace and, pressed again, returns to the chat list", async () => {
+  const navigations = stubWindow();
+  const goToList = vi.fn();
+  const routerRef = { current: { goToList } };
+  let renderer;
+  await act(async () => { renderer = create(<ChatSurface {...props} routerRef={routerRef} />); });
+
+  // From Chats the Workspace owns the move, so it can record the history entry.
+  const pressed = { isConnected: true, focus: vi.fn() };
+  await act(async () => { groupButton(renderer).props.onClick({ currentTarget: pressed }); });
+  expect(navigations).toEqual(["groupchat"]);
+  expect(goToList).not.toHaveBeenCalled();
+  await act(async () => { renderer.unmount(); });
+
+  // On Group the same button leaves it. Nothing else in the header can: the
+  // Chats tab that used to is gone.
+  router.props = [];
+  await act(async () => { renderer = create(<ChatSurface {...props} routerRef={routerRef} initialScope="coven" />); });
+  expect(groupButton(renderer).props["aria-pressed"]).toBe(true);
+  expect(router.props, "Group replaces the chat router").toHaveLength(0);
+  // The launcher composer takes focus on the way and is then unmounted by the
+  // list, which would leave focus on the page body.
+  window.requestAnimationFrame = (callback) => { callback(0); return 0; };
+  await act(async () => { groupButton(renderer).props.onClick({ currentTarget: pressed }); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  expect(groupButton(renderer).props["aria-pressed"], "back on conversations").toBe(false);
+  expect(goToList, "at the full chat list").toHaveBeenCalledTimes(1);
+  expect(pressed.focus, "focus returns to the pressed button").toHaveBeenCalledTimes(1);
+  expect(navigations, "without a second mode change").toEqual(["groupchat"]);
   await act(async () => { renderer.unmount(); });
 });

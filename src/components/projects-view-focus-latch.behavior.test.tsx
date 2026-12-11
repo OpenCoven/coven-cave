@@ -77,7 +77,9 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   });
-  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) } as Response));
+  // A readable, empty access snapshot. An empty object is a malformed read,
+  // which hides the Access rows these cases look for (#6710).
+  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ grants: [], accessGroups: [] }) } as Response));
 });
 
 afterEach(() => {

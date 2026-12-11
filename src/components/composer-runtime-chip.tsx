@@ -24,13 +24,14 @@ import {
   PopoverSeparator,
 } from "@/components/ui/popover";
 import {
-  RUNTIME_MODEL_CATALOG,
+  runtimePickerCatalogs,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
 import type {
   ModelControlCapability,
   ModelControlFamily,
 } from "@/lib/model-control-capabilities";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -168,11 +169,11 @@ export function ComposerRuntimePopover({
         anchorRef={anchorRef}
         placement={placement}
         minWidth={200}
-        ariaLabel="Runtime"
+        ariaLabel="Harness"
       >
-        <PopoverBody role="menu" ariaLabel="Runtime">
-          <PopoverLabel>Runtime</PopoverLabel>
-          {Object.values(RUNTIME_MODEL_CATALOG).map((catalog) => (
+        <PopoverBody role="menu" ariaLabel="Harness">
+          <PopoverLabel>Harness</PopoverLabel>
+          {runtimePickerCatalogs().map((catalog) => (
             <PopoverItem
               key={catalog.runtime}
               leading={
@@ -226,6 +227,14 @@ export function ComposerRuntimePopover({
 
 // ── Model menu ───────────────────────────────────────────────────────────────
 
+export function selectedModelMissingFromInventory(
+  selected: string, options: readonly RuntimeModelOption[], inventory?: ComposerModelInventory,
+): boolean {
+  return Boolean(selected && inventory && !inventory.loading &&
+    (inventory.provenance === "live" || inventory.discoveryIssue === "no-models") &&
+    !options.some(option => option.id === selected));
+}
+
 /** Controlled Model popover for the active runtime's reported inventory. */
 export function ComposerModelPopover({
   open,
@@ -270,19 +279,29 @@ export function ComposerModelPopover({
     >
       <PopoverBody role="menu" ariaLabel="Model">
         <PopoverLabel>Model · {runtimeDisplayName(runtime)}</PopoverLabel>
-        <PopoverItem
-          checked={!modelValue}
-          onSelect={() => {
-            if (modelValue) onPickModel(null);
-            onOpenChange(false);
-          }}
-        >
-          Runtime default
-        </PopoverItem>
+        {!localCodexBackendInfo(runtime) && (
+          <PopoverItem
+            checked={!modelValue}
+            onSelect={() => {
+              if (modelValue) onPickModel(null);
+              onOpenChange(false);
+            }}
+          >
+            Harness default
+          </PopoverItem>
+        )}
         <ModelInventoryFeedback runtime={runtime} modelInventory={modelInventory} modelCount={modelOptions.length} menu />
+        {/* A role="menu" owns only items, groups and separators, so a saved
+            model that live discovery no longer lists is explained inside
+            this one disabled item rather than in a paragraph beside it (#6772). */}
         {modelIsOutsideInventory ? (
           <PopoverItem checked disabled title={modelValue}>
             Current selection · {modelValue} (not in current inventory)
+            {selectedModelMissingFromInventory(modelValue, modelOptions, modelInventory) ? (
+              <span className="composer-model-missing-note">
+                Still selected for the next message. Choose another model to change it.
+              </span>
+            ) : null}
           </PopoverItem>
         ) : null}
         {modelOptions.map((m) => (

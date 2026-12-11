@@ -4,6 +4,8 @@ import { readGrantMutationPayload, rejectRelayedApproval } from "@/lib/server/tr
 
 import {
   AccessGroupNotFoundError,
+  StaleGrantError,
+  type ProjectAccessLevel,
   CavePrivateStateGrantError,
   deleteAccessGroup,
   updateAccessGroup,
@@ -50,9 +52,22 @@ export async function PATCH(
     return invalidShapeResponse();
   }
 
+  let projectGrant;
+  if (payload.projectGrant !== undefined) {
+    const change = payload.projectGrant as Record<string, unknown> | null;
+    const level = (value: unknown): value is ProjectAccessLevel | null =>
+      value === null || value === "read" || value === "write";
+    if (Object.keys(payload).length !== 1 || !change || typeof change.projectId !== "string" ||
+        !change.projectId.trim() || !level(change.access) || !level(change.expectedAccess)) {
+      return invalidShapeResponse();
+    }
+    projectGrant = { projectId: change.projectId.trim(), access: change.access, expectedAccess: change.expectedAccess };
+  }
+
   try {
     const group = await updateAccessGroup({
       groupId: params.id,
+      projectGrant,
       ...(name !== undefined ? { name } : {}),
       ...(description !== undefined ? { description } : {}),
       ...(memberFamiliarIds !== undefined ? { memberFamiliarIds } : {}),
@@ -61,6 +76,9 @@ export async function PATCH(
     });
     return NextResponse.json({ ok: true, group });
   } catch (error) {
+    if (error instanceof StaleGrantError) {
+      return NextResponse.json({ ok: false, error: "Group access changed. Review it in Permissions." }, { status: 409 });
+    }
     if (error instanceof AccessGroupNotFoundError) {
       return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
     }

@@ -2,7 +2,7 @@
 
 // The access page's styling (every `projects-access-*` class) lives in
 // projects.css. Import it directly so the surface is always styled — it's
-// reachable straight from the Chat → Projects tab, before any other surface
+// reachable straight from the Familiar → Projects tab, before any other surface
 // has ever mounted.
 import { toggleSetMember } from "@/lib/toggle-set-member";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -33,6 +33,7 @@ import {
   type AccessOp,
   type AccessState,
 } from "@/lib/projects/access-page";
+import { readProjectGrantSnapshot } from "@/lib/projects/setup-grants";
 import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { projectOrganizationGroups } from "@/lib/project-organizations";
 import {
@@ -51,7 +52,8 @@ import { smoothScrollBehavior } from "@/lib/use-prefers-reduced-motion";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
-import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom, privateStateRefusal } from "@/lib/private-state-access";
+import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom } from "@/lib/private-state-access";
+import { AccessOpRefusal, runAccessOp } from "@/lib/projects/access-requests";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -111,9 +113,6 @@ type GrantsSnapshot = {
 
 const NO_PROJECT_IDS: ReadonlySet<string> = new Set();
 
-/** The server refused the change and said why, in words for the person. */
-class AccessOpRefusal extends Error {}
-
 type RowModel = {
   project: CaveProject;
   state: AccessState;
@@ -126,29 +125,13 @@ function familiarLabel(f: Familiar): string {
   return f.display_name || f.name || f.id;
 }
 
-async function runAccessOp(familiarId: string, op: AccessOp): Promise<void> {
-  const res = await fetch("/api/project-grants", {
-    method: op.op === "grant" ? "POST" : "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(
-      op.op === "grant"
-        ? { targetFamiliarId: familiarId, projectId: op.projectId, access: op.access }
-        : { targetFamiliarId: familiarId, projectId: op.projectId },
-    ),
-  });
-  if (!res.ok) {
-    const refusal = await privateStateRefusal(res);
-    throw refusal ? new AccessOpRefusal(refusal) : new Error(String(res.status));
-  }
-}
-
 /** View preference: "grid" (default) | "rows" | "tree". Replaces the older
  *  grouped/flat boolean — "rows" IS the flat list, and "tree" adds the
  *  by-access-level audit the boolean could not express. */
 const VIEW_STORAGE_KEY = "cave:projects:view";
 
 /**
- * The Chat → Projects surface: one familiar's project-access map. Pick a
+ * The Familiar → Projects surface: one familiar's project-access map. Pick a
  * familiar, see every registered project — grouped by organization in Grid,
  * or reordered into Rows and Tree audits via the persisted toolbar switcher —
  * and click a row to cycle its direct grant — no access → read → full → none
@@ -171,24 +154,26 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const [repairingOrphans, setRepairingOrphans] = useState(false);
 
+  const grantRead = useRef(0);
   const loadGrants = useCallback(async () => {
+    const sequence = ++grantRead.current;
     try {
-      const res = await fetch("/api/project-grants", { cache: "no-store" });
-      const data = await res.json();
+      const data = await readProjectGrantSnapshot();
+      if (sequence !== grantRead.current) return;
       setGrantsData({
-        grants: Array.isArray(data?.grants) ? (data.grants as ConsoleGrant[]) : [],
-        groups: Array.isArray(data?.accessGroups) ? (data.accessGroups as ConsoleAccessGroup[]) : [],
+        grants: data.grants,
+        groups: data.accessGroups,
         supremeFamiliarId:
           typeof data?.supremeFamiliarId === "string" ? data.supremeFamiliarId : null,
         integrity: {
           directGrants: Number.isSafeInteger(data?.integrity?.directGrants)
-            ? Math.max(0, data.integrity.directGrants)
+            ? Math.max(0, data.integrity!.directGrants)
             : 0,
           groupGrants: Number.isSafeInteger(data?.integrity?.groupGrants)
-            ? Math.max(0, data.integrity.groupGrants)
+            ? Math.max(0, data.integrity!.groupGrants)
             : 0,
           proposals: Number.isSafeInteger(data?.integrity?.proposals)
-            ? Math.max(0, data.integrity.proposals)
+            ? Math.max(0, data.integrity!.proposals)
             : 0,
           orphanProjectIds: Array.isArray(data?.integrity?.orphanProjectIds)
             ? data.integrity.orphanProjectIds.filter((id: unknown): id is string => typeof id === "string")
@@ -198,9 +183,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
       });
       setGrantsError(null);
     } catch {
+      if (sequence !== grantRead.current) return;
+      setGrantsData(null);
       setGrantsError("Couldn’t load project access. Is the desktop reachable?");
     } finally {
-      setGrantsLoading(false);
+      if (sequence === grantRead.current) setGrantsLoading(false);
     }
   }, []);
 
@@ -573,12 +560,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
       setPendingIds((prev) => new Set(prev).add(row.project.id));
       setOptimistic((prev) => new Map(prev).set(row.project.id, next === "none" ? null : next));
       try {
-        await runAccessOp(familiar.id, op);
+        await runAccessOp(familiar.id, op, row.direct);
         publishProjectAccessChanged(row.project.id);
         setMutateError(null);
         await loadGrants();
         announce(`${row.project.name}: ${accessStateMeta(next).label}`);
       } catch (error) {
+        await loadGrants();
         setMutateError(error instanceof AccessOpRefusal
           ? error.message
           : `Couldn’t update access for ${row.project.name}.`);
@@ -618,7 +606,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
       // parallel writes could interleave.
       for (const op of ops) {
         try {
-          await runAccessOp(familiar.id, op);
+          await runAccessOp(familiar.id, op, directByProject.get(op.projectId) ?? null);
           succeededProjectIds.push(op.projectId);
         } catch (error) {
           failed += 1;
@@ -639,7 +627,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
         announce(`${doneMessage}${note ? ` ${note}` : ""}`);
       }
     },
-    [familiar, busyAll, loadGrants, announce],
+    [familiar, busyAll, loadGrants, announce, directByProject],
   );
 
   /** Says when "Set all to Full" gave a folder holding Cave's private state Read instead. */
@@ -715,7 +703,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
   }, [familiar, projects, directByProject, confirm, applyOps, announce]);
   // ── Render ─────────────────────────────────────────────────────────────
   const isLoading = (projectsLoading && projects.length === 0) || (grantsLoading && !grantsData);
-  const controlsDisabled = !familiar || busyAll;
+  const controlsDisabled = !grantsData || !familiar || busyAll;
 
   /** One project's full face: registry row + effective access + presentation. */
   const viewRows = useMemo(
@@ -1140,7 +1128,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
               It measures ONE familiar's grants, so it belongs to the Access
               pane only — beside a cross-familiar group list it would read as a
               tally of the thing on screen, which it is not. */}
-          {pane === "access" ? (
+          {pane === "access" && grantsData ? (
             <div
               className="projects-access-ledger"
               title={ledger.map((seg) => `${seg.count} ${seg.label}`).join(" · ")}

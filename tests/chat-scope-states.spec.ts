@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { filterByFamiliar } from "./chat-context-fixture";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { columnFamiliar } from "./fixtures/chat-filter";
 import { setupChatScope } from "./fixtures/chat-scope";
 
 // #5585: a project-scoped chat list tells loading apart from failure, and the
@@ -13,9 +13,8 @@ test("All chats remains readable while the saved actor project is loading", asyn
   await setupChatScope(page, { includeSage: true, project: "beta", scopedProjects: "hold", release: released });
   await expect(rail(page).locator(".cnav__thread-main").filter({ hasText: "Scope thread B" })).toBeVisible({ timeout: 30_000 });
   await expect(rail(page).getByText("Loading this project's chats…")).toHaveCount(0);
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  await expect(page.getByRole("option").filter({ hasText: "Sage" })).toBeVisible();
+  // Familiars stay choosable while the project loads.
+  await expect(columnFamiliar(page, "Sage")).toBeEnabled();
   release();
 });
 

@@ -57,8 +57,18 @@ assert.match(
 );
 assert.match(
   source,
-  /const resolvedBinary = h\.id === "grok" \? grokBin\(runtime\.spawnEnv\) : h\.binary;[\s\S]*?h\.id === "grok" && resolvedBinary !== h\.binary[\s\S]*?: discoveredPaths\.get\(h\.binary\) \?\? null/,
-  "WSL must report a Windows grok.exe discovered by the native launcher even though Linux which does not use PATHEXT",
+  /const resolvedBinary = h\.id === "grok"\s*\?\s*grokBin\(runtime\.spawnEnv\)\s*:\s*h\.id === "agy" \? agyBin\(runtime\.spawnEnv\) : h\.binary;[\s\S]*?\(h\.id === "grok" \|\| h\.id === "agy"\) && resolvedBinary !== h\.binary[\s\S]*?: discoveredPaths\.get\(h\.binary\) \?\? null/,
+  "WSL must report a Windows grok.exe discovered by the native launcher even though Linux which does not use PATHEXT, and AGY its install folders that a GUI PATH can miss",
+);
+assert.match(
+  source,
+  /if \(id === "agy"\) \{[\s\S]*?const launch = agyLaunchCommand\(env\);[\s\S]*?runner: "agy",[\s\S]*?spawnEnv: env,/,
+  "AGY readiness must check the direct AGY launcher chat uses, never `coven run` (#6855)",
+);
+assert.match(
+  source,
+  /const agyLaunch = h\.id === "agy" && availability\.state === "ready"[\s\S]*?\?\? agyLaunch\?\.command[\s\S]*?\?\? agyLaunch\?\.fixedArgs/,
+  "AGY's version probe must run only once its launcher is ready, through that launcher",
 );
 assert.match(
   source,

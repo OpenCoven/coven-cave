@@ -8,6 +8,16 @@ breaking config changes; patch releases stay additive.
 ## [Unreleased]
 
 ### Added
+- **The Antigravity CLI is a familiar runtime** (#6848). Summon a familiar onto
+  Google's Antigravity CLI (`agy`) on this computer. It chats with streamed
+  tool steps, Stop, resume, a model menu read live from `agy models` with an
+  effort control, and AGY's own quota on the usage chip. Read only blocks
+  every write and shell command. Full access edits files only in folders the
+  familiar can write to, and AGY runs no shell commands in Cave. Settings →
+  Antigravity CLI shows its version and sign-in, opens AGY's sign-in, and
+  installs or updates the Homebrew cask. Board tasks run on it. Workflows,
+  flows, research missions, Enhance, step suggestions and Rewrite say they
+  can't use it yet. [docs/agy.md](docs/agy.md) lists what remains.
 - **Chat has a one-press way out of Explore** (#6445). An Explore chat says it
   is read only and offers **Switch to Build** for that chat; a finished Claude
   plan offers **Build this plan**. The composer's Access menu stays the shared

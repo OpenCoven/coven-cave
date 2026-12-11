@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 // Behavioral coverage for the keyboard-shortcuts sheet (⌘/ or ?) — a core
 // discoverability surface that had no e2e/behavioral test. The catalog is
@@ -13,10 +14,10 @@ async function gotoApp(page: Page) {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.goto("/");
-  // A visible searchbox can precede the Workspace effect that owns the global
+  // Visible search chrome can precede the Workspace effect that owns the global
   // shortcuts. Prove that exact handler is attached through its idempotent ⌘K
   // path before exercising either shortcut-sheet binding.
-  await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shellSearchEntry(page).waitFor({ state: "visible", timeout: 30_000 });
   await page.mouse.click(640, 5);
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await expect
@@ -96,9 +97,19 @@ test.describe("keyboard shortcuts sheet", () => {
 
   test("? does nothing while typing in a text field", async ({ page }) => {
     await gotoApp(page);
-    // Any editable target exercises the guard; the top-bar search input is the
-    // one always present on the chat boot surface (cave-hsa6).
-    const editable = page.getByRole("searchbox").first();
+    // Any editable target exercises the guard (cave-hsa6). Phones show the
+    // top-bar search field. From 1024px search is a button in the familiar
+    // column and this fixture has no composer, so a plain text input stands in.
+    const searchbox = page.getByRole("searchbox").first();
+    if (!(await searchbox.isVisible())) {
+      await page.evaluate(() => {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.setAttribute("aria-label", "Shortcut guard probe");
+        document.body.append(input);
+      });
+    }
+    const editable = page.getByRole("searchbox").or(page.getByRole("textbox", { name: "Shortcut guard probe" })).first();
     await editable.click();
     await editable.pressSequentially("?");
     // The guard (isEditableTarget) must suppress the sheet so "?" types normally.

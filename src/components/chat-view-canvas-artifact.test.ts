@@ -12,8 +12,8 @@ assert.match(src, /function splitTextForArtifacts/, "has the text→segments spl
 assert.match(src, /<ChatArtifactViewer\b/, "renders the viewer as a block segment");
 assert.match(
   src,
-  /splitSegmentsForGitHub\(\s*splitSegmentsForArtifacts\(\s*splitSegmentsForApprove\(\s*splitSegmentsForImages\(\s*splitSegmentsForPreviews\(\s*splitSegmentsForSpecs\(splitSegmentsForUiBlocks\(\[\{ kind: "text", text: protectedQuestions\.text \}\]\), onOpenUrl\),\s*onOpenPreview,\s*onOpenUrl,\s*\),\s*\),\s*\(text\) => handlersRef\.current\.sendApprovalAnswers\(turn\.id, text\),\s*approvalDisabledReason,\s*\(text\) => protectedQuestions\.restore\(text, true\),\s*\),\s*artifactCtx,\s*\),\s*onOpenUrl,/,
-  "splits specs, previews, image decks, question cards, artifacts, and GitHub cards without crossing an inline block",
+  /splitSegmentsForGitHub\(\s*splitSegmentsForArtifacts\(\s*splitSegmentsForApprove\(\s*splitSegmentsForImages\(\s*splitSegmentsForPreviews\(\s*splitSegmentsForSpecs\(splitSegmentsForUiBlocks\(splitSegmentsForFlowOps\(\[\{ kind: "text", text: protectedQuestions\.text \}\]\)\), onOpenUrl\),\s*onOpenPreview,\s*onOpenUrl,\s*\),\s*\),\s*\(text\) => handlersRef\.current\.sendApprovalAnswers\(turn\.id, text\),\s*approvalDisabledReason,\s*\(text\) => protectedQuestions\.restore\(text, true\),\s*\),\s*artifactCtx,\s*\),\s*onOpenUrl,/,
+  "splits workflow changes, specs, previews, image decks, question cards, artifacts, and GitHub cards without crossing an inline block",
 );
 assert.match(
   src,

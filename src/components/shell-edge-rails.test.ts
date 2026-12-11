@@ -44,6 +44,14 @@ assert.match(
   /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>[\s\S]*?\{rightChatToggle\}/,
   "the functional controls share one titlebar row from left toggle through search/actions to the right toggle",
 );
+// With a familiar column (desktop), the column holds only the familiar
+// selection. The sidebar toggle stays first in the title bar, left of back
+// and forward, and search follows the arrows.
+assert.match(
+  shell,
+  /<aside className="shell-familiar-column" aria-label="Familiar selection">\s*\{familiarColumn\}\s*<\/aside>/,
+  "the familiar column carries only the familiar selection",
+);
 assert.equal(
   shell.match(/<span className="shell-window-titlebar__title">OpenCoven<\/span>/g)?.length,
   1,

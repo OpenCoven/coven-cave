@@ -501,6 +501,20 @@ async function startTaskChat(
     return reserveNativeChatTask();
   }
 
+  // The Antigravity CLI runs only through Chat's direct path (#6852): Coven
+  // has no `agy` runtime until the registry entry lands (#6860), so a daemon
+  // session would only fail. AGY is host-only, so an SSH familiar is refused
+  // before the card is touched (#6856).
+  if (binding.harness === "agy") {
+    if (isSshRuntime(binding.runtime)) {
+      return NextResponse.json(
+        { ok: false, error: "The Antigravity CLI runs on this Cave host. Select a local runtime for this familiar." },
+        { status: 409 },
+      );
+    }
+    return reserveNativeChatTask();
+  }
+
   // The daemon session API has no Hermes `-p` field. Reserve the native chat
   // path instead so the first task turn reaches /api/chat/send, which applies
   // the stored per-command profile target; never fall back to the daemon's

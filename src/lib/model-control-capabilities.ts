@@ -1,4 +1,4 @@
-import { isModelInCatalog } from "./runtime-models.ts";
+import { isModelInCatalog, type RuntimeModelOption } from "./runtime-models.ts";
 import { canonicalHarnessId } from "./harness-adapters.ts";
 
 /**
@@ -79,6 +79,30 @@ const COPILOT_REASONING_VALUES: readonly ModelControlValue[] = [
   { value: "max", label: "Max" },
 ];
 
+/** `agy --effort <level>`: the levels come from the selected family's own
+ * `agy models` entries (#6851), so a family offers only what it accepts. */
+export const AGY_EFFORT_CONTROL_PARAMETER = "--effort";
+const AGY_EFFORT_LABELS: Readonly<Record<string, string>> = {
+  none: "None",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Max",
+};
+
+/** The AGY family a selected id names: the family itself, or a legacy
+ * effort-suffixed id saved before families (`gemini-4-neon-low`). */
+function agyFamilyFor(
+  model: string,
+  models: readonly RuntimeModelOption[] | undefined,
+): RuntimeModelOption | undefined {
+  const id = model.replace(/^google\//, "");
+  if (!id || !models) return undefined;
+  return models.find((option) => option.id.toLowerCase() === id) ??
+    models.find((option) => (option.efforts ?? []).some((effort) => `${option.id}-${effort}`.toLowerCase() === id));
+}
+
 const reasoning = (
   delivery: ModelControlDelivery,
   parameter?: string,
@@ -134,6 +158,9 @@ export const COVEN_SPEED_CONTROL_PARAMETER = "speed";
 export function modelControlCapabilities(
   runtime: string,
   model: string | null | undefined,
+  /** The runtime's live inventory, for runtimes whose controls depend on it
+   * (AGY efforts are per family). Without it those runtimes offer none. */
+  options: { models?: readonly RuntimeModelOption[] } = {},
 ): readonly ModelControlCapability[] {
   // Bindings can retain package/binary aliases from older setup flows. The
   // inventory and launch paths already canonicalize those aliases; controls
@@ -184,6 +211,17 @@ export function modelControlCapabilities(
   }
   if (canonicalRuntime === "copilot") {
     return [reasoning("runtime-cli", COPILOT_REASONING_CONTROL_PARAMETER, COPILOT_REASONING_VALUES)];
+  }
+
+  // AGY takes `--effort` only with an explicit model, and only an effort the
+  // family lists (#6851). The runtime default and an id missing from the live
+  // list have no effort control: AGY would reject a guess.
+  if (canonicalRuntime === "agy") {
+    const efforts = agyFamilyFor(canonicalModel, options.models)?.efforts ?? [];
+    const values = efforts
+      .filter((effort) => AGY_EFFORT_LABELS[effort])
+      .map((effort) => ({ value: effort, label: AGY_EFFORT_LABELS[effort]! }));
+    return values.length ? [reasoning("runtime-cli", AGY_EFFORT_CONTROL_PARAMETER, values)] : [];
   }
 
   return [];

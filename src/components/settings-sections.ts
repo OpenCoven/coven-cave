@@ -4,6 +4,7 @@ export type Section =
   | "general"
   | "voice"
   | "local-models"
+  | "agy"
   | "daemon"
   | "mobile"
   | "client-access"
@@ -23,6 +24,7 @@ export const SECTIONS: SectionMeta[] = [
   { id: "general", label: "General", icon: "ph:sliders-horizontal", description: "Workspace, backups, and app-wide defaults.", accent: "#9386d0" },
   { id: "voice", label: "Voice", icon: "ph:waveform", description: "Providers, voices, local speech, and defaults for new familiars.", accent: "var(--accent-presence)" },
   { id: "local-models", label: "Local models", icon: "ph:hard-drives", description: "Ollama and LM Studio servers for Codex local mode.", accent: "#9ccf5c" },
+  { id: "agy", label: "Antigravity CLI", icon: "ph:terminal", description: "Install, update, and sign in to Google's Antigravity CLI.", accent: "#8fb4ff" },
   { id: "daemon", label: "Daemon", icon: "ph:terminal-window", description: "Local runtime status and process controls.", accent: "#69d6a6" },
   { id: "mobile", label: "Phone", icon: "ph:device-mobile", description: "Native iOS handoff over your Tailscale network.", accent: "#73d9d0" },
   { id: "client-access", label: "Client access", icon: "ph:key", description: "Approve app requests and revoke issued client credentials.", accent: "#f5b56b" },
@@ -42,6 +44,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "profile", group: "Links", keywords: "links github socials url website portfolio" },
   { section: "general", group: "Workspace", keywords: "workspace directory root folder project path" },
   { section: "general", group: "Chat", keywords: "chat stop phrases cancel halt abort interrupt running task quick chat global shortcut hotkey keyboard" },
+  { section: "general", group: "Routines", keywords: "workflow builder automation routine familiar draft steps flow opt-in labs" },
   { section: "general", group: "Progression", keywords: "celebrations milestones renown streak toast flourish gamification quiet dial down" },
   { section: "general", group: "Reviews", keywords: "reviews pull requests own my self-review github launcher" },
   { section: "general", group: "Setup", keywords: "setup first run onboarding local components node npm coven cli defaults local service resume retry" },
@@ -55,6 +58,7 @@ export const SETTINGS_INDEX: SettingsIndexEntry[] = [
   { section: "local-models", group: "Ollama", keywords: "local models ollama codex offline inference server address endpoint tools gguf" },
   { section: "local-models", group: "LM Studio", keywords: "local models lm studio lmstudio codex offline inference server address endpoint tools gguf" },
   { section: "local-models", group: "Network", keywords: "local models remote server other computer allow network prompts" },
+  { section: "agy", group: "Install and sign-in", keywords: "antigravity agy gemini google cli runtime harness install update upgrade homebrew brew cask sign in login version" },
   { section: "daemon", group: "Status", keywords: "daemon status running start stop restart hub server executor private network tailscale" },
   { section: "daemon", group: "Connection", keywords: "daemon hub server executor private network tailscale remote multihost multi host" },
   { section: "daemon", group: "Info", keywords: "daemon info version socket pid api" },

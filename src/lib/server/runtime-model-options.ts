@@ -15,6 +15,8 @@ import {
 import { listCliRuntimeModels } from "./cli-runtime-models.ts";
 import { listCopilotModelInventory, listCopilotModels } from "./copilot-models.ts";
 import { listGrokModels } from "./grok-models.ts";
+import { listAgyModelInventory } from "./agy-models.ts";
+import { cleanAgyEfforts } from "../agy-models.ts";
 import {
   listHermesModelInventory,
   listHermesModels,
@@ -25,6 +27,7 @@ import { localModelRunsHere, localModelsAllowRemote, probeLocalCodexBackend } fr
 import { readLocalModelSettings } from "./local-models-settings.ts";
 
 export type RuntimeModelOptionsDependencies = {
+  forceRefresh?: boolean;
   allowOpenCodeInventory?: boolean;
   inventoryRestriction?: RuntimeModelDiscoveryIssue;
   /** Local discovery cannot describe an SSH/profile-bound runtime. */
@@ -38,6 +41,7 @@ export type RuntimeModelOptionsDependencies = {
   listClaudeInventory?: (familiarId?: string | null) => ReturnType<typeof listCliRuntimeModels>;
   listCopilotInventory?: typeof listCopilotModelInventory;
   listGrok?: typeof listGrokModels;
+  listAgyInventory?: typeof listAgyModelInventory;
   listHermes?: typeof listHermesModels;
   listHermesInventory?: typeof listHermesModelInventory;
   listOpenCode?: typeof listOpenCodeModels;
@@ -63,11 +67,19 @@ function sanitizeModels(
       ? option.label.trim()
       : id;
     const configuredModelId = cleanModelId(option.configuredModelId);
-    models.set(id, { id, label, ...(configuredModelId && configuredModelId !== id ? { configuredModelId } : {}) });
+    // Efforts are kept only for AGY, whose families carry them (#6851).
+    const efforts = runtime === "agy" ? cleanAgyEfforts(option.efforts) : undefined;
+    models.set(id, {
+      id,
+      label,
+      ...(configuredModelId && configuredModelId !== id ? { configuredModelId } : {}),
+      ...(efforts ? { efforts } : {}),
+    });
   }
   // A local server lists exactly the models someone downloaded, so an older
-  // release there is a deliberate choice, not a stale catalog entry.
-  return localCodexBackendInfo(runtime)
+  // release there is a deliberate choice, not a stale catalog entry. AGY's
+  // list is already its own curated set of families: keep every one.
+  return localCodexBackendInfo(runtime) || runtime === "agy"
     ? [...models.values()]
     : newestRuntimeModelFamilies([...models.values()]);
 }
@@ -105,7 +117,7 @@ function fallbackInventory(
     allowCustom: catalog?.allowCustom ?? false,
     discoveryIssue: localCodexBackendInfo(runtime)
       ? "local-server-unavailable"
-      : ["codex", "claude", "copilot", "grok", "hermes", "opencode"].includes(runtime)
+      : ["codex", "claude", "copilot", "grok", "hermes", "opencode", "agy"].includes(runtime)
         ? "discovery-failed" : "runtime-managed",
     scope: runtimeModelInventoryScope(runtime, familiarId),
     provenance,
@@ -136,28 +148,37 @@ export async function listRuntimeModelInventory(
     } | null = null;
     if (canonicalRuntime === "codex") {
       if (dependencies.allowCliInventory === false) return degraded;
-      result = await (dependencies.listCodexInventory ?? ((id) => listCliRuntimeModels("codex", id)))(familiarId);
+      result = await (dependencies.listCodexInventory ?? ((id) => listCliRuntimeModels("codex", id, { forceRefresh: dependencies.forceRefresh })))(familiarId);
     } else if (canonicalRuntime === "claude") {
       if (dependencies.allowCliInventory === false) return degraded;
       const discovery = dependencies.listClaude
         ? { models: await dependencies.listClaude(familiarId), provenance: "live" as const }
-        : await (dependencies.listClaudeInventory ?? ((id) => listCliRuntimeModels("claude", id)))(familiarId);
+        : await (dependencies.listClaudeInventory ?? ((id) => listCliRuntimeModels("claude", id, { forceRefresh: dependencies.forceRefresh })))(familiarId);
       result = discovery;
     } else if (canonicalRuntime === "copilot") {
       const discovery = dependencies.listCopilot
         ? { models: await dependencies.listCopilot(familiarId), provenance: "live" as const }
-        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId);
+        : await (dependencies.listCopilotInventory ?? listCopilotModelInventory)(familiarId, { forceRefresh: dependencies.forceRefresh });
       result = discovery;
     } else if (canonicalRuntime === "grok") {
       result = {
         models: await (dependencies.listGrok ?? listGrokModels)(familiarId),
         provenance: "live",
       };
+    } else if (canonicalRuntime === "agy") {
+      // `agy models` runs on this host only; an SSH binding has no local list.
+      if (dependencies.allowCliInventory === false) return { ...degraded, discoveryIssue: "remote-runtime" };
+      const discovery = await (dependencies.listAgyInventory ?? listAgyModelInventory)(
+        familiarId,
+        { forceRefresh: dependencies.forceRefresh },
+      );
+      if (discovery.provenance === "unavailable") return degraded;
+      result = { models: discovery.models, provenance: discovery.provenance };
     } else if (canonicalRuntime === "hermes") {
       if (dependencies.allowHermesInventory !== true) return degraded;
       const discovery = dependencies.listHermes
         ? { models: await dependencies.listHermes(familiarId), provenance: "live" as const }
-        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId);
+        : await (dependencies.listHermesInventory ?? listHermesModelInventory)(familiarId, { forceRefresh: dependencies.forceRefresh });
       result = discovery;
     } else if (localCodexBackendInfo(canonicalRuntime)) {
       // Codex local mode lists what the server itself reports. Only chat
@@ -196,6 +217,12 @@ export async function listRuntimeModelInventory(
       };
     }
 
+    // The CLI protocol distinguishes an acknowledged empty list from a failed probe.
+    // Legacy array-only discovery adapters use [] for both outcomes.
+    if (result?.provenance === "live" && result.models.length === 0 &&
+        (canonicalRuntime === "codex" || (canonicalRuntime === "claude" && !dependencies.listClaude))) {
+      return { ...degraded, discoveryIssue: "no-models" };
+    }
     if (result && result.models.length > 0) {
       const models = sanitizeModels(canonicalRuntime, result.models);
       if (models.length === 0) return degraded;

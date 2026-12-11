@@ -88,6 +88,42 @@ export function verifyPlaywrightEvidence(planReport, resultReport) {
   return counts;
 }
 
+// A pull request runs only the specs it changes (#6822). Select validation
+// passes them in CAVE_E2E_SPEC_FILES; unset, nothing here changes. The value
+// comes from a pull request's file names, so only plain paths are accepted.
+const SPEC_FILE = /^tests\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.spec\.ts$/;
+
+export function selectedSpecFiles(value) {
+  if (value === undefined) return [];
+  let files;
+  try { files = JSON.parse(value); }
+  catch { throw new Error("CAVE_E2E_SPEC_FILES is not a JSON array of spec files"); }
+  if (!Array.isArray(files) || files.some(file => typeof file !== "string" || !SPEC_FILE.test(file))
+    || new Set(files).size !== files.length)
+    throw new Error("CAVE_E2E_SPEC_FILES must list distinct tests/**/*.spec.ts paths");
+  return files;
+}
+
+// Playwright reads a file argument as a regular expression on the path.
+const fileFilter = file => `${file.replace(/[.]/g, "\\.")}$`;
+
+// Playwright drops a file argument that no project owns when another one
+// matches, and the setup projects alone make a non-empty plan. Neither may
+// stand in for a listed spec.
+function requirePlannedFiles(report, files) {
+  const root = typeof report.config?.rootDir === "string" ? report.config.rootDir.replaceAll("\\", "/") : "";
+  const planned = new Set();
+  const visit = suite => {
+    for (const spec of suite.specs ?? [])
+      if (typeof spec.file === "string") planned.add(`${root}/${spec.file.replaceAll("\\", "/")}`);
+    for (const child of suite.suites ?? []) visit(child);
+  };
+  for (const suite of report.suites) visit(suite);
+  for (const file of files)
+    if (![...planned].some(candidate => candidate.endsWith(`/${file}`)))
+      throw new Error(`${file} has no planned test; no Playwright project owns it`);
+}
+
 function readReport(filename) {
   try { return JSON.parse(readFileSync(filename, "utf8")); }
   catch { throw new Error(`Missing or invalid Playwright JSON report: ${path.basename(filename)}`); }
@@ -103,7 +139,9 @@ function failureStatus(result) {
   return Number.isInteger(result?.status) && result.status > 0 ? result.status : 1;
 }
 
-export function runPlaywrightWithEvidence(args, { root = process.cwd(), runner = defaultRunner, env = process.env } = {}) {
+export function runPlaywrightWithEvidence(args, {
+  root = process.cwd(), runner = defaultRunner, env = process.env, files = selectedSpecFiles(env.CAVE_E2E_SPEC_FILES),
+} = {}) {
   if (args.some(arg => arg === "--list" || arg.startsWith("--list=")
     || arg === "--reporter" || arg.startsWith("--reporter=")))
     throw new Error("The evidence runner owns --list and --reporter");
@@ -120,9 +158,11 @@ export function runPlaywrightWithEvidence(args, { root = process.cwd(), runner =
     workflowSha: env.GITHUB_SHA ?? null,
     workflowDefinitionSha: env.GITHUB_WORKFLOW_SHA ?? null,
   };
+  if (files.length) summary.requiredFiles = files;
+  const selection = [...files.map(fileFilter), ...args];
   let status = 1;
   try {
-    const collected = runner([...args, "--list", "--reporter=json"], {
+    const collected = runner([...selection, "--list", "--reporter=json"], {
       ...env, PLAYWRIGHT_JSON_OUTPUT_NAME: planFile,
     }, root);
     summary.collectionExit = { status: collected.status, signal: collected.signal ?? null };
@@ -135,9 +175,10 @@ export function runPlaywrightWithEvidence(args, { root = process.cwd(), runner =
     summary.planned = declared.cases.size;
     summary.identitySha256 = identitySha256(declared.cases);
     if (!summary.planned) throw new Error("Playwright selected zero tests; refusing an empty shard");
+    requirePlannedFiles(plan, files);
     console.log(`[e2e-evidence] selected ${summary.planned} declared tests; identities=${summary.identitySha256}`);
     summary.phase = "execution";
-    const executed = runner([...args, "--reporter=github,line,json"], {
+    const executed = runner([...selection, "--reporter=github,line,json"], {
       ...env, PLAYWRIGHT_JSON_OUTPUT_NAME: resultFile,
     }, root);
     summary.executionExit = { status: executed.status, signal: executed.signal ?? null };

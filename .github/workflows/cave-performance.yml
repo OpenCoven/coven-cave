@@ -45,6 +45,11 @@ on:
         required: false
         default: false
         type: boolean
+      journeys_record:
+        description: Measure the six core journeys without grading them against their budgets (for seeding budgets; #6868)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -124,6 +129,39 @@ jobs:
         with:
           name: cave-shell-performance-${{ github.sha }}-${{ github.run_id }}
           path: artifacts/shell-performance
+          if-no-files-found: error
+          retention-days: 90
+
+  journeys:
+    name: Production core-journey budgets
+    runs-on: ubuntu-24.04
+    # Twelve journey and viewport pairs of ten trials each after the production
+    # build; the Playwright global timeout for this gate is 90 minutes.
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/install-playwright-ci.sh chromium
+      # The runner has no GPU, so the lane measures software compositing, which
+      # its budgets were seeded against.
+      - name: Measure the six core journeys on desktop and phone
+        env:
+          JOURNEY_RECORD: ${{ inputs.journeys_record }}
+        run: |
+          if [ "$JOURNEY_RECORD" = "true" ]; then
+            pnpm performance:journeys --renderer software --record
+          else
+            pnpm performance:journeys --renderer software
+          fi
+      - name: Preserve core-journey evidence including failures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cave-journey-performance-${{ github.sha }}-${{ github.run_id }}
+          path: artifacts/journey-performance
           if-no-files-found: error
           retention-days: 90
 

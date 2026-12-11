@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 // #5530: an unreachable daemon used to put Node's socket error in the global
 // banner verbatim ("Daemon status unavailable — connect EINVAL <path> - Local
@@ -38,7 +39,7 @@ async function openRoutines(page: Page, daemon: "unreachable" | "online") {
   // judge the settled surface rather than a load still in flight.
   const routinesLoadServed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/inbox");
   await page.goto("/");
-  await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shellSearchEntry(page).waitFor({ state: "visible", timeout: 30_000 });
   await expect(async () => {
     await page.evaluate(() =>
       window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "inbox" } })),
