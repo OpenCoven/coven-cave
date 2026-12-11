@@ -339,6 +339,7 @@ const contracts: RouteContract[] = [
   { route: "/roles/workflows", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/runtime-models/[runtime]", methods: ["GET"], kind: "json", localOriginGuard: true },
   { route: "/runtime-models/opencode", methods: ["GET"], kind: "json", localOriginGuard: true },
+  { route: "/runtimes/agy", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/research/capability", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/research/autoloop/document", methods: ["GET"], kind: "json", localOriginGuard: true },
   { route: "/research/autoloop/stream", methods: ["GET"], kind: "stream", localOriginGuard: true },
@@ -441,6 +442,7 @@ const contracts: RouteContract[] = [
   { route: "/workflows", methods: ["GET"], kind: "json" },
   { route: "/weaves", methods: ["GET"], kind: "json" },
   { route: "/weaves/[id]", methods: ["GET"], kind: "json" },
+  { route: "/weaves/[id]/audit", methods: ["GET"], kind: "json" },
   // CovenWiki Phase 2 (#5440): read-only manifest, wiki and page reads from the
   // local wiki store. No request body, no path parameter reaches the filesystem
   // unvalidated (slugs are shape-checked and the store rejects traversal).

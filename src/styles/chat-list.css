@@ -383,6 +383,53 @@
   .chat-list-group-tabs > button { flex: 1; }
 }
 
+/* ── Phone toolbar (#6776) ─────────────────────────────────────────────────
+   One line is the desktop reading path. At phone width it ran 120px past the
+   viewport, so Sort could not be reached and the filter field was squeezed
+   until its placeholder was cut. The bar wraps instead, in source order so
+   focus order still matches what is on screen: search and global search, then
+   the status filters on a row that scrolls sideways, then view options,
+   Select and Sort. */
+@media (max-width: 767px) {
+  .chat-sessions-toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .chat-sessions-toolbar > .chat-list-search-control {
+    flex: 1 1 0;
+    max-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status {
+    flex: 1 1 100%;
+    gap: var(--space-1);
+    scrollbar-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Touch sizing for the list's own controls. Desktop density is unchanged. */
+@media (hover: none) and (pointer: coarse) {
+  .chat-list-group-tabs > button,
+  .chat-sessions-toolbar .ui-btn,
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-height: var(--touch-target);
+  }
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-width: var(--touch-target);
+  }
+  .chat-sessions-toolbar .chat-status-chip {
+    flex: none;
+    padding-inline: var(--space-3);
+  }
+  /* The Group entry in the header row above the list. */
+  .chat-scope-group-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
 @media (max-width: 767px) {
   .chat-list-layout { container: phone-chat-list / size; }
 
@@ -403,4 +450,47 @@
 /* The named clear action also returns keyboard focus to the filter. */
 .chat-list-search-control input::-webkit-search-cancel-button {
   -webkit-appearance: none;
+}
+
+/* From 1024px the chat section strip held only the Group chat button (the
+   other controls there are for narrower windows), so it folds away and the
+   button joins the header row below: the chat list's, or the conversation's.
+   The strip stays while Group chat is open: its pressed button leads back. */
+.chat-header-group-btn { display: none; }
+@media (min-width: 1024px) {
+  /* The strip folds only where Group chat has another home on this surface:
+     the chat list's header, the Chats rail's header, or its collapsed spine.
+     A pane too narrow for the rail keeps the strip. */
+  .chat-surface:has(:is(.chat-list-new-button, .cnav__header, .chat-inner-rail__spine-stack)) .chat-scope-tabs--fold-desktop {
+    display: none;
+  }
+  .chat-header-group-btn { display: inline-grid; }
+  /* In Group chat the strip is back, and its button is the one. */
+  .chat-surface:has(.chat-scope-tabs:not(.chat-scope-tabs--fold-desktop)) .chat-header-group-btn {
+    display: none;
+  }
+  /* One copy at a time: the chat list's header when the list is showing,
+     otherwise the Chats rail (its header when open, under its spine when
+     collapsed). */
+  .chat-surface:has(.chat-list-new-button) :is(.cnav__header, .chat-inner-rail__spine-stack) .chat-header-group-btn {
+    display: none;
+  }
+  .cnav__header .chat-header-group-btn { margin-inline-end: var(--space-2); }
+}
+/* The collapsed rail: the spine, then Group chat beneath it. */
+.chat-inner-rail__spine-stack {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  border-inline-end: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+}
+.chat-inner-rail__spine-stack > .chat-inner-rail__spine {
+  flex: 1 1 auto;
+  border-inline-end: 0;
+}
+.chat-inner-rail__spine-stack > .chat-header-group-btn {
+  margin-block: var(--space-2);
 }

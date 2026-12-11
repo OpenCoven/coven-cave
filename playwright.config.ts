@@ -32,16 +32,19 @@ const streamPerformance = process.env.CAVE_STREAM_PERFORMANCE === "1";
 const shellPerformance = process.env.CAVE_SHELL_PERFORMANCE === "1";
 const doctorPerformance = process.env.CAVE_DOCTOR_PERFORMANCE === "1";
 const soakPerformance = process.env.CAVE_SOAK_PERFORMANCE === "1";
-const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance;
+const journeyPerformance = process.env.CAVE_JOURNEY_PERFORMANCE === "1";
+const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance || journeyPerformance;
 const performanceStateRoot = streamPerformance
   ? process.env.CAVE_STREAM_STATE_ROOT
   : shellPerformance
     ? process.env.CAVE_SHELL_STATE_ROOT
     : doctorPerformance
       ? process.env.CAVE_DOCTOR_STATE_ROOT
-      : process.env.CAVE_SOAK_STATE_ROOT;
+      : journeyPerformance
+        ? process.env.CAVE_JOURNEY_STATE_ROOT
+        : process.env.CAVE_SOAK_STATE_ROOT;
 if (browserPerformance && (!performanceStateRoot || !isAbsolute(performanceStateRoot) || !existsSync(performanceStateRoot))) {
-  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor or pnpm performance:soak for isolated state");
+  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor, pnpm performance:soak or pnpm performance:journeys for isolated state");
 }
 // The soak lane's duration is its only input (#6347). The launcher validates
 // it; a direct spec invocation is refused here rather than after the build.
@@ -66,6 +69,11 @@ const E2E_AGENTIC_RECOMMENDATIONS =
   process.env.NEXT_PUBLIC_CAVE_AGENTIC_RECOMMENDATIONS ?? "false";
 
 const PERSISTED_SCREEN_SCALE_TEST = /persisted screen magnification scales the app without window scroll$/;
+// Every `*-charts` spec runs on the phone projects as well (#6738): a chart
+// moved onto the chart base has to be shown readable at phone width on the
+// surface that draws it. Kept apart from MOBILE_SURFACE_SPECS, so a new chart
+// spec needs no edit to that list.
+const CHART_SURFACE_SPECS = /[a-z-]+-charts\.spec\.ts/;
 // #6521: composer pre-fill rows must pass in WebKit too (the macOS app runs
 // in WKWebView, whose undo grouping differs from Chromium's).
 const COMPOSER_PREFILL_TESTS = /pre-fill into|undo no longer restores the earlier draft/;
@@ -92,8 +100,10 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // familiar-runtime-charts joins too (#6735): the runtime performance charts
 // draw model names and figures in SVG, which does not wrap or clip itself, so
 // they are measured at phone width as well.
+// projects-page joins too (#6811): the Projects page folds its columns by
+// its own width, which only a phone-width run can measure.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|chart-gallery|familiar-runtime-charts|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -142,6 +152,18 @@ writeFileSync(E2E_QUEUE_PROJECT_PATH, JSON.stringify({ version: 1, projectId: "e
 // Seed real durable progress rather than adding a production test bypass.
 mkdirSync(E2E_CAVE_HOME, { recursive: true });
 const firstFamiliarGate = process.env.CAVE_FIRST_FAMILIAR_E2E === "1";
+// The pull-request suite runs desktop Chromium, the targeted WebKit/iPhone
+// projects and only the chart specs on Pixel 5 and iPhone 13, so a chart PR
+// still proves phone-width readability (#6738). The full phone projects run
+// nightly, at release candidate and with the ci:full label (#6804), and when
+// a pull request runs just the specs it changed (#6822). Unset keeps every
+// project whole.
+const phoneProjectsSetting = process.env.CAVE_E2E_PHONE_PROJECTS ?? "true";
+if (phoneProjectsSetting !== "true" && phoneProjectsSetting !== "false") {
+  throw new Error(`CAVE_E2E_PHONE_PROJECTS must be "true" or "false", got ${JSON.stringify(phoneProjectsSetting)}`);
+}
+const FULL_PHONE_PROJECTS = new Set(["pixel-5", "iphone-13"]);
+const narrowPhoneProjects = phoneProjectsSetting === "false";
 if (!firstFamiliarGate) writeFileSync(join(E2E_CAVE_HOME, "first-use.json"), JSON.stringify({
   version: 1, revision: 8, step: "complete", outcome: "plan",
   defaults: { projectId: "e2e-project", familiarIds: ["nova"], actingFamiliarId: "nova" },
@@ -158,8 +180,10 @@ export default defineConfig({
   // the 6 s ceiling plus the route's termination grace (about 12 minutes); the
   // stream gate's two patterns fit its original 20 minutes; the soak lane runs
   // for its requested minutes after the build (#6347).
+  // The journey gate runs twelve journey-viewport pairs of ten trials each.
   globalTimeout: soakPerformance
     ? (soakMinutes + 35) * 60_000
+    : journeyPerformance ? 90 * 60_000
     : shellPerformance || doctorPerformance ? 35 * 60_000 : streamPerformance ? 20 * 60_000 : undefined,
   forbidOnly: !!process.env.CI,
   // Retry once everywhere: the dev server compiles routes on first hit, so under
@@ -195,7 +219,7 @@ export default defineConfig({
       authorization: `Bearer ${E2E_MOBILE_ACCESS_FIXTURE}`,
     },
   },
-  projects: [
+  projects: ([
     // Canonical preferences are process-wide rather than browser-origin state.
     // Run the one mutating persistence case in an explicit chain, restore its
     // prior value, then release the normal fully-parallel projects. This keeps
@@ -334,14 +358,14 @@ export default defineConfig({
     {
       name: "pixel-5",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["Pixel 5"] },
     },
     {
       name: "iphone-13",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["iPhone 13"] },
     },
@@ -359,7 +383,11 @@ export default defineConfig({
       testMatch: /right-chat-panel\.spec\.ts/,
       use: { ...devices["iPad Mini"] },
     },
-  ],
+  ]).map((project) =>
+    narrowPhoneProjects && FULL_PHONE_PROJECTS.has(project.name)
+      ? { ...project, testMatch: CHART_SURFACE_SPECS }
+      : project,
+  ),
   webServer: {
     command: productionE2E
       ? `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`

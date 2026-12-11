@@ -22,7 +22,7 @@ export type ChatUsagePlanTotals = {
   costUsd: number;
 };
 
-export type ChatUsageUnit = "tokens" | "usd";
+export type ChatUsageUnit = "tokens" | "usd" | "percent";
 
 export type ChatUsageWindow = {
   id: string;
@@ -57,9 +57,13 @@ export type ChatUsagePlanSnapshot = {
   windows: {
     tokens?: ChatUsageWindow;
     cost?: ChatUsageWindow;
+    /** Provider-reported quota buckets in percent, tightest first. */
+    quota?: ChatUsageWindow[];
   };
   /** Usage per UTC day from the period's first day through today, zero-filled. */
   days?: ChatUsageDay[];
+  /** Who reported `windows.quota` and for which group of models. */
+  quota?: { provider: string; group: string };
 };
 
 export type TurnUsageLike = {
@@ -234,7 +238,54 @@ export function buildChatUsagePlanSnapshot(args: {
   };
 }
 
+/** One provider quota bucket: how much is left, as the provider reports it. */
+export type ProviderQuotaBucket = {
+  id: string;
+  title: string;
+  /** 0 to 1. */
+  remainingFraction: number;
+  resetsAt?: string;
+};
+
+/** Attach provider-reported quota (the Antigravity CLI's groups, #6854) to a
+ * local snapshot. The quota is authoritative: it comes from the provider,
+ * not from Cave's transcripts. Buckets are kept tightest first. */
+export function withProviderQuota(
+  snapshot: ChatUsagePlanSnapshot,
+  quota: { provider: string; group: string; buckets: readonly ProviderQuotaBucket[] },
+): ChatUsagePlanSnapshot {
+  const windows = quota.buckets
+    .map((bucket) => makeUsageWindow({
+      id: bucket.id,
+      title: bucket.title,
+      used: (1 - Math.min(1, Math.max(0, bucket.remainingFraction))) * 100,
+      limit: 100,
+      unit: "percent",
+      resetsAt: bucket.resetsAt,
+    }))
+    .sort((a, b) => (a.remainingPercent ?? 100) - (b.remainingPercent ?? 100));
+  if (windows.length === 0) return snapshot;
+  return {
+    ...snapshot,
+    availability: "authoritative",
+    source: "provider",
+    windows: { ...snapshot.windows, quota: windows },
+    quota: { provider: quota.provider, group: quota.group },
+  };
+}
+
+function formatResetTime(iso: string | undefined): string | null {
+  if (!iso) return null;
+  const time = new Date(iso);
+  if (!Number.isFinite(time.getTime())) return null;
+  const soon = time.getTime() - Date.now() < 24 * 60 * 60 * 1000;
+  return soon
+    ? time.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : time.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 function formatWindowValue(value: number, unit: ChatUsageUnit): string {
+  if (unit === "percent") return `${Math.round(value)}%`;
   if (unit === "usd") return formatCost(value) ?? "$0.00";
   return `${formatTokens(value) ?? Math.round(value).toLocaleString()} tok`;
 }
@@ -252,6 +303,10 @@ function formatWindowRatio(window: ChatUsageWindow): string | null {
 
 export function formatChatUsagePlanSummary(snapshot: ChatUsagePlanSnapshot | null | undefined): string | null {
   if (!snapshot || snapshot.availability === "unavailable") return "Usage unavailable";
+  const tightest = snapshot.windows.quota?.[0];
+  if (snapshot.quota && tightest?.remainingPercent !== undefined) {
+    return `${snapshot.quota.group} ${tightest.remainingPercent}% left (${tightest.title})`;
+  }
   const tokens = snapshot.windows.tokens;
   if (tokens?.limitKnown) {
     const ratio = formatWindowRatio(tokens);
@@ -270,6 +325,17 @@ export function formatChatUsagePlanSummary(snapshot: ChatUsagePlanSnapshot | nul
 export function chatUsagePlanTooltip(snapshot: ChatUsagePlanSnapshot | null | undefined): string | null {
   if (!snapshot) return null;
   if (snapshot.availability === "unavailable") return "Plan usage is unavailable.";
+  if (snapshot.quota && snapshot.windows.quota?.length) {
+    const buckets = snapshot.windows.quota.map((window) => {
+      const reset = formatResetTime(window.resetsAt);
+      return `${window.title} ${window.remainingPercent ?? 0}% left${reset ? `, resets ${reset}` : ""}`;
+    });
+    return [
+      `${snapshot.quota.group} quota, reported by ${snapshot.quota.provider}`,
+      ...buckets,
+      `model ${snapshot.model}`,
+    ].join(" · ");
+  }
   const pieces = [
     snapshot.planName ? `plan ${snapshot.planName}` : "plan limits not configured",
     `model ${snapshot.model}`,

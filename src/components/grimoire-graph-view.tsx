@@ -3,6 +3,8 @@
 import { RangeInput } from "@opencoven/ui/components/ui/range-input";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { SearchField } from "@opencoven/ui/components/search-field";
+import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
 // keeps (cave-hand). Nodes are docs (and tags), sized by connection count;
@@ -277,6 +279,12 @@ export function GrimoireGraphView({
   onNavigationChange?: (navigation: GraphNavigation) => void;
 }) {
   const settingsId = useId();
+  const explorerId = useId();
+  const railToggle = useRef<HTMLButtonElement>(null);
+  function toggleExplorer() {
+    setExplorerOpen(open => !open);
+    requestAnimationFrame(() => railToggle.current?.focus());
+  }
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const announcer = useAnnouncer();
@@ -1468,9 +1476,9 @@ export function GrimoireGraphView({
     </Checkbox>
   );
 
-  const nodeButton = (node: DocGraphNode, onClick: () => void, extra?: string) => (
+  const nodeButton = (node: DocGraphNode, onClick: () => void, key = node.id) => (
     <button
-      key={`${node.id}${extra ?? ""}`}
+      key={key}
       type="button"
       onClick={(event) => {
         if ((event?.metaKey || event?.ctrlKey) && node.ref) openNode(node);
@@ -1500,6 +1508,112 @@ export function GrimoireGraphView({
       className="grimoire-graph"
       data-explorer={explorerOpen}
     >
+      <aside className="grimoire-graph-explorer" aria-label="Relations explorer">
+        {explorerOpen ? (
+          <CovenButton ref={railToggle} variant="ghost" className="cnav__title-row focus-ring" aria-expanded aria-controls={explorerId} aria-label="Collapse explorer" onClick={toggleExplorer}>
+            <span className="cnav__title">Explore</span>
+            <Icon className="cnav__title-toggle" name="ph:sidebar-simple" width={15} aria-hidden />
+          </CovenButton>
+        ) : <CollapsedInnerRail ref={railToggle} action="Explore" controls={explorerId} onOpen={toggleExplorer} />}
+        <div id={explorerId} role="region" aria-label={selected ? `Selected: ${selected.title}` : "Explore the graph"} className="grimoire-graph-explorer__body" hidden={!explorerOpen}>
+        {explorerOpen && (selected ? (
+          <>
+            <div className="border-b border-[var(--border-hairline)] px-3 py-2.5">
+              <div className="flex items-center gap-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                <GraphColorDot color={nodeColor(selected)} />
+                {NODE_KIND_LABEL[selected.kind]}
+                {selectedOwner ? <span className="normal-case tracking-normal">· {selectedOwner}</span> : null}
+                <button
+                  type="button"
+                  aria-label="Clear selection"
+                  title="Clear selection (Esc)"
+                  onClick={() => { selectNode(null); searchRef.current?.focus(); }}
+                  className="focus-ring ml-auto inline-flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <Icon name="ph:x" width={11} aria-hidden />
+                </button>
+              </div>
+              <h3 className="mt-1 text-[length:var(--text-base)] font-medium leading-snug text-[var(--text-primary)]">{selected.title}</h3>
+              <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
+                {relations.length} connection{relations.length === 1 ? "" : "s"}
+              </p>
+              <div className="mt-2 flex items-center gap-1.5">
+                {selected.ref ? (
+                  <button
+                    type="button"
+                    onClick={() => openNode(selected)}
+                    className="focus-ring inline-flex items-center gap-1 rounded-md bg-[var(--accent-presence)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]"
+                  >
+                    <Icon name="ph:arrow-square-out" width={12} aria-hidden />
+                    Open
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={goBack}
+                  disabled={trailNodes.length < 2}
+                  title="Back (Backspace)"
+                  className="focus-ring inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                >
+                  <Icon name="ph:arrow-left" width={12} aria-hidden />
+                  Back
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+              {RELATION_GROUPS.map((group) => {
+                const rows = relations.filter(group.match);
+                if (rows.length === 0) return null;
+                return (
+                  <div key={group.key} className="pb-1.5">
+                    <p className="flex items-center gap-1 px-2 pb-0.5 pt-1 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                      <Icon name={group.icon} width={10} aria-hidden />
+                      {group.label}
+                      <span className="ml-auto font-normal">{rows.length}</span>
+                    </p>
+                    {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), r.edge.id))}
+                    {rows.length > relationLimit ? (
+                      <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</CaveAction>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {relations.length === 0 ? (
+                <p className="px-2 py-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                  No visible connections. Turn on Orphans or another connection type to see more.
+                </p>
+              ) : null}
+            </div>
+            {trailNodes.length > 1 ? (
+              <nav aria-label="Traversal trail" className="flex flex-wrap items-center gap-1 border-t border-[var(--border-hairline)] px-2.5 py-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
+                {trailNodes.slice(-5).map((n, i, arr) => (
+                  <span key={n.id} className="flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => { setTrail((prev) => prev.slice(0, prev.indexOf(n.id) + 1)); selectNode(n.id, { record: false }); }}
+                      aria-current={n.id === stickyId ? "true" : undefined}
+                      className="focus-ring max-w-[7rem] truncate rounded px-1 hover:text-[var(--text-primary)] aria-[current=true]:text-[var(--text-primary)]"
+                    >
+                      {n.title}
+                    </button>
+                    {i < arr.length - 1 ? <Icon name="ph:caret-right" width={9} aria-hidden /> : null}
+                  </span>
+                ))}
+              </nav>
+            ) : null}
+          </>
+        ) : (
+          <div className="grimoire-graph-results">
+            <p className="px-1 pb-1 text-[length:var(--text-sm)] leading-snug text-[var(--text-secondary)]">
+              {query.trim() ? `${searchResults.length} matching documents` : "Choose a document to follow its connections."}
+            </p>
+            {hubs.map((n) => nodeButton(n, () => selectNode(n.id)))}
+            {searchResults.length > resultLimit ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</CaveAction> : null}
+            {query.trim() && !searchResults.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setQuery("")}>Clear search</CaveAction> : null}
+          </div>
+        ))}
+        </div>
+      </aside>
       {/* Search + filter / forces card (Obsidian's graph settings). */}
       <section
         aria-label="Graph filters"
@@ -1540,9 +1654,7 @@ export function GrimoireGraphView({
             <Icon name="ph:sliders-horizontal" width={12} aria-hidden />
           </button>
         </div>
-        <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
-          <Icon name="ph:list" width={14} aria-hidden /> {explorerOpen ? "Hide explorer" : "Explore"}
-        </CaveAction>
+
         {queryMatches ? (
           <p className="border-t border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
             {queryMatches.size === 0 ? "No matching nodes" : `${queryMatches.size} match${queryMatches.size === 1 ? "" : "es"} · Enter to fly to the best connected`}
@@ -1676,7 +1788,7 @@ export function GrimoireGraphView({
               <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
                 {scopedShortfall ? (
                   <>
-                    {scopedMemoryInWindow} of {scopeLabel}&rsquo;s {scopedMemoryTotal} memory files are in
+                    {scopedMemoryInWindow} of the {scopedMemoryTotal} memory files for {scopeLabel} are in
                     the scanned window — the {meta.memory.scanned} most recent of {meta.memory.total}{" "}
                     {meta.memory.scoped ? "for this familiar selection" : "across the coven"}.
                   </>
@@ -1732,109 +1844,6 @@ export function GrimoireGraphView({
           actions={graph.nodes.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</CaveAction> : undefined} />
       </div> : null}
       </div>
-
-      {/* Focus panel: the selected node and its relations, one click to fly on. */}
-      {explorerOpen ? <section
-        aria-label={selected ? `Selected: ${selected.title}` : "Explore the graph"}
-        className="grimoire-graph-explorer"
-      >
-        {selected ? (
-          <>
-            <div className="border-b border-[var(--border-hairline)] px-3 py-2.5">
-              <div className="flex items-center gap-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                <GraphColorDot color={nodeColor(selected)} />
-                {NODE_KIND_LABEL[selected.kind]}
-                {selectedOwner ? <span className="normal-case tracking-normal">· {selectedOwner}</span> : null}
-                <button
-                  type="button"
-                  aria-label="Clear selection"
-                  title="Clear selection (Esc)"
-                  onClick={() => { selectNode(null); searchRef.current?.focus(); }}
-                  className="focus-ring ml-auto inline-flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                >
-                  <Icon name="ph:x" width={11} aria-hidden />
-                </button>
-              </div>
-              <h3 className="mt-1 text-[length:var(--text-base)] font-medium leading-snug text-[var(--text-primary)]">{selected.title}</h3>
-              <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                {relations.length} connection{relations.length === 1 ? "" : "s"}
-              </p>
-              <div className="mt-2 flex items-center gap-1.5">
-                {selected.ref ? (
-                  <button
-                    type="button"
-                    onClick={() => openNode(selected)}
-                    className="focus-ring inline-flex items-center gap-1 rounded-md bg-[var(--accent-presence)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]"
-                  >
-                    <Icon name="ph:arrow-square-out" width={12} aria-hidden />
-                    Open
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={goBack}
-                  disabled={trailNodes.length < 2}
-                  title="Back (Backspace)"
-                  className="focus-ring inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
-                >
-                  <Icon name="ph:arrow-left" width={12} aria-hidden />
-                  Back
-                </button>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
-              {RELATION_GROUPS.map((group) => {
-                const rows = relations.filter(group.match);
-                if (rows.length === 0) return null;
-                return (
-                  <div key={group.key} className="pb-1.5">
-                    <p className="flex items-center gap-1 px-2 pb-0.5 pt-1 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                      <Icon name={group.icon} width={10} aria-hidden />
-                      {group.label}
-                      <span className="ml-auto font-normal">{rows.length}</span>
-                    </p>
-                    {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), `:${group.key}`))}
-                    {rows.length > relationLimit ? (
-                      <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</CaveAction>
-                    ) : null}
-                  </div>
-                );
-              })}
-              {relations.length === 0 ? (
-                <p className="px-2 py-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                  No visible connections. Turn on Orphans or another connection type to see more.
-                </p>
-              ) : null}
-            </div>
-            {trailNodes.length > 1 ? (
-              <nav aria-label="Traversal trail" className="flex flex-wrap items-center gap-1 border-t border-[var(--border-hairline)] px-2.5 py-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-                {trailNodes.slice(-5).map((n, i, arr) => (
-                  <span key={n.id} className="flex min-w-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => { setTrail((prev) => prev.slice(0, prev.indexOf(n.id) + 1)); selectNode(n.id, { record: false }); }}
-                      aria-current={n.id === stickyId ? "true" : undefined}
-                      className="focus-ring max-w-[7rem] truncate rounded px-1 hover:text-[var(--text-primary)] aria-[current=true]:text-[var(--text-primary)]"
-                    >
-                      {n.title}
-                    </button>
-                    {i < arr.length - 1 ? <Icon name="ph:caret-right" width={9} aria-hidden /> : null}
-                  </span>
-                ))}
-              </nav>
-            ) : null}
-          </>
-        ) : (
-          <div className="grimoire-graph-results">
-            <p className="px-1 pb-1 text-[length:var(--text-sm)] leading-snug text-[var(--text-secondary)]">
-              {query.trim() ? `${searchResults.length} matching documents` : "Choose a document to follow its connections."}
-            </p>
-            {hubs.map((n) => nodeButton(n, () => selectNode(n.id)))}
-            {searchResults.length > resultLimit ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</CaveAction> : null}
-            {query.trim() && !searchResults.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setQuery("")}>Clear search</CaveAction> : null}
-          </div>
-        )}
-      </section> : null}
 
       <div className="grimoire-graph-navigation" aria-label="Graph navigation">
         <div role="group" aria-label="Drag mode" className="grimoire-graph-modes">

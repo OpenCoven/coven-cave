@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { advanceFirstUse, createFirstUseState, createQuickStartState, type FirstUseState } from "../src/lib/first-use";
 import { NO_CHAT_ATTENTION } from "../src/lib/chat-attention";
 import type { SessionRow } from "../src/lib/types";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { columnFamiliar, familiarColumnShown, openChatFilter } from "./fixtures/chat-filter";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 
 test.use({ serviceWorkers: "block" });
@@ -247,6 +247,47 @@ test("empty workspace setup hands off to Summon and waits for an explicit roster
   expect(posts).toBe(1);
 });
 
+// AGY is summonable on this host (#6855) and, like Grok, never offered for a
+// remote machine: Cave launches it directly, with no SSH launcher.
+test("a familiar is summoned onto the Antigravity CLI on this host, and AGY is not offered over SSH", { tag: "@canonical-checkbox" }, async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/harnesses**", (route) => route.fulfill({ json: { ok: true, harnesses: [
+    { id: "codex", label: "Codex", installed: true, chatSupported: true },
+    { id: "agy", label: "Antigravity CLI", installed: true, chatSupported: true, version: "1.5.27", availability: { state: "ready" } },
+  ] } }));
+  let created = false;
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/familiars**", route => {
+    if (route.request().method() === "POST") {
+      posts.push(route.request().postDataJSON().familiar);
+      created = true;
+      return route.fulfill({ json: { ok: true, id: "nova" } });
+    }
+    return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
+  });
+  await page.goto("/");
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("button", { name: "Summon a familiar" }).click();
+  const circle = page.getByRole("dialog", { name: "Summoning circle" });
+  await circle.getByRole("radio", { name: /A remote machine/ }).click();
+  await expect(circle.getByRole("radio", { name: /Codex/i })).toBeVisible();
+  await expect(circle.getByRole("radio", { name: /Antigravity CLI/ })).toHaveCount(0);
+  // A chosen vessel collapses into a summary; Change reopens the choice.
+  await circle.getByRole("button", { name: "Change vessel" }).click();
+  await circle.getByRole("radio", { name: /This Cave host/ }).click();
+  await circle.getByRole("radio", { name: /Antigravity CLI/ }).click();
+  const next = circle.getByRole("button", { name: "Continue" });
+  await next.click();
+  await circle.getByPlaceholder("e.g. Wren").fill("Nova");
+  await circle.getByPlaceholder("A short description of this familiar’s focus.").fill("Plan projects.");
+  await next.click();
+  await next.click();
+  await circle.getByRole("button", { name: "Summon", exact: true }).click();
+  await circle.getByRole("button", { name: "Done" }).click();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ id: "nova", displayName: "Nova", harness: "agy" });
+});
+
 test("short setup retains the first failed request for Retry and Stop reaches cancellation", async ({ page }) => {
   const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
   const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
@@ -365,10 +406,14 @@ test("the reviewed familiar is restored into the global Chat filter", async ({ p
   await fixture(page, state);
   await page.goto("/?mode=chat");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:familiar-filter:v1"))).toBe(JSON.stringify(["nova"]));
-  const filter = await openChatFilter(page);
-  await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
-  await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-  await filter.close();
+  if (familiarColumnShown(page)) {
+    await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  } else {
+    const filter = await openChatFilter(page);
+    await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
+    await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
+    await filter.close();
+  }
 });
 
 test("revoked defaults require repair and preserve their stable identities", async ({ page }) => {
@@ -427,6 +472,31 @@ test("an unavailable runtime has a repair action and cannot finish default confi
   await expect(guide.getByRole("button", { name: "Open setup", exact: true })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
   expect(f.getState().completedAt).toBeNull();
+});
+
+test("an unavailable Antigravity CLI assistant is sent to its Settings page, not generic setup (#6857)", async ({ page }) => {
+  let state = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  state = { ...state, defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" } };
+  const f = await fixture(page, state);
+  // Registered after the fixture, so it answers first: the assistant runs on AGY, which isn't ready.
+  await page.route("**/api/onboarding/journey?runtimeFamiliarId=*", (route) => route.fulfill({ json: { ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "local", state: "unavailable" } } }));
+  await page.route("**/api/runtimes/agy", (route) => route.fulfill({ json: { ok: true, status: {
+    installed: true, source: "homebrew", version: "1.5.27", minimumVersion: "1.5.22", belowFloor: false, signIn: "signed-out",
+    canInstall: false, canUpdate: true, manualCommand: "brew upgrade --cask antigravity-cli", guidance: "Installed with Homebrew, which keeps it up to date.",
+  } } }));
+  await page.goto("/?mode=home");
+  await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await expect(guide.getByRole("alert").filter({ hasText: "The Antigravity CLI isn’t ready for this assistant. Install it, update it or sign in from Settings." })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Open setup", exact: true })).toHaveCount(0);
+  await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
+  expect(f.getState().completedAt).toBeNull();
+  await guide.getByRole("button", { name: "Open Antigravity CLI settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings#agy$/);
+  const settings = page.getByRole("group", { name: "Install and sign-in", exact: true });
+  await expect(settings.getByRole("status").filter({ hasText: "Version 1.5.27 · signed out" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Sign in to Antigravity CLI" })).toBeVisible();
 });
 
 test("Tasks opens the introduction before a task launch can mutate or execute", async ({ page }) => {

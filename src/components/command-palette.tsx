@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@opencoven/ui/components/ui/input";
+import "@/styles/command-palette.css";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button as CaveAction } from "@/components/ui/button";
@@ -45,6 +46,7 @@ import {
 } from "@/lib/search-query";
 import { chipLabelFor, type SearchFilter, type SearchQueryState, type SearchScope } from "@/lib/search-filters";
 import { deriveImplicitScopes } from "@/lib/search-context";
+import { requestOpenWorkflowBuilder, useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
 
 // Status → dot class for session rows, mirroring the Sessions tab's colors. Only
 // "notable" states get a dot (running pulses green, failed/queued/paused tint);
@@ -170,6 +172,13 @@ const resultIcon = (entityType: string): IconName => {
     default: return "ph:magnifying-glass";
   }
 };
+
+/** The palette's way to Settings, which is a route rather than a workspace destination. */
+const SETTINGS_ROW = {
+  title: "Settings",
+  hint: "Preferences, appearance, connections and privacy",
+  terms: "settings preferences options configuration config appearance",
+} as const;
 
 const RESULT_LIMITS = {
   familiar: 6,
@@ -561,6 +570,7 @@ export function CommandPalette({
   }, [initialQuery, open]);
 
   const familiarById = useMemo(() => new Map(familiars.map((f) => [f.id, f])), [familiars]);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const allRows: Row[] = useMemo(() => {
     const { token, rest } = parseFamiliarToken(query);
     const q = rest.trim().toLowerCase();
@@ -734,6 +744,18 @@ export function CommandPalette({
       });
     }
 
+    // Workflow builder studio (#6821), only while its preference is on.
+    const workflowLabel = "Build a workflow with a familiar";
+    if (!scoped && workflowBuilderEnabled && (!q || fz(workflowLabel) || fz("new workflow automation routine"))) {
+      shortcutRows.push({
+        id: "shortcut:workflow-builder",
+        kind: "shortcut",
+        label: workflowLabel,
+        shortcut: "",
+        action: requestOpenWorkflowBuilder,
+      });
+    }
+
     // Strip a leading "/task" so the slash command never leaks into the
     // created card's title (e.g. "/task fix login" → "fix login").
     const trimmedTitle = rest.trim().replace(/^\/task(\s+|$)/i, "").trim();
@@ -749,6 +771,20 @@ export function CommandPalette({
         : [{ id: "create-task", kind: "create-task", title: assignmentTitle }]
       : [];
 
+    // Settings is its own route, not a workspace destination, so the ranked
+    // list below never offers it: typing "settings" used to reach only "Go to
+    // Familiar" (#6868). A query that starts its name leads the surface rows.
+    const settingsRow: Row[] = (scoped || slashToken) ||
+      (q && !fz(SETTINGS_ROW.title) && !SETTINGS_ROW.terms.includes(q))
+      ? []
+      : [{
+          id: "surface:settings",
+          kind: "command" as const,
+          name: `Go to ${SETTINGS_ROW.title}`,
+          hint: SETTINGS_ROW.hint,
+          intent: { kind: "open-href", href: "/settings" } as PaletteIntent,
+        }];
+    const settingsLeads = Boolean(q) && SETTINGS_ROW.title.toLowerCase().startsWith(q);
     // "Go to <surface>" rows make ⌘K a launcher for every canonical workspace
     // destination, including on-demand rows hidden from the sidebar. Hidden
     // while typing a slash command or a familiar scope (where surface nav would
@@ -756,6 +792,7 @@ export function CommandPalette({
     const surfaceRows: Row[] = (scoped || slashToken)
       ? []
       : [
+          ...(settingsLeads ? settingsRow : []),
           ...rank(
             paletteDestinations().filter((destination) => {
               // Fuzzy on the short title/id; substring-only on the long
@@ -789,6 +826,7 @@ export function CommandPalette({
             hint: room.description,
             intent: { kind: "go-to-surface", mode: room.mode, familiarId: room.familiarId } as PaletteIntent,
           })),
+          ...(settingsLeads ? [] : settingsRow),
         ];
 
     // "Open project <name>" rows jump into a project's chats (the Projects tab,
@@ -872,7 +910,7 @@ export function CommandPalette({
         ];
 
     return localRows;
-  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces]);
+  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces, workflowBuilderEnabled]);
 
   const counts = useMemo(() => paletteResultCounts(allRows), [allRows]);
   const rows = useMemo(
@@ -1422,7 +1460,7 @@ export function CommandPalette({
                   {row.kind === "shortcut" ? (
                     <>
                       <span className="flex-1 text-[var(--text-primary)]">{row.label}</span>
-                      <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd>
+                      {row.shortcut ? <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd> : null}
                     </>
                   ) : null}
                   {row.kind === "create-task" ? (

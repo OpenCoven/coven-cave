@@ -26,6 +26,9 @@ export type RuntimeModelOption = {
   /** Discovery's configured backing model for an alias. Used only for menu
    * ordering; neither a launch ID nor confirmation of the served model. */
   configuredModelId?: string;
+  /** Efforts this model family accepts, when its runtime lists them per
+   * family (the Antigravity CLI, #6851). Absent for every other runtime. */
+  efforts?: string[];
 };
 
 export type RuntimeModelInventoryProvenance =
@@ -56,6 +59,7 @@ export type RuntimeModelInventoryScope = {
 };
 
 export type RuntimeModelDiscoveryIssue =
+  | "no-models"
   | "discovery-failed"
   | "runtime-managed"
   | "remote-runtime"
@@ -161,6 +165,7 @@ const DYNAMIC_INVENTORY_RUNTIMES = new Set([
   "grok",
   "hermes",
   "opencode",
+  "agy",
 ]);
 const INVENTORY_FAMILIAR_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -236,8 +241,13 @@ export function catalogForRuntime(runtime: string): RuntimeModelCatalog | null {
   const curated = RUNTIME_MODEL_CATALOG[canonicalRuntime];
   if (curated) return curated;
   // Registry-synced runtimes without a curated list get the runtime-managed
-  // treatment: no menu, free-text only (same branch as openclaw above).
-  if (REGISTRY_RUNTIMES.some((entry) => entry.id === canonicalRuntime)) {
+  // treatment: no menu, free-text only (same branch as openclaw above). The
+  // Antigravity CLI has no catalog either: its menu is the live `agy models`
+  // list (#6851), and an empty or failed list leaves the runtime default.
+  if (
+    canonicalRuntime === "agy" ||
+    REGISTRY_RUNTIMES.some((entry) => entry.id === canonicalRuntime)
+  ) {
     return {
       runtime: canonicalRuntime,
       provider: null,
@@ -247,6 +257,15 @@ export function catalogForRuntime(runtime: string): RuntimeModelCatalog | null {
     };
   }
   return null;
+}
+
+/** The runtimes the composer's Harnesses menu offers: every catalog runtime,
+ * plus the Antigravity CLI, which has no catalog because its model menu is
+ * its live `agy models` list (#6851, #6855). */
+export function runtimePickerCatalogs(): RuntimeModelCatalog[] {
+  const catalogs = Object.values(RUNTIME_MODEL_CATALOG);
+  const agy = RUNTIME_MODEL_CATALOG.agy ? null : catalogForRuntime("agy");
+  return agy ? [...catalogs, agy] : catalogs;
 }
 
 /** An unconfigured selection belongs to the runtime; a catalog seed cannot

@@ -37,7 +37,7 @@ assert.ok(
 );
 assert.match(
   route,
-  /\{ modelControls: promptModelControls, connectors: turnConnectors \}/,
+  /\{ modelControls: promptModelControls, connectors: turnConnectors(?:, workflowBuilder)? \}/,
   "the prompt receives the turn's real connector availability",
 );
 

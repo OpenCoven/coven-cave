@@ -4,7 +4,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 const ISO = "2026-10-03T00:00:00.000Z";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-async function setup(page: Page, configuration: boolean, empty = false) {
+async function setup(page: Page, configuration: boolean, empty = false, agy = false) {
   const sends: Array<Record<string, unknown>> = [];
   const project = { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" };
   await installCompletedFirstUse(page, {
@@ -19,11 +19,11 @@ async function setup(page: Page, configuration: boolean, empty = false) {
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
     // The current default differs from the runtime that actually failed.
-    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
+    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: agy ? "agy" : "claude", icon: "ph:sparkle-fill" }],
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
-    sessions: [{ id: "auth-recovery", title: "Auth recovery", status: "idle", project_root: "/tmp/coven-cave", harness: "copilot", familiarId: "nova", model: "test", runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
+    sessions: [{ id: "auth-recovery", title: "Auth recovery", status: "idle", project_root: "/tmp/coven-cave", harness: agy ? "agy" : "copilot", familiarId: "nova", model: "test", runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
     ok: true, projects: [{ ...project, access: "write" }],
@@ -34,6 +34,9 @@ async function setup(page: Page, configuration: boolean, empty = false) {
   await page.route("**/api/vault**", (route) => route.fulfill({ json: { ok: true, mappings: [] } }));
   await page.route("**/api/chat/send", (route) => {
     sends.push(route.request().postDataJSON());
+    // The Antigravity CLI's sign-in preflight refuses before any turn (#6857).
+    if (agy) return route.fulfill({ status: 409, json: { ok: false, code: "runtime_signed_out",
+      error: "Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry." } });
     const code = empty ? "harness_empty_response" : configuration ? "harness_auth_configuration_required" : "harness_auth_required";
     const message = empty ? "The runtime returned no reply. Check its setup, then retry." : configuration ? "Codex needs its API key repaired in this familiar's Vault." : "Codex needs sign-in. Connect it, then retry.";
     return route.fulfill({ contentType: "text/event-stream", body: [
@@ -110,4 +113,30 @@ test("an unclassified empty reply provides Setup without claiming a missing logi
   await expect(chat.getByRole("button", { name: "Sign in to Codex" })).toHaveCount(0);
   await chat.getByRole("button", { name: "Open Setup", exact: true }).click();
   await expect(page.getByRole("dialog").last()).toBeVisible();
+});
+
+test("a signed-out Antigravity CLI offers its sign-in terminal, then retries the same message (#6857)", async ({ page }) => {
+  const frames: Buffer[] = [];
+  await page.routeWebSocket("**/api/pty-ws**", (socket) => {
+    socket.onMessage((message) => frames.push(Buffer.from(message)));
+  });
+  const { chat, sends } = await setup(page, false, false, true);
+  await expect(chat.getByText("Antigravity CLI isn’t signed in.", { exact: false }).or(chat.getByText("Antigravity CLI isn't signed in.", { exact: false }))).toBeVisible();
+  await expect(chat.getByText("runtime_signed_out", { exact: false })).toHaveCount(0);
+  await expect(chat.getByText("Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.", { exact: true })).toBeVisible();
+  const connect = chat.getByRole("button", { name: "Sign in to Antigravity CLI", exact: true });
+  await expect(connect).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();
+  await chat.locator(".cave-composer-input").focus();
+  await connect.dispatchEvent("click");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Open the sign-in address the Antigravity CLI prints, then paste the authorization code here\./)).toBeVisible();
+  await expect.poll(() => frames.filter((frame) => frame[0] === 0x03).map((frame) => frame.subarray(1).toString()).join("")).toBe("agy\r");
+  await dialog.getByRole("button", { name: "Close terminal" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(connect).toBeFocused();
+  await chat.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
 });

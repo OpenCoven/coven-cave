@@ -15,6 +15,7 @@ import { buildNextPathsDirective } from "@/lib/next-paths";
 import { buildCovenMarkersDirective } from "@/lib/coven-marker-directive";
 import { buildCitationsDirective } from "@/lib/citations-directive";
 import { buildConnectorsDirective, type TurnConnector } from "@/lib/connectors";
+import { buildWorkflowBuilderDirective, type WorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import type { ModelControlValues } from "@/lib/model-control-capabilities";
 import { isProjectlessGenerationOrigin } from "@/lib/chat-origins";
 import type { SessionOrigin } from "@/lib/types";
@@ -72,6 +73,8 @@ type ResponseControlRequest = {
 type PromptResponseControls = ResponseControlRequest & {
   /** Connectors the user turned on for this chat, with real availability. */
   connectors?: readonly TurnConnector[];
+  /** The workflow builder's draft, when this chat is attached to it (#6821). */
+  workflowBuilder?: WorkflowBuilderContext | null;
 };
 
 
@@ -344,9 +347,12 @@ export function buildPromptWithResponseControls(
     return [...guidance, prompt].join("\n");
   }
   const connectorsBlock = buildConnectorsDirective(body.connectors ?? []);
+  // Only a chat attached to the workflow builder learns the flow-ops marker.
+  const workflowBuilderBlock = body.workflowBuilder ? buildWorkflowBuilderDirective(body.workflowBuilder) : "";
   return [
     ...guidance,
     ...(connectorsBlock ? [connectorsBlock, ""] : []),
+    ...(workflowBuilderBlock ? [workflowBuilderBlock, ""] : []),
     buildNextPathsDirective(),
     "",
     buildCovenMarkersDirective(),

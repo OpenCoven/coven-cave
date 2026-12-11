@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { setup } from "./chat-context-fixture";
+import { columnFamiliar, familiarColumn } from "./fixtures/chat-filter";
 import { SHELL_NAV_MIN_PX, SHELL_NAV_MAX_PX } from "../src/components/shell-layout";
 
 async function expectExpandedRail(nav: Locator) {
@@ -34,13 +35,14 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await page.keyboard.press("ArrowDown");
   await expect(primary.getByRole("button", { name: "Familiar", exact: true })).toBeFocused();
   await expect(primary.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
-  const scopeLabels = page.locator(".workspace-titlebar-context :is(.cave-project-picker__trigger-label, .familiar-switcher__trigger-label)");
-  const expectShortScopeLabelsFit = async () => {
-    for (const label of await scopeLabels.all()) {
-      await expect.poll(() => label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    }
+  // The familiar column owns the window's left edge. Its first control sits
+  // below the native strip, clear of the traffic lights.
+  const expectColumnClearOfTrafficLights = async () => {
+    const first = page.locator(".shell-familiar-column").getByRole("button", { name: "All familiars" });
+    const strip = await page.locator(".shell-window-titlebar").boundingBox();
+    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
   };
-  await expectShortScopeLabelsFit();
+  await expectColumnClearOfTrafficLights();
   await page.screenshot({ path: test.info().outputPath("reference-rail-dark.png") });
 
   await page.getByRole("button", { name: "Close navigation", exact: true }).click();
@@ -61,14 +63,18 @@ test("reference rail keeps named navigation and accessible compact navigation at
     const body = await page.locator(".shell-body").boundingBox();
     expect(body!.y).toBeGreaterThanOrEqual(48);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
-    const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+    const familiar = columnFamiliar(page, "Cody");
     const box = await familiar.boundingBox();
-    expect(box!.width).toBeGreaterThan(40);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
-    await expectShortScopeLabelsFit();
-    await familiar.click();
-    await expect(page.getByRole("option").filter({ hasText: "Cody" })).toBeVisible();
-    await page.keyboard.press("Escape");
+    expect(box!.width).toBeGreaterThan(24);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(body!.x);
+    await expectColumnClearOfTrafficLights();
+    // A ⌘/Ctrl-click toggles, and keyboard focus stays on the avatar.
+    const pressed = await familiar.getAttribute("aria-pressed");
+    await familiar.focus();
+    await familiar.click({ modifiers: ["ControlOrMeta"] });
+    await expect(familiar).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
+    await familiar.click({ modifiers: ["ControlOrMeta"] });
+    await expect(familiar).toHaveAttribute("aria-pressed", pressed!);
     await expect(familiar).toBeFocused();
     await page.screenshot({ path: test.info().outputPath(`reference-rail-narrow-${appearance}.png`) });
   }
@@ -82,8 +88,9 @@ test("reference rail keeps named navigation and accessible compact navigation at
   for (const open of [true, false]) {
     if (!open) await page.getByRole("button", { name: "Close navigation", exact: true }).click();
     await page.setViewportSize({ width: 1023, height: 768 });
-    await expect(page.locator(".workspace-titlebar-context")).toBeHidden();
+    await expect(familiarColumn(page)).toHaveCount(0);
     await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(familiarColumn(page)).toBeVisible();
     if (open) await expectExpandedRail(nav);
     else await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
     await expect(page.getByRole("button", { name: open ? "Close navigation" : "Expand navigation", exact: true })).toHaveAttribute("aria-expanded", String(open));
@@ -98,7 +105,7 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
-test("long native context labels stay clear of search after reload", async ({ page }) => {
+test("a long familiar name keeps its full accessible name in the column and the native title bar never overflows", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
@@ -117,14 +124,16 @@ test("long native context labels stay clear of search after reload", async ({ pa
     return document.querySelector(".chat-surface") !== null;
   });
   await expect(page.locator(".chat-surface")).toBeVisible();
-  const familiar = page.locator(".workspace-titlebar-context").getByRole("button", { name: /^Switch familiar/ });
+  const familiar = columnFamiliar(page, longName);
   await familiar.click();
-  await page.getByRole("option").filter({ hasText: longName }).click();
-  await expect(familiar).toHaveAccessibleName(new RegExp(longName));
-  const context = await page.locator(".workspace-titlebar-context").boundingBox();
-  const search = await page.locator(".shell-top .menu-bar__search").boundingBox();
-  expect(context!.x + context!.width).toBeLessThanOrEqual(search!.x);
-  await expect(page.locator(".shell-top")).toHaveJSProperty("scrollWidth", await page.locator(".shell-top").evaluate((node) => node.clientWidth));
+  await expect(familiar).toHaveAttribute("aria-pressed", "true");
+  // The avatar keeps its size however long the name; the column never widens.
+  const column = await page.locator(".shell-familiar-column").boundingBox();
+  const body = await page.locator(".shell-body").boundingBox();
+  expect(column!.x + column!.width).toBeLessThanOrEqual(body!.x);
+  // Read both widths in one frame: the bar settles as fonts and avatars load,
+  // so a width captured earlier goes stale.
+  await expect.poll(() => page.locator(".shell-top").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath("reference-long-context.png") });
 });
 

@@ -18,6 +18,7 @@
 import { bindingFor, loadConfig } from "@/lib/cave-config";
 import { isTrustedChatHarness } from "@/lib/harness-adapters";
 import { runCovenOneShot, resolveFamiliarWorkspace } from "@/lib/server/coven-oneshot";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
 import {
   REWRITE_MAX_CHARS,
   extractRewrite,
@@ -66,6 +67,14 @@ export async function POST(req: Request) {
     // The reader reads this as "hide the control" rather than "show an error".
     return Response.json(
       { ok: false, error: "rewrite unavailable for this familiar" },
+      { status: 501 },
+    );
+  }
+  // #6856: `coven run` has no AGY runtime until #6860. The same 501 hides
+  // the control.
+  if (isAgyHarness(binding.harness)) {
+    return Response.json(
+      { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("rewrite") },
       { status: 501 },
     );
   }

@@ -81,6 +81,7 @@ const CALL_BOUNDARIES: Record<string, { args: string[]; reason: string }> = {
   "src/lib/surface-warmup-registry.ts": { args: ["url"], reason: "browser warmup of Cave API resources" },
   "src/lib/authed-image.ts": { args: ["src"], reason: "browser sidecar-authenticated Cave image reads" },
   "src/lib/use-projects-cache.ts": { args: ["url"], reason: "browser projects reads from Cave" },
+  "src/lib/projects/setup-grants.ts": { args: ["url"], reason: "browser setup-grant writes to Cave project-grants and access-groups routes" },
   "src/lib/mobile-mode-reconcile.ts": { args: ["input"], reason: "browser shared-mode preference reconciliation with Cave" },
   "src/lib/github-item-fetch.ts": { args: ["url"], reason: "browser reads Cave GitHub item proxy" },
   "src/lib/use-github-pr.ts": { args: ["url"], reason: "browser reads Cave PR proxy" },

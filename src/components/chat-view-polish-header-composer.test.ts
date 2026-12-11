@@ -1014,8 +1014,8 @@ assert.match(
 );
 assert.equal(
   (workspaceSource.match(/onSlashFromChat=\{handleSlashIntent\}/g) ?? []).length,
-  3,
-  "General chat, task work, and the persistent right Chat panel must all report unhandled slash commands honestly (no unconditional return-true wrappers)",
+  4,
+  "General chat, task work, the persistent right Chat panel and the workflow builder studio (#6821) must all report unhandled slash commands honestly (no unconditional return-true wrappers)",
 );
 
 // — CHAT-D1-02: paste-to-attach (clipboard files route through attachFiles) —

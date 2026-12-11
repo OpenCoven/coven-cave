@@ -20,6 +20,7 @@ import { harnessSpawnEnv } from "./harness-spawn-env.ts";
  */
 
 export type DirectRunnerId =
+  | "agy"
   | "coven"
   | "codex"
   | "copilot"
@@ -163,6 +164,7 @@ export type CovenBackedRuntimeAvailabilityProbe = {
 // "Open Setup" recovery when the message matches /Coven CLI not found on
 // PATH/i (src/components/chat-view.test.ts).
 const MISSING_RUNNER_MESSAGES: Record<RuntimeRunnerId, string> = {
+  agy: "Antigravity CLI not found on PATH. Install it, run `agy` in a terminal to sign in, then try again.",
   coven: "Coven CLI not found on PATH. Open Setup to install it, then try again.",
   claude:
     "Claude Code CLI not found on PATH. Install it with `npm install -g @anthropic-ai/claude-code`, then run `claude doctor`.",
@@ -179,6 +181,7 @@ const MISSING_RUNNER_MESSAGES: Record<RuntimeRunnerId, string> = {
 };
 
 const RUNTIME_LAUNCH_FAILED_MESSAGES: Record<DirectRunnerId, string> = {
+  agy: "Antigravity CLI failed to start. Check its installation and try again.",
   coven: "Coven CLI failed to start. Check its installation and try again.",
   codex: "Codex CLI failed to start. Check its installation and try again.",
   copilot: "copilot CLI failed to start. Check its installation and try again.",
@@ -189,6 +192,7 @@ const RUNTIME_LAUNCH_FAILED_MESSAGES: Record<DirectRunnerId, string> = {
 };
 
 const RUNNER_LABELS: Record<RuntimeRunnerId, string> = {
+  agy: "Antigravity CLI",
   coven: "Coven CLI",
   claude: "Claude Code CLI",
   codex: "Codex CLI",

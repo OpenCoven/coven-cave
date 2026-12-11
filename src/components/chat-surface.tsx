@@ -21,11 +21,10 @@ import { CHAT_OPEN_COVEN_EVENT, CHAT_OPEN_CONVERSATION_EVENT, consumeCovenTabPen
 import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { requestDebugOpen, useChatDebugSnapshot } from "@/lib/chat-debug-store";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
-import { PageTabs } from "@/components/ui/tabs";
 import { Icon } from "@/lib/icon";
 import { WorkspaceRailSheet } from "@/components/workspace-rail-sheet";
 import { ChatThreadsSheet } from "@/components/chat-threads-sheet";
-import { ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
+import { ChatGroupChatButton, ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
 import { ChatThreadRail } from "@/components/chat-thread-rail";
 import { useMeasuredWidth } from "@/lib/use-measured-width";
 import { SidebarChatsSection } from "@/components/workspace-sidebar";
@@ -127,11 +126,6 @@ type Props = {
 
 // ── Main view ─────────────────────────────────────────────────────────────────
 
-
-/** The chat section tabs, shared by the strip and the phone chat-list sheet. */
-const CHAT_SECTION_ITEMS: Array<{ id: FamiliarsScope; label: string }> = [
-  { id: "conversation", label: "Chats" },
-];
 
 export function ChatSurface({
   familiars,
@@ -266,9 +260,10 @@ export function ChatSurface({
     },
     [onSessionsDeleted],
   );
-  // The scope strip is a navigation level, not view state: Back from Group
-  // should land on Chats, not leave Chat entirely. `select` records an
-  // entry (the tab strip itself); `show` lands without one, which is what
+  // The scope is a navigation level, not view state. Chats is the only
+  // section, so there is no tab strip (#6731); the level is still needed for
+  // one move: leaving Group with the Group button. `select` records that
+  // entry, so Back returns to Group. `show` lands without one, which is what
   // every cross-surface handoff below wants — those already push an entry on
   // a level the Workspace tracks, so recording a second here would cost the
   // user two Back presses for one action.
@@ -327,6 +322,37 @@ export function ChatSurface({
   const railProjectRoot = activeSession?.project_root ?? null;
   const sessionRunning = activeSession?.status === "running";
   const activateConversation = useCallback(() => setScope("conversation"), []);
+  // Group is a toggle. Opening it goes through the Workspace, which records
+  // the entry; pressed again it returns to the chat list, the job the Chats
+  // tab had while there was a strip.
+  const toggleGroupChat = useCallback((trigger?: HTMLElement | null) => {
+    if (scopeRef.current === "coven") {
+      selectScope("conversation");
+      window.setTimeout(() => {
+        routerRef.current?.goToList();
+        // The router remounts on its launcher, whose composer takes focus, and
+        // the list then unmounts that composer: focus would end on the page
+        // body. Hand it back to the button that was pressed, if it is still
+        // there and nothing else has claimed focus. On desktop the strip that
+        // held it folds away here, and Group chat moves to the list's header
+        // (chat-list.css): focus follows to whichever copy is showing.
+        const frame = window.requestAnimationFrame;
+        if (!trigger || typeof frame !== "function") return;
+        frame(() => frame(() => {
+          const active = document.activeElement;
+          if (active && active !== document.body) return;
+          // Something that cannot report its boxes counts as showing.
+          const showing = (el: Element) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0;
+          const target = trigger.isConnected && showing(trigger)
+            ? trigger
+            : Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>(".chat-scope-group-btn") ?? []).find(showing);
+          target?.focus({ preventScroll: true });
+        }));
+      }, 0);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
+  }, [routerRef, selectScope]);
   // Coven "Debug thread": a participant's pinned session is a regular resumable
   // daemon session, so debugging it = opening it as a conversation with the
   // debug modal latched (same S1 latch the rail's Debug action uses). The
@@ -439,7 +465,7 @@ export function ChatSurface({
     return () => {
       window.removeEventListener("cave:inspector-open", onInspectorOpen);
     };
-  }, [selectScope]);
+  }, []);
 
   useEffect(() => {
     const open = () => setScope("conversation");
@@ -518,17 +544,22 @@ export function ChatSurface({
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  // #5529: on a phone an open thread folds the section tabs strip away; its
+  // #5529: on a phone an open thread folds the header row away; its
   // chat-list and code-rail toggles move into the chat header through this.
   const phoneHeaderControls: ChatPhoneHeaderControlsValue = {
     threads: railAvailable ? { open: threadsSheetOpen, onOpen: () => setThreadsSheetOpen(true) } : null,
     codeRail: mobileRail && scope === "conversation"
       ? { open: mobileRailOpen, changeCount: changeCount ?? 0, onToggle: () => setMobileRailOpen((v) => !v) }
       : null,
+    group: { active: scope === "coven", onToggle: toggleGroupChat },
   };
 
+  // On desktop the strip folds away when Group chat is all it would show
+  // (Group then lives in the chat list's or the Chats rail's header,
+  // chat-list.css). It stays while it carries the code rail's sheet toggle.
+  const foldSectionHeader = scope !== "coven" && !(mobileRail && scope === "conversation");
   const sectionHeader = (
-    <div className="chat-scope-tabs chat-scope-tabs--minimal flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4">
+    <div className={`chat-scope-tabs chat-scope-tabs--minimal${foldSectionHeader ? " chat-scope-tabs--fold-desktop" : ""} flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4`}>
       {/* Mobile route to the thread list. Rendered on every viewport and
           hidden by CSS above 1024px, where the docked rail and its spine
           take over — one breakpoint, declared in the same stylesheet as
@@ -546,31 +577,22 @@ export function ChatSurface({
           <Icon name="ph:sidebar-simple" width={16} aria-hidden />
         </button>
       )}
-      <PageTabs<FamiliarsScope>
-        ariaLabel="Chat sections"
-        className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        value={scope}
-        onChange={(s) => {
-          selectScope(s);
-          if (s === "conversation") window.setTimeout(() => routerRef.current?.goToList(), 0);
-        }}
-        items={CHAT_SECTION_ITEMS}
-      />
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {/* At 1024px and up the title bar carries these selectors, as on
             every other page; this copy is for narrower windows (#6478). */}
         <div className="chat-browse-filter__inline">{browseFilter}</div>
         {/* Group demoted from a co-equal tab (cave-xsq.5): the default chat
             surface reads as a conversation, and Group
             — broadcast one prompt to a coven — is a quiet icon here instead.
-            Still one click, still activated by CHAT_OPEN_COVEN_EVENT. */}
+            Still one click, still activated by CHAT_OPEN_COVEN_EVENT; pressed
+            again it returns to the chat list. */}
         <button
           type="button"
           className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
           aria-label="Group chat — broadcast one prompt to a coven of familiars"
           aria-pressed={scope === "coven"}
           title="Group chat — broadcast one prompt to a coven of familiars"
-          onClick={() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }))}
+          onClick={(event) => toggleGroupChat(event.currentTarget)}
         >
           <Icon name="ph:users-three" width={16} aria-hidden />
         </button>
@@ -610,12 +632,16 @@ export function ChatSurface({
           no way to bring it back — the same reason the Coding Desk's review
           rail keeps a spine when closed. */}
       {railAvailable && !railOpen ? (
-        <CollapsedInnerRail ref={railButton} label="Chats" action="Expand chat list" onOpen={toggleDockedRail} />
+        <div className="chat-inner-rail__spine-stack">
+          <CollapsedInnerRail ref={railButton} action="Expand chat list" onOpen={toggleDockedRail} />
+          <ChatGroupChatButton />
+        </div>
       ) : null}
       {railAvailable && railOpen ? (
         <ChatThreadRail availableWidth={surfaceWidth}>
           <SidebarChatsSection
             headerRef={railButton}
+            headerAction={<ChatGroupChatButton />}
             onCollapse={toggleDockedRail}
             sessions={browseSessions}
             reflectionSourceSessions={sessions}
@@ -765,35 +791,26 @@ export function ChatSurface({
         onSessionsChanged={onSessionsChanged}
         onOpenUrl={onOpenUrl}
         sections={
-          <>
-          <div className="chat-threads-sheet__sections">
-            <PageTabs<FamiliarsScope>
-              ariaLabel="Chat sections"
-              className="min-w-0 flex-1"
-              value={scope}
-              onChange={(s) => {
-                setThreadsSheetOpen(false);
-                selectScope(s);
-                if (s === "conversation") window.setTimeout(() => routerRef.current?.goToList(), 0);
-              }}
-              items={CHAT_SECTION_ITEMS}
-            />
-            <button
-              type="button"
-              className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
-              aria-label="Group chat — broadcast one prompt to a coven of familiars"
-              aria-pressed={scope === "coven"}
-              title="Group chat — broadcast one prompt to a coven of familiars"
-              onClick={() => {
-                setThreadsSheetOpen(false);
-                window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
-              }}
-            >
-              <Icon name="ph:users-three" width={16} aria-hidden />
-            </button>
+          <div className="chat-browse-filter__sheet">
+            {browseFilter}
+            {/* Phones fold the header row away while a conversation is open,
+                so the sheet carries its Group button (hidden from 768px). */}
+            <span className="chat-threads-sheet__group">
+              <button
+                type="button"
+                className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
+                aria-label="Group chat — broadcast one prompt to a coven of familiars"
+                aria-pressed={scope === "coven"}
+                title="Group chat — broadcast one prompt to a coven of familiars"
+                onClick={() => {
+                  setThreadsSheetOpen(false);
+                  toggleGroupChat();
+                }}
+              >
+                <Icon name="ph:users-three" width={16} aria-hidden />
+              </button>
+            </span>
           </div>
-          <div className="chat-browse-filter__sheet">{browseFilter}</div>
-          </>
         }
       />
     </section>

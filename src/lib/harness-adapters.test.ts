@@ -90,7 +90,7 @@ assert.equal(
 );
 
 // Codex local mode (#6049) sits beside Codex: same CLI, local inference.
-const curatedIds = ["codex", "codex-ollama", "codex-lmstudio", "claude", "copilot", "hermes", "grok", "openclaw"];
+const curatedIds = ["codex", "codex-ollama", "codex-lmstudio", "claude", "copilot", "hermes", "grok", "agy", "openclaw"];
 {
   const ids = COMPATIBILITY_ADAPTERS.map((adapter) => adapter.id);
   assert.deepEqual(ids.slice(0, curatedIds.length), curatedIds, "curated adapters keep their seed order first");
@@ -112,7 +112,7 @@ const curatedIds = ["codex", "codex-ollama", "codex-lmstudio", "claude", "copilo
 
 assert.deepEqual(
   SUMMONABLE_LOCAL_HARNESS_IDS,
-  ["codex", "codex-ollama", "codex-lmstudio", "claude", "copilot", "hermes", "grok"],
+  ["codex", "codex-ollama", "codex-lmstudio", "claude", "copilot", "hermes", "grok", "agy"],
   "the summoning circle's local/SSH runtime choices must only include creation-ready local runtimes",
 );
 assert.equal(isSummonableLocalHarness("codex"), true);
@@ -123,6 +123,9 @@ assert.equal(isSummonableLocalHarness("grok"), true);
 assert.equal(isSummonableLocalHarness("codex-ollama"), true, "Codex local mode can be chosen when a familiar is created (#6049)");
 assert.equal(isSummonableLocalHarness("codex-lmstudio"), true);
 assert.equal(isHostOnlyHarness("grok"), true);
+assert.equal(isHostOnlyHarness("agy"), true, "the Antigravity CLI runs directly on the Cave host (#6852)");
+assert.equal(isTrustedChatHarness("agy"), true, "Cave's direct AGY chat is chat-trusted (#6852)");
+assert.equal(isSummonableLocalHarness("agy"), true, "an AGY familiar can be summoned on this host (#6855)");
 assert.equal(isHostOnlyHarness("codex-ollama"), true, "a local inference server belongs to the Cave host, so SSH can't use it");
 assert.equal(isHostOnlyHarness("codex-lmstudio"), true);
 assert.equal(isHostOnlyHarness("codex"), false);

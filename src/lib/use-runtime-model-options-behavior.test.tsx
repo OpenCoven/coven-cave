@@ -98,3 +98,16 @@ test("an explicit Local pick overrides a historical SSH discovery scope", async 
   expect(fetch.mock.calls[1][0]).not.toContain("remote=true");
   expect(inventory.models.map(model => model.id)).toEqual(["openai/local"]);
 });
+
+test.each([401, 408, 429])("a %i refresh keeps the list this scope already has", async (status) => {
+  const models = [{ id: "openai/kept", label: "Kept model" }];
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(response("codex", models))
+    .mockResolvedValueOnce({ ok: false, status, json: async () => ({ ok: false }) }));
+  await act(async () => { renderer = create(createElement(Probe)); });
+  expect(inventory.models).toEqual(models);
+  await act(async () => inventory.refresh());
+  expect(inventory.models).toEqual(models);
+  expect(inventory.provenance).toBe("cached");
+  expect(inventory.discoveryIssue).toBe("discovery-failed");
+});
