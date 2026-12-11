@@ -4506,10 +4506,12 @@ test.describe("Coding Desk edges (#6914)", () => {
     await page.locator(".code-desk-nav .code-picker__trigger").click();
     const picker = page.getByRole("dialog", { name: "Switch session" });
     await expect(picker).toBeVisible();
-    await expect.poll(() => picker.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    // Read the first opening before any resize, scroll, or second click can
+    // trigger a placement correction.
     const box = (await picker.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(760);
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(752);
+    await expect.poll(() => picker.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
     const fill = await picker.evaluate((el) => {
       const probe = document.createElement("span");
       probe.style.backgroundColor = "var(--bg-panel)";

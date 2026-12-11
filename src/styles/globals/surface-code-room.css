@@ -581,11 +581,6 @@
   /* An opaque panel (#6914): the list sits over the desk's own Reviewable and
      All local chips, which read through it. */
   background: var(--bg-panel);
-  /* Its full width from the first frame (#6914). The Popover places itself
-     before it applies its minWidth prop, so it clamped the picker by its
-     narrower content width, and the 352px panel then ran off the right edge
-     at 760px. This matches the picker's minWidth and the Popover's clamp. */
-  min-width: min(352px, calc(100vw - var(--space-2) * 2));
 }
 .code-picker__search {
   display: flex;
