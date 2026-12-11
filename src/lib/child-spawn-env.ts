@@ -30,6 +30,31 @@ const SIDECAR_INTERNAL_ENV_PREFIXES = ["COVEN_CAVE_", "__NEXT_PRIVATE_"] as cons
 // stays import-free of src/ so the packaged sidecar can run it standalone.
 const INHERITED_PROCESS_MODE_ENV_KEYS = ["NODE_ENV", "INIT_CWD", "PNPM_SCRIPT_SRC_DIR"] as const;
 
+// A Claude Code session exports these to the processes it starts. They
+// describe that launching session, not the user's Claude configuration, so
+// when Cave itself is started from a Claude Code terminal they must not ride
+// into Coven or a familiar's runtime. Coven refuses scoped project access
+// when it inherits any CLAUDE_* name containing PERMISSION, SETTINGS or
+// ADD_DIR, or CLAUDE_CODE_SESSION_KIND, so a harmless launcher hint such as
+// CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS refused every chat (#6952).
+// CLAUDECODE makes a familiar's Claude think it is nested in another
+// session, and the messaging pair would hand it the launcher's channel.
+// User configuration (CLAUDE_CONFIG_DIR, CLAUDE_CODE_USE_BEDROCK, ANTHROPIC_*)
+// is not listed and still passes through.
+const LAUNCHER_CLAUDE_SESSION_ENV_KEYS = [
+  "CLAUDECODE",
+  "CLAUDE_PID",
+  "CLAUDE_EFFORT",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_CODE_EXECPATH",
+] as const;
+const LAUNCHER_CLAUDE_SESSION_ENV_PREFIXES = [
+  "CLAUDE_CODE_SESSION_",
+  "CLAUDE_CODE_CHILD_",
+  "CLAUDE_CODE_MESSAGING_",
+  "CLAUDE_CODE_STARTER_",
+] as const;
+
 function comparableEnvKey(key: string, platform: NodeJS.Platform): string {
   return platform === "win32" ? key.toUpperCase() : key;
 }
@@ -52,6 +77,30 @@ export function scrubInheritedProcessModeEnv(
 ): NodeJS.ProcessEnv {
   for (const key of Object.keys(env)) {
     if (isInheritedProcessModeEnvKey(key, platform)) delete env[key];
+  }
+  return env;
+}
+
+export function isLauncherClaudeSessionEnvKey(
+  key: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const comparableKey = comparableEnvKey(key, platform);
+  return LAUNCHER_CLAUDE_SESSION_ENV_KEYS.some((name) => comparableKey === name)
+    || LAUNCHER_CLAUDE_SESSION_ENV_PREFIXES.some((prefix) => comparableKey.startsWith(prefix));
+}
+
+/**
+ * Remove the launching Claude Code session's own variables from a spawn env,
+ * in place, so Coven and familiar runtimes start as if Cave were launched
+ * outside that session.
+ */
+export function scrubLauncherClaudeSessionEnv(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+): NodeJS.ProcessEnv {
+  for (const key of Object.keys(env)) {
+    if (isLauncherClaudeSessionEnvKey(key, platform)) delete env[key];
   }
   return env;
 }

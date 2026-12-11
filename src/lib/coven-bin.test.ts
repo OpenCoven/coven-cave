@@ -9,7 +9,7 @@ import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, symlink, write
 import os from "node:os";
 import path from "node:path";
 import { COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV, caveToolSpawnEnv, covenAdapterDirsEnvValue, covenBinaryFromEnvironment, covenLaunchCommandForBinary, covenOverrideRejection, covenSpawnEnv, covenWrapperSpawnEnv, isWindowsRemoteExecutablePath, pickWindowsLauncher, refreshCovenSpawnEnv, runnableNodeToolchainDirs, scrubSidecarInternalEnv, windowsPathFromRegQuery, withCovenWrapperWindowPolicy, withSearchPath } from "./coven-bin.ts";
-import { scrubInheritedProcessModeEnv } from "./child-spawn-env.ts";
+import { scrubInheritedProcessModeEnv, scrubLauncherClaudeSessionEnv } from "./child-spawn-env.ts";
 import { harnessSpawnEnv } from "./harness-spawn-env.ts";
 
 const source = await readFile(new URL("./coven-bin.ts", import.meta.url), "utf8");
@@ -290,7 +290,7 @@ assert.match(
 );
 assert.match(
   source,
-  /return withCovenWrapperWindowPolicy\(\s*scrubSidecarInternalEnv\(scrubInheritedProcessModeEnv\(env\)\),[\s\S]*process\.platform,[\s\S]*false,[\s\S]*\);/,
+  /return withCovenWrapperWindowPolicy\(\s*scrubSidecarInternalEnv\(scrubLauncherClaudeSessionEnv\(scrubInheritedProcessModeEnv\(env\)\)\),[\s\S]*process\.platform,[\s\S]*false,[\s\S]*\);/,
   "the shared spawn baseline scrubs the wrapper-only Windows signal",
 );
 assert.match(
@@ -1307,9 +1307,71 @@ assert.match(
 }
 assert.match(
   source,
-  /scrubSidecarInternalEnv\(scrubInheritedProcessModeEnv\(env\)\)/,
-  "the shared spawn baseline drops the server's process mode before the sidecar scrub",
+  /scrubSidecarInternalEnv\(scrubLauncherClaudeSessionEnv\(scrubInheritedProcessModeEnv\(env\)\)\)/,
+  "the shared spawn baseline drops the server's process mode and launcher session before the sidecar scrub",
 );
+
+// #6952: Cave started from a Claude Code terminal inherited that session's
+// variables. Coven refuses scoped project access when it sees a CLAUDE_* name
+// containing SETTINGS, so CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS refused
+// every chat. The launcher session's own variables go; user configuration stays.
+{
+  const scrubbed = scrubLauncherClaudeSessionEnv({
+    CLAUDECODE: "1",
+    CLAUDE_PID: "123",
+    CLAUDE_EFFORT: "high",
+    CLAUDE_CODE_ENTRYPOINT: "cli",
+    CLAUDE_CODE_EXECPATH: "/opt/claude",
+    CLAUDE_CODE_SESSION_ID: "s",
+    CLAUDE_CODE_SESSION_KIND: "child",
+    CLAUDE_CODE_SESSION_ATTENDED: "1",
+    CLAUDE_CODE_CHILD_SESSION: "1",
+    CLAUDE_CODE_CHILD_NOTES_DIR: "/tmp/notes",
+    CLAUDE_CODE_MESSAGING_SOCKET: "/tmp/sock",
+    CLAUDE_CODE_MESSAGING_TOKEN: "secret",
+    CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: "1",
+    CLAUDE_CONFIG_DIR: "/Users/witch/.claude",
+    CLAUDE_CODE_USE_BEDROCK: "1",
+    ANTHROPIC_BASE_URL: "https://example.test",
+    PATH: "/usr/bin",
+  });
+  assert.deepEqual(
+    scrubbed,
+    {
+      CLAUDE_CONFIG_DIR: "/Users/witch/.claude",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+      ANTHROPIC_BASE_URL: "https://example.test",
+      PATH: "/usr/bin",
+    },
+    "scrubLauncherClaudeSessionEnv drops the launching session's variables and keeps the user's Claude configuration",
+  );
+  assert.deepEqual(
+    scrubLauncherClaudeSessionEnv({ claudecode: "1", Path: "C:\\w" }, "win32"),
+    { Path: "C:\\w" },
+    "Windows environments are case-insensitive",
+  );
+
+  const leaked = ["CLAUDECODE", "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS", "CLAUDE_CODE_SESSION_KIND", "CLAUDE_CODE_MESSAGING_TOKEN"] as const;
+  const previous = Object.fromEntries(leaked.map((key) => [key, process.env[key]]));
+  for (const key of leaked) process.env[key] = "1";
+  try {
+    for (const [label, env] of [
+      ["covenSpawnEnv", covenSpawnEnv()],
+      ["caveToolSpawnEnv", caveToolSpawnEnv()],
+      ["covenWrapperSpawnEnv", covenWrapperSpawnEnv()],
+      ["harnessSpawnEnv", harnessSpawnEnv()],
+    ] as const) {
+      for (const key of leaked) {
+        assert.equal(env[key], undefined, `${label} does not hand the child the launching session's ${key}`);
+      }
+    }
+  } finally {
+    for (const key of leaked) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+}
 
 // Measured on the live process env, the way the duplicate-PATH check above is:
 // every environment Cave hands a child goes through the same baseline, so none
