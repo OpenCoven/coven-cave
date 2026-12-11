@@ -1,6 +1,8 @@
 import {
+  LOCAL_PEER_HEADER,
   MOBILE_ACCESS_HEADER,
   TOKEN_HEADER,
+  isTrustedLocalPeer,
   timingSafeEqualString,
 } from "../../proxy-helpers.ts";
 
@@ -13,7 +15,16 @@ import {
  * local dev; it is not accepted for mobile-authenticated requests, and
  * packaged sidecars that configure COVEN_CAVE_AUTH_TOKEN must also present
  * the first-party x-coven-cave-token header that the SidecarAuthBridge
- * injects.
+ * injects, or carry server.ts's direct-loopback stamp.
+ *
+ * The stamp (LOCAL_PEER_HEADER, checked against the per-boot secret) is the
+ * same proof proxy.ts has accepted since #4874 as the prompt-free path for a
+ * direct, unforwarded loopback browser. server.ts deletes any client copy
+ * before stamping, and forwarded (Tailscale Serve) traffic never gets it.
+ * Without it here, a localhost browser tab or a webview window opened
+ * without the token reached every ordinary API but was refused by these
+ * routes, including project registration, whose error names exactly that
+ * session as the place to register a folder.
  *
  * The proxy strips any client-supplied x-coven-cave-mobile-access header and
  * re-adds it only after validating a mobile credential, which lets this guard
@@ -31,7 +42,11 @@ export function isLocalOrigin(req: Request): boolean {
   const sidecarToken = process.env.COVEN_CAVE_AUTH_TOKEN?.trim();
   if (
     sidecarToken &&
-    !timingSafeEqualString(req.headers.get(TOKEN_HEADER) ?? "", sidecarToken)
+    !timingSafeEqualString(req.headers.get(TOKEN_HEADER) ?? "", sidecarToken) &&
+    !isTrustedLocalPeer(
+      req.headers.get(LOCAL_PEER_HEADER),
+      process.env.COVEN_CAVE_LOCAL_PEER_SECRET?.trim(),
+    )
   ) {
     return false;
   }
