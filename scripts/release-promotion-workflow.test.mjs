@@ -1285,7 +1285,9 @@ test("promotion reads the digest-verified execution archive and rejects changed 
     writeFileSync(join(directory, "environment.json"), JSON.stringify({...expected,runId:"22",attempt:"2"}));
     function check(overrides = {}, environment = expected, badDigest = false) {
       writeFileSync(join(directory, "run-example/summary.json"), JSON.stringify({...summary,...overrides}));
-      const archive = execFileSync("zip", ["-q","-","environment.json","run-example/summary.json"], {cwd:directory});
+      const archive = execFileSync(process.platform === "win32" ? "python" : "python3", ["-c",
+        "import sys, zipfile; z = zipfile.ZipFile(sys.stdout.buffer, 'w'); z.write('environment.json'); z.write('run-example/summary.json'); z.close()",
+      ], {cwd:directory});
       return verifyArchive(archive, badDigest ? "invalid" : "sha256:" + createHash("sha256").update(archive).digest("hex"), environment, "22", 2);
     }
     assert.equal(check(), true);

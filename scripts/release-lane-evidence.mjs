@@ -79,15 +79,21 @@ export function verifyArchive(archive, expectedDigest, expected, runId, attempt)
   try {
     const zip = path.join(directory, "artifact.zip");
     writeFileSync(zip, archive);
-    const files = command("unzip", ["-Z1", zip]).split("\n");
-    if (files.filter(file => file === "environment.json").length !== 1) return false;
-    const saved = JSON.parse(command("unzip", ["-p", zip, "environment.json"]));
-    if (!Object.entries(expected).every(([key, value]) => saved[key] === value)) return false;
+    // Hosted Windows images may lack unzip. Read only the small JSON members
+    // with Python's standard library and never extract archive-supplied paths.
+    const reader = `import json, re, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    def one(pattern):
+        matches = [entry for entry in archive.infolist() if re.fullmatch(pattern, entry.filename)]
+        if len(matches) != 1 or matches[0].file_size > 1024 * 1024:
+            return None
+        return json.loads(archive.read(matches[0]))
+    print(json.dumps([one(r"environment[.]json"), one(r"run-[\\w-]+/summary[.]json")]))`;
+    const [saved, summary] = JSON.parse(command(process.platform === "win32" ? "python" : "python3", ["-c", reader, zip]));
+    if (!saved || !Object.entries(expected).every(([key, value]) => saved[key] === value)) return false;
     if (saved.runId !== runId || saved.attempt !== String(attempt)) return false;
     if (additionalJobs[lane]) return true;
-    const summaries = files.filter(file => /^run-[\w-]+\/summary\.json$/.test(file));
-    if (summaries.length !== 1) return false;
-    const summary = JSON.parse(command("unzip", ["-p", zip, summaries[0]]));
+    if (!summary) return false;
     const args = lane === "agentic" ? ["tests/agentic-enhance.spec.ts","tests/research-desk-tabs.spec.ts","--project=desktop","--workers=1","--no-deps"] : [`--shard=${lane.slice(6)}/6`,"--workers=1"];
     return summary.counts?.executed > 0 && summary.counts.unexpected === 0 &&
       summary.collectionExit?.status === 0 && summary.executionExit?.status === 0 &&
