@@ -47,6 +47,20 @@ test("identity carries every state as a word beside its tone", () => {
   assert.deepEqual(identity.diff, { additions: 12, deletions: 3 });
 });
 
+test("a PR merged from the desk reads merged while the sessions poll still says open (#6913)", () => {
+  const open = row({
+    pullRequest: { repo: "acme/alpha", number: 7, url: "https://github.com/acme/alpha/pull/7", state: "open" },
+  });
+  assert.equal(codeDeskIdentity(open, null, null).pr?.state, "open");
+  assert.equal(codeDeskIdentity(open, null, "acme/alpha#8").pr?.state, "open", "another PR's merge changes nothing");
+  assert.deepEqual(codeDeskIdentity(open, null, "acme/alpha#7").pr, {
+    label: "#7",
+    state: "merged",
+    tone: "presence",
+    url: "https://github.com/acme/alpha/pull/7",
+  });
+});
+
 test("a failed exit reads as failed, a clean idle session prints no diffstat and no PR", () => {
   const identity = codeDeskIdentity(row({ status: "idle", exit_code: 2, diff: { additions: 0, deletions: 0 } }));
   assert.equal(identity.activity.word, "failed");

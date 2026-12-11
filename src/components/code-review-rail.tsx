@@ -84,6 +84,9 @@ export type CodeReviewRailProps = {
   /** The changes panel's own fetched list, or null while it is not mounted, so
    *  the room can notice the two snapshots disagreeing (#5720 review). */
   onPanelFilesChange?: (files: ChangedFile[] | null) => void;
+  /** The PR merged from the Pull request tab, `repo#number` (#6913). */
+  mergedPrKey?: string | null;
+  onPrMerged?: (prKey: string) => void;
 };
 
 export function CodeReviewRail({
@@ -108,6 +111,8 @@ export function CodeReviewRail({
   nextUnviewed,
   onOpenNextUnviewed,
   onPanelFilesChange,
+  mergedPrKey,
+  onPrMerged,
 }: CodeReviewRailProps) {
   const { announce } = useAnnouncer();
   const tabIdBase = useId();
@@ -378,7 +383,7 @@ export function CodeReviewRail({
           </div>
         ) : (
           <div className="code-rail__body">
-            <LazyPr key={row.id} row={row} />
+            <LazyPr key={row.id} row={row} mergedPrKey={mergedPrKey} onMerged={onPrMerged} />
           </div>
         )}
       </div>
