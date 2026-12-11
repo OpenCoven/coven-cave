@@ -13,7 +13,11 @@ export function researchLiveRunCount(
   return missions.filter((mission) => LIVE_RESEARCH_STATUSES.has(mission.status)).length;
 }
 
-/** Compose the single shared-host status without dropping either live signal. */
+/**
+ * Compose the single shared-host status without dropping either live signal.
+ * The count is the Desk's "Running" group, published by the Research room,
+ * and the status uses that group's word (#6917).
+ */
 export function researchEngineStatus(
   daemonRunning: boolean,
   liveRunCount: number | null,
@@ -21,7 +25,7 @@ export function researchEngineStatus(
   const readiness = daemonRunning ? "research engine ready" : "Last known activity";
   const runStatus = liveRunCount == null
     ? ""
-    : ` · ${liveRunCount} run${liveRunCount === 1 ? "" : "s"} ${daemonRunning ? "live" : "active at last sync"}`;
+    : ` · ${liveRunCount} running${daemonRunning ? "" : " at last sync"}`;
   return {
     label: `${readiness}${runStatus}`,
     tone: daemonRunning ? "ok" : "warn",

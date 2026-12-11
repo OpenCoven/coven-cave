@@ -22,21 +22,21 @@ test("live-run count includes queued, planning, and running missions only", () =
   );
 });
 
-test("host status reports daemon readiness together with the last live-run count", () => {
+test("host status reports daemon readiness with the Desk's running count in its words (#6917)", () => {
   assert.deepEqual(statusModule.researchEngineStatus(true, null), {
     label: "research engine ready",
     tone: "ok",
   });
   assert.deepEqual(statusModule.researchEngineStatus(true, 1), {
-    label: "research engine ready · 1 run live",
+    label: "research engine ready · 1 running",
     tone: "ok",
   });
   assert.deepEqual(statusModule.researchEngineStatus(false, 2), {
-    label: "Last known activity · 2 runs active at last sync",
+    label: "Last known activity · 2 running at last sync",
     tone: "warn",
   });
   assert.deepEqual(statusModule.researchEngineStatus(false, 0), {
-    label: "Last known activity · 0 runs active at last sync",
+    label: "Last known activity · 0 running at last sync",
     tone: "warn",
   });
 });
