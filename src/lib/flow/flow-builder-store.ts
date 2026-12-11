@@ -7,7 +7,7 @@
 // Persistence is the person's unsaved draft only. Saving a workflow goes
 // through POST /api/flows from the builder's Save button and nowhere else.
 
-import { emptyFlow, type FlowDoc } from "./flow-doc.ts";
+import { emptyFlow, sameDoc, type FlowDoc } from "./flow-doc.ts";
 import type { FlowOpsPayload } from "./flow-ops.ts";
 import {
   draftStatus,
@@ -141,27 +141,33 @@ export function newBuilderStore(storage: BuilderStorage | null, meta: FlowBuilde
  */
 export function openBuilderStore(
   storage: BuilderStorage | null,
-  options: { draftId?: string | null; familiarId?: string | null } = {},
+  options: { draftId?: string | null; familiarId?: string | null; savedFlow?: FlowDoc } = {},
 ): FlowBuilderStore {
-  const draftId = options.draftId ?? readStorage(storage, BUILDER_LAST_DRAFT_KEY);
-  if (draftId) {
-    const raw = readStorage(storage, `${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
-    if (raw) {
-      try {
-        const restored = restoreBuilderDraft(JSON.parse(raw));
-        if (restored) {
-          return new FlowBuilderStore(
-            restored.state,
-            { familiarId: restored.familiarId ?? options.familiarId ?? null, sessionId: restored.sessionId },
-            storage,
-          );
-        }
-      } catch {
-        // fall through to a fresh draft
-      }
+  const saved = options.savedFlow;
+  const draftId = saved?.id ?? options.draftId ?? readStorage(storage, BUILDER_LAST_DRAFT_KEY);
+  const local = draftId ? readBuilderDraft(storage, draftId) : null;
+  const meta = { familiarId: local?.familiarId ?? options.familiarId ?? null, sessionId: local?.sessionId ?? null };
+  if (local) {
+    const state = local.state;
+    // Keep pending human edits and the record of batches already applied in chat.
+    if (saved && draftStatus(state) === "saved" && !sameDoc(state.doc, saved)) {
+      return new FlowBuilderStore({ ...state, doc: saved, saved, savedAt: saved.updatedAt, revision: state.revision + 1 }, meta, storage);
     }
+    return new FlowBuilderStore(state, meta, storage);
   }
+  if (saved) return new FlowBuilderStore(initialBuilderState(saved, saved), meta, storage);
   return newBuilderStore(storage, { familiarId: options.familiarId ?? null, sessionId: null });
+}
+
+export function readBuilderDraft(storage: BuilderStorage | null, draftId: string) {
+  const raw = readStorage(storage, `${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
+  if (!raw) return null;
+  try {
+    const local = restoreBuilderDraft(JSON.parse(raw));
+    return local?.state.doc.id === draftId ? local : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Forget a draft locally. A saved workflow in ~/.coven/flows is untouched. */

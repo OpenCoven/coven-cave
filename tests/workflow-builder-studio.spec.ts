@@ -8,7 +8,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 // Daemon-less: every API the studio touches is mocked, and Test reports the
 // unavailable daemon instead of pretending to run.
 
-async function openRoutines(page: Page, { enabled }: { enabled: boolean }) {
+async function openRoutines(page: Page, { enabled, useFlowApi = false }: { enabled: boolean; useFlowApi?: boolean }) {
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
   await installCompletedFirstUse(page, {
     project: { id: "workspace", name: "Workspace", root: "/tmp/workflow-builder-workspace" },
@@ -16,9 +16,6 @@ async function openRoutines(page: Page, { enabled }: { enabled: boolean }) {
   });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("cave:workflow-builder")) localStorage.removeItem(key);
-    }
   });
   const preferences = createDefaultPreferences(true);
   preferences.general.workflowBuilder = enabled;
@@ -37,6 +34,7 @@ async function openRoutines(page: Page, { enabled }: { enabled: boolean }) {
   const saved: unknown[] = [];
   await page.route("**/api/flows/run", route => route.fulfill({ status: 503, json: { ok: false, unavailable: true, error: "daemon unavailable" } }));
   await page.route(/\/api\/flows(\?.*)?$/, async route => {
+    if (useFlowApi) return route.continue();
     if (route.request().method() === "POST") {
       const { flow } = route.request().postDataJSON();
       saved.push(flow);
@@ -174,4 +172,63 @@ test("reopening a workflow restores its Chat session and unsent draft", async ({
   await page.locator(".wfb-studio__bar").getByRole("button", { name: "Routines", exact: true }).click();
   await openBuilder();
   await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent workflow draft");
+});
+
+for (const width of [1440, 390]) {
+  test(`saved workflows reopen after reload and in another window at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const id = `wf-reopen-${width}`;
+    const flow = emptyFlow(id, `Morning digest ${width}`, new Date().toISOString());
+    await openRoutines(page, { enabled: true, useFlowApi: true });
+    const save = await page.evaluate(async (doc) => {
+      const response = await fetch("/api/flows", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ flow: doc }) });
+      return response.ok;
+    }, flow);
+    expect(save).toBe(true);
+    await page.reload();
+    await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
+    const open = async (tab: Page) => {
+      await tab.getByRole("region", { name: "Saved workflows" }).getByRole("button", { name: flow.name, exact: true }).click();
+      return tab.getByRole("textbox", { name: "Workflow name" });
+    };
+    const name = await open(page);
+    await expect(name).toHaveValue(flow.name);
+    await name.fill("Unsaved local name");
+    await name.press("Enter");
+    await page.locator(".wfb-studio__bar").getByRole("button", { name: "Routines" }).click();
+    const second = await context.newPage();
+    await second.setViewportSize({ width, height: 860 });
+    await openRoutines(second, { enabled: true, useFlowApi: true });
+    await expect(await open(second)).toHaveValue("Unsaved local name");
+    await expect(second.getByRole("status").filter({ hasText: "Showing your local workflow edits" })).toBeVisible();
+    await second.close();
+    const remove = page.getByRole("button", { name: `Delete ${flow.name}` });
+    await remove.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(remove).toBeVisible();
+    await remove.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await expect(remove).toHaveCount(0);
+    await page.reload();
+    await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("region", { name: "Saved workflows" })).toContainText("No saved workflows");
+  });
+}
+
+test("saved workflows expose loading, failure and retry states", async ({ page }) => {
+  await openRoutines(page, { enabled: true });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/api\/flows$/, async route => {
+    await pending;
+    await route.fulfill({ status: 503, json: { ok: false } });
+  });
+  await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
+  const list = page.getByRole("region", { name: "Saved workflows" });
+  await expect(list.getByRole("status", { name: "Loading saved workflows" })).toBeVisible();
+  release();
+  await expect(list.getByRole("alert")).toContainText("Couldn’t load saved workflows");
+  await page.route(/\/api\/flows$/, route => route.fulfill({ json: { ok: true, flows: [] } }));
+  await list.getByRole("button", { name: "Reload workflows" }).click();
+  await expect(list.getByText("No saved workflows")).toBeVisible();
 });

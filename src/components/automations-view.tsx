@@ -28,6 +28,7 @@ import type { AutomationRunRecord } from "@/lib/automation-runs";
 import { Icon } from "@/lib/icon";
 import { useDaemonShellBannerVisible } from "@/lib/shell-banners";
 import { formatTimestamp, readDateTimePrefs, useDateTimePrefs } from "@/lib/datetime-format";
+import { SavedWorkflows } from "./workflow-builder/saved-workflows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -89,7 +90,7 @@ type Props = {
   familiars: Familiar[];
   onNewReminder?: () => void;
   /** Opens the workflow builder studio (#6821); listed only while its preference is on. */
-  onBuildWorkflow?: () => void;
+  onBuildWorkflow?: (flow?: import("@/lib/flow/flow-doc").FlowDoc) => void;
   onEdit?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   routineTarget?: { id?: string } | null;
@@ -1231,6 +1232,7 @@ export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onE
           aria-labelledby={`automations-tab-${activeTab}`}
           aria-label={activeTab === "overview" ? "Routines overview" : "Routines crons"}
           className={activeTab === "overview" ? "@container flex-1 overflow-y-auto rituals-overview" : "@container rituals-crons-panel flex-1 overflow-y-auto"}>
+          {activeTab === "overview" && workflowBuilderEnabled && onBuildWorkflow ? <SavedWorkflows onOpen={onBuildWorkflow} familiars={familiars} /> : null}
           {!initialLoadDone ? (
             <div className="space-y-2 pt-2">
               {Array.from({ length: 5 }).map((_, index) => (

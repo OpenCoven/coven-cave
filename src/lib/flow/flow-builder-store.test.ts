@@ -75,3 +75,22 @@ test("discarding forgets the local draft; corrupt records start fresh", () => {
   assert.notEqual(fresh.flowId, "wf-bad");
   assert.equal(fresh.getState().doc.nodes.length, 0);
 });
+
+test("opening a saved flow keeps pending edits and chat, and refreshes a clean local copy", () => {
+  const storage = memoryStorage();
+  const local = openBuilderStore(storage, { familiarId: "nova" });
+  const saved = local.getState().doc;
+  local.dispatch({ type: "mark-saved", doc: saved, at: saved.updatedAt });
+  local.setMeta({ sessionId: "thread" });
+  local.flush();
+  const changed = { ...saved, name: "Remote edit" };
+  const clean = openBuilderStore(storage, { savedFlow: changed });
+  assert.equal(clean.getState().doc.name, changed.name);
+  assert.equal(clean.getMeta().sessionId, "thread");
+  local.dispatch({ type: "edit", next: { ...saved, name: "My edit" }, label: "Rename", nodeIds: [] });
+  local.flush();
+  const dirty = openBuilderStore(storage, { savedFlow: changed });
+  assert.equal(dirty.getState().doc.name, "My edit");
+  assert.deepEqual(dirty.getMeta(), { familiarId: "nova", sessionId: "thread" });
+  assert.equal(openBuilderStore(null, { savedFlow: changed }).getState().doc, changed);
+});
