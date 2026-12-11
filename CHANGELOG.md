@@ -7,9 +7,21 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+## [0.5.25] - 2026-12-11
+
+> Familiars can run on the Antigravity CLI, Chat becomes the workspace's home, and Projects gets a page of its own.
+
+Patch release on top of v0.5.24. Headline: **familiar chat runs on the
+Antigravity CLI** (#6871), with its models, quota, install and sign-in in
+Cave. **Chat is the default workspace** (#6656). **Projects has a page of its
+own** (#6820), redesigned before it ships (#6865, #6877, #6879). A **familiar
+column** at the window's left edge replaces the familiar dropdown, in a
+calmer shell (#6794), and **charts move to one system** (#6737).
+
 ### Added
-- **The Antigravity CLI is a familiar runtime** (#6848). Summon a familiar onto
-  Google's Antigravity CLI (`agy`) on this computer. It chats with streamed
+- **The Antigravity CLI is a familiar runtime** (#6848: #6871, #6880,
+  #6882, #6884, #6887). Summon a familiar onto Google's Antigravity CLI
+  (`agy`) on this computer, or switch a chat to it. It chats with streamed
   tool steps, Stop, resume, a model menu read live from `agy models` with an
   effort control, and AGY's own quota on the usage chip. Read only blocks
   every write and shell command. Full access edits files only in folders the
@@ -18,17 +30,116 @@ breaking config changes; patch releases stay additive.
   installs or updates the Homebrew cask. Board tasks run on it. Workflows,
   flows, research missions, Enhance, step suggestions and Rewrite run on it
   with a Coven newer than 0.5.2, and say why when the installed Coven can't
-  run it (#6856). [docs/agy.md](docs/agy.md) lists what remains.
-- **Chat has a one-press way out of Explore** (#6445). An Explore chat says it
-  is read only and offers **Switch to Build** for that chat; a finished Claude
-  plan offers **Build this plan**. The composer's Access menu stays the shared
-  default. Each access refusal names the action that clears it. For a
-  read-only project, that is giving the familiar write access, which you
-  confirm first, can undo, and is logged as a desktop grant change. It is
-  refused if the grant changed in the meantime. You can also retry in Explore.
-  When a runtime can't run Build, Chat and the Access menu say why instead of
-  offering it, and a read-only project there offers only Explore. A plan made
-  before you give write access keeps **Build this plan** after the grant.
+  run it (#6856, #6899). [docs/agy.md](docs/agy.md) lists what remains.
+- **Chat has a one-press way out of Explore** (#6445, #6450). An Explore chat
+  says it is read only and offers **Switch to Build** for that chat; a
+  finished Claude plan offers **Build this plan**. The composer's Access menu
+  stays the shared default. Each access refusal names the action that clears
+  it. For a read-only project, that is giving the familiar write access,
+  which you confirm first, can undo, and is logged as a desktop grant change.
+  It is refused if the grant changed in the meantime. You can also retry in
+  Explore. When a runtime can't run Build, Chat and the Access menu say why
+  instead of offering it, and a read-only project there offers only Explore.
+  A plan made before you give write access keeps **Build this plan** after
+  the grant.
+- **A Projects page** (#6820, #6865, #6877, #6879). Projects sits in the
+  sidebar after Familiar and in the command palette. The index shows rows or
+  a grid and filters by Active, Needs you and Quiet. Its **Access matrix**
+  (press **A**) shows which familiars can open each project, and edits wait
+  for Save. A project's page leads with one status strip and keeps details
+  on demand. **New project** fills the name and GitHub repository from the
+  folder you choose.
+- **A familiar column** (#6794). The window's left edge holds **All** and one
+  avatar per familiar. Click to select one, ⌘/Ctrl-click to add or remove
+  one, and All to clear. Chat, Weaves and the analytics pages share the
+  selection. Phones keep the dropdown.
+- **A workflow builder in Routines** (#6825). Turn it on in Settings →
+  Routines. Describe a workflow to a familiar in a chat while it drafts the
+  workflow beside it; you save and test it yourself.
+- **A Chart Room planning graph** (#6721): a project-scoped graph with a
+  ranked briefing, a task inspector and read-only replay of recorded Board
+  revisions.
+- **Connectors on iOS** (#6699, #6701). Settings → Wards → Connectors shows
+  whether the paired desktop is connected to GitHub and Asana. The composer's
+  **+ → Connectors** turns a connector on for one chat.
+- **Watch access in Client v1** (#6643). An OpenCoven Watch viewer can verify
+  an approved pairing with the dedicated `watch:read` scope.
+- **Backdrops in Appearance** (#6719). New workspaces start on a static,
+  theme-coloured background. Appearance offers Image, Gradient Waves and
+  Letter Glitch with a full-width preview, and an optional splash cursor
+  that is off by default and respects reduced motion.
+- **Settings from the command palette** (#6875). Type "settings" and press
+  Enter.
+
+### Changed
+- **Chat is the default workspace** (#6656, #6658, #6618, #6620, #6636).
+  Desktop and phone open on Chat. The standalone Home is gone, and old Home
+  links and saved panes open Chat. Cave's workspace uses the shared OpenCoven
+  UI components.
+- **A calmer shell** (#6794, #6696, #6691, #6686, #6678). The title bar reads sidebar
+  toggle, Back and Forward, then search. The sidebar eases open and closed,
+  except with reduced motion. Thread lists are flat, and Group chat moves into
+  the chat list's header on desktop. The familiar workspace is one surface
+  across Chat, Calendar, Research and the desktop navigation.
+- **Weaves** (#6794) gives each familiar a repair path, shows how fresh its
+  data is, links deeply, and adds rail search and keyboard triage.
+- **Chat's tabs** (#6730, #6736, #6739). The CMUX tab is removed, Projects
+  moves from Chat to the Familiar page, and Chat keeps a single header row.
+- **The chat start page** (#6870) offers compact choices and recent chats
+  with faces. The collapsed rail shows icons only.
+- **Harnesses** (#6712, #6895). The composer calls the Codex and Claude Code
+  picker Harnesses, separate from Model. A failed refresh keeps the last model
+  list. On a local Codex backend such as Ollama or LM Studio, Chat no longer
+  offers a default model and asks you to choose one.
+- **One chart system** (#6737, #6740, #6741, #6742, #6753, #6754, #6759,
+  #6834). The dashboard, reports and analytics draw with one set of charts,
+  and every palette has chart colours.
+- **Settings** (#6725). Its sidebar matches the workspace rail, ⌘N opens a
+  new chat, and five themes are retired.
+- **Interface details** (#6893). The smallest project tiles show one
+  readable letter, menu badges are 10px, and each page has one heading.
+- **Workspace setup** (#6792, #6693, #6714, #6677, #6622). Setup is one card
+  with a step indicator. An empty roster offers **Summon a familiar**, and
+  the first message is editable before you pick a starter.
+- **Tasks, Memories and Familiar** (#6702, #6705, #6638). A task's
+  conversation keeps its title, familiar and status together and opens
+  details over the thread. Journal keeps Retry beside its error, and the
+  project pickers focus their search.
+- **Gantt and Calendar** (#6683, #6689) keep deadlines and navigation in step
+  and show undated tasks.
+- **About** (#6642) groups each update status with its next action and offers
+  Retry update and View release when automatic updates are unavailable.
+- **Run skills** (#6650) records each run compactly. Marketplace seed
+  destinations (#6621) and chat search fields (#6635) use the shared
+  controls.
+- **Touch and phones** (#6782, #6783, #6784, #6786, #6799, #6801, #6802,
+  #6883, #6605). Controls are touch-sized, toolbars wrap, the dashboard is
+  one column, and iOS restores edge-swipe Back in stacked Chats.
+- **Lighter pages** (#6878, #6815, #6817, #6818, #6798, #6791, #6832, #6787,
+  #6789). Surfaces load their code and styles when shown, 42 unused icons
+  are gone, and typing while a reply streams is faster without the
+  composer's hidden blur.
+
+### Fixed
+- **A reloaded Chat reattaches to its running turn** (#6598) instead of
+  showing Completed and missing the reply.
+- **A refused first send recovers** (#6640). Chat offers the projects the
+  familiar can open, then sends the message once in the one you choose.
+- **Shared Group Chat turns recover across clients** (#6685, #6709) without
+  sending the prompt again.
+- **Sends stay with the selected familiar** (#6673), and the saved familiar
+  scope holds during startup (#6632).
+- **The Antigravity CLI** (#6885, #6886, #6888, #6889). Setup checks AGY's
+  own launcher and offers its sign-in terminal. Board tasks on AGY run in
+  Chat, and surfaces that need a newer Coven say so in words. Full access over Cave's
+  private state is refused.
+- **Setup grants** (#6710) reconcile on retry, and a failed grant read shows
+  access as unavailable.
+- **Changes** (#6681, #6556) validates canonical Git working directories.
+- **A GitHub write** answered `ok: true` with an error status is reported as
+  uncertain (#6770).
+- **The document reader** (#6727) keeps tables and code inside its column.
+- **Project file listings** are streamed and capped (`7e8c5e868`).
 
 ### Security
 - **A read-only project grant now limits Full access on every runtime**
@@ -38,6 +149,14 @@ breaking config changes; patch releases stay additive.
   before launch, as it already did for Claude. A turn is also refused when
   the project's grant is removed while the turn is starting. Cave still never
   widens a runtime's own sandbox.
+- Patched the remaining npm dependency alerts (#6657), updated `ws` to
+  8.23.0 (#6617) and refreshed Babel's locked patch versions (#6716).
+
+### Internal
+- CI, tooling and tests: #6894, #6862, #6816, #6810, #6869, #6831, #6796, #6863,
+  #6891, #6672, #6671, #6634, #6666, #6663, #6694, #6722, #6867, #6644 and
+  `3d1a78e7f`.
+- Docs: #6890, #6756, #6755, #6706, #6698, #6679, #6664, #6629.
 
 ## [0.5.24] - 2026-12-03
 
