@@ -7,14 +7,42 @@ that diverge. It pairs with the conformance suite that enforces them.
 
 ## How it's verified
 
-- **Current pull-request protection** — classic branch protection still
-  requires `Frontend build`. Phase 1 adds the always-reporting Linux `PR
-  checks` context in parallel; do not change the required context until an
-  operator confirms it has reported successfully after this change merges.
+- **Current pull-request protection** — branch protection requires `Frontend build`,
+  which aggregates every lane `Select validation` chose for the change. Val kept it required on 20 November 2026 (#6257).
 - **Pull-request baseline** — `PR checks` runs lint, typecheck, test wiring,
-  and app/API/mobile tests on Ubuntu for every pull request. It is not
-  path-skipped and deliberately omits builds, Rust, browser, conformance, and
-  packaged-sidecar work.
+  and app/API/mobile tests on Ubuntu in one job whenever frontend validation is
+  selected, and `Frontend build` requires it. No `Frontend validation` lane
+  repeats those commands (#6803): the organisation's runners are a shared pool
+  of about 20 concurrent jobs, so every duplicate lane delays every pull
+  request. A documentation-only change skips it. It deliberately omits builds,
+  Rust, browser, conformance, and packaged-sidecar work.
+- **Slice lanes** — protocol conformance, Windows startup controls and the
+  Automations release canary each test one slice of the code. `Select
+  validation` computes each lane's static import closure from the checked-out
+  tree and runs the lane only when a file in it changes, or when dependencies,
+  `ci.yml`, the shared Node setup or the selector change (#6805). Agentic E2E
+  runs at release candidate and nightly. Candidates and releases run every
+  lane, the canary included.
+- **Browser tests on pull requests** — a pull request runs only the Playwright
+  specs it changes, in one `Frontend E2E (changed specs)` job (#6822). A spec
+  is selected when it changed, or when it imports a changed file under
+  `tests/`. The files run in every project that owns them, with the phone
+  projects whole, and the evidence runner fails the job if a listed file has
+  no planned test. A pull request that changes no spec runs no browser job: a
+  source-only change is first exercised in a browser on `main`, so run the
+  specs that cover it locally, or add `ci:full`.
+- **Pull-request browser suite** — a change a file list cannot prove falls
+  back to it: the Playwright configuration and what it imports, the setup
+  project, the evidence runner, the image scripts, dependencies, an asset
+  under `tests/`, or more than 20 selected specs. It runs desktop Chromium,
+  the targeted WebKit and iPhone projects, and the `*-charts` specs on Pixel 5
+  and iPhone 13 (#6738), in four shards; the phone projects stay whole when
+  the change selected a spec. The full Pixel 5 and iPhone 13 projects run at
+  release candidate, nightly and with `ci:full`, in six shards (#6804).
+  Locally, every project runs whole unless `CAVE_E2E_PHONE_PROJECTS=false`.
+- **`ci:full`** — add this label to a pull request, then push or re-run the
+  workflow, to run every lane, agentic E2E included. `Select validation` reads
+  the label live.
 - **Release-candidate matrix** — the `Release candidate` workflow runs the
   production frontend build, Playwright, Rust, conformance, packaged sidecar,
   and Windows-native checks. Its runtime matrix covers `ubuntu-24.04`,
@@ -73,6 +101,29 @@ Other cases remain visible for a maintainer:
   do not repeatedly rerun the old event.
 - **Failed tests or an exhausted retry:** inspect the failure and repair it
   through the PR. A failed verdict is not missing CI.
+
+### Base movement or a stale checkout
+
+`main` moving while a run waits for a runner is not a failure. `Select
+validation` fetches every branch when its job starts, so a base that moved
+before then is already in the checkout. The exposed window is the checkout
+itself, usually a few seconds: the job takes the base ref's live tip after
+that fetch, and a merge that lands in between leaves the tip out of the
+checkout. `scripts/ci-paths.mjs` therefore fetches that commit before it diffs
+against it (#6785). GitHub does not refresh `refs/pull/<n>/merge` when the
+base moves, so the content guard keeps passing too. Two messages tell the
+remaining cases apart:
+
+- `cannot fetch the run base <sha> from origin`: the remote could not supply
+  the base commit. Rerun the whole workflow; nothing is wrong with the PR.
+- `STALE MERGE-TREE CHECKOUT`: the checkout's content differs from the current
+  `refs/pull/<n>/merge`, usually because the PR head moved or the PR was
+  reopened. A rerun reuses the old event; the PR needs a fresh event.
+
+A PR branch cut before #6785 merged still runs the old selector, which fails
+with `Invalid symmetric difference expression` when a merge lands in that
+window. Rerun the whole workflow: the new checkout fetches the moved base. A
+merge does not invalidate runs that are still waiting for a runner.
 
 GitHub excludes manual-dispatch job checks from required PR checks, even when
 they pass on the head SHA. Repository-token PR events also have approval

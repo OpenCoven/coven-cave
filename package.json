@@ -62,6 +62,7 @@
     "performance:shell": "node scripts/run-shell-performance.mjs",
     "performance:doctor": "node scripts/run-doctor-performance.mjs",
     "performance:soak": "node scripts/run-soak-performance.mjs",
+    "performance:journeys": "node scripts/run-journey-performance.mjs",
     "ios:performance:capture": "node scripts/ios-performance-capture.mjs",
     "test:performance-report": "node --test scripts/cave-performance-report.test.mjs",
     "analyze:bundle": "next experimental-analyze --output",

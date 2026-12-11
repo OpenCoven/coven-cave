@@ -227,8 +227,8 @@ test("an open thread folds the phone chrome so the transcript gets the height", 
   );
   await openThread(page);
   const chat = page.locator(".chat-surface");
-  // The section tabs strip and the action strip are folded; the familiar
-  // picker lives only in the top bar (#5565) and the tabs in the chat-list sheet.
+  // The header row and the action strip are folded; the familiar picker lives
+  // only in the top bar (#5565) and the Group button in the chat-list sheet.
   await expect(chat.locator(".chat-familiar-context")).toHaveCount(0);
   await expect(chat.locator(".chat-scope-tabs")).toBeHidden();
   await expect(chat.locator(".cave-mobile-action-strip")).toBeHidden();
@@ -239,6 +239,31 @@ test("an open thread folds the phone chrome so the transcript gets the height", 
   const share = transcript.height / viewportHeight;
   testInfo.annotations.push({ type: "transcript", description: `${Math.round(transcript.height)}px of ${viewportHeight}px (${(share * 100).toFixed(1)}%)` });
   expect(share, "transcript share of the viewport").toBeGreaterThanOrEqual(TRANSCRIPT_FLOOR);
+});
+
+test("the chat-list sheet has no section tabs and carries the Group button on a phone (#6731)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/daemon/connection**", (route) =>
+    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
+  );
+  await openThread(page);
+  await page.getByRole("button", { name: "Show chat list" }).click();
+  const sheet = page.getByRole("dialog", { name: "Chat threads" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("tablist")).toHaveCount(0);
+  const group = sheet.getByRole("button", { name: /^Group chat/ });
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("aria-pressed", "false");
+  const box = await group.boundingBox();
+  expect(box!.x + box!.width, "the button stays inside the sheet").toBeLessThanOrEqual(390);
+
+  // It closes the sheet and opens Group; the header row's copy leaves it.
+  await group.click();
+  await expect(sheet).toHaveCount(0);
+  const header = page.locator(".chat-surface .chat-scope-tabs").getByRole("button", { name: /^Group chat/ });
+  await expect(header).toHaveAttribute("aria-pressed", "true");
+  await header.click();
+  await expect(header).toHaveAttribute("aria-pressed", "false");
 });
 
 test("at 390×844 the transcript gets at least half the screen", async ({ page }) => {

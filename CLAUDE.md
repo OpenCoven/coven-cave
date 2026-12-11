@@ -148,6 +148,12 @@ Playwright's CI path is daemon-less (`COVEN_CAVE_E2E=1`). Dismiss onboarding
 with `cave:onboarding:dismissed=1` and use scoped API mocks instead of expecting
 a live daemon.
 
+A pull request runs only the Playwright specs it changes, in one job, and no
+browser job when it changes none (#6822). A green `Frontend build` on a
+source-only change is not browser evidence: run the covering specs locally or
+add the `ci:full` label. The full matrix runs at release candidate, nightly
+and on release.
+
 With `CI` set, Playwright runs `pnpm build` and serves its standalone output,
 including static/public assets, in the same isolated fixture environment.
 This avoids Turbopack dev-cache restore panics during browser tests (#6114).

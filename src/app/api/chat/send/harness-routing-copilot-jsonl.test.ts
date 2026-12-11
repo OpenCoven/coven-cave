@@ -235,8 +235,8 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /const harnessSessionId = grokDirect\s*\?\s*grokSessionId\s*:\s*openCodeDirect[\s\S]*?:\s*hermesDirect && hermesApi\s*\?\s*!result\.is_error && hermesResponseId\s*\?\s*hermesResponseId\s*:\s*existingConversation\?\.harnessSessionId \?\? null\s*:\s*sessionId;/,
-  "failed Grok, OpenCode, or Hermes resumes must retain their prior native continuation id",
+  /const harnessSessionId = agyDirect[\s\S]*?\?\s*agyConversationId \?\? existingConversation\?\.harnessSessionId \?\? null\s*:\s*grokDirect\s*\?\s*grokSessionId\s*:\s*openCodeDirect[\s\S]*?:\s*hermesDirect && hermesApi\s*\?\s*!result\.is_error && hermesResponseId\s*\?\s*hermesResponseId\s*:\s*existingConversation\?\.harnessSessionId \?\? null\s*:\s*sessionId;/,
+  "failed AGY, Grok, OpenCode, or Hermes resumes must retain their prior native continuation id",
 );
 assert.match(
   chatRoute,
@@ -377,8 +377,8 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /\(openCodeDirect \|\| copilotStream \|\| grokDirect\) && code !== 0[\s\S]*?is_error: true/,
-  "a nonzero direct Copilot or Grok process exit persists the turn as an error even without a final result frame",
+  /\(openCodeDirect \|\| copilotStream \|\| grokDirect \|\| agyDirect\) && code !== 0[\s\S]*?is_error: true/,
+  "a nonzero direct Copilot, Grok or AGY process exit persists the turn as an error even without a final result frame",
 );
 assert.match(
   chatRoute,

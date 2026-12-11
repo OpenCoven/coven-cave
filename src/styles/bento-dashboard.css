@@ -500,7 +500,7 @@
 .bd-carousel {
   padding: 14px var(--space-4);
   flex: none;
-  height: 170px;
+  height: 178px;
   box-sizing: border-box;
 }
 .bd-carousel-head {
@@ -543,69 +543,30 @@
   font-size: var(--text-2xs);
   color: var(--bd-accent-text);
 }
+/* The plot is the shared trend chart (src/components/ui/charts/), one slide at
+   a time. This box holds its height through loading, empty and error. */
 .bd-carousel-chart {
-  position: relative;
   margin-top: 10px;
-  height: 56px;
+  height: 64px;
 }
-.bd-carousel-clip {
-  overflow: hidden;
-  height: 56px;
+/* The plot is short, so its states are set tight. A failed load keeps its
+   headline and Retry; the banner above the frame carries the detail. */
+.bd-carousel-chart .cave-chart-state {
+  min-height: 0;
+  padding: 0;
+  gap: 2px;
 }
-.bd-carousel-track {
-  display: flex;
-  height: 56px;
-  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+.bd-carousel-chart .cave-chart-state--error .cave-chart-state__hint {
+  display: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .bd-carousel-track {
-    transition: none;
-  }
+/* A bento cell paints --background, not --bg-raised: the ring around a hovered
+   point has to be the cell's own surface to read as a gap. */
+.bd-carousel-chart .cave-chart {
+  --cave-chart-surface: var(--background);
 }
-.bd-carousel-track svg {
-  display: block;
-  flex: none;
-  height: 56px;
-}
-.bd-spark-area {
-  fill: color-mix(in srgb, var(--accent-presence) 14%, transparent);
-  stroke: none;
-}
-.bd-spark-line {
-  fill: none;
-  stroke: var(--accent-presence);
-  stroke-width: 1.5;
-}
-.bd-carousel-hit {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 7.7%;
-  transform: translateX(-50%);
-}
-.bd-carousel-dot {
-  position: absolute;
-  pointer-events: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--bd-accent-text);
-  transform: translate(-50%, -50%);
-}
-.bd-carousel-tip {
-  position: absolute;
-  pointer-events: none;
-  z-index: 2;
-  top: -8px;
-  transform: translateX(-50%);
-  background: var(--bd-card);
-  border: 1px solid var(--bd-line);
-  border-radius: var(--bd-radius-tip);
-  padding: 3px 6px;
-  font-family: var(--bd-mono);
-  font-size: var(--text-2xs);
-  color: var(--foreground);
-  white-space: nowrap;
+/* The dashboard strips link underlines; a next step inside a chart state keeps one. */
+.bento-dash .cave-chart-state__hint a {
+  text-decoration: underline;
 }
 .bd-carousel-dots {
   display: flex;
@@ -714,13 +675,76 @@
 .bd-github-row--open .bd-github-title {
   color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
-.bd-github-foot {
+/* CI split: a thin segmented bar between the rollup word and the total, over
+   the counts it draws. */
+.bd-ci {
+  flex: none;
+  margin-top: var(--space-3);
+}
+.bd-ci-bar {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+}
+.bd-ci-bar .cave-chart {
+  --cave-chart-surface: var(--background);
+}
+/* The strip is the last row of the frame, which clips: its tooltip sits above
+   it, lifted by its own height from the strip's top edge. */
+.bd-ci-bar .cave-chart-tooltip {
+  transform: translateY(calc(-100% - var(--space-2)));
+}
+.bd-ci-list {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--bd-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.bd-ci-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.bd-ci-item[data-zero] {
+  color: var(--muted-foreground);
+}
+/* The icon is the mark that carries the state colour; the text stays in text tokens. */
+.bd-ci-item[data-state="passing"] svg {
+  color: var(--color-success);
+}
+.bd-ci-item[data-state="pending"] svg {
+  color: var(--color-warning);
+}
+.bd-ci-item[data-state="failing"] svg {
+  color: var(--color-danger);
+}
+.bd-ci-item[data-zero] svg {
+  color: inherit;
+}
+.bd-ci-count {
+  font-weight: 500;
+}
+.bd-ci-none {
+  margin: var(--space-1) 0 0;
   font-family: var(--bd-mono);
   font-size: var(--text-2xs);
   color: var(--muted-foreground);
-  margin-top: var(--space-3);
+}
+.bd-github-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--bd-mono);
+  font-size: var(--text-2xs);
+  color: var(--muted-foreground);
 }
 
 /* ── Footer rail ───────────────────────────────────────────────────────── */
@@ -777,4 +801,133 @@
 /* Recovery actions remain recognizable inside the dashboard link reset. */
 .bento-dash .bd-empty a {
   text-decoration: underline;
+}
+
+/* ── Narrow widths ─────────────────────────────────────────────────────────
+   The lattice above is a desktop layout: five stat tiles over three columns,
+   1240px at its narrowest. Below 720px the page is one column that scrolls
+   down, in the same reading order, with the frame's 1px lines kept between
+   cells. Panels that scroll inside a fixed-height desktop column take their
+   natural height here, except the feed, which stays a short scrolling list
+   so it does not push everything else off the first screens (issue 6777). */
+@media (max-width: 719px) {
+  .bento-dash {
+    padding: var(--space-3);
+  }
+  .bd-frame {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+  }
+  .bd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bd-streak {
+    grid-column: 1 / -1;
+  }
+  .bd-mid {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+  }
+  .bd-col {
+    min-height: auto;
+  }
+  /* The portrait fills a 280px column on desktop. In one column that would be
+     a screen-wide square, so it sits beside the title at a fixed size. */
+  .bd-human {
+    height: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-2);
+  }
+  .bd-human-avatar,
+  .bd-human-avatar-fallback {
+    grid-row: 1 / span 3;
+    width: 5rem;
+    height: 5rem;
+    flex: none;
+  }
+  .bd-feed {
+    flex: none;
+  }
+  .bd-feed-list {
+    max-height: 18rem;
+  }
+  .bd-board-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A quarter of a phone's width has no room for a name beside the mark. */
+  .bd-fam-item {
+    flex-basis: 9.5rem;
+  }
+  .bd-carousel,
+  .bd-matrix {
+    height: auto;
+  }
+  .bd-footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* Touch targets (design language §9). Rows in the feed and the GitHub rail
+   are links inside lists that already scroll, so they grow at any width. */
+@media (hover: none) and (pointer: coarse) {
+  .bd-feed-row,
+  .bd-github-row {
+    min-height: var(--touch-target);
+    align-items: center;
+  }
+}
+
+/* The remaining small controls sit in cells whose desktop heights are fixed,
+   so they grow only in the one-column layout, where cells take their natural
+   height. */
+@media (max-width: 719px) and (hover: none) and (pointer: coarse) {
+  .bd-pager-btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .bd-matrix > .bd-label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+  /* Each dot keeps its 6px mark inside a full-size button. */
+  .bd-carousel-dots {
+    gap: 0;
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+  .bd-carousel-dots button,
+  .bd-carousel-dots button[aria-current="true"] {
+    display: grid;
+    place-items: center;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    border-radius: var(--radius-sm);
+    background: transparent;
+  }
+  .bd-carousel-dots button::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--foreground) 20%, var(--background));
+  }
+  .bd-carousel-dots button[aria-current="true"]::before {
+    background: var(--bd-accent-text);
+  }
+  .bd-footer-avatars {
+    gap: 0;
+  }
+  .bd-footer-avatars a {
+    display: grid;
+    place-items: center;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }

@@ -1,0 +1,5 @@
+/* The first-familiar gate (first-familiar-boundary.tsx). The root layout
+   mounts the gate on every route, so this sheet is root CSS: keep it to what
+   the gate's own dialog needs (#6797). */
+.first-familiar-lede { color: var(--text-secondary); font-size: var(--text-sm); }
+.ui-modal-body:has(> .first-familiar-gate) { padding: var(--space-6); }

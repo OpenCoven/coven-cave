@@ -27,6 +27,7 @@ import type { Familiar } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { PageTabs } from "@/components/ui/tabs";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
 import { listVoiceProviders } from "@/lib/voice/registry";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { relativeTime } from "@/lib/relative-time";
 import { FamiliarSkillsSection } from "@/components/familiar-tab-skills";
 import { FamiliarIdentitySection } from "@/components/familiar-tab-identity";
@@ -214,14 +216,17 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   const runtimeModelInventory = useRuntimeModelInventory(effectiveHarness, familiar.id);
   const runtimeModelOptions = runtimeModelInventory.models;
   const modelValue = familiar.model ?? "";
+  // Local Codex backends have no default model, so, as in the composer chip,
+  // only their real models are offered.
+  const harnessHasNoDefault = localCodexBackendInfo(effectiveHarness) !== null;
   const modelOptions: StandardSelectOption<string>[] = [
-    {
+    ...(harnessHasNoDefault ? [] : [{
       value: "",
       label: familiar.model === "" || runtimeModelInventory.defaultOwner === "runtime"
-        ? "Runtime default"
+        ? "Harness default"
         : "Cave default",
       detail: inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading),
-    },
+    }]),
     ...runtimeModelOptions.map((m) => ({ value: m.id, label: m.label ?? m.id, detail: m.id })),
   ];
   if (modelValue && !modelOptions.some((o) => o.value === modelValue)) {
@@ -251,7 +256,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   return <>
         <div className="familiar-tab__props">
           <StandardSelect
-            label="Runtime"
+            label="Harness"
             value={runtimeValue}
             onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
             options={runtimeOptions}
@@ -261,6 +266,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
             value={modelValue}
             onChange={(v) => void bind({ model: v })}
             options={modelOptions}
+            placeholder={harnessHasNoDefault ? "Choose model" : undefined}
           />
           <StandardSelect
             label="Voice"
@@ -280,6 +286,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
 // ── Capability panel ─────────────────────────────────────────────────────────
 
 type CapabilitySnapshot = {
+  rolesAvailable: boolean;
   roles: RoleEntry[];
   localSkills: LocalSkillEntry[];
   harnessCapabilities: HarnessCapabilityManifest[];
@@ -291,6 +298,7 @@ type CapabilitySnapshot = {
 /** One shared capability loader serves both the overview and detail states. */
 function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
   const [snapshot, setSnapshot] = useState<CapabilitySnapshot>({
+    rolesAvailable: false,
     roles: [],
     localSkills: [],
     harnessCapabilities: [],
@@ -329,6 +337,7 @@ function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
       if (!capsRes.ok) errors.push(capsRes.error ?? "capabilities unavailable");
       if (!harnessesRes.ok) errors.push(harnessesRes.error ?? "harnesses unavailable");
       setSnapshot({
+        rolesAvailable: rolesRes.ok,
         roles: rolesRes.ok ? rolesRes.roles ?? [] : [],
         localSkills: skillsRes.ok ? skillsRes.skills ?? [] : [],
         harnessCapabilities: capsRes.ok ? capsRes.harness_capabilities ?? [] : [],
@@ -665,18 +674,12 @@ function FamiliarCapabilityPanel({
         settingsOpen={section === "settings" || section === "projects"}
       />
 
-      {snapshot.errors.length > 0 ? (
-        <div
-          role="alert"
-          className="flex items-start gap-1.5 rounded border border-[color-mix(in_oklch,var(--color-warning)_30%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-2 py-1.5"
-        >
-          <Icon name="ph:warning-circle" width={12} className="mt-px shrink-0 text-[var(--color-warning)]" aria-hidden />
-          <div className="min-w-0">
-            {snapshot.errors.map((e, i) => (
-              <p key={i} className="text-[length:var(--text-2xs)] text-[var(--color-warning)]">{e}</p>
-            ))}
-          </div>
-        </div>
+      {sectionNeedsSnapshot && snapshot.errors.length > 0 ? (
+        <DisclosurePanel summary="Some familiar data is unavailable" preview={`${snapshot.errors.length} ${snapshot.errors.length === 1 ? "notice" : "notices"}`}>
+          <ul className="familiar-capability-notices">
+            {Array.from(new Set(snapshot.errors)).map(message => <li key={message}>{message}</li>)}
+          </ul>
+        </DisclosurePanel>
       ) : null}
 
       <div className="familiar-tab__section" data-section={section} role="tabpanel" id={`${sectionTabPrefix}-panel-${section}`} aria-labelledby={`${sectionTabPrefix}-tab-${section}`}>
@@ -686,7 +689,7 @@ function FamiliarCapabilityPanel({
           </div>
         ) : (
           <>
-            {section === "identity" ? <FamiliarIdentitySection data={data} /> : null}
+            {section === "identity" ? <FamiliarIdentitySection data={data} rolesAvailable={snapshot.rolesAvailable} /> : null}
             {section === "skills" ? <FamiliarSkillsSection data={data} /> : null}
             {section === "mcp" ? <FamiliarMcpSection data={data} /> : null}
           </>

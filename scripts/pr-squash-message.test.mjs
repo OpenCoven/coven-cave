@@ -149,3 +149,24 @@ test("still refuses a familiar address as a co-author", () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /numeric GitHub no-reply identity/i);
 });
+
+test("strips Antigravity CLI attribution like any other harness (#6859)", () => {
+  const result = prepareMessage({
+    title: "Add the Antigravity CLI docs",
+    body: [
+      "Document the runtime.",
+      "",
+      "Generated with Antigravity CLI",
+      "Co-authored-by: Antigravity <12345+antigravity@users.noreply.github.com>",
+      "Co-authored-by: agy <agy@example.com>",
+      "Co-authored-by: Val Alexander <68980965+BunsDev@users.noreply.github.com>",
+    ].join("\n"),
+    commits: [{ messageHeadline: "docs: agy", messageBody: "Written with care by the Magyar team." }],
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const message = JSON.parse(result.stdout);
+  assert.equal(
+    message.body,
+    ["Document the runtime.", "", "Co-authored-by: Val Alexander <68980965+BunsDev@users.noreply.github.com>"].join("\n"),
+  );
+});

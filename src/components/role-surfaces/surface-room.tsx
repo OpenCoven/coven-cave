@@ -5,9 +5,11 @@
  *
  * Every room composes the same spatial grammar — left rail, center canvas,
  * right sidebar, bottom drawer — so surfaces feel like chambers of one Cave
- * while their contents stay vocation-specific. Styling lives in globals.css
- * under `.role-surface-*` (obsidian foundation, glass panels, per-room accent
- * hue via `--room-accent-h`).
+ * while their contents stay vocation-specific. The room shell and furniture
+ * are styled in surface-role-rooms.css, imported here so they load with the
+ * lazy rooms rather than on every route (#6775); the host chrome stays in the
+ * root sheet as surface-role-workspaces.css. Each room's accent hue arrives
+ * via `--room-accent-h`.
  */
 
 import {
@@ -27,6 +29,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Icon, type IconName } from "@/lib/icon";
+import "@/styles/globals/surface-role-rooms.css";
 
 type RailSide = "left" | "right";
 

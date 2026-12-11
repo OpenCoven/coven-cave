@@ -106,8 +106,9 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 60_000 });
 
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
+  // Chat is ready once its Group button shows (the section strip folds away
+  // on desktop when Group is all it would carry).
+  await expect(page.locator(".chat-surface .chat-scope-group-btn:visible").first()).toBeVisible({ timeout: 60_000 });
   await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
@@ -118,7 +119,7 @@ test("Familiar Identity Open Contract reaches the focused Grimoire section", asy
   await expect(contract).toContainText("SOUL.md", { timeout: 30_000 });
 
   const handoff = waitForChatDocumentHandoff(page);
-  await contract.getByRole("button", { name: "Open contract →", exact: true }).click();
+  await contract.getByRole("button", { name: "Open contract", exact: true }).click();
   const request = await handoff;
   expect(new URL(request.url()).pathname).toBe("/");
   expect(new URL(request.url()).searchParams.get("mode")).toBe("familiar");

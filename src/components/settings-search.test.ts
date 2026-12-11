@@ -131,6 +131,7 @@ const sectionFiles = {
   general: ["settings-shell.tsx", "settings-reviews.tsx"],
   voice: ["voice-provider-settings.tsx", "voice-engine-settings.tsx"],
   "local-models": ["settings-local-models.tsx"],
+  agy: ["settings-agy.tsx"],
   daemon: ["settings-daemon.tsx", "settings-shell.tsx"],
   mobile: ["settings-phone.tsx"],
   "client-access": ["settings-client-access.tsx"],

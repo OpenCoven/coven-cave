@@ -245,3 +245,36 @@ test("compact workspace navigation keeps destinations accessible and supports a 
   await toggle.click();
   await expect(pin).toHaveAttribute("aria-pressed", "false");
 });
+
+test.describe("calendar view tabs on a phone", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("every view tab is a touch-size target, however short its label (#6800)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Assistant", status: "active" }] } }));
+    await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: [] } }));
+    await page.addInitScript(() => {
+      window.localStorage.setItem("cave:onboarding:dismissed", "1");
+      window.localStorage.setItem("cave:first-use:suppressed", "1");
+    });
+    await page.route("**/api/inbox/stream", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
+    await page.route(/\/api\/inbox(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, items: [], canWrite: true } }));
+    await page.route("**/api/board", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
+    await page.route("**/api/codex-automations", (route) => route.fulfill({ json: { ok: true, automations: [] } }));
+    await page.goto("/?mode=calendar&familiar=nova");
+    await expect(page.getByRole("region", { name: "Calendar", exact: true })).toBeVisible();
+    const tabs = page.getByRole("tablist", { name: "Calendar view" }).getByRole("tab");
+    await expect(tabs.first()).toBeVisible();
+    const boxes = await tabs.evaluateAll((els) => els.filter((el) => (el as HTMLElement).checkVisibility()).map((el) => {
+      const box = el.getBoundingClientRect();
+      return { name: (el.textContent ?? "").trim(), width: box.width, height: box.height };
+    }));
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+    for (const box of boxes) {
+      expect(box.width, `${box.name} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${box.name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

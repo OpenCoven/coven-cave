@@ -901,8 +901,12 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   expectBoundsNear(constrainedChat, await requiredBounds(page, ".workspace-detail-content"));
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
-  const tabs = await requiredBounds(page, ".chat-scope-tabs");
-  const railTop = tabs.y + tabs.height;
+  // With the rail docked the strip folds away on desktop (Group lives in the
+  // Chats rail's header), and the rail then starts at the surface's top.
+  const visibleTabs = page.locator(".chat-scope-tabs:visible");
+  const railTop = await visibleTabs.count()
+    ? await requiredBounds(page, ".chat-scope-tabs:visible").then((tabs) => tabs.y + tabs.height)
+    : constrainedChat.y;
   expectBoundsNear(constrainedRail, {
     x: constrainedChat.x + constrainedChat.width - 280, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
   });

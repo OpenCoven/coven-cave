@@ -81,7 +81,7 @@ test("a quota failure offers a one-turn model switch instead of Retry", async ({
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByText("harness_usage_limit", { exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Manage usage", exact: true })).toBeVisible();
-  await expect(chat.getByRole("button", { name: "Use runtime default", exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Use Harness default", exact: true })).toBeVisible();
 
   const open = chat.getByRole("button", { name: "Use another model…", exact: true });
   await expect(open).toBeVisible();
