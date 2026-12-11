@@ -694,4 +694,8 @@ assert.match(source, /const pendingResolveRef = useRef\(new Map<string, boolean>
 assert.match(source, /pending\.delete\(t\.id\); \/\/ API caught up — stop overriding/, "overrides drop once the API confirms");
 assert.match(loginDialog, /dismissOnBackdrop=\{!busy\} dismissOnEscape=\{!busy\}/, "dismissal waits for account changes");
 
+// An empty filter names its kind: "No open PRs", never "No open prs" (#6916).
+assert.doesNotMatch(source, /filter \+ "s"/, "the empty state does not pluralise the raw filter id");
+assert.match(source, /"No open PRs"/, "the PRs filter's empty state says PRs");
+
 console.log("github-view-polish.test.ts OK");
