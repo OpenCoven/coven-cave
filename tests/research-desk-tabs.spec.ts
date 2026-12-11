@@ -998,7 +998,8 @@ test.describe("research desk tabs", () => {
   test("removing a resizing divider restores the cursor without leaving Desk", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openResearchDesk(page);
-    await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
+    // A 1600px and wider desk opens with evidence showing (#6922).
+    await expect(page.getByLabel("Run evidence and links")).toBeVisible();
     const divider = page.getByRole("separator", { name: "Resize the evidence inspector" });
     const previous = await page.evaluate(() => ({ cursor: document.body.style.cursor, userSelect: document.body.style.userSelect }));
     const bounds = await divider.boundingBox();
@@ -1059,6 +1060,12 @@ test.describe("research desk tabs", () => {
         await expect(page.getByRole("navigation", { name: "Research missions" })).toBeVisible();
         await page.getByRole("navigation", { name: "Research missions" }).getByRole("button", { name: new RegExp(CHECKPOINT_MISSION.title) }).click();
         await expect(page.locator("#research-mission-title")).toBeVisible();
+      }
+      if (viewport.width >= 1600) {
+        // Wide screens open the desk with evidence showing (#6922); collapse it
+        // first so the disclosure round trip below still runs.
+        await expect(page.getByLabel("Run evidence and links")).toBeVisible();
+        await page.getByRole("button", { name: "Back to run — collapse evidence inspector" }).click();
       }
       await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
       await expect(page.getByLabel("Run evidence and links")).toBeVisible();
