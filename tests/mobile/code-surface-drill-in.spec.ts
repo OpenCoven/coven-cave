@@ -1,16 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Code surface mobile drill-in (cave-k0ua, extended cave-k3a9u): on a narrow
-// Room the session rail IS the landing screen — no auto-pick of the newest
-// session — and choosing a session replaces the list with the full-width
-// workbench, returned from via the "Back to sessions" affordance.
+// Code surface mobile drill-in (cave-k0ua, extended cave-k3a9u; flow as of
+// #6915): on a narrow Coding Desk the session list IS the landing screen, with
+// no auto-pick of the newest session. Choosing a session shows its detail in
+// place; "Open workbench" replaces the list with the full-width workbench.
 //
-// The full flow is Sessions -> Terminal -> Context, per the approved design.
-// The third step never existed: the Room tried to stack itself with a CSS
-// media query that react-resizable-panels overrides with an inline
-// flex-direction, so at 390px it rendered two columns whose minimums alone
-// (320px terminal + 300px dock) already exceed the screen. This spec is the
-// end-to-end proof that the replacement actually renders.
+// Below split width the workbench shows one column at a time, chosen by the
+// Files / Source / Review step switcher, and the terminal is a drawer whose
+// bar stays on every step rather than a step of its own. Hiding the review
+// rail steps back to Source. "Back to review", the icon button that leads the
+// session row (#6911), returns to the list, which stays put.
 //
 // Lives under tests/mobile/ because Playwright's mobile projects
 // (pixel-5 / iphone-13) only match specs there (see playwright.config.ts

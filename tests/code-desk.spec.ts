@@ -4096,20 +4096,78 @@ test.describe("Coding Desk on a phone (#5756)", () => {
     hasTouch: true,
   });
 
-  test("74. on touch, file rows and the rail's buttons keep the 44px target", async ({ page }) => {
+  /** Every control the desk shows on this step that is under 44px on an
+   *  axis (#6915). Every one, not a named few: a list of names only ever
+   *  proved the controls someone remembered. The terminal's own surface
+   *  (xterm) and the resize grips (#5729: Taller / Shorter and Widen /
+   *  Restore are their full-size alternatives) are the only exceptions. */
+  const smallDeskControls = (page: Page) =>
+    page.getByTestId("code-workbench").evaluate((desk) =>
+      [...desk.querySelectorAll<HTMLElement>(
+        "button, a[href], input, textarea, select, summary, [role='tab'], [role='button'], [role='treeitem'], [role='option'], [role='checkbox'], [role='switch'], [role='menuitem']",
+      )]
+        .filter((control) => {
+          if (control.closest(".xterm, [role='separator']")) return false;
+          // A form proxy hidden from everyone (a switch's native input sits
+          // behind the switch button, which is measured instead). Not every
+          // aria-hidden control: a file tab's close button is hidden from the
+          // accessibility tree but is still the pointer's way to close it.
+          if ((control as HTMLInputElement).type === "hidden") return false;
+          if (control.matches("input") && control.closest("[aria-hidden='true']")) return false;
+          // Shown, and on screen: a control in a closed drawer is inert.
+          if (!control.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+          if (control.closest("[inert]")) return false;
+          const box = control.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        })
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            name: (control.getAttribute("aria-label") ?? control.getAttribute("title") ?? control.textContent ?? control.tagName).trim().replace(/\s+/g, " ").slice(0, 48),
+            className: String(control.className).split(" ").find((name) => name.includes("__") || name.startsWith("ui-")) ?? control.tagName,
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter((control) => control.width < 44 || control.height < 44),
+    );
+
+  test("74. on touch, every desk control on the phone keeps the 44px target (#5756, #6915)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await base(page);
     const steps = await openNarrowDesk(page);
+    const small: Record<string, unknown[]> = {};
+
     await steps.getByRole("tab", { name: "Files" }).click();
     const row = page.getByTestId("code-workbench-tree").locator("[data-tree-row]").first();
     await expect(row).toBeVisible();
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    small.files = await smallDeskControls(page);
+
+    // Source with no file open lists the changed files to open.
+    await steps.getByRole("tab", { name: "Source" }).click();
+    await expect(steps.getByRole("tab", { name: "Source" })).toHaveAttribute("aria-selected", "true");
+    // The follow-up suggestions show only while the dock has focus.
+    await page.getByRole("textbox", { name: "Follow-up" }).focus();
+    await expect(page.getByTestId("code-composer-suggestions")).toBeVisible();
+    small.source = await smallDeskControls(page);
+
+    // Source with a file open: its tab, the viewer's actions, the attach chip.
+    await steps.getByRole("tab", { name: "Files" }).click();
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await steps.getByRole("tab", { name: "Source" }).click();
+    await expect(page.getByTestId("code-composer-context")).toBeVisible();
+    small.file = await smallDeskControls(page);
+
     await steps.getByRole("tab", { name: "Review" }).click();
     const rail = page.getByTestId("code-review-rail");
+    // The rail's own tabs, Next unviewed and the commit form all show here.
+    await expect(rail.getByRole("button", { name: "Next unviewed" })).toBeVisible();
     for (const name of ["Review changes in a new session", "Commit"]) {
-      const button = rail.getByRole("button", { name, exact: true });
-      await expect(button).toBeVisible();
-      expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+      await expect(rail.getByRole("button", { name, exact: true })).toBeVisible();
     }
+    small.review = await smallDeskControls(page);
+
+    expect(small, "every desk control at 44px on both axes").toEqual({ files: [], source: [], file: [], review: [] });
   });
 });
 
