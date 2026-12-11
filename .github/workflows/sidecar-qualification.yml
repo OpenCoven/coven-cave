@@ -90,7 +90,24 @@ jobs:
         id: fixtures
         shell: bash
         run: |
-          if [[ -f scripts/bundle-extract-zip.test.mjs ]]; then node --test scripts/bundle-extract-zip.test.mjs; fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            fixture=$(mktemp -d)
+            python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("piper/probe", "ok"); z.close()' "$fixture/probe.zip"
+            for script in scripts/sidecar-bundle.sh scripts/whisper-runtime-bundle.sh; do
+              output="$fixture/$(basename "$script")"
+              if grep -q '^extract_zip() {' "$script"; then
+                source <(sed -n '/^extract_zip() {/,/^}/p' "$script")
+                extract_zip "$fixture/probe.zip" "$output"
+              else
+                # The original RC called unzip directly.
+                mkdir -p "$output"
+                unzip -q "$fixture/probe.zip" -d "$output"
+              fi
+              test "$(cat "$output/piper/probe")" = ok
+            done
+          elif [[ -f scripts/bundle-extract-zip.test.mjs ]]; then
+            node --test scripts/bundle-extract-zip.test.mjs
+          fi
           node --test scripts/sidecar-bundle-deps.test.mjs
 
       - name: Run cross-environment conformance
