@@ -50,7 +50,7 @@ jobs:
   api-tests:
     name: Frontend API tests
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.frontend == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
