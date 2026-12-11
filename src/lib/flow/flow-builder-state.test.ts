@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyFlow, setNodeParam } from "./flow-doc.ts";
+import { disconnect, emptyFlow, setNodeParam } from "./flow-doc.ts";
 import { parseFlowOpsPayload, type FlowOpsPayload } from "./flow-ops.ts";
 import {
   canUndoBatch,
@@ -90,6 +90,28 @@ test("a person's edit after the familiar read the draft is protected", () => {
   const fresh = payload([{ op: "update_params", node: "Summarize", params: { prompt: "Theirs" } }], { base_revision: state.revision });
   state = flowBuilderReducer(state, { type: "apply-batch", key: "k3", payload: fresh });
   assert.equal(state.doc.nodes.find((node) => node.id === "familiar")?.params.prompt, "Theirs");
+});
+
+test("disconnected outputs stay protected across undo, redo and a reopened draft", () => {
+  let state = flowBuilderReducer(start(), { type: "apply-batch", key: "initial", payload: BATCH_ONE });
+  const edge = state.doc.edges[0];
+  state = flowBuilderReducer(state, {
+    type: "edit", next: disconnect(state.doc, edge.id), label: "Disconnect", nodeIds: [edge.source, edge.target],
+  });
+  state = flowBuilderReducer(state, { type: "undo" });
+  const beforeRedo = state.revision;
+  state = flowBuilderReducer(state, { type: "redo" });
+  const saved = persistBuilderDraft(state, { familiarId: "nova", sessionId: null, now: NOW });
+  const restored = restoreBuilderDraft(saved)!.state;
+  const stale = payload([
+    { op: "add_node", type: "http", name: "Fetch", after: "manual", ref: "fetch" },
+    { op: "connect", from: "manual", to: "Summarize" },
+    { op: "add_node", type: "data.output", after: "Summarize" },
+  ], { base_revision: beforeRedo });
+  const applied = flowBuilderReducer(restored, { type: "apply-batch", key: "stale", payload: stale });
+  assert.deepEqual(applied.batches.stale.results.map((item) => item.status), ["rejected", "rejected", "applied"]);
+  assert.equal(applied.doc.edges.some((item) => item.source === edge.source), false);
+  assert.equal(applied.doc.nodes.some((item) => item.name === "Fetch"), false);
 });
 
 test("status moves draft → saved → changed", () => {

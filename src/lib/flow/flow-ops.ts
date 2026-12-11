@@ -18,6 +18,7 @@ import {
   type FlowParamField,
 } from "./flow-catalog.ts";
 import {
+  changedOutputPorts,
   connect,
   disconnect,
   findNode,
@@ -103,6 +104,7 @@ export type ApplyFlowOpsOptions = {
    * person's edit.
    */
   protectedNodeIds?: ReadonlySet<string>;
+  protectedOutputPorts?: ReadonlySet<string>;
 };
 
 const OP_NAMES: ReadonlySet<FlowOpName> = new Set([
@@ -280,7 +282,7 @@ export function applyFlowOps(
   payload: FlowOpsPayload,
   options: ApplyFlowOpsOptions = {},
 ): ApplyFlowOpsResult {
-  const refs = new Map<string, string>();
+  let refs = new Map<string, string>();
   const changed = new Set<string>();
   const results: FlowOpResult[] = [];
   const protectedIds = options.protectedNodeIds ?? new Set<string>();
@@ -288,9 +290,17 @@ export function applyFlowOps(
   let structural = false;
 
   payload.ops.forEach((op, index) => {
-    const outcome = applyOne(current, op, refs, protectedIds);
+    // Structural ops can rewire ports indirectly (inserting a step or healing
+    // a removed node). Only publish new batch refs once the rewiring is accepted.
+    const guarded = options.protectedOutputPorts;
+    const nextRefs = guarded?.size ? new Map(refs) : refs;
+    let outcome = applyOne(current, op, nextRefs, protectedIds);
+    if (outcome.status === "applied" && guarded?.size && changedOutputPorts(current, outcome.doc).some((port) => guarded.has(port))) {
+      outcome = protectedOutcome(outcome.label);
+    }
     results.push({ index, op: op.op, status: outcome.status, label: outcome.label, ...(outcome.reason ? { reason: outcome.reason } : {}) });
     if (outcome.status !== "applied") return;
+    refs = nextRefs;
     current = outcome.doc;
     for (const id of outcome.changed) changed.add(id);
     if (STRUCTURAL_OPS.has(op.op)) structural = true;

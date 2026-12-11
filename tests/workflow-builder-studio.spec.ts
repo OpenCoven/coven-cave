@@ -176,8 +176,12 @@ test("reopening a workflow restores its Chat session and unsent draft", async ({
   await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent workflow draft");
 });
 
-for (const width of [1440, 390]) {
-  test(`edit workflow branches and chain order with the keyboard at ${width}px`, async ({ page }) => {
+const branchCases = [
+  { type: "logic.if", initial: "true", other: "false" },
+  { type: "logic.switch", initial: "0", other: "2" },
+];
+for (const { width, branch } of [1440, 390].flatMap((width) => branchCases.map((branch) => ({ width, branch })))) {
+  test(`edit workflow branches and chain order for ${branch.type} with the keyboard at ${width}px`, async ({ page }) => {
     const { applyFlowOps, parseFlowOpsPayload } = await import("../src/lib/flow/flow-ops");
     await page.setViewportSize({ width, height: 860 });
     await openRoutines(page, { enabled: true });
@@ -185,8 +189,8 @@ for (const width of [1440, 390]) {
     const time = "2026-12-01T00:00:00.000Z";
     const ops = parseFlowOpsPayload(JSON.stringify({ flow_id: flowId, ops: [
       { op: "set_trigger", type: "trigger.manual" },
-      { op: "add_node", type: "logic.if", name: "Check", after: "manual" },
-      { op: "add_node", type: "http", name: "Fetch", after: "Check", port: "true" },
+      { op: "add_node", type: branch.type, name: "Check", after: "manual" },
+      { op: "add_node", type: "http", name: "Fetch", after: "Check", port: branch.initial },
       { op: "add_node", type: "familiar", name: "Draft", after: "Fetch" },
     ] }));
     if (!ops.ok) throw new Error(ops.error);
@@ -200,23 +204,48 @@ for (const width of [1440, 390]) {
     if (width < 760) await page.getByRole("tab", { name: "Workflow" }).click();
     const builder = page.getByRole("region", { name: "Workflow builder" });
     const card = (name: string) => builder.locator(".wfb-step").filter({ has: page.getByText(name, { exact: true }) });
+    const announced = await page.evaluateHandle(() => {
+      const messages: string[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          const target = record.target instanceof Element ? record.target : record.target.parentElement;
+          const message = target?.closest('[aria-live="polite"]')?.textContent;
+          if (message) messages.push(message);
+        }
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+      return messages;
+    });
     await card("Draft").press("Enter");
     await page.getByRole("button", { name: "Move earlier" }).press("Enter");
     await expect(card("Draft")).toHaveAttribute("aria-label", /after Check/);
+    await page.keyboard.press("Control+z");
+    await expect(card("Draft")).toHaveAttribute("aria-label", /after Fetch/);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(card("Draft")).toHaveAttribute("aria-label", /after Check/);
     await page.getByRole("button", { name: "Close step settings" }).press("Enter");
     await card("Check").press("Enter");
-    await page.getByRole("button", { name: "Connect false to" }).press("Enter");
+    await page.getByRole("button", { name: `Connect ${branch.other} to` }).press("Enter");
     await page.getByRole("menuitemradio", { name: "Fetch" }).press("Enter");
     const disconnect = page.getByRole("button", { name: "Disconnect Fetch" });
     await expect(disconnect).toBeVisible();
+    await page.keyboard.press("Control+z");
+    await expect(disconnect).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(disconnect).toBeVisible();
     await disconnect.press("Enter");
     await expect(disconnect).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "false output" })).toBeFocused();
+    await expect(page.getByRole("group", { name: `${branch.other} output` })).toBeFocused();
     await page.keyboard.press("Control+z");
     await expect(disconnect).toBeVisible();
     await page.keyboard.press("Control+Shift+z");
     await expect(disconnect).toHaveCount(0);
     await page.getByRole("button", { name: "Close step settings" }).press("Enter");
+
+    expect(await announced.jsonValue()).toEqual(expect.arrayContaining([
+      "Moved Draft earlier", `Connected ${branch.other} to Fetch`, `Disconnected ${branch.other} from Fetch`,
+      "Undid the last change.", "Redid the last change.",
+    ]));
 
     const zoomOut = page.getByRole("button", { name: "Zoom out" });
     while (await zoomOut.isEnabled()) await zoomOut.click();

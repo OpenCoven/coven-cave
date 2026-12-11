@@ -221,6 +221,15 @@ test("a stale connect cannot restore a connection removed by the person", () => 
   assert.deepEqual(result.doc.edges, []);
 });
 
+test("a stale insertion cannot refill a manually cleared output", () => {
+  const built = applyFlowOps(draft(), payload([{ op: "set_trigger", type: "trigger.manual" }])).doc;
+  const result = applyFlowOps(built, payload([{ op: "add_node", type: "http", name: "Fetch", after: "manual" }]), {
+    protectedOutputPorts: new Set([JSON.stringify([built.nodes[0].id, "main"])]),
+  });
+  assert.equal(result.results[0].status, "rejected");
+  assert.deepEqual(result.doc, built);
+});
+
 test("batch keys prefer the familiar's id and fall back to a content hash", () => {
   const raw = JSON.stringify({ flow_id: "draft-1", ops: [{ op: "set_name", name: "A" }] });
   const parsed = parseFlowOpsPayload(raw);
