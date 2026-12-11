@@ -86,13 +86,17 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   moves from Chat to the Familiar page, and Chat keeps a single header row.
 - **The chat start page** (#6870) offers compact choices and recent chats
   with faces. The collapsed rail shows icons only.
-- **Harnesses** (#6712). The composer calls the Codex and Claude Code picker
-  Harnesses, separate from Model. A failed refresh keeps the last model list.
+- **Harnesses** (#6712, #6895). The composer calls the Codex and Claude Code
+  picker Harnesses, separate from Model. A failed refresh keeps the last model
+  list. On a local Codex backend such as Ollama or LM Studio, Chat no longer
+  offers a default model and asks you to choose one.
 - **One chart system** (#6737, #6740, #6741, #6742, #6753, #6754, #6759,
   #6834). The dashboard, reports and analytics draw with one set of charts,
   and every palette has chart colours.
 - **Settings** (#6725). Its sidebar matches the workspace rail, ⌘N opens a
   new chat, and five themes are retired.
+- **Interface details** (#6893). The smallest project tiles show one
+  readable letter, menu badges are 10px, and each page has one heading.
 - **Workspace setup** (#6792, #6693, #6714, #6677, #6622). Setup is one card
   with a step indicator. An empty roster offers **Summon a familiar**, and
   the first message is editable before you pick a starter.
@@ -148,7 +152,7 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   8.23.0 (#6617) and refreshed Babel's locked patch versions (#6716).
 
 ### Internal
-- CI, tooling and tests: #6862, #6816, #6810, #6869, #6831, #6796, #6863,
+- CI, tooling and tests: #6894, #6862, #6816, #6810, #6869, #6831, #6796, #6863,
   #6891, #6672, #6671, #6634, #6666, #6663, #6694, #6722, #6867, #6644 and
   `3d1a78e7f`.
 - Docs: #6890, #6756, #6755, #6706, #6698, #6679, #6664, #6629.
