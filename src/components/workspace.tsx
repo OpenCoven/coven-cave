@@ -256,6 +256,7 @@ import { sessionPrStatus } from "@/lib/session-pr-status";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
 import { fetchProjectsFromCache } from "@/lib/use-projects-cache";
 import { FirstProjectGate } from "@/components/first-project-gate";
+import { WorkspacePageHeading } from "@/components/page-heading";
 import { resolveFirstProjectGatePolicy } from "@/lib/first-project-gate-policy";
 import { readSetupOpenOrigin, registerSetupHost, type SetupOpenOrigin } from "@/lib/setup-events";
 import {
@@ -4375,70 +4376,78 @@ export function Workspace() {
       landmark={primaryDefinition?.landmark ?? "Workspace"}
     >
       <div className="cave-mode-fade relative h-full min-h-0 flex flex-col overflow-hidden">
-        <h1 className="sr-only">{primaryDefinition?.title ?? "CovenCave"}</h1>
-        {firstProjectGateOpen ? (
-          <FirstProjectGate
-            open={firstProjectGateOpen}
-            familiarId={projectGateFamiliarId}
-            pendingGrant={reconciledPendingFirstProjectGrant}
-            onPendingGrantChange={setPendingFirstProjectGrant}
-            loadingProjects={projectsLoading}
-            projectsError={projectsError}
-            registeredProjects={registeredProjects}
-            createProjectOrThrow={createProjectOrThrow}
-            reloadProjects={reloadProjects}
-            onOpenTasks={() => {
-              setMode("board");
-              // The gate hands focus to the destination (#5528): land keyboard
-              // users on the main region once Tasks has rendered, so the next
-              // Tab goes into Tasks rather than starting over from <body>.
-              window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(() => {
-                  document.getElementById("shell-main-content")?.focus({ preventScroll: true });
-                });
-              });
-            }}
-          />
-        ) : null}
-        <div
-          className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"
-          aria-hidden={firstProjectGateOpen ? true : undefined}
-          inert={firstProjectGateOpen || undefined}
+        {/* One h1 per page (#6781): a visually hidden one naming the surface,
+            unless the surface draws its own (registry heading: "surface").
+            The first-project gate makes the surface inert, so the shell keeps
+            the heading while it is open. */}
+        <WorkspacePageHeading
+          title={primaryDefinition?.title ?? "CovenCave"}
+          surfaceOwnsHeading={primaryDefinition?.heading === "surface" && !firstProjectGateOpen}
         >
-          {pendingAgentsNewChat && pendingChatProblem ? (
-            <FloatingNotice
-              label="Pending chat needs review"
-              tone="warning"
-              title={splitNoticeHeadline(pendingChatProblem).headline}
-              actions={
-                <>
-                  <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
-                  <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
-            const payload = firstUse.payload;
-            if (payload?.resolution.kind !== "ready" || !payload.project) return;
-            const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
-            try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
-            setPendingAgentsNewChat(revised);
-            setPendingChatProblem(null);
-          }}>Use saved default context for this brief</Button>
-                  <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
-                  <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
-                </>
-              }
-            >
-              {splitNoticeHeadline(pendingChatProblem).detail ? <p>{splitNoticeHeadline(pendingChatProblem).detail}</p> : null}
-              {pendingAgentsNewChat.projectRoot || pendingAgentsNewChat.familiarId ? (
-                <ul className="floating-notice__facts" aria-label="Requested context">
-                  {pendingAgentsNewChat.projectRoot ? <li><Icon name="ph:folder-open" width={12} aria-hidden /><span className="sr-only">Requested project:</span><code title={pendingAgentsNewChat.projectRoot}>{pendingAgentsNewChat.projectRoot}</code></li> : null}
-                  {pendingAgentsNewChat.familiarId ? <li><Icon name="ph:user-circle" width={12} aria-hidden /><span className="sr-only">Requested actor:</span>{pendingAgentsNewChat.familiarId}</li> : null}
-                </ul>
-              ) : null}
-              {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
-              <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
-            </FloatingNotice>
+          {firstProjectGateOpen ? (
+            <FirstProjectGate
+              open={firstProjectGateOpen}
+              familiarId={projectGateFamiliarId}
+              pendingGrant={reconciledPendingFirstProjectGrant}
+              onPendingGrantChange={setPendingFirstProjectGrant}
+              loadingProjects={projectsLoading}
+              projectsError={projectsError}
+              registeredProjects={registeredProjects}
+              createProjectOrThrow={createProjectOrThrow}
+              reloadProjects={reloadProjects}
+              onOpenTasks={() => {
+                setMode("board");
+                // The gate hands focus to the destination (#5528): land keyboard
+                // users on the main region once Tasks has rendered, so the next
+                // Tab goes into Tasks rather than starting over from <body>.
+                window.requestAnimationFrame(() => {
+                  window.requestAnimationFrame(() => {
+                    document.getElementById("shell-main-content")?.focus({ preventScroll: true });
+                  });
+                });
+              }}
+            />
           ) : null}
-          {detailContent}
-        </div>
+          <div
+            className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"
+            aria-hidden={firstProjectGateOpen ? true : undefined}
+            inert={firstProjectGateOpen || undefined}
+          >
+            {pendingAgentsNewChat && pendingChatProblem ? (
+              <FloatingNotice
+                label="Pending chat needs review"
+                tone="warning"
+                title={splitNoticeHeadline(pendingChatProblem).headline}
+                actions={
+                  <>
+                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
+                    <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
+              const payload = firstUse.payload;
+              if (payload?.resolution.kind !== "ready" || !payload.project) return;
+              const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
+              try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
+              setPendingAgentsNewChat(revised);
+              setPendingChatProblem(null);
+            }}>Use saved default context for this brief</Button>
+                    <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
+                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
+                  </>
+                }
+              >
+                {splitNoticeHeadline(pendingChatProblem).detail ? <p>{splitNoticeHeadline(pendingChatProblem).detail}</p> : null}
+                {pendingAgentsNewChat.projectRoot || pendingAgentsNewChat.familiarId ? (
+                  <ul className="floating-notice__facts" aria-label="Requested context">
+                    {pendingAgentsNewChat.projectRoot ? <li><Icon name="ph:folder-open" width={12} aria-hidden /><span className="sr-only">Requested project:</span><code title={pendingAgentsNewChat.projectRoot}>{pendingAgentsNewChat.projectRoot}</code></li> : null}
+                    {pendingAgentsNewChat.familiarId ? <li><Icon name="ph:user-circle" width={12} aria-hidden /><span className="sr-only">Requested actor:</span>{pendingAgentsNewChat.familiarId}</li> : null}
+                  </ul>
+                ) : null}
+                {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
+                <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
+              </FloatingNotice>
+            ) : null}
+            {detailContent}
+          </div>
+        </WorkspacePageHeading>
       </div>
     </WorkspacePanePage>
   );

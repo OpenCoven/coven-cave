@@ -104,8 +104,8 @@ assert.ok(
 );
 assert.equal(
   pathSelector.env.BASE_SHA,
-  "${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}",
-  "PR and dispatch path selection use the live base snapshot; only push uses event.before",
+  "${{ steps.base_snapshot.outputs.run_base_sha }}",
+  "PR and dispatch path selection use the live base snapshot",
 );
 // Lint, typecheck, test wiring and the app, API and mobile suites run once, in
 // PR checks (#6803). The remaining lanes come from Select validation, which
@@ -190,7 +190,7 @@ for (const [id, job] of Object.entries(ciWorkflow.jobs)) {
 assert.match(
   pathSelector.run,
   /changed_specs=false\n\s*if \[ -n "\$PR_NUMBER" \]; then\n[\s\S]*changed_specs=true\n\s*fi\n\s*node scripts\/ci-paths\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --full "\$full" --changed-specs "\$changed_specs" >> "\$GITHUB_OUTPUT"/,
-  "only a pull request (or a recovery run that names one) runs just its changed specs; a push keeps the path-based suite",
+  "only a pull request (or a recovery run that names one) runs just its changed specs; a run without one keeps the path-based suite",
 );
 assert.match(
   defaultE2e.run,
@@ -263,13 +263,14 @@ assert.deepEqual(ciWorkflow.on.workflow_dispatch, {
     },
   },
 });
+// ci.yml no longer runs on push to main; nightly validation judges main (#6806).
+assert.equal(ciWorkflow.on.push, undefined);
 assert.equal(
   ciWorkflow.concurrency.group,
-  "ci-${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number || inputs.expected_pr_number || github.run_id) }}",
-  "main pushes must share one key while each pull request and its recovery dispatch share a PR-scoped key",
+  "ci-pr-${{ github.event.pull_request.number || inputs.expected_pr_number || github.run_id }}",
+  "each pull request and its recovery dispatch share a PR-scoped key",
 );
-// Main pushes share a constant key and cancel stale predecessors. Sharing the
-// PR key is also deliberate, but CANCELLING from a recovery dispatch is not: a
+// Sharing the PR key is deliberate, but CANCELLING from a recovery dispatch is not: a
 // dispatch resolves to the same group as the run it is rescuing, so with a
 // blanket cancel-in-progress it kills that run and the required check never
 // reports — observed on #4618, where one head collected three cancelled runs
@@ -280,7 +281,7 @@ assert.equal(
 assert.equal(
   ciWorkflow.concurrency["cancel-in-progress"],
   "${{ github.event_name != 'workflow_dispatch' }}",
-  "a main push must cancel its predecessor while a recovery dispatch never cancels the run it exists to rescue",
+  "a new push cancels its pull request's stale run while a recovery dispatch never cancels the run it exists to rescue",
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",

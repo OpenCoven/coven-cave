@@ -37,7 +37,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { HomeSlashMenu } from "@/components/home/home-slash-menu";
 import { SLASH_COMMANDS, canonicalize, splitSlashCommandPrompt } from "@/lib/slash-commands";
-import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
+import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   buildComposerSkillPrompt,
   formatSkillList,
@@ -467,6 +467,11 @@ export function QuickChatComposer({
             return;
           }
           if (isRuntimeDefaultModelArg(args)) {
+            const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+            if (noDefault) {
+              onLocalNote?.(noDefault);
+              return;
+            }
             onModelOverrideChange?.("");
             onLocalNote?.("Model reset to the Harness default for this thread.");
             return;

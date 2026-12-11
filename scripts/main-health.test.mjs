@@ -338,13 +338,49 @@ test("a recovered main closes the tracking issue", async () => {
   assert.match(mutations[0].body.body, /green again/);
 });
 
-test("a head CI has not judged yet is unknown, and changes nothing", async () => {
+// Nightly validation judges main once a day (#6806), so the commits after the
+// newest validated one are pending rather than making the whole branch unknown.
+test("commits newer than the last nightly verdict are pending, and the verdict stands", async () => {
   const { fetchImpl, mutations } = github({
     commits: [
-      commit({ id: 3, subject: "Merge branch 'fix/just-pushed'", parents: 2 }),
+      commit({ id: 3, subject: "feat: merged after the nightly run (#4701)" }),
       commit({ id: 2, subject: "feat: green baseline (#4700)" }),
     ],
     runs: [run({ id: 2, headSha: sha(2), conclusion: "success" })],
+  });
+
+  const result = await runMainHealth({ apply: true, env: ENV, fetchImpl, log: () => {} });
+
+  assert.equal(result.status, "green");
+  assert.equal(result.judged.sha, sha(2));
+  assert.equal(result.head.sha, sha(3));
+  assert.deepEqual(result.pending.map((commit) => commit.sha), [sha(3)]);
+  assert.deepEqual(mutations, []);
+});
+
+test("a green nightly verdict newer than the culprit closes the tracking issue", async () => {
+  const { fetchImpl, mutations } = github({
+    commits: [
+      commit({ id: 3, subject: "feat: merged after the nightly run (#4701)" }),
+      commit({ id: 2, subject: "fix: repair main (#4700)" }),
+    ],
+    runs: [run({ id: 2, headSha: sha(2), conclusion: "success" })],
+    issues: [trackingIssue(600, sha(1))],
+  });
+
+  const result = await runMainHealth({ apply: true, env: ENV, fetchImpl, log: () => {} });
+
+  assert.deepEqual(result.actions, [{ action: "close-issue", issue: 600 }]);
+  assert.match(mutations[0].body.body, new RegExp(`green again at ${sha(2).slice(0, 9)}`));
+});
+
+test("no decisive verdict anywhere in the window is unknown, and changes nothing", async () => {
+  const { fetchImpl, mutations } = github({
+    commits: [
+      commit({ id: 3, subject: "Merge branch 'fix/just-pushed'", parents: 2 }),
+      commit({ id: 2, subject: "feat: never validated (#4700)" }),
+    ],
+    runs: [run({ id: 3, headSha: sha(3), conclusion: "cancelled" })],
     issues: [trackingIssue(600, sha(1))],
   });
 
@@ -355,7 +391,24 @@ test("a head CI has not judged yet is unknown, and changes nothing", async () =>
   assert.deepEqual(mutations, [], "an open issue is not closed on the strength of no verdict");
 });
 
-test("a cancelled head is unknown, not green, and does not retract the issue", async () => {
+test("verdicts come from nightly validation, with earlier push runs of ci.yml as history", async () => {
+  const requested = [];
+  const { fetchImpl: base } = github({
+    commits: [commit({ id: 1, subject: "feat: something (#4700)" })],
+    runs: [run({ headSha: sha(1), conclusion: "success" })],
+  });
+  const fetchImpl = (url, init) => {
+    requested.push(String(url));
+    return base(url, init);
+  };
+  await runMainHealth({ env: ENV, fetchImpl, log: () => {} });
+  const runQueries = requested.filter((url) => /\/runs\?/.test(url));
+  assert.equal(runQueries.length, 2);
+  assert.match(runQueries[0], /\/workflows\/nightly-validation\.yml\/runs\?branch=main&status=completed/);
+  assert.match(runQueries[1], /\/workflows\/ci\.yml\/runs\?branch=main&event=push&status=completed/);
+});
+
+test("a cancelled head is pending, not green, and does not retract the issue", async () => {
   // Push churn on main cancels runs by design. Reading the head's cancellation
   // as a pass would close a tracking issue whose culprit is still on the branch.
   const { fetchImpl, mutations } = github({
@@ -372,7 +425,10 @@ test("a cancelled head is unknown, not green, and does not retract the issue", a
 
   const result = await runMainHealth({ apply: true, env: ENV, fetchImpl, log: () => {} });
 
-  assert.equal(result.status, "unknown");
+  // The newest decisive verdict is the failure the issue already tracks.
+  assert.equal(result.status, "red");
+  assert.equal(result.culprit.sha, sha(2));
+  assert.deepEqual(result.pending.map((commit) => commit.sha), [sha(3)]);
   assert.deepEqual(mutations, []);
 });
 

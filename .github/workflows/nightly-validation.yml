@@ -1,0 +1,25 @@
+name: Nightly validation
+
+# Runs the full release-candidate suite on the tip of main once a day: every
+# browser project including the full phone projects, agentic E2E, Rust, the
+# three-platform runtime and the Windows-native checks. It replaces ci.yml's
+# run on every push to main (#6806), which re-ran the pull-request fan-out
+# after each merge against a shared pool of about 20 runners. main-health
+# reads this run's verdict and names the range a break landed in.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-validation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: ./.github/workflows/full-validation.yml
+    with:
+      ref: ${{ github.sha }}

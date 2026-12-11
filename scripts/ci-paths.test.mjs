@@ -649,7 +649,7 @@ test("Select validation publishes one browser mode for a pull request", () => {
   }
 });
 
-test("a push keeps the path-based browser selection", () => {
+test("without a pull request, the path-based browser selection stays", () => {
   const closures = { conformance: new Set(), windows: new Set(), canary: new Set() };
   const ui = selectionOutputs(["src/components/chat.tsx"], { closures });
   assert.equal(ui.e2e, true);
