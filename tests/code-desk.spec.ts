@@ -160,6 +160,7 @@ async function base(
         entries: [
           { name: "README.md", path: `${WORK_ROOT}/README.md`, isDir: false },
           { name: "flux.ts", path: `${WORK_ROOT}/src/flux.ts`, isDir: false },
+          { name: "retry.ts", path: `${WORK_ROOT}/src/retry.ts`, isDir: false },
         ],
       },
     }),
@@ -273,6 +274,16 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-activity")).toHaveAttribute("data-tone", "neutral");
     await expect(page.getByTestId("code-desk-pr")).toHaveCount(0);
     await expect(page.getByTestId("code-desk-branch")).toContainText("main");
+  });
+
+  test("the file tree fixture lists every file the changes list shows (#6923)", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    const tree = page.getByTestId("code-workbench-tree");
+    for (const file of CHANGED_FILES) {
+      const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+      await expect(tree.locator("[data-tree-row]").filter({ hasText: name }), file.path).toHaveCount(1);
+    }
   });
 
   test("3. open-file tabs keep every opened file, mark changed ones, close, and cycle by keyboard", async ({ page }) => {

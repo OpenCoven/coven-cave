@@ -470,6 +470,50 @@ const DIAGRAM_GENERATION = {
   content: { kind: "diagram", mermaid: "graph TD;\n  A[Scope] --> B[Gather];" },
 };
 
+// ── Library autoresearch stream (#6923) ──────────────────────────────────────
+
+// The route reads ~/.coven/research/autoresearch/results.tsv under the
+// server's own HOME, which the fixture server inherits, so an unmocked
+// Library shows the machine's ledger. Fixed dates keep every capture equal.
+const AUTORESEARCH_ROWS = [
+  {
+    timestamp: "2026-06-12T11:00:00.000Z",
+    kind: "research",
+    iter: 3,
+    slug: "vector-db-pricing",
+    score: 27,
+    verdict: "PROMOTE",
+    branch: "main",
+    summary: "Pricing tiers normalised to cost per million vectors.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+  {
+    timestamp: "2026-06-11T11:00:00.000Z",
+    kind: "research",
+    iter: 2,
+    slug: "agent-memory-survey",
+    score: 22,
+    verdict: "ACCEPT",
+    branch: "main",
+    summary: "Survey of agent memory designs.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+  {
+    timestamp: "2026-06-10T11:00:00.000Z",
+    kind: "research",
+    iter: 1,
+    slug: "embedded-analytics",
+    score: null,
+    verdict: "REJECT",
+    branch: "main",
+    summary: "Sources too thin to rank vendors.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+];
+
 // ── Boot ─────────────────────────────────────────────────────────────────────
 
 type BootHandles = {
@@ -576,6 +620,20 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     }),
   );
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+  // The stream's wire format: one `data:` snapshot. A fulfilled body ends, so
+  // EventSource reconnects and receives the same snapshot again.
+  await page.route("**/api/research/autoloop/stream", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({
+        type: "snapshot",
+        rows: AUTORESEARCH_ROWS,
+        available: true,
+        updatedAt: "2026-06-12T12:00:00.000Z",
+      })}\n\n`,
+    }),
+  );
   // No active role manifests — the role label alone opens the room.
   await page.route(/\/api\/roles(\?|$)/, (route) => route.fulfill({ json: { roles: [] } }));
   await page.route(/\/api\/research\/missions(?:\?.*)?$/, (route) => {
@@ -1354,6 +1412,21 @@ test.describe("research desk tabs", () => {
     await enterResearchDesk(page);
     await expect(deskTab(page, /^Library/)).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".research-library")).toBeVisible();
+  });
+
+  test("Library lists the fixture's autoresearch iterations, not the machine's ledger", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Library/).click();
+    const autoloop = page.locator(".research-library-autoloop");
+    const summary = autoloop.locator(".research-library-autoloop__summary");
+    await expect(summary).toContainText("Autoresearch iterations");
+    await expect(autoloop.locator(".research-library-autoloop__count")).toHaveText(String(AUTORESEARCH_ROWS.length));
+    await summary.click();
+    const rows = autoloop.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(AUTORESEARCH_ROWS.length);
+    for (const [index, row] of AUTORESEARCH_ROWS.entries()) {
+      await expect(rows.nth(index)).toContainText(row.slug);
+    }
   });
 
   test("Studio renders 5 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
