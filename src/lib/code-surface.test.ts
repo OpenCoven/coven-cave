@@ -253,20 +253,21 @@ test("the two Room breakpoints apply their own constants", () => {
   assert.ok(!codeRoomFitsRail(390, true), "a phone lands on the rail");
 });
 
-test("the narrow workbench lands on the source, and the shell is not a step", () => {
-  assert.deepEqual([...CODE_WORKBENCH_STEPS], ["files", "source", "review"]);
+test("the narrow workbench lands on the source, and the terminal is its last step", () => {
+  assert.deepEqual([...CODE_WORKBENCH_STEPS], ["files", "source", "review", "terminal"]);
   assert.equal(
     CODE_WORKBENCH_STEPS[1],
     "source",
     "the landing step is the file you opened — this is a reading surface",
   );
-  // The terminal deliberately is NOT a step (cave-0rcku). It is the drawer,
-  // docked at every width, so narrowing the room can never take the shell
-  // away — the same commitment the terminal-centre room made, paid for in
-  // height instead of width.
-  assert.ok(
-    !(CODE_WORKBENCH_STEPS as readonly string[]).includes("terminal"),
-    "the shell is the drawer, present at every width, never a step you can lose",
+  // On a narrow desk the shell is a step of its own (#6915, decision 1 on
+  // #6910): as a drawer stacked over a step it left that step about 60px on
+  // a phone. The workbench still keeps one drawer that never unmounts, so the
+  // step only decides whether it shows (see code-surface-mode.test.ts).
+  assert.equal(
+    CODE_WORKBENCH_STEPS.at(-1),
+    "terminal",
+    "the terminal comes after the three reading steps",
   );
   // Every step must have live-region copy, or a drill-in announces nothing.
   for (const step of CODE_WORKBENCH_STEPS) {
