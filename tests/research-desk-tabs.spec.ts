@@ -1194,6 +1194,15 @@ test.describe("research desk tabs", () => {
     // bar: Continue to iteration 2 of 4 + Finish now on the left, Cancel/Archive
     // on the right.
     await expect(desk.locator("#research-mission-title")).toHaveText(CHECKPOINT_MISSION.title);
+    // Every number on the checkpoint card matches a visible list (Cave #6918):
+    // two used sources, one conflicting, and a heading that counts the list.
+    const checkpointCard = desk.getByRole("region", { name: "What changed in iteration 1" });
+    await expect(checkpointCard.locator(".research-desk-tile")).toHaveText(
+      ["2 sources used", "1 conflicting", "v1 draft synthesis updated"],
+      { useInnerText: true },
+    );
+    const usedSources = checkpointCard.getByRole("region", { name: "Sources used (2)" });
+    await expect(usedSources.getByRole("listitem")).toHaveCount(2);
     const actions = desk.locator(".research-mission-actions");
     // Continue's accessible name is its full-consequence aria-label, so match
     // the visible iteration text instead of the role name.
@@ -1243,6 +1252,9 @@ test.describe("research desk tabs", () => {
       "The research session crashed before publishing.",
     );
     await expect(desk.locator(".research-mission-actions").getByRole("button", { name: /^Retry/ })).toBeVisible();
+    // The run's failure owns the only Retry; a history-loading failure, if
+    // any, offers Reload history instead (Cave #6918).
+    await expect(desk.getByRole("button", { name: /^Retry/ })).toHaveCount(1);
 
     await desk.getByRole("button", { name: "View diagnostics" }).click();
     const diagnostics = page.getByRole("dialog", { name: /Research.*Diagnostics/ });
@@ -1274,7 +1286,7 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Library/).click();
     await page.getByRole("button", { name: /^2 waiting on you/ }).click();
     await expect(title).toHaveText(question);
-    const conflict = page.getByRole("button", { name: /Review conflicting evidence/ });
+    const conflict = page.getByRole("button", { name: /^1\s*conflicting$/ });
     await conflict.click();
     const sources = page.getByRole("tabpanel", { name: /^Sources/ });
     await expect(sources.getByRole("button", { name: /^Vendor benchmarks blog/ })).toBeVisible();
