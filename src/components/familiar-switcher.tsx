@@ -1,28 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import { Icon } from "@/lib/icon";
+import { useEffect, useMemo, useRef, useState, Suspense, lazy, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { Icon, type IconName } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { useFamiliarStudio } from "@/lib/familiar-studio-context";
 import { computePresence, REMOTE_HARNESSES } from "@/lib/presence";
 import { Popover } from "@/components/ui/popover";
-import { setFamiliarOrder } from "@/lib/cave-familiar-order";
 import { requestSummonFamiliar } from "@/lib/summon-events";
 import { FAMILIAR_DRAG_MIME, emitFamiliarDragEnd, emitFamiliarDragStart } from "@/lib/familiar-drag";
-import {
-  DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext, useSortable, arrayMove, sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { SessionRow } from "@/lib/types";
 import { useKeySymbols } from "@/lib/platform-keys";
 
 type Presence = { label: string; dot: string };
+
+// Reordering is the only part of this menu that needs the drag-and-drop
+// library, and it is two clicks away from first paint. Loading it on demand
+// keeps @dnd-kit out of every surface that shows the switcher (#6814). The
+// menu warms the module as it opens, so Reorder normally finds it ready.
+const loadReorderList = () => import("./familiar-switcher-reorder-list");
+const FamiliarSwitcherReorderList = lazy(() =>
+  loadReorderList().then((module) => ({ default: module.FamiliarSwitcherReorderList })),
+);
 
 type Props = {
   familiars: ResolvedFamiliar[];
@@ -53,6 +52,10 @@ type Props = {
   aggregateDescription?: string;
   /** Disables the trigger button. Defaults to false. */
   disabled?: boolean;
+  /** Draw this glyph on the trigger instead of the active familiar's avatar,
+   *  for a host that already shows the selection (the familiar column). The
+   *  accessible name still reports the scope. */
+  triggerIcon?: IconName;
 };
 
 /**
@@ -75,6 +78,7 @@ export function FamiliarSwitcher({
   aggregateLabel = "All familiars",
   aggregateDescription,
   disabled = false,
+  triggerIcon,
 }: Props) {
   const keys = useKeySymbols();
   const { openFamiliarStudio, openFamiliarStudioListView } = useFamiliarStudio();
@@ -119,6 +123,12 @@ export function FamiliarSwitcher({
   }, [familiars, responseNeeded]);
   const popoverOpen = open && !disabled;
 
+  // Warm the reorder list while the menu is open, so choosing Reorder does not
+  // wait on a request. A failed warm-up is retried by the lazy import itself.
+  useEffect(() => {
+    if (popoverOpen) void loadReorderList().catch(() => {});
+  }, [popoverOpen]);
+
   // Close and reset all transient state when the trigger is disabled, so
   // re-enabling does not reopen the menu to a stale position.
   useEffect(() => {
@@ -141,20 +151,6 @@ export function FamiliarSwitcher({
   const matches = (f: ResolvedFamiliar) =>
     !q || f.display_name.toLowerCase().includes(q) || (f.role ?? "").toLowerCase().includes(q);
   const filtered = familiars.filter(matches);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-  const familiarIds = useMemo(() => familiars.map((f) => f.id), [familiars]);
-  function handleDragEnd(event: DragEndEvent) {
-    const { active: dragged, over } = event;
-    if (!over || dragged.id === over.id) return;
-    const oldIndex = familiarIds.indexOf(String(dragged.id));
-    const newIndex = familiarIds.indexOf(String(over.id));
-    if (oldIndex < 0 || newIndex < 0) return;
-    setFamiliarOrder(arrayMove(familiarIds, oldIndex, newIndex));
-  }
 
   // Trigger copy: a ≥2 multiselect summarizes the scope; otherwise the single
   // active familiar (or the All scope) names the control.
@@ -187,7 +183,9 @@ export function FamiliarSwitcher({
         disabled={disabled}
         style={active && !multiScope ? ({ ["--familiar-accent" as string]: active.color } as CSSProperties) : undefined}
       >
-        {active && !multiScope ? (
+        {triggerIcon ? (
+          <Icon name={triggerIcon} width={18} aria-hidden />
+        ) : active && !multiScope ? (
           <FamiliarAvatar familiar={active} size="sm" />
         ) : (
           <Icon name="ph:sparkle" width={14} aria-hidden />
@@ -259,15 +257,9 @@ export function FamiliarSwitcher({
           ) : null}
 
           {reordering ? (
-            <DndContext id="familiar-switcher" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={familiarIds} strategy={verticalListSortingStrategy}>
-                <ul className="familiar-switcher__list" aria-label="Reorder familiars">
-                  {familiars.map((f) => (
-                    <SortableFamiliarRow key={f.id} familiar={f} />
-                  ))}
-                </ul>
-              </SortableContext>
-            </DndContext>
+            <Suspense fallback={<ReorderListPending familiars={familiars} />}>
+              <FamiliarSwitcherReorderList familiars={familiars} />
+            </Suspense>
           ) : (
             <ul
               className="familiar-switcher__list"
@@ -409,30 +401,26 @@ export function FamiliarSwitcher({
   );
 }
 
-function SortableFamiliarRow({ familiar }: { familiar: ResolvedFamiliar }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: familiar.id,
-  });
-  const style: CSSProperties = {
-    transform: CSS.Translate.toString(transform),
-    transition,
-    ["--familiar-accent" as string]: familiar.color,
-  } as CSSProperties;
+/** The reorder list as it looks before its drag behaviour has loaded: the same
+ *  rows in the same order, not yet draggable. */
+function ReorderListPending({ familiars }: { familiars: ResolvedFamiliar[] }) {
   return (
-    <li ref={setNodeRef} style={style} className="familiar-switcher__sortable" data-dragging={isDragging || undefined}>
-      <button
-        type="button"
-        className="familiar-switcher__option familiar-switcher__option--drag"
-        {...attributes}
-        {...listeners}
-        aria-label={`Drag to reorder ${familiar.display_name}`}
-      >
-        <Icon name="ph:dots-six-vertical" width={12} className="familiar-switcher__grip" aria-hidden />
-        <span className="familiar-switcher__avatar">
-          <FamiliarAvatar familiar={familiar} size="sm" />
-        </span>
-        <span className="familiar-switcher__option-name">{familiar.display_name}</span>
-      </button>
-    </li>
+    <ul className="familiar-switcher__list" aria-label="Reorder familiars" aria-busy="true">
+      {familiars.map((familiar) => (
+        <li
+          key={familiar.id}
+          className="familiar-switcher__sortable"
+          style={{ ["--familiar-accent" as string]: familiar.color } as CSSProperties}
+        >
+          <span className="familiar-switcher__option familiar-switcher__option--drag">
+            <Icon name="ph:dots-six-vertical" width={12} className="familiar-switcher__grip" aria-hidden />
+            <span className="familiar-switcher__avatar">
+              <FamiliarAvatar familiar={familiar} size="sm" />
+            </span>
+            <span className="familiar-switcher__option-name">{familiar.display_name}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

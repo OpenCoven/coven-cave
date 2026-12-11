@@ -1,5 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   applyPreferencesPatch,
@@ -750,6 +752,24 @@ assert.equal(defaults.appearance.backdrop.style, "off");
   assert.equal(off.general.quickChatShortcut, false, "and back off");
 }
 
+{
+  // The workflow builder studio is an explicit opt-in while #6396 keeps new
+  // surfaces out of the default product (#6821).
+  assert.equal(normalizeCavePreferences({}).general.workflowBuilder, false, "off by default");
+  assert.equal(
+    normalizeCavePreferences({ general: { workflowBuilder: 1 } }).general.workflowBuilder,
+    false,
+    "only a literal true turns it on",
+  );
+  const on = applyPreferencesPatch(
+    normalizeCavePreferences({}),
+    validatePreferencesPatch({ general: { workflowBuilder: true } }),
+  );
+  assert.equal(on.general.workflowBuilder, true);
+  assert.equal(on.general.quickChatShortcut, false, "other general preferences stay put");
+  assert.throws(() => validatePreferencesPatch({ general: { workflowBuilder: "yes" } }));
+}
+
 for (const style of ["waves", "letter-glitch"]) {
   const patch = validatePreferencesPatch({ appearance: { backdrop: { style, enabled: true } } });
   const saved = applyPreferencesPatch(defaults, patch);
@@ -763,4 +783,23 @@ for (const style of ["blaze", "galaxy", "ripple"]) {
   assert.equal(normalized.style, "off");
   assert.equal(normalized.enabled, false);
   assert.deepEqual(legacyStorageToPreferencesPatch({ "cave:backdrop:v1": JSON.stringify(saved) }).appearance?.backdrop, { style: "off", enabled: false });
+}
+
+{
+  // The packaged-runtime smoke restarts the sidecar and compares `general` as a
+  // whole, so it must patch every general preference. Only release validation
+  // builds that runtime: v0.5.25-rc.1's smoke failed on workflowBuilder, which
+  // landed without it. Catch the gap here, in ordinary PR CI.
+  const smoke = readFileSync(
+    path.join(process.cwd(), "scripts", "sidecar-runtime-smoke.mjs"),
+    "utf8",
+  );
+  const patchLine = smoke.match(/^\s*general: \{([^}]*)\},$/m);
+  assert.ok(patchLine, "the sidecar smoke patches general preferences on one line");
+  const patched = [...patchLine[1].matchAll(/(\w+):/g)].map((match) => match[1]).sort();
+  assert.deepEqual(
+    patched,
+    Object.keys(normalizeCavePreferences({}).general).sort(),
+    "scripts/sidecar-runtime-smoke.mjs must patch every general preference",
+  );
 }

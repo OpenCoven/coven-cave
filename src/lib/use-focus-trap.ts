@@ -270,10 +270,7 @@ export function resetFocusTrapStackForTest(): void {
 
 /**
  * Signals that an ancestor "modal owner" has become hidden while remaining
- * mounted — e.g. RightChatPanel's persistent panel/drawer, which stays
- * mounted-but-`aria-hidden`/`inert` when closed rather than unmounting (see
- * its "truthful accessibility, not a mount gate" contract) so ChatRouter's
- * transcript/stream survive a close. `createPortal` moves a dialog's DOM
+ * mounted, such as a hidden conversation tab in the detached Chat window. `createPortal` moves a dialog's DOM
  * node OUTSIDE its owner's subtree — so the owner's own `inert` never
  * reaches a body-portaled child — but never changes its REACT ancestry, so
  * this context still reaches every descendant regardless of where it

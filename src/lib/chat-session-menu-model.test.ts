@@ -163,4 +163,13 @@ for (const ctx of [
   assert.match(inCall.label, /call in progress/);
 }
 
+// The detached window action needs an open session and a supported host.
+{
+  const items = (ctx: Parameters<typeof sessionMenuSections>[0]) =>
+    sessionMenuSections(ctx).flat().map((item) => item.id);
+  assert.ok(items({ ...baseCtx, openInNewWindowAvailable: true }).includes("open-in-new-window"));
+  assert.ok(!items({ ...baseCtx, openInNewWindowAvailable: true, sessionId: null }).includes("open-in-new-window"));
+  assert.ok(!items(baseCtx).includes("open-in-new-window"));
+}
+
 console.log("chat-session-menu-model.test.ts: ok");

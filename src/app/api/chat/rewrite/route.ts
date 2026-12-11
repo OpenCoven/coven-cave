@@ -18,6 +18,8 @@
 import { bindingFor, loadConfig } from "@/lib/cave-config";
 import { isTrustedChatHarness } from "@/lib/harness-adapters";
 import { runCovenOneShot, resolveFamiliarWorkspace } from "@/lib/server/coven-oneshot";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 import {
   REWRITE_MAX_CHARS,
   extractRewrite,
@@ -68,6 +70,17 @@ export async function POST(req: Request) {
       { ok: false, error: "rewrite unavailable for this familiar" },
       { status: 501 },
     );
+  }
+  // #6856: `coven run` runs AGY only when the installed Coven has the
+  // runtime. The same 501 hides the control otherwise.
+  if (isAgyHarness(binding.harness)) {
+    const support = await readCovenAgySupport();
+    if (support !== "ready") {
+      return Response.json(
+        { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("rewrite", support) },
+        { status: 501 },
+      );
+    }
   }
 
   const workspace = await resolveFamiliarWorkspace(familiarId);

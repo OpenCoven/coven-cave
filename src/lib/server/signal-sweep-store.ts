@@ -57,7 +57,7 @@ export function createSignalSweepStore(file: string) {
         if (!accepted.length) {
           const uncertain = keyed.some(({ key }) => entries.some((entry) => entry.key === key && entry.status === "reserved"));
           return { ok: false as const, error: uncertain
-            ? "A signal fix request is awaiting confirmation. Review the Chat panel first. After checking its delivery and fixing its prerequisite, explicitly retry the fix."
+            ? "A signal fix request is awaiting confirmation. Review Chat first. After checking its delivery and fixing its prerequisite, explicitly retry the fix."
             : DUPLICATE_SIGNAL_SWEEP, receipts };
         }
         const keys = new Set(accepted.map((entry) => entry.key));

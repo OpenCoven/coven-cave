@@ -609,11 +609,6 @@ export function CodeView({
           </div>
           {workbenchOpen && selected && (
             <div className="code-desk-workbench">
-              <div><Button size="xs" variant="ghost" leadingIcon="ph:arrow-left" onClick={() => {
-                setWorkbenchOpen(false);
-                if (!fitsRail) setSelectedId(null);
-                requestAnimationFrame(() => roomRef.current?.querySelector<HTMLButtonElement>(`[data-code-session-id="${CSS.escape(selected.id)}"]`)?.focus());
-              }}>Back to review</Button></div>
                 {activeOrigin ? (
                   <CodeSourceContext
                     origin={activeOrigin}
@@ -630,6 +625,13 @@ export function CodeView({
                   <CodeWorkbench
                     key={selected.id}
                     row={selected}
+                    // Back to review leads the session row (#6911): a row of
+                    // its own above the header cost the viewer a line.
+                    onBack={() => {
+                      setWorkbenchOpen(false);
+                      if (!fitsRail) setSelectedId(null);
+                      requestAnimationFrame(() => roomRef.current?.querySelector<HTMLButtonElement>(`[data-code-session-id="${CSS.escape(selected.id)}"]`)?.focus());
+                    }}
                     // The workbench header carries the same shared queue scope
                     // as the rail, so switching lenses cannot drift.
                     queue={queue}

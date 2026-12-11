@@ -49,6 +49,13 @@ const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
   { ssr: false },
 );
+// Workflow builder change cards (#6821) load only when a familiar's reply
+// carries a coven:flow-ops block, so ordinary chats never pay for the parser,
+// the node catalog, or the card's stylesheet.
+const FlowOpsCard = dynamic(
+  () => import("@/components/workflow-builder/flow-ops-card").then((m) => m.FlowOpsCard),
+  { ssr: false, loading: () => <span className="sr-only" role="status">Loading workflow change…</span> },
+);
 const HarnessAuthTerminal = dynamic(
   () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
   { ssr: false },
@@ -61,6 +68,8 @@ import {
   writeCodeReadingPin,
 } from "@/lib/code-reading-pref";
 import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
+import { sliceFlowOpsBlocks } from "@/lib/flow/flow-ops-blocks";
+import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder-bridge";
 import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
@@ -171,7 +180,7 @@ import {
 } from "@/lib/initial-prompt-handoff";
 import { useCopy } from "@/lib/use-copy";
 import { authRecoveryHarness, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
-import { isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
+import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import type { RuntimeModelOption } from "@/lib/runtime-models";
@@ -181,6 +190,8 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { openChatWindow } from "@/lib/chat-window";
+import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
 import { ChatFindBand } from "@/components/chat-find-band";
 import { FamiliarIcon } from "@/components/familiar-icon";
@@ -230,6 +241,7 @@ import {
 import { Modal } from "@/components/ui/modal";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
+import { FloatingNotice } from "@/components/ui/floating-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
@@ -241,7 +253,7 @@ import { planningPrompt, placeholderFor } from "@/components/home/home-destinati
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
-import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList } from "@/lib/slash-model";
+import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
   formatSkillList,
@@ -1070,7 +1082,7 @@ function ChatErrorStrip({
   // ending at raw stderr (cave-f6ol).
   const authFailure = useMemo(
     () => usageLimit ? null : parseHarnessAuthFailure(
-      code === "harness_auth_required" ? "authentication required"
+      code === "harness_auth_required" || code === "runtime_signed_out" ? "authentication required"
         : code === "harness_auth_configuration_required" ? "api key missing" : recoveryText,
       harnessId,
     ),
@@ -1110,7 +1122,7 @@ function ChatErrorStrip({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
         <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
-        {code && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
+        {code && code !== "runtime_signed_out" && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
           <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
             {code}
           </span>
@@ -1224,7 +1236,7 @@ function ChatErrorStrip({
       {!harnessFailure && authFailure ? (
         <AuthFixRow
           failure={authFailure}
-          canConnect={code === "harness_auth_required"}
+          canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
           authFamiliarId={authFamiliarId}
           buttonClassName={btn}
         />
@@ -1354,14 +1366,14 @@ function UsageLimitFixRow({
   const { announce } = useAnnouncer();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the runtime default model";
+  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the Harness default model";
   const otherModels = useMemo(
     () => modelOptions.filter((option) => option.id !== model),
     [modelOptions, model],
   );
   const pick = (next: string | null) => {
     const id = next ?? "";
-    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the runtime default model";
+    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the Harness default model";
     announce(`Retrying with ${label} for this message.`);
     onPickModel(id);
   };
@@ -1394,10 +1406,10 @@ function UsageLimitFixRow({
         modelInventory={modelInventory}
         onPickModel={(id) => { if (id) pick(id); }}
       />
-      <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
+      {!localCodexBackendInfo(harnessId ?? "") && <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
         <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use runtime default
-      </button>
+        Use Harness default
+      </button>}
       {harnessId === "claude" && onManageUsage ? (
         <button type="button" onClick={onManageUsage} className={buttonClassName}>
           <Icon name="ph:arrow-square-out" width={11} aria-hidden />
@@ -1448,7 +1460,7 @@ function AuthFixRow({
       ) : null}
       {failure.loginCommand ? (
         <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot"].includes(failure.harness ?? "") ? (
+          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot", "agy"].includes(failure.harness ?? "") ? (
             <button type="button" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
@@ -2299,6 +2311,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   ref,
 ) {
   const firstUse = useFirstUse();
+  // Present only inside the Workflow builder studio (#6821).
+  const flowBuilder = useFlowBuilderBridge();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streamHealth, dispatchStreamHealth] = useReducer(
     chatStreamHealthReducer,
@@ -2756,12 +2770,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     onComposeStarted?.();
   }, [sessionId, projectIdDraft, selectedProject, projectSelection.unregisteredRoot, onComposeStarted]);
-  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, {
+  const draftContext = {
     familiarId: familiar.id,
     sessionId,
     project: activeProjectRoot,
     host: composerHostValue,
-  });
+  };
+  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, draftContext);
+  const retiredRailDraftKey = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    ? chatComposerDraftKey(`cave:right-chat-composer-draft:v1:${familiar.id}`, draftContext)
+    : null;
   const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
     useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
   // Earlier versions stored new workspace drafts under an empty project root.
@@ -4277,6 +4295,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  const tauriPlatform = useTauriPlatform();
+  const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    && !session?.archived_at && session?.status !== "archived"
+    && !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+  const openSessionInNewWindow = async () => {
+    if (!sessionId) return;
+    const opened = await openChatWindow({ familiarId: familiar.id, sessionId });
+    announce(
+      opened ? "Chat opened in a new window." : "Couldn't open a new Chat window. Try again.",
+      opened ? "polite" : "assertive",
+    );
+  };
   // #5546: set when the composer input takes focus, and kept while focus stays
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
@@ -4419,10 +4449,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           value: composerModelValue,
           showUnlistedValue: true,
           options: [
-            {
-              value: "",
-              label: "Runtime default",
-            },
+            ...(localCodexBackendInfo(modelHarness ?? "") ? [] : [{ value: "", label: "Harness default" }]),
             ...composerModelOptions.map((m) => ({ value: m.id, label: m.label })),
           ],
           onChange: (id: string) => handleSelectModel(id || null),
@@ -5283,8 +5310,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return true;
       }
       if (isRuntimeDefaultModelArg(args)) {
+        const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+        if (noDefault) {
+          appendSystem(noDefault);
+          setInput("");
+          return true;
+        }
         handleSelectModel(null);
-        appendSystem("Model reset to the runtime default.");
+        appendSystem("Model reset to the Harness default.");
         setInput("");
         return true;
       }
@@ -5644,7 +5677,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return;
       }
       if (!runtimeSaved) {
-        setError("Runtime selection could not be saved; message not sent.");
+        setError("Harness selection could not be saved. Your message was not sent.");
         return;
       }
     }
@@ -6045,6 +6078,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           runId,
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),
+          // The attached workflow builder's draft rides as prompt context only.
+          ...(flowBuilder ? { workflowBuilder: flowBuilder.contextForSend() } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
           ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
@@ -6126,10 +6161,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       if (accessGuard.revoked()) return;
       if (!res.ok) {
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
+          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
+        // A runtime's own preflight refusal (#6857) is already user copy that
+        // names the fix; show it without the bridge prefix and code.
+        if ((refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated")
+          && typeof refusal.error === "string" && refusal.error.trim()) {
+          surfacedMessage = refusal.error.trim();
+        }
         if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
           surfacedMessage = firstSendRefusal.error;
         }
@@ -6242,7 +6283,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
           turnId: assistantId,
-          code: `HTTP ${res.status}`,
+          // A signed-out runtime refused before any turn (#6857): keep its
+          // code, so the strip offers the sign-in terminal, not only Retry.
+          code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
         });
         publishStreamHealth({
@@ -8657,6 +8700,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
+              {retiredRailDraftKey && !input && readComposerDraft(retiredRailDraftKey) ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const draft = readComposerDraft(retiredRailDraftKey);
+                    if (!draft || input || readComposerDraft(scopedDraftKey)) return;
+                    writeComposerDraft(scopedDraftKey, draft);
+                    setInput(draft);
+                    if (readComposerDraft(scopedDraftKey) === draft) {
+                      writeComposerDraft(retiredRailDraftKey, "");
+                    }
+                    announce("Chat panel draft restored.");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  Restore Chat panel draft
+                </Button>
+              ) : null}
               {canRestoreHomeDraft && !input && !legacyDraft ? (
                 <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
                   Restore previous workspace draft
@@ -9045,6 +9107,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   sessionId={sessionId}
                   hasTurns={turns.length > 0}
                   onOpenDebug={openDebug}
+                  onOpenInNewWindow={canOpenChatWindow ? () => void openSessionInNewWindow() : undefined}
                   onOpenGuidance={firstUse.openGuide}
                   guidanceLabel={guidanceLabel}
                   promotableFamiliars={promotableFamiliars}
@@ -9103,7 +9166,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge workspace-notice-surface" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the incoming request instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {currentStarterConflict ? (
+        <FloatingNotice
+          label="Starter request needs review"
+          title="Your existing draft is kept."
+          actions={
+            <>
+              <Button variant="primary" size="sm" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button>
+              <Button variant="ghost" size="sm" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button>
+            </>
+          }
+        >
+          <p>Use the incoming request instead?</p>
+        </FloatingNotice>
+      ) : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>
@@ -9731,6 +9807,28 @@ function splitSegmentsForGitHub(
 }
 
 /**
+ * Replace complete `coven:flow-ops` fences with workflow change cards (#6821).
+ * Runs while streaming too: a closed block applies to the attached builder
+ * draft as soon as it arrives, and an unclosed block at the tail stays hidden
+ * so half-written JSON never shows as prose.
+ */
+function splitSegmentsForFlowOps(segments: MessageBubbleSegment[]): MessageBubbleSegment[] {
+  return segments.flatMap<MessageBubbleSegment>((segment, segmentIndex) => {
+    if (segment.kind !== "text") return [segment];
+    const { pieces } = sliceFlowOpsBlocks(segment.text);
+    if (pieces.length === 1 && pieces[0].kind === "text" && pieces[0].text === segment.text) return [segment];
+    return pieces.flatMap<MessageBubbleSegment>((piece) => {
+      if (piece.kind === "text") return piece.text.trim() ? [{ kind: "text" as const, text: piece.text }] : [];
+      return [{
+        kind: "block" as const,
+        key: `flow-ops-${segmentIndex}-${piece.ordinal}`,
+        node: <FlowOpsCard raw={piece.raw} />,
+      }];
+    });
+  });
+}
+
+/**
  * Replace complete familiar-authored spec fences with document cards. This is
  * settled-turn only: while a familiar is still writing, the ordinary Markdown
  * path keeps the unfinished fence legible until its closing delimiter arrives.
@@ -10342,9 +10440,19 @@ function TurnRowImpl({
   const reasoningBlocks = normalizeReasoningBlocks(turn.reasoningBlocks);
   const timeline = chatActivityTimeline(pending ? presentedRawText : turn.text, turn.tools, reasoningBlocks);
   const turnStatus = turn.lifecycle ?? (turn.error ? "failed" : turn.pending ? "streaming" : "complete");
+  // Workflow builder changes (#6821) while streaming: closed coven:flow-ops
+  // blocks mount their cards (and apply) right away, and every block, including
+  // a half-written tail, is kept out of the streaming prose.
+  const streamingFlowOps = pending ? sliceFlowOpsBlocks(presentedProjection.visible) : null;
+  const streamingFlowOpsActive = Boolean(
+    streamingFlowOps && (streamingFlowOps.pending || streamingFlowOps.pieces.some((piece) => piece.kind === "flow-ops")),
+  );
+  const streamingVisibleText = streamingFlowOpsActive && streamingFlowOps
+    ? streamingFlowOps.pieces.map((piece) => (piece.kind === "text" ? piece.text : "\n")).join("")
+    : presentedProjection.visible;
   const streamingModel = createStreamingTurnViewModel({
     turnId: turn.id,
-    visibleText: pending ? presentedProjection.visible : visible,
+    visibleText: pending ? streamingVisibleText : visible,
     pending,
     lifecycle: turnStatus,
     failed: Boolean(turn.error),
@@ -10384,7 +10492,7 @@ function TurnRowImpl({
           splitSegmentsForApprove(
             splitSegmentsForImages(
               splitSegmentsForPreviews(
-                splitSegmentsForSpecs(splitSegmentsForUiBlocks([{ kind: "text", text: protectedQuestions.text }]), onOpenUrl),
+                splitSegmentsForSpecs(splitSegmentsForUiBlocks(splitSegmentsForFlowOps([{ kind: "text", text: protectedQuestions.text }])), onOpenUrl),
                 onOpenPreview,
                 onOpenUrl,
               ),
@@ -10541,7 +10649,12 @@ function TurnRowImpl({
       renderText={(text, key, trailing) => {
         const projection = extractChatRenderedText(text, { pending });
         if (pending) {
-          const blocks = partitionStreamingMarkdown(projection.visible, { turnId: key, settled: !trailing });
+          // Flow-ops blocks render as cards in the supplementary slot while
+          // streaming (#6821); keep their JSON out of the live prose.
+          const liveText = projection.visible.includes("coven:flow-ops")
+            ? sliceFlowOpsBlocks(projection.visible).pieces.map((piece) => (piece.kind === "text" ? piece.text : "\n")).join("")
+            : projection.visible;
+          const blocks = partitionStreamingMarkdown(liveText, { turnId: key, settled: !trailing });
           return <UiBlockStateScope key={key}><StreamingMarkdownBlocks {...blocks} live={trailing} /></UiBlockStateScope>;
         }
         return <UiBlockStateScope key={key}>{richProseSegments(projection.cardText).map((segment, index) => segment.kind === "text"
@@ -10570,6 +10683,13 @@ function TurnRowImpl({
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
+      {streamingFlowOpsActive && streamingFlowOps
+        ? streamingFlowOps.pieces.map((piece) =>
+            piece.kind === "flow-ops" ? (
+              <div key={`flow-ops-live-${piece.ordinal}`} className="my-2"><FlowOpsCard raw={piece.raw} /></div>
+            ) : null,
+          )
+        : null}
       {/* Agent-produced inline attachments: images render full-bleed
           (e.g. /image generations), audio/video mount as players, and
           everything else stays a file chip that opens the lightbox. */}

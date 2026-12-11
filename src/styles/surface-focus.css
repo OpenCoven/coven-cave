@@ -28,7 +28,7 @@
    Leave page-owned dialogs, banners within the page, and global overlays live. */
 .shell-frame:has(.workspace-surface-focus[data-expanded]) :is(
   .shell-top, .shell-window-titlebar, .shell-nav-panel, .shell-list-panel,
-  .shell-right-chat-panel, .shell-bottom-panel, .shell-banner-strip, .skip-link, .mobile-bottom-tabs,
+  .shell-bottom-panel, .shell-banner-strip, .skip-link, .mobile-bottom-tabs,
   .split-host__pane-head, .split-host__mobile-switcher, .status-bar
 ) { display: none; }
 

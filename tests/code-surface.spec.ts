@@ -493,6 +493,17 @@ test.describe("code surface (Coding familiar's room)", () => {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       }
     }
+    // Crossing into the phone layout slides the desktop navigation panel
+    // away. A capture taken mid-slide showed "oding Desk" (#6914): the panel
+    // still covered the desk's left edge, which had not moved (its heading
+    // sat at the same x before and after). Wait for the panel to leave, and
+    // prove nothing scrolls sideways.
+    await expect.poll(() => page.evaluate(() => {
+      const panel = document.querySelector(".shell-nav-panel");
+      return !panel || panel.getBoundingClientRect().right <= 0;
+    })).toBe(true);
+    expect(await page.evaluate(() => ({ scrollX: window.scrollX, overflow: document.documentElement.scrollWidth > window.innerWidth }))).toEqual({ scrollX: 0, overflow: false });
+    expect((await page.getByRole("heading", { name: "Coding Desk", level: 2 }).first().boundingBox())!.x).toBeGreaterThanOrEqual(0);
     await page.screenshot({ path: testInfo.outputPath("code-session-header-narrow.png") });
     await header.getByRole("button", { name: /Session inspector/ }).click();
     await expect(page.getByRole("dialog", { name: "Session inspector" })).toBeVisible();

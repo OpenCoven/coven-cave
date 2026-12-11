@@ -20,14 +20,14 @@ The repository has moved past the written spec. What is already true on
 
 | Piece | State |
 | --- | --- |
-| `PR checks` job in `.github/workflows/ci.yml` | **Shipped** (#4753, refined #5088) — always-reporting Ubuntu job: install, lint, typecheck, test wiring, app/API/mobile tests |
+| PR unit suites in `.github/workflows/ci.yml` | `PR checks` runs lint, typecheck, wiring, app and mobile tests. `Frontend API tests` runs the API suite in parallel. `Frontend build` requires both selected results and checks the revision and attempt behind each. [Qualification tracker](https://github.com/OpenCoven/coven-cave/issues/6931) |
 | Classic branch protection | **Still requires `Frontend build`** — `PR checks` reports in parallel but is not yet the required context |
 | `.github/workflows/full-validation.yml` (reusable) | **Shipped** — frontend, rust, e2e (6 shards), e2e-agentic, runtime (Ubuntu/Windows/macOS), windows-native, fail-closed `Release candidate validated` rollup |
 | `.github/workflows/release-candidate.yml` | **Shipped** — signed RC-tag trigger + provenance gate calling `full-validation` |
 | `.github/workflows/release.yml` authorization | **Shipped** — `Authorize release promotion` job gates all publishing paths |
 | `scripts/release-promotion.mjs` + tests | **Shipped and wired** — tag parsing, tag verification, main ancestry, RC-run discovery, legacy recovery boundary |
 | `scripts/ci-recovery.mjs` + tests | **Shipped and wired** — since #5936, requests a full rerun of the latest cancelled first-attempt `pull_request` run after a one-hour cooldown, rechecking exact head, live base, merge parents and workflow guards; it never dispatches, because `workflow_dispatch` checks cannot satisfy branch protection (#5922) |
-| `ci.yml` `push: branches: [main]` trigger | **Still present** — post-merge full reruns still happen |
+| Default-branch validation | Scheduled nightly full validation covers the tip of main. Release preflight reports the tested revision and its relationship to the current tip. |
 | `ci.yml` legacy path-aware fanout | **Still present** — `paths`, `ios`, `frontend-validation`, `windows-conformance` (added 2026-09-14), `frontend-bundle`, `frontend-e2e`, `frontend-e2e-agentic`, `build` |
 | Required-check documentation | **Still names `Frontend build`** — `CLAUDE.md`, `.agents/skills/branch-to-merge/SKILL.md`, `docs/cross-environment.md` |
 
@@ -128,6 +128,8 @@ protection. Preserve every unrelated setting — `strict: false`,
 `enforce_admins: false`, current conversation/signature policies. The
 disabled ruleset (`19123333`) is not enabled or edited.
 
+Before any future switch, verify that the proposed required context aggregates both unit-test jobs and every other lane Val intends to require. The current `PR checks` job covers only part of the selected checks. Val owns the protection decision under #6257.
+
 1. Confirm `PR checks` reports successfully on a PR created after the
    `PR checks` context landed.
 2. Change the required status check from `Frontend build` to `PR checks`.
@@ -139,6 +141,32 @@ jobs may keep consuming runners between phases, but they stop being merge
 gates after this step.
 
 ### Phase 3 — retire queue-heavy routine CI (ONE PR, docs + workflow)
+
+**9 December 2026 update (#6257).** Val kept `Frontend build` required and
+approved trimming the fanout without the protection switch, one row per PR
+(matrix and decision on #6257). Shipped so far: #6803 removed the six
+`Frontend validation` lanes that repeated `PR checks`, and `Frontend build`
+now requires `PR checks`. #6805 runs protocol conformance, Windows startup
+controls and the Automations canary only when a file they import changes,
+moves agentic E2E to release candidate, nightly and the `ci:full` label, and
+adds the canary to candidate and release web validation. #6804 leaves the
+full Pixel 5 and iPhone 13 browser projects to release candidate, nightly and
+`ci:full`, keeping only the chart specs on both phones for pull requests
+(#6738), so pull-request E2E runs 1,146 cases in four shards instead of 1,604
+in six. #6822 then runs only the specs a pull request changes, in one job,
+and no browser job when it changes none; that four-shard suite remains the
+fallback for harness and dependency changes. #6806 removed `ci.yml`'s push
+trigger: the `Nightly validation` workflow runs `full-validation.yml` on the
+tip of `main` once a day, and `main-health` reads it. #6807 stopped web dependency changes from starting the two macOS iOS
+workflows (`ios-transcript-regression`, `ios-release-toolchain`); both run for
+native changes and daily on `main`, while `ci.yml`'s iOS build still runs on
+dependency changes. Branch-cap enforcement stays on branch creation: a
+scheduled run would have to choose which branches to delete on its own. #6808
+adds `.github/workflows/codeql.yml` in place of CodeQL default setup, which
+scanned five languages on every pull-request push: it scans all five on each
+push to `main` and weekly, and nothing on pull requests.
+It takes effect once the owner switches default setup off. The single-PR plan below
+remains the design for a later protection switch.
 
 Branch: `ci/cave-7kix8-8-lean-pr-gate`. One focused PR, merged through the
 new single required context.

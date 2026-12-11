@@ -168,7 +168,7 @@ assert.ok(
 assert.match(replay, /if \(!firstUse\.loaded\) return;[\s\S]{0,200}startWorkspaceChat\(pending\)/, "persisted requests use the same validated launch path once first-use state loads");
 assert.match(
   workspaceSource,
-  /workspaceChatLaunchOwnerRef\.current = \{ generation, kind: "live", request \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
+  /workspaceChatLaunchOwnerRef\.current = \{ generation \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
   "a superseded persisted handoff retries after the newer actor request settles",
 );
 // One sidebar now (cave-fh9so): the actor-gated launch is wired on
@@ -292,7 +292,7 @@ assert.match(
 assert.match(workspaceSource, /requestedProjectId = requestedWorkspaceProjectId\([\s\S]{0,130}authority\.registeredProjects,[\s\S]*?resolveActorProjectAccess\(\s*result\.familiarId,\s*requestedProjectId,\s*request\.projectRoot/, "explicit-root grants belong to the chosen actor");
 assert.doesNotMatch(workspaceSource, /selectWorkspaceProject\(requestedProjectId\)/, "opening a requested project leaves browsing scope intact");
 assert.ok(
-  (projectSetupSource.match(/publishProjectAccessChanged\(project\.id\)/g) ?? []).length >= 2,
+  projectSetupSource.includes("publishProjectAccessChanged(project.id)") && projectSetupSource.includes("publishProjectAccessChanged(resolvedProject.id)"),
   "project setup invalidates successful direct and group grant mutations",
 );
 assert.match(

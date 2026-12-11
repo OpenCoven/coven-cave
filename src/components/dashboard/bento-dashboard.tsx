@@ -28,23 +28,28 @@ import {
 import { Button } from "@/components/ui/button";
 import { AuthedImage } from "@/components/ui/authed-image";
 import { useHeatTip } from "@/components/ui/heat-tip";
+import { TrendChart, type TrendSeries } from "@/components/ui/charts/trend-chart";
+import { CiCheckList, CiChecksBar } from "@/components/dashboard/ci-checks-bar";
+import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { formatHeatTip } from "@/lib/heat-tip";
 import { openExternalUrl } from "@/lib/open-external";
 import {
   MATRIX_COLUMNS,
   activityFeed,
   boardBuckets,
-  carouselDayLabel,
+  carouselDay,
   carouselSlides,
+  carouselSummary,
+  carouselTotal,
+  ciCheckCounts,
   ciSummary,
   feedTime,
   githubByRepo,
   heatmapCells,
   longestStreak,
   matrixRows,
+  sessionCount,
   sessionTotals,
-  sparkPath,
-  sparkY,
   streakPips,
   topCollaborators,
   type BoardEntry,
@@ -264,8 +269,9 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
 
   // ── UI state (from the design's DCLogic) ──
   const [slide, setSlide] = useState(0);
-  const [hover, setHover] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  const [carouselFocused, setCarouselFocused] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
   const heatPanelId = useId();
   const familiarPanelId = useId();
   const [heatOpen, setHeatOpen] = useState(true);
@@ -316,17 +322,40 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
   const slideCount = carousel.slides.length;
   const activeSlide = carousel.slides[Math.min(slide, slideCount - 1)] ?? carousel.slides[0];
 
-  // Auto-advance every 6s, paused while the panel is hovered or the tab
-  // is hidden (poll-discipline: no work in hidden windows).
+  // Auto-advance every 6s, paused while the panel is hovered, holds keyboard
+  // focus (someone is reading a point) or the tab is hidden (poll-discipline:
+  // no work in hidden windows). It never runs under reduced motion: the slide
+  // changes only when asked.
   useEffect(() => {
-    if (paused || slideCount < 2) return;
+    if (paused || carouselFocused || reducedMotion || slideCount < 2) return;
     const id = setInterval(() => {
       if (document.hidden) return;
       setSlide((s) => (s + 1) % slideCount);
-      setHover(null);
     }, 6000);
     return () => clearInterval(id);
-  }, [paused, slideCount]);
+  }, [paused, carouselFocused, reducedMotion, slideCount]);
+
+  // One series per slide, on the scale every slide shares. A slide with no
+  // sessions passes nothing, so the chart says so instead of drawing a flat
+  // line along the baseline.
+  const activeTotal = carouselTotal(activeSlide);
+  const carouselSeries = useMemo<TrendSeries[]>(
+    () =>
+      activeTotal === 0
+        ? []
+        : [
+            {
+              id: activeSlide.familiarId ?? "all",
+              label: activeSlide.name,
+              color: "var(--chart-1)",
+              points: activeSlide.series.map((y, x) => ({ x, y })),
+            },
+          ],
+    [activeSlide, activeTotal],
+  );
+  const formatCarouselDay = useCallback((x: number) => carouselDay(x, nowMs), [nowMs]);
+  const sessionsReady = ready.has("sessions");
+  const carouselStatus = sessionsReady ? "ready" : failedMetrics.has("sessions") ? "error" : "loading";
 
   const contracts = useFamiliarContracts(data.familiars);
   const matrix = useMemo(() => {
@@ -338,6 +367,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
 
   const ghGroups = useMemo(() => githubByRepo(data.github), [data.github]);
   const ci = useMemo(() => ciSummary(data.github), [data.github]);
+  const ciCounts = useMemo(() => ciCheckCounts(data.github), [data.github]);
 
   const collaborators = useMemo(() => {
     const totalsById = new Map<string, number>();
@@ -348,7 +378,13 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
   // ── Interactions ──
   const goSlide = (i: number) => {
     setSlide(((i % slideCount) + slideCount) % slideCount);
-    setHover(null);
+  };
+  // Explicit retry replaces a partly failed batch, even while a sibling
+  // endpoint is slow. Its late results cannot publish.
+  const retryLoad = () => {
+    loadControllerRef.current?.abort();
+    loadControllerRef.current = null;
+    void load();
   };
   const selectFamiliar = (id: string) => {
     if (suppressClickRef.current) return;
@@ -394,9 +430,6 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
   const humanAvatar = userAvatarUrl(profile);
   const pronouns = profile?.profile.pronouns?.trim();
 
-  const points = activeSlide.series.map((v, i) => ({ v, left: `${(i / (activeSlide.series.length - 1)) * 100}%` }));
-  const hoverPoint = hover !== null ? points[hover] : null;
-
   const boardCard = (entry: BoardEntry, dim = false) => {
     const fam = entry.familiarId ? data.familiars.find((f) => f.id === entry.familiarId) : null;
     return (
@@ -417,11 +450,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
           <span>Couldn't refresh {Array.from(failedMetrics).sort().join(", ")}. Last loaded values remain visible.</span>
           <Button size="sm" aria-label="Retry dashboard refresh" onClick={() => {
             statsRef.current?.focus();
-            // Explicit retry replaces a partly failed batch, even while a
-            // sibling endpoint is slow. Its late results cannot publish.
-            loadControllerRef.current?.abort();
-            loadControllerRef.current = null;
-            void load();
+            retryLoad();
           }}>Retry</Button>
         </div>
       ) : null}
@@ -613,9 +642,10 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
             <div
               className="bd-cell bd-carousel"
               onMouseEnter={() => setPaused(true)}
-              onMouseLeave={() => {
-                setPaused(false);
-                setHover(null);
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setCarouselFocused(true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setCarouselFocused(false);
               }}
             >
               <div className="bd-carousel-head">
@@ -637,43 +667,23 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                 </span>
               </div>
               <div className="bd-carousel-chart">
-                <div className="bd-carousel-clip">
-                  <div
-                    className="bd-carousel-track"
-                    style={{ width: `${slideCount * 100}%`, transform: `translateX(-${(slide * 100) / slideCount}%)` }}
-                  >
-                    {carousel.slides.map((s) => {
-                      const path = sparkPath(s.series, carousel.max);
-                      return (
-                        <svg
-                          key={s.familiarId ?? "all"}
-                          width={`${100 / slideCount}%`}
-                          height="56"
-                          viewBox="0 0 240 56"
-                          preserveAspectRatio="none"
-                          aria-hidden
-                        >
-                          <path className="bd-spark-area" d={path.area} />
-                          <path className="bd-spark-line" d={path.line} />
-                        </svg>
-                      );
-                    })}
-                  </div>
-                </div>
-                {points.map((p, i) => (
-                  <span key={i} className="bd-carousel-hit" style={{ left: p.left }} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
-                ))}
-                {hoverPoint ? (
-                  <>
-                    <span
-                      className="bd-carousel-dot"
-                      style={{ left: hoverPoint.left, top: `${sparkY(hoverPoint.v, carousel.max).toFixed(0)}px` }}
-                    />
-                    <span className="bd-carousel-tip" style={{ left: hoverPoint.left }}>
-                      {carouselDayLabel(hover ?? 0, nowMs, hoverPoint.v)}
-                    </span>
-                  </>
-                ) : null}
+                <TrendChart
+                  series={carouselSeries}
+                  height={64}
+                  yMax={carousel.max}
+                  ariaLabel={carouselSummary(activeSlide, nowMs)}
+                  formatX={formatCarouselDay}
+                  formatY={sessionCount}
+                  status={carouselStatus}
+                  subject="session activity"
+                  onRetry={retryLoad}
+                  emptyHeadline="No sessions in 14 days"
+                  emptyHint={
+                    <>
+                      Start a <a className="focus-ring-inset" href="/?mode=chat">chat</a> and its activity shows here.
+                    </>
+                  }
+                />
               </div>
               <div className="bd-carousel-dots">
                 {carousel.slides.map((s, i) => (
@@ -740,15 +750,29 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                   </div>
                 ))}
               </div>
-              <div className="bd-github-foot">
-                <span>{ci ? `ci ${ci}` : "ci —"}</span>
-                <span>
-                  {data.githubComplete === true
-                    ? `${data.github.length} open items`
-                    : data.githubComplete === false && data.github.length > 0
-                      ? `${data.github.length}+ open items`
-                      : "open items —"}
-                </span>
+              <div className="bd-ci">
+                <div className="bd-github-foot">
+                  <span>{ci ? `ci ${ci}` : "ci —"}</span>
+                  {ciCounts.reported > 0 ? (
+                    <CiChecksBar counts={ciCounts} complete={data.githubComplete === true} />
+                  ) : null}
+                  <span>
+                    {data.githubComplete === true
+                      ? `${data.github.length} open items`
+                      : data.githubComplete === false && data.github.length > 0
+                        ? `${data.github.length}+ open items`
+                        : "open items —"}
+                  </span>
+                </div>
+                {ciCounts.reported > 0 ? (
+                  <CiCheckList counts={ciCounts} complete={data.githubComplete === true} />
+                ) : data.githubComplete !== null ? (
+                  <p className="bd-ci-none">
+                    {data.githubComplete
+                      ? "no checks yet · pull requests report them"
+                      : "checks unavailable · activity incomplete"}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>

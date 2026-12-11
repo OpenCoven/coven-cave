@@ -19,9 +19,9 @@
   min-height: 34px;
   gap: var(--space-2);
   padding-inline: var(--space-3);
-  /* Seamless title bar: the strip shares the app canvas — no band color, no
-     border seam. Structure below it reads as one continuous surface. */
-  background: var(--bg-base);
+  /* Seamless title bar: the strip is part of the frame — the same tone as the
+     sidebar and the familiar column, no border seam. */
+  background: var(--shell-floor);
   border-bottom: 0;
   /* Was overflow: hidden — the desktop notification-bell popover now hangs
      from the menu bar, and clipping ancestors would truncate it to the slim
@@ -260,10 +260,7 @@
     box-shadow: inset -1px 0 0 var(--border-hairline);
   }
 
-  :root[data-tauri-titlebar] :is(
-    .shell-list-panel,
-    .shell-right-chat-panel
-  ) {
+  :root[data-tauri-titlebar] .shell-list-panel {
     padding-top: var(--shell-native-titlebar-height);
   }
 
@@ -347,7 +344,9 @@
      control: hairline square, transparent at rest (cave-e3ui follow-up). */
   width: 28px;
   height: 28px;
-  border: 1px solid var(--border-hairline);
+  /* Icon-only at rest: the frame carries no boxes. Hover and focus give the
+     control its shape. */
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
@@ -358,8 +357,8 @@
 .shell-top-toggle:hover,
 .shell-top-toggle:focus-visible {
   color: var(--text-primary);
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  border-color: var(--border-hairline);
 }
 
 .shell-top-toggle:active {
@@ -372,10 +371,6 @@
   opacity: 0.45;
 }
 
-.shell-top-toggle__icon--mirrored {
-  transform: scaleX(-1);
-}
-
 /* History Back/Forward — quiet chevrons right of the nav toggle (Codex-style).
    They reuse the shell-top-toggle chrome; the tight gap groups them as a pair. */
 .shell-top-history {
@@ -385,11 +380,10 @@
   flex: 0 0 auto;
 }
 
-/* Open state: accent-tinted to match the panel it controls. */
+/* Open state: the filled glyph already says "open"; the control reads one
+   step brighter rather than as an accent chip competing with the content. */
 .shell-top-toggle--active {
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 16%, var(--bg-base));
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline));
+  color: var(--text-primary);
 }
 
 /* ────────────────────────────────────────────────
@@ -998,7 +992,8 @@
    squares stay uniform without the count covering its glyph (#5956: a "99+"
    at 15px and -4px hid a third of the icon). The menu bar leaves ~3px above
    the buttons, so the badge moves sideways, not up. The bg-base ring
-   separates each badge from its icon. */
+   separates each badge from its icon. The count sits at the 10px label floor
+   (#6781); "99+" is about 2px wider than it was at 9px. */
 .menu-bar__badge,
 .menu-bar .notification-bell__badge {
   min-width: 13px;
@@ -1011,7 +1006,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 3px;
-  font-size: calc(var(--text-2xs) * 0.9);
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--bg-base);

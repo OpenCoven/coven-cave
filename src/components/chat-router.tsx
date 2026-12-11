@@ -878,6 +878,25 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
           const next = selectFamiliarForChat(session?.familiarId ?? null);
           setView({ kind: "chat", sessionId, familiarId: next?.id ?? session?.familiarId ?? null });
         }}
+        onArchive={async (session) => {
+          const title = session.title || "New chat";
+          try {
+            // The same undo-safe sessions PATCH the chat list uses.
+            const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ archived: true }),
+            });
+            const json = (await res.json().catch(() => ({ ok: false }))) as { ok?: boolean };
+            if (!res.ok || !json.ok) throw new Error("refused");
+            announce(`“${title}” archived.`);
+            onSessionsChanged?.();
+            return true;
+          } catch {
+            announce(`Couldn’t archive “${title}”.`, "assertive");
+            return false;
+          }
+        }}
       />
     );
   }
@@ -1057,7 +1076,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
 
   return (
     // data-chat-view: whether a conversation (or a new chat) is showing, or
-    // the list. Phone CSS folds the section tabs away for a conversation (#5529).
+    // the list. Phone CSS folds Chat's header row away for a conversation (#5529).
     <div className="flex h-full min-w-0" data-chat-view={view.kind}>
       {/* The project-grouped rail that used to sit here is gone (cave-fh9so).
           The chat surface now docks ONE threads rail beside the conversation

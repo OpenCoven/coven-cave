@@ -7,12 +7,17 @@ on:
         description: Immutable candidate or release commit to validate
         required: true
         type: string
+      candidate-run:
+        type: string
+      candidate-tag:
+        type: string
       candidate:
         description: Enable candidate-only Crafts coverage
         type: boolean
         default: false
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -37,13 +42,37 @@ jobs:
           node-version: 24
 
       - run: pnpm install --frozen-lockfile
+      - id: candidate
+        name: Verify candidate static web evidence
+        if: github.event_name == 'push' && inputs.candidate-run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate-run }}
+          CANDIDATE_TAG: ${{ inputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse web-static
+
       - run: node scripts/check-conflict-markers.mjs
+        if: steps.candidate.outputs.verified != 'true'
+        env:
+          NEXT_PUBLIC_CAVE_CRAFTS: ''
       - run: pnpm lint
+        if: steps.candidate.outputs.verified != 'true'
+        env:
+          NEXT_PUBLIC_CAVE_CRAFTS: ''
       - run: pnpm typecheck
+        if: steps.candidate.outputs.verified != 'true'
+        env:
+          NEXT_PUBLIC_CAVE_CRAFTS: ''
       - run: pnpm check:tests-wired
+        if: steps.candidate.outputs.verified != 'true'
+        env:
+          NEXT_PUBLIC_CAVE_CRAFTS: ''
       - run: pnpm test:app
       - run: pnpm test:api
       - run: pnpm test:mobile
+      # Pull requests run the Automations release canary only when a file it
+      # imports changes (#6805); every candidate and release runs it here.
+      - run: pnpm canary:automations-release
 
       - name: ${{ inputs.candidate && 'Build with Turbopack flake retry' || 'Build release web bundle' }}
         # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).
@@ -77,3 +106,14 @@ jobs:
             sleep 1
           done
           node scripts/client-v1-release-smoke.mjs --origin "http://127.0.0.1:${COVEN_CAVE_PORT}"
+
+      - name: Retain web-static environment
+        if: inputs.candidate && github.event_name == 'push' && github.workflow_sha == inputs.ref
+        run: node scripts/release-lane-evidence.mjs record web-static
+      - name: Upload web-static environment
+        if: inputs.candidate && github.event_name == 'push' && github.workflow_sha == inputs.ref
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: validation-web-static-${{ github.run_id }}-${{ github.run_attempt }}
+          path: environment.json
+          retention-days: 7

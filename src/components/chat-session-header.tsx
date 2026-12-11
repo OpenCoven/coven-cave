@@ -29,6 +29,7 @@ export function SessionOverflowMenu({
   sessionId,
   hasTurns,
   onOpenDebug,
+  onOpenInNewWindow,
   onOpenGuidance,
   guidanceLabel = "Working with familiars",
   promotableFamiliars,
@@ -53,6 +54,7 @@ export function SessionOverflowMenu({
   /** Gates the Show-thinking toggle — pointless on an empty transcript. */
   hasTurns: boolean;
   onOpenDebug: () => void;
+  onOpenInNewWindow?: () => void;
   onOpenGuidance?: () => void;
   guidanceLabel?: string;
   promotableFamiliars: Familiar[];
@@ -74,6 +76,7 @@ export function SessionOverflowMenu({
 
   const sections = sessionMenuSections({
     sessionId: sessionId ?? null,
+    openInNewWindowAvailable: Boolean(onOpenInNewWindow),
     projectPickerAvailable: projects.length > 0 || Boolean(onAddProject),
     projectName: activeProject?.name ?? null,
     projectRoot: activeProject?.root ?? null,
@@ -101,6 +104,10 @@ export function SessionOverflowMenu({
       window.dispatchEvent(
         new CustomEvent("cave:continue-on-phone", { detail: { chatId: sessionId } }),
       );
+    },
+    "open-in-new-window": () => {
+      close();
+      onOpenInNewWindow?.();
     },
     project: () => {
       // Chain popovers: the kebab closes on this click; the picker

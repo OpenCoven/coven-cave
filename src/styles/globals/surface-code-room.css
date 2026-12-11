@@ -28,6 +28,17 @@
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border-hairline);
 }
+/* In the drawer's bar row (#6911) the pane bar is part of that row, not a
+   line of its own over the panes. */
+.code-term__tools .code-terminal-workspace__bar {
+  /* The row's width, so a narrow desk wraps the controls instead of pushing
+     the first ones off its left edge. */
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+  padding-block: 0;
+  border-bottom: 0;
+}
 .code-terminal-workspace__count {
   font-size: var(--text-2xs);
   color: var(--text-muted);
@@ -269,6 +280,20 @@
   --text-xl: calc(20px * var(--cave-screen-scale));
   --text-display: calc(28px * var(--cave-screen-scale));
 }
+/* Desk fields at the desk's own scale on desktop (#6914). The global
+   `input, textarea, select { font-size: max(16px, 1em) }` rule
+   (foundations.css) stops iOS Safari's focus-zoom, but it is unlayered, so it
+   also beat each field's layered text-xs/text-sm utility: the commit,
+   review-comment and branch fields rendered at 16px beside an 11px follow-up
+   field. A fine pointer that hovers has no focus-zoom, so there `revert-layer`
+   steps past the unlayered rule and the field's own utility sets its size.
+   `html` + :where() keeps this at (0,0,2): above the bare element rule, below
+   a field's own class rule. Touch keeps 16px. */
+@media (hover: hover) and (pointer: fine) {
+  html :where(.code-desk-page, .code-room, .code-room__inspector, .code-picker__panel) :is(input, textarea, select) {
+    font-size: revert-layer;
+  }
+}
 
 /* ── Header ── */
 .code-room__header {
@@ -288,6 +313,44 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
+}
+/* At split width the identity chips share the title row (#6911): a line of
+   their own under the session picker cost the viewer its height. They wrap
+   onto their own line only when the row has no room for them. */
+.code-room__header[data-split] .code-room__identity {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.code-room__header[data-split] .code-room__chips {
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: min(100%, 16rem);
+}
+/* Below split width the chips keep ONE row and scroll sideways (#6915):
+   wrapped, they took two or three rows above the viewer on a phone. Every
+   chip stays, and a long branch name is still cut short inside its own
+   chip. Where the session row leaves them 10rem (a phone on its side), they
+   join it, as at split width; on a phone held upright they take the next
+   line. The PR link's ring sits inside its box, where the scroller can't
+   clip it. */
+.code-room__header:not([data-split]) .code-room__identity {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.code-room__header:not([data-split]) .code-room__chips {
+  flex: 1 1 10rem;
+  flex-wrap: nowrap;
+  min-width: min(100%, 10rem);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.code-room__header:not([data-split]) .code-room__chip { flex: none; }
+.code-room__header:not([data-split]) .code-room__chip--link:focus-visible {
+  outline-offset: calc(-1 * var(--ring-width));
 }
 .code-room__header-actions {
   display: flex;
@@ -508,7 +571,18 @@
 /* The popover caps its height, so the panel and its list shrink to fit and
    the list scrolls (#5781): with more sessions than fit, the rest were
    clipped, out of reach of the pointer and the wheel. */
-.ui-popover:has(> .code-picker__panel) { display: flex; flex-direction: column; }
+.ui-popover:has(> .code-picker__panel) {
+  display: flex;
+  flex-direction: column;
+  /* An opaque panel (#6914): the list sits over the desk's own Reviewable and
+     All local chips, which read through it. */
+  background: var(--bg-panel);
+  /* Its full width from the first frame (#6914). The Popover places itself
+     before it applies its minWidth prop, so it clamped the picker by its
+     narrower content width, and the 352px panel then ran off the right edge
+     at 760px. This matches the picker's minWidth and the Popover's clamp. */
+  min-width: min(352px, calc(100vw - var(--space-2) * 2));
+}
 .code-picker__search {
   display: flex;
   flex: none;
@@ -530,7 +604,10 @@
   background: transparent;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+}
+/* Compact only where focus can't zoom (#6914); touch keeps 16px or more. */
+@media (hover: hover) and (pointer: fine) {
+  .code-picker__search-input { font-size: var(--text-sm); }
 }
 /* The desk's focus ring on the field's box (#5795): the input has no outline
    of its own, so the caret was the only sign of focus. */
@@ -809,7 +886,10 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .code-rail__tabs { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
-.code-rail__tab {
+/* "Full PR view" sits in the strip as a tab does (#6913): it had no rule,
+   took the body size and wrapped to two lines at 1280px. */
+.code-rail__tab,
+.code-rail__full {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -820,7 +900,9 @@
   font-size: var(--text-2xs);
   white-space: nowrap;
 }
-.code-rail__tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__tab:hover,
+.code-rail__full:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__full { flex: none; }
 .code-rail__tab[data-selected="true"] { background: var(--bg-hover); color: var(--text-primary); font-weight: 600; }
 .code-rail__tab-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .code-rail__spacer { flex: 1; }
@@ -864,6 +946,9 @@
 }
 .code-rail__bar-add { background: var(--color-success); }
 .code-rail__bar-del { background: var(--color-danger); }
+/* Beside the +/− totals in the changes header (#6912): a short ratio, not a
+   full-width strip that reads as review progress. */
+.code-rail__bar-track--inline { flex: none; width: var(--space-10); }
 .code-rail__add { color: var(--color-success); }
 .code-rail__del { color: var(--color-danger); }
 .code-rail__spine {
@@ -894,6 +979,13 @@
    name and the actions never do. A `flex: none` directory used to squeeze the
    name to nothing and push Edit / Copy past the edge at medium widths. */
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head { min-width: 0; }
+/* With a changed file's Diff / Source toggle the actions can outgrow a medium
+   viewer or a phone (#6912). The group moves whole to a second line, still
+   at the end, rather than running past the edge. */
+.workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-name {
   /* The name is what you are reading: it keeps its full width up to half the
      header and only truncates past that. */
@@ -968,13 +1060,25 @@
 
 /* ── Terminal bar + drawer ── */
 .code-term { display: flex; flex: none; flex-direction: column; }
+/* The bar row: the open/close strip, then the open drawer's pane controls,
+   which wrap under the strip on a narrow desk rather than run off it. */
+.code-term__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+.code-term__tools { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+.code-term__tools:empty { display: none; }
 .code-term__bar {
   display: flex;
+  flex: 1 1 20rem;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
+  align-self: stretch;
+  min-width: 0;
   padding: var(--space-1) var(--space-2);
-  border-top: 1px solid var(--border-hairline);
   background: var(--bg-panel);
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -1442,8 +1546,12 @@
   border-radius: var(--radius-sm);
   background: var(--bg-base);
   color: var(--text-primary);
-  font-size: var(--text-xs);
   resize: vertical;
+}
+/* Compact only where focus can't zoom (#6914): on touch the follow-up field
+   takes the global 16px, as every other text field does. */
+@media (hover: hover) and (pointer: fine) {
+  .code-composer__input { font-size: var(--text-xs); }
 }
 .code-composer__input::placeholder { color: var(--text-muted); }
 .code-composer__input:disabled { opacity: 0.6; }
@@ -1486,6 +1594,7 @@
    resize grips stay slim: Taller / Shorter and Widen / Restore are
    full-size controls for the same function, which 2.5.8 accepts. */
 .code-rail__tab,
+.code-rail__full,
 .code-terminal-workspace__action,
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-action {
   min-height: var(--space-6);
@@ -1520,11 +1629,37 @@
   }
 }
 
-/* Touch keeps the 44px interaction contract in the review rail (#5756):
-   Commit and Review rendered 22px tall at phone size, under even WCAG's
-   24px minimum. Desktop density is unchanged. */
+/* Touch keeps the 44px interaction contract across the whole desk (#5756,
+   #6915): Commit and Review rendered 22px tall at phone size, and Back, the
+   step and rail tabs, Next unviewed, the suggestions and the rest were 24px,
+   under even WCAG's 24px minimum. Spec 74 measures every control the phone
+   layout shows. Desktop density is unchanged. */
 @media (hover: none) and (pointer: coarse) {
-  .code-rail .ui-btn {
+  .code-room__header .ui-btn,
+  .code-room__chip--link,
+  .code-room__step,
+  .code-tree__filter,
+  .code-room .workspace-rail__empty-change,
+  .code-tabs__tab,
+  .code-term__bar,
+  .code-composer .ui-btn,
+  .code-composer__chip,
+  .code-composer__suggestion,
+  .code-rail .ui-btn,
+  .code-rail__tab,
+  .code-rail__full,
+  .code-rail__next,
+  .code-rail :is(input:not([type]), input[type="text"], textarea) {
+    min-height: var(--touch-target);
+  }
+  /* Square controls grow on both axes. */
+  .code-room__header .ui-icon-btn,
+  .code-tabs__close,
+  .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-action,
+  .code-rail .ui-icon-btn,
+  .code-rail .session-changes-panel__toolbar button,
+  .code-rail__action {
+    min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 }

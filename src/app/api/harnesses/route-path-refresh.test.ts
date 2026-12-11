@@ -70,6 +70,11 @@ else if (args[0] === 'which') {
       },
       grokLaunchCommandForBinary: (command) => ({ command, fixedArgs: [] }),
     },
+    // AGY resolves with the scoped env it is handed, never a synchronous refresh.
+    "@/lib/agy-bin": {
+      agyBin: () => "agy",
+      agyLaunchCommand: () => ({ command: "agy", fixedArgs: [] }),
+    },
     "@/lib/opencode-bin": {},
     "@/lib/openclaw-bridge": { listOpenClawAgents: async () => [] },
     "@/lib/grok-build": {},

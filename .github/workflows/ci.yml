@@ -12,8 +12,9 @@ on:
         description: Pull request number used for recovery concurrency
         required: true
         type: string
-  push:
-    branches: [main]
+  # No push trigger: re-running this fan-out after every merge to main cost
+  # about 25 jobs per merge against a shared pool of about 20 runners. Nightly
+  # validation judges main instead, and main-health reads it (#6806).
   pull_request:
     branches: [main]
 
@@ -30,11 +31,10 @@ on:
 # dispatch. The required check can never report while that runs.
 #
 # So a dispatch never cancels: with cancel-in-progress false it QUEUES behind
-# the in-flight run for that head and starts only once the group frees. Every
-# main push shares ci-main and cancels its predecessor, while pull requests and
-# their recovery dispatches continue to share their PR-scoped group.
+# the in-flight run for that head and starts only once the group frees. Pull
+# requests and their recovery dispatches share their PR-scoped group.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number || inputs.expected_pr_number || github.run_id) }}
+  group: ci-pr-${{ github.event.pull_request.number || inputs.expected_pr_number || github.run_id }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
@@ -46,11 +46,52 @@ permissions:
   actions: read
 
 jobs:
-  # This context is introduced alongside Frontend build during the protection
-  # migration. It is deliberately non-path-aware: a required check must report
-  # for every PR before branch protection can safely be switched to it.
+  # App and API checks run concurrently whenever frontend validation is selected.
+  api-tests:
+    name: Frontend API tests
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Refuse recovery SHA mismatch
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ACTUAL_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Recovery SHA mismatch: expected $EXPECTED_SHA but actual workflow SHA is $ACTUAL_SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
+          persist-credentials: false
+
+      # The required Frontend build rollup consumes this merge-tree result.
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree predates the merge-freshness guard (scripts/check-merge-tree-freshness.mjs is absent); refusing to run tests on a tree that cannot be the current merge (cave-d9xfq)."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:api
+
   pr-checks:
     name: PR checks
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -74,8 +115,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
-      # This job IS the required check; a green from it that ran a stale tree
-      # is the hazard this guard exists for (cave-d9xfq #4934).
+      # The required Frontend build rollup consumes this merge-tree result.
       - name: Refuse a stale merge-tree checkout
         if: github.event_name == 'pull_request'
         env:
@@ -103,10 +143,6 @@ jobs:
         name: Frontend app tests
         if: success() || failure()
         run: pnpm test:app
-      - id: api-suite
-        name: Frontend API tests
-        if: success() || failure()
-        run: pnpm test:api
       - id: mobile-suite
         name: Mobile tests
         if: success() || failure()
@@ -117,7 +153,6 @@ jobs:
         env:
           START_EPOCH: ${{ steps.clock.outputs.epoch }}
           APP_OUTCOME: ${{ steps.app-suite.outcome }}
-          API_OUTCOME: ${{ steps.api-suite.outcome }}
           MOBILE_OUTCOME: ${{ steps.mobile-suite.outcome }}
         run: |
           end_epoch=$(date +%s)
@@ -127,7 +162,7 @@ jobs:
             echo
             echo "- Duration: ${duration}s"
             echo "- Commit: $GITHUB_SHA"
-            echo "- Suites: app=$APP_OUTCOME api=$API_OUTCOME mobile=$MOBILE_OUTCOME"
+            echo "- Suites: app=$APP_OUTCOME mobile=$MOBILE_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
 
   paths:
@@ -141,6 +176,17 @@ jobs:
       e2e: ${{ steps.paths.outputs.e2e }}
       ios: ${{ steps.paths.outputs.ios }}
       docs: ${{ steps.paths.outputs.docs }}
+      conformance: ${{ steps.paths.outputs.conformance }}
+      windows: ${{ steps.paths.outputs.windows }}
+      canary: ${{ steps.paths.outputs.canary }}
+      agentic: ${{ steps.paths.outputs.agentic }}
+      full: ${{ steps.paths.outputs.full }}
+      phones: ${{ steps.paths.outputs.phones }}
+      e2e_shards: ${{ steps.paths.outputs.e2e_shards }}
+      e2e_shard_total: ${{ steps.paths.outputs.e2e_shard_total }}
+      e2e_mode: ${{ steps.paths.outputs.e2e_mode }}
+      e2e_specs: ${{ steps.paths.outputs.e2e_specs }}
+      validation_lanes: ${{ steps.paths.outputs.validation_lanes }}
       run_base_ref: ${{ steps.base_snapshot.outputs.run_base_ref }}
       run_base_sha: ${{ steps.base_snapshot.outputs.run_base_sha }}
     steps:
@@ -174,12 +220,30 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
+      # Conformance, Windows startup controls and the Automations canary run
+      # when a file they import changes; agentic E2E runs at release candidate
+      # and nightly (#6805). The `ci:full` label runs every lane. It is read
+      # live, so adding it and re-running the workflow (or pushing) applies it.
+      # A pull request runs only the Playwright specs it changes, in one job,
+      # and none when it changes no spec (#6822); a run without a pull request
+      # number keeps the path-based suite. The selector prints its reason to
+      # this step's log.
       - id: paths
         name: Select path-aware validation
         env:
-          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.expected_pr_number }}
+          BASE_SHA: ${{ steps.base_snapshot.outputs.run_base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.expected_sha || github.sha }}
-        run: node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          full=false
+          changed_specs=false
+          if [ -n "$PR_NUMBER" ]; then
+            full="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'any(.labels[]; .name == "ci:full")')"
+            changed_specs=true
+          fi
+          node scripts/ci-paths.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --full "$full" --changed-specs "$changed_specs" >> "$GITHUB_OUTPUT"
 
       - run: node scripts/check-conflict-markers.mjs
       - run: node --test scripts/ci-paths.test.mjs
@@ -385,29 +449,16 @@ jobs:
   frontend-validation:
     name: Frontend validation (${{ matrix.validation.name }})
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        validation:
-          - name: lint
-            command: lint
-          - name: typecheck
-            command: typecheck
-          - name: test wiring
-            command: check:tests-wired
-          - name: protocol conformance
-            command: test:conformance
-          - name: app tests
-            command: test:app
-          - name: API tests
-            command: test:api
-          - name: mobile tests
-            command: test:mobile
-          - name: Automations release canary
-            command: canary:automations-release
+        # Lint, typecheck, test wiring and the app, API and mobile suites run
+        # in PR checks; repeating them here doubled each PR's jobs (#6803).
+        # Select validation lists the lanes whose imports changed (#6805).
+        validation: ${{ fromJSON(needs.paths.outputs.validation_lanes) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -438,7 +489,7 @@ jobs:
   windows-conformance:
     name: Frontend validation (Windows startup controls)
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.windows == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -508,7 +559,7 @@ jobs:
         run: node scripts/build-with-retry.mjs
 
   frontend-e2e:
-    name: Frontend E2E (${{ matrix.shard }}/6)
+    name: Frontend E2E (${{ needs.paths.outputs.e2e_mode == 'specs' && 'changed specs' || format('{0}/{1}', matrix.shard, needs.paths.outputs.e2e_shard_total) }})
     needs: paths
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
@@ -518,7 +569,12 @@ jobs:
       matrix:
         # The 133-case serial group can span an entire eighth (#6392).
         # Six partitions retain every case without splitting serial suites.
-        shard: [1, 2, 3, 4, 5, 6]
+        # Pull requests run only the chart specs on Pixel 5 and iPhone 13
+        # (#6738) and leave the full phone projects to nightly, release
+        # candidate and ci:full, in four shards (#6804). A pull request that
+        # changes specs runs only those files, in one job with the phone
+        # projects whole (#6822). Select validation chooses all of it.
+        shard: ${{ fromJSON(needs.paths.outputs.e2e_shards) }}
     env:
       NEXT_PUBLIC_CAVE_CRAFTS: "1"
     steps:
@@ -558,6 +614,11 @@ jobs:
         id: e2e
         env:
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+          PLAYWRIGHT_SHARD_TOTAL: ${{ needs.paths.outputs.e2e_shard_total }}
+          CAVE_E2E_PHONE_PROJECTS: ${{ needs.paths.outputs.phones }}
+          # The changed specs, as JSON. The evidence runner validates and
+          # applies the list; it is never expanded into this script.
+          CAVE_E2E_SPEC_FILES: ${{ needs.paths.outputs.e2e_specs }}
         run: |
           set -euo pipefail
 
@@ -582,7 +643,7 @@ jobs:
           fi
 
           node scripts/playwright-ci-evidence.mjs \
-            --shard="$PLAYWRIGHT_SHARD/6" \
+            --shard="$PLAYWRIGHT_SHARD/$PLAYWRIGHT_SHARD_TOTAL" \
             --workers=1
 
       - name: Preserve Playwright execution evidence
@@ -606,7 +667,7 @@ jobs:
   frontend-e2e-agentic:
     name: Frontend E2E (agentic)
     needs: paths
-    if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.agentic == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -661,7 +722,7 @@ jobs:
 
   build:
     name: Frontend build
-    needs: [paths, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
+    needs: [paths, pr-checks, api-tests, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -683,11 +744,16 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          API_RESULT: ${{ needs.api-tests.result }}
+          PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
+          VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
+          WINDOWS_ENABLED: ${{ needs.paths.outputs.windows }}
           WINDOWS_CONFORMANCE_RESULT: ${{ needs.windows-conformance.result }}
           E2E_ENABLED: ${{ needs.paths.outputs.e2e }}
           FRONTEND_E2E_RESULT: ${{ needs.frontend-e2e.result }}
+          AGENTIC_ENABLED: ${{ needs.paths.outputs.agentic }}
           FRONTEND_E2E_AGENTIC_RESULT: ${{ needs.frontend-e2e-agentic.result }}
           IOS_ENABLED: ${{ needs.paths.outputs.ios }}
           IOS_RESULT: ${{ needs.ios.result }}
@@ -695,12 +761,22 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
-            test "$FRONTEND_VALIDATION_RESULT" = "success"
+            test "$API_RESULT" = "success"
+            test "$PR_CHECKS_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
+          fi
+          # Any value but an empty lane list requires the matrix to succeed,
+          # so a missing selector output fails closed.
+          if [ "$VALIDATION_LANES" != "[]" ]; then
+            test "$FRONTEND_VALIDATION_RESULT" = "success"
+          fi
+          if [ "$WINDOWS_ENABLED" = "true" ]; then
             test "$WINDOWS_CONFORMANCE_RESULT" = "success"
           fi
           if [ "$E2E_ENABLED" = "true" ]; then
             test "$FRONTEND_E2E_RESULT" = "success"
+          fi
+          if [ "$AGENTIC_ENABLED" = "true" ]; then
             test "$FRONTEND_E2E_AGENTIC_RESULT" = "success"
           fi
           if [ "$IOS_ENABLED" = "true" ]; then
@@ -811,10 +887,15 @@ jobs:
           cargo test --locked
 
       - name: Report skipped suites
-        if: needs.paths.outputs.frontend != 'true' || needs.paths.outputs.rust != 'true' || needs.paths.outputs.e2e != 'true' || needs.paths.outputs.ios != 'true' || needs.paths.outputs.docs != 'true'
+        if: needs.paths.outputs.full != 'true'
         run: |
           echo "frontend=${{ needs.paths.outputs.frontend }}"
           echo "rust=${{ needs.paths.outputs.rust }}"
-          echo "e2e=${{ needs.paths.outputs.e2e }}"
+          echo "e2e=${{ needs.paths.outputs.e2e }} (browser mode: ${{ needs.paths.outputs.e2e_mode }})"
           echo "ios=${{ needs.paths.outputs.ios }} (${{ needs.ios.result }})"
           echo "docs=${{ needs.paths.outputs.docs }}"
+          echo "conformance=${{ needs.paths.outputs.conformance }}"
+          echo "windows=${{ needs.paths.outputs.windows }}"
+          echo "canary=${{ needs.paths.outputs.canary }}"
+          echo "agentic=${{ needs.paths.outputs.agentic }} (release candidate, nightly, or the ci:full label)"
+          echo "phones=${{ needs.paths.outputs.phones }} (full Pixel 5 and iPhone 13 projects: release candidate, nightly, or the ci:full label)"

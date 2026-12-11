@@ -90,6 +90,21 @@ import {
 } from "@/lib/grok-build";
 import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
+  agyAccessNote,
+  agyDeniedActionsNotice,
+  AGY_REFUSAL_ENDED_TURN_TEXT,
+  agyFailureMessage,
+  agyIdentityPreamble,
+  addAgyUsage,
+  buildAgyChatArgs,
+  isAgyEffort,
+  parseAgyStreamEvents,
+  splitAgyModelEffort,
+  type AgyFailureKind,
+} from "@/lib/agy-chat";
+import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
+import { listAgyModelInventory } from "@/lib/server/agy-models";
+import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
   quarantineGrokSchema,
@@ -327,6 +342,7 @@ import {
 } from "@/lib/familiar-runtime";
 import { resolveRequestedRuntime, sshHostRegistry } from "@/lib/chat-hosts";
 import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
+import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import {
   parseCostUsd,
@@ -378,6 +394,7 @@ import {
   appliedModelControls,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
@@ -526,6 +543,10 @@ type SendBody = {
   /** Provenance for a brand-new conversation (e.g. "eval"). Stamped on the
    *  conversation file once, when it's first created. */
   origin?: SessionOrigin;
+  /** The workflow builder's draft when this chat is attached to it (#6821).
+   *  Untrusted: re-validated and bounded by parseWorkflowBuilderContext. It
+   *  only adds prompt context; it authorizes nothing. */
+  workflowBuilder?: unknown;
 };
 
 type OfflineChatQueuePayload = Pick<
@@ -2371,6 +2392,17 @@ async function postAdmittedChat(
       { status: 501, headers: { "content-type": "application/json" } },
     );
   }
+  // The Antigravity CLI is direct and local too (#6852): Cave owns its argv,
+  // permission mapping and stream parser, and has no SSH bridge for it.
+  if (binding.harness === "agy" && sshRuntime) {
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error: "Antigravity CLI chats run on this Cave host. Select a local runtime; SSH is not supported for it yet.",
+      }),
+      { status: 501, headers: { "content-type": "application/json" } },
+    );
+  }
   // Hermes, Grok Build, OpenCode, and compatible Copilot clients run directly.
   // Resolve their passive launch vehicles before asking any of those binaries
   // (or the generic Coven transport) about optional capabilities.
@@ -2379,6 +2411,7 @@ async function postAdmittedChat(
   const hermesDirect = !sshRuntime && binding.harness === "hermes";
   const openCodeDirect = !sshRuntime && binding.harness === "opencode";
   const grokDirect = !sshRuntime && binding.harness === "grok";
+  const agyDirect = !sshRuntime && binding.harness === "agy";
   const copilotDirect = !sshRuntime && binding.harness === "copilot";
   const copilotPluginDirs = copilotDirect
     ? await resolveBundledCopilotPluginDirs()
@@ -2552,6 +2585,13 @@ async function postAdmittedChat(
         launch: grokLaunchCommand(),
         env,
       });
+    } else if (agyDirect) {
+      const env = harnessSpawnEnv(body.familiarId);
+      localRuntimePlan = createLocalRuntimePlan({
+        runner: "agy",
+        launch: agyLaunchCommand(env),
+        env,
+      });
     } else if (codexDirect && codexDirectLaunch && codexSpawnEnv) {
       // The direct plan reuses the exact launch command and availability the
       // capability probe was gated on, so preflight, probe, and spawn cannot
@@ -2601,6 +2641,29 @@ async function postAdmittedChat(
           ? { availabilityRunner: "claude" as const }
           : {}),
       });
+    }
+  }
+  // A signed-out AGY turn waits 60 seconds for a browser sign-in before it
+  // fails, and an old AGY lacks flags this integration needs. Check both with
+  // `agy --version` and `agy usage --json` (no model turn) before spawning.
+  let agyVersion: string | null = null;
+  if (agyDirect && localRuntimePlan?.availability?.state === "ready") {
+    const preflight = await agyPreflight({
+      launch: { command: localRuntimePlan.command, fixedArgs: localRuntimePlan.fixedArgs },
+      env: localRuntimePlan.env,
+      cacheKey: body.familiarId,
+    });
+    agyVersion = preflight.version;
+    const message = agyPreflightMessage(preflight);
+    if (message) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          code: preflight.state === "signed_out" ? "runtime_signed_out" : "runtime_outdated",
+          error: message,
+        }),
+        { status: 409, headers: { "content-type": "application/json" } },
+      );
     }
   }
   const openCodeCapabilities = openCodeDirect
@@ -2887,6 +2950,7 @@ async function postAdmittedChat(
   // With no GitHub token in that env, the desktop's stored gh login counts
   // (#5845); only `gh auth status` is asked, no token is read or injected.
   const requestedConnectors = parseConnectorIds(body.connectors);
+  const workflowBuilder = parseWorkflowBuilderContext(body.workflowBuilder);
   const connectorEnv = !sshRuntime && localRuntimePlan ? localRuntimePlan.env : null;
   const githubStoredLogin =
     connectorEnv !== null &&
@@ -2948,6 +3012,7 @@ async function postAdmittedChat(
     !copilotStream &&
     !codexDirect &&
     binding.harness !== "grok" &&
+    binding.harness !== "agy" &&
     binding.harness !== "openclaw";
   const covenModelForwarding = covenModelProbeDecides
     ? await probeCovenCapabilityOutcome(covenRunModelFlagOutcome)
@@ -2982,7 +3047,7 @@ async function postAdmittedChat(
           ? true
           : codexDirect
             ? codexDirectCapabilities?.model === true
-            : binding.harness === "grok" || covenModelForwardingSupported;
+            : binding.harness === "grok" || binding.harness === "agy" || covenModelForwardingSupported;
   const explicitModelSelection = body.modelOverride !== undefined && body.modelOverride !== "";
   if (explicitModelSelection && requestedModel && runtimeModelProviderMismatch(binding.harness, requestedModel)) {
     // A fresh pick from another provider is refused with the same specific
@@ -3044,13 +3109,14 @@ async function postAdmittedChat(
     !openCodeDirect &&
     binding.harness !== "openclaw" &&
     binding.harness !== "grok" &&
+    binding.harness !== "agy" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsPermission)) ?? false);
   // Honor the requested access level. Unsupported Full access is refused at
   // launch admission; never turn a Build request into Claude's native plan mode.
   const directReadOnlyEnforcement =
     !sshRuntime &&
-    (Boolean(copilotStream) || grokDirect || (codexDirect && codexDirectCapabilities?.sandbox === true));
+    (Boolean(copilotStream) || grokDirect || agyDirect || (codexDirect && codexDirectCapabilities?.sandbox === true));
   // Read-only is a security boundary, not a best-effort preference. Refuse the
   // turn unless the selected direct transport enforces it itself or the local
   // Coven transport can forward its native read-only flag. In particular, an
@@ -3074,6 +3140,7 @@ async function postAdmittedChat(
     !openCodeDirect &&
     binding.harness !== "openclaw" &&
     binding.harness !== "grok" &&
+    binding.harness !== "agy" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsAddDir)) ?? false);
   // The Speed control rides `coven run --speed`, which the daemon maps onto
@@ -3100,6 +3167,7 @@ async function postAdmittedChat(
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+    ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
   const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
     body,
@@ -3258,12 +3326,26 @@ async function postAdmittedChat(
   const grokLaunchModel = grokDirect
     ? runtimeModelIdForLaunch("grok", grokForwardModel)
     : null;
+  // An AGY familiar never inherits Cave's global default model: it names
+  // another provider's model, which AGY would reject. A selected AGY model is
+  // launched as its family plus `--effort` (Val's decision on #6850): AGY
+  // rejects a suffixed id with a different effort.
+  const agySelectedModel = agyDirect && modelState.source !== "global-default"
+    ? cleanModelId(desiredModel)?.replace(/^google\//i, "") || null
+    : null;
+  const agyModelLaunch = agySelectedModel ? splitAgyModelEffort(agySelectedModel) : null;
+  // The effort choices are the selected family's own (#6851). A turn uses
+  // the last good list and runs `agy models` only when there has never been
+  // one; with no list there is no effort control.
+  const agyInventoryModels = agySelectedModel
+    ? (await listAgyModelInventory(body.familiarId, { staleOk: true }).catch(() => null))?.models
+    : undefined;
   // Controls are negotiated after model resolution and before any prompt or
   // argv is built. A native Hermes control is available only for its verified
   // Responses API transport; the CLI path must fail closed rather than quietly
   // turning a provider setting into prompt prose.
   const controlCapabilities = withForwardableRuntimeCliControls(
-    modelControlCapabilities(binding.harness, desiredModel)
+    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     forwardableControlParameters,
   );
@@ -3410,14 +3492,15 @@ async function postAdmittedChat(
   // An SSH/unknown relay cannot borrow a local schema or local hook contract.
   const launchActivity = runtimeActivityForAdapter(
     sshRuntime ? "ssh" : hermesApi ? "api"
-      : codexDirect || copilotDirect || openCodeDirect || grokDirect || hermesDirect ? "direct" : "coven",
+      : codexDirect || copilotDirect || openCodeDirect || grokDirect || agyDirect || hermesDirect ? "direct" : "coven",
     sshRuntime ? undefined : codexSchema ? codexSchema.toolItemTypes.length > 0
       : binding.harness === "claude" ? claudeCompatibility?.kind === "compatible" && !claudeCompatibility.stale
       : copilotStream ? true : openCodeDirect ? openCodeCompatibility?.mode === "structured" && schemaSupportsToolCalls(openCodeCompatibility.schema)
       : grokDirect ? grokCompatibility?.mode === "structured" && schemaSupportsToolCalls(grokCompatibility.schema)
+      : agyDirect ? true
       : hermesDirect ? Boolean(hermesApi) : undefined,
     sshRuntime ? undefined : codexSchema ? codexSchemaSupportsReasoning(codexSchema)
-      : hermesDirect ? Boolean(hermesApi) : copilotStream || openCodeDirect || grokDirect ? false : undefined,
+      : hermesDirect ? Boolean(hermesApi) : copilotStream || openCodeDirect || grokDirect || agyDirect ? false : undefined,
     !sshRuntime && binding.harness === "claude",
   );
   const responseMetadata: ChatResponseMetadata = {
@@ -3425,7 +3508,7 @@ async function postAdmittedChat(
     harness: binding.harness,
     runtimeIdentity: runtimeIdentityForLaunch(binding.harness,
       sshRuntime ? null : codexRouting.mode === "direct" ? codexRouting.report.version
-        : claudeRuntime?.version ?? copilotCapability?.version ?? openCodeCapabilities?.version ?? grokCapabilities?.version ?? null, launchActivity),
+        : claudeRuntime?.version ?? copilotCapability?.version ?? openCodeCapabilities?.version ?? grokCapabilities?.version ?? agyVersion ?? null, launchActivity),
     inferenceRouteId: inferencePlan.route.id,
     inferenceRouteFingerprint: inferencePlan.fingerprint,
     inferenceProvider: inferencePlan.route.provider,
@@ -3547,7 +3630,7 @@ async function postAdmittedChat(
                       filesSupported: imagesSupported,
                       attachmentFilePaths,
                     }),
-                    { modelControls: promptModelControls, connectors: turnConnectors },
+                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
                     { origin: generationOrigin },
                   ),
                   mentionedFiles,
@@ -3648,7 +3731,9 @@ async function postAdmittedChat(
         ? codexDirectLaunchModel
         : grokDirect
           ? grokLaunchModel
-          : forwardModel) ?? undefined;
+          : agyDirect
+            ? agySelectedModel
+            : forwardModel) ?? undefined;
   const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
   const claudeWriteScopeSupported = claudeScopedWrite
     ? ((await probeCovenCapability(covenRunSupportsWriteScope)) ?? false) : false;
@@ -3717,6 +3802,25 @@ async function postAdmittedChat(
       })
     : [];
   const forwardAddDirs = addDirForwardingEnabled && !sshRuntime ? grantDirs : [];
+  // AGY edits every `--add-dir` root and its working directory in Full access,
+  // so a write grant over Cave's private state (often a group grant) is refused
+  // the way Claude's scoped write refuses it, naming the grant (#6853).
+  if (agyDirect && body.permissionMode !== "read") {
+    const overlap = await describePrivateStateWriteOverlap({
+      familiarId: body.familiarId,
+      familiarName: binding.display_name?.trim() || body.familiarId,
+      writableProjects: effectiveAccessibleProjects
+        .filter(entry => entry.access === "write")
+        .map(entry => entry.project),
+      primaryProjectId: authorizedProjectId,
+      familiarWorkspace: resolvedFamiliarWorkspace,
+      primaryRoot: cwd,
+    });
+    if (overlap) {
+      return Response.json({ ok: false, code: "scoped_write_unavailable",
+        reason: "cave_private_state_overlap", overlap, error: overlap.message }, { status: 409 });
+    }
+  }
   const runtimeAccessFingerprint = buildRuntimeAccessFingerprint({
     primaryRoot: cwd,
     permissionMode: body.permissionMode === "read" ? "read" : "full",
@@ -3804,6 +3908,25 @@ async function postAdmittedChat(
       if (hermesLaunchModel) a.push("--model", hermesLaunchModel);
       a.push("--query", prompt);
       return a;
+    }
+    if (agyDirect) {
+      // AGY has no system-prompt flag; the identity rides the prompt.
+      const identity = agyIdentityPreamble(
+        body.familiarId,
+        binding.display_name,
+        binding.role,
+      );
+      const thinking = controlValidation.values.reasoning;
+      const agyPermission = body.permissionMode === "read" ? "read" : "full";
+      const preamble = [identity, agyAccessNote(agyPermission)].filter(Boolean).join("\n");
+      return buildAgyChatArgs({
+        prompt: `${preamble}\n\n${prompt}`,
+        resumeConversationId: resumeSessionId,
+        model: agyModelLaunch?.family ?? null,
+        effort: isAgyEffort(thinking) ? thinking : agyModelLaunch?.effort ?? null,
+        permissionMode: agyPermission,
+        writeGrantDirs: grantDirs,
+      });
     }
     if (grokDirect) {
       grokSessionHint = resumeSessionId ? null : crypto.randomUUID();
@@ -4206,6 +4329,19 @@ async function postAdmittedChat(
       // ID on resumed turns. Always retain the latest event-provided native ID
       // for the next CLI resume, while only announcing the stable Cave ID.
       let openCodeSessionId: string | null = null;
+      // AGY's native conversation id, from its first `init` (or `result`)
+      // event. Retained for the next `--conversation`, including after a
+      // stopped turn, which AGY still saves.
+      let agyConversationId: string | null = null;
+      // AGY's `result.usage` is cumulative for the whole conversation on a
+      // resumed turn; per-step usage is not. Sum the steps for this turn.
+      let agyTurnUsage: TurnUsage | undefined;
+      let agyFailure: AgyFailureKind | null = null;
+      // AGY ends a headless turn when it refuses a tool call, often with no
+      // reply. The empty-reply copy then names the refusal, not setup.
+      let agyRefusedAction = false;
+      let agyProcessFailed = false;
+      let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
       // separately from Cave's stable conversation id on the direct path.
       let codexSessionId: string | null = null;
@@ -4307,6 +4443,7 @@ async function postAdmittedChat(
           ?? (claudeCompatibility?.kind === "compatible" && !claudeCompatibility.stale ? claudeCompatibility.profile.id : null)
           ?? copilotStream?.protocol.id
           ?? grokCompatibility?.schema?.id
+          ?? (agyDirect ? "agy-stream-json-1.5" : null)
           ?? openCodeCompatibility?.schema?.id
           ?? (hermesApi ? "hermes-responses-v1" : null),
       });
@@ -4990,6 +5127,102 @@ async function postAdmittedChat(
         quarantineGrokProtocol("malformed-jsonl-event");
       };
 
+      // Antigravity CLI stream-json (#6852). Every stdout line is a protocol
+      // frame; the parser and its fixtures live in src/lib/agy-chat.ts. AGY
+      // values are untrusted: tool output goes only to tool bubbles, and an
+      // error string is reduced to a fixed category, never shown verbatim.
+      const MAX_AGY_FRAME_CHARS = 512 * 1024;
+      const handleAgyLine = (line: string) => {
+        if (line.length > MAX_AGY_FRAME_CHARS || !line.trimStart().startsWith("{")) {
+          recordStdoutErrorTail("Antigravity CLI wrote an unframed line", true);
+          return;
+        }
+        let raw: unknown;
+        try {
+          raw = JSON.parse(line);
+        } catch {
+          recordStdoutErrorTail("Antigravity CLI wrote a malformed event", true);
+          return;
+        }
+        for (const event of parseAgyStreamEvents(raw)) {
+          switch (event.kind) {
+            case "init":
+              if (event.conversationId) {
+                agyConversationId = event.conversationId;
+                if (!sessionId) announceSession(event.conversationId);
+              }
+              break;
+            case "text":
+              assistantText += event.text;
+              push({ kind: "assistant_chunk", text: event.text });
+              break;
+            case "tool_start": {
+              boundarySentinel?.observe(event.name, event.input);
+              const started = toolTracker.envelopeToolStart(
+                event.id,
+                event.name,
+                formatToolInputValue(event.input),
+                assistantText.length,
+              );
+              if (started) push({ kind: "tool_use", ...started });
+              const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
+              if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
+              break;
+            }
+            case "tool_end": {
+              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
+              if (ended) push({ kind: "tool_use", ...ended });
+              break;
+            }
+            case "step_usage":
+              agyTurnUsage = addAgyUsage(agyTurnUsage, event.usage);
+              break;
+            case "result": {
+              if (event.conversationId) {
+                agyConversationId ??= event.conversationId;
+                if (!sessionId) announceSession(event.conversationId);
+              }
+              agyFailure = event.failure;
+              if (event.failure === "conversation_not_found") resumeFailed = true;
+              result = {
+                ...result,
+                is_error: !event.ok,
+                // Result usage is cumulative across a resumed conversation;
+                // the summed step usage is this turn's.
+                usage: agyTurnUsage,
+              };
+              const notice = agyDeniedActionsNotice(
+                event.deniedActions,
+                body.permissionMode === "read" ? "read" : "full",
+              );
+              if (notice) {
+                agyRefusedAction = true;
+                pushProgress("agy-permission", notice, "notice");
+              }
+              if (!event.ok && event.failure !== "interrupted") {
+                recordStdoutErrorTail("Antigravity CLI returned an error result", true);
+              }
+              break;
+            }
+            case "unknown":
+              // A new AGY event type: keep the turn going and report its
+              // shape once (event name and key names, never values).
+              if (!agyUnknownEventNoticeSent) {
+                agyUnknownEventNoticeSent = true;
+                pushProgress(
+                  "agy-compatibility",
+                  "Antigravity CLI sent an event Cave does not recognize; some activity may be missing",
+                  "notice",
+                  `unknown-event:${event.fingerprint}`,
+                );
+              }
+              break;
+            case "ignore":
+              break;
+          }
+        }
+      };
+
       const handleOpenCodeLine = (line: string) => {
         // Current OpenCode can write a human-oriented permission control
         // notice to stdout. Only structured mode has framing sufficient to
@@ -5288,7 +5521,9 @@ async function postAdmittedChat(
         // distinguish a real resume failure from an assistant reply quoting it.
         // Preserve every line rather than converting ordinary reply text into
         // a dropped retry signal.
-        if (!openCodePlainFallback && RESUME_ERR_RE.test(line)) resumeFailed = true;
+        // AGY frames carry assistant text that may quote these phrases; its
+        // missing-conversation result is classified by the parser instead.
+        if (!openCodePlainFallback && !agyDirect && RESUME_ERR_RE.test(line)) resumeFailed = true;
         const isJson = !hermesDirect && line.startsWith("{") && line.endsWith("}");
         // JSON.parse accepts primitive roots too. Claude needs those values to
         // reach the redacted compatibility boundary instead of plain stdout.
@@ -5304,6 +5539,10 @@ async function postAdmittedChat(
           // Plain Grok fallback must not make a structured envelope with
           // leading whitespace look like harmless assistant prose.
           handleGrokLine(line, isJson || /^[{\[]/.test(line.trimStart()));
+          return;
+        }
+        if (agyDirect) {
+          handleAgyLine(line);
           return;
         }
         if (openCodeDirect) {
@@ -6304,7 +6543,7 @@ async function postAdmittedChat(
             // OpenCode normally emits a JSON error envelope, but older CLI
             // builds can exit non-zero with only stderr. Do not mistake that
             // failed invocation for a successful model application below.
-            if ((openCodeDirect || copilotStream || grokDirect) && code !== 0) {
+            if ((openCodeDirect || copilotStream || grokDirect || agyDirect) && code !== 0) {
               result = { ...result, is_error: true };
             }
             // Direct Codex can exit non-zero before (or without) a terminal
@@ -6315,6 +6554,9 @@ async function postAdmittedChat(
             }
             if (grokDirect && code !== 0 && !runHandle.stopRequested) {
               grokProcessFailed = true;
+            }
+            if (agyDirect && code !== 0 && !runHandle.stopRequested) {
+              agyProcessFailed = true;
             }
             if (binding.harness === "claude" && claudeInnerLaunchMissing) {
               const message = missingRunnerMessage("claude");
@@ -6593,6 +6835,11 @@ async function postAdmittedChat(
         // Same for a failed direct Codex resume: the fresh attempt's
         // thread.started supplies the replacement thread id.
         codexSessionId = null;
+        // And for AGY: the fresh attempt's init supplies a new conversation.
+        agyConversationId = null;
+        agyTurnUsage = undefined;
+        agyFailure = null;
+        agyProcessFailed = false;
         hermesResponseId = null;
         hermesPreviousResponseId = null;
         assistantFilter = new AssistantFilter({ passthrough: rawStdoutHarness });
@@ -6780,6 +7027,25 @@ async function postAdmittedChat(
         push({ kind: "error", code: failure.code, message: failure.message });
       }
 
+      // AGY failures map to fixed copy. A stop is not a failure, and a missing
+      // conversation was already retried fresh above.
+      if (
+        !launchFailure &&
+        agyDirect &&
+        !runHandle.stopRequested &&
+        (agyFailure !== null || agyProcessFailed) &&
+        agyFailure !== "interrupted" &&
+        agyFailure !== "conversation_not_found"
+      ) {
+        const failure = agyFailure
+          ? { code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed, message: agyFailureMessage(agyFailure) }
+          : runtimeProcessFailure("agy");
+        launchFailure = failure;
+        result.is_error = true;
+        pushProgress("harness-start", "Antigravity CLI did not finish the turn", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message });
+      }
+
       if (!launchFailure && grokProcessFailed && !assistantText.trim()) {
         const failure = runtimeProcessFailure("grok");
         launchFailure = failure;
@@ -6805,26 +7071,34 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        // Empty-response diagnostic: when the harness reports done but never
-        // produced assistant text, the user otherwise sees a silent empty
-        // bubble. Synthesize a short explanation so they know what to do.
-        const harness = binding.harness;
-        const durMs = result.duration_ms;
-        const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
-        const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
-        // No adapter designates raw process diagnostics as display content.
-        // They remain private inputs to existing recovery classification.
-        const diagnosticHint = tailSource.length
-          ? "Runtime diagnostic output was withheld to protect local data. "
-          : "";
-        const diagnostic = result.is_error
-          ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
-          : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
-        pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
-        assistantText = diagnostic;
-        result.is_error = true;
-        push({ kind: "assistant_chunk", text: diagnostic });
-        push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
+        if (agyRefusedAction) {
+          // The permission notice above says what AGY refused. This is not a
+          // setup problem, so no setup recovery and no /doctor hint.
+          pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
+          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          push({ kind: "assistant_chunk", text: assistantText });
+        } else {
+          // Empty-response diagnostic: when the harness reports done but never
+          // produced assistant text, the user otherwise sees a silent empty
+          // bubble. Synthesize a short explanation so they know what to do.
+          const harness = binding.harness;
+          const durMs = result.duration_ms;
+          const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
+          const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
+          // No adapter designates raw process diagnostics as display content.
+          // They remain private inputs to existing recovery classification.
+          const diagnosticHint = tailSource.length
+            ? "Runtime diagnostic output was withheld to protect local data. "
+            : "";
+          const diagnostic = result.is_error
+            ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
+            : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
+          assistantText = diagnostic;
+          result.is_error = true;
+          push({ kind: "assistant_chunk", text: diagnostic });
+          push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
+        }
       }
 
       // Created-row leak sweep (bd cave-p08l): `coven run` registers the
@@ -6910,7 +7184,11 @@ async function postAdmittedChat(
       // do not overwrite the previous native id (or record a changed sandbox
       // profile) and accidentally let a later read turn resume the old full
       // access session.
-      const harnessSessionId = grokDirect
+      const harnessSessionId = agyDirect
+        // A turn that failed before AGY's init (an unknown model, a sign-in
+        // failure) leaves the previous conversation id untouched.
+        ? agyConversationId ?? existingConversation?.harnessSessionId ?? null
+        : grokDirect
         ? grokSessionId
  : openCodeDirect
           // Plain output has no new native id to announce, but a token is

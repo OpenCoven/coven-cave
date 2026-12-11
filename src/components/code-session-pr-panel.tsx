@@ -661,6 +661,11 @@ function ActionsSection({
     }
   }
 
+  // Review and merge act on an open PR only (#6913): Comment and Approve
+  // stayed on a merged PR. The header above prints its state and links to
+  // GitHub.
+  if (!mergeable) return null;
+
   return (
     <section aria-label="Review and merge" className="flex flex-col gap-2">
       <h3 className="text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
@@ -694,16 +699,14 @@ function ActionsSection({
           </Button>
         )}
         <span className="ml-auto" />
-        {mergeable ? (
-          <Button
-            size="sm"
-            disabled={busy != null || mergeBlocked != null}
-            aria-describedby={mergeBlocked ? "code-pr-merge-blocked" : undefined}
-            onClick={merge}
-          >
-            {busy === "merge" ? "Merging…" : confirmMerge ? "Confirm squash merge" : "Squash merge"}
-          </Button>
-        ) : null}
+        <Button
+          size="sm"
+          disabled={busy != null || mergeBlocked != null}
+          aria-describedby={mergeBlocked ? "code-pr-merge-blocked" : undefined}
+          onClick={merge}
+        >
+          {busy === "merge" ? "Merging…" : confirmMerge ? "Confirm squash merge" : "Squash merge"}
+        </Button>
         {confirmMerge && busy == null ? (
           <Button size="sm" variant="ghost" onClick={() => setConfirmMerge(false)}>
             Cancel
@@ -711,7 +714,7 @@ function ActionsSection({
         ) : null}
       </div>
       {ownPull ? <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{OWN_PR_REVIEW_NOTE}</p> : null}
-      {(mergeable && mergeBlocked) || headBlocked ? (
+      {mergeBlocked ? (
         <p id="code-pr-merge-blocked" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
           {mergeBlocked}
         </p>
@@ -759,7 +762,20 @@ function PrReviewBlock({
   );
 }
 
-export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
+export function CodeSessionPrPanel({
+  row,
+  mergedPrKey: deskMergedPrKey = null,
+  onMerged: onDeskMerged,
+}: {
+  row: SessionRow;
+  /** The PR the desk knows was merged here, `repo#number` (#6913). The desk
+   *  holds it so its header chip says merged in the same render as this tab,
+   *  and so it outlives a switch to another rail tab. */
+  mergedPrKey?: string | null;
+  /** The merge landed: the desk records the PR, in the same update as this
+   *  panel's own notice. */
+  onMerged?: (prKey: string) => void;
+}) {
   const workRoot = codeSessionWorkRoot(row);
   const branch = codeSessionBranch(row);
   const snapshot = useStageSnapshot(workRoot, branch);
@@ -777,7 +793,7 @@ export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
   // session to another PR, the old one's checks, head and armed merge
   // confirmation stayed on screen for the new one.
   const prKey = hasPr && pr ? `${pr.repo}#${pr.number}` : null;
-  const mergedHere = prKey !== null && mergedPrKey === prKey;
+  const mergedHere = prKey !== null && (mergedPrKey === prKey || deskMergedPrKey === prKey);
   const prState = mergedHere ? "merged" : pr?.state;
 
   return (
@@ -818,6 +834,7 @@ export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
             trustedForActions={trustedForActions}
             onMerged={() => {
               setMergedPrKey(prKey);
+              onDeskMerged?.(prKey);
               setActedTick((t) => t + 1);
               // The branch's PR changed: the composer's chip reads it again
               // (#5795), rather than keeping "open" until its next poll.

@@ -47,7 +47,7 @@ export function publishChatDebugState(token: symbol, next: ChatDebugSnapshot): v
 }
 
 /** No-op unless `token` is the current publisher. Two ChatViews can coexist
- *  (main surface + right-panel Chat tab); one unmounting must not wipe state
+ *  (for example, in split panes); one unmounting must not wipe state
  *  the other published after it. */
 export function clearChatDebugState(token: symbol): void {
   if (publisher !== token) return;

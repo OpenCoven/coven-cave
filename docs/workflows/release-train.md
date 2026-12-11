@@ -29,7 +29,7 @@ Steps 11 to 13 are what follows a release.
 1. Confirm no open PR is meant for this release.
    `pnpm release:train preflight`
 2. Confirm `origin/main` is current, holds every intended commit and is green.
-   Same phase; it reports the latest main CI run and any open stamp PR.
+   Preflight reports the latest scheduled default-branch nightly, its age and tested commit, the distance to current main, and any open stamp PR. A successful completed nightly on the current commit satisfies the health check.
 3. Create the `release/stamp-vX.Y.Z` worktree from current `origin/main` with
    `git worktree add --no-track`.
    `pnpm release:train stamp --version X.Y.Z` prints the exact command.
@@ -118,3 +118,17 @@ observed.
 A phase exits 1 when its check does not pass and says what is missing. Fix the
 cause and run the phase again; nothing needs resetting. `pnpm release:train`
 shows the phase the release is really in at any time.
+
+## Reusing candidate validation on the final tag
+
+Signed promotion supplies the candidate run and tag. On a final-tag push, each eligible job checks the run, attempt, workflow and source revision, required jobs, artifact identity and archive digest, and the local toolchain before consuming a candidate result. Missing evidence or an environment mismatch runs the original checks. Manual recovery runs every selected check.
+
+| Final validation | Candidate evidence and inputs |
+| --- | --- |
+| Conflict markers, lint, typecheck and wiring | Same web workflow, static commands, empty Crafts flag, lockfile, Node, pnpm and hosted image version |
+| App, API, mobile, release canary, built web and Client v1 smoke | Execute on the final release profile. Candidate suites and the built server enable Crafts. |
+| Each of six Playwright shards and the agentic job | Exact command arguments, verified executed cases, runner version, Docker image ID, Node, pnpm, lockfile and agentic setting |
+| Ubuntu, Windows and macOS packaged runtimes | Execute conformance and bundle tests with the resolved native packages, downloaded speech assets and release tooling. These jobs have no complete receipt covering those external inputs. |
+| Windows native behavior | Same shared action, diagnostics fixture, source, runner version, Cargo lock and resolved compiler. Candidate qualification also executes two additional native checks. |
+
+The complete Playwright artifact inventory must survive for the authorized attempt. The release job log reports the reuse decision. Rollback readiness, daemon availability, signing, publication and installed acceptance continue through the release train.

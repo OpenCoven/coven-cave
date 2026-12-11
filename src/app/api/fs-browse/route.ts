@@ -12,6 +12,8 @@ import {
   listSubdirs,
 } from "@/lib/server/home-browse";
 import { resolveAllowedProjectSubpath } from "@/lib/server/project-paths";
+import { readGitOriginUrl } from "@/lib/server/git-origin";
+import { gitHubRepoSlug } from "@/lib/github-repo-link";
 
 /**
  * Directory browser for the "New project" folder picker on the web build
@@ -32,6 +34,10 @@ import { resolveAllowedProjectSubpath } from "@/lib/server/project-paths";
  * through the ordinary browse path, so it grants no reach the walk below
  * wouldn't already allow.
  *
+ * `?remote=1&dir=…` answers the folder's GitHub `origin` as `owner/repo`, or
+ * null, so the New project dialog can fill in the repository (#6845). It reads
+ * the git config file and never runs git, and only a GitHub slug leaves.
+ *
  * Security: loopback-only (a phone on the tailnet must not browse the host's
  * filesystem), and every requested path is re-derived from its volume root by
  * resolveBrowsableDir's trusted directory walk — anything else returns 403.
@@ -49,6 +55,17 @@ export async function GET(req: NextRequest) {
   const includeHidden = req.nextUrl.searchParams.get("hidden") === "1";
 
   const requested = req.nextUrl.searchParams.get("dir");
+
+  if (req.nextUrl.searchParams.get("remote") === "1") {
+    // A typed `~/code/app` is home-relative, as the dialog accepts it.
+    const raw = (requested ?? "").trim();
+    const target = raw === "~" ? "" : raw.startsWith("~/") ? raw.slice(2) : raw;
+    if (!target && raw !== "~") return NextResponse.json({ ok: true, remote: null });
+    const dir = resolveBrowsableDir(target);
+    if (!dir) return NextResponse.json({ ok: false, error: "path not allowed" }, { status: 403 });
+    return NextResponse.json({ ok: true, remote: gitHubRepoSlug(readGitOriginUrl(dir)) });
+  }
+
   if ((requested ?? "").trim() === DRIVES_LOCATION) {
     const entries = listSystemRootEntries().map((entry) => ({ ...entry, workspace: false }));
     // A volume root is never dot-prefixed, so this listing has nothing to

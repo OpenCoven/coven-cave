@@ -22,17 +22,17 @@ assert.match(inspector, /blamed by the fray/, "blamed strand is visibly marked")
 assert.match(inspector, /current vs expected/, "diff block labeled");
 assert.match(inspector, /could not observe — treated as blocked, not healthy/, "null observation fails closed");
 
-// strand referent kept: fiber of commitment, channel survival
-assert.match(inspector, /fiber of commitment/, "strand referent stated");
-assert.match(inspector, /survive that channel/, "channel-survival rule stated");
-assert.match(inspector, /fray it on\s+every structured channel/, "zero-strand consequence stated");
+// strand referent kept: one piece of evidence, channel survival
+assert.match(inspector, /Each strand is one piece of evidence/, "strand referent stated in plain words (#6749)");
+assert.match(inspector, /holds on a channel only while the strands\s+that channel needs pass/, "channel-survival rule stated");
+assert.match(inspector, /every channel that needs evidence fails its check and the thread\s+frays there/, "zero-strand consequence stated");
 
 // lineage: strand -> ward_audit entries -> source (R7 marked, never dropped)
 assert.match(inspector, /Audit lineage/, "lineage section present");
 assert.match(inspector, /annotateLineage\(auditState\.data, knownProposalIds\)/, "lineage annotated against known proposals");
 assert.match(inspector, /unresolved reference/, "unresolved proposal refs are marked");
 assert.match(inspector, /verified empty, not an error/, "empty lineage is honest, not alarming");
-assert.match(inspector, /meta\.sourceCursor/, "lineage shows the source cursor");
+assert.match(inspector, /aria-expanded=\{sourceOpen\}[\s\S]*"Source"[\s\S]*meta\.sourceCursor/, "lineage keeps the source cursor one press away behind a button disclosure (#6749)");
 // blocked reads render the blocked message, never an empty-healthy list
 assert.match(inspector, /strandsState\.message/, "blocked strand read shows why");
 assert.match(inspector, /auditState\.message/, "blocked audit read shows why");

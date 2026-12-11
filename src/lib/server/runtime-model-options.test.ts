@@ -257,6 +257,14 @@ for (const runtime of ["codex", "claude", "copilot", "grok", "hermes", "opencode
   });
   assert.equal(inventory.discoveryIssue, "discovery-failed", `${runtime} discovery failure must remain distinguishable from managed models`);
 }
+for (const runtime of ["codex", "claude"]) {
+  const empty = async () => ({ models: [], provenance: "live" as const });
+  const inventory = await listRuntimeModelInventory(runtime, "sage", {
+    listCodexInventory: empty, listClaudeInventory: empty,
+  });
+  assert.equal(inventory.discoveryIssue, "no-models");
+  assert.notEqual(inventory.availability, "available");
+}
 assert.equal((await listRuntimeModelInventory("openclaw")).discoveryIssue, "runtime-managed");
 
 for (const [runtime, id] of [

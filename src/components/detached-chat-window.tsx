@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
   useCallback,
   useEffect,
@@ -13,11 +14,8 @@ import {
 import "@/styles/detached-chat-window.css";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { FirstUseProvider } from "@/components/first-use-provider";
-import {
-  RIGHT_CHAT_DRAFT_KEY_PREFIX,
-  RightChatPanel,
-  type RightChatPanelController,
-} from "@/components/right-chat-panel";
+import type { ChatRouterHandle } from "@/components/chat-router";
+import { filterVisibleChatSessions } from "@/lib/chat-projects";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -33,7 +31,6 @@ import {
   CHAT_WINDOW_MAIN_REQUEST_EVENT,
   CHAT_WINDOW_NEW_CHAT,
   CHAT_WINDOW_TARGET_EVENT,
-  adoptPanelComposerDrafts,
   chatWindowActivityLabel,
   chatWindowChatState,
   chatWindowTargetFromEvent,
@@ -55,26 +52,29 @@ import { replaceHistoryUrl } from "@/lib/history-url";
 import { openSystemBrowserUrl, routeExternalUrlsToSystemBrowser } from "@/lib/open-external";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { relativeTime } from "@/lib/relative-time";
-import { eligibleRightChatSessions } from "@/lib/right-chat-session";
 import { sessionLifecycleLabel } from "@/lib/session-lifecycle";
 import { sessionRailTitle } from "@/lib/session-rail-title";
 import { WorkspaceSurfacePreferencesProvider } from "@/lib/surface-preferences";
 import { isTauri } from "@/lib/tauri-platform";
 import { useChatSessionList } from "@/lib/use-chat-session-list";
 import { useFamiliarRoster } from "@/lib/use-familiar-roster";
-import { useFocusTrap } from "@/lib/use-focus-trap";
+import { FocusTrapOwnerHiddenContext, useFocusTrap } from "@/lib/use-focus-trap";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { useMediaQuery } from "@/lib/use-viewport";
 import type { Familiar, SessionRow } from "@/lib/types";
 
+const ChatRouter = dynamic(
+  () => import("@/components/chat-router").then((module) => module.ChatRouter),
+  { ssr: false, loading: () => <p role="status" className="chat-window__list-note">Loading Chat…</p> },
+);
+
 /**
- * The detached Chat window (`/quick-chat?view=window`): the main window's
- * right Chat panel, popped out into a window of its own.
+ * The detached Chat window (`/quick-chat?view=window`) opened from main Chat.
  *
  * Familiars run down a left rail. Each has its own conversation list and a
  * New chat action, and each familiar visited keeps its own Chat panel mounted
  * behind the others, so a reply goes on streaming while another familiar is in
- * front. The chat itself is the same `RightChatPanel` the main window docks —
+ * front. Each familiar's conversation runs through the shared Chat router,
  * transcript, streaming, composer and tools are not reimplemented here.
  *
  * Independent of the main window by construction: this window loads its own
@@ -103,7 +103,6 @@ const NARROW_QUERY = "(max-width: 759px)";
 /** The docked panel saves a draft 250ms after the last keystroke (the
  *  composer's COMPOSER_DRAFT_WRITE_DELAY_MS). A later pop-out waits this long
  *  so a draft typed just before it has landed when it is carried. */
-const POP_OUT_DRAFT_SETTLE_MS = 300;
 
 /**
  * Familiar settings live in the main window. Ask it to open them, rather than
@@ -136,24 +135,6 @@ function openFamiliarSettingsInMainWindow(tab?: FamiliarStudioTab, familiarId?: 
     stageFamiliarStudioSettings(tab, familiarId);
     window.open("/?mode=familiar", "_blank");
   })();
-}
-
-/** Carry the docked panel's unsent draft for a popped-out target into this
- *  window's own draft namespace (see adoptPanelComposerDrafts). */
-function adoptPoppedOutDraft(familiarId: string, sessionId: string): void {
-  let storage: Storage;
-  try {
-    storage = window.localStorage;
-  } catch {
-    return;
-  }
-  adoptPanelComposerDrafts(
-    storage,
-    `${RIGHT_CHAT_DRAFT_KEY_PREFIX}${familiarId}`,
-    `${CHAT_WINDOW_DRAFT_KEY_PREFIX}${familiarId}`,
-    familiarId,
-    sessionId,
-  );
 }
 
 /** Whether the daemon is running, for the chat's offline state. Unknown reads
@@ -257,15 +238,12 @@ function DetachedChatWindowSurface() {
   // The conversation each not-yet-mounted familiar should open on: a session
   // id, or CHAT_WINDOW_NEW_CHAT for a new chat.
   const [initialSessions, setInitialSessions] = useState<Record<string, string>>({});
-  const controllersRef = useRef(new Map<string, RightChatPanelController>());
+  const controllersRef = useRef(new Map<string, ChatWindowController>());
   // The chat each mounted familiar has open (null while composing a new one).
   const [selections, setSelections] = useState<Record<string, string | null>>({});
 
   const activate = useCallback((familiarId: string, sessionId?: string | null) => {
     if (sessionId) {
-      // Only a pop-out names a chat. Bring its unsent draft along first, so
-      // the composer finds it when that chat opens.
-      adoptPoppedOutDraft(familiarId, sessionId);
       const controller = controllersRef.current.get(familiarId);
       if (!controller) setInitialSessions((current) => ({ ...current, [familiarId]: sessionId }));
       else if (sessionId === CHAT_WINDOW_NEW_CHAT) controller.newChat();
@@ -297,25 +275,17 @@ function DetachedChatWindowSurface() {
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
   useEffect(() => {
-    let settle: number | undefined;
     const onTarget = (event: Event) => {
       const target = chatWindowTargetFromEvent(event);
       if (!target) return;
-      window.clearTimeout(settle);
-      settle = window.setTimeout(() => {
-        const familiarId =
-          target.familiarId && visibleIdsRef.current.includes(target.familiarId)
-            ? target.familiarId
-            : target.familiarId
-              ? null
-              : activeIdRef.current;
-        if (familiarId) activate(familiarId, target.sessionId);
-      }, POP_OUT_DRAFT_SETTLE_MS);
+      const familiarId = target.familiarId ?? activeIdRef.current;
+      if (familiarId && visibleIdsRef.current.includes(familiarId)) {
+        activate(familiarId, target.sessionId);
+      }
     };
     window.addEventListener(CHAT_WINDOW_TARGET_EVENT, onTarget);
     return () => {
       window.removeEventListener(CHAT_WINDOW_TARGET_EVENT, onTarget);
-      window.clearTimeout(settle);
     };
   }, [activate]);
 
@@ -353,7 +323,7 @@ function DetachedChatWindowSurface() {
     requestAnimationFrame(() => listToggleRef.current?.focus());
   }, []);
 
-  const registerController = useCallback((familiarId: string, controller: RightChatPanelController | null) => {
+  const registerController = useCallback((familiarId: string, controller: ChatWindowController | null) => {
     if (controller) controllersRef.current.set(familiarId, controller);
     else controllersRef.current.delete(familiarId);
   }, []);
@@ -578,6 +548,11 @@ function FamiliarRail({
   );
 }
 
+type ChatWindowController = {
+  openSession: (sessionId: string) => void;
+  newChat: () => void;
+};
+
 function FamiliarChatPane({
   familiar,
   resolvedFamiliar,
@@ -611,7 +586,7 @@ function FamiliarChatPane({
   listShown: boolean;
   narrow: boolean;
   onCloseDrawer: () => void;
-  onRegisterController: (familiarId: string, controller: RightChatPanelController | null) => void;
+  onRegisterController: (familiarId: string, controller: ChatWindowController | null) => void;
   onSelection: (familiarId: string, sessionId: string | null) => void;
   onActivityChanged: () => Promise<void>;
   newChatHint: string;
@@ -620,19 +595,56 @@ function FamiliarChatPane({
   // This familiar's own chats. Polled only while it is in front; a pane
   // behind the others still refreshes on its own session events below.
   const chats = useChatSessionList(familiarId, { enabled: active });
-  const eligible = useMemo(() => eligibleRightChatSessions(chats.sessions, familiarId), [chats.sessions, familiarId]);
+  const eligible = useMemo(() => filterVisibleChatSessions(chats.sessions, familiarId), [chats.sessions, familiarId]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const controllerRef = useRef<RightChatPanelController | null>(null);
+  const routerRef = useRef<ChatRouterHandle | null>(null);
+  const [routerReady, setRouterReady] = useState(false);
+  const setRouter = useCallback((router: ChatRouterHandle | null) => {
+    routerRef.current = router;
+    setRouterReady(router !== null);
+  }, []);
+  const pendingTarget = useRef<string | null>(initialSessionId);
+  const [selectionVersion, setSelectionVersion] = useState(0);
+  const initialized = useRef(false);
+  const observedSession = useRef<string | null>(null);
   const listRef = useRef<HTMLElement | null>(null);
 
+  const requestSelection = useCallback((target: string) => {
+    pendingTarget.current = target;
+    setSelectionVersion((version) => version + 1);
+  }, []);
   useEffect(() => {
     onRegisterController(familiarId, {
-      openSession: (sessionId) => controllerRef.current?.openSession(sessionId),
-      newChat: () => controllerRef.current?.newChat(),
+      openSession: requestSelection,
+      newChat: () => requestSelection(CHAT_WINDOW_NEW_CHAT),
     });
     return () => onRegisterController(familiarId, null);
-  }, [familiarId, onRegisterController]);
+  }, [familiarId, onRegisterController, requestSelection]);
+
+  useEffect(() => {
+    const router = routerRef.current;
+    if (!active || !routerReady || !router) return;
+    const target = pendingTarget.current;
+    if (target === CHAT_WINDOW_NEW_CHAT) {
+      initialized.current = true;
+      pendingTarget.current = null;
+      router.newChat(undefined, undefined, familiarId);
+      return;
+    }
+    if (!chats.loaded || chats.error) return;
+    const current = router.currentSessionId();
+    const currentEligible = eligible.some((session) => session.id === current);
+    if (currentEligible) observedSession.current = current;
+    const removed = current !== null && observedSession.current === current && !currentEligible;
+    if (initialized.current && target === null && !removed) return;
+
+    initialized.current = true;
+    pendingTarget.current = null;
+    const chosen = eligible.find((session) => session.id === target) ?? eligible[0];
+    if (chosen) router.openSession(chosen.id, undefined, undefined, familiarId);
+    else router.newChat(undefined, undefined, familiarId);
+  }, [active, chats.error, chats.loaded, eligible, familiarId, routerReady, selectedSessionId, selectionVersion]);
 
   useEffect(() => {
     onSelection(familiarId, selectedSessionId);
@@ -696,7 +708,7 @@ function FamiliarChatPane({
             fullWidth
             leadingIcon="ph:plus"
             aria-keyshortcuts="Meta+N Control+N"
-            onClick={() => pick(() => controllerRef.current?.newChat())}
+            onClick={() => pick(() => requestSelection(CHAT_WINDOW_NEW_CHAT))}
           >
             <span>New chat</span>
             <kbd className="chat-window__kbd">{newChatHint}</kbd>
@@ -752,7 +764,7 @@ function FamiliarChatPane({
                           key={session.id}
                           session={session}
                           selected={session.id === selectedSessionId}
-                          onOpen={() => pick(() => controllerRef.current?.openSession(session.id))}
+                          onOpen={() => pick(() => requestSelection(session.id))}
                         />
                       ))}
                     </ul>
@@ -769,38 +781,35 @@ function FamiliarChatPane({
         </div>
       </aside>
       <div className="chat-window__chat">
-        <RightChatPanel
-          open={active}
-          familiars={familiars}
-          activeFamiliar={familiar}
-          sessions={chats.sessions}
-          sessionsLoaded={chats.loaded}
-          sessionsError={chats.error}
-          sessionsScopeFamiliarId={familiarId}
-          familiarsLoaded={familiarsLoaded}
-          familiarsError={familiarsError}
-          daemonRunning={daemonRunning}
-          initialSessionId={initialSessionId === CHAT_WINDOW_NEW_CHAT ? null : initialSessionId}
-          startWithNewChat={initialSessionId === CHAT_WINDOW_NEW_CHAT}
-          controllerRef={controllerRef}
-          onSelectedSessionChange={setSelectedSessionId}
-          composerDraftKeyPrefix={CHAT_WINDOW_DRAFT_KEY_PREFIX}
-          // The window draws its own chrome: there is no panel to close, and
-          // each pane is bound to its familiar, so the router's requests to
-          // change the active familiar stop here instead of moving the window.
-          onClose={noop}
-          onSetActiveFamiliar={noop}
-          onRetryFamiliars={onRetryFamiliars}
-          onRetrySessions={() => void refreshChats()}
-          onSessionStarted={refresh}
-          onSessionsChanged={refresh}
-          onSessionsDeleted={handleDeleted}
-          // Workspace commands, onboarding and tasks live in the main window.
-          onSlashFromChat={unhandledSlash}
-          onOpenOnboarding={() => void focusMainWindow()}
-          onOpenTask={() => void focusMainWindow()}
-          onOpenUrl={(url) => void openSystemBrowserUrl(url, { fallback: noop })}
-        />
+        <FocusTrapOwnerHiddenContext.Provider value={!active}>
+          <ChatRouter
+            handleRef={setRouter}
+            familiar={familiar}
+            familiars={familiars}
+            sessions={chats.sessions}
+            sessionsLoaded={chats.loaded}
+            sessionsError={chats.error}
+            familiarsLoaded={familiarsLoaded}
+            familiarsError={familiarsError}
+            daemonRunning={daemonRunning}
+            onActiveSessionChange={setSelectedSessionId}
+            composerDraftKey={`${CHAT_WINDOW_DRAFT_KEY_PREFIX}${familiarId}`}
+            onRetryFamiliars={onRetryFamiliars}
+            onSessionStarted={refresh}
+            onSessionsChanged={refresh}
+            onSessionsDeleted={handleDeleted}
+            onSessionRemoved={(id) => {
+              if (pendingTarget.current || routerRef.current?.currentSessionId() !== id) return;
+              requestSelection(eligible.find((session) => session.id !== id)?.id ?? CHAT_WINDOW_NEW_CHAT);
+            }}
+            onSlashFromChat={unhandledSlash}
+            onOpenOnboarding={() => void focusMainWindow()}
+            onOpenTask={() => void focusMainWindow()}
+            onOpenUrl={(url) => void openSystemBrowserUrl(url, { fallback: noop })}
+            activeFamiliarId={familiarId}
+            compact
+          />
+        </FocusTrapOwnerHiddenContext.Provider>
       </div>
     </section>
   );

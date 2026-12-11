@@ -352,3 +352,44 @@ test("booting with no active familiar asks which one instead of picking", async 
   // And no composer is sitting there already bound to one of them.
   await expect(page.getByTestId("chat-new-dashboard")).toHaveCount(0);
 });
+
+// The chat start page (#6846): two compact choices in one row, and a resume
+// list with faces that opens and archives from each row.
+test("the start page resumes and archives recent chats from their rows", async ({ page }) => {
+  await seedWithoutActiveFamiliar(page);
+  const archived: string[] = [];
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const sessions = [
+    { id: "s-rail", title: "Rail refactor pairing", status: "completed", familiarId: "nova", project_root: "/repo/cave-starter", harness: "claude", archived_at: null, created_at: at(60_000), updated_at: at(60_000), attention: { state: "none", since: null, reason: null } },
+    { id: "s-docs", title: "Docs pass", status: "completed", familiarId: "aster", project_root: "/repo/cave-starter", harness: "claude", archived_at: null, created_at: at(3_600_000), updated_at: at(3_600_000), attention: { state: "none", since: null, reason: null } },
+  ];
+  await page.route("**/api/sessions/list**", (route) =>
+    route.fulfill({ json: { ok: true, sessions: sessions.filter((s) => !archived.includes(s.id)) } }),
+  );
+  await page.route("**/api/sessions/s-*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    if ((route.request().postDataJSON() as { archived?: boolean }).archived) archived.push(id);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+
+  const launch = page.locator(".cave-launch");
+  await expect(launch).toBeVisible({ timeout: 45_000 });
+  const choices = launch.locator(".cave-launch__choices").getByRole("button");
+  await expect(choices).toHaveCount(2);
+  const [first, second] = [await choices.nth(0).boundingBox(), await choices.nth(1).boundingBox()];
+  expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1)), "the two choices share one row").toBeLessThanOrEqual(1);
+  expect(first?.height ?? 99, "compact, not a tall card").toBeLessThanOrEqual(44);
+
+  const rows = launch.locator(".cave-launch__recent");
+  await expect(rows).toHaveCount(2);
+  const face = await rows.first().locator(".cave-launch__recent-face").boundingBox();
+  expect(face?.width).toBeGreaterThanOrEqual(24);
+  expect(face?.width).toBeLessThanOrEqual(28);
+
+  await launch.getByRole("button", { name: "Archive “Docs pass”" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect.poll(() => archived).toEqual(["s-docs"]);
+  await expect(launch.getByRole("button", { name: "Open “Rail refactor pairing”" })).toBeVisible();
+});

@@ -1,5 +1,126 @@
 /* Owner-provided desktop reference (#6496). Keep this with Shell rather than
    adding a second window/navigation system to the global primitive bundle. */
+
+/* The frame's row: the familiar column (desktop, when a page provides one)
+   at the window's left edge, and the title bar and body stacked beside it.
+   Without the column the two wrappers take no box at all, so the title bar
+   and body lay out exactly as direct children of the frame, as they do on
+   phones (an extra flex box there stalled WebKit's input handling once a
+   dialog opened, #6794). Shell sets the --column modifier, since it already
+   knows whether the column is shown. */
+.shell-frame__row,
+.shell-frame__main {
+  display: contents;
+}
+.shell-frame__row--column {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.shell-frame__row--column > .shell-frame__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* With the familiar column, the window reads in two depths. The column is
+   the darkest layer, the window's edge. Everything beside it (title bar,
+   sidebar, content) sits on one floor that meets the column with rounded
+   inner corners, the same edge the content card shows inside it. */
+@media (min-width: 1024px) {
+  .shell-frame {
+    --familiar-column-bg: color-mix(in oklch, var(--shell-floor) 72%, black);
+  }
+  :root[data-mode="light"] .shell-frame {
+    --familiar-column-bg: color-mix(in oklch, var(--shell-floor) 93%, black);
+  }
+  /* Browser layout: the floor carries the rounded inner corners. The macOS
+     overlay title bar keeps its own inset body card for that edge (below),
+     and its drag strip would cover the floor's top corner anyway. */
+  /* The column's tone also runs along the window's top as a lip, so the
+     floor sits carved into one dark L: column on the left, lip above. The
+     floor rounds every corner it turns away from that edge, and catches a
+     hairline of light along its top rim where the lip overhangs it. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column {
+    --shell-lip: var(--space-2);
+    background: var(--familiar-column-bg);
+  }
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main {
+    margin-block-start: var(--shell-lip);
+    border-start-start-radius: var(--radius-panel);
+    border-start-end-radius: var(--radius-panel);
+    border-end-start-radius: var(--radius-panel);
+    background: var(--shell-floor);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--text-primary) 6%, transparent),
+      inset 1px 0 0 color-mix(in oklch, var(--text-primary) 3%, transparent),
+      0 -1px 2px color-mix(in oklch, var(--shadow-color) 30%, transparent);
+    /* Clip paint, not overflow: popovers that hang from the title bar must
+       still escape the floor. */
+    overflow: clip;
+  }
+  /* The column's first button shares a top edge with the sidebar toggle
+     (the title bar's row starts below the lip). */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column {
+    padding-block-start: 0;
+    padding-block-end: 0;
+  }
+  /* The familiar menu shares a line with the strip's last button (the
+     floor's gutter, the strip's hairline and its padding below it). */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column .familiar-column__menu {
+    padding-block-end: calc(var(--space-2) + var(--space-1) + 1px);
+  }
+  /* The list's own top padding does the offset (the column starts at the
+     window's edge), so a magnified first avatar has room to swell. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column .familiar-column {
+    padding-top: 0;
+  }
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column .familiar-column__list {
+    /* The first button fills the title bar's row exactly: the row is as tall
+       as an avatar and starts a gutter below the lip. */
+    padding-block-start: calc(var(--shell-lip) + var(--space-2));
+  }
+  /* The title bar reads left to right: sidebar toggle, back and forward,
+     then search. Search leaves the centre and follows the arrows as a compact
+     pill that opens wider while it has focus, so the bar stays quiet until
+     you reach for it. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search,
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar:has(.menu-bar__task-label--live) .menu-bar__search {
+    position: relative;
+    left: auto;
+    transform: none;
+    flex: 0 1 auto;
+    width: min(240px, 28vw);
+    height: 28px;
+    padding-block: 0;
+    margin-inline: var(--space-1) auto;
+    border-radius: var(--radius-pill);
+    transition:
+      width var(--duration-base) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      background var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search:focus-within {
+    width: min(440px, 40vw);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search {
+      transition: none;
+    }
+  }
+  /* The floor paints the frame tone once; the layers inside it stay clear so
+     its rounded corners show. */
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main :is(.shell-top, .shell-body, .shell-root) {
+    background: transparent;
+  }
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    background: var(--familiar-column-bg);
+  }
+}
 @media (min-width: 1024px) {
   :root[data-tauri-titlebar] {
     --shell-native-titlebar-height: calc(var(--space-10) + var(--space-2));
@@ -58,7 +179,7 @@
     box-shadow: none;
   }
 
-  :root[data-tauri-titlebar] :is(.shell-list-panel, .shell-right-chat-panel) {
+  :root[data-tauri-titlebar] .shell-list-panel {
     padding-top: 0;
   }
 
@@ -168,16 +289,72 @@
     width: var(--space-12);
     min-height: 0;
     overflow: hidden;
-    padding: var(--space-1);
+    /* The end hairline takes a pixel, so the end padding gives one back: the
+       buttons are square and centred on the strip, the axis the title bar's
+       sidebar toggle and the open list's icons share. */
+    padding: var(--space-1) calc(var(--space-1) - 1px) var(--space-1) var(--space-1);
     /* One step below the panel floor, so the icon-only rail reads as chrome
        beside the content (#6687). Derived from --bg-panel, as --bg-sunken is
        from --bg-base, so every palette tracks. */
     background: color-mix(in oklch, var(--bg-panel) 88%, black);
     border-inline-end: 1px solid var(--border-hairline);
+    /* The rail is a tab off the window's edge: square where it meets the
+       edge, rounded where it faces the content, and inset by the same gutter
+       as the content card so their curves line up. */
+    border-block: 1px solid var(--border-hairline);
+    border-start-end-radius: var(--radius-panel);
+    border-end-end-radius: var(--radius-panel);
+    margin-block: var(--space-2);
   }
   /* Light surfaces need less push to read as recessed. */
   :root[data-mode="light"] .shell-compact-nav {
     background: color-mix(in oklch, var(--bg-panel) 96%, black);
+  }
+  /* Expanded, the page list keeps the collapsed rail's shape and tone: a
+     darker tab off the window's edge, square there and rounded toward the
+     content, so opening the sidebar widens the same object rather than
+     swapping it for a bare list on the floor. */
+  :root:not([data-tauri-titlebar]) .shell-nav-panel > .shell-nav {
+    margin: var(--space-2) var(--space-2) var(--space-2) 0;
+    /* Rows start where the strip's buttons do, so every icon stays on one
+       axis as the sidebar opens; the foot leaves the pin level with the
+       familiar menu beside it. */
+    padding-inline-start: var(--space-1);
+    padding-block-end: calc(var(--space-2) + 1px);
+    background: color-mix(in oklch, var(--bg-panel) 88%, black);
+    border-block: 1px solid var(--border-hairline);
+    border-inline-end: 1px solid var(--border-hairline);
+    border-start-end-radius: var(--radius-panel);
+    border-end-end-radius: var(--radius-panel);
+  }
+  :root:not([data-tauri-titlebar])[data-mode="light"] .shell-nav-panel > .shell-nav {
+    background: color-mix(in oklch, var(--bg-panel) 96%, black);
+  }
+  :root:not([data-tauri-titlebar]) .shell-nav-panel > .shell-nav > .shell-nav-pin {
+    margin-inline: var(--space-1);
+    padding-inline-start: calc(var(--space-2) - 1px);
+  }
+  /* The title bar's sidebar toggle sits over the strip's icon axis. Its row
+     is as tall as a familiar avatar (40px) with a gutter above it matching
+     the cards' gutter below, so the row lines up edge to edge with the
+     column's first button and sits on the middle of its band. Toasts clear
+     the taller band through --shell-top-band (dash-act.css). */
+  :root:not([data-tauri-titlebar]) {
+    --shell-top-row: var(--space-10);
+    --shell-top-band: calc(var(--space-2) + var(--space-2) + var(--shell-top-row));
+  }
+  :root:not([data-tauri-titlebar]) .shell-top {
+    padding-inline-start: calc((var(--space-12) - 28px) / 2);
+    box-sizing: border-box;
+    height: calc(var(--space-2) + var(--shell-top-row));
+    min-height: 0;
+    padding-block-start: var(--space-2);
+  }
+  /* One glyph size across the bar (CAVE_ICON_SIZE.shellToggle, 14px): the
+     button primitives otherwise draw the toggle and history chevrons at 16. */
+  .shell-top .shell-top-toggle svg {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
   .shell-compact-nav .sidebar-minimal { height: 100%; min-width: 0; }
   .shell-compact-nav .sidebar-minimal :is(.workspace-context-switcher__scope, .sidebar-section__head-row) { display: none; }
@@ -295,3 +472,70 @@
 .shell-nav:has(> .shell-nav-pin) { display: flex; flex-direction: column; }
 .shell-nav:has(> .shell-nav-pin) > nav { flex: 1; min-height: 0; }
 .shell-nav > .shell-nav-pin { flex: none; margin: var(--space-1) var(--space-2); justify-content: flex-start; color: var(--text-secondary); }
+
+/* ────────────────────────────────────────────────
+   The left rail's swing (desktop). A user toggle marks .shell-body with
+   data-nav-motion for one swing; drags and programmatic collapses never do,
+   so they stay immediate. Opening is a confident push that slows long before
+   it stops. Closing gathers, then a soft-close catch eases the last stretch,
+   the way a well-made car door pulls itself shut. The icon strip hands over
+   in step, so the content edge glides instead of jumping by its width, and
+   the moving edge carries a soft shadow until it settles. */
+@media (min-width: 1024px) {
+  .shell-body {
+    --nav-door-open: cubic-bezier(0.16, 1, 0.3, 1);
+    --nav-door-close: cubic-bezier(0.62, 0, 0.12, 1);
+    --nav-door-open-duration: 620ms;
+    --nav-door-close-duration: 560ms;
+  }
+  .shell-body[data-nav-motion="open"] .shell-root[data-group] > [data-panel] {
+    transition: flex-grow var(--nav-door-open-duration) var(--nav-door-open);
+  }
+  .shell-body[data-nav-motion="close"] .shell-root[data-group] > [data-panel] {
+    transition: flex-grow var(--nav-door-close-duration) var(--nav-door-close);
+  }
+  .shell-body[data-nav-motion] .shell-nav-panel > .shell-nav {
+    box-shadow: var(--space-3) 0 var(--space-6) calc(var(--space-4) * -1) color-mix(in oklch, var(--shadow-color) 55%, transparent);
+  }
+  /* The page list rides the panel: in late as it opens, out early as it shuts. */
+  .shell-body[data-nav-motion="open"] .shell-nav-panel > .shell-nav {
+    animation: shell-nav-door-in var(--nav-door-open-duration) var(--nav-door-open) both;
+  }
+  .shell-body[data-nav-motion="close"] .shell-nav-panel > .shell-nav {
+    animation: shell-nav-door-out var(--nav-door-close-duration) var(--nav-door-close) both;
+  }
+  .shell-body[data-nav-motion="open"] > .shell-compact-nav--leaving {
+    animation: shell-compact-fold 420ms var(--nav-door-open) both;
+  }
+  .shell-body[data-nav-motion="close"] > .shell-compact-nav:not(.shell-compact-nav--leaving) {
+    animation: shell-compact-unfold var(--nav-door-close-duration) var(--nav-door-close) both;
+  }
+}
+@keyframes shell-nav-door-in {
+  from { opacity: 0; transform: translateX(calc(var(--space-3) * -1)); }
+  30% { opacity: 0; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shell-nav-door-out {
+  from { opacity: 1; transform: none; }
+  55% { opacity: 0; }
+  to { opacity: 0; transform: translateX(calc(var(--space-2) * -1)); }
+}
+@keyframes shell-compact-fold {
+  from { flex-basis: var(--space-12); width: var(--space-12); opacity: 1; }
+  to { flex-basis: 0; width: 0; padding-inline: 0; border-width: 0; opacity: 0; }
+}
+@keyframes shell-compact-unfold {
+  from { flex-basis: 0; width: 0; padding-inline: 0; opacity: 0; }
+  to { flex-basis: var(--space-12); width: var(--space-12); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-body[data-nav-motion] .shell-root[data-group] > [data-panel],
+  .shell-body[data-nav-motion] .shell-nav-panel > .shell-nav,
+  .shell-body[data-nav-motion] > .shell-compact-nav {
+    transition: none;
+    animation: none;
+    box-shadow: none;
+  }
+  .shell-compact-nav--leaving { display: none; }
+}

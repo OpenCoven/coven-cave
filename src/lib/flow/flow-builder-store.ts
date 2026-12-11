@@ -1,0 +1,194 @@
+// Client store for one workflow builder draft (#6821).
+//
+// Wraps the pure builder reducer with subscription (for useSyncExternalStore)
+// and best-effort local persistence, so a draft and its record of applied
+// familiar changes survive a reload. Undo history stays in memory.
+//
+// Persistence is the person's unsaved draft only. Saving a workflow goes
+// through POST /api/flows from the builder's Save button and nowhere else.
+
+import { emptyFlow, type FlowDoc } from "./flow-doc.ts";
+import type { FlowOpsPayload } from "./flow-ops.ts";
+import {
+  draftStatus,
+  flowBuilderReducer,
+  humanEditsSinceSeen,
+  initialBuilderState,
+  persistBuilderDraft,
+  restoreBuilderDraft,
+  type FlowBuilderAction,
+  type FlowBuilderState,
+} from "./flow-builder-state.ts";
+import { workflowBuilderContext, type WorkflowBuilderContext } from "./flow-builder-context.ts";
+
+export const BUILDER_DRAFT_KEY_PREFIX = "cave:workflow-builder:draft:";
+export const BUILDER_LAST_DRAFT_KEY = "cave:workflow-builder:last";
+const PERSIST_DELAY_MS = 250;
+
+export type BuilderStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export type FlowBuilderMeta = { familiarId: string | null; sessionId: string | null };
+
+export class FlowBuilderStore {
+  private state: FlowBuilderState;
+  private meta: FlowBuilderMeta;
+  private readonly listeners = new Set<() => void>();
+  private readonly storage: BuilderStorage | null;
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(state: FlowBuilderState, meta: FlowBuilderMeta, storage: BuilderStorage | null) {
+    this.state = state;
+    this.meta = meta;
+    this.storage = storage;
+  }
+
+  get flowId(): string {
+    return this.state.doc.id;
+  }
+
+  getState = (): FlowBuilderState => this.state;
+
+  getMeta = (): FlowBuilderMeta => this.meta;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  dispatch = (action: FlowBuilderAction): void => {
+    const next = flowBuilderReducer(this.state, action);
+    if (next === this.state) return;
+    this.state = next;
+    this.schedulePersist();
+    for (const listener of this.listeners) listener();
+  };
+
+  /** Apply a familiar batch once. Safe to call on every render of its card. */
+  applyBatch = (key: string, payload: FlowOpsPayload): void => {
+    if (this.state.batches[key]) return;
+    this.dispatch({ type: "apply-batch", key, payload });
+  };
+
+  undoBatch = (key: string): void => {
+    this.dispatch({ type: "undo-batch", key });
+  };
+
+  /**
+   * The context the next chat send carries. Reading it marks the current
+   * revision as seen, so the person's later edits are protected from a reply
+   * written against this snapshot.
+   */
+  contextForSend = (): WorkflowBuilderContext => {
+    const state = this.state;
+    const context = workflowBuilderContext(state.doc, {
+      revision: state.revision,
+      status: draftStatus(state),
+      humanEdits: humanEditsSinceSeen(state).map((edit) => edit.label),
+    });
+    this.dispatch({ type: "mark-seen" });
+    return context;
+  };
+
+  setMeta = (meta: Partial<FlowBuilderMeta>): void => {
+    const next = { ...this.meta, ...meta };
+    if (next.familiarId === this.meta.familiarId && next.sessionId === this.meta.sessionId) return;
+    this.meta = next;
+    this.schedulePersist();
+  };
+
+  /** Write any pending change now (on unmount or before discarding). */
+  flush = (): void => {
+    if (this.persistTimer) clearTimeout(this.persistTimer);
+    this.persistTimer = null;
+    this.persistNow();
+  };
+
+  private schedulePersist(): void {
+    if (!this.storage) return;
+    if (this.persistTimer) clearTimeout(this.persistTimer);
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      this.persistNow();
+    }, PERSIST_DELAY_MS);
+  }
+
+  private persistNow(): void {
+    if (!this.storage) return;
+    try {
+      const record = persistBuilderDraft(this.state, { ...this.meta, now: new Date().toISOString() });
+      this.storage.setItem(`${BUILDER_DRAFT_KEY_PREFIX}${this.flowId}`, JSON.stringify(record));
+      this.storage.setItem(BUILDER_LAST_DRAFT_KEY, this.flowId);
+    } catch {
+      // Storage full or unavailable: the draft still lives in this tab.
+    }
+  }
+}
+
+export function newDraftId(now = Date.now(), random = Math.random): string {
+  return `wf-${now.toString(36)}-${Math.floor(random() * 36 ** 4).toString(36).padStart(4, "0")}`;
+}
+
+export function newBuilderStore(storage: BuilderStorage | null, meta: FlowBuilderMeta, now = new Date()): FlowBuilderStore {
+  const doc: FlowDoc = emptyFlow(newDraftId(now.getTime()), "Untitled workflow", now.toISOString());
+  return new FlowBuilderStore(initialBuilderState(doc), meta, storage);
+}
+
+/**
+ * Reopen the last draft (or `draftId`), or start a fresh one. A missing or
+ * malformed record starts fresh rather than half-restoring.
+ */
+export function openBuilderStore(
+  storage: BuilderStorage | null,
+  options: { draftId?: string | null; familiarId?: string | null } = {},
+): FlowBuilderStore {
+  const draftId = options.draftId ?? readStorage(storage, BUILDER_LAST_DRAFT_KEY);
+  if (draftId) {
+    const raw = readStorage(storage, `${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
+    if (raw) {
+      try {
+        const restored = restoreBuilderDraft(JSON.parse(raw));
+        if (restored) {
+          return new FlowBuilderStore(
+            restored.state,
+            { familiarId: restored.familiarId ?? options.familiarId ?? null, sessionId: restored.sessionId },
+            storage,
+          );
+        }
+      } catch {
+        // fall through to a fresh draft
+      }
+    }
+  }
+  return newBuilderStore(storage, { familiarId: options.familiarId ?? null, sessionId: null });
+}
+
+/** Forget a draft locally. A saved workflow in ~/.coven/flows is untouched. */
+export function discardBuilderDraft(storage: BuilderStorage | null, draftId: string): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(`${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
+    if (storage.getItem(BUILDER_LAST_DRAFT_KEY) === draftId) storage.removeItem(BUILDER_LAST_DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function readStorage(storage: BuilderStorage | null, key: string): string | null {
+  if (!storage) return null;
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** localStorage when it is usable, else null (private mode, SSR). */
+export function browserBuilderStorage(): BuilderStorage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}

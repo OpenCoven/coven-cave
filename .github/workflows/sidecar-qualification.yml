@@ -1,0 +1,167 @@
+name: Sidecar qualification
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full commit SHA to qualify
+        type: string
+        required: true
+      platform:
+        description: Hosted platform
+        type: choice
+        options: [ubuntu-24.04, windows-latest, macos-15]
+        required: true
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      platform:
+        type: string
+        required: true
+      full:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Validate sidecar runtime
+    if: contains(fromJSON('["ubuntu-24.04","windows-latest","macos-15"]'), inputs.platform)
+    runs-on: ${{ inputs.platform }}
+    # On macos-15 this job builds three times: two Client v1 fixtures, then the
+    # sidecar bundle, which keeps the TypeScript pass. Since #6217 that pass runs
+    # before compiling and takes about 1-1.5 min there instead of 17-35 (#6036).
+    # Recent macOS runs took 33-50 min before it; 60 leaves a third in reserve.
+    timeout-minutes: 60
+    steps:
+      - name: Check immutable revision and platform
+        id: inputs
+        shell: bash
+        env:
+          REVISION: ${{ inputs.ref }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          case "$PLATFORM" in ubuntu-24.04|windows-latest|macos-15) ;; *) exit 1 ;; esac
+          # The source-contract tests compare committed multiline text. Preserve
+          # its line endings on Windows, including when replaying older commits.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            git config --global core.autocrlf false
+          fi
+
+      - id: checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - id: action_setup
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - id: setup_node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: ${{ inputs.full && 'pnpm' || '' }}
+
+      - name: Check platform archive extraction
+        id: fixtures
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            fixture=$(mktemp -d)
+            python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("piper/probe", "ok"); z.close()' "$fixture/probe.zip"
+            for script in scripts/sidecar-bundle.sh scripts/whisper-runtime-bundle.sh; do
+              output="$fixture/$(basename "$script")"
+              if grep -q '^extract_zip() {' "$script"; then
+                source <(sed -n '/^extract_zip() {/,/^}/p' "$script")
+                extract_zip "$fixture/probe.zip" "$output"
+              else
+                # The original RC called unzip directly.
+                mkdir -p "$output"
+                unzip -q "$fixture/probe.zip" -d "$output"
+              fi
+              test "$(cat "$output/piper/probe")" = ok
+            done
+          elif [[ -f scripts/bundle-extract-zip.test.mjs ]]; then
+            node --test scripts/bundle-extract-zip.test.mjs
+          fi
+
+      - id: install
+        run: pnpm install --frozen-lockfile
+      - name: Check bundle source and budget contracts
+        id: budget
+        run: node --test scripts/sidecar-bundle-deps.test.mjs
+
+      - id: rust_toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-03-27
+
+      - id: rust_cache
+        uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        if: inputs.full
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux runtime dependencies
+        id: linux_deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libgtk-3-dev \
+            libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev
+
+      - name: Run cross-environment conformance
+        id: conformance
+        if: inputs.full
+        run: pnpm test:conformance
+
+      - name: Build packaged sidecar bundle
+        id: bundle
+        shell: bash
+        run: bash scripts/sidecar-bundle.sh
+
+      - id: smoke
+        run: pnpm test:sidecar-runtime
+      - id: daemon
+        run: pnpm test:daemon-faults
+
+      - name: Test Windows sidecar cache extraction
+        id: windows
+        if: runner.os == 'Windows'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked sidecar_archive
+
+      - name: Summarize runtime qualification
+        if: always()
+        shell: bash
+        env:
+          REVISION: ${{ inputs.ref }}
+          OUTCOMES: >-
+            inputs=${{ steps.inputs.outcome }}
+            checkout=${{ steps.checkout.outcome }}
+            action_setup=${{ steps.action_setup.outcome }}
+            setup_node=${{ steps.setup_node.outcome }}
+            fixtures=${{ steps.fixtures.outcome }}
+            budget=${{ steps.budget.outcome }}
+            rust_toolchain=${{ steps.rust_toolchain.outcome }}
+            rust_cache=${{ steps.rust_cache.outcome }}
+            linux_deps=${{ steps.linux_deps.outcome }}
+            install=${{ steps.install.outcome }}
+            conformance=${{ steps.conformance.outcome }}
+            bundle=${{ steps.bundle.outcome }}
+            smoke=${{ steps.smoke.outcome }}
+            daemon=${{ steps.daemon.outcome }}
+            windows=${{ steps.windows.outcome }}
+        run: |
+          failed=none
+          for result in $OUTCOMES; do
+            if [[ "$result" == *=failure ]]; then failed=${result%=failure}; break; fi
+          done
+          echo "$REVISION on $RUNNER_OS; first failed step: $failed" >> "$GITHUB_STEP_SUMMARY"

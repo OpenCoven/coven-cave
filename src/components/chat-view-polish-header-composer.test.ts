@@ -1005,11 +1005,10 @@ assert.match(
   /\n    return false;\n  \};$/,
   "Workspace slash helper must return false for unknown commands so chat-view's Unknown-command feedback is reachable",
 );
-assert.equal(
-  (workspaceSource.match(/onSlashFromChat=\{handleSlashIntent\}/g) ?? []).length,
-  3,
-  "General chat, task work, and the persistent right Chat panel must all report unhandled slash commands honestly (no unconditional return-true wrappers)",
-);
+for (const surface of ["ChatSurface", "BoardView", "WorkflowBuilderStudio"]) {
+  const props = workspaceSource.match(new RegExp(`<${surface}\\b[\\s\\S]*?\\n +\\/>`))?.[0] ?? "";
+  assert.match(props, /onSlashFromChat=\{handleSlashIntent\}/, `${surface} forwards unhandled slash commands to the shared intent handler`);
+}
 
 // — CHAT-D1-02: paste-to-attach (clipboard files route through attachFiles) —
 // Paste-to-attach moved into the shared use-attachment-staging hook; the

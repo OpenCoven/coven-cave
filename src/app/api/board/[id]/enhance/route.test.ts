@@ -964,6 +964,56 @@ try {
     [["cancelled", "cancelled"]],
   );
 
+  // #6856: an AGY familiar runs through `coven run` only when the installed
+  // Coven runs AGY; otherwise it is refused with readable copy first.
+  for (const [support, error] of [
+    ["unsupported", "Enhance needs a newer Coven to use the Antigravity CLI. Update Coven, then try again. Chat and board tasks already run on it."],
+    ["unavailable", "Enhance can't reach the Antigravity CLI through Coven. Check Settings → Antigravity CLI, then try again."],
+  ] as const) {
+    const target = await board.createCard({ title: `AGY enhance target ${support}` });
+    const context = enhance.buildBoardAgenticContext(target, (await board.loadBoard()).cards);
+    const runs: unknown[][] = [];
+    const route = createBoardEnhanceRoute({
+      loadBoard: board.loadBoard,
+      loadConfig: async () => ({}) as never,
+      bindingFor: () => ({ harness: "agy" }) as never,
+      isTrustedHarness: () => true,
+      resolveWorkspace: async () => undefined,
+      supportsModel: async () => true,
+      covenAgySupport: async () => support,
+      runFamiliar: async (...args: unknown[]) => { runs.push(args); return ""; },
+    });
+    const refused = await route(
+      request(target.id, { intent: "board-agentic-enhance", action: "generate", familiarId: "vega", contextFingerprint: context.fingerprint }),
+      { params: Promise.resolve({ id: target.id }) },
+    );
+    assert.equal(refused.status, 501);
+    assert.deepEqual(await refused.json(), { ok: false, code: "agy_surface_unavailable", error });
+    assert.equal(runs.length, 0, "no coven run starts for AGY");
+  }
+  {
+    const target = await board.createCard({ title: "AGY enhance target ready" });
+    const context = enhance.buildBoardAgenticContext(target, (await board.loadBoard()).cards);
+    const runs: unknown[][] = [];
+    const route = createBoardEnhanceRoute({
+      loadBoard: board.loadBoard,
+      loadConfig: async () => ({}) as never,
+      bindingFor: () => ({ harness: "agy" }) as never,
+      isTrustedHarness: () => true,
+      resolveWorkspace: async () => undefined,
+      supportsModel: async () => true,
+      covenAgySupport: async () => "ready",
+      runFamiliar: async (...args: unknown[]) => { runs.push(args); return ""; },
+    });
+    const ran = await route(
+      request(target.id, { intent: "board-agentic-enhance", action: "generate", familiarId: "vega", contextFingerprint: context.fingerprint }),
+      { params: Promise.resolve({ id: target.id }) },
+    );
+    assert.notEqual((await ran.json()).code, "agy_surface_unavailable");
+    assert.ok(runs.length > 0, "a Coven that runs AGY gets the coven run");
+    assert.deepEqual((runs[0][0] as string[]).slice(0, 2), ["run", "agy"]);
+  }
+
   const routeSource = await readFile(new URL("./route.ts", import.meta.url), "utf8");
   assert.doesNotMatch(routeSource, /transitionCard|dispatch/i, "Enhance never dispatches or transitions work");
 

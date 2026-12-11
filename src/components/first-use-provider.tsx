@@ -36,6 +36,15 @@ type FirstUseContextValue = {
   ensureIntroduction: () => boolean;
 };
 
+/** True when the getting-started nudge has nothing to say. The nudge and the
+ *  code that decides whether to load it share this, so the two cannot drift
+ *  (#6813). */
+export function firstUseNudgeHidden(firstUse: Pick<FirstUseContextValue, "payload" | "loaded" | "error" | "suppressed" | "conversationUsed">): boolean {
+  const repair = firstUse.payload?.resolution.kind === "repair" ? firstUse.payload.resolution.message : null;
+  const complete = firstUse.payload?.state.step === "complete";
+  return firstUse.suppressed || (!firstUse.loaded && !firstUse.error) || (firstUse.conversationUsed && complete && !repair && !firstUse.error);
+}
+
 const FirstUseContext = createContext<FirstUseContextValue | null>(null);
 
 export function FirstUseProvider({ children }: { children: ReactNode }) {

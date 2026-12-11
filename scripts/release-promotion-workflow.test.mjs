@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { parse } from "yaml";
 
+import { VALIDATION_MATRIX } from "./ci-paths.mjs";
+
 const root = new URL("../", import.meta.url);
 const webValidationPath = "./.github/workflows/validate-web.yml";
 
@@ -27,12 +29,12 @@ function dependsOn(jobs, name, prerequisite, seen = new Set()) {
   return needs(jobs[name]).some((dependency) => dependsOn(jobs, dependency, prerequisite, seen));
 }
 
-test("PR checks is an always-reporting merge-ref Linux gate during migration", async () => {
+test("PR checks is a merge-ref Linux gate that leaves deferred validation to candidates", async () => {
   const ci = await workflow("ci.yml");
   const job = ci.jobs["pr-checks"];
 
   assert.deepEqual(ci.on.pull_request, { branches: ["main"] });
-  assert.ok(ci.on.push, "Phase 1 retains the existing main push trigger");
+  assert.equal(ci.on.push, undefined, "a merge to main no longer re-runs the pull-request fan-out (#6806)");
   assert.equal(job.name, "PR checks");
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.match(
@@ -46,7 +48,6 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
     "pnpm typecheck",
     "pnpm check:tests-wired",
     "pnpm test:app",
-    "pnpm test:api",
     "pnpm test:mobile",
   ]);
   assert.doesNotMatch(
@@ -54,6 +55,68 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
     /\bpnpm build\b|build-with-retry|\bcargo\b|\bplaywright\b|conformance|sidecar|xcodebuild/i,
     "deferred validation must not consume routine PR capacity",
   );
+});
+
+// PR checks already runs these suites; a Frontend validation lane running one
+// again doubles the jobs a pull request queues for (#6803). Frontend build
+// gates on PR checks instead, whenever frontend validation is selected.
+test("each PR validation suite runs once, and Frontend build requires PR checks (#6803)", async () => {
+  const ci = await workflow("ci.yml");
+  const prChecks = ci.jobs["pr-checks"];
+  const build = ci.jobs.build;
+  const api = ci.jobs["api-tests"];
+  assert.equal(api.if, prChecks.if);
+  assert.equal(api.needs, "paths");
+  assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
+  const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
+    .filter((run) => run !== "pnpm install --frozen-lockfile")
+    .map((run) => run.replace(/^pnpm /, ""));
+  // Select validation chooses the matrix from this list (#6805).
+  assert.equal(ci.jobs["frontend-validation"].strategy.matrix.validation, "${{ fromJSON(needs.paths.outputs.validation_lanes) }}");
+  const matrixSuites = VALIDATION_MATRIX.map((lane) => lane.command);
+  assert.deepEqual(
+    matrixSuites.filter((command) => prSuites.includes(command)),
+    [],
+    "a suite PR checks runs must not also run as a Frontend validation lane",
+  );
+
+  assert.equal(prChecks.needs, "paths");
+  assert.equal(
+    prChecks.if,
+    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "PR checks runs when frontend validation is selected, and never for a moved recovery head",
+  );
+
+  assert.ok(needs(build).includes("pr-checks"), "Frontend build waits for PR checks");
+  const gate = build.steps.find((step) => step.name === "Require selected validation");
+  assert.ok(needs(build).includes("api-tests"));
+  assert.equal(gate.env.API_RESULT, "${{ needs.api-tests.result }}");
+  assert.match(gate.run, /test "\$API_RESULT" = "success"/);
+  assert.equal(gate.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
+  const frontendBranch = gate.run.match(/if \[ "\$FRONTEND_ENABLED" = "true" \]; then\n([\s\S]*?)\n\s*fi/)?.[1] ?? "";
+  assert.match(
+    frontendBranch,
+    /test "\$PR_CHECKS_RESULT" = "success"/,
+    "a frontend change cannot pass Frontend build unless PR checks succeeded",
+  );
+});
+
+// ci.yml no longer runs on push to main (#6806). The full candidate suite runs
+// on the tip of main once a day instead, and main-health reads that run.
+test("nightly validation runs the full candidate suite on the tip of main", async () => {
+  const nightly = await workflow("nightly-validation.yml");
+  assert.equal(nightly.name, "Nightly validation");
+  assert.deepEqual(Object.keys(nightly.on).sort(), ["schedule", "workflow_dispatch"]);
+  assert.equal(nightly.on.schedule.length, 1);
+  assert.match(nightly.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/, "once a day");
+  assert.deepEqual(nightly.permissions, { actions: "read", contents: "read" });
+  assert.deepEqual(nightly.concurrency, { group: "nightly-validation", "cancel-in-progress": false });
+  assert.deepEqual(Object.keys(nightly.jobs), ["validate"]);
+  assert.equal(nightly.jobs.validate.uses, "./.github/workflows/full-validation.yml");
+  assert.deepEqual(nightly.jobs.validate.with, { ref: "${{ github.sha }}" });
+
+  const health = await workflow("main-health.yml");
+  assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
@@ -107,6 +170,9 @@ test("candidate validation requires signed tag provenance and calls every deferr
     "pnpm test:app",
     "pnpm test:api",
     "pnpm test:mobile",
+    // Pull requests run the canary only when its imports change (#6805), so
+    // every candidate and release runs it.
+    "pnpm canary:automations-release",
   ]);
   assert.deepEqual(webChecks.env, {
     NEXT_PUBLIC_CAVE_CRAFTS: "${{ inputs.candidate && '1' || '' }}",
@@ -144,7 +210,7 @@ test("candidate validation requires signed tag provenance and calls every deferr
     const setupNode = job.steps.find((step) => String(step.uses ?? "").startsWith("actions/setup-node@"));
     assert.equal(setupNode?.with?.cache, undefined, `${job.name} keeps no pnpm cache, so the ref it executes cannot poison main's cache`);
     const evidence = job.steps.find(step => step.name === "Preserve Playwright execution evidence");
-    assert.equal(evidence?.if, "always()", `${job.name} preserves failed and zero-test evidence`);
+    assert.equal(evidence?.if, job.name.startsWith("Validate release") ? "always() && steps.candidate.outputs.verified != 'true'" : "always()", `${job.name} preserves failed and zero-test evidence`);
     assert.equal(evidence?.with?.path, "playwright-evidence/");
     assert.equal(evidence?.with?.["retention-days"], 7);
     assert.match(evidence?.with?.name, /github\.run_id/);
@@ -188,17 +254,27 @@ test("candidate validation requires signed tag provenance and calls every deferr
       typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"),
   );
   assert.equal(agenticCheckout?.with?.ref, "${{ inputs.ref }}");
+  assert.equal(full.jobs.runtime.with.full, true);
+  assert.equal(full.jobs.runtime.uses, "./.github/workflows/sidecar-qualification.yml");
+  const runtime = (await workflow("sidecar-qualification.yml")).jobs.runtime;
+  const order = runtime.steps.map(step => step.id);
+  assert.ok(order.indexOf("fixtures") < order.indexOf("install"));
+  assert.ok(order.indexOf("install") < order.indexOf("budget"));
+  assert.ok(order.indexOf("budget") < order.indexOf("rust_toolchain"));
+  const checkoutIndex = runtime.steps.findIndex(step => step.uses?.startsWith("actions/checkout@"));
+  assert.ok(runtime.steps.slice(0, checkoutIndex).some(step => step.run?.includes("git config --global core.autocrlf false")), "Windows fixtures read the exact committed source bytes");
+
   assert.deepEqual(full.jobs.runtime.strategy.matrix.os, [
     "ubuntu-24.04",
     "windows-latest",
     "macos-15",
   ]);
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /pnpm test:conformance[\s\S]*bash scripts\/sidecar-bundle\.sh[\s\S]*pnpm test:sidecar-runtime/,
   );
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /cargo test --manifest-path src-tauri\/Cargo\.toml --locked sidecar_archive/,
     "Windows sidecar lifecycle coverage remains with the packaged runtime",
   );
@@ -228,7 +304,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   const releaseWebCore = release.jobs["release-web-core"];
   const { jobs: { web } } = await workflow("validate-web.yml");
   assert.equal(releaseWebCore.uses, webValidationPath);
-  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}" });
+  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}", "candidate-run": "${{ needs.source-version.outputs.candidate-run-id }}", "candidate-tag": "${{ needs.source-version.outputs.candidate-tag }}" });
   assert.deepEqual(releaseWebCore.needs, ["daemon-package", "source-version"]);
 
   assert.deepEqual(release.on.push.tags, ["v*.*.*", "!v*.*.*-*"]);
@@ -321,7 +397,7 @@ test("release and candidate validation run the Client v1 gates after the web bui
   ]);
   const job = shared.jobs.web;
   const label = "shared web validation";
-  assert.deepEqual(shared.permissions, { contents: "read" });
+  assert.deepEqual(shared.permissions, { actions: "read", contents: "read" });
   assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
   assert.equal(shared.on.workflow_call.inputs.ref.required, true);
   assert.deepEqual(job.steps[0].with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
@@ -410,7 +486,7 @@ test("Phase 1 documentation preserves the live required context during migration
   assert.match(crossEnvironment, /requires `Frontend build`/);
   assert.match(crossEnvironment, /`PR checks`/);
   assert.match(mergeSkill, /- `Frontend build`/);
-  assert.match(mergeSkill, /`PR checks` now reports in parallel/);
+  assert.match(mergeSkill, /`PR checks` runs the shared lint, typecheck and unit suites once and feeds\n`Frontend build`/);
 });
 
 // ---------------------------------------------------------------------------
@@ -1190,3 +1266,50 @@ test("release jobs that hold secrets restore no shared cache", async () => {
 });
 
 console.log("release-promotion-workflow.test.mjs: ok");
+
+test("browser reuse requires a complete exact-attempt artifact and job inventory from signed promotion", async () => {
+  const { candidateArtifacts } = await import("./release-lane-evidence.mjs");
+  const commit = "a".repeat(40);
+  const repository = "OpenCoven/coven-cave";
+  const tag = "v0.5.24-rc.1";
+  const run = { id: 22, run_started_at: "2026-12-11T10:00:00Z", repository: { full_name: repository }, head_sha: commit, event: "push", head_branch: tag, path: ".github/workflows/release-candidate.yml", status: "completed", conclusion: "success", run_attempt: 2, referenced_workflows: [{path: repository + "/.github/workflows/full-validation.yml@" + commit, sha: commit}] };
+  const lanes = ["agentic", ...Array.from({length:6}, (_, index) => "shard-" + (index + 1))];
+  const jobs = lanes.map(lane => ({head_sha:commit, run_id:22, started_at:run.run_started_at, steps:["Load evidence checker from the workflow revision","Preserve Playwright execution evidence"].map(name => ({name, conclusion:"success"})), name: `full-validation / Validate candidate E2E (${lane === "agentic" ? "agentic" : lane.slice(6) + "/6"})`, run_attempt: 2, status:"completed", conclusion:"success"}));
+  const artifacts = lanes.map(lane => ({name:`playwright-evidence-${lane}-22-2`, expired:false, digest:"sha256:"+"b".repeat(64), workflow_run:{id:22, head_sha:commit}}));
+  const facts = {run, jobs, artifacts, commit, workflow:commit, event:"push", runId:"22", tag};
+  assert.equal(Object.keys(candidateArtifacts(facts)).length, 7);
+  for (const override of [
+    {event:"workflow_dispatch"}, {workflow:"b".repeat(40)}, {jobs:jobs.slice(1)}, {jobs:[{...jobs[0], started_at:"2026-12-10T10:00:00Z"}, ...jobs.slice(1)]}, {jobs:[...jobs,jobs[0]]},
+    {run:{...run, conclusion:"cancelled"}}, {jobs:[{...jobs[0], conclusion:"failure"}, ...jobs.slice(1)]},
+    {jobs:[{...jobs[0], run_attempt:1}, ...jobs.slice(1)]}, {artifacts:artifacts.slice(1)},
+    {artifacts:[{...artifacts[0], expired:true}, ...artifacts.slice(1)]},
+  ]) assert.equal(candidateArtifacts({...facts,...override}), null);
+});
+
+test("promotion reads the digest-verified execution archive and rejects changed inputs or empty executions", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createHash } = await import("node:crypto");
+  const { verifyArchive } = await import("./release-lane-evidence.mjs");
+  const directory = mkdtempSync(join(tmpdir(), "cave-promotion-fixture-"));
+  const expected = {lane: "shard-1", source: "a".repeat(40), workflow: "a".repeat(40), image: "sha256:fixture"};
+  try {
+    const summary = {counts:{executed:1, unexpected:0}, collectionExit:{status:0}, executionExit:{status:0}, passed:true, phase:"complete", planned:1, workflowSha:expected.source, workflowDefinitionSha:expected.workflow, runId:"22", runAttempt:"2", arguments:["--shard=1/6","--workers=1"]};
+    mkdirSync(join(directory, "run-example"));
+    writeFileSync(join(directory, "environment.json"), JSON.stringify({...expected,runId:"22",attempt:"2"}));
+    function check(overrides = {}, environment = expected, badDigest = false) {
+      writeFileSync(join(directory, "run-example/summary.json"), JSON.stringify({...summary,...overrides}));
+      const archive = execFileSync(process.platform === "win32" ? "python" : "python3", ["-c",
+        "import sys, zipfile; z = zipfile.ZipFile(sys.stdout.buffer, 'w'); z.write('environment.json'); z.write('run-example/summary.json'); z.close()",
+      ], {cwd:directory});
+      return verifyArchive(archive, badDigest ? "invalid" : "sha256:" + createHash("sha256").update(archive).digest("hex"), environment, "22", 2);
+    }
+    assert.equal(check(), true);
+    assert.equal(check({counts:{executed:0,unexpected:0}}), false);
+    assert.equal(check({runAttempt:"1"}), false);
+    assert.equal(check({}, {...expected,image:"changed"}), false);
+    assert.equal(check({}, expected, true), false);
+  } finally { rmSync(directory, {recursive:true, force:true}); }
+});

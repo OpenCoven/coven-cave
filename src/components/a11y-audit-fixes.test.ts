@@ -118,3 +118,38 @@ test("backdrop matchAccent switch carries its own accessible name (cave-rc09)", 
     "the matchAccent switch must carry an explicit aria-label",
   );
 });
+
+test("the phone card stack's priority pill stays at the 10px label floor (#6780)", async () => {
+  const cardStack = await readFile(new URL("../styles/board/mobile-card-stack.css", import.meta.url), "utf8");
+  const start = cardStack.indexOf(".board-card-stack__priority-pill {");
+  assert.notEqual(start, -1);
+  // --text-2xs is 10px; this was a literal 9px.
+  assert.match(cardStack.slice(start, cardStack.indexOf("}", start)), /font-size:\s*var\(--text-2xs\);/);
+});
+
+test("Research host text sits on the type scale, so it keeps the label floor and scales (#6920)", async () => {
+  const css = await readFile(new URL("../styles/research-room.css", import.meta.url), "utf8");
+  // Literal px sizes ignore a text-size change and several were 8–9.5px,
+  // under the 10px floor. Only form controls keep a literal 16px: it stops
+  // iOS from zooming on focus.
+  const offenders = css
+    .split("}")
+    .flatMap((rule) => {
+      const [selector = "", body = ""] = rule.split("{");
+      const controls = /\b(input|select|textarea)\b/.test(selector);
+      return [...body.matchAll(/font-size:\s*([^;]+);/g)]
+        .map((m) => m[1].replace(/\s*!important$/, "").trim())
+        // A clamp() between tokens may add a viewport term; no literal px.
+        .filter((value) => !(/^(var\(--text-|clamp\()/.test(value) && !/\d(\.\d+)?px/.test(value)) && !(controls && value === "16px"))
+        .map((value) => `${selector.trim().split("\n").pop()} → ${value}`);
+    });
+  assert.deepEqual(offenders, []);
+});
+
+test("Dashboard and the phone Settings picker expose a page heading (#6780)", async () => {
+  const dashboard = await readFile(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+  assert.match(dashboard, /<h1 className="sr-only">Dashboard<\/h1>/);
+  assert.equal(dashboard.match(/<h1\b/g)?.length, 1, "one page heading");
+  const settings = await read("./settings-shell.tsx");
+  assert.match(settings, /showPicker \? <h1 className="sr-only">Settings<\/h1> :/);
+});

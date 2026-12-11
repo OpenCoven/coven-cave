@@ -285,6 +285,41 @@
   .role-surface-header .code-desk-nav {
     flex-basis: 100%;
   }
+  /* Two rows on a phone, not four (#6915): the room's settings and focus
+     buttons had a row to themselves and the live status another, which cost
+     the step content more height than the desk's 44px targets took. They
+     join the title's row; the crumb and the room tabs take the next. Only
+     the header inside the room changes: on desktop it sits in the shell bar,
+     and a phone held sideways already fits it on one row. */
+  .role-surface-host[data-surface-id="code"] .role-surface-header {
+    row-gap: 0;
+    padding-block: 0;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav {
+    display: contents;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav__actions {
+    order: 1;
+    margin-inline-start: auto;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header::after {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header-title {
+    flex: 0 1 auto;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header-title h2 {
+    white-space: nowrap;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav > :not(.code-desk-nav__actions),
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav [role="tablist"] {
+    order: 4;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav [role="tablist"] {
+    flex: 0 1 auto;
+  }
 }
 
 @media (min-width: 768px) {
@@ -363,12 +398,42 @@
   margin: 0;
 }
 
+/* One row in the shell bar (#6914). The bar has a fixed height, so when the
+   shell's Connection button took its width the wrapped nav pushed the tabs up
+   and the actions below the bar. The nav no longer wraps: the tabs keep their
+   size, the session picker gives way first (its name truncates), and only
+   past that do the tabs scroll. Every control stays. */
+.code-shell-header-slot .code-desk-nav {
+  flex-wrap: nowrap;
+}
+.code-shell-header-slot .code-desk-nav [role="tablist"] {
+  flex-shrink: 0.001;
+}
+.code-shell-header-slot .code-desk-nav__actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.code-shell-header-slot .code-desk-nav__actions > .code-picker__trigger {
+  flex: 0 1 auto;
+  min-width: var(--space-8);
+}
+
 .shell-top__bar:has(.code-shell-header-slot:not(:empty)) :is(.top-bar, .menu-bar) {
   flex: 0 1 auto;
   width: auto;
 }
 
 .shell-top__bar:has(.code-shell-header-slot:not(:empty)) :is(.top-bar__search, .menu-bar__search) {
+  width: var(--space-8);
+  min-width: var(--space-8);
+  padding-inline: var(--space-2);
+}
+
+/* The browser title bar's search pill (desktop-titlebar.css) outweighs the
+   rule above, so on the desk it kept 240px with its field hidden: a blank
+   pill that left the session picker one letter wide (#6914). The same
+   collapse, at a weight above that pill and its :focus-within width. */
+:root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .shell-top__bar:has(.code-shell-header-slot:not(:empty)) .menu-bar__search {
   width: var(--space-8);
   min-width: var(--space-8);
   padding-inline: var(--space-2);

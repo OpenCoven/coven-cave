@@ -436,6 +436,7 @@ export const RESEARCH_HARNESS_IDS = [
   "grok",
   "openclaw",
   "opencode",
+  "agy",
 ] as const;
 
 export type CreateResearchMissionInput = {

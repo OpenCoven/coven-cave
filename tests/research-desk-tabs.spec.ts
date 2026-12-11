@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 test.use({ serviceWorkers: "block" });
@@ -470,6 +470,50 @@ const DIAGRAM_GENERATION = {
   content: { kind: "diagram", mermaid: "graph TD;\n  A[Scope] --> B[Gather];" },
 };
 
+// ── Library autoresearch stream (#6923) ──────────────────────────────────────
+
+// The route reads ~/.coven/research/autoresearch/results.tsv under the
+// server's own HOME, which the fixture server inherits, so an unmocked
+// Library shows the machine's ledger. Fixed dates keep every capture equal.
+const AUTORESEARCH_ROWS = [
+  {
+    timestamp: "2026-06-12T11:00:00.000Z",
+    kind: "research",
+    iter: 3,
+    slug: "vector-db-pricing",
+    score: 27,
+    verdict: "PROMOTE",
+    branch: "main",
+    summary: "Pricing tiers normalised to cost per million vectors.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+  {
+    timestamp: "2026-06-11T11:00:00.000Z",
+    kind: "research",
+    iter: 2,
+    slug: "agent-memory-survey",
+    score: 22,
+    verdict: "ACCEPT",
+    branch: "main",
+    summary: "Survey of agent memory designs.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+  {
+    timestamp: "2026-06-10T11:00:00.000Z",
+    kind: "research",
+    iter: 1,
+    slug: "embedded-analytics",
+    score: null,
+    verdict: "REJECT",
+    branch: "main",
+    summary: "Sources too thin to rank vendors.",
+    synthesisPath: null,
+    stagedSkillPath: null,
+  },
+];
+
 // ── Boot ─────────────────────────────────────────────────────────────────────
 
 type BootHandles = {
@@ -576,6 +620,20 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     }),
   );
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+  // The stream's wire format: one `data:` snapshot. A fulfilled body ends, so
+  // EventSource reconnects and receives the same snapshot again.
+  await page.route("**/api/research/autoloop/stream", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `data: ${JSON.stringify({
+        type: "snapshot",
+        rows: AUTORESEARCH_ROWS,
+        available: true,
+        updatedAt: "2026-06-12T12:00:00.000Z",
+      })}\n\n`,
+    }),
+  );
   // No active role manifests — the role label alone opens the room.
   await page.route(/\/api\/roles(\?|$)/, (route) => route.fulfill({ json: { roles: [] } }));
   await page.route(/\/api\/research\/missions(?:\?.*)?$/, (route) => {
@@ -959,6 +1017,16 @@ test.describe("research desk tabs", () => {
     await expect(page.locator("#research-mission-title")).toBeVisible();
   });
 
+  /** A tab is loaded once its own heading (and Studio's card grid) render, not
+   *  just its panel: a capture before that shows the loading skeleton (#6920). */
+  async function expectTabContent(panel: Locator, name: string) {
+    const content = name === "Desk" ? panel.locator("#research-mission-title")
+      : name === "Prompt" ? panel.getByRole("heading", { name: "New research" })
+      : panel.getByRole("heading", { name, exact: true });
+    await expect(content).toBeVisible();
+    if (name === "Studio") await expect(panel.locator(".research-studio-card")).toHaveCount(8);
+  }
+
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }, { width: 1920, height: 1080 }]) {
     test(`all Research Desk views fit ${viewport.width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
@@ -972,11 +1040,7 @@ test.describe("research desk tabs", () => {
         await deskTab(page, new RegExp(`^${name}`)).click();
         const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();
         await expect(panel).toBeVisible();
-        const content = name === "Desk" ? panel.locator("#research-mission-title")
-          : name === "Prompt" ? panel.getByRole("heading", { name: "New research" })
-          : panel.getByRole("heading", { name, exact: true });
-        await expect(content).toBeVisible();
-        if (name === "Studio") await expect(panel.locator(".research-studio-card")).toHaveCount(8);
+        await expectTabContent(panel, name);
         await expect.poll(() => panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
         await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-${viewport.width}.png`) });
       }
@@ -1015,6 +1079,8 @@ test.describe("research desk tabs", () => {
   test("all Research Desk views remain navigable with doubled text size", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openResearchDesk(page);
+    // Settled indicators, so each capture shows the tab it names.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const title = page.locator("#research-mission-title");
     await expect(title).toBeVisible();
     let originalTitleSize = Number.NaN;
@@ -1022,6 +1088,11 @@ test.describe("research desk tabs", () => {
       originalTitleSize = await title.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
       return originalTitleSize;
     }).toBeGreaterThan(0);
+    // The run's eyebrow is a host label (research-room.css); it used to be a
+    // literal 9.5px that ignored the text size (#6920).
+    const eyebrow = page.locator(".research-mission-detail__eyebrow").first();
+    const originalEyebrowSize = await eyebrow.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    expect(originalEyebrowSize).toBeGreaterThanOrEqual(10);
     await page.locator("html").evaluate(node => {
       const styles = getComputedStyle(node);
       const rootSize = parseFloat(styles.fontSize);
@@ -1031,10 +1102,12 @@ test.describe("research desk tabs", () => {
       for (const [token, size] of tokens) node.style.setProperty(token, `${size * 2}px`);
     });
     await expect.poll(() => title.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBe(originalTitleSize * 2);
+    await expect.poll(() => eyebrow.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBe(originalEyebrowSize * 2);
     for (const name of ["Prompt", "Desk", "Library", "Studio", "Resources"]) {
       await deskTab(page, new RegExp(`^${name}`)).click();
       const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();
       await expect(panel).toBeVisible();
+      await expectTabContent(panel, name);
       await expect.poll(() => panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-doubled-text.png`) });
     }
@@ -1339,6 +1412,21 @@ test.describe("research desk tabs", () => {
     await enterResearchDesk(page);
     await expect(deskTab(page, /^Library/)).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".research-library")).toBeVisible();
+  });
+
+  test("Library lists the fixture's autoresearch iterations, not the machine's ledger", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Library/).click();
+    const autoloop = page.locator(".research-library-autoloop");
+    const summary = autoloop.locator(".research-library-autoloop__summary");
+    await expect(summary).toContainText("Autoresearch iterations");
+    await expect(autoloop.locator(".research-library-autoloop__count")).toHaveText(String(AUTORESEARCH_ROWS.length));
+    await summary.click();
+    const rows = autoloop.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(AUTORESEARCH_ROWS.length);
+    for (const [index, row] of AUTORESEARCH_ROWS.entries()) {
+      await expect(rows.nth(index)).toContainText(row.slug);
+    }
   });
 
   test("Studio renders 5 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {

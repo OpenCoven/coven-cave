@@ -461,11 +461,7 @@ for (const action of ["dismiss", "send", "reload"] as const) {
   });
 }
 
-test("Open projects works from the Chat panel beside Tasks", async ({ page, baseURL }) => {
-  // The side panel sits beside Tasks, where the Familiar page is not mounted:
-  // the action navigates there itself. A desktop layout: phones have no side
-  // panel.
-  test.skip((page.viewportSize()?.width ?? 0) < 1024, "the side Chat panel is a desktop layout");
+test("Open projects preserves an unsent edit and retry data in main Chat", async ({ page, baseURL }) => {
   const sends: Record<string, unknown>[] = [];
   await setup(page, { send: (route) => {
     sends.push(route.request().postDataJSON());
@@ -480,33 +476,29 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
   await page.route("**/api/chat/conversation/side-created**", (route) => route.fulfill({ json: { ok: true, conversation: {
     activeLeafId: "retry-done", turns: [{ id: "retry-done", role: "assistant", parentId: null, text: "Retry finished.", createdAt: ISO }],
   } } }));
-  // The document chooses between the workspace and first-run setup on the server.
-  // Match this established workspace fixture before holding its client scripts.
-  // Keep the latest edit out of storage until navigation finishes, as when the side panel's debounced save is pending.
-  await page.addInitScript(() => {
-    sessionStorage.setItem("hold-side-draft-write", "1");
+  // Stage a fresh main Chat with the fixture's acting familiar and project.
+  // The newer edit must survive even when its debounced storage write is held.
+  await page.addInitScript((projectRoot) => {
+    if (!sessionStorage.getItem("private-state-retry-fixture")) {
+      sessionStorage.setItem("private-state-retry-fixture", "1");
+      sessionStorage.setItem("hold-main-draft-write", "1");
+      sessionStorage.setItem("cave:pending-agents-new-chat", JSON.stringify({
+        familiarId: "nova",
+        projectRoot,
+        initialControls: { permissionMode: "full" },
+      }));
+    }
     const save = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (sessionStorage.getItem("hold-side-draft-write") && key.includes(":scoped:") && value === "newer draft while fixing access") return;
+      if (sessionStorage.getItem("hold-main-draft-write") && key.includes(":scoped:") && value === "newer draft while fixing access") return;
       save.call(this, key, value);
     };
-  });
+  }, PROJECTS[2].root);
   await page.context().addCookies([{ name: "cave_setup_suppressed", value: "1", url: new URL("/", baseURL).href }]);
   await page.addInitScript(() => localStorage.setItem("cave:setup:suppressed", "1"));
-  const scripts = Promise.withResolvers<void>();
-  await page.route(url => url.pathname.startsWith("/_next/static/chunks/") && url.pathname.endsWith(".js"), async route => {
-    await scripts.promise;
-    await route.continue();
-  });
-  const openPanel = page.getByRole("button", { name: "Open Chat panel" });
-  try {
-    await page.goto("/?mode=board", { waitUntil: "commit" });
-    await expect(openPanel).toBeDisabled();
-  } finally {
-    scripts.resolve();
-  }
-  await openPanel.click();
-  const panel = page.getByRole("complementary", { name: "Chat panel" });
+  await page.goto("/?mode=chat");
+  const panel = page.getByTestId("chat-main");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("cave:pending-agents-new-chat"))).toBeNull();
   await expect(panel.getByRole("textbox", { name: "Message" })).toBeVisible({ timeout: 45_000 });
   await panel.getByRole("textbox", { name: "Message" }).fill("resume the restyle");
   await panel.locator('input[type="file"]').setInputFiles({ name: "side.txt", mimeType: "text/plain", buffer: Buffer.from("side evidence") });
@@ -515,6 +507,7 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
 
   const strip = panel.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECTS[2].root, permissionMode: "full" });
   await panel.getByRole("textbox", { name: "Message" }).fill("newer draft while fixing access");
   await strip.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
@@ -525,7 +518,7 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   await expect(main.locator(".cave-composer-input")).toHaveValue("newer draft while fixing access");
-  await page.evaluate(() => sessionStorage.removeItem("hold-side-draft-write"));
+  await page.evaluate(() => sessionStorage.removeItem("hold-main-draft-write"));
   await main.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].attachments).toEqual(sends[0].attachments);

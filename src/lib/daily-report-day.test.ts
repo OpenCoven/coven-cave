@@ -13,6 +13,10 @@ import {
   deriveWindow,
   dayEvents,
   hourHistogram,
+  readWeekBars,
+  weekBars,
+  weekBarsSummary,
+  weekCount,
 } from "./daily-report-day.ts";
 
 const DAY = new Date(2026, 6, 27); // Mon Jul 27 2026, local
@@ -425,6 +429,97 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
   assert.equal(trend[5].hasReport, true);
   assert.equal(trend[0].hasReport, false, "a day with no report is a gap");
   assert.equal(trend[0].merges, 0);
+  assert.equal(trend[5].mergesKnown, true);
+  assert.equal(trend[0].mergesKnown, false, "no report means no merge count either");
+}
+
+// ── the trailing week as bars ───────────────────────────────────────────────
+{
+  const stats = (sessions, prsMerged) => ({
+    reminders: 0,
+    responses: 0,
+    familiars: 0,
+    sessions,
+    ...(prsMerged === undefined ? {} : { prsMerged }),
+  });
+  const report = (slug, sessions, prsMerged) => ({
+    date: slug,
+    slug,
+    title: "",
+    generatedAt: null,
+    stats: stats(sessions, prsMerged),
+    href: "",
+  });
+  // Jul 21 counted · Jul 22 no report · Jul 23 a report with no merge count ·
+  // Jul 24 a counted zero · Jul 25–27 counted.
+  const trend = deriveTrend(
+    [
+      report("2026-07-21", 2, 3),
+      report("2026-07-23", 4, undefined),
+      report("2026-07-24", 1, 0),
+      report("2026-07-25", 6, 12),
+      report("2026-07-26", 3, 5),
+      report("2026-07-27", 5, 8),
+    ],
+    DAY,
+  );
+  assert.equal(trend[2].hasReport, true);
+  assert.equal(trend[2].mergesKnown, false, "an older report carries no merge count");
+  assert.equal(trend[3].mergesKnown, true, "a counted zero is a count");
+
+  const merges = weekBars(trend, "merges");
+  assert.deepEqual(merges.map((bar) => bar.value), [3, null, null, 0, 12, 5, 8], "a gap is null, a counted zero is 0");
+  assert.deepEqual(
+    merges.map((bar) => bar.reason),
+    [null, "no report", "no merge count", null, null, null, null],
+    "every gap says why",
+  );
+  assert.deepEqual(merges.map((bar) => bar.day), ["21", "22", "23", "24", "25", "26", "27"], "the axis reads the day of the month");
+  assert.deepEqual(merges.map((bar) => bar.slug), trend.map((point) => point.slug));
+
+  const sessions = weekBars(trend, "sessions");
+  assert.deepEqual(sessions.map((bar) => bar.value), [2, null, 4, 1, 6, 3, 5], "sessions are counted on every day with a report");
+  assert.deepEqual(sessions.map((bar) => bar.reason), [null, "no report", null, null, null, null, null]);
+
+  assert.deepEqual(readWeekBars(merges), {
+    counted: 5,
+    gaps: 2,
+    total: 28,
+    peak: 12,
+    peakLabel: trend[4].label,
+    today: 8,
+  });
+  assert.equal(readWeekBars(sessions).total, 21);
+  assert.equal(readWeekBars(sessions).counted, 6);
+
+  const [first, last] = [trend[0].label, trend[6].label];
+  assert.equal(
+    weekBarsSummary(merges, "merges"),
+    `Merges per day, ${first} to ${last}. 28 merges over 5 days. Busiest day ${trend[4].label} with 12 merges. No report for ${trend[1].label}. No merge count for ${trend[2].label}.`,
+  );
+  assert.equal(
+    weekBarsSummary(sessions, "sessions"),
+    `Sessions per day, ${first} to ${last}. 21 sessions over 6 days. Busiest day ${trend[4].label} with 6 sessions. No report for ${trend[1].label}.`,
+  );
+
+  // The most recent day wins a tied peak, and a week of zeros claims no busiest day.
+  const tied = weekBars(deriveTrend([report("2026-07-25", 4, 2), report("2026-07-27", 4, 2)], DAY), "sessions");
+  assert.equal(readWeekBars(tied).peakLabel, trend[6].label);
+  const flat = weekBars(deriveTrend([report("2026-07-26", 0, 0), report("2026-07-27", 0, 0)], DAY), "merges");
+  assert.equal(readWeekBars(flat).peakLabel, null);
+  assert.match(weekBarsSummary(flat, "merges"), /\. 0 merges over 2 days\. No report for .+, .+ and .+\.$/);
+  assert.doesNotMatch(weekBarsSummary(flat, "merges"), /Busiest/);
+
+  // The report's own day with no merge count reads as unknown, not zero.
+  const unknownToday = weekBars(deriveTrend([report("2026-07-27", 2, undefined)], DAY), "merges");
+  assert.equal(readWeekBars(unknownToday).today, null);
+  assert.equal(readWeekBars(unknownToday).counted, 0);
+  assert.match(weekBarsSummary(unknownToday, "merges"), /No day in this week has a count\.$/);
+
+  assert.equal(weekBarsSummary([], "merges"), "");
+  assert.equal(weekCount("merges", 1), "1 merge");
+  assert.equal(weekCount("sessions", 1), "1 session");
+  assert.equal(weekCount("merges", 1200), "1,200 merges");
 }
 
 // ── buildDayModel ───────────────────────────────────────────────────────────

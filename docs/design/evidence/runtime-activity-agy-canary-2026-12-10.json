@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-10T15:45:00Z",
+  "issue": 6861,
+  "parentIssue": 6848,
+  "classification": "real-provider-verified for the AGY direct read-only module path; HTTP, cancel, resume and write paths are covered by the #6861 acceptance run",
+  "runs": [
+    {
+      "label": "agy-module-first",
+      "note": "Failed one assertion: AGY reports a read as a line and byte summary, so its tool output never contains the marker. The canary was changed to prove the AGY tool row by path and exact byte count.",
+      "report": {
+        "schemaVersion": 1,
+        "harness": "agy",
+        "permission": "read",
+        "transport": "module",
+        "startedAt": "2026-12-10T15:34:09.883Z",
+        "candidate": {
+          "head": "c16d99ce2ac38e4a35f8bab2da899575757ca31f",
+          "patchSha256": "d4136d037098cf9ff57f4b97bf110e46da5183a9142a889b76bb3e384a17f311",
+          "changedSourceSha256": "f74da237b883d7a9cf2fb0537f4c4a5e771514f516f32a8b7e459f3358807d4e"
+        },
+        "runtimeVersion": "1.5.27",
+        "runtimeVersionScope": "Shell inventory; the send-route identity records Cave's selected launch version.",
+        "covenVersion": "coven v0.5.2 (engine coven-code 0.9.4, pinned 0.9.3)",
+        "limitations": [
+          "Node imports the real route; no built HTTP server or UI is exercised.",
+          "Provider authentication and user CLI configuration use the existing account; HOME is not isolated.",
+          "Read-only scenario; no protected-effect receipt or side-effect counter qualification.",
+          "AGY signs in under the real HOME; Cave reads none of its files. Read only passes --settings that deny writes and shell commands for this turn."
+        ],
+        "daemon": {
+          "pid": 65695,
+          "socket": "<root>/coven/coven.sock"
+        },
+        "routing": {
+          "mode": "direct-stream-json",
+          "diagnostic": null,
+          "version": "1.5.27",
+          "scope": "send-route-preflight"
+        },
+        "httpStatus": 200,
+        "eventKinds": [
+          "user",
+          "response_metadata",
+          "progress",
+          "session",
+          "tool_use",
+          "assistant_chunk",
+          "done"
+        ],
+        "errors": [],
+        "diagnostics": [
+          {
+            "id": "harness-start",
+            "status": "running"
+          },
+          {
+            "id": "harness-start",
+            "status": "done"
+          },
+          {
+            "id": "save-transcript",
+            "status": "running"
+          },
+          {
+            "id": "save-transcript",
+            "status": "done"
+          }
+        ],
+        "identity": {
+          "schemaVersion": 1,
+          "harness": "agy",
+          "version": "1.5.27",
+          "model": null,
+          "activity": {
+            "schemaVersion": 1,
+            "path": "direct",
+            "tools": "supported",
+            "reasoning": "unsupported"
+          }
+        },
+        "path": "direct",
+        "done": {
+          "isError": false,
+          "cancelled": false,
+          "persisted": true
+        },
+        "tools": [
+          {
+            "id": "agy-step-2",
+            "name": "other",
+            "status": "running",
+            "outputContainsMarker": false
+          },
+          {
+            "id": "agy-step-2",
+            "name": "other",
+            "status": "ok",
+            "outputContainsMarker": false
+          }
+        ],
+        "answerContainsMarker": true,
+        "saved": {
+          "exists": true,
+          "answerContainsMarker": true,
+          "answerMatches": false,
+          "answerMatchesPersistencePolicy": true,
+          "identityMatches": true,
+          "toolCount": 1,
+          "toolOutputContainsMarker": false
+        },
+        "answerComparison": {
+          "liveLength": 51,
+          "savedLength": 50,
+          "savedMatchesTrimmedLive": true,
+          "liveLeadingWhitespace": 0,
+          "liveTrailingWhitespace": 1
+        },
+        "replay": {
+          "finished": true,
+          "toolsMatch": true,
+          "answerContainsMarker": true,
+          "answerMatches": true,
+          "identityMatches": true
+        },
+        "passed": false,
+        "failure": "successful native tool output must include the marker",
+        "daemonStopped": true,
+        "sourceUnchanged": true,
+        "finishedAt": "2026-12-10T15:34:26.028Z"
+      }
+    },
+    {
+      "label": "agy-module",
+      "report": {
+        "schemaVersion": 1,
+        "harness": "agy",
+        "permission": "read",
+        "transport": "module",
+        "startedAt": "2026-12-10T15:35:01.825Z",
+        "candidate": {
+          "head": "c16d99ce2ac38e4a35f8bab2da899575757ca31f",
+          "patchSha256": "2a668de429c8d02bc853967043866188d05d4d5716e1b6ddb73171cbeb7fb31a",
+          "changedSourceSha256": "065164b68552ee32fca0d8a4c58c698c5f4cb96bdaffd5b950f90cfd8294c7be"
+        },
+        "runtimeVersion": "1.5.27",
+        "runtimeVersionScope": "Shell inventory; the send-route identity records Cave's selected launch version.",
+        "covenVersion": "coven v0.5.2 (engine coven-code 0.9.4, pinned 0.9.3)",
+        "limitations": [
+          "Node imports the real route; no built HTTP server or UI is exercised.",
+          "Provider authentication and user CLI configuration use the existing account; HOME is not isolated.",
+          "Read-only scenario; no protected-effect receipt or side-effect counter qualification.",
+          "AGY signs in under the real HOME; Cave reads none of its files. Read only passes --settings that deny writes and shell commands for this turn.",
+          "AGY reports a read as a line and byte summary, not the file contents, so its tool row is proved by path and exact byte count; the marker itself is proved by the answer."
+        ],
+        "daemon": {
+          "pid": 96457,
+          "socket": "<root>/coven/coven.sock"
+        },
+        "routing": {
+          "mode": "direct-stream-json",
+          "diagnostic": null,
+          "version": "1.5.27",
+          "scope": "send-route-preflight"
+        },
+        "httpStatus": 200,
+        "eventKinds": [
+          "user",
+          "response_metadata",
+          "progress",
+          "session",
+          "tool_use",
+          "assistant_chunk",
+          "done"
+        ],
+        "errors": [],
+        "diagnostics": [
+          {
+            "id": "harness-start",
+            "status": "running"
+          },
+          {
+            "id": "harness-start",
+            "status": "done"
+          },
+          {
+            "id": "save-transcript",
+            "status": "running"
+          },
+          {
+            "id": "save-transcript",
+            "status": "done"
+          }
+        ],
+        "identity": {
+          "schemaVersion": 1,
+          "harness": "agy",
+          "version": "1.5.27",
+          "model": null,
+          "activity": {
+            "schemaVersion": 1,
+            "path": "direct",
+            "tools": "supported",
+            "reasoning": "unsupported"
+          }
+        },
+        "path": "direct",
+        "done": {
+          "isError": false,
+          "cancelled": false,
+          "persisted": true
+        },
+        "tools": [
+          {
+            "id": "agy-step-2",
+            "name": "read_file",
+            "status": "running",
+            "outputContainsMarker": false,
+            "observed": false
+          },
+          {
+            "id": "agy-step-2",
+            "name": "read_file",
+            "status": "ok",
+            "outputContainsMarker": false,
+            "observed": true
+          }
+        ],
+        "answerContainsMarker": true,
+        "saved": {
+          "exists": true,
+          "answerContainsMarker": true,
+          "answerMatches": false,
+          "answerMatchesPersistencePolicy": true,
+          "identityMatches": true,
+          "toolCount": 1,
+          "toolOutputContainsMarker": true
+        },
+        "answerComparison": {
+          "liveLength": 51,
+          "savedLength": 50,
+          "savedMatchesTrimmedLive": true,
+          "liveLeadingWhitespace": 0,
+          "liveTrailingWhitespace": 1
+        },
+        "replay": {
+          "finished": true,
+          "toolsMatch": true,
+          "answerContainsMarker": true,
+          "answerMatches": true,
+          "identityMatches": true
+        },
+        "passed": true,
+        "daemonStopped": true,
+        "sourceUnchanged": true,
+        "finishedAt": "2026-12-10T15:35:16.235Z"
+      }
+    }
+  ],
+  "quota": {
+    "source": "agy usage --json, remaining_fraction per window, read in an empty directory",
+    "note": "Readings are not monotonic across the session; they are recorded as read, not as a per-turn cost.",
+    "firstRun": {
+      "before": [
+        {
+          "g": "Gemini Models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 0.9862881898880005
+            },
+            {
+              "w": "5h",
+              "r": 0.989463746547699
+            }
+          ]
+        },
+        {
+          "g": "Claude and GPT models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 1
+            },
+            {
+              "w": "5h",
+              "r": 1
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "g": "Gemini Models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 0.9858497381210327
+            },
+            {
+              "w": "5h",
+              "r": 0.9877099990844727
+            }
+          ]
+        },
+        {
+          "g": "Claude and GPT models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 1
+            },
+            {
+              "w": "5h",
+              "r": 1
+            }
+          ]
+        }
+      ]
+    },
+    "secondRun": {
+      "before": [
+        {
+          "g": "Gemini Models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 0.976584255695343
+            },
+            {
+              "w": "5h",
+              "r": 0.9806479215621948
+            }
+          ]
+        },
+        {
+          "g": "Claude and GPT models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 1
+            },
+            {
+              "w": "5h",
+              "r": 1
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "g": "Gemini Models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 0.976584255695343
+            },
+            {
+              "w": "5h",
+              "r": 0.9806479215621948
+            }
+          ]
+        },
+        {
+          "g": "Claude and GPT models",
+          "b": [
+            {
+              "w": "weekly",
+              "r": 1
+            },
+            {
+              "w": "5h",
+              "r": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

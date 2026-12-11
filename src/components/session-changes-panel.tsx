@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { fetchChangesSummary } from "@/lib/changes-summary-fetch";
@@ -85,6 +85,7 @@ export function SessionChangesInner({
   onToggleViewed,
   onFilesChange,
   draftKey,
+  totalsBar,
 }: {
   projectRoot: string;
   running: boolean;
@@ -106,6 +107,9 @@ export function SessionChangesInner({
   /** Where the commit message, Create PR and PR draft are kept between mounts
    *  (#5745). The Coding Desk keys by session; defaults to the project root. */
   draftKey?: string;
+  /** Drawn right after the header's +/− totals, from the same figures: the
+   *  Coding Desk's added-to-removed bar (#6912). The chat panel has none. */
+  totalsBar?: (insertions: number, deletions: number) => ReactNode;
 }) {
   const reviewable = Boolean(viewed && onToggleViewed);
   const [files, setFiles] = useState<ChangedFile[]>([]);
@@ -817,16 +821,21 @@ export function SessionChangesInner({
                 </span>
               ) : null}
               {loaded && !notARepo && !error && totalInsertions + totalDeletions > 0 ? (
-                <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
-                  <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
-                  <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
-                </span>
+                <>
+                  <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
+                    <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
+                    <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
+                  </span>
+                  {totalsBar?.(totalInsertions, totalDeletions)}
+                </>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]" title={repoRoot ?? projectRoot}>
+            {/* The sentence wraps; the path inside it is cut from the start
+                (#6914), so the worktree's own folder name stays in view. */}
+            <p className="mt-0.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]" title={repoRoot ?? projectRoot}>
               {notARepo
-                ? <>No git working tree at {repoRoot ?? projectRoot}.</>
-                : <>All uncommitted changes in {repoRoot ?? projectRoot} — not only this session&rsquo;s edits.</>}
+                ? <>No git working tree at <ScopePath path={repoRoot ?? projectRoot} />.</>
+                : <>All uncommitted changes in <ScopePath path={repoRoot ?? projectRoot} /> — not only this session&rsquo;s edits.</>}
             </p>
           </div>
           <span className="flex shrink-0 items-center gap-1">
@@ -875,8 +884,9 @@ export function SessionChangesInner({
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <Icon name="ph:warning-circle" width={12} aria-hidden className="shrink-0" />
-              {/* Says what failed (#5756): a bare "Failed to fetch" didn't. */}
-              <span className="min-w-0 truncate" title={`Couldn't load changes: ${error}`}>
+              {/* Says what failed (#5756): a bare "Failed to fetch" didn't.
+                  Wrapped, not cut (#6914): the status code came last. */}
+              <span className="min-w-0 break-words" title={`Couldn't load changes: ${error}`}>
                 Couldn&apos;t load changes: {error}
               </span>
             </span>
@@ -964,7 +974,10 @@ export function SessionChangesInner({
             <p className="mt-1">Edits the agent makes to this project will show up here.</p>
           </div>
         ) : (
-          <div className="session-changes-table-wrap overflow-hidden rounded-md border border-[var(--border-hairline)]">
+          // A container (#6914): in Chat's narrow rail the Diff column left the
+          // names 30px, and sibling files both read "…ts". Below 20rem the
+          // column steps aside; the header still prints the totals.
+          <div className="session-changes-table-wrap @container overflow-hidden rounded-md border border-[var(--border-hairline)]">
             <table
               className="session-changes-table w-full table-fixed border-collapse text-[length:var(--text-xs)]"
               role="grid"
@@ -972,7 +985,7 @@ export function SessionChangesInner({
             >
               <colgroup>
                 <col />
-                <col className="w-[70px]" />
+                <col className="w-[70px] @max-xs:hidden" />
                 {reviewable ? <col className="w-[var(--space-6)]" /> : null}
                 <col className="w-[var(--space-8)]" />
               </colgroup>
@@ -981,7 +994,7 @@ export function SessionChangesInner({
                   <th scope="col" className="px-2 py-1.5 text-left font-medium">
                     File
                   </th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium @max-xs:hidden">
                     Diff
                   </th>
                   {reviewable ? (
@@ -1200,6 +1213,16 @@ export function SessionChangesInner({
 }
 
 // ── Public component ──────────────────────────────────────────────────────────
+
+/** A path inside the scope sentence, cut from the start so its own folder
+ *  name stays visible (#6914). */
+function ScopePath({ path }: { path: string }) {
+  return (
+    <span className="session-changes-panel__scope-path inline-block max-w-full truncate text-left align-bottom [direction:rtl]">
+      <bdi className="[direction:ltr] [unicode-bidi:isolate]">{path}</bdi>
+    </span>
+  );
+}
 
 /** Resolves the active session's project root the same way DebugPane resolves
  *  its session context: via the chat debug store bridge from ChatView. */
