@@ -1150,6 +1150,11 @@ test.describe("research desk tabs", () => {
     // The attention line derives from the full mission set and uses the
     // "Waiting on you" group's words (#6917).
     await expect(rail.getByText(/1 waiting on you/)).toBeVisible();
+    // The run list's headings follow the same groups, words and order as the
+    // scope chips (decision 14 on #6910).
+    await expect(rail.locator(".research-mission-nav__section-title > span:first-child")).toHaveText([
+      "Running", "Waiting on you", "Failed", "Finished",
+    ]);
     // Every surface reads the same groups and words (#6917): the header counts
     // Running, the review pill counts Waiting on you, and the Desk tab no
     // longer carries a second, unnumbered dot.
@@ -1362,7 +1367,9 @@ test.describe("research desk tabs", () => {
     await expect(
       scopes.getByRole("button", { name: /^Waiting on you/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(rail.getByText("Needs review")).toBeVisible();
+    // The run list's headings use the same groups and words (decision 14).
+    await expect(rail.getByText("Waiting on you", { exact: true })).toBeVisible();
+    await expect(rail.getByText(/^(?:Needs review|In progress)$/)).toHaveCount(0);
     await expect(
       rail.getByRole("button", { name: /Agent memory survey/ }),
     ).toHaveCount(0);
