@@ -468,6 +468,7 @@ jobs:
 
   release-e2e-agentic:
     name: Validate release E2E (agentic)
+    if: github.event_name == 'push'
     needs:
       - daemon-package
       - source-version
