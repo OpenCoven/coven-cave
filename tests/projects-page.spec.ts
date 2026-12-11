@@ -615,3 +615,5 @@ test("activity reads each day by keyboard, and a chat archives from its row", as
     body: { archived: true },
   });
 });
+
+// Hosted selector qualification for #6931.
