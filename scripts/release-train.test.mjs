@@ -180,3 +180,15 @@ test("preflight requires a completed scheduled default-branch success at the cur
   assert.match(probe({ event: "workflow_dispatch", head_branch: "repair" }).message, /No scheduled nightly/);
   assert.match(nightlyPreflight("abcd", () => { throw new Error("API failure"); }).message, /unreadable/);
 });
+
+test("packaging records count retry eligibility from job creation and exclude inherited job results", async () => {
+  const { packagingRows } = await import("./release-packaging-timings.mjs");
+  const earlier = { name: "Build macOS Intel", run_attempt: 1, conclusion: "failure" };
+  const retry = { ...earlier, run_attempt: 2, created_at: "2026-12-03T20:49:02Z", started_at: "2026-12-03T20:49:06Z" };
+  const incomplete = packagingRows([earlier, retry], 2);
+  assert.equal(incomplete.length, 1);
+  assert.equal(incomplete[0][6], null);
+  const dependencies = ["Verify available Coven daemon package", "Verify tag matches stamped source", "Release web validated", "Create the release once", "Validate release Windows native behavior", ...["ubuntu-24.04", "macos-15", "windows-latest"].map(os => `Validate release runtime (${os})`)];
+  const jobs = dependencies.map(name => ({ name, conclusion: "success", completed_at: "2026-12-03T14:44:46Z" }));
+  assert.equal(packagingRows([...jobs, earlier, retry], 2)[0][7], 4);
+});
