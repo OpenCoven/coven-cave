@@ -1879,6 +1879,12 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Prompt/).click();
     const picker = page.getByRole("button", { name: "Research mode", exact: true });
     const menu = page.getByRole("menu", { name: "Research mode options" });
+    // An empty draft routes to Brief, and Auto says why in plain words
+    // (Cave #6919).
+    await picker.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio").first()).toContainText("no specific kind of research asked for");
+    await expect(menu).not.toContainText("ambiguous");
+    await menu.getByRole("menuitemradio").first().press("Escape");
     for (const width of [1280, 454, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await picker.press("ArrowDown");
