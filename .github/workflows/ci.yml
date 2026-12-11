@@ -46,11 +46,48 @@ permissions:
   actions: read
 
 jobs:
-  # The one home of lint, typecheck, test wiring and the app, API and mobile
-  # suites on a pull request. Frontend build requires it whenever frontend
-  # validation is selected; no Frontend validation lane repeats these commands,
-  # because each repeat is another job queued against the organisation's shared
-  # runner pool (#6803). Documentation-only changes skip it.
+  # App and API checks run concurrently whenever frontend validation is selected.
+  api-tests:
+    name: Frontend API tests
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Refuse recovery SHA mismatch
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ACTUAL_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Recovery SHA mismatch: expected $EXPECTED_SHA but actual workflow SHA is $ACTUAL_SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
+          persist-credentials: false
+
+      # The required Frontend build rollup consumes this merge-tree result.
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree predates the merge-freshness guard (scripts/check-merge-tree-freshness.mjs is absent); refusing to run tests on a tree that cannot be the current merge (cave-d9xfq)."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:api
+
   pr-checks:
     name: PR checks
     needs: paths
@@ -78,8 +115,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
-      # This job IS the required check; a green from it that ran a stale tree
-      # is the hazard this guard exists for (cave-d9xfq #4934).
+      # The required Frontend build rollup consumes this merge-tree result.
       - name: Refuse a stale merge-tree checkout
         if: github.event_name == 'pull_request'
         env:
@@ -107,10 +143,6 @@ jobs:
         name: Frontend app tests
         if: success() || failure()
         run: pnpm test:app
-      - id: api-suite
-        name: Frontend API tests
-        if: success() || failure()
-        run: pnpm test:api
       - id: mobile-suite
         name: Mobile tests
         if: success() || failure()
@@ -121,7 +153,6 @@ jobs:
         env:
           START_EPOCH: ${{ steps.clock.outputs.epoch }}
           APP_OUTCOME: ${{ steps.app-suite.outcome }}
-          API_OUTCOME: ${{ steps.api-suite.outcome }}
           MOBILE_OUTCOME: ${{ steps.mobile-suite.outcome }}
         run: |
           end_epoch=$(date +%s)
@@ -131,7 +162,7 @@ jobs:
             echo
             echo "- Duration: ${duration}s"
             echo "- Commit: $GITHUB_SHA"
-            echo "- Suites: app=$APP_OUTCOME api=$API_OUTCOME mobile=$MOBILE_OUTCOME"
+            echo "- Suites: app=$APP_OUTCOME mobile=$MOBILE_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
 
   paths:
@@ -691,7 +722,7 @@ jobs:
 
   build:
     name: Frontend build
-    needs: [paths, pr-checks, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
+    needs: [paths, pr-checks, api-tests, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -713,6 +744,7 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          API_RESULT: ${{ needs.api-tests.result }}
           PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
           VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
@@ -729,6 +761,7 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
+            test "$API_RESULT" = "success"
             test "$PR_CHECKS_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
           fi

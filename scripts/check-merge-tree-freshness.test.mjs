@@ -215,6 +215,7 @@ test("--help exits 0 with usage", () => {
 test("every job that checks out the PR tree runs the freshness guard", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const prTreeJobs = [
+    "api-tests",
     "pr-checks",
     "paths",
     "ios",
