@@ -48,7 +48,6 @@ test("PR checks is a merge-ref Linux gate that leaves deferred validation to can
     "pnpm typecheck",
     "pnpm check:tests-wired",
     "pnpm test:app",
-    "pnpm test:api",
     "pnpm test:mobile",
   ]);
   assert.doesNotMatch(
@@ -65,7 +64,11 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
   const ci = await workflow("ci.yml");
   const prChecks = ci.jobs["pr-checks"];
   const build = ci.jobs.build;
-  const prSuites = pnpmCommands(prChecks)
+  const api = ci.jobs["api-tests"];
+  assert.equal(api.if, prChecks.if);
+  assert.equal(api.needs, "paths");
+  assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
+  const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
     .filter((run) => run !== "pnpm install --frozen-lockfile")
     .map((run) => run.replace(/^pnpm /, ""));
   // Select validation chooses the matrix from this list (#6805).
@@ -86,6 +89,9 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
 
   assert.ok(needs(build).includes("pr-checks"), "Frontend build waits for PR checks");
   const gate = build.steps.find((step) => step.name === "Require selected validation");
+  assert.ok(needs(build).includes("api-tests"));
+  assert.equal(gate.env.API_RESULT, "${{ needs.api-tests.result }}");
+  assert.match(gate.run, /test "\$API_RESULT" = "success"/);
   assert.equal(gate.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
   const frontendBranch = gate.run.match(/if \[ "\$FRONTEND_ENABLED" = "true" \]; then\n([\s\S]*?)\n\s*fi/)?.[1] ?? "";
   assert.match(
