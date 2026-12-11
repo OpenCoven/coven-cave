@@ -296,6 +296,7 @@ export const SUITES = {
     "scripts/daemon-lifecycle-probe.test.mjs",
     "scripts/enforce-branch-cap.test.mjs",
     "scripts/branch-cap-workflow.test.mjs",
+    "scripts/codeql-workflow.test.mjs",
     "scripts/signed-registry-config.test.mjs",
     "scripts/check-x-app-release.test.mjs",
     "src/components/open-coven-tools-update.test.ts",
