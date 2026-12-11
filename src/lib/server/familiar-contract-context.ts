@@ -232,17 +232,18 @@ async function activeRolesSection(familiarId: string, loadRoles: typeof loadRole
       // link into the exported role store, so follow links, then require the
       // real file to sit under that store or under the workspace's own roles
       // folder. A ROLE.md linked anywhere else is skipped.
-      const resolved = await realpath(role.path);
+      const resolved = await realpath(/* turbopackIgnore: true */ role.path);
       const workspace = path.dirname(path.dirname(path.dirname(role.path)));
       // The workspace root is resolved without following its roles link, so
       // a roles folder linked outside the store does not widen what is read.
       const roots = await Promise.all([
-        realpath(path.join(covenHome(), "roles")).catch(() => null),
-        realpath(workspace).then((root) => path.join(root, "roles")).catch(() => null),
+        realpath(path.join(/* turbopackIgnore: true */ covenHome(), "roles")).catch(() => null),
+        realpath(/* turbopackIgnore: true */ workspace)
+          .then((root) => path.join(/* turbopackIgnore: true */ root, "roles")).catch(() => null),
       ]);
       const contained = roots.some((root) => root !== null && resolved.startsWith(root + path.sep));
-      if (!contained || !(await stat(resolved)).isFile()) continue;
-      const body = stripFrontmatter(await readFile(resolved, "utf8"));
+      if (!contained || !(await stat(/* turbopackIgnore: true */ resolved)).isFile()) continue;
+      const body = stripFrontmatter(await readFile(/* turbopackIgnore: true */ resolved, "utf8"));
       const text = defangContractSentinels([
         `### ${role.name} (${role.id})`, role.description,
         `Skills: ${role.skills.join(", ") || "none"}`,
