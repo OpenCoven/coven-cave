@@ -1148,6 +1148,8 @@ test.describe("research desk tabs", () => {
     const steps = desk.locator(".research-desk-stepper__track .research-desk-step");
     await expect(steps).toHaveCount(6);
     await expect(steps.first()).toContainText("Scope");
+    // The phase that waits on a person is called Decide (Cave #6919).
+    await expect(steps.nth(4)).toContainText("Decide");
     await expect(steps.last()).toContainText("Publish");
     // Publish stays pending until something is published (Cave #6918): this
     // checkpoint is at iteration 1 of 4 and has only a working draft.
@@ -1159,6 +1161,13 @@ test.describe("research desk tabs", () => {
     // bar: Continue to iteration 2 of 4 + Finish now on the left, Cancel/Archive
     // on the right.
     await expect(desk.locator("#research-mission-title")).toHaveText(CHECKPOINT_MISSION.title);
+    // Plain words, not raw values: the mode, the attention group and the
+    // iteration; the reason stands without a kicker repeating the status
+    // (Cave #6919).
+    await expect(desk.locator(".research-mission-detail__eyebrow").first()).toHaveText(
+      /^Sweep · Waiting on you · Iteration 1 of 4 · updated /,
+    );
+    await expect(desk.locator(".research-mission-decision")).toHaveText("Checkpoint after every pass for review.");
     // Every number on the checkpoint card matches a visible list (Cave #6918):
     // two used sources, one conflicting, and a heading that counts the list.
     const checkpointCard = desk.getByRole("region", { name: "What changed in iteration 1" });
@@ -1435,7 +1444,7 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Library/).click();
     const autoloop = page.locator(".research-library-autoloop");
     const summary = autoloop.locator(".research-library-autoloop__summary");
-    await expect(summary).toContainText("Autoresearch iterations");
+    await expect(summary).toContainText("Deep loop iterations");
     await expect(autoloop.locator(".research-library-autoloop__count")).toHaveText(String(AUTORESEARCH_ROWS.length));
     await summary.click();
     const rows = autoloop.getByRole("table").locator("tbody tr");
@@ -1893,6 +1902,10 @@ test.describe("research desk tabs", () => {
     await picker.press("ArrowDown");
     await expect(menu.getByRole("menuitemradio").first()).toContainText("no specific kind of research asked for");
     await expect(menu).not.toContainText("ambiguous");
+    // The plan meta starts its own sentence (Cave #6919).
+    await expect(menu.getByRole("menuitemradio", { name: /^Deep loop/ })).toContainText(
+      "Iterative research with checkpoints you review. Up to 6 passes",
+    );
     await menu.getByRole("menuitemradio").first().press("Escape");
     for (const width of [1280, 454, 320]) {
       await page.setViewportSize({ width, height: 800 });
