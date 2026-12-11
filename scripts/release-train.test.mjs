@@ -159,3 +159,24 @@ test("handoffRecord states what is known and marks the rest as not recorded", ()
   assert.match(record, /Promoted commit \| abc1234/);
   assert.match(record, /Acceptance \| not recorded/);
 });
+
+test("preflight requires a completed scheduled default-branch success at the current head", async () => {
+  const { nightlyPreflight } = await import("./release-train.mjs");
+  const run = { id: 12, run_attempt: 2, head_branch: "main", event: "schedule", created_at: "2026-12-09T07:17:00Z", head_sha: "abcd", status: "completed", conclusion: "success" };
+  function probe(changes, commit = "abcd") {
+    return nightlyPreflight(commit, (route) => {
+      if (!route) return { default_branch: "main" };
+      if (route.startsWith("compare/")) return { status: "ahead", ahead_by: 3 };
+      assert.match(route, /branch=main&event=schedule/);
+      return { workflow_runs: [{ ...run, ...changes }] };
+    }, Date.parse("2026-12-11T10:00:00Z"));
+  }
+  assert.equal(probe({}).green, true);
+  assert.match(probe({}).message, /older than daily cadence/);
+  assert.match(probe({}, "cdef").message, /3 commits ahead/);
+  assert.equal(probe({}, "cdef").green, false);
+  assert.equal(probe({ conclusion: "failure" }).green, false);
+  assert.equal(probe({ status: "in_progress", conclusion: null }).green, false);
+  assert.match(probe({ event: "workflow_dispatch", head_branch: "repair" }).message, /No scheduled nightly/);
+  assert.match(nightlyPreflight("abcd", () => { throw new Error("API failure"); }).message, /unreadable/);
+});

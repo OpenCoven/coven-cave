@@ -29,7 +29,7 @@ Steps 11 to 13 are what follows a release.
 1. Confirm no open PR is meant for this release.
    `pnpm release:train preflight`
 2. Confirm `origin/main` is current, holds every intended commit and is green.
-   Same phase; it reports the latest main CI run and any open stamp PR.
+   Preflight reports the latest scheduled default-branch nightly, its age and tested commit, the distance to current main, and any open stamp PR. A successful completed nightly on the current commit satisfies the health check.
 3. Create the `release/stamp-vX.Y.Z` worktree from current `origin/main` with
    `git worktree add --no-track`.
    `pnpm release:train stamp --version X.Y.Z` prints the exact command.
