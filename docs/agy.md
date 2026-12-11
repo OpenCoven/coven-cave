@@ -101,8 +101,9 @@ When AGY itself refuses an action, chat shows "Antigravity CLI refused …:
 
 Workflows, flows, research missions, Enhance, step suggestions and Rewrite
 start their work through the Coven daemon or `coven run`. Coven runs AGY from
-the release after 0.5.2, which carries the `agy` recipe, once Cave has written
-AGY's adapter manifest from the runtime registry (#6860). Before each run,
+the release after 0.5.2, which carries the `agy` recipe. Cave writes AGY's
+adapter manifest from its entry in the runtime registry (#6860), byte for byte
+the recipe Coven trusts. Before each run,
 Cave reads `coven adapter --help` and `coven adapter list --json`, at most
 once a minute:
 
