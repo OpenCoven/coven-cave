@@ -172,6 +172,8 @@ const CURATED_ADAPTERS: CompatibilityAdapter[] = [
     versionArgs: ["--version"],
     installHint:
       "Install the Antigravity CLI from antigravity.google, run `agy` in a terminal to sign in, then verify with `agy models`. Cave launches it directly; in Cave it edits files only in granted folders and runs no shell commands.",
+    // Cave runs chat turns directly; the accepted registry entry (#6860)
+    // supplies the adapter manifest Coven uses for daemon surfaces.
     source: "bundled",
   },
   {
