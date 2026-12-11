@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: ./.github/actions/setup-workflow-parser
       - name: Resolve the latest published stable UI release
         id: release
         env:
@@ -39,6 +40,10 @@ jobs:
           version=${tag#ui-v}
           asset="opencoven-ui-$version.tgz"
           digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest | select(startswith("sha256:")) | ltrimstr("sha256:")' "$RUNNER_TEMP/release.json")
+          if node scripts/canonical-ui-pin-matches.mjs "$version" "$digest"; then
+            echo "Verified current immutable UI release $tag against the vendored archive and lockfile."
+            exit 0
+          fi
           gh release download "$tag" --repo OpenCoven/ui --pattern "$asset" --dir "$RUNNER_TEMP"
           gh release verify-asset "$tag" "$RUNNER_TEMP/$asset" --repo OpenCoven/ui
           node scripts/update-canonical-ui.mjs "$RUNNER_TEMP/$asset" "$digest" "$version"
