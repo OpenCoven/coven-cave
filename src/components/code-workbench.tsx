@@ -42,6 +42,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import "@/styles/globals/surface-code-room.css";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover } from "@/components/ui/popover";
 import { relativeTime } from "@/lib/relative-time";
@@ -142,6 +143,7 @@ export function CodeWorkbench({
   onJumpToSession,
   onRefresh,
   onInitialTabHandled,
+  onBack,
 }: {
   row: SessionRow;
   /** The shared precomputed queue, for the header picker. */
@@ -164,6 +166,8 @@ export function CodeWorkbench({
   /** Re-poll the enriched session list (branch/worktree chips) after inspector mutations. */
   onRefresh?: () => void;
   onInitialTabHandled?: () => void;
+  /** Back to the review list, from the session row's leading button. */
+  onBack?: () => void;
 }) {
   const workRoot = codeSessionWorkRoot(row);
   const pr = row.pullRequest;
@@ -760,9 +764,12 @@ export function CodeWorkbench({
 
   return (
     <div className="code-room" data-testid="code-workbench" ref={deskRef}>
-      <div className="code-room__header" data-testid="code-workbench-header">
+      <div className="code-room__header" data-testid="code-workbench-header" data-split={fitsSplit ? "true" : undefined}>
         <div className="code-room__identity">
           <div className="code-room__identity-row">
+            {onBack ? (
+              <IconButton icon="ph:arrow-left" size="sm" aria-label="Back to review" title="Back to review" onClick={onBack} />
+            ) : null}
             <CodeSessionPicker
               queue={queue}
               mode={queueMode}
@@ -1095,6 +1102,7 @@ export function CodeWorkbench({
           open={panels.terminalOpen}
           onOpenChange={onTerminalOpenChange}
           workAreaHeightPx={workAreaHeight}
+          toolsInBar={fitsSplit}
         />
       </div>
 

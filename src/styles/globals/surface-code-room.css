@@ -28,6 +28,17 @@
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border-hairline);
 }
+/* In the drawer's bar row (#6911) the pane bar is part of that row, not a
+   line of its own over the panes. */
+.code-term__tools .code-terminal-workspace__bar {
+  /* The row's width, so a narrow desk wraps the controls instead of pushing
+     the first ones off its left edge. */
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+  padding-block: 0;
+  border-bottom: 0;
+}
 .code-terminal-workspace__count {
   font-size: var(--text-2xs);
   color: var(--text-muted);
@@ -302,6 +313,20 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
+}
+/* At split width the identity chips share the title row (#6911): a line of
+   their own under the session picker cost the viewer its height. They wrap
+   onto their own line only when the row has no room for them. */
+.code-room__header[data-split] .code-room__identity {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.code-room__header[data-split] .code-room__chips {
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: min(100%, 16rem);
 }
 .code-room__header-actions {
   display: flex;
@@ -1001,13 +1026,25 @@
 
 /* ── Terminal bar + drawer ── */
 .code-term { display: flex; flex: none; flex-direction: column; }
+/* The bar row: the open/close strip, then the open drawer's pane controls,
+   which wrap under the strip on a narrow desk rather than run off it. */
+.code-term__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+.code-term__tools { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+.code-term__tools:empty { display: none; }
 .code-term__bar {
   display: flex;
+  flex: 1 1 20rem;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
+  align-self: stretch;
+  min-width: 0;
   padding: var(--space-1) var(--space-2);
-  border-top: 1px solid var(--border-hairline);
   background: var(--bg-panel);
   color: var(--text-secondary);
   font-family: var(--font-mono);

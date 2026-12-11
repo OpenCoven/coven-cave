@@ -343,8 +343,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(prompt).toBeVisible();
     await expect(composer.getByText(/to send/)).toBeVisible();
 
-    // No file open: only the session-level asks, in one uniform row.
+    // The asks show while the dock has focus, not at rest (#6911).
     const suggestions = page.getByTestId("code-composer-suggestions");
+    await expect(suggestions).toHaveCount(0);
+    await prompt.focus();
+    // No file open: only the session-level asks, in one uniform row.
     await expect(suggestions).toHaveAttribute("data-count", "3");
     await expect(suggestions.getByRole("button")).toHaveText(["Review my changes", "Summarize the PR", "Run the checks"]);
     await expect(page.getByTestId("code-composer-context")).toHaveCount(0);
@@ -355,6 +358,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(chip).toContainText("flux.ts");
     await expect(chip).toContainText("attached");
     await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await prompt.focus();
     await expect(suggestions).toHaveAttribute("data-count", "4");
     await expect(suggestions.getByRole("button")).toHaveText([
       "Review my changes",
@@ -397,38 +401,45 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("5. the terminal drawer resizes by keyboard and pointer, and remembers its height across reloads", async ({ page }) => {
-    // Tall enough that the column region allows the 460px preset (70% of it).
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    // Tall enough that the column region allows the 460px preset (70% of it),
+    // and short enough that the measured default plus the steps below stays
+    // under that preset (#6911).
+    await page.setViewportSize({ width: 1280, height: 1100 });
     await base(page);
     await openDesk(page);
     await page.getByRole("button", { name: "Open the terminal drawer" }).click();
     const grip = page.getByRole("separator", { name: "Resize the terminal drawer" });
     await expect(grip).toBeVisible();
-    await expect(grip).toHaveAttribute("aria-valuenow", "260");
+    // Until a height is chosen, the drawer opens at 35% of the work area
+    // (#6911), and nothing is remembered yet.
+    const workArea = await page.locator(".code-room__work-area").evaluate((el) => el.getBoundingClientRect().height);
+    const initial = Math.round(workArea * 0.35);
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial));
     const drawer = page.getByTestId("code-terminal-drawer");
-    await expect(drawer).toHaveCSS("height", "260px");
+    await expect(drawer).toHaveCSS("height", `${initial}px`);
+    expect(await page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBeNull();
 
     await grip.focus();
     await page.keyboard.press("ArrowUp");
-    await expect(grip).toHaveAttribute("aria-valuenow", "276");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 16));
     await page.keyboard.press("Shift+ArrowUp");
-    await expect(grip).toHaveAttribute("aria-valuenow", "340");
-    await expect(drawer).toHaveCSS("height", "340px");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 80));
+    await expect(drawer).toHaveCSS("height", `${initial + 80}px`);
     await page.keyboard.press("ArrowDown");
-    await expect(grip).toHaveAttribute("aria-valuenow", "324");
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBe("324");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 64));
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBe(String(initial + 64));
 
     // Pointer drag: the drawer hangs from the bottom, so dragging up grows it.
     // The drawer animates its height, and the grip rides on its top edge, so
     // measure only once the previous step has settled — a box read mid-
     // transition puts the pointer where the grip used to be.
-    await expect(drawer).toHaveCSS("height", "324px");
+    await expect(drawer).toHaveCSS("height", `${initial + 64}px`);
     const box = (await grip.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 8 });
     await page.mouse.up();
-    await expect(grip).toHaveAttribute("aria-valuenow", "364");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 104));
 
     // The preset toggle still exists and reads as a state.
     const taller = page.getByRole("button", { name: "Taller" });
@@ -613,6 +624,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("tab", {name: "Source pane"}).click();
+    // The asks show while the dock has focus (#6911).
+    await page.getByTestId("code-composer").getByRole("textbox", { name: "Follow-up" }).focus();
     const suggestions = page.getByTestId("code-composer-suggestions");
     await expect(suggestions).toBeVisible();
     const visible = suggestions.locator(".code-composer__suggestion:visible");
@@ -3537,6 +3550,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-diffstat")).toContainText("+17");
     await expect(page.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
     const dock = page.getByTestId("code-composer");
+    await dock.getByRole("textbox", { name: "Follow-up" }).focus();
     await expect(dock.getByRole("button", { name: "Review my changes" })).toBeVisible();
     gone = true;
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:changes-refresh")));
@@ -4033,6 +4047,45 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(rail.getByText("committed · feat/flux")).toBeVisible({ timeout: 10_000 });
     await expect(rail.getByRole("button", { name: "Create PR" })).toBeVisible();
     expect(branchReads).toBeGreaterThanOrEqual(1);
+  });
+
+  test("132. at 1280×720 the viewer keeps the desk's height, with the terminal closed or at its default (#6911)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // No drawer animation: every read below is the settled layout.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const desk = await openDesk(page);
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await expect(desk.locator(".code-room__viewer .cm-content, .code-room__viewer .workspace-rail__preview-body").first()).toBeVisible();
+    // The desk is the Coding Desk's region under the shell bar: the
+    // workbench and anything the Code surface stacks above it.
+    const measure = () =>
+      desk.evaluate((el) => {
+        const region = (el.closest(".code-desk-workbench") ?? el).getBoundingClientRect();
+        const viewer = el.querySelector(".code-room__viewer")!.getBoundingClientRect();
+        return {
+          deskTop: Math.round(region.top),
+          deskHeight: Math.round(region.height),
+          contentTop: Math.round(viewer.top - region.top),
+          viewerHeight: Math.round(viewer.height),
+          share: viewer.height / region.height,
+        };
+      });
+
+    const closed = await measure();
+    expect.soft(closed.contentTop, `content starts near the top: ${JSON.stringify(closed)}`).toBeLessThanOrEqual(130);
+    expect.soft(closed.share, `terminal closed, the viewer has most of the desk: ${JSON.stringify(closed)}`).toBeGreaterThanOrEqual(0.62);
+
+    await page.getByRole("button", { name: "Open the terminal drawer" }).click();
+    const grip = page.getByRole("separator", { name: "Resize the terminal drawer" });
+    await expect(grip).toBeVisible();
+    const drawer = page.getByTestId("code-terminal-drawer");
+    await expect.poll(async () =>
+      `${await grip.getAttribute("aria-valuenow")}px` === (await drawer.evaluate((node) => getComputedStyle(node).height)),
+    ).toBe(true);
+    const open = await measure();
+    expect.soft(open.contentTop, `the drawer leaves the top alone: ${JSON.stringify(open)}`).toBeLessThanOrEqual(130);
+    expect.soft(open.share, `terminal at its default height, the viewer keeps its share: ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(0.45);
   });
 });
 

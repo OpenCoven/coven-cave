@@ -29,6 +29,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import {
   BottomTerminal,
@@ -95,6 +96,10 @@ export type CodeTerminalWorkspaceProps = {
   trailingActions?: ReactNode;
   /** Keys the host handles even while a pane has focus (#5729). */
   releaseKey?: (event: KeyboardEvent) => boolean;
+  /** Where the pane bar renders (#6911): the drawer's own bar row, so the
+   *  controls cost the shell no line of their own. Shown only while the
+   *  workspace is visible. Without a host the bar sits above the panes. */
+  toolbarHost?: HTMLElement | null;
 };
 
 export function CodeTerminalWorkspace({
@@ -110,6 +115,7 @@ export function CodeTerminalWorkspace({
   onToggleBroadcast,
   trailingActions,
   releaseKey,
+  toolbarHost,
 }: CodeTerminalWorkspaceProps) {
   const keys = useKeySymbols();
   const { announce } = useAnnouncer();
@@ -418,6 +424,83 @@ export function CodeTerminalWorkspace({
     );
   };
 
+  const toolbar = (
+    <div className="code-terminal-workspace__bar">
+      <span className="code-terminal-workspace__count">
+        {paneCount === 1 ? "1 terminal" : `${paneCount} terminals`}
+      </span>
+      <div className="code-terminal-workspace__actions">
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={focusMode ? "ph:arrows-in" : "ph:arrows-out"}
+          className="code-terminal-workspace__action"
+          aria-pressed={focusMode}
+          // A toggle keeps one name; aria-pressed says whether it is on. A
+          // name that flipped with the state read "Exit focused terminal,
+          // pressed" (#5729).
+          aria-label="Focus current terminal"
+          title={focusMode ? "Show every terminal" : "Focus the current terminal"}
+          disabled={paneCount < 2}
+          onClick={toggleFocusMode}
+        >
+          {/* One visible word too: the name must contain what is shown, and
+              "All panes" was not in it (#5729). The icon and pressed state
+              say which way it is set. */}
+          Focus
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon="ph:columns"
+          className="code-terminal-workspace__action"
+          aria-label="Split terminal right"
+          title={
+            canSplitRight
+              ? `Split right (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["split-right"], keys)})`
+              : splitBlockedTitle
+          }
+          disabled={!canSplitRight}
+          onClick={() => handleSplit(focusedPaneId, "horizontal")}
+        >
+          Split right
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon="ph:rows"
+          className="code-terminal-workspace__action"
+          aria-label="Split terminal down"
+          title={
+            canSplitDown
+              ? `Split down (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["split-down"], keys)})`
+              : splitBlockedTitle
+          }
+          disabled={!canSplitDown}
+          onClick={() => handleSplit(focusedPaneId, "vertical")}
+        >
+          Split down
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon="ph:broadcast"
+          className="code-terminal-workspace__action"
+          aria-pressed={broadcast}
+          // Broadcast is meaningless with one pane, and enabling it there
+          // would leave a pressed toggle that does nothing.
+          disabled={paneCount < 2}
+          aria-label="Broadcast input"
+          title={`Type once, send to every terminal (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["toggle-broadcast"], keys)})`}
+          onClick={handleToggleBroadcast}
+        >
+          Broadcast
+        </Button>
+        {trailingActions}
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="code-terminal-workspace"
@@ -425,80 +508,9 @@ export function CodeTerminalWorkspace({
       data-focus-mode={focusMode ? "true" : undefined}
       onKeyDown={handleKeyDown}
     >
-      <div className="code-terminal-workspace__bar">
-        <span className="code-terminal-workspace__count">
-          {paneCount === 1 ? "1 terminal" : `${paneCount} terminals`}
-        </span>
-        <div className="code-terminal-workspace__actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon={focusMode ? "ph:arrows-in" : "ph:arrows-out"}
-            className="code-terminal-workspace__action"
-            aria-pressed={focusMode}
-            // A toggle keeps one name; aria-pressed says whether it is on. A
-            // name that flipped with the state read "Exit focused terminal,
-            // pressed" (#5729).
-            aria-label="Focus current terminal"
-            title={focusMode ? "Show every terminal" : "Focus the current terminal"}
-            disabled={paneCount < 2}
-            onClick={toggleFocusMode}
-          >
-            {/* One visible word too: the name must contain what is shown, and
-                "All panes" was not in it (#5729). The icon and pressed state
-                say which way it is set. */}
-            Focus
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon="ph:columns"
-            className="code-terminal-workspace__action"
-            aria-label="Split terminal right"
-            title={
-              canSplitRight
-                ? `Split right (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["split-right"], keys)})`
-                : splitBlockedTitle
-            }
-            disabled={!canSplitRight}
-            onClick={() => handleSplit(focusedPaneId, "horizontal")}
-          >
-            Split right
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon="ph:rows"
-            className="code-terminal-workspace__action"
-            aria-label="Split terminal down"
-            title={
-              canSplitDown
-                ? `Split down (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["split-down"], keys)})`
-                : splitBlockedTitle
-            }
-            disabled={!canSplitDown}
-            onClick={() => handleSplit(focusedPaneId, "vertical")}
-          >
-            Split down
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon="ph:broadcast"
-            className="code-terminal-workspace__action"
-            aria-pressed={broadcast}
-            // Broadcast is meaningless with one pane, and enabling it there
-            // would leave a pressed toggle that does nothing.
-            disabled={paneCount < 2}
-            aria-label="Broadcast input"
-            title={`Type once, send to every terminal (${platformizeHint(CODE_ROOM_SHORTCUT_HINTS["toggle-broadcast"], keys)})`}
-            onClick={handleToggleBroadcast}
-          >
-            Broadcast
-          </Button>
-          {trailingActions}
-        </div>
-      </div>
+      {/* A portal keeps the bar in this React tree, so the Room's shortcuts
+          (handleKeyDown above) still hear keys pressed on its buttons. */}
+      {toolbarHost === undefined ? toolbar : visible && toolbarHost ? createPortal(toolbar, toolbarHost) : null}
       <div className="code-terminal-workspace__body">
         <Group className="code-terminal-group" orientation="horizontal">
           {renderNode(layout)}

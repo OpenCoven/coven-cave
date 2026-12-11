@@ -83,6 +83,9 @@ export function CodeComposer({
   const phase = run.phase;
   const reply = run.reply;
   const [includeContext, setIncludeContext] = useState(true);
+  // Focus anywhere in the dock (#6911): the suggestions are for the moment
+  // you start an ask, and a row of them at rest cost the viewer its height.
+  const [dockFocused, setDockFocused] = useState(false);
   const [apple, setApple] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const busy = phase === "streaming";
@@ -175,11 +178,20 @@ export function CodeComposer({
   }
 
   const showReply = phase !== "idle" && (reply.length > 0 || phase !== "done");
-  const showSuggestions = Boolean(row.familiarId) && !prompt.trim() && !busy && suggestions.length > 0;
+  const showSuggestions = Boolean(row.familiarId) && !prompt.trim() && !busy && suggestions.length > 0 && dockFocused;
   const sendChips = codeComboChips("Mod+Enter", apple);
 
   return (
-    <section className="code-composer" aria-label="Follow-up" data-testid="code-composer">
+    <section
+      className="code-composer"
+      aria-label="Follow-up"
+      data-testid="code-composer"
+      onFocus={() => setDockFocused(true)}
+      onBlur={(event) => {
+        // Moving between the field and a suggestion keeps them; leaving the dock hides them.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDockFocused(false);
+      }}
+    >
       {showReply ? (
         <div className="code-composer__reply" data-phase={phase} data-testid="code-composer-reply">
           <div className="code-composer__reply-head">
@@ -273,6 +285,10 @@ export function CodeComposer({
               key={suggestion.id}
               type="button"
               className="focus-ring code-composer__suggestion"
+              // Keep focus in the field while pressing: a browser that does
+              // not focus a clicked button (WebKit) would otherwise blur the
+              // dock, hide the row and drop the click.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setPrompt(suggestion.prompt);
                 textareaRef.current?.focus();
