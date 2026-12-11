@@ -1860,6 +1860,7 @@ export const SUITES = {
     "src/lib/agy-quota.test.ts",
     "src/lib/agy-install.test.ts",
     "src/lib/agy-surfaces.test.ts",
+    "src/lib/server/coven-agy-support.test.ts",
     "src/lib/runtime-availability.test.ts",
     "src/lib/grok-compatibility.test.ts",
     "src/lib/codex-runtime-availability.test.ts",

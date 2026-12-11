@@ -16,8 +16,9 @@ breaking config changes; patch releases stay additive.
   familiar can write to, and AGY runs no shell commands in Cave. Settings →
   Antigravity CLI shows its version and sign-in, opens AGY's sign-in, and
   installs or updates the Homebrew cask. Board tasks run on it. Workflows,
-  flows, research missions, Enhance, step suggestions and Rewrite say they
-  can't use it yet. [docs/agy.md](docs/agy.md) lists what remains.
+  flows, research missions, Enhance, step suggestions and Rewrite run on it
+  with a Coven newer than 0.5.2, and say why when the installed Coven can't
+  run it (#6856). [docs/agy.md](docs/agy.md) lists what remains.
 - **Chat has a one-press way out of Explore** (#6445). An Explore chat says it
   is read only and offers **Switch to Build** for that chat; a finished Claude
   plan offers **Build this plan**. The composer's Access menu stays the shared
