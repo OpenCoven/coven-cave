@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 test.use({ serviceWorkers: "block" });
@@ -959,6 +959,16 @@ test.describe("research desk tabs", () => {
     await expect(page.locator("#research-mission-title")).toBeVisible();
   });
 
+  /** A tab is loaded once its own heading (and Studio's card grid) render, not
+   *  just its panel: a capture before that shows the loading skeleton (#6920). */
+  async function expectTabContent(panel: Locator, name: string) {
+    const content = name === "Desk" ? panel.locator("#research-mission-title")
+      : name === "Prompt" ? panel.getByRole("heading", { name: "New research" })
+      : panel.getByRole("heading", { name, exact: true });
+    await expect(content).toBeVisible();
+    if (name === "Studio") await expect(panel.locator(".research-studio-card")).toHaveCount(8);
+  }
+
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }, { width: 1920, height: 1080 }]) {
     test(`all Research Desk views fit ${viewport.width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
@@ -972,11 +982,7 @@ test.describe("research desk tabs", () => {
         await deskTab(page, new RegExp(`^${name}`)).click();
         const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();
         await expect(panel).toBeVisible();
-        const content = name === "Desk" ? panel.locator("#research-mission-title")
-          : name === "Prompt" ? panel.getByRole("heading", { name: "New research" })
-          : panel.getByRole("heading", { name, exact: true });
-        await expect(content).toBeVisible();
-        if (name === "Studio") await expect(panel.locator(".research-studio-card")).toHaveCount(8);
+        await expectTabContent(panel, name);
         await expect.poll(() => panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
         await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-${viewport.width}.png`) });
       }
@@ -1015,6 +1021,8 @@ test.describe("research desk tabs", () => {
   test("all Research Desk views remain navigable with doubled text size", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openResearchDesk(page);
+    // Settled indicators, so each capture shows the tab it names.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const title = page.locator("#research-mission-title");
     await expect(title).toBeVisible();
     let originalTitleSize = Number.NaN;
@@ -1022,6 +1030,11 @@ test.describe("research desk tabs", () => {
       originalTitleSize = await title.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
       return originalTitleSize;
     }).toBeGreaterThan(0);
+    // The run's eyebrow is a host label (research-room.css); it used to be a
+    // literal 9.5px that ignored the text size (#6920).
+    const eyebrow = page.locator(".research-mission-detail__eyebrow").first();
+    const originalEyebrowSize = await eyebrow.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    expect(originalEyebrowSize).toBeGreaterThanOrEqual(10);
     await page.locator("html").evaluate(node => {
       const styles = getComputedStyle(node);
       const rootSize = parseFloat(styles.fontSize);
@@ -1031,10 +1044,12 @@ test.describe("research desk tabs", () => {
       for (const [token, size] of tokens) node.style.setProperty(token, `${size * 2}px`);
     });
     await expect.poll(() => title.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBe(originalTitleSize * 2);
+    await expect.poll(() => eyebrow.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBe(originalEyebrowSize * 2);
     for (const name of ["Prompt", "Desk", "Library", "Studio", "Resources"]) {
       await deskTab(page, new RegExp(`^${name}`)).click();
       const panel = page.getByRole("tabpanel", { name: new RegExp(`^${name}`) }).first();
       await expect(panel).toBeVisible();
+      await expectTabContent(panel, name);
       await expect.poll(() => panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-doubled-text.png`) });
     }
