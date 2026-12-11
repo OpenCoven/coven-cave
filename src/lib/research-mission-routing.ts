@@ -90,7 +90,9 @@ const DEFAULT_PLANS: Record<ResearchMissionMode, ResearchPlanDefaults> = {
 
 export function inferResearchMissionMode(intent: string): ResearchModeInference {
   const route = ROUTES.find((candidate) => candidate.pattern.test(intent));
-  if (!route) return { mode: "brief", reason: "safe default for an ambiguous request" };
+  // Shown under "Auto · Brief" in the mode picker: say why in plain words
+  // (Cave #6919).
+  if (!route) return { mode: "brief", reason: "no specific kind of research asked for" };
   return { mode: route.mode, reason: route.reason };
 }
 

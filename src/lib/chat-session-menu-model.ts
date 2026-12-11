@@ -86,10 +86,13 @@ export function sessionMenuSections(ctx: {
   if (ctx.hasTurns) {
     tools.push({
       id: "thinking",
-      label: ctx.showThinking ? "Hide thinking" : "Show thinking",
+      // One label; the checkbox carries the state (#6927). A flipping label
+      // read "Hide thinking ✓" while thinking showed, so the check said
+      // "hidden". The chat context panel's switch has the same name.
+      label: "Show thinking",
       icon: ctx.showThinking ? "ph:brain-bold" : "ph:brain",
       checked: ctx.showThinking,
-      title: ctx.showThinking ? "Hide reasoning blocks" : "Show reasoning blocks",
+      title: "Show reasoning blocks in this chat",
     });
   }
   if (ctx.reflectAvailable) {

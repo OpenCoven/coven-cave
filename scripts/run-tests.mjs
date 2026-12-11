@@ -157,6 +157,7 @@ export const SUITES = {
     "src/components/role-surfaces/surface-room.test.ts",
     "src/components/role-surfaces/researcher-status.test.ts",
     "src/components/role-surfaces/familiar-room-interactions.test.tsx",
+    "src/components/role-surfaces/podcast-transcript.behavior.test.tsx",
     "src/components/ui/clamped-text.test.ts",
     "src/components/role-surfaces/researcher-surface-loader.test.tsx",
     "src/lib/research-generations.test.ts",
@@ -996,6 +997,7 @@ export const SUITES = {
     "src/components/code-surface-mode.test.ts",
     "src/components/code-desk-overhaul.test.ts",
     "src/components/code-review-queue-controls.test.tsx",
+    "src/components/code-tracker.test.tsx",
     "src/components/code-session-picker.test.tsx",
     "src/lib/code-surface.test.ts",
     "src/lib/code-review-queue.test.ts",
@@ -3011,6 +3013,8 @@ const VITEST_TESTS = new Set([
   "src/components/code-shortcuts-dialog.test.tsx",
   // rendered JSX for the shared reviewable/all queue scope control
   "src/components/code-review-queue-controls.test.tsx",
+  // rendered session list: familiar avatars and the one-familiar filter (#6916)
+  "src/components/code-tracker.test.tsx",
   // stubs fetch to drive the proposal card's uncertain-write path (#6369)
   "src/components/github-action-card.behavior.test.tsx",
   "src/components/access-groups-section.behavior.test.tsx",
@@ -3025,6 +3029,7 @@ const VITEST_TESTS = new Set([
   "src/components/document-reader-text-size.test.ts",
   "src/components/document-reader-measure.test.ts",
   "src/components/role-surfaces/familiar-room-interactions.test.tsx",
+  "src/components/role-surfaces/podcast-transcript.behavior.test.tsx",
   "src/components/command-palette-search-lifecycle.test.tsx",
   "src/lib/use-chat-launcher-snapshot.test.tsx",
   "src/components/dashboard/dashboard-loading.test.tsx",

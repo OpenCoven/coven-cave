@@ -26,6 +26,11 @@
  * ride in this bar while the drawer is open (#6911): a toolbar row of its own
  * cost the shell a line. A narrow desk keeps them over the panes, where their
  * touch-size wrap spends the drawer's height rather than the room's.
+ *
+ * On a desk too narrow for the split the drawer is the workbench's Terminal
+ * step (#6915): open, it fills the work area, and closed it is only the bar,
+ * which selects the step. There is no height to choose there, so neither the
+ * grip nor Taller shows, as the narrow review step drops its own grip (#5729).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -188,6 +193,11 @@ export type CodeTerminalDrawerProps = {
   releaseKey?: (event: KeyboardEvent) => boolean;
   /** Render the pane controls in the bar row (split-width desks, #6911). */
   toolsInBar?: boolean;
+  /** The narrow desk's Terminal step (#6915): open, the drawer fills the work
+   *  area instead of taking a height of its own. */
+  asStep?: boolean;
+  /** The step's tabpanel wiring, while the Terminal step is selected. */
+  stepPanel?: { id: string; labelledBy: string };
 };
 
 export function CodeTerminalDrawer({
@@ -200,6 +210,8 @@ export function CodeTerminalDrawer({
   toggleHint = ["⌃", "`"],
   releaseKey,
   toolsInBar = false,
+  asStep = false,
+  stepPanel,
 }: CodeTerminalDrawerProps) {
   const { announce } = useAnnouncer();
   const [storedHeightPx, setHeightPx] = useState(CODE_TERMINAL_DEFAULT_HEIGHT_PX);
@@ -239,11 +251,15 @@ export function CodeTerminalDrawer({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(open);
+  // As a step (#6915), a step tab keeps focus: arrowing along the steps must
+  // not be pulled into the terminal on the way past.
   useEffect(() => {
     const opened = open && !wasOpenRef.current;
     wasOpenRef.current = open;
-    if (opened && !hostRef.current?.contains(document.activeElement)) barRef.current?.focus();
-  }, [open]);
+    if (!opened || hostRef.current?.contains(document.activeElement)) return;
+    if (asStep && document.activeElement?.closest('[role="tab"]')) return;
+    barRef.current?.focus();
+  }, [asStep, open]);
   // The bar row: the open/close strip and, while open, the pane controls.
   const headRef = useRef<HTMLDivElement | null>(null);
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
@@ -313,8 +329,9 @@ export function CodeTerminalDrawer({
   const toggle = useCallback(() => {
     const next = !open;
     onOpenChange(next);
-    announce(next ? "Terminal drawer open." : "Terminal drawer closed.");
-  }, [announce, onOpenChange, open]);
+    // As a step, the step change announces itself.
+    if (!asStep) announce(next ? "Terminal drawer open." : "Terminal drawer closed.");
+  }, [announce, asStep, onOpenChange, open]);
 
   // ── Drag to resize ─────────────────────────────────────────────────────────
   // Pointer events on window, not the grip, so a fast drag that outruns the
@@ -378,7 +395,16 @@ export function CodeTerminalDrawer({
   return (
     // The terminal's host (#5781): focus on the drawer's bar or in the drawer
     // lets a shell that starts take it; focus anywhere else is kept.
-    <div className="code-term" data-open={open ? "true" : undefined} data-terminal-host="" ref={hostRef}>
+    <div
+      className="code-term"
+      data-open={open ? "true" : undefined}
+      data-step={asStep ? "true" : undefined}
+      data-terminal-host=""
+      ref={hostRef}
+      id={stepPanel?.id}
+      role={stepPanel ? "tabpanel" : undefined}
+      aria-labelledby={stepPanel?.labelledBy}
+    >
       <div className="code-term__head" ref={headRef}>
         <button
           ref={barRef}
@@ -433,7 +459,8 @@ export function CodeTerminalDrawer({
       <div
         id={`code-term-drawer-${sessionId}`}
         className="code-term__drawer"
-        style={{ height: open ? heightPx : 0 }}
+        // As a step the stylesheet fills the work area with it.
+        style={{ height: open ? (asStep ? undefined : heightPx) : 0 }}
         data-testid="code-terminal-drawer"
         // Hidden rather than unmounted: the PTY keeps running and the
         // scrollback survives, which is the whole reason the shell is a drawer
@@ -441,7 +468,7 @@ export function CodeTerminalDrawer({
         aria-hidden={!open}
         inert={!open}
       >
-        {open ? (
+        {open && !asStep ? (
           <>
             <div
               role="separator"
@@ -477,7 +504,7 @@ export function CodeTerminalDrawer({
             // The height toggle lives in the pane bar: a separate "Terminal ·
             // this worktree" bar above it repeated the status strip and cost
             // the shell a row (#5718).
-            trailingActions={
+            trailingActions={asStep ? undefined : (
               <Button
                 // One name, and the state in aria-pressed (#5781): the label
                 // also flipped to "Shorter", so a pressed "Shorter" read as two
@@ -493,7 +520,7 @@ export function CodeTerminalDrawer({
               >
                 Taller
               </Button>
-            }
+            )}
           />
           ) : null}
         </div>

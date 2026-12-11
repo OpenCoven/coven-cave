@@ -67,7 +67,8 @@ import { GithubOrganizationSettings } from "@/components/settings-github";
 import type { GitHubItemTarget } from "@/lib/github-item-url";
 import type { PendingCodeOpen } from "@/lib/pending-code-open";
 import { codeTopTabForGitHubTarget, type PendingCodeNavigation } from "@/lib/pending-code-navigation";
-import type { SessionRow } from "@/lib/types";
+import type { Familiar, SessionRow } from "@/lib/types";
+import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMeasuredWidth } from "@/lib/use-measured-width";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -117,7 +118,7 @@ function githubTabFromTopTab(topTab: CodeTopTab | null | undefined): CodeGithubT
 
 export type CodeViewProps = {
   sessions: SessionRow[];
-  familiar?: { id: string; display_name: string };
+  familiar?: Familiar;
   sessionsLoading?: boolean;
   sessionsFailed?: boolean;
   onJumpToSession: (sessionId: string, familiarId?: string | null) => void;
@@ -326,6 +327,9 @@ export function CodeView({
     [pendingOpen, sessions],
   );
   const queueSelectedId = pendingQueueSelectedId ?? (typeof selectedId === "string" ? selectedId : null);
+  // The session list shows each row's familiar as its avatar (#6916).
+  const familiarRoster = useMemo(() => (familiar ? [familiar] : []), [familiar]);
+  const resolvedFamiliars = useResolvedFamiliars(familiarRoster, { includeArchived: true });
   const queue = useMemo(
     () => codeReviewQueue(sessions, queueMode, queueSelectedId),
     [queueMode, queueSelectedId, sessions],
@@ -596,7 +600,7 @@ export function CodeView({
           <div className="code-desk-stage" hidden={workbenchOpen && !!selected}>
             <CodeTracker
               queue={queue} mode={queueMode} setMode={setQueueMode} selected={selected} onSelect={(id) => { setWorkbenchTarget(null); setSelectedId(id); }}
-              familiar={familiar} loading={sessionsLoading} failed={sessionsFailed} onRetry={onSessionsRefresh}
+              familiar={familiar} familiars={resolvedFamiliars} loading={sessionsLoading} failed={sessionsFailed} onRetry={onSessionsRefresh}
               onNew={() => { setNewSessionSeed(""); setNewSessionOpen(true); }} onChat={onJumpToSession}
               onOpen={(row, tab, path) => {
                 setSelectedId(row.id);

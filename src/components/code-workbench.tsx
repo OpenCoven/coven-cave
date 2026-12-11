@@ -10,6 +10,7 @@
  *   [source-context]  the handoff card, when you arrived from a chat block
  *   tree | viewer | review rail
  *   terminal bar      always present, expands into a drawer over the room
+ *                     (on a narrow desk, the last step instead: #6915)
  *   composer
  *
  * What changed from the previous three-zone room, and why. The terminal used to
@@ -127,7 +128,10 @@ const LazyPrReader = dynamic(
 const STEP_LABEL: Record<CodeWorkbenchStep, string> = {
   files: "Files",
   source: "Source",
-  review: "Review",
+  // The step that shows the review rail: "Changes", so the phone's steps
+  // don't hold a second "Review" beside the surface's own tab (#6916).
+  review: "Changes",
+  terminal: "Terminal",
 };
 
 export function CodeWorkbench({
@@ -269,7 +273,7 @@ export function CodeWorkbench({
   // split, so viewport width systematically overstates what it actually got.
   // Three crushed columns is the failure this prevents.
   const fitsSplit = codeWorkbenchFitsSplit(measuredWidth, isMobile);
-  const initialTabNeedsMeasuredLayout = initialTab === "files" && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
+  const initialTabNeedsMeasuredLayout = (initialTab === "files" || initialTab === "terminal") && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
   const [step, setStep] = useState<CodeWorkbenchStep>("source");
   const { announce } = useAnnouncer();
   // Tab ↔ panel wiring (#5729): the steps, the open files and the viewer each
@@ -319,6 +323,9 @@ export function CodeWorkbench({
         element =
           room?.querySelector<HTMLElement>('[data-testid="code-open-file-tabs"] [role="tab"][aria-selected="true"]') ??
           room?.querySelector<HTMLElement>(".code-room__viewer .workspace-rail__preview-head");
+      } else if (target === "terminal") {
+        // The shell takes focus itself once it starts; until then, its bar.
+        element = deskRef.current?.querySelector<HTMLElement>(".code-term__bar");
       } else {
         element = room?.querySelector<HTMLElement>('[data-testid="code-review-rail"] [role="tab"][aria-selected="true"]');
       }
@@ -460,7 +467,11 @@ export function CodeWorkbench({
     if (handledInitialTabRef.current === initialTab) return;
     handledInitialTabRef.current = initialTab;
     const nextRailTab = codeRailTabForWorkbenchTab(initialTab);
-    if (initialTab === "terminal") onTerminalOpenChange(true);
+    if (initialTab === "terminal") {
+      onTerminalOpenChange(true);
+      // On a narrow desk the terminal is a step (#6915).
+      if (!fitsSplit) setStep("terminal");
+    }
     if (initialTab === "files" && !fitsSplit) setStep("files");
     if (nextRailTab) {
       setRailTab(nextRailTab);
@@ -516,6 +527,32 @@ export function CodeWorkbench({
           retry: true,
         }
       : null;
+
+  // ── The terminal as a step (#6915) ─────────────────────────────────────────
+  // On a desk too narrow for the split the terminal is the last step, not a
+  // drawer stacked over the step you are reading: on a phone that left the
+  // step about 60px. The step shows the desk's one drawer, filling the work
+  // area, so the shell still never unmounts. Not over the full PR view or the
+  // folder notice, which hide the steps: there, as on a wide desk, the drawer
+  // keeps its own open state.
+  const terminalAsStep = !fitsSplit && !prFull && !rootNotice;
+  const terminalShown = terminalAsStep ? step === "terminal" : panels.terminalOpen;
+  // The step the terminal goes back to when it is closed.
+  const readingStepRef = useRef<CodeWorkbenchStep>("source");
+  useEffect(() => {
+    if (step !== "terminal") readingStepRef.current = step;
+  }, [step]);
+  // Everything that opens or closes the terminal — its bar, the terminal key
+  // — selects the Terminal step on a narrow desk, and leaves it for the step
+  // it came from.
+  const setTerminalOpen = useCallback(
+    (open: boolean) => {
+      if (!terminalAsStep) onTerminalOpenChange(open);
+      else setStep(open ? "terminal" : readingStepRef.current);
+    },
+    [onTerminalOpenChange, terminalAsStep],
+  );
+
   // The tree and the tabs resolve change paths against the same base.
   const changesBase = changes.repoRoot || workRoot;
   // Keyed by each tab's own spelling, matched in one Unicode form (#5795): a
@@ -773,10 +810,10 @@ export function CodeWorkbench({
       if (action === "help") setKeysOpen((open) => !open);
       else if (action === "terminal") {
         const leavingTerminal =
-          panels.terminalOpen &&
+          terminalShown &&
           event.target instanceof Element &&
           Boolean(event.target.closest(".code-term__drawer"));
-        onTerminalOpenChange(!panels.terminalOpen);
+        setTerminalOpen(!terminalShown);
         // Closing hides the drawer (inert), which would drop focus on the
         // page; land it on the bar that reopens the drawer instead.
         if (leavingTerminal) {
@@ -810,7 +847,7 @@ export function CodeWorkbench({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, onTerminalOpenChange, panels.terminalOpen]);
+  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, setTerminalOpen, terminalShown]);
 
   // ⌘S with the viewer away (#5781): the narrow Files and Review steps and
   // the full PR view unmount it, and ⌘S opened the browser's Save page even
@@ -994,8 +1031,8 @@ export function CodeWorkbench({
               type="button"
               role="tab"
               id={stepTabId(id)}
-              // "Review pane", not "Review": the code surface's own tabs
-              // already have a Review, and two same-named tabs on one
+              // "Changes pane", not "Changes": the review rail's own tabs
+              // already have a Changes, and two same-named tabs on one
               // screen are indistinguishable by name (#5729).
               aria-label={`${STEP_LABEL[id]} pane`}
               aria-selected={step === id}
@@ -1025,6 +1062,8 @@ export function CodeWorkbench({
           className="code-room__body"
           ref={roomRef}
           data-split={fitsSplit ? "true" : undefined}
+          // The Terminal step shows no column: the body gives it the room.
+          data-terminal-step={terminalAsStep && step === "terminal" ? "true" : undefined}
           onFocus={(event) => { lastBodyFocusRef.current = event.target; }}
         >
           {rootNotice ? (
@@ -1178,10 +1217,12 @@ export function CodeWorkbench({
           sessionId={row.id}
           projectRoot={workRoot}
           running={running}
-          open={panels.terminalOpen}
-          onOpenChange={onTerminalOpenChange}
+          open={terminalShown}
+          onOpenChange={setTerminalOpen}
           workAreaHeightPx={workAreaHeight}
           toolsInBar={fitsSplit}
+          asStep={terminalAsStep}
+          stepPanel={terminalAsStep && step === "terminal" ? { id: stepPanelId("terminal"), labelledBy: stepTabId("terminal") } : undefined}
         />
       </div>
 
