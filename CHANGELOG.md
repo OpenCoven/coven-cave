@@ -129,8 +129,10 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   sending the prompt again.
 - **Sends stay with the selected familiar** (#6673), and the saved familiar
   scope holds during startup (#6632).
-- **The Antigravity CLI** (#6885, #6886, #6888, #6889). Setup checks AGY's
-  own launcher and offers its sign-in terminal. Board tasks on AGY run in
+- **The Antigravity CLI** (#6885, #6886, #6888, #6889, #6903). Setup checks
+  AGY's own launcher and offers its sign-in terminal. When AGY ends a turn
+  without a reply after a refused action, Chat says why instead of reporting
+  an empty runtime. Board tasks on AGY run in
   Chat, and surfaces that need a newer Coven say so in words. Full access over Cave's
   private state is refused.
 - **Setup grants** (#6710) reconcile on retry, and a failed grant read shows
