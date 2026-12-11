@@ -163,10 +163,22 @@
      or introducing a horizontal scroller. */
   overflow-wrap: anywhere;
 }
+/* #6927 item 10: tool name, then one command line; the full text and Copy
+   sit under it. Expanded text keeps its line breaks. */
+.cave-runrail__tool { display: block; font-weight: 600; color: var(--text-primary); }
+.cave-runrail__command { display: block; white-space: pre-wrap; }
+.cave-runrail__command-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-family: var(--font-sans);
+}
 .cave-runrail__now--live { border-left-color: var(--accent-presence); color: var(--text-primary); }
 .cave-runrail__now--error { border-left-color: var(--color-danger); }
 
 .cave-runrail__foot {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
