@@ -93,8 +93,8 @@ assert.match(
 );
 assert.match(
   actionsMenu,
-  /label="Harnesses"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
-  "the Tools menu reaches both pickers",
+  /label="Harness…"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
+  "the Tools menu reaches both pickers, each row marked as opening one (#6772)",
 );
 
 // ── Control chips (#5896): Thinking · Speed, capability-driven ─────────────
@@ -229,9 +229,17 @@ assert.match(
 // ── Popover semantics ───────────────────────────────────────────────────────
 assert.match(
   chip,
-  /ariaLabel="Harnesses"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
+  /ariaLabel="Harness"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
   "runtime rows are menuitemradio options with the active runtime checked",
 );
+// #6772: one harness is chosen, so the single-select menu is named in the singular.
+assert.doesNotMatch(chip, /Harnesses/, "the harness menu, its name and heading are singular");
+assert.match(
+  chip,
+  /ariaLabel="Harness"\s*>\s*<PopoverBody role="menu" ariaLabel="Harness">\s*<PopoverLabel>Harness<\/PopoverLabel>/,
+  "the popover, its menu and its heading all say Harness",
+);
+assert.doesNotMatch(actionsMenu, /label="Harnesses"/, "the Tools row is singular too");
 assert.match(
   chip,
   /ariaLabel="Model"[\s\S]*?Harness default[\s\S]*?ModelInventoryFeedback/,

@@ -55,3 +55,25 @@ test("runtime-managed inventories explain ownership without promising discovery"
   expect(text()).toContain("openclaw manages its own models");
   expect(text()).not.toContain("Retry model discovery");
 });
+const itemText = (node) => node.children.map((child) => typeof child === "string" ? child : itemText(child)).join("");
+// #6772: role="menu" may own only menu items, groups and separators. A saved
+// model that live discovery no longer lists is explained once, inside the
+// disabled current-selection item, not again in a loose paragraph.
+test("a saved model missing from live inventory is one disabled item that explains itself", async () => {
+  await render("codex", { provenance: "live", discoveryIssue: "no-models" });
+  const loose = renderer.root.findAll((node) => node.type === "p" && node.props.role !== "status");
+  expect(loose, "no paragraph sits in the menu beside the items").toHaveLength(0);
+  const mentions = renderer.root.findAll((node) => typeof node.type === "string" &&
+    node.children.some((child) => typeof child === "string" && /still selected for the next message/i.test(child)));
+  expect(mentions, "the explanation appears once").toHaveLength(1);
+  const current = renderer.root.findAllByType("button").filter((button) => itemText(button).includes("Current selection"));
+  expect(current).toHaveLength(1);
+  expect(current[0].props.disabled).toBe(true);
+  expect(itemText(current[0])).toMatch(/selected-model[\s\S]*not in current inventory[\s\S]*still selected for the next message/i);
+});
+test("an unlisted selection without a live inventory keeps the plain current-selection item", async () => {
+  await render("codex");
+  const current = renderer.root.findAllByType("button").filter((button) => itemText(button).includes("Current selection"));
+  expect(current).toHaveLength(1);
+  expect(itemText(current[0])).not.toMatch(/still selected/i);
+});

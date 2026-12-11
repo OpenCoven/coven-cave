@@ -251,7 +251,7 @@ import { planningPrompt, placeholderFor } from "@/components/home/home-destinati
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
-import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList } from "@/lib/slash-model";
+import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
   formatSkillList,
@@ -1364,14 +1364,14 @@ function UsageLimitFixRow({
   const { announce } = useAnnouncer();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the harness default model";
+  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the Harness default model";
   const otherModels = useMemo(
     () => modelOptions.filter((option) => option.id !== model),
     [modelOptions, model],
   );
   const pick = (next: string | null) => {
     const id = next ?? "";
-    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the harness default model";
+    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the Harness default model";
     announce(`Retrying with ${label} for this message.`);
     onPickModel(id);
   };
@@ -1406,7 +1406,7 @@ function UsageLimitFixRow({
       />
       {!localCodexBackendInfo(harnessId ?? "") && <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
         <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use harness default
+        Use Harness default
       </button>}
       {harnessId === "claude" && onManageUsage ? (
         <button type="button" onClick={onManageUsage} className={buttonClassName}>
@@ -5292,8 +5292,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return true;
       }
       if (isRuntimeDefaultModelArg(args)) {
+        const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+        if (noDefault) {
+          appendSystem(noDefault);
+          setInput("");
+          return true;
+        }
         handleSelectModel(null);
-        appendSystem("Model reset to the harness default.");
+        appendSystem("Model reset to the Harness default.");
         setInput("");
         return true;
       }

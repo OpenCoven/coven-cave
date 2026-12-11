@@ -217,8 +217,15 @@ assert.doesNotMatch(source, /ChatModelControl/, "the model picker is gone from t
 assert.match(source, /command === "\/model"/, "the chat composer handles the /model command");
 assert.match(
   source,
-  /command === "\/model"[\s\S]{0,900}isRuntimeDefaultModelArg\(args\)[\s\S]{0,180}handleSelectModel\(null\)/,
+  /command === "\/model"[\s\S]{0,900}isRuntimeDefaultModelArg\(args\)[\s\S]{0,400}handleSelectModel\(null\)/,
   "the chat composer treats /model default as a runtime-default clear instead of a custom id",
+);
+// #6772: local Codex backends have no harness default, matching the composer
+// chip. `/model default` explains that a model must be chosen and clears nothing.
+assert.match(
+  source,
+  /isRuntimeDefaultModelArg\(args\)\) \{\s*const noDefault = runtimeDefaultModelUnavailableNote\(modelHarness\);\s*if \(noDefault\) \{\s*appendSystem\(noDefault\);\s*setInput\(""\);\s*return true;\s*\}\s*handleSelectModel\(null\);\s*appendSystem\("Model reset to the Harness default\."\);/,
+  "the chat composer refuses `/model default` on a local Codex backend before clearing the model",
 );
 
 // Options render as inline radio pills — no nested StandardSelect popover in the panel.

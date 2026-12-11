@@ -32,12 +32,12 @@ export function ModelInventoryFeedback({ runtime, modelInventory, modelCount, me
     : local && issue === "local-models-in-cloud" ? `${local.product}’s tool-capable models are all cloud models, which run off this computer. ${local.addModelHint}`
     : local && issue === "remote-runtime" ? "Choose a model on the remote computer."
     : local && modelCount === 0 ? `Couldn’t load ${name} models. Check the local server and retry discovery.`
-    : issue === "remote-runtime" ? "Models are managed on the remote machine. Use harness default or set a model with /model."
-    : issue === "local-only" ? "Open Cave on this computer to discover models. You can still use harness default or /model."
-    : issue === "profile-managed" ? "This profile manages its own models. Use harness default or set a model with /model."
-    : managed ? `${name} manages its own models. Use harness default or set a model with /model.`
+    : issue === "remote-runtime" ? "Models are managed on the remote machine. Use Harness default or set a model with /model."
+    : issue === "local-only" ? "Open Cave on this computer to discover models. You can still use Harness default or /model."
+    : issue === "profile-managed" ? "This profile manages its own models. Use Harness default or set a model with /model."
+    : managed ? `${name} manages its own models. Use Harness default or set a model with /model.`
     : issue === "no-models" ? `${name} reported no models.`
-    : modelCount === 0 ? `Couldn’t load ${name} models. Retry discovery, or continue with harness default. If it persists, check the harness setup and sign-in in Settings.`
+    : modelCount === 0 ? `Couldn’t load ${name} models. Retry discovery, or continue with Harness default. If it persists, check the harness setup and sign-in in Settings.`
     : modelInventory?.provenance === "cached" ? (issue === "discovery-failed" ? "Refresh failed. Showing the cached model list." : "Showing the cached model list.")
     : null;
 
