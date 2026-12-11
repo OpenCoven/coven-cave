@@ -1,7 +1,7 @@
 "use client";
 
 import { DisclosurePanel } from "@/components/ui/disclosure";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { TurnResultState } from "@/lib/chat-result-markers";
@@ -153,6 +153,32 @@ export function StreamingTurnResponse({
   copyReveal = "always",
 }: StreamingTurnResponseProps) {
   const live = isLive(model);
+  const headingRef = useRef<HTMLDivElement>(null);
+  const liveHeading = useRef<{ turnId: string; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    if (!heading || typeof ResizeObserver === "undefined") return;
+    // Keep the first line of prose in place when the live detail and Stop
+    // control disappear. A changed pane width needs its own natural layout.
+    if (!live && liveHeading.current?.turnId !== turnId) return;
+    const measure = () => {
+      const { width, height } = heading.getBoundingClientRect();
+      if (live) liveHeading.current = { turnId, width, height };
+      else if (width === liveHeading.current?.width) heading.style.minBlockSize = `${liveHeading.current.height}px`;
+      else {
+        liveHeading.current = null;
+        heading.style.removeProperty("min-block-size");
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(heading);
+    return () => {
+      observer.disconnect();
+      heading.style.removeProperty("min-block-size");
+    };
+  }, [live, turnId]);
+
   const hasToolActivity = model.activity.some((event) => event.source === "tool");
   const [activityOpen, setActivityOpen] = useState(
     () => model.status === "interrupted" && hasToolActivity,
@@ -237,7 +263,7 @@ export function StreamingTurnResponse({
       data-streaming-turn-id={turnId}
       data-copy-reveal={copyReveal === "hover" ? "hover" : undefined}
     >
-      <div className="streaming-turn-current">
+      <div ref={headingRef} className="streaming-turn-current">
         <div className={`streaming-turn-current__row${author ? " streaming-turn-current__row--author" : ""}`}>
           <Icon
             name={
