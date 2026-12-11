@@ -1140,8 +1140,19 @@ test.describe("research desk tabs", () => {
     for (const mission of MISSIONS) {
       await expect(rail.getByRole("button", { name: new RegExp(mission.title) })).toBeVisible();
     }
-    // The checkpoint attention line derives from the full mission set.
-    await expect(rail.getByText(/1 checkpoint waiting/)).toBeVisible();
+    // The attention line derives from the full mission set and uses the
+    // "Waiting on you" group's words (#6917).
+    await expect(rail.getByText(/1 waiting on you/)).toBeVisible();
+    // Every surface reads the same groups and words (#6917): the header counts
+    // Running, the review pill counts Waiting on you, and the Desk tab no
+    // longer carries a second, unnumbered dot.
+    await expect(page.locator(".role-surface-status")).toContainText(/· 1 running/);
+    const pill = page.locator(".research-desk__status-review");
+    await expect(pill).toHaveText(/^1 waiting on you/);
+    await deskTab(page, /^Library/).click();
+    await expect(deskTab(page, /^Desk/)).toHaveText("Desk");
+    await expect(pill).toHaveText(/^1 waiting on you/);
+    await deskTab(page, /^Desk/).click();
 
     // 6-phase stepper: Scope first, six phases, and the runner's plumbing
     // "trigger" step (present in the mock data) never renders a label.
@@ -1233,7 +1244,7 @@ test.describe("research desk tabs", () => {
     const title = page.locator("#research-mission-title");
     await expect(title).toHaveText(question);
     await deskTab(page, /^Library/).click();
-    await page.getByRole("button", { name: /^2 review/ }).click();
+    await page.getByRole("button", { name: /^2 waiting on you/ }).click();
     await expect(title).toHaveText(question);
     const conflict = page.getByRole("button", { name: /Review conflicting evidence/ });
     await conflict.click();
@@ -1326,12 +1337,19 @@ test.describe("research desk tabs", () => {
     const scopes = toolbar.getByRole("group", {
       name: "Filter runs by status",
     });
+    // One attention classifier (#6917): the groups never overlap, so with the
+    // four-run fixture each holds one run and together they add up to All.
+    await expect(scopes.getByRole("button")).toHaveText([
+      "All4", "Running1", "Waiting on you1", "Failed1", "Finished1",
+    ]);
     await expect(
-      scopes.getByRole("button", { name: "Active, 2 runs", exact: true }),
+      scopes.getByRole("button", { name: "Running, 1 run", exact: true }),
     ).toBeVisible();
-    await scopes.getByRole("button", { name: "Needs review" }).click();
+    // The toolbar no longer repeats the chips as a summary line.
+    await expect(toolbar).not.toContainText(/need review|\d+ active/);
+    await scopes.getByRole("button", { name: /^Waiting on you/ }).click();
     await expect(
-      scopes.getByRole("button", { name: "Needs review" }),
+      scopes.getByRole("button", { name: /^Waiting on you/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(rail.getByText("Needs review")).toBeVisible();
     await expect(
@@ -1340,7 +1358,7 @@ test.describe("research desk tabs", () => {
 
     await filter.fill("no matching research run");
     await expect(
-      scopes.getByRole("button", { name: "Active, 0 runs", exact: true }),
+      scopes.getByRole("button", { name: "Running, 0 runs", exact: true }),
     ).toBeVisible();
     await rail.getByRole("button", { name: "Clear filters" }).click();
     await expect(filter).toHaveValue("");
