@@ -127,7 +127,9 @@ const LazyPrReader = dynamic(
 const STEP_LABEL: Record<CodeWorkbenchStep, string> = {
   files: "Files",
   source: "Source",
-  review: "Review",
+  // The step that shows the review rail: "Changes", so the phone's steps
+  // don't hold a second "Review" beside the surface's own tab (#6916).
+  review: "Changes",
 };
 
 export function CodeWorkbench({
@@ -994,8 +996,8 @@ export function CodeWorkbench({
               type="button"
               role="tab"
               id={stepTabId(id)}
-              // "Review pane", not "Review": the code surface's own tabs
-              // already have a Review, and two same-named tabs on one
+              // "Changes pane", not "Changes": the review rail's own tabs
+              // already have a Changes, and two same-named tabs on one
               // screen are indistinguishable by name (#5729).
               aria-label={`${STEP_LABEL[id]} pane`}
               aria-selected={step === id}

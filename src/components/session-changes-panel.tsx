@@ -811,7 +811,10 @@ export function SessionChangesInner({
       <div className="session-changes-panel__toolbar shrink-0 border-b border-[var(--border-hairline)] px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
+            {/* Wraps (#6916): beside the wider "Review in new session" the
+                figures and their bar move to a line of their own, together,
+                rather than being cut under the bar. */}
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="shrink-0 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Worktree
               </span>
@@ -821,13 +824,13 @@ export function SessionChangesInner({
                 </span>
               ) : null}
               {loaded && !notARepo && !error && totalInsertions + totalDeletions > 0 ? (
-                <>
+                <span className="inline-flex min-w-0 items-center gap-1.5">
                   <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
                     <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
                     <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
                   </span>
                   {totalsBar?.(totalInsertions, totalDeletions)}
-                </>
+                </span>
               ) : null}
             </div>
             {/* The sentence wraps; the path inside it is cut from the start
@@ -847,9 +850,8 @@ export function SessionChangesInner({
               onClick={startReviewSession}
               disabled={!canCommit}
               title="Start a new session that reviews these changes like a commit review"
-              aria-label="Review changes in a new session"
             >
-              Review
+              Review in new session
             </Button>
             <IconButton
               icon="ph:archive"
@@ -983,7 +985,7 @@ export function SessionChangesInner({
               <colgroup>
                 <col />
                 <col className="w-[70px]" />
-                {reviewable ? <col className="w-[var(--space-6)]" /> : null}
+                {reviewable ? <col className="w-[var(--space-12)]" /> : null}
                 <col className="w-[var(--space-8)]" />
               </colgroup>
               <thead className="sticky top-0 z-10 bg-[var(--bg-base)] text-[length:var(--text-2xs)] uppercase tracking-wider text-[var(--text-muted)]">
@@ -996,7 +998,7 @@ export function SessionChangesInner({
                   </th>
                   {reviewable ? (
                     <th scope="col" className="px-1 py-1.5 text-right font-medium">
-                      <span className="sr-only">Viewed</span>
+                      Viewed
                     </th>
                   ) : null}
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">

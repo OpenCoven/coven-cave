@@ -220,6 +220,7 @@ assert.match(reviewRail, /className="code-rail__panel" role="tabpanel" id=\{pane
 assert.match(tabs, /aria-controls=\{selected \? panelId : undefined\}/, "open-file tabs name the viewer");
 assert.match(workbench, /role=\{activeTabIndex >= 0 \? "tabpanel" : undefined\}/, "the viewer is the open-file tabs' panel while there are tabs");
 assert.match(workbench, /aria-label=\{`\$\{STEP_LABEL\[id\]\} pane`\}/, "step tabs don't share the code surface's \"Review\" name");
+assert.match(workbench, /const STEP_LABEL[^=]*= \{\s*files: "Files",\s*source: "Source",(?:\s*\/\/[^\n]*)*\s*review: "Changes",\s*\}/, "the phone step that shows the changes is named Changes, not a second Review (#6916)");
 assert.match(workbench, /tabIndex=\{step === id \? 0 : -1\}/, "step tabs rove");
 assert.match(rowsSrc, /aria-label=\{`Viewed: \$\{file\.path\}`\}/, "the Viewed switch keeps one name");
 assert.match(workspace, /aria-label="Broadcast input"/, "Broadcast keeps one name");

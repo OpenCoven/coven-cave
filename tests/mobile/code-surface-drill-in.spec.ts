@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 // place; "Open workbench" replaces the list with the full-width workbench.
 //
 // Below split width the workbench shows one column at a time, chosen by the
-// Files / Source / Review step switcher, and the terminal is a drawer whose
+// Files / Source / Changes step switcher, and the terminal is a drawer whose
 // bar stays on every step rather than a step of its own. Hiding the review
 // rail steps back to Source. "Back to review", the icon button that leads the
 // session row (#6911), returns to the list, which stays put.
@@ -103,7 +103,7 @@ test.describe("code surface mobile drill-in", () => {
     await expect(page.getByTestId("code-workbench-tree")).toBeVisible();
     await expect(drawerBar).toBeVisible();
 
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     const reviewRail = page.getByTestId("code-review-rail");
     await expect(reviewRail).toBeVisible();
     // A rail closed while the room was wide must not survive into this step:
@@ -166,7 +166,7 @@ test.describe("code surface mobile drill-in", () => {
     expect.soft(Math.abs(rows.actions - rows.title), `the buttons share the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
     expect.soft(Math.abs(rows.status - rows.title), `the live status shares the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
 
-    for (const name of ["Files", "Source", "Review"]) {
+    for (const name of ["Files", "Source", "Changes"]) {
       await steps.getByRole("tab", { name }).click();
       await expect(steps.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
       const share = await page.locator(".code-room__body").evaluate((body) => body.getBoundingClientRect().height / window.innerHeight);
@@ -184,7 +184,7 @@ test.describe("code surface mobile drill-in", () => {
     await page.getByRole("button", { name: "Open workbench", exact: true }).click();
     const steps = page.getByRole("tablist", { name: "Workbench step" });
     await expect(steps).toBeVisible({ timeout: 15_000 });
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     await expect(page.getByTestId("code-review-rail").getByRole("textbox", { name: "Commit message" })).toBeVisible();
     const sizes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("input, textarea, select")]

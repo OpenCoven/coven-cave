@@ -1107,7 +1107,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(500);
-    const review = page.getByTestId("code-workbench").getByRole("tab", { name: "Review" });
+    const review = page.getByTestId("code-workbench").getByRole("tab", { name: "Changes pane", exact: true });
     if (await review.isVisible()) await review.click();
     const phone = await measure();
     expect(phone.seen).toBeGreaterThan(4);
@@ -1190,7 +1190,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
     await page.keyboard.press("ControlOrMeta+Shift+C");
-    await expect(steps.getByRole("tab", { name: "Review pane" })).toHaveAttribute("aria-selected", "true");
+    await expect(steps.getByRole("tab", { name: "Changes pane" })).toHaveAttribute("aria-selected", "true");
     const rail = page.getByTestId("code-review-rail");
     await expect(rail.getByRole("tab", { name: /Changes/ })).toHaveAttribute("aria-selected", "true");
 
@@ -1272,7 +1272,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(prompt).toBeFocused();
   });
 
-  test("31. the rail can't starve the viewer, and the narrow Review step has no dead resize controls", async ({ page }) => {
+  test("31. the rail can't starve the viewer, and the narrow Changes step has no dead resize controls", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await base(page);
     await openDesk(page);
@@ -1290,7 +1290,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
     await page.setViewportSize({ width: 760, height: 900 });
     const steps = await openNarrowDesk(page);
-    await steps.getByRole("tab", { name: "Review pane" }).click();
+    await steps.getByRole("tab", { name: "Changes pane" }).click();
     await expect(page.getByTestId("code-review-rail")).toBeVisible();
     await expect(page.getByRole("separator", { name: "Resize the review rail" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Widen the rail" })).toHaveCount(0);
@@ -1350,7 +1350,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expectTabControlsPanel(page, source);
     await source.focus();
     await page.keyboard.press("ArrowRight");
-    const review = steps.getByRole("tab", { name: "Review pane" });
+    const review = steps.getByRole("tab", { name: "Changes pane" });
     await expect(review).toBeFocused();
     await expect(review).toHaveAttribute("aria-selected", "true");
     await expectTabControlsPanel(page, review);
@@ -3055,7 +3055,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.setViewportSize({ width: 720, height: 900 });
     await base(page);
     const steps = await openNarrowDesk(page);
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     await expect(page.locator(".code-room__viewer")).toHaveCount(0);
     const prevented = await page.evaluate(() => {
       const event = new KeyboardEvent("keydown", { key: "s", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true });
@@ -3465,12 +3465,12 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.locator(".code-room__viewer .workspace-rail__preview-actions button").first().focus();
     await page.keyboard.press("ControlOrMeta+Shift+C");
     await expect(rail.getByRole("tab", { selected: true })).toBeFocused();
-    // Next unviewed, from the Review step: the file it opened.
+    // Next unviewed, from the Changes step: the file it opened.
     await rail.getByRole("button", { name: "Next unviewed" }).focus();
     await page.keyboard.press("Enter");
     await expect(fileTab()).toBeFocused();
     await expect(fileTab()).toContainText("flux.ts");
-    // Hiding the rail from the Review step: back to the file's tab.
+    // Hiding the rail from the Changes step: back to the file's tab.
     await page.keyboard.press("ControlOrMeta+Shift+R");
     await expect(rail.getByRole("tab", { selected: true })).toBeFocused();
     await rail.getByRole("button", { name: "Hide the review rail" }).focus();
@@ -3479,7 +3479,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // The step tabs keep their own focus.
     await steps.getByRole("tab", { name: "Source pane" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(steps.getByRole("tab", { name: "Review pane" })).toBeFocused();
+    await expect(steps.getByRole("tab", { name: "Changes pane" })).toBeFocused();
   });
 
   test("110. Edit puts focus in the editor, and Cancel gives it back to Edit", async ({ page }) => {
@@ -3821,7 +3821,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const otherStep = steps.getByRole("tab", { selected: false }).first();
     expect(await underline(selectedStep)).toBe(`3px solid ${highlight}`);
     expect(await underline(otherStep)).not.toContain(highlight);
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     const rail = page.getByTestId("code-review-rail");
     expect(await underline(rail.getByRole("tab", { selected: true }))).toBe(`3px solid ${highlight}`);
     expect(await underline(rail.getByRole("tab", { selected: false }).first())).not.toContain(highlight);
@@ -4040,7 +4040,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await viewer.getByRole("button", { name: "Edit" }).click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     await expect(viewer).toHaveCount(0);
     const commandS = (selector: string) =>
       page.evaluate((sel) => {
@@ -4330,11 +4330,11 @@ test.describe("Coding Desk on a phone (#5756)", () => {
     await expect(page.getByTestId("code-composer-context")).toBeVisible();
     small.file = await smallDeskControls(page);
 
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     const rail = page.getByTestId("code-review-rail");
     // The rail's own tabs, Next unviewed and the commit form all show here.
     await expect(rail.getByRole("button", { name: "Next unviewed" })).toBeVisible();
-    for (const name of ["Review changes in a new session", "Commit"]) {
+    for (const name of ["Review in new session", "Commit"]) {
       await expect(rail.getByRole("button", { name, exact: true })).toBeVisible();
     }
     small.review = await smallDeskControls(page);
@@ -4544,5 +4544,57 @@ test.describe("Coding Desk edges (#6914)", () => {
     const error = rail.getByText("Couldn't load changes: the server answered 500 without a change list");
     await expect(error).toBeVisible();
     expect(await error.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  });
+});
+
+test.describe("Coding Desk vocabulary (#6916)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "desktop project; the phone width is set per test");
+
+  /** The Viewed heading reads in full and stands over the viewed switches. */
+  async function expectViewedHeading(rail: Locator) {
+    const heading = rail.getByRole("columnheader", { name: "Viewed", exact: true });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText("Viewed");
+    const fit = await heading.evaluate((cell) => ({ clipped: cell.scrollWidth > cell.clientWidth + 1 }));
+    expect(fit.clipped, "the heading is not cut").toBe(false);
+    const headingBox = (await heading.boundingBox())!;
+    const switchBox = (await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).boundingBox())!;
+    const centre = switchBox.x + switchBox.width / 2;
+    expect(centre).toBeGreaterThanOrEqual(headingBox.x);
+    expect(centre).toBeLessThanOrEqual(headingBox.x + headingBox.width);
+  }
+
+  test("V1. on desktop the side panel offers Review in new session, the top tab stays Review, and the switches have a Viewed heading", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    await expect(page.getByRole("tablist", { name: "Code surface" }).getByRole("tab", { name: "Review", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back to review", exact: true })).toBeVisible();
+    const rail = page.getByTestId("code-review-rail");
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
+    await expect(review).toBeVisible();
+    await expect(review).toHaveText("Review in new session");
+    await expectViewedHeading(rail);
+  });
+
+  test("V2. on a phone the steps are Files, Source and Changes, and the Changes step offers Review in new session", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    await expect(steps.getByRole("tab")).toHaveText(["Files", "Source", "Changes"]);
+    for (const name of ["Files pane", "Source pane", "Changes pane"]) {
+      await expect(steps.getByRole("tab", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "Back to review", exact: true })).toBeVisible();
+    await steps.getByRole("tab", { name: "Changes pane", exact: true }).click();
+    await expect(steps.getByRole("tab", { name: "Changes pane", exact: true })).toHaveAttribute("aria-selected", "true");
+    const rail = page.getByTestId("code-review-rail");
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
+    await expect(review).toBeVisible();
+    await expect(review).toHaveText("Review in new session");
+    const box = (await review.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await expectViewedHeading(rail);
   });
 });
