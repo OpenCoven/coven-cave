@@ -468,6 +468,12 @@ test("linking a task filters the board and preserves the search after a rejected
 for (const harness of ["claude", "codex"] as const) {
   test(`selects the ${harness} API key for the next Chat send`, async ({ page, isMobile }) => {
     const sends: Array<Record<string, unknown>> = [];
+    await page.route("**/api/chat/model-state**", route => route.fulfill({
+      json: { ok: true, state: {
+        familiarId: "nova", runtime: null, harness, effectiveModel: "test",
+        source: "runtime-default", applicationState: "saved", reason: "Fixture runtime",
+      } },
+    }));
     await setup(page, sends, harness);
     await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
     const trigger = page.getByRole("menuitem", { name: /Response options/ });
