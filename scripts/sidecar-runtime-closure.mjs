@@ -338,6 +338,16 @@ export const SIDECAR_RUNTIME_BUDGETS = Object.freeze({
   // removed prompt-enhance route are the 368 -> 376 trace increase. The
   // bundled node_modules set is unchanged. Keep the 150-file headroom over the
   // observed Windows count; the byte ceiling is unchanged (147.9 MB on macOS).
+  //
+  // 2026-12-11 (v0.5.25-rc.1, #6892): the candidate tree packages 9,147 files
+  // on Windows, 9,140 on macOS and 9,138 on Linux, +351, +355 and +355 over
+  // v0.5.24's candidate. A same-machine macOS inventory diff accounts for all
+  // +355: static chunks +227 (973 -> 1,176 JS, 104 -> 128 CSS from on-demand
+  // surfaces and the per-chart chunks of the shadcn chart system), server
+  // chunks +89, server app +42, semver +1, public -4. Nine routes added and
+  // api/home-tweets removed are the 379 -> 387 trace increase. Traced packages
+  // and native subtrees are unchanged. Keep the 150-file headroom over the
+  // observed Windows count; the byte ceiling is unchanged.
   fileCount: readSidecarFileCountBudget(),
   unpackedBytes: 200 * 1024 * 1024 - 1,
 });
