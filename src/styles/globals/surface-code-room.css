@@ -922,6 +922,9 @@
 }
 .code-rail__bar-add { background: var(--color-success); }
 .code-rail__bar-del { background: var(--color-danger); }
+/* Beside the +/− totals in the changes header (#6912): a short ratio, not a
+   full-width strip that reads as review progress. */
+.code-rail__bar-track--inline { flex: none; width: var(--space-10); }
 .code-rail__add { color: var(--color-success); }
 .code-rail__del { color: var(--color-danger); }
 .code-rail__spine {
@@ -952,6 +955,13 @@
    name and the actions never do. A `flex: none` directory used to squeeze the
    name to nothing and push Edit / Copy past the edge at medium widths. */
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head { min-width: 0; }
+/* With a changed file's Diff / Source toggle the actions can outgrow a medium
+   viewer or a phone (#6912). The group moves whole to a second line, still
+   at the end, rather than running past the edge. */
+.workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-name {
   /* The name is what you are reading: it keeps its full width up to half the
      header and only truncates past that. */

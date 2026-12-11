@@ -222,6 +222,25 @@ async function expectTabControlsPanel(page: Page, tab: Locator) {
   await expect(panel).toHaveAttribute("aria-labelledby", tabId!);
 }
 
+/** A desktop desk opens on the session's first unviewed change (#6912).
+ *  A test that starts from an empty viewer closes that file first. */
+async function closeAutoOpenedFile(page: Page, name = "flux.ts") {
+  const tabs = page.getByTestId("code-open-file-tabs");
+  await tabs.locator(`.code-tabs__close[title="Close ${name}"]`).click();
+  await expect(tabs).toHaveCount(0);
+}
+
+/** A changed file opens in the viewer on its diff (#6912). A test about the
+ *  file's source presses Source. */
+async function showSource(page: Page) {
+  const source = page
+    .locator(".code-room__viewer")
+    .getByRole("group", { name: "Show the file as" })
+    .getByRole("button", { name: "Source", exact: true });
+  await source.click();
+  await expect(source).toHaveAttribute("aria-pressed", "true");
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("Coding Desk overhaul (#5705)", () => {
@@ -292,13 +311,16 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const tree = page.getByTestId("code-workbench-tree");
     const viewerName = desk.locator(".workspace-rail__preview-name");
 
-    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
-    await tree.getByText("README.md", { exact: true }).click();
+    // The desk opens on the first unviewed change (#6912): one tab already.
     const tabs = page.getByTestId("code-open-file-tabs");
-    await expect(tabs).toBeVisible();
     await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(viewerName).toHaveText("flux.ts");
+    await tree.getByText("README.md", { exact: true }).click();
+    await expect(tabs).toBeVisible();
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
     await expect(viewerName).toHaveText("README.md");
 
+    // Opening a file that already has a tab selects it, adding none.
     await tree.getByText("flux.ts", { exact: true }).click();
     await expect(tabs.getByRole("tab")).toHaveCount(2);
     const fluxTab = tabs.getByRole("tab", { name: /flux\.ts/ });
@@ -338,6 +360,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   test("4. the follow-up dock attaches the open file, seeds from suggestions, and reports the reply", async ({ page }) => {
     const { sends } = await base(page);
     const desk = await openDesk(page);
+    // From no file open: the desk opened its first unviewed change (#6912).
+    await closeAutoOpenedFile(page);
     const composer = page.getByTestId("code-composer");
     const prompt = composer.getByRole("textbox", { name: "Follow-up" });
     await expect(prompt).toBeVisible();
@@ -480,19 +504,22 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const next = rail.getByRole("button", { name: "Next unviewed" });
     await expect(next).toBeEnabled();
     const viewerName = desk.locator(".workspace-rail__preview-name");
+    // The desk opened on the first unviewed change (#6912), so the walk goes
+    // on from there.
+    await expect(viewerName).toHaveText("flux.ts");
 
     // Opens the file in the viewer AND expands its diff in the rail.
     await next.click();
-    await expect(viewerName).toHaveText("flux.ts");
-    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(1);
-    await expect(rail.locator('button[aria-expanded][title="src/flux.ts"]')).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("code-composer-context")).toContainText("flux.ts");
+    await expect(viewerName).toHaveText("retry.ts");
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(2);
+    await expect(rail.locator('button[aria-expanded][title="src/retry.ts"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("code-composer-context")).toContainText("retry.ts");
 
-    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
+    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
     await expect(progress).toHaveText("1 of 2 viewed");
     await next.click();
-    await expect(viewerName).toHaveText("retry.ts");
-    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
+    await expect(viewerName).toHaveText("flux.ts");
+    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
     await expect(progress).toHaveText("2 of 2 viewed");
     await expect(progress).toHaveAttribute("data-complete", "true");
     await expect(next).toBeDisabled();
@@ -522,10 +549,12 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await prompt().fill("half-written draft");
     await expect(page.getByTestId("code-desk-progress")).toHaveText("1 of 2 viewed");
 
-    // Away: the other session starts with nothing of this one's.
+    // Away: the other session starts with nothing of this one's, only its
+    // own first unviewed change (#6912).
     await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
-    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(1);
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab", { name: /README\.md/ })).toHaveCount(0);
     await expect(prompt()).toHaveValue("");
 
     // And back: everything is where it was left.
@@ -553,8 +582,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-diffstat")).toContainText("+17");
     const rail = page.getByTestId("code-review-rail");
     await expect(rail).toContainText("+17");
-    // Progress and the bar stay in the rail summary; the figures print once,
-    // in the changes panel header below it.
+    // Progress stays in the rail summary; the figures print once, in the
+    // changes panel header below it, with the bar beside them (#6912).
     const summary = rail.locator(".code-rail__summary");
     await expect(summary).toContainText("0 of 2 viewed");
     await expect(summary).not.toContainText("+17");
@@ -1363,6 +1392,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await switchWorkbenchSession(page, "s-sub");
     const desk = page.getByTestId("code-workbench");
     await expect(desk).toBeVisible({ timeout: 30_000 });
+    // The desk opens on the first unviewed change (#6912), at its real path
+    // too. Closed, the empty viewer's list is what opens it.
+    await expect.poll(() => requested).toContain("/repo/mono/packages/app/src/flux.ts");
+    await closeAutoOpenedFile(page);
+    requested.length = 0;
     await desk.locator(".workspace-rail__empty-change").filter({ hasText: "flux.ts" }).click();
     await expect.poll(() => requested).toContain("/repo/mono/packages/app/src/flux.ts");
     expect(requested).not.toContain("/repo/mono/packages/app/packages/app/src/flux.ts");
@@ -1560,6 +1594,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const desk = await openDesk(page);
     const body = desk.locator(".workspace-rail__preview-body");
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     await expect(body).toContainText("version one");
 
     fluxText = "// flux.ts version two\n";
@@ -2666,6 +2701,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // The tab, the viewer header, and the code: a note, and each control drawn.
     await marker(tree, "U+202E").click();
     await expect(marker(page.getByTestId("code-open-file-tabs"), "U+202E")).toHaveCount(1);
+    // The code is the file's source, not its diff (#6912).
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(marker(viewer.locator(".workspace-rail__preview-name"), "U+202E")).toHaveCount(1);
     await expect(viewer.getByRole("note")).toContainText("hidden or bidirectional Unicode characters");
@@ -2761,6 +2798,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const wrap = desk.locator(".code-room__viewer .cave-code-wrap");
     await expect(wrap).toBeVisible();
     await wrap.evaluate((el) => { el.scrollTop = 2000; });
@@ -3005,6 +3043,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer.getByText("export const before")).toBeVisible();
     content = "";
@@ -3160,8 +3199,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     const tree = page.getByTestId("code-workbench-tree");
-    // Opened from the empty viewer's change list: git's precomposed name.
-    await desk.locator(".code-room__viewer").getByRole("button", { name: /caf/ }).first().click();
+    // Opened for you from the change list (#6912): git's precomposed name.
     const tabs = page.getByTestId("code-open-file-tabs").getByRole("tab");
     await expect(tabs).toHaveCount(1);
     await expect(tabs.first().locator(".code-tabs__status")).toHaveText("M");
@@ -3952,6 +3990,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer).toContainText("export const flux = 1;");
     await viewer.getByRole("button", { name: "Edit" }).click();
@@ -4047,6 +4086,139 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(rail.getByText("committed · feat/flux")).toBeVisible({ timeout: 10_000 });
     await expect(rail.getByRole("button", { name: "Create PR" })).toBeVisible();
     expect(branchReads).toBeGreaterThanOrEqual(1);
+  });
+
+  // ── Diffs in the main viewer (#6912) ───────────────────────────────────────
+
+  test("133. a changed file opens in the viewer as its diff, and Diff and Source switch between them (#6912)", async ({ page }) => {
+    await base(page);
+    const desk = await openDesk(page);
+    const viewer = desk.locator(".code-room__viewer");
+    const viewerName = desk.locator(".workspace-rail__preview-name");
+    const mode = viewer.getByRole("group", { name: "Show the file as" });
+    const diffButton = mode.getByRole("button", { name: "Diff", exact: true });
+    const sourceButton = mode.getByRole("button", { name: "Source", exact: true });
+    const tree = page.getByTestId("code-workbench-tree");
+    const tabs = page.getByTestId("code-open-file-tabs");
+
+    // From the tree: the diff, the same one the rail renders.
+    await tree.getByText("retry.ts", { exact: true }).click();
+    await expect(viewerName).toHaveText("retry.ts");
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+    await expect(viewer).not.toContainText('export const name = "retry.ts"');
+
+    // Source and back.
+    await sourceButton.click();
+    await expect(sourceButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText('export const name = "retry.ts"');
+    await expect(viewer).not.toContainText("+++ b/src/retry.ts");
+    await diffButton.click();
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // A file without changes has no diff, so it has no toggle.
+    await tree.getByText("README.md", { exact: true }).click();
+    await expect(viewerName).toHaveText("README.md");
+    await expect(mode).toHaveCount(0);
+
+    // From an open-file tab: the changed file opens on its diff again, even
+    // after its source was chosen.
+    await tabs.getByRole("tab", { name: /retry\.ts/ }).click();
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+    await sourceButton.click();
+    await expect(viewer).toContainText('export const name = "retry.ts"');
+    await tabs.getByRole("tab", { name: /README\.md/ }).click();
+    await expect(viewerName).toHaveText("README.md");
+    await tabs.getByRole("tab", { name: /retry\.ts/ }).click();
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // From Next unviewed: it walks on from retry.ts to flux.ts, on its diff.
+    await page.getByTestId("code-review-rail").getByRole("button", { name: "Next unviewed" }).click();
+    await expect(viewerName).toHaveText("flux.ts");
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/flux.ts");
+  });
+
+  test("134. on a desktop desk, a session with unviewed changes opens on the first one's diff (#6912)", async ({ page }) => {
+    await base(page);
+    const desk = await openDesk(page);
+    const viewer = desk.locator(".code-room__viewer");
+    const tabs = page.getByTestId("code-open-file-tabs");
+    const rail = page.getByTestId("code-review-rail");
+    const progress = page.getByTestId("code-desk-progress");
+
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: /flux\.ts/ })).toHaveAttribute("aria-selected", "true");
+    await expect(viewer.getByRole("button", { name: "Diff", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/flux.ts");
+    await expect(viewer).not.toContainText("Select a file from the tree");
+
+    // Once per visit: closing the file leaves the viewer empty.
+    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
+    await expect(progress).toHaveText("1 of 2 viewed");
+    await tabs.locator('.code-tabs__close[title="Close flux.ts"]').click();
+    await expect(tabs).toHaveCount(0);
+    await expect(viewer).toContainText("Select a file from the tree");
+
+    // The first UNVIEWED file: back from another session, retry.ts opens.
+    await switchWorkbenchSession(page, "s-old");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
+    await switchWorkbenchSession(page, "s-new");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: /retry\.ts/ })).toHaveAttribute("aria-selected", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // With nothing left unviewed, nothing is opened for you.
+    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
+    await expect(progress).toHaveText("2 of 2 viewed");
+    await tabs.locator('.code-tabs__close[title="Close retry.ts"]').click();
+    await switchWorkbenchSession(page, "s-old");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
+    await switchWorkbenchSession(page, "s-new");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
+    await expect(progress).toHaveText("2 of 2 viewed");
+    await expect(viewer).toContainText("Select a file from the tree");
+    await expect(tabs).toHaveCount(0);
+  });
+
+  test("135. on a narrow desk the Source step stays empty until a file is chosen (#6912)", async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 900 });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    await expect(page.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
+    // The deep link lands on another step; the Source step is a tap away.
+    await steps.getByRole("tab", { name: "Source pane" }).click();
+    await expect(steps.getByRole("tab", { name: "Source pane" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".code-room__viewer")).toContainText("Select a file from the tree");
+    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
+  });
+
+  test("136. the change-size bar sits beside the +/− figures, not under the review progress (#6912)", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    const rail = page.getByTestId("code-review-rail");
+    await expect(rail.locator(".code-rail__summary")).toContainText("0 of 2 viewed");
+    // Under "0 of 2 viewed" a full-width bar read as review progress.
+    await expect(rail.locator(".code-rail__summary .code-rail__bar-track")).toHaveCount(0);
+    const toolbar = rail.locator(".session-changes-panel__toolbar");
+    const bar = toolbar.locator(".code-rail__bar-track");
+    await expect(bar).toBeVisible();
+    // Decoration over the figures beside it, never the only channel.
+    await expect(bar).toHaveAttribute("aria-hidden", "true");
+    const removed = toolbar.getByText("−3", { exact: true });
+    await expect(removed).toBeVisible();
+    const barBox = (await bar.boundingBox())!;
+    const removedBox = (await removed.boundingBox())!;
+    const railBox = (await rail.boundingBox())!;
+    expect(barBox.x, "the bar follows the figures").toBeGreaterThanOrEqual(removedBox.x + removedBox.width - 1);
+    expect(barBox.x - (removedBox.x + removedBox.width), "right beside them").toBeLessThanOrEqual(16);
+    const barMiddle = barBox.y + barBox.height / 2;
+    expect(barMiddle, "on their line").toBeGreaterThanOrEqual(removedBox.y);
+    expect(barMiddle, "on their line").toBeLessThanOrEqual(removedBox.y + removedBox.height);
+    expect(barBox.width, "a short ratio bar, not a full-width progress bar").toBeLessThanOrEqual(railBox.width / 4);
   });
 
   test("132. at 1280×720 the viewer keeps the desk's height, with the terminal closed or at its default (#6911)", async ({ page }) => {

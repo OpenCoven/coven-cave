@@ -34,6 +34,8 @@
  *   - the per-file *viewed* state lives here, not in the rail, so the header
  *     can print progress while the rail is a spine and "Next unviewed" can open
  *     the file in the viewer while focusing its diff in the rail;
+ *   - a changed file opens in the viewer as its diff, with Source a press
+ *     away, and a wide desk opens on the first unviewed change (#6912);
  *   - the terminal drawer is resizable and remembers its height;
  *   - the composer knows the open file and the session's state.
  */
@@ -95,7 +97,8 @@ import {
   withDraftTabs,
   type CodeOpenFiles,
 } from "@/lib/code-open-files";
-import type { ChangedFile } from "@/lib/session-changes-api";
+import { fetchSessionFileDiff, type ChangedFile, type DiffState } from "@/lib/session-changes-api";
+import type { RailFileViewMode } from "@/components/rail-file-preview";
 import { codeDeskMemory } from "@/lib/code-desk-memory";
 import {
   CODE_SHORTCUT_STORAGE_KEY,
@@ -356,6 +359,9 @@ export function CodeWorkbench({
   const [rangeLabel, setRangeLabel] = useState<string | null>(null);
   // Open-file tabs (#5705): per session, bounded, the viewer's own history.
   const [openFiles, setOpenFiles] = useState<CodeOpenFiles>(initialOpenFiles);
+  // The file shown as its source rather than its diff (#6912). A changed file
+  // opens on its diff each time it is opened; Source holds until then.
+  const [sourceView, setSourceView] = useState<string | null>(null);
   // Review state is per session: carrying one session's ticks into another
   // would certify files nobody looked at. Restoring a session's OWN ticks is
   // safe — each is recorded against the file's diffstat, so a file that
@@ -397,7 +403,9 @@ export function CodeWorkbench({
       setSelectedPath(absolute);
       setFocusLine(null);
       setRangeLabel(null);
+      setSourceView(null);
       setOpenFiles((current) => openCodeFile(current, absolute));
+      return absolute;
     },
     [workRoot],
   );
@@ -409,6 +417,7 @@ export function CodeWorkbench({
     setSelectedPath(path);
     setFocusLine(null);
     setRangeLabel(null);
+    setSourceView(null);
   }, []);
   const closeTab = useCallback((path: string) => {
     // Closing keeps an unsaved edit (#5745); say so, since the tab that showed
@@ -423,6 +432,7 @@ export function CodeWorkbench({
         setSelectedPath(next.active);
         setFocusLine(null);
         setRangeLabel(null);
+        setSourceView(null);
       }
       return next;
     });
@@ -434,6 +444,7 @@ export function CodeWorkbench({
         setSelectedPath(next.active);
         setFocusLine(null);
         setRangeLabel(null);
+        setSourceView(null);
       }
       return next;
     });
@@ -477,8 +488,10 @@ export function CodeWorkbench({
       const focusPath = openTarget.path;
       if (focusPath) setReviewFocus((current) => ({ path: focusPath, nonce: (current?.nonce ?? 0) + 1 }));
     } else if (openTarget.path) {
-      openPath(openTarget.path);
+      const opened = openPath(openTarget.path);
       setFocusLine(openTarget.line ?? null);
+      // A handed-over line or range is a place in the source (#6912).
+      if (openTarget.line != null || openTarget.origin?.selectionLabel) setSourceView(opened);
       setStep("source");
     }
     setRangeLabel(openTarget.origin?.selectionLabel ?? null);
@@ -522,13 +535,14 @@ export function CodeWorkbench({
   const activeTabIndex = openFiles.active ? openFiles.paths.indexOf(openFiles.active) : -1;
   // The open file's version in the live changes list. When the agent rewrites
   // it (or a revert restores it), the viewer reads it again (#5745).
-  const selectedChangeVersion = useMemo(() => {
+  // It is also what makes the open file a changed one, shown as its diff (#6912).
+  const selectedChange = useMemo(() => {
     if (!selectedPath) return null;
     // Either spelling (#5795): a file opened by its decomposed name never read
     // the agent's rewrite again.
-    const hit = changes.files.find((file) => sameCodePath(absolutePath(changesBase, file.path), selectedPath));
-    return hit?.changeVersion ?? null;
+    return changes.files.find((file) => sameCodePath(absolutePath(changesBase, file.path), selectedPath)) ?? null;
   }, [changes.files, changesBase, selectedPath]);
+  const selectedChangeVersion = selectedChange?.changeVersion ?? null;
   // Files with unsaved edits, for the tab marker: the tabs' own spellings
   // of the drafts' files (#5795).
   const draftPaths = useSyncExternalStore(fileEditDrafts.subscribe, fileEditDrafts.dirtyPaths, fileEditDrafts.dirtyPaths);
@@ -637,6 +651,70 @@ export function CodeWorkbench({
     if (!fitsSplit) setStep("source");
     announce(`Opened ${nextUnviewed.path}.`);
   }, [announce, changesBase, fitsSplit, nextUnviewed, onReviewOpenChange, openPath]);
+
+  // ── The open file's diff (#6912) ───────────────────────────────────────────
+  // A changed file opens in the viewer as its diff, rendered as the rail's
+  // expanded row renders it; Source shows the file itself. The diff is read
+  // only while it is what the viewer shows, and again when the file changes.
+  // The same file read again keeps its diff on screen until the new one lands.
+  const viewerShown = !rootNotice && !prFull && (fitsSplit || step === "source");
+  const viewMode: RailFileViewMode = selectedChange && sourceView !== selectedPath ? "diff" : "source";
+  const diffPath = selectedChange?.path ?? null;
+  const diffSig = selectedChange
+    ? `${selectedChange.status}:${selectedChange.insertions ?? 0}:${selectedChange.deletions ?? 0}:${selectedChange.changeVersion ?? ""}`
+    : null;
+  const wantDiff = viewerShown && viewMode === "diff";
+  const [viewerDiff, setViewerDiff] = useState<{ path: string; sig: string; state: DiffState } | null>(null);
+  const viewerDiffRef = useRef(viewerDiff);
+  viewerDiffRef.current = viewerDiff;
+  useEffect(() => {
+    if (!wantDiff || diffPath === null || diffSig === null || !workRoot.trim()) return;
+    const held = viewerDiffRef.current;
+    if (held && held.path === diffPath && held.sig === diffSig && !held.state.loading && !held.state.error) return;
+    let cancelled = false;
+    if (!held || held.path !== diffPath) setViewerDiff({ path: diffPath, sig: diffSig, state: { loading: true } });
+    void fetchSessionFileDiff(fetch, workRoot, diffPath)
+      .then((json) => {
+        if (cancelled) return;
+        setViewerDiff({ path: diffPath, sig: diffSig, state: { loading: false, sig: diffSig, diff: json.diff, truncated: json.truncated } });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        // A failed re-read keeps the diff already on screen.
+        setViewerDiff((current) =>
+          current && current.path === diffPath && current.state.diff !== undefined
+            ? current
+            : { path: diffPath, sig: diffSig, state: { loading: false, error: err instanceof Error ? err.message : String(err) } },
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [diffPath, diffSig, wantDiff, workRoot]);
+  const onViewModeChange = useCallback(
+    (mode: RailFileViewMode) => setSourceView(mode === "source" ? selectedPath : null),
+    [selectedPath],
+  );
+  const viewerDiffState = viewerDiff && viewerDiff.path === diffPath ? viewerDiff.state : undefined;
+  const fileDiff = useMemo(
+    () => (diffPath ? { mode: viewMode, onModeChange: onViewModeChange, state: viewerDiffState, label: diffPath } : null),
+    [diffPath, onViewModeChange, viewMode, viewerDiffState],
+  );
+
+  // A desk wide enough for the split opens a session with unviewed changes on
+  // the first one (#6912), not on an empty viewer. Once per visit, and only
+  // into an empty viewer: a file already open, or a routed open, is left
+  // alone. Not on the narrow desk (a phone), whose steps choose what shows.
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || measuredWidth === null || !changes.loaded) return;
+    autoOpenedRef.current = true;
+    if (!fitsSplit || rootNotice || selectedPath || openTarget || !changes.ok) return;
+    // A deleted file has no source to fall back to; the launchpad skips them too.
+    const candidates = changes.files.filter((file) => file.status !== "deleted").map(codeRailShapeOf);
+    const first = nextUnviewedCodeFile(candidates, viewed, null);
+    if (first) openPath(absolutePath(changesBase, first.path));
+  }, [changes.files, changes.loaded, changes.ok, changesBase, fitsSplit, measuredWidth, openPath, openTarget, rootNotice, selectedPath, viewed]);
 
   // ── Shortcuts ──────────────────────────────────────────────────────────────
   const [keymap, setKeymap] = useState<Record<CodeShortcutId, string>>(defaultCodeKeymap);
@@ -1052,6 +1130,7 @@ export function CodeWorkbench({
                   rangeLabel={rangeLabel}
                   initialLine={focusLine}
                   changeVersion={`${selectedChangeVersion ?? ""}|${viewerRefresh}`}
+                  diff={fileDiff}
                 />
               </div>
             </div>
