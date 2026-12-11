@@ -517,7 +517,8 @@ for (const [job, sourceRef] of [
   [candidateWindows, "${{ inputs.ref }}"],
 ]) {
   assert.equal(job["runs-on"], "windows-latest");
-  const [source, tooling, validate] = job.steps;
+  const [source, tooling] = job.steps;
+  const validate = job.steps.find(step => step.uses === `./.workflow-tooling/${sharedWindowsActionPath}`);
   assert.ok(source.uses.startsWith("actions/checkout@"));
   assert.equal(source.with.ref, sourceRef);
   assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
@@ -529,9 +530,9 @@ for (const [job, sourceRef] of [
     "persist-credentials": false,
   });
   assert.equal(validate.uses, `./.workflow-tooling/${sharedWindowsActionPath}`);
-  assert.match(job.steps.at(-1).run, /windows-upgrade-diagnostics\.test\.ps1/);
+  assert.match(job.steps.find(step => step.name === "Test Windows upgrade diagnostics fixture").run, /windows-upgrade-diagnostics\.test\.ps1/);
 }
-assert.equal(releaseWindows.steps.length, 4);
-assert.equal(candidateWindows.steps.length, 6, "candidate-only startup checks still run before upgrade diagnostics");
+assert.equal(releaseWindows.steps.length, 6);
+assert.equal(candidateWindows.steps.length, 8, "candidate-only startup checks still run before upgrade diagnostics");
 
 console.log("ci-recovery-workflow.test.mjs: ok");

@@ -9,6 +9,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -101,6 +102,10 @@ jobs:
             --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" --shard=${{ matrix.shard }}/6 --workers=1
 
+      - name: Record tested browser toolchain for final promotion
+        if: github.event_name == 'push' && github.workflow_sha == inputs.ref
+        run: node scripts/release-lane-evidence.mjs record shard-${{ matrix.shard }}
+
       - name: Preserve Playwright execution evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -138,6 +143,10 @@ jobs:
       - run: bash scripts/playwright-ci-image.sh pull
       - *load-playwright-evidence
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" tests/agentic-enhance.spec.ts tests/research-desk-tabs.spec.ts --project=desktop --workers=1 --no-deps
+
+      - name: Record tested browser toolchain for final promotion
+        if: github.event_name == 'push' && github.workflow_sha == inputs.ref
+        run: node scripts/release-lane-evidence.mjs record agentic
 
       - name: Preserve Playwright execution evidence
         if: always()
@@ -267,6 +276,17 @@ jobs:
       - name: Test Windows upgrade diagnostics fixture
         shell: powershell
         run: .\scripts\windows-upgrade-diagnostics.test.ps1
+
+      - name: Retain windows-native environment
+        if: github.event_name == 'push' && github.workflow_sha == inputs.ref
+        run: node scripts/release-lane-evidence.mjs record windows-native
+      - name: Upload windows-native environment
+        if: github.event_name == 'push' && github.workflow_sha == inputs.ref
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: validation-windows-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: environment.json
+          retention-days: 7
 
   release-candidate-validated:
     name: Release candidate validated

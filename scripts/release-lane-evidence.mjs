@@ -1,0 +1,98 @@
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const repository = "OpenCoven/coven-cave";
+const lanes = [...Array.from({length: 6}, (_, index) => `shard-${index + 1}`), "agentic"];
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+const command = (name, args) => execFileSync(name, args, { encoding: "utf8", timeout: 60000 }).trim();
+const api = route => JSON.parse(command("gh", ["api", `repos/${repository}/${route}`]));
+const additionalJobs = {
+  "web-static": "full-validation / Validate candidate frontend / Web checks",
+  "windows-native": "full-validation / Validate candidate Windows native behavior",
+};
+const jobName = lane => additionalJobs[lane] ?? browserJob(lane);
+const browserJob = lane => lane === "agentic" ? "full-validation / Validate candidate E2E (agentic)" : `full-validation / Validate candidate E2E (${lane.slice(6)}/6)`;
+
+function identity(lane, env) {
+  if ((!lanes.includes(lane) && !additionalJobs[lane]) || !env.ImageVersion || !env.GITHUB_WORKFLOW_SHA) throw new Error("Missing browser environment identity");
+  const common = {lane, source: command("git", ["rev-parse", "HEAD"]), workflow: env.GITHUB_WORKFLOW_SHA, runner: env.ImageVersion};
+  if (lane === "windows-native") return {...common, rust: command("rustc", ["-vV"]), cargo: command("cargo", ["-V"]), lock: digest(readFileSync("src-tauri/Cargo.lock"))};
+  if (lane === "web-static") return {...common, node: process.version, pnpm: command("pnpm", ["--version"]), lock: digest(readFileSync("pnpm-lock.yaml"))};
+  const version = JSON.parse(readFileSync("node_modules/@playwright/test/package.json")).version;
+  return {
+    lane, source: command("git", ["rev-parse", "HEAD"]), workflow: env.GITHUB_WORKFLOW_SHA,
+    node: process.version, pnpm: command("pnpm", ["--version"]), runner: env.ImageVersion,
+    image: command("docker", ["image", "inspect", "--format", "{{.Id}}", `mcr.microsoft.com/playwright:v${version}-noble`]),
+    lock: digest(readFileSync("pnpm-lock.yaml")), agentic: env.NEXT_PUBLIC_CAVE_AGENTIC_RECOMMENDATIONS ?? "",
+  };
+}
+
+export function candidateArtifacts({run, jobs, artifacts, commit, runId, tag, event, workflow, requested}) {
+  if (event !== "push" || workflow !== commit || run.head_sha !== commit || run.event !== "push" ||
+      run.path !== ".github/workflows/release-candidate.yml" || run.repository?.full_name !== repository ||
+      String(run.id) !== runId || run.head_branch !== tag || run.status !== "completed" || run.conclusion !== "success") return null;
+  if (!run.referenced_workflows?.some(ref => ref.path.startsWith(repository + "/.github/workflows/full-validation.yml@") && ref.sha === commit)) return null;
+  const result = {};
+  for (const lane of additionalJobs[requested] ? [...lanes, requested] : lanes) {
+    const matches = jobs.filter(job => job.name === jobName(lane));
+    const items = artifacts.filter(a => a.name === `${additionalJobs[lane] ? "validation" : "playwright-evidence"}-${lane}-${runId}-${run.run_attempt}`);
+    if (matches.length !== 1 || matches[0].run_attempt !== run.run_attempt || matches[0].conclusion !== "success" || matches[0].status !== "completed" ||
+        items.length !== 1 || items[0].expired || !/^sha256:[0-9a-f]{64}$/.test(items[0].digest) ||
+        items[0].workflow_run?.id !== run.id || items[0].workflow_run?.head_sha !== commit) return null;
+    result[lane] = items[0];
+  }
+  return result;
+}
+
+function reuse(lane, env) {
+  const runId = env.CANDIDATE_RUN;
+  if (!/^\d+$/.test(runId) || env.GITHUB_EVENT_NAME !== "push") return false;
+  const route = `actions/runs/${runId}`;
+  const run = api(route);
+  const jobs = api(`${route}/attempts/${run.run_attempt}/jobs?per_page=100`);
+  const artifacts = api(`${route}/artifacts?per_page=100`);
+  if (jobs.total_count !== jobs.jobs.length || artifacts.total_count !== artifacts.artifacts.length) return false;
+  const expected = identity(lane, env);
+  const eligible = candidateArtifacts({run, jobs: jobs.jobs, artifacts: artifacts.artifacts, commit: expected.source, workflow: expected.workflow, event: env.GITHUB_EVENT_NAME, runId, tag: env.CANDIDATE_TAG, requested: lane});
+  if (!eligible) return false;
+  const artifact = eligible[lane];
+  const archive = execFileSync("gh", ["api", `repos/${repository}/actions/artifacts/${artifact.id}/zip`], {timeout: 60000, maxBuffer: 32 * 1024 * 1024});
+  if (`sha256:${digest(archive)}` !== artifact.digest) return false;
+  const directory = mkdtempSync(path.join(tmpdir(), "cave-rc-evidence-"));
+  try {
+    const zip = path.join(directory, "artifact.zip");
+    writeFileSync(zip, archive);
+    const files = command("unzip", ["-Z1", zip]).split("\n");
+    if (files.filter(file => file === "environment.json").length !== 1) return false;
+    const saved = JSON.parse(command("unzip", ["-p", zip, "environment.json"]));
+    if (!Object.entries(expected).every(([key, value]) => saved[key] === value)) return false;
+    if (additionalJobs[lane]) return saved.runId === runId && saved.attempt === String(run.run_attempt);
+    const summaries = files.filter(file => /^run-[\w-]+\/summary\.json$/.test(file));
+    if (summaries.length !== 1) return false;
+    const summary = JSON.parse(command("unzip", ["-p", zip, summaries[0]]));
+    const args = lane === "agentic" ? ["tests/agentic-enhance.spec.ts","tests/research-desk-tabs.spec.ts","--project=desktop","--workers=1","--no-deps"] : [`--shard=${lane.slice(6)}/6`,"--workers=1"];
+    return Object.entries(expected).every(([key, value]) => saved[key] === value) &&
+      summary.passed === true && summary.phase === "complete" && summary.planned > 0 &&
+      summary.workflowSha === expected.source && summary.workflowDefinitionSha === expected.workflow &&
+      summary.runId === runId && summary.runAttempt === String(run.run_attempt) && JSON.stringify(summary.arguments) === JSON.stringify(args);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mode, lane] = process.argv.slice(2);
+  if (mode === "record") {
+    const file = additionalJobs[lane] ? "environment.json" : "playwright-evidence/environment.json";
+    writeFileSync(file, JSON.stringify({...identity(lane, process.env), runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT}));
+  } else if (mode === "reuse") {
+    let verified = false;
+    try { verified = reuse(lane, process.env); } catch (error) { console.log("Candidate evidence unavailable:", error.message); }
+    console.log(`${lane}: ${verified ? "reuse verified candidate execution" : "execute release validation"}`);
+    writeFileSync(process.env.GITHUB_OUTPUT, `verified=${verified}\n`, {flag: "a"});
+  } else throw new Error("Expected record or reuse");
+}

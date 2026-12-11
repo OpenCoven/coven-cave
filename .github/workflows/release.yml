@@ -267,6 +267,8 @@ jobs:
     permissions:
       contents: read
     outputs:
+      candidate-tag: ${{ needs.authorize-release-promotion.outputs.candidate-tag }}
+      candidate-run-id: ${{ needs.authorize-release-promotion.outputs.candidate-run-id }}
       release-commit: ${{ steps.release.outputs.commit }}
     steps:
       - name: Resolve stable release tag
@@ -389,8 +391,13 @@ jobs:
     needs:
       - daemon-package
       - source-version
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/validate-web.yml
     with:
+      candidate-run: ${{ needs.source-version.outputs.candidate-run-id }}
+      candidate-tag: ${{ needs.source-version.outputs.candidate-tag }}
       ref: ${{ needs.source-version.outputs.release-commit }}
 
   release-e2e:
@@ -398,6 +405,9 @@ jobs:
     needs:
       - daemon-package
       - source-version
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -435,10 +445,20 @@ jobs:
           timeout --kill-after=5s 60s gh api \
             "repos/$GITHUB_REPOSITORY/contents/scripts/playwright-ci-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" \
             --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
+      - id: candidate
+        name: Verify candidate browser evidence
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse shard-${{ matrix.shard }}
+
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" --shard=${{ matrix.shard }}/6 --workers=1
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Preserve Playwright execution evidence
-        if: always()
+        if: always() && steps.candidate.outputs.verified != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-evidence-shard-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -451,6 +471,9 @@ jobs:
     needs:
       - daemon-package
       - source-version
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -476,10 +499,20 @@ jobs:
       # pull is bounded and retried.
       - run: bash scripts/playwright-ci-image.sh pull
       - *load-playwright-evidence
+      - id: candidate
+        name: Verify candidate browser evidence
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse agentic
+
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" tests/agentic-enhance.spec.ts tests/research-desk-tabs.spec.ts --project=desktop --workers=1 --no-deps
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Preserve Playwright execution evidence
-        if: always()
+        if: always() && steps.candidate.outputs.verified != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-evidence-agentic-${{ github.run_id }}-${{ github.run_attempt }}
@@ -592,6 +625,9 @@ jobs:
     needs:
       - daemon-package
       - source-version
+    permissions:
+      contents: read
+      actions: read
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -608,9 +644,23 @@ jobs:
           sparse-checkout: .github/actions/validate-windows-native
           persist-credentials: false
 
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+        if: github.event_name == 'push'
+
+      - id: candidate
+        name: Verify candidate native evidence
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse windows-native
+
       - uses: ./.workflow-tooling/.github/actions/validate-windows-native
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Test Windows upgrade diagnostics fixture
+        if: steps.candidate.outputs.verified != 'true'
         shell: powershell
         run: .\scripts\windows-upgrade-diagnostics.test.ps1
 

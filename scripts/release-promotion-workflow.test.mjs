@@ -103,7 +103,7 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
   assert.deepEqual(Object.keys(nightly.on).sort(), ["schedule", "workflow_dispatch"]);
   assert.equal(nightly.on.schedule.length, 1);
   assert.match(nightly.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/, "once a day");
-  assert.deepEqual(nightly.permissions, { contents: "read" });
+  assert.deepEqual(nightly.permissions, { actions: "read", contents: "read" });
   assert.deepEqual(nightly.concurrency, { group: "nightly-validation", "cancel-in-progress": false });
   assert.deepEqual(Object.keys(nightly.jobs), ["validate"]);
   assert.equal(nightly.jobs.validate.uses, "./.github/workflows/full-validation.yml");
@@ -204,7 +204,7 @@ test("candidate validation requires signed tag provenance and calls every deferr
     const setupNode = job.steps.find((step) => String(step.uses ?? "").startsWith("actions/setup-node@"));
     assert.equal(setupNode?.with?.cache, undefined, `${job.name} keeps no pnpm cache, so the ref it executes cannot poison main's cache`);
     const evidence = job.steps.find(step => step.name === "Preserve Playwright execution evidence");
-    assert.equal(evidence?.if, "always()", `${job.name} preserves failed and zero-test evidence`);
+    assert.equal(evidence?.if, job.name.startsWith("Validate release") ? "always() && steps.candidate.outputs.verified != 'true'" : "always()", `${job.name} preserves failed and zero-test evidence`);
     assert.equal(evidence?.with?.path, "playwright-evidence/");
     assert.equal(evidence?.with?.["retention-days"], 7);
     assert.match(evidence?.with?.name, /github\.run_id/);
@@ -288,7 +288,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   const releaseWebCore = release.jobs["release-web-core"];
   const { jobs: { web } } = await workflow("validate-web.yml");
   assert.equal(releaseWebCore.uses, webValidationPath);
-  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}" });
+  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}", "candidate-run": "${{ needs.source-version.outputs.candidate-run-id }}", "candidate-tag": "${{ needs.source-version.outputs.candidate-tag }}" });
   assert.deepEqual(releaseWebCore.needs, ["daemon-package", "source-version"]);
 
   assert.deepEqual(release.on.push.tags, ["v*.*.*", "!v*.*.*-*"]);
@@ -381,7 +381,7 @@ test("release and candidate validation run the Client v1 gates after the web bui
   ]);
   const job = shared.jobs.web;
   const label = "shared web validation";
-  assert.deepEqual(shared.permissions, { contents: "read" });
+  assert.deepEqual(shared.permissions, { actions: "read", contents: "read" });
   assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
   assert.equal(shared.on.workflow_call.inputs.ref.required, true);
   assert.deepEqual(job.steps[0].with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
@@ -1250,3 +1250,22 @@ test("release jobs that hold secrets restore no shared cache", async () => {
 });
 
 console.log("release-promotion-workflow.test.mjs: ok");
+
+test("browser reuse requires a complete exact-attempt artifact and job inventory from signed promotion", async () => {
+  const { candidateArtifacts } = await import("./release-lane-evidence.mjs");
+  const commit = "a".repeat(40);
+  const repository = "OpenCoven/coven-cave";
+  const tag = "v0.5.24-rc.1";
+  const run = { id: 22, repository: { full_name: repository }, head_sha: commit, event: "push", head_branch: tag, path: ".github/workflows/release-candidate.yml", status: "completed", conclusion: "success", run_attempt: 2, referenced_workflows: [{path: repository + "/.github/workflows/full-validation.yml@" + commit, sha: commit}] };
+  const lanes = ["agentic", ...Array.from({length:6}, (_, index) => "shard-" + (index + 1))];
+  const jobs = lanes.map(lane => ({name: `full-validation / Validate candidate E2E (${lane === "agentic" ? "agentic" : lane.slice(6) + "/6"})`, run_attempt: 2, status:"completed", conclusion:"success"}));
+  const artifacts = lanes.map(lane => ({name:`playwright-evidence-${lane}-22-2`, expired:false, digest:"sha256:"+"b".repeat(64), workflow_run:{id:22, head_sha:commit}}));
+  const facts = {run, jobs, artifacts, commit, workflow:commit, event:"push", runId:"22", tag};
+  assert.equal(Object.keys(candidateArtifacts(facts)).length, 7);
+  for (const override of [
+    {event:"workflow_dispatch"}, {workflow:"b".repeat(40)}, {jobs:jobs.slice(1)}, {jobs:[...jobs,jobs[0]]},
+    {run:{...run, conclusion:"cancelled"}}, {jobs:[{...jobs[0], conclusion:"failure"}, ...jobs.slice(1)]},
+    {jobs:[{...jobs[0], run_attempt:1}, ...jobs.slice(1)]}, {artifacts:artifacts.slice(1)},
+    {artifacts:[{...artifacts[0], expired:true}, ...artifacts.slice(1)]},
+  ]) assert.equal(candidateArtifacts({...facts,...override}), null);
+});
