@@ -46,11 +46,7 @@ permissions:
   actions: read
 
 jobs:
-  # The one home of lint, typecheck, test wiring and the app, API and mobile
-  # suites on a pull request. Frontend build requires it whenever frontend
-  # validation is selected; no Frontend validation lane repeats these commands,
-  # because each repeat is another job queued against the organisation's shared
-  # runner pool (#6803). Documentation-only changes skip it.
+  # App and API checks run concurrently whenever frontend validation is selected.
   api-tests:
     name: Frontend API tests
     needs: paths
@@ -74,8 +70,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
-      # This job IS the required check; a green from it that ran a stale tree
-      # is the hazard this guard exists for (cave-d9xfq #4934).
+      # The required Frontend build rollup consumes this merge-tree result.
       - name: Refuse a stale merge-tree checkout
         if: github.event_name == 'pull_request'
         env:
@@ -120,8 +115,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
-      # This job IS the required check; a green from it that ran a stale tree
-      # is the hazard this guard exists for (cave-d9xfq #4934).
+      # The required Frontend build rollup consumes this merge-tree result.
       - name: Refuse a stale merge-tree checkout
         if: github.event_name == 'pull_request'
         env:
