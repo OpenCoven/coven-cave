@@ -200,6 +200,15 @@ for (const { width, branch } of [1440, 390].flatMap((width) => branchCases.map((
       localStorage.setItem("cave:workflow-builder:last", id);
       localStorage.setItem(`cave:workflow-builder:draft:${id}`, JSON.stringify(record));
     }, { id: flowId, record });
+    // The adjacent chat may resolve its session list after a person has
+    // already entered the canvas. Exercise that order without a timer.
+    const chatReady = Promise.withResolvers<void>();
+    if (width >= 760) {
+      await page.route("**/api/sessions/list**", async (route) => {
+        await chatReady.promise;
+        await route.fulfill({ json: { ok: true, sessions: [] } });
+      });
+    }
     await (await openNewMenu(page)).getByRole("menuitem", { name: "Build a workflow with a familiar" }).click();
     if (width < 760) await page.getByRole("tab", { name: "Workflow" }).click();
     const builder = page.getByRole("region", { name: "Workflow builder" });
@@ -216,7 +225,13 @@ for (const { width, branch } of [1440, 390].flatMap((width) => branchCases.map((
       observer.observe(document.body, { subtree: true, childList: true, characterData: true });
       return messages;
     });
-    await card("Draft").press("Enter");
+    await card("Draft").focus();
+    chatReady.resolve();
+    if (width >= 760) {
+      await expect(page.locator(".wfb-studio__chat").getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+      await expect(card("Draft")).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Move earlier" }).press("Enter");
     await expect(card("Draft")).toHaveAttribute("aria-label", /after Check/);
     await page.keyboard.press("Control+z");
