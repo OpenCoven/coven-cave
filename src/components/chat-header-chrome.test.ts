@@ -91,3 +91,16 @@ assert.match(
 );
 
 console.log("chat-header-chrome.test.ts: ok");
+
+// Delete is the menu's last item, alone (#6927). The guidance row and the
+// coven list render before the danger section, never after it.
+assert.match(
+  sessionHeader,
+  /<PopoverLabel>Start a coven with<\/PopoverLabel>[\s\S]*?dangerSections\.map\([\s\S]*?<\/PopoverBody>/,
+  "the danger section renders after the coven list, at the end of the menu",
+);
+assert.match(
+  sessionHeader,
+  /const leadingSections = sections\.filter\(\(section\) => !section\.some\(\(item\) => item\.danger\)\)/,
+  "every non-destructive section renders before the coven list",
+);

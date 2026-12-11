@@ -78,8 +78,8 @@ assert.match(
 // The toggle's label/checked state derive from the pure menu model (cave-zolo).
 assert.match(
   menuModel,
-  /id: "thinking",\s*label: ctx\.showThinking \? "Hide thinking" : "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
-  "The menu model flips the thinking item label and checkmark with the preference",
+  /id: "thinking",[\s\S]*?label: "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
+  "The menu model keeps one Show thinking label and lets the checkbox carry the preference (#6927)",
 );
 
 // ToolGroup's accessible name is a dedicated helper: the compact activity
