@@ -222,6 +222,25 @@ async function expectTabControlsPanel(page: Page, tab: Locator) {
   await expect(panel).toHaveAttribute("aria-labelledby", tabId!);
 }
 
+/** A desktop desk opens on the session's first unviewed change (#6912).
+ *  A test that starts from an empty viewer closes that file first. */
+async function closeAutoOpenedFile(page: Page, name = "flux.ts") {
+  const tabs = page.getByTestId("code-open-file-tabs");
+  await tabs.locator(`.code-tabs__close[title="Close ${name}"]`).click();
+  await expect(tabs).toHaveCount(0);
+}
+
+/** A changed file opens in the viewer on its diff (#6912). A test about the
+ *  file's source presses Source. */
+async function showSource(page: Page) {
+  const source = page
+    .locator(".code-room__viewer")
+    .getByRole("group", { name: "Show the file as" })
+    .getByRole("button", { name: "Source", exact: true });
+  await source.click();
+  await expect(source).toHaveAttribute("aria-pressed", "true");
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("Coding Desk overhaul (#5705)", () => {
@@ -292,13 +311,16 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const tree = page.getByTestId("code-workbench-tree");
     const viewerName = desk.locator(".workspace-rail__preview-name");
 
-    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
-    await tree.getByText("README.md", { exact: true }).click();
+    // The desk opens on the first unviewed change (#6912): one tab already.
     const tabs = page.getByTestId("code-open-file-tabs");
-    await expect(tabs).toBeVisible();
     await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(viewerName).toHaveText("flux.ts");
+    await tree.getByText("README.md", { exact: true }).click();
+    await expect(tabs).toBeVisible();
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
     await expect(viewerName).toHaveText("README.md");
 
+    // Opening a file that already has a tab selects it, adding none.
     await tree.getByText("flux.ts", { exact: true }).click();
     await expect(tabs.getByRole("tab")).toHaveCount(2);
     const fluxTab = tabs.getByRole("tab", { name: /flux\.ts/ });
@@ -338,13 +360,18 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   test("4. the follow-up dock attaches the open file, seeds from suggestions, and reports the reply", async ({ page }) => {
     const { sends } = await base(page);
     const desk = await openDesk(page);
+    // From no file open: the desk opened its first unviewed change (#6912).
+    await closeAutoOpenedFile(page);
     const composer = page.getByTestId("code-composer");
     const prompt = composer.getByRole("textbox", { name: "Follow-up" });
     await expect(prompt).toBeVisible();
     await expect(composer.getByText(/to send/)).toBeVisible();
 
-    // No file open: only the session-level asks, in one uniform row.
+    // The asks show while the dock has focus, not at rest (#6911).
     const suggestions = page.getByTestId("code-composer-suggestions");
+    await expect(suggestions).toHaveCount(0);
+    await prompt.focus();
+    // No file open: only the session-level asks, in one uniform row.
     await expect(suggestions).toHaveAttribute("data-count", "3");
     await expect(suggestions.getByRole("button")).toHaveText(["Review my changes", "Summarize the PR", "Run the checks"]);
     await expect(page.getByTestId("code-composer-context")).toHaveCount(0);
@@ -355,6 +382,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(chip).toContainText("flux.ts");
     await expect(chip).toContainText("attached");
     await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await prompt.focus();
     await expect(suggestions).toHaveAttribute("data-count", "4");
     await expect(suggestions.getByRole("button")).toHaveText([
       "Review my changes",
@@ -397,38 +425,45 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("5. the terminal drawer resizes by keyboard and pointer, and remembers its height across reloads", async ({ page }) => {
-    // Tall enough that the column region allows the 460px preset (70% of it).
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    // Tall enough that the column region allows the 460px preset (70% of it),
+    // and short enough that the measured default plus the steps below stays
+    // under that preset (#6911).
+    await page.setViewportSize({ width: 1280, height: 1100 });
     await base(page);
     await openDesk(page);
     await page.getByRole("button", { name: "Open the terminal drawer" }).click();
     const grip = page.getByRole("separator", { name: "Resize the terminal drawer" });
     await expect(grip).toBeVisible();
-    await expect(grip).toHaveAttribute("aria-valuenow", "260");
+    // Until a height is chosen, the drawer opens at 35% of the work area
+    // (#6911), and nothing is remembered yet.
+    const workArea = await page.locator(".code-room__work-area").evaluate((el) => el.getBoundingClientRect().height);
+    const initial = Math.round(workArea * 0.35);
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial));
     const drawer = page.getByTestId("code-terminal-drawer");
-    await expect(drawer).toHaveCSS("height", "260px");
+    await expect(drawer).toHaveCSS("height", `${initial}px`);
+    expect(await page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBeNull();
 
     await grip.focus();
     await page.keyboard.press("ArrowUp");
-    await expect(grip).toHaveAttribute("aria-valuenow", "276");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 16));
     await page.keyboard.press("Shift+ArrowUp");
-    await expect(grip).toHaveAttribute("aria-valuenow", "340");
-    await expect(drawer).toHaveCSS("height", "340px");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 80));
+    await expect(drawer).toHaveCSS("height", `${initial + 80}px`);
     await page.keyboard.press("ArrowDown");
-    await expect(grip).toHaveAttribute("aria-valuenow", "324");
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBe("324");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 64));
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("cave.code.terminal-height"))).toBe(String(initial + 64));
 
     // Pointer drag: the drawer hangs from the bottom, so dragging up grows it.
     // The drawer animates its height, and the grip rides on its top edge, so
     // measure only once the previous step has settled — a box read mid-
     // transition puts the pointer where the grip used to be.
-    await expect(drawer).toHaveCSS("height", "324px");
+    await expect(drawer).toHaveCSS("height", `${initial + 64}px`);
     const box = (await grip.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 8 });
     await page.mouse.up();
-    await expect(grip).toHaveAttribute("aria-valuenow", "364");
+    await expect(grip).toHaveAttribute("aria-valuenow", String(initial + 104));
 
     // The preset toggle still exists and reads as a state.
     const taller = page.getByRole("button", { name: "Taller" });
@@ -469,19 +504,22 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const next = rail.getByRole("button", { name: "Next unviewed" });
     await expect(next).toBeEnabled();
     const viewerName = desk.locator(".workspace-rail__preview-name");
+    // The desk opened on the first unviewed change (#6912), so the walk goes
+    // on from there.
+    await expect(viewerName).toHaveText("flux.ts");
 
     // Opens the file in the viewer AND expands its diff in the rail.
     await next.click();
-    await expect(viewerName).toHaveText("flux.ts");
-    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(1);
-    await expect(rail.locator('button[aria-expanded][title="src/flux.ts"]')).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByTestId("code-composer-context")).toContainText("flux.ts");
+    await expect(viewerName).toHaveText("retry.ts");
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(2);
+    await expect(rail.locator('button[aria-expanded][title="src/retry.ts"]')).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("code-composer-context")).toContainText("retry.ts");
 
-    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
+    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
     await expect(progress).toHaveText("1 of 2 viewed");
     await next.click();
-    await expect(viewerName).toHaveText("retry.ts");
-    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
+    await expect(viewerName).toHaveText("flux.ts");
+    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
     await expect(progress).toHaveText("2 of 2 viewed");
     await expect(progress).toHaveAttribute("data-complete", "true");
     await expect(next).toBeDisabled();
@@ -511,10 +549,12 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await prompt().fill("half-written draft");
     await expect(page.getByTestId("code-desk-progress")).toHaveText("1 of 2 viewed");
 
-    // Away: the other session starts with nothing of this one's.
+    // Away: the other session starts with nothing of this one's, only its
+    // own first unviewed change (#6912).
     await switchWorkbenchSession(page, "s-old");
     await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
-    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab")).toHaveCount(1);
+    await expect(page.getByTestId("code-open-file-tabs").getByRole("tab", { name: /README\.md/ })).toHaveCount(0);
     await expect(prompt()).toHaveValue("");
 
     // And back: everything is where it was left.
@@ -542,8 +582,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-diffstat")).toContainText("+17");
     const rail = page.getByTestId("code-review-rail");
     await expect(rail).toContainText("+17");
-    // Progress and the bar stay in the rail summary; the figures print once,
-    // in the changes panel header below it.
+    // Progress stays in the rail summary; the figures print once, in the
+    // changes panel header below it, with the bar beside them (#6912).
     const summary = rail.locator(".code-rail__summary");
     await expect(summary).toContainText("0 of 2 viewed");
     await expect(summary).not.toContainText("+17");
@@ -613,6 +653,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await switchWorkbenchSession(page, "s-new");
     await expect(page.getByTestId("code-workbench")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("tab", {name: "Source pane"}).click();
+    // The asks show while the dock has focus (#6911).
+    await page.getByTestId("code-composer").getByRole("textbox", { name: "Follow-up" }).focus();
     const suggestions = page.getByTestId("code-composer-suggestions");
     await expect(suggestions).toBeVisible();
     const visible = suggestions.locator(".code-composer__suggestion:visible");
@@ -1065,7 +1107,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(500);
-    const review = page.getByTestId("code-workbench").getByRole("tab", { name: "Review" });
+    const review = page.getByTestId("code-workbench").getByRole("tab", { name: "Changes pane", exact: true });
     if (await review.isVisible()) await review.click();
     const phone = await measure();
     expect(phone.seen).toBeGreaterThan(4);
@@ -1148,7 +1190,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
     await page.keyboard.press("ControlOrMeta+Shift+C");
-    await expect(steps.getByRole("tab", { name: "Review pane" })).toHaveAttribute("aria-selected", "true");
+    await expect(steps.getByRole("tab", { name: "Changes pane" })).toHaveAttribute("aria-selected", "true");
     const rail = page.getByTestId("code-review-rail");
     await expect(rail.getByRole("tab", { name: /Changes/ })).toHaveAttribute("aria-selected", "true");
 
@@ -1230,7 +1272,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(prompt).toBeFocused();
   });
 
-  test("31. the rail can't starve the viewer, and the narrow Review step has no dead resize controls", async ({ page }) => {
+  test("31. the rail can't starve the viewer, and the narrow Changes step has no dead resize controls", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await base(page);
     await openDesk(page);
@@ -1248,7 +1290,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
 
     await page.setViewportSize({ width: 760, height: 900 });
     const steps = await openNarrowDesk(page);
-    await steps.getByRole("tab", { name: "Review pane" }).click();
+    await steps.getByRole("tab", { name: "Changes pane" }).click();
     await expect(page.getByTestId("code-review-rail")).toBeVisible();
     await expect(page.getByRole("separator", { name: "Resize the review rail" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Widen the rail" })).toHaveCount(0);
@@ -1308,7 +1350,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expectTabControlsPanel(page, source);
     await source.focus();
     await page.keyboard.press("ArrowRight");
-    const review = steps.getByRole("tab", { name: "Review pane" });
+    const review = steps.getByRole("tab", { name: "Changes pane" });
     await expect(review).toBeFocused();
     await expect(review).toHaveAttribute("aria-selected", "true");
     await expectTabControlsPanel(page, review);
@@ -1350,6 +1392,11 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await switchWorkbenchSession(page, "s-sub");
     const desk = page.getByTestId("code-workbench");
     await expect(desk).toBeVisible({ timeout: 30_000 });
+    // The desk opens on the first unviewed change (#6912), at its real path
+    // too. Closed, the empty viewer's list is what opens it.
+    await expect.poll(() => requested).toContain("/repo/mono/packages/app/src/flux.ts");
+    await closeAutoOpenedFile(page);
+    requested.length = 0;
     await desk.locator(".workspace-rail__empty-change").filter({ hasText: "flux.ts" }).click();
     await expect.poll(() => requested).toContain("/repo/mono/packages/app/src/flux.ts");
     expect(requested).not.toContain("/repo/mono/packages/app/packages/app/src/flux.ts");
@@ -1547,6 +1594,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const desk = await openDesk(page);
     const body = desk.locator(".workspace-rail__preview-body");
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     await expect(body).toContainText("version one");
 
     fluxText = "// flux.ts version two\n";
@@ -2653,6 +2701,8 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // The tab, the viewer header, and the code: a note, and each control drawn.
     await marker(tree, "U+202E").click();
     await expect(marker(page.getByTestId("code-open-file-tabs"), "U+202E")).toHaveCount(1);
+    // The code is the file's source, not its diff (#6912).
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(marker(viewer.locator(".workspace-rail__preview-name"), "U+202E")).toHaveCount(1);
     await expect(viewer.getByRole("note")).toContainText("hidden or bidirectional Unicode characters");
@@ -2748,6 +2798,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const wrap = desk.locator(".code-room__viewer .cave-code-wrap");
     await expect(wrap).toBeVisible();
     await wrap.evaluate((el) => { el.scrollTop = 2000; });
@@ -2992,6 +3043,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer.getByText("export const before")).toBeVisible();
     content = "";
@@ -3003,7 +3055,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.setViewportSize({ width: 720, height: 900 });
     await base(page);
     const steps = await openNarrowDesk(page);
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     await expect(page.locator(".code-room__viewer")).toHaveCount(0);
     const prevented = await page.evaluate(() => {
       const event = new KeyboardEvent("keydown", { key: "s", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true });
@@ -3147,8 +3199,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     const tree = page.getByTestId("code-workbench-tree");
-    // Opened from the empty viewer's change list: git's precomposed name.
-    await desk.locator(".code-room__viewer").getByRole("button", { name: /caf/ }).first().click();
+    // Opened for you from the change list (#6912): git's precomposed name.
     const tabs = page.getByTestId("code-open-file-tabs").getByRole("tab");
     await expect(tabs).toHaveCount(1);
     await expect(tabs.first().locator(".code-tabs__status")).toHaveText("M");
@@ -3414,12 +3465,12 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.locator(".code-room__viewer .workspace-rail__preview-actions button").first().focus();
     await page.keyboard.press("ControlOrMeta+Shift+C");
     await expect(rail.getByRole("tab", { selected: true })).toBeFocused();
-    // Next unviewed, from the Review step: the file it opened.
+    // Next unviewed, from the Changes step: the file it opened.
     await rail.getByRole("button", { name: "Next unviewed" }).focus();
     await page.keyboard.press("Enter");
     await expect(fileTab()).toBeFocused();
     await expect(fileTab()).toContainText("flux.ts");
-    // Hiding the rail from the Review step: back to the file's tab.
+    // Hiding the rail from the Changes step: back to the file's tab.
     await page.keyboard.press("ControlOrMeta+Shift+R");
     await expect(rail.getByRole("tab", { selected: true })).toBeFocused();
     await rail.getByRole("button", { name: "Hide the review rail" }).focus();
@@ -3428,7 +3479,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     // The step tabs keep their own focus.
     await steps.getByRole("tab", { name: "Source pane" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(steps.getByRole("tab", { name: "Review pane" })).toBeFocused();
+    await expect(steps.getByRole("tab", { name: "Changes pane" })).toBeFocused();
   });
 
   test("110. Edit puts focus in the editor, and Cancel gives it back to Edit", async ({ page }) => {
@@ -3537,6 +3588,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-diffstat")).toContainText("+17");
     await expect(page.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
     const dock = page.getByTestId("code-composer");
+    await dock.getByRole("textbox", { name: "Follow-up" }).focus();
     await expect(dock.getByRole("button", { name: "Review my changes" })).toBeVisible();
     gone = true;
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:changes-refresh")));
@@ -3769,7 +3821,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const otherStep = steps.getByRole("tab", { selected: false }).first();
     expect(await underline(selectedStep)).toBe(`3px solid ${highlight}`);
     expect(await underline(otherStep)).not.toContain(highlight);
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     const rail = page.getByTestId("code-review-rail");
     expect(await underline(rail.getByRole("tab", { selected: true }))).toBe(`3px solid ${highlight}`);
     expect(await underline(rail.getByRole("tab", { selected: false }).first())).not.toContain(highlight);
@@ -3938,6 +3990,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     });
     const desk = await openDesk(page);
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await showSource(page);
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer).toContainText("export const flux = 1;");
     await viewer.getByRole("button", { name: "Edit" }).click();
@@ -3987,7 +4040,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await viewer.getByRole("button", { name: "Edit" }).click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
-    await steps.getByRole("tab", { name: "Review" }).click();
+    await steps.getByRole("tab", { name: "Changes" }).click();
     await expect(viewer).toHaveCount(0);
     const commandS = (selector: string) =>
       page.evaluate((sel) => {
@@ -4034,6 +4087,178 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(rail.getByRole("button", { name: "Create PR" })).toBeVisible();
     expect(branchReads).toBeGreaterThanOrEqual(1);
   });
+
+  // ── Diffs in the main viewer (#6912) ───────────────────────────────────────
+
+  test("133. a changed file opens in the viewer as its diff, and Diff and Source switch between them (#6912)", async ({ page }) => {
+    await base(page);
+    const desk = await openDesk(page);
+    const viewer = desk.locator(".code-room__viewer");
+    const viewerName = desk.locator(".workspace-rail__preview-name");
+    const mode = viewer.getByRole("group", { name: "Show the file as" });
+    const diffButton = mode.getByRole("button", { name: "Diff", exact: true });
+    const sourceButton = mode.getByRole("button", { name: "Source", exact: true });
+    const tree = page.getByTestId("code-workbench-tree");
+    const tabs = page.getByTestId("code-open-file-tabs");
+
+    // From the tree: the diff, the same one the rail renders.
+    await tree.getByText("retry.ts", { exact: true }).click();
+    await expect(viewerName).toHaveText("retry.ts");
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+    await expect(viewer).not.toContainText('export const name = "retry.ts"');
+
+    // Source and back.
+    await sourceButton.click();
+    await expect(sourceButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText('export const name = "retry.ts"');
+    await expect(viewer).not.toContainText("+++ b/src/retry.ts");
+    await diffButton.click();
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // A file without changes has no diff, so it has no toggle.
+    await tree.getByText("README.md", { exact: true }).click();
+    await expect(viewerName).toHaveText("README.md");
+    await expect(mode).toHaveCount(0);
+
+    // From an open-file tab: the changed file opens on its diff again, even
+    // after its source was chosen.
+    await tabs.getByRole("tab", { name: /retry\.ts/ }).click();
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+    await sourceButton.click();
+    await expect(viewer).toContainText('export const name = "retry.ts"');
+    await tabs.getByRole("tab", { name: /README\.md/ }).click();
+    await expect(viewerName).toHaveText("README.md");
+    await tabs.getByRole("tab", { name: /retry\.ts/ }).click();
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // From Next unviewed: it walks on from retry.ts to flux.ts, on its diff.
+    await page.getByTestId("code-review-rail").getByRole("button", { name: "Next unviewed" }).click();
+    await expect(viewerName).toHaveText("flux.ts");
+    await expect(diffButton).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/flux.ts");
+  });
+
+  test("134. on a desktop desk, a session with unviewed changes opens on the first one's diff (#6912)", async ({ page }) => {
+    await base(page);
+    const desk = await openDesk(page);
+    const viewer = desk.locator(".code-room__viewer");
+    const tabs = page.getByTestId("code-open-file-tabs");
+    const rail = page.getByTestId("code-review-rail");
+    const progress = page.getByTestId("code-desk-progress");
+
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: /flux\.ts/ })).toHaveAttribute("aria-selected", "true");
+    await expect(viewer.getByRole("button", { name: "Diff", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer).toContainText("+++ b/src/flux.ts");
+    await expect(viewer).not.toContainText("Select a file from the tree");
+
+    // Once per visit: closing the file leaves the viewer empty.
+    await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).click();
+    await expect(progress).toHaveText("1 of 2 viewed");
+    await tabs.locator('.code-tabs__close[title="Close flux.ts"]').click();
+    await expect(tabs).toHaveCount(0);
+    await expect(viewer).toContainText("Select a file from the tree");
+
+    // The first UNVIEWED file: back from another session, retry.ts opens.
+    await switchWorkbenchSession(page, "s-old");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
+    await switchWorkbenchSession(page, "s-new");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: /retry\.ts/ })).toHaveAttribute("aria-selected", "true");
+    await expect(viewer).toContainText("+++ b/src/retry.ts");
+
+    // With nothing left unviewed, nothing is opened for you.
+    await rail.getByRole("switch", { name: "Viewed: src/retry.ts" }).click();
+    await expect(progress).toHaveText("2 of 2 viewed");
+    await tabs.locator('.code-tabs__close[title="Close retry.ts"]').click();
+    await switchWorkbenchSession(page, "s-old");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/idle/);
+    await switchWorkbenchSession(page, "s-new");
+    await expect(page.getByTestId("code-desk-activity")).toHaveText(/running/);
+    await expect(progress).toHaveText("2 of 2 viewed");
+    await expect(viewer).toContainText("Select a file from the tree");
+    await expect(tabs).toHaveCount(0);
+  });
+
+  test("135. on a narrow desk the Source step stays empty until a file is chosen (#6912)", async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 900 });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    await expect(page.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
+    // The deep link lands on another step; the Source step is a tap away.
+    await steps.getByRole("tab", { name: "Source pane" }).click();
+    await expect(steps.getByRole("tab", { name: "Source pane" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".code-room__viewer")).toContainText("Select a file from the tree");
+    await expect(page.getByTestId("code-open-file-tabs")).toHaveCount(0);
+  });
+
+  test("136. the change-size bar sits beside the +/− figures, not under the review progress (#6912)", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    const rail = page.getByTestId("code-review-rail");
+    await expect(rail.locator(".code-rail__summary")).toContainText("0 of 2 viewed");
+    // Under "0 of 2 viewed" a full-width bar read as review progress.
+    await expect(rail.locator(".code-rail__summary .code-rail__bar-track")).toHaveCount(0);
+    const toolbar = rail.locator(".session-changes-panel__toolbar");
+    const bar = toolbar.locator(".code-rail__bar-track");
+    await expect(bar).toBeVisible();
+    // Decoration over the figures beside it, never the only channel.
+    await expect(bar).toHaveAttribute("aria-hidden", "true");
+    const removed = toolbar.getByText("−3", { exact: true });
+    await expect(removed).toBeVisible();
+    const barBox = (await bar.boundingBox())!;
+    const removedBox = (await removed.boundingBox())!;
+    const railBox = (await rail.boundingBox())!;
+    expect(barBox.x, "the bar follows the figures").toBeGreaterThanOrEqual(removedBox.x + removedBox.width - 1);
+    expect(barBox.x - (removedBox.x + removedBox.width), "right beside them").toBeLessThanOrEqual(16);
+    const barMiddle = barBox.y + barBox.height / 2;
+    expect(barMiddle, "on their line").toBeGreaterThanOrEqual(removedBox.y);
+    expect(barMiddle, "on their line").toBeLessThanOrEqual(removedBox.y + removedBox.height);
+    expect(barBox.width, "a short ratio bar, not a full-width progress bar").toBeLessThanOrEqual(railBox.width / 4);
+  });
+
+  test("132. at 1280×720 the viewer keeps the desk's height, with the terminal closed or at its default (#6911)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // No drawer animation: every read below is the settled layout.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const desk = await openDesk(page);
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await expect(desk.locator(".code-room__viewer .cm-content, .code-room__viewer .workspace-rail__preview-body").first()).toBeVisible();
+    // The desk is the Coding Desk's region under the shell bar: the
+    // workbench and anything the Code surface stacks above it.
+    const measure = () =>
+      desk.evaluate((el) => {
+        const region = (el.closest(".code-desk-workbench") ?? el).getBoundingClientRect();
+        const viewer = el.querySelector(".code-room__viewer")!.getBoundingClientRect();
+        return {
+          deskTop: Math.round(region.top),
+          deskHeight: Math.round(region.height),
+          contentTop: Math.round(viewer.top - region.top),
+          viewerHeight: Math.round(viewer.height),
+          share: viewer.height / region.height,
+        };
+      });
+
+    const closed = await measure();
+    expect.soft(closed.contentTop, `content starts near the top: ${JSON.stringify(closed)}`).toBeLessThanOrEqual(130);
+    expect.soft(closed.share, `terminal closed, the viewer has most of the desk: ${JSON.stringify(closed)}`).toBeGreaterThanOrEqual(0.62);
+
+    await page.getByRole("button", { name: "Open the terminal drawer" }).click();
+    const grip = page.getByRole("separator", { name: "Resize the terminal drawer" });
+    await expect(grip).toBeVisible();
+    const drawer = page.getByTestId("code-terminal-drawer");
+    await expect.poll(async () =>
+      `${await grip.getAttribute("aria-valuenow")}px` === (await drawer.evaluate((node) => getComputedStyle(node).height)),
+    ).toBe(true);
+    const open = await measure();
+    expect.soft(open.contentTop, `the drawer leaves the top alone: ${JSON.stringify(open)}`).toBeLessThanOrEqual(130);
+    expect.soft(open.share, `terminal at its default height, the viewer keeps its share: ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(0.45);
+  });
 });
 
 test.describe("Coding Desk on a phone (#5756)", () => {
@@ -4043,43 +4268,110 @@ test.describe("Coding Desk on a phone (#5756)", () => {
     hasTouch: true,
   });
 
-  test("74. on touch, file rows and the rail's buttons keep the 44px target", async ({ page }) => {
+  /** Every control the desk shows on this step that is under 44px on an
+   *  axis (#6915). Every one, not a named few: a list of names only ever
+   *  proved the controls someone remembered. The terminal's own surface
+   *  (xterm) and the resize grips (#5729: Taller / Shorter and Widen /
+   *  Restore are their full-size alternatives) are the only exceptions. */
+  const smallDeskControls = (page: Page) =>
+    page.getByTestId("code-workbench").evaluate((desk) =>
+      [...desk.querySelectorAll<HTMLElement>(
+        "button, a[href], input, textarea, select, summary, [role='tab'], [role='button'], [role='treeitem'], [role='option'], [role='checkbox'], [role='switch'], [role='menuitem']",
+      )]
+        .filter((control) => {
+          if (control.closest(".xterm, [role='separator']")) return false;
+          // A form proxy hidden from everyone (a switch's native input sits
+          // behind the switch button, which is measured instead). Not every
+          // aria-hidden control: a file tab's close button is hidden from the
+          // accessibility tree but is still the pointer's way to close it.
+          if ((control as HTMLInputElement).type === "hidden") return false;
+          if (control.matches("input") && control.closest("[aria-hidden='true']")) return false;
+          // Shown, and on screen: a control in a closed drawer is inert.
+          if (!control.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+          if (control.closest("[inert]")) return false;
+          const box = control.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        })
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            name: (control.getAttribute("aria-label") ?? control.getAttribute("title") ?? control.textContent ?? control.tagName).trim().replace(/\s+/g, " ").slice(0, 48),
+            className: String(control.className).split(" ").find((name) => name.includes("__") || name.startsWith("ui-")) ?? control.tagName,
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter((control) => control.width < 44 || control.height < 44),
+    );
+
+  test("74. on touch, every desk control on the phone keeps the 44px target (#5756, #6915)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await base(page);
     const steps = await openNarrowDesk(page);
+    const small: Record<string, unknown[]> = {};
+
     await steps.getByRole("tab", { name: "Files" }).click();
     const row = page.getByTestId("code-workbench-tree").locator("[data-tree-row]").first();
     await expect(row).toBeVisible();
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await steps.getByRole("tab", { name: "Review" }).click();
+    small.files = await smallDeskControls(page);
+
+    // Source with no file open lists the changed files to open.
+    await steps.getByRole("tab", { name: "Source" }).click();
+    await expect(steps.getByRole("tab", { name: "Source" })).toHaveAttribute("aria-selected", "true");
+    // The follow-up suggestions show only while the dock has focus.
+    await page.getByRole("textbox", { name: "Follow-up" }).focus();
+    await expect(page.getByTestId("code-composer-suggestions")).toBeVisible();
+    small.source = await smallDeskControls(page);
+
+    // Source with a file open: its tab, the viewer's actions, the attach chip.
+    await steps.getByRole("tab", { name: "Files" }).click();
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await steps.getByRole("tab", { name: "Source" }).click();
+    await expect(page.getByTestId("code-composer-context")).toBeVisible();
+    small.file = await smallDeskControls(page);
+
+    await steps.getByRole("tab", { name: "Changes" }).click();
     const rail = page.getByTestId("code-review-rail");
-    for (const name of ["Review changes in a new session", "Commit"]) {
-      const button = rail.getByRole("button", { name, exact: true });
-      await expect(button).toBeVisible();
-      expect((await button.boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    // The rail's own tabs, Next unviewed and the commit form all show here.
+    await expect(rail.getByRole("button", { name: "Next unviewed" })).toBeVisible();
+    for (const name of ["Review in new session", "Commit"]) {
+      await expect(rail.getByRole("button", { name, exact: true })).toBeVisible();
     }
+    small.review = await smallDeskControls(page);
+
+    // The Terminal step (#6915): the bar and the pane controls over the shell.
+    await steps.getByRole("tab", { name: "Terminal" }).click();
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+    small.terminal = await smallDeskControls(page);
+
+    expect(small, "every desk control at 44px on both axes").toEqual({ files: [], source: [], file: [], review: [], terminal: [] });
   });
 });
 
 
-test("terminal toolbar preserves touch targets, split guards and drawer height @canonical-terminal", async ({ page, isMobile }) => {
+test("terminal toolbar preserves touch targets, split guards and the Terminal step's height @canonical-terminal", async ({ page, isMobile }) => {
   test.skip(!isMobile, "The desktop keyboard journey exercises the same controls with a fine pointer.");
   await page.setViewportSize({ width: 320, height: 640 });
   await base(page);
   await page.goto("/?mode=code&session=s-new", { waitUntil: "domcontentloaded" });
+  // On a phone the bar selects the Terminal step (#6915), which fills the
+  // step area: there is no drawer height to choose, so no Taller and no grip.
   await page.getByRole("button", { name: "Open the terminal drawer" }).click();
+  await expect(page.getByRole("tab", { name: "Terminal pane", exact: true })).toHaveAttribute("aria-selected", "true");
   const workspace = page.getByTestId("code-terminal-workspace");
   const bar = workspace.locator(".code-terminal-workspace__actions");
   await expect(bar.getByRole("button", { name: "Focus current terminal" })).toBeDisabled();
   await expect(bar.getByRole("button", { name: "Broadcast input" })).toBeDisabled();
-  const height = bar.getByRole("button", { name: "Taller" });
-  await expect(height).toBeEnabled();
-  const initial = await height.getAttribute("aria-pressed");
-  await height.tap();
-  await expect(height).toHaveAttribute("aria-pressed", initial === "true" ? "false" : "true");
-  await height.tap();
-  await expect(height).toHaveAttribute("aria-pressed", initial!);
+  await expect(bar.getByRole("button", { name: "Taller" })).toHaveCount(0);
+  await expect(page.getByRole("separator", { name: "Resize the terminal drawer" })).toHaveCount(0);
+  const fill = await page.evaluate(() => ({
+    body: document.querySelector(".code-room__body")?.getBoundingClientRect().height ?? -1,
+    drawer: document.querySelector('[data-testid="code-terminal-drawer"]')?.getBoundingClientRect().height ?? 0,
+  }));
+  expect(fill.body, `the Terminal step has no column body beside it: ${JSON.stringify(fill)}`).toBeLessThanOrEqual(1);
+  expect(fill.drawer, `the shell fills the step area: ${JSON.stringify(fill)}`).toBeGreaterThan(120);
   const actions = bar.getByRole("button");
-  await expect(actions).toHaveCount(5);
+  await expect(actions).toHaveCount(4);
   for (const button of await actions.all()) {
     const box = await button.boundingBox();
     expect(box).toBeTruthy();
@@ -4261,5 +4553,190 @@ test.describe("Coding Desk edges (#6914)", () => {
     const error = rail.getByText("Couldn't load changes: the server answered 500 without a change list");
     await expect(error).toBeVisible();
     expect(await error.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  });
+});
+
+test.describe("Coding Desk vocabulary (#6916)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "desktop project; the phone width is set per test");
+
+  /** The Viewed heading reads in full and stands over the viewed switches. */
+  async function expectViewedHeading(rail: Locator) {
+    const heading = rail.getByRole("columnheader", { name: "Viewed", exact: true });
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText("Viewed");
+    const fit = await heading.evaluate((cell) => ({ clipped: cell.scrollWidth > cell.clientWidth + 1 }));
+    expect(fit.clipped, "the heading is not cut").toBe(false);
+    const headingBox = (await heading.boundingBox())!;
+    const switchBox = (await rail.getByRole("switch", { name: "Viewed: src/flux.ts" }).boundingBox())!;
+    const centre = switchBox.x + switchBox.width / 2;
+    expect(centre).toBeGreaterThanOrEqual(headingBox.x);
+    expect(centre).toBeLessThanOrEqual(headingBox.x + headingBox.width);
+  }
+
+  test("V1. on desktop the side panel offers Review in new session, the top tab stays Review, and the switches have a Viewed heading", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    await expect(page.getByRole("tablist", { name: "Code surface" }).getByRole("tab", { name: "Review", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back to review", exact: true })).toBeVisible();
+    const rail = page.getByTestId("code-review-rail");
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
+    await expect(review).toBeVisible();
+    await expect(review).toHaveText("Review in new session");
+    await expectViewedHeading(rail);
+  });
+
+  test("V2. on a phone the steps are Files, Source, Changes and Terminal, and the Changes step offers Review in new session", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    // The terminal is the fourth step on a phone (#6915).
+    await expect(steps.getByRole("tab")).toHaveText(["Files", "Source", "Changes", "Terminal"]);
+    for (const name of ["Files pane", "Source pane", "Changes pane", "Terminal pane"]) {
+      await expect(steps.getByRole("tab", { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "Back to review", exact: true })).toBeVisible();
+    await steps.getByRole("tab", { name: "Changes pane", exact: true }).click();
+    await expect(steps.getByRole("tab", { name: "Changes pane", exact: true })).toHaveAttribute("aria-selected", "true");
+    const rail = page.getByTestId("code-review-rail");
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
+    await expect(review).toBeVisible();
+    await expect(review).toHaveText("Review in new session");
+    const box = (await review.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await expectViewedHeading(rail);
+  });
+});
+
+test.describe("Coding Desk terminal step on a phone (#6915)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "desktop project; the phone width is set per test");
+
+  /** Heights of the column body and the terminal (bar and drawer), and the viewport's. */
+  const heights = (page: Page) =>
+    page.evaluate(() => {
+      const height = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+      return {
+        body: height(".code-room__body"),
+        drawer: height('[data-testid="code-terminal-drawer"]'),
+        bar: height(".code-term__bar"),
+        viewport: window.innerHeight,
+      };
+    });
+
+  test("T1. the terminal is a step of its own: it fills the step area, and no other step stacks it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    const terminalTab = steps.getByRole("tab", { name: "Terminal pane", exact: true });
+    await terminalTab.click();
+    await expect(terminalTab).toHaveAttribute("aria-selected", "true");
+    await expectTabControlsPanel(page, terminalTab);
+    const drawer = page.getByTestId("code-terminal-drawer");
+    await expect(drawer).toHaveAttribute("aria-hidden", "false");
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+    // The step is the shell: no columns beside it, no drawer grip to drag.
+    await expect(page.getByTestId("code-workbench-tree")).toHaveCount(0);
+    await expect(page.getByTestId("code-review-rail")).toHaveCount(0);
+    await expect(page.locator(".code-room__viewer")).toHaveCount(0);
+    await expect(page.getByRole("separator", { name: "Resize the terminal drawer" })).toHaveCount(0);
+    const open = await heights(page);
+    expect(open.body, "the empty column body takes no height").toBeLessThanOrEqual(1);
+    expect(open.drawer, `the terminal fills the step area: ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(open.viewport * 0.3);
+
+    // Every other step is whole: the shell is not stacked over it. Its bar
+    // stays, and selects the Terminal step.
+    for (const name of ["Changes pane", "Files pane", "Source pane"]) {
+      await steps.getByRole("tab", { name, exact: true }).click();
+      await expect(steps.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(drawer).toHaveAttribute("aria-hidden", "true");
+      const shown = await heights(page);
+      expect(shown.drawer, `${name}: no drawer over the step`).toBeLessThanOrEqual(1);
+      expect(shown.body, `${name}: the step keeps the room the terminal had: ${JSON.stringify(shown)}`).toBeGreaterThanOrEqual(open.drawer - 1);
+    }
+    const bar = page.getByRole("button", { name: "Open the terminal drawer" });
+    await expect(bar).toBeVisible();
+    await steps.getByRole("tab", { name: "Changes pane", exact: true }).click();
+    await bar.click();
+    await expect(terminalTab).toHaveAttribute("aria-selected", "true");
+    await expect(drawer).toHaveAttribute("aria-hidden", "false");
+    // The bar on the Terminal step goes back to the step you came from.
+    await page.getByRole("button", { name: "Close the terminal drawer" }).click();
+    await expect(steps.getByRole("tab", { name: "Changes pane", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-review-rail")).toBeVisible();
+    await expect(drawer).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("T2. the terminal key selects the Terminal step and returns to the step it left", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const announced = await recordAnnouncements(page);
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    const files = steps.getByRole("tab", { name: "Files pane", exact: true });
+    await files.click();
+    await expect(files).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ControlOrMeta+`");
+    const terminalTab = steps.getByRole("tab", { name: "Terminal pane", exact: true });
+    await expect(terminalTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-terminal-drawer")).toHaveAttribute("aria-hidden", "false");
+    await expect.poll(announced).toContain("Terminal shown.");
+    await page.keyboard.press("ControlOrMeta+`");
+    await expect(files).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-workbench-tree")).toBeVisible();
+    await expect(page.getByTestId("code-terminal-drawer")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("T3. a ?wtab=terminal link on a phone lands on the Terminal step", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    await page.goto("/?mode=code&session=s-new&wtab=terminal", { waitUntil: "domcontentloaded" });
+    const steps = page.getByRole("tablist", { name: "Workbench step" });
+    await expect(steps).toBeVisible({ timeout: 30_000 });
+    await expect(steps.getByRole("tab", { name: "Terminal pane", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-terminal-drawer")).toHaveAttribute("aria-hidden", "false");
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+  });
+
+  test("T4. in phone landscape the four steps fit and the Terminal step fills the step area", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    const tabs = steps.getByRole("tab");
+    await expect(tabs).toHaveText(["Files", "Source", "Changes", "Terminal"]);
+    await steps.getByRole("tab", { name: "Terminal pane", exact: true }).click();
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+    const shown = await heights(page);
+    expect(shown.body).toBeLessThanOrEqual(1);
+    expect(shown.drawer).toBeGreaterThan(0);
+  });
+
+  test("T5. the four steps fit at 320px and 430px, each a 44px-tall target whose label is not cut", async ({ page }) => {
+    await base(page);
+    for (const width of [320, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const steps = await openNarrowDesk(page);
+      await expect(steps.getByRole("tab")).toHaveCount(4);
+      const fit = await steps.evaluate((list) => {
+        const listBox = list.getBoundingClientRect();
+        return [...list.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => {
+          const box = tab.getBoundingClientRect();
+          return {
+            name: tab.textContent?.trim(),
+            inside: box.left >= listBox.left - 0.5 && box.right <= listBox.right + 0.5,
+            clipped: tab.scrollWidth > tab.clientWidth + 1,
+            size: parseFloat(getComputedStyle(tab).fontSize),
+          };
+        });
+      });
+      for (const tab of fit) {
+        expect(tab.inside, `${width}px: ${tab.name} sits inside the bar`).toBe(true);
+        expect(tab.clipped, `${width}px: ${tab.name} is not cut`).toBe(false);
+        expect(tab.size, `${width}px: ${tab.name} keeps the step labels' size`).toBe(fit[0].size);
+      }
+    }
   });
 });

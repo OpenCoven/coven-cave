@@ -14,6 +14,7 @@
 // scripts. It never tags, pushes, commits or merges: those are printed for the
 // maintainer to run. The runbook is docs/workflows/release-train.md.
 
+import { packagingRecord } from "./release-packaging-timings.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -108,7 +109,7 @@ function git(args) {
 }
 
 function gh(args) {
-  return execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  return execFileSync("gh", args, { cwd: ROOT, maxBuffer: 16 * 1024 * 1024, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
 function attempt(read, fallback) {
@@ -213,6 +214,10 @@ export function nightlyPreflight(commit, read = (route) => JSON.parse(gh(["api",
     const run = runs.find((entry) => entry.event === "schedule" && entry.head_branch === branch);
     if (!run) return { green: false, message: `No scheduled nightly recorded on ${branch}. Current head ${commit}.` };
     const ageHours = (now - Date.parse(run.created_at)) / 3600000;
+    if (!Number.isFinite(ageHours) || ageHours < 0 || !Number.isSafeInteger(run.id) || run.id < 1 ||
+        !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 || !/^[a-f0-9]{40}$/.test(run.head_sha) || !run.html_url) {
+      throw new Error("incomplete scheduled run identity or timestamp");
+    }
     const same = run.head_sha === commit;
     let relationship = "same commit";
     if (!same) {
@@ -238,9 +243,16 @@ const RUNNERS = {
     log(head === facts.commit ? `HEAD equals origin/main (${head.slice(0, 9)}).` : `HEAD ${head.slice(0, 9)} is not origin/main ${facts.commit.slice(0, 9)}.`);
     const { green, message } = nightlyPreflight(facts.commit);
     log(message);
-    if (!green) log("main is not shown green at its current commit; run `pnpm main:health` before stamping.");
+    if (!green) {
+      nextLine(log, "run `pnpm main:health` and repeat preflight when scheduled validation covers the current main commit.");
+      return false;
+    }
+    if (facts.stampPull) {
+      nextLine(log, `continue the existing stamp PR #${facts.stampPull}.`);
+      return false;
+    }
     nextLine(log, "decide which open PRs belong in this release, then `pnpm release:train stamp --version X.Y.Z`.");
-    return !facts.stampPull && green;
+    return true;
   },
   stamp({ options, log }) {
     if (!options.version) {
@@ -331,6 +343,8 @@ const RUNNERS = {
   record({ facts, log }) {
     log(`Handoff record for v${facts.published}. Fill what is not recorded and post it on the release issue:\n`);
     log(handoffRecord(facts));
+    log("");
+    log(packagingRecord(route => JSON.parse(gh(["api", `repos/${REPOSITORY}/${route}`])), `v${facts.published}`, facts.releaseCommit));
     nextLine(log, "`pnpm release:train preflight` when the next release starts.");
     return true;
   },

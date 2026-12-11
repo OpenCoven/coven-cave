@@ -162,8 +162,9 @@ test("handoffRecord states what is known and marks the rest as not recorded", ()
 
 test("preflight requires a completed scheduled default-branch success at the current head", async () => {
   const { nightlyPreflight } = await import("./release-train.mjs");
-  const run = { id: 12, run_attempt: 2, head_branch: "main", event: "schedule", created_at: "2026-12-09T07:17:00Z", head_sha: "abcd", status: "completed", conclusion: "success" };
-  function probe(changes, commit = "abcd") {
+  const head = "a".repeat(40);
+  const run = { id: 12, html_url: "https://github.com/OpenCoven/coven-cave/actions/runs/12", run_attempt: 2, head_branch: "main", event: "schedule", created_at: "2026-12-09T07:17:00Z", head_sha: head, status: "completed", conclusion: "success" };
+  function probe(changes, commit = head) {
     return nightlyPreflight(commit, (route) => {
       if (!route) return { default_branch: "main" };
       if (route.startsWith("compare/")) return { status: "ahead", ahead_by: 3 };
@@ -173,10 +174,40 @@ test("preflight requires a completed scheduled default-branch success at the cur
   }
   assert.equal(probe({}).green, true);
   assert.match(probe({}).message, /older than daily cadence/);
-  assert.match(probe({}, "cdef").message, /3 commits ahead/);
-  assert.equal(probe({}, "cdef").green, false);
+  assert.match(probe({}, "b".repeat(40)).message, /3 commits ahead/);
+  assert.equal(probe({}, "b".repeat(40)).green, false);
   assert.equal(probe({ conclusion: "failure" }).green, false);
   assert.equal(probe({ status: "in_progress", conclusion: null }).green, false);
   assert.match(probe({ event: "workflow_dispatch", head_branch: "repair" }).message, /No scheduled nightly/);
-  assert.match(nightlyPreflight("abcd", () => { throw new Error("API failure"); }).message, /unreadable/);
+  assert.match(nightlyPreflight(head, () => { throw new Error("API failure"); }).message, /unreadable/);
+  for (const missing of ["created_at", "id", "run_attempt", "head_sha", "html_url"]) {
+    assert.match(probe({ [missing]: null }).message, /unreadable/);
+    assert.equal(probe({ [missing]: null }).green, false);
+  }
+});
+
+test("packaging records count retry eligibility from job creation and exclude inherited job results", async () => {
+  const { packagingRows } = await import("./release-packaging-timings.mjs");
+  const earlier = { name: "Build macOS Intel", run_attempt: 1, conclusion: "failure" };
+  const retry = { ...earlier, run_attempt: 2, created_at: "2026-12-03T20:49:02Z", started_at: "2026-12-03T20:49:06Z" };
+  const incomplete = packagingRows([earlier, retry], 2);
+  assert.equal(incomplete.length, 1);
+  assert.equal(incomplete[0][6], null);
+  const dependencies = ["Verify available Coven daemon package", "Verify tag matches stamped source", "Release web validated", "Create the release once", "Validate release Windows native behavior", ...["ubuntu-24.04", "macos-15", "windows-latest"].map(os => `Validate release runtime (${os})`)];
+  const jobs = dependencies.map(name => ({ name, conclusion: "success", completed_at: "2026-12-03T14:44:46Z" }));
+  assert.equal(packagingRows([...jobs, earlier, retry], 2)[0][7], 4);
+});
+
+test("release record distinguishes attempt publication from the latest replacement asset", async () => {
+  const { packagingRecord } = await import("./release-packaging-timings.mjs");
+  const upload = "Upload latest.json to GitHub Release";
+  const record = packagingRecord(route => {
+    if (route.startsWith("actions/workflows/")) return { workflow_runs: [{ id: 35, head_sha: "abc", run_attempt: 2 }] };
+    if (route.startsWith("releases/tags/")) return { assets: [{ name: "latest.json", updated_at: "later" }] };
+    const attempt = Number(route.match(/attempts\/(\d+)/)[1]);
+    return { total_count: 1, jobs: [{ name: "Publish updater manifest (latest.json)", run_attempt: attempt, conclusion: "success", steps: [{ name: upload, conclusion: "success", completed_at: "published-" + attempt }] }] };
+  }, "v0.5.24", "abc");
+  assert.match(record, /Attempt 1 updater job success, upload success, available by published-1/);
+  assert.match(record, /Attempt 2 updater job success, upload success, available by published-2/);
+  assert.match(record, /latest.json last updated later/);
 });

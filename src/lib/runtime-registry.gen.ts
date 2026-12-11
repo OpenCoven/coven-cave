@@ -3,7 +3,7 @@
 //
 // Source: OpenCoven/coven-runtimes canonical registry index
 //   ref:      main
-//   blob sha: ced69d5b532f7c1478a1f45d00c0701ab948e221
+//   blob sha: 13d4e0a5d79f28b1b8d487537f43173898abd352
 //
 // Every entry passed coven-runtimes acceptance (conformance + review), so
 // Cave treats these as trusted runtimes (see harness-adapters.ts). New
@@ -39,10 +39,77 @@ export type RegistryRuntime = {
 export const REGISTRY_SOURCE = {
   repo: "OpenCoven/coven-runtimes",
   ref: "main",
-  blobSha: "ced69d5b532f7c1478a1f45d00c0701ab948e221",
+  blobSha: "13d4e0a5d79f28b1b8d487537f43173898abd352",
 } as const;
 
 export const REGISTRY_RUNTIMES: RegistryRuntime[] = [
+  {
+    "id": "agy",
+    "label": "Antigravity CLI",
+    "binary": "agy",
+    "installHint": "Install Google's Antigravity CLI by following https://antigravity.google/docs/getting-started?tab=cli. Make sure `agy` is on PATH and sign in once by running `agy` interactively, then retry `coven adapter doctor agy`.",
+    "version": "0.1.0",
+    "homepage": "https://antigravity.google/docs/cli/headless",
+    "description": "Google Antigravity CLI adapter. One-shot headless runs use `--print=<prompt>` in text output mode. Stream sessions use agy's `stream-json` on stdin and stdout, translated to the frames Coven's stream consumers read, so tool calls and token usage are visible; agy reports a thinking-token count but no reasoning text. `--think` and `--speed` map to `--effort`; `agy models` lists the available models. Full permission maps to `--mode accept-edits`: file edits in the workspace run and shell commands are denied. Read-only maps to session-only `--settings` deny rules for file writes and commands. No continuity across launches.",
+    "modelFlag": "--model",
+    "modelIdTransform": "strip_provider",
+    "capabilities": {
+      "stream": true,
+      "preassignedSessionId": false,
+      "think": true,
+      "speed": true
+    },
+    "adapterManifest": {
+      "adapters": [
+        {
+          "id": "agy",
+          "label": "Antigravity CLI",
+          "executable": "agy",
+          "interactive_prompt_prefix_args": [],
+          "non_interactive_prompt_prefix_args": [
+            "--output-format",
+            "text"
+          ],
+          "prompt_flag": "--print",
+          "interactive_prompt_flag": "--prompt-interactive",
+          "install_hint": "Install Google's Antigravity CLI by following https://antigravity.google/docs/getting-started?tab=cli. Make sure `agy` is on PATH and sign in once by running `agy` interactively, then retry `coven adapter doctor agy`.",
+          "model_flag": "--model",
+          "capabilities": {
+            "stream": true,
+            "preassigned_session_id": false,
+            "think": true,
+            "speed": true
+          },
+          "sandbox": {
+            "full_args": [
+              "--mode",
+              "accept-edits"
+            ],
+            "read_only_args": [
+              "--settings={\"permissions\":{\"deny\":[\"write_file(*)\",\"command(*)\"]}}"
+            ]
+          },
+          "stream_args": {
+            "prefix_args": [
+              "--output-format",
+              "stream-json",
+              "--input-format",
+              "stream-json"
+            ]
+          },
+          "add_dir_flag": "--add-dir",
+          "stream_protocol": "agy-stream-json",
+          "effort_flag": "--effort",
+          "models_command": [
+            "models"
+          ],
+          "version": "0.1.0",
+          "homepage": "https://antigravity.google/docs/cli/headless",
+          "description": "Google Antigravity CLI adapter. One-shot headless runs use `--print=<prompt>` in text output mode. Stream sessions use agy's `stream-json` on stdin and stdout, translated to the frames Coven's stream consumers read, so tool calls and token usage are visible; agy reports a thinking-token count but no reasoning text. `--think` and `--speed` map to `--effort`; `agy models` lists the available models. Full permission maps to `--mode accept-edits`: file edits in the workspace run and shell commands are denied. Read-only maps to session-only `--settings` deny rules for file writes and commands. No continuity across launches."
+        }
+      ]
+    }
+  },
   {
     "id": "copilot",
     "label": "GitHub Copilot CLI",

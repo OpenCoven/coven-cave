@@ -998,7 +998,8 @@ test.describe("research desk tabs", () => {
   test("removing a resizing divider restores the cursor without leaving Desk", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openResearchDesk(page);
-    await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
+    // A 1600px and wider desk opens with evidence showing (#6922).
+    await expect(page.getByLabel("Run evidence and links")).toBeVisible();
     const divider = page.getByRole("separator", { name: "Resize the evidence inspector" });
     const previous = await page.evaluate(() => ({ cursor: document.body.style.cursor, userSelect: document.body.style.userSelect }));
     const bounds = await divider.boundingBox();
@@ -1059,6 +1060,12 @@ test.describe("research desk tabs", () => {
         await expect(page.getByRole("navigation", { name: "Research missions" })).toBeVisible();
         await page.getByRole("navigation", { name: "Research missions" }).getByRole("button", { name: new RegExp(CHECKPOINT_MISSION.title) }).click();
         await expect(page.locator("#research-mission-title")).toBeVisible();
+      }
+      if (viewport.width >= 1600) {
+        // Wide screens open the desk with evidence showing (#6922); collapse it
+        // first so the disclosure round trip below still runs.
+        await expect(page.getByLabel("Run evidence and links")).toBeVisible();
+        await page.getByRole("button", { name: "Back to run — collapse evidence inspector" }).click();
       }
       await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
       await expect(page.getByLabel("Run evidence and links")).toBeVisible();
@@ -1149,6 +1156,10 @@ test.describe("research desk tabs", () => {
     await expect(steps).toHaveCount(6);
     await expect(steps.first()).toContainText("Scope");
     await expect(steps.last()).toContainText("Publish");
+    // Publish stays pending until something is published (Cave #6918): this
+    // checkpoint is at iteration 1 of 4 and has only a working draft.
+    await expect(steps.last()).toHaveClass(/research-desk-step--pending/);
+    await expect(steps.last().locator(".research-desk-step__meta")).toHaveText("pending");
     await expect(desk.locator(".research-desk-stepper__track")).not.toContainText("Trigger");
 
     // Checkpoint mission is selected (first unarchived) → checkpoint action
@@ -1872,6 +1883,12 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Prompt/).click();
     const picker = page.getByRole("button", { name: "Research mode", exact: true });
     const menu = page.getByRole("menu", { name: "Research mode options" });
+    // An empty draft routes to Brief, and Auto says why in plain words
+    // (Cave #6919).
+    await picker.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio").first()).toContainText("no specific kind of research asked for");
+    await expect(menu).not.toContainText("ambiguous");
+    await menu.getByRole("menuitemradio").first().press("Escape");
     for (const width of [1280, 454, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await picker.press("ArrowDown");

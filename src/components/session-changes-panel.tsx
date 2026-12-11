@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { fetchChangesSummary } from "@/lib/changes-summary-fetch";
@@ -85,6 +85,7 @@ export function SessionChangesInner({
   onToggleViewed,
   onFilesChange,
   draftKey,
+  totalsBar,
 }: {
   projectRoot: string;
   running: boolean;
@@ -106,6 +107,9 @@ export function SessionChangesInner({
   /** Where the commit message, Create PR and PR draft are kept between mounts
    *  (#5745). The Coding Desk keys by session; defaults to the project root. */
   draftKey?: string;
+  /** Drawn right after the header's +/− totals, from the same figures: the
+   *  Coding Desk's added-to-removed bar (#6912). The chat panel has none. */
+  totalsBar?: (insertions: number, deletions: number) => ReactNode;
 }) {
   const reviewable = Boolean(viewed && onToggleViewed);
   const [files, setFiles] = useState<ChangedFile[]>([]);
@@ -807,7 +811,10 @@ export function SessionChangesInner({
       <div className="session-changes-panel__toolbar shrink-0 border-b border-[var(--border-hairline)] px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
+            {/* Wraps (#6916): beside the wider "Review in new session" the
+                figures and their bar move to a line of their own, together,
+                rather than being cut under the bar. */}
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="shrink-0 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Worktree
               </span>
@@ -817,9 +824,12 @@ export function SessionChangesInner({
                 </span>
               ) : null}
               {loaded && !notARepo && !error && totalInsertions + totalDeletions > 0 ? (
-                <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
-                  <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
-                  <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
+                    <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
+                    <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
+                  </span>
+                  {totalsBar?.(totalInsertions, totalDeletions)}
                 </span>
               ) : null}
             </div>
@@ -840,9 +850,8 @@ export function SessionChangesInner({
               onClick={startReviewSession}
               disabled={!canCommit}
               title="Start a new session that reviews these changes like a commit review"
-              aria-label="Review changes in a new session"
             >
-              Review
+              Review in new session
             </Button>
             <IconButton
               icon="ph:archive"
@@ -967,7 +976,10 @@ export function SessionChangesInner({
             <p className="mt-1">Edits the agent makes to this project will show up here.</p>
           </div>
         ) : (
-          <div className="session-changes-table-wrap overflow-hidden rounded-md border border-[var(--border-hairline)]">
+          // A container (#6914): in Chat's narrow rail the Diff column left the
+          // names 30px, and sibling files both read "…ts". Below 20rem the
+          // column steps aside; the header still prints the totals.
+          <div className="session-changes-table-wrap @container overflow-hidden rounded-md border border-[var(--border-hairline)]">
             <table
               className="session-changes-table w-full table-fixed border-collapse text-[length:var(--text-xs)]"
               role="grid"
@@ -975,8 +987,8 @@ export function SessionChangesInner({
             >
               <colgroup>
                 <col />
-                <col className="w-[70px]" />
-                {reviewable ? <col className="w-[var(--space-6)]" /> : null}
+                <col className="w-[70px] @max-xs:hidden" />
+                {reviewable ? <col className="w-[var(--space-12)]" /> : null}
                 <col className="w-[var(--space-8)]" />
               </colgroup>
               <thead className="sticky top-0 z-10 bg-[var(--bg-base)] text-[length:var(--text-2xs)] uppercase tracking-wider text-[var(--text-muted)]">
@@ -984,12 +996,12 @@ export function SessionChangesInner({
                   <th scope="col" className="px-2 py-1.5 text-left font-medium">
                     File
                   </th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium @max-xs:hidden">
                     Diff
                   </th>
                   {reviewable ? (
                     <th scope="col" className="px-1 py-1.5 text-right font-medium">
-                      <span className="sr-only">Viewed</span>
+                      Viewed
                     </th>
                   ) : null}
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">
