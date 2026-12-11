@@ -116,7 +116,7 @@ for (const ctx of [
   const thinkingOn = sessionMenuSections({ ...baseCtx, showThinking: true })
     .flat()
     .find((i) => i.id === "thinking");
-  assert.equal(thinkingOn?.label, "Hide thinking");
+  assert.equal(thinkingOn?.label, "Show thinking", "one label: the checkbox carries the state (#6927)");
   assert.equal(thinkingOn?.checked, true);
   assert.equal(thinkingOn?.icon, "ph:brain-bold");
 }

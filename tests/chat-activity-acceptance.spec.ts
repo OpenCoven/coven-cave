@@ -520,7 +520,9 @@ for (const transcript of ["typed", "legacy"] as const) {
       await context.click();
     } else {
       await main.getByRole("button", { name: "Session options", exact: true }).click();
-      await page.getByRole("menuitemcheckbox", { name: "Hide thinking", exact: true }).click();
+      const thinking = page.getByRole("menuitemcheckbox", { name: "Show thinking", exact: true });
+      await expect(thinking).toHaveAttribute("aria-checked", "true");
+      await thinking.click();
     }
     await expect(disclosure).toHaveAttribute("data-expanded", "false");
     expect(await page.evaluate(() => localStorage.getItem("cave:chat:show-thinking"))).toBe("0");
