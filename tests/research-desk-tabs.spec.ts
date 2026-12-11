@@ -1156,15 +1156,27 @@ test.describe("research desk tabs", () => {
       "Running", "Waiting on you", "Failed", "Finished",
     ]);
     // Every surface reads the same groups and words (#6917): the header counts
-    // Running, the review pill counts Waiting on you, and the Desk tab no
-    // longer carries a second, unnumbered dot.
+    // Running and the review pill counts Waiting on you. Wide layouts carry
+    // no second, unnumbered dot on the Desk tab.
     await expect(page.locator(".role-surface-status")).toContainText(/· 1 running/);
     const pill = page.locator(".research-desk__status-review");
+    const tabDot = page.locator(".research-desk__tab-dot");
     await expect(pill).toHaveText(/^1 waiting on you/);
     await deskTab(page, /^Library/).click();
-    await expect(deskTab(page, /^Desk/)).toHaveText("Desk");
+    await expect(deskTab(page, /^Desk/)).toHaveAccessibleName("Desk");
+    await expect(tabDot).toBeHidden();
     await expect(pill).toHaveText(/^1 waiting on you/);
+    // Phones hide the pill below 560px, so the Desk tab keeps its dot there
+    // and speaks the pill's words (decision 15a on #6910).
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(pill).toBeHidden();
+    await expect(tabDot).toBeVisible();
+    await expect(deskTab(page, /^Desk/)).toHaveAccessibleName("Desk — 1 waiting on you");
+    if (wide) await page.setViewportSize(wide);
+    await expect(tabDot).toBeHidden();
     await deskTab(page, /^Desk/).click();
+    await expect(tabDot).toHaveCount(0);
 
     // 6-phase stepper: Scope first, six phases, and the runner's plumbing
     // "trigger" step (present in the mock data) never renders a label.
