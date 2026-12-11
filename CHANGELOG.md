@@ -76,6 +76,9 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   Desktop and phone open on Chat. The standalone Home is gone, and old Home
   links and saved panes open Chat. Cave's workspace uses the shared OpenCoven
   UI components.
+- **One Chat** (#6901). The right-side Chat rail is gone. Analytics and
+  Thread Signals hand their chats to the main Chat, which can open in a new
+  window, and unsent drafts from the old rail are recovered without sending.
 - **A calmer shell** (#6794, #6696, #6691, #6686, #6678). The title bar reads sidebar
   toggle, Back and Forward, then search. The sidebar eases open and closed,
   except with reduced motion. Thread lists are flat, and Group chat moves into
@@ -129,8 +132,10 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   sending the prompt again.
 - **Sends stay with the selected familiar** (#6673), and the saved familiar
   scope holds during startup (#6632).
-- **The Antigravity CLI** (#6885, #6886, #6888, #6889). Setup checks AGY's
-  own launcher and offers its sign-in terminal. Board tasks on AGY run in
+- **The Antigravity CLI** (#6885, #6886, #6888, #6889, #6903). Setup checks
+  AGY's own launcher and offers its sign-in terminal. When AGY ends a turn
+  without a reply after a refused action, Chat says why instead of reporting
+  an empty runtime. Board tasks on AGY run in
   Chat, and surfaces that need a newer Coven say so in words. Full access over Cave's
   private state is refused.
 - **Setup grants** (#6710) reconcile on retry, and a failed grant read shows
@@ -156,6 +161,10 @@ calmer shell (#6794), and **charts move to one system** (#6737).
 - CI, tooling and tests: #6894, #6862, #6816, #6810, #6869, #6831, #6796, #6863,
   #6891, #6672, #6671, #6634, #6666, #6663, #6694, #6722, #6867, #6644 and
   `3d1a78e7f`.
+- Release packaging: Windows builds extract their bundled runtimes without
+  `unzip`, which the current Windows runner image no longer has, and the
+  packaged runtime's file ceiling becomes 9,297 for this release's new
+  routes and on-demand chunks (#6906).
 - Docs: #6890, #6756, #6755, #6706, #6698, #6679, #6664, #6629.
 
 ## [0.5.24] - 2026-12-03
