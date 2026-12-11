@@ -369,9 +369,12 @@ test("Auto-routing is explainable and ambiguous work never loops", () => {
     inferResearchMissionMode("Run experiments until accuracy plateaus").mode,
     "autoresearch",
   );
+  // The reason shows under "Auto · Brief" in the mode picker, so it says
+  // why in plain words rather than "safe default for an ambiguous request"
+  // (Cave #6919).
   assert.deepEqual(inferResearchMissionMode("Research mushrooms"), {
     mode: "brief",
-    reason: "safe default for an ambiguous request",
+    reason: "no specific kind of research asked for",
   });
 });
 

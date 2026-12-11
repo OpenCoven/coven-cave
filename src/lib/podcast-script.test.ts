@@ -55,8 +55,11 @@ test("an empty script says so instead of rendering an empty screenplay", () => {
 });
 
 test("the transcript states the voice each speaker was rendered in", () => {
-  // The one fact a transcript can carry that the audio cannot.
-  assert.match(component, /voices\?\.\[speaker\] \? <span>\{voices\[speaker\]\}<\/span> : null/);
+  // The one fact a transcript can carry that the audio cannot — by display
+  // name only; a provider voice id is never printed (Cave #6919).
+  assert.match(component, /voices\?\.\[speaker\] && voiceNames\.get\(voices\[speaker\]\) \? \(/);
+  assert.doesNotMatch(component, /<span>\{voices\[speaker\]\}<\/span>/);
+  assert.doesNotMatch(component, /<span>\{voice\}<\/span>/);
   assert.match(component, /Single narrator/, "a narrator script names its one voice");
   assert.match(component, /Cold open/, "the opening run is cued as the cold open");
 });
