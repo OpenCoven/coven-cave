@@ -1269,3 +1269,29 @@ test("browser reuse requires a complete exact-attempt artifact and job inventory
     {artifacts:[{...artifacts[0], expired:true}, ...artifacts.slice(1)]},
   ]) assert.equal(candidateArtifacts({...facts,...override}), null);
 });
+
+test("promotion reads the digest-verified execution archive and rejects changed inputs or empty executions", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createHash } = await import("node:crypto");
+  const { verifyArchive } = await import("./release-lane-evidence.mjs");
+  const directory = mkdtempSync(join(tmpdir(), "cave-promotion-fixture-"));
+  const expected = {lane: "shard-1", source: "a".repeat(40), workflow: "a".repeat(40), image: "sha256:fixture"};
+  try {
+    const summary = {counts:{executed:1, unexpected:0}, collectionExit:{status:0}, executionExit:{status:0}, passed:true, phase:"complete", planned:1, workflowSha:expected.source, workflowDefinitionSha:expected.workflow, runId:"22", runAttempt:"2", arguments:["--shard=1/6","--workers=1"]};
+    mkdirSync(join(directory, "run-example"));
+    writeFileSync(join(directory, "environment.json"), JSON.stringify({...expected,runId:"22",attempt:"2"}));
+    function check(overrides = {}, environment = expected, badDigest = false) {
+      writeFileSync(join(directory, "run-example/summary.json"), JSON.stringify({...summary,...overrides}));
+      const archive = execFileSync("zip", ["-q","-","environment.json","run-example/summary.json"], {cwd:directory});
+      return verifyArchive(archive, badDigest ? "invalid" : "sha256:" + createHash("sha256").update(archive).digest("hex"), environment, "22", 2);
+    }
+    assert.equal(check(), true);
+    assert.equal(check({counts:{executed:0,unexpected:0}}), false);
+    assert.equal(check({runAttempt:"1"}), false);
+    assert.equal(check({}, {...expected,image:"changed"}), false);
+    assert.equal(check({}, expected, true), false);
+  } finally { rmSync(directory, {recursive:true, force:true}); }
+});

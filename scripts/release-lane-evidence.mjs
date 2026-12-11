@@ -24,8 +24,8 @@ function identity(lane, env) {
   if (lane === "web-static") return {...common, node: process.version, pnpm: command("pnpm", ["--version"]), lock: digest(readFileSync("pnpm-lock.yaml"))};
   const version = JSON.parse(readFileSync("node_modules/@playwright/test/package.json")).version;
   return {
-    lane, source: command("git", ["rev-parse", "HEAD"]), workflow: env.GITHUB_WORKFLOW_SHA,
-    node: process.version, pnpm: command("pnpm", ["--version"]), runner: env.ImageVersion,
+    ...common,
+    node: process.version, pnpm: command("pnpm", ["--version"]),
     image: command("docker", ["image", "inspect", "--format", "{{.Id}}", `mcr.microsoft.com/playwright:v${version}-noble`]),
     lock: digest(readFileSync("pnpm-lock.yaml")), agentic: env.NEXT_PUBLIC_CAVE_AGENTIC_RECOMMENDATIONS ?? "",
   };
@@ -41,7 +41,7 @@ export function candidateArtifacts({run, jobs, artifacts, commit, runId, tag, ev
     const matches = jobs.filter(job => job.name === jobName(lane));
     const items = artifacts.filter(a => a.name === `${additionalJobs[lane] ? "validation" : "playwright-evidence"}-${lane}-${runId}-${run.run_attempt}`);
     if (matches.length !== 1 || matches[0].run_attempt !== run.run_attempt || matches[0].conclusion !== "success" || matches[0].status !== "completed" ||
-        items.length !== 1 || items[0].expired || !/^sha256:[0-9a-f]{64}$/.test(items[0].digest) ||
+        items.length !== 1 || items[0].expired !== false || !/^sha256:[0-9a-f]{64}$/.test(items[0].digest) ||
         items[0].workflow_run?.id !== run.id || items[0].workflow_run?.head_sha !== commit) return null;
     result[lane] = items[0];
   }
@@ -61,7 +61,12 @@ function reuse(lane, env) {
   if (!eligible) return false;
   const artifact = eligible[lane];
   const archive = execFileSync("gh", ["api", `repos/${repository}/actions/artifacts/${artifact.id}/zip`], {timeout: 60000, maxBuffer: 32 * 1024 * 1024});
-  if (`sha256:${digest(archive)}` !== artifact.digest) return false;
+  return verifyArchive(archive, artifact.digest, expected, runId, run.run_attempt);
+}
+
+export function verifyArchive(archive, expectedDigest, expected, runId, attempt) {
+  const lane = expected.lane;
+  if (`sha256:${digest(archive)}` !== expectedDigest) return false;
   const directory = mkdtempSync(path.join(tmpdir(), "cave-rc-evidence-"));
   try {
     const zip = path.join(directory, "artifact.zip");
@@ -70,15 +75,17 @@ function reuse(lane, env) {
     if (files.filter(file => file === "environment.json").length !== 1) return false;
     const saved = JSON.parse(command("unzip", ["-p", zip, "environment.json"]));
     if (!Object.entries(expected).every(([key, value]) => saved[key] === value)) return false;
-    if (additionalJobs[lane]) return saved.runId === runId && saved.attempt === String(run.run_attempt);
+    if (saved.runId !== runId || saved.attempt !== String(attempt)) return false;
+    if (additionalJobs[lane]) return true;
     const summaries = files.filter(file => /^run-[\w-]+\/summary\.json$/.test(file));
     if (summaries.length !== 1) return false;
     const summary = JSON.parse(command("unzip", ["-p", zip, summaries[0]]));
     const args = lane === "agentic" ? ["tests/agentic-enhance.spec.ts","tests/research-desk-tabs.spec.ts","--project=desktop","--workers=1","--no-deps"] : [`--shard=${lane.slice(6)}/6`,"--workers=1"];
-    return Object.entries(expected).every(([key, value]) => saved[key] === value) &&
+    return summary.counts?.executed > 0 && summary.counts.unexpected === 0 &&
+      summary.collectionExit?.status === 0 && summary.executionExit?.status === 0 &&
       summary.passed === true && summary.phase === "complete" && summary.planned > 0 &&
       summary.workflowSha === expected.source && summary.workflowDefinitionSha === expected.workflow &&
-      summary.runId === runId && summary.runAttempt === String(run.run_attempt) && JSON.stringify(summary.arguments) === JSON.stringify(args);
+      summary.runId === runId && summary.runAttempt === String(attempt) && JSON.stringify(summary.arguments) === JSON.stringify(args);
   } finally {
     rmSync(directory, {recursive: true, force: true});
   }
