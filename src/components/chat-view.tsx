@@ -4362,7 +4362,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const modelHarness = canonicalHarnessId(modelState?.harness ?? session?.harness ?? familiar.harness ?? "claude");
   // Stable model menu for the composer chip (independent of the /model
   // autocomplete below, which is null outside `/model <arg>` position).
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost);
+  const credentialScope = JSON.stringify([familiar.id, sessionId ?? null, modelHarness]);
+  const [credentialPick, setCredentialPick] = useState<{
+    scope: string;
+    mode: "api-key" | "runtime";
+  } | null>(null);
+  const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
+  const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
+  const effectiveCredentialMode = credentialMode ?? (lastCredentialRoute?.startsWith("chat-key:") ? "api-key" : "runtime");
+  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode);
   const composerModelOptions = composerModelInventory.models;
   const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
   const composerModelValue =
@@ -4421,6 +4429,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
   const composerResponseSections: ComposerOptionSection[] = [
+    ...(modelHarness === "claude" || modelHarness === "codex" ? [{
+      id: "authentication",
+      label: "Authentication",
+      value: effectiveCredentialMode,
+      ...(effectiveCredentialMode === "api-key" ? {
+        note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
+      } : {}),
+      options: [
+        { value: "runtime", label: "Runtime sign-in" },
+        { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
+      ],
+      onChange: (mode: string) => {
+        if (mode === "api-key" || mode === "runtime") setCredentialPick({ scope: credentialScope, mode });
+      },
+    }] : []),
     {
       id: "access",
       label: "Access",
@@ -6075,6 +6098,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         body: JSON.stringify({
           familiarId: familiar.id,
           prompt: submitPrompt,
+          ...(credentialMode ? { credentialMode } : {}),
           runId,
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),

@@ -20,6 +20,7 @@ export const UPSTREAM_API_IDS = [
   "github-raw",
   "asana",
   "openai",
+  "anthropic",
   "gemini",
   "elevenlabs",
   "rss-feeds",
@@ -122,14 +123,23 @@ export const UPSTREAM_APIS: readonly UpstreamApiEntry[] = [
   {
     id: "openai",
     name: "OpenAI",
-    purpose: "Image generation, voice previews and Realtime session grants.",
+    purpose: "Chat model discovery, image generation, voice previews and Realtime session grants.",
     hosts: ["api.openai.com"],
     auth: "vault",
     callers: [
+      "src/app/api/runtime-models/[runtime]/route.ts",
       "src/app/api/voice/preview/route.ts",
       "src/lib/server/image-provider-request.ts",
       "src/lib/voice/openai-realtime.ts",
     ],
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    purpose: "Chat model discovery for the selected Vault credential.",
+    hosts: ["api.anthropic.com"],
+    auth: "vault",
+    callers: ["src/app/api/runtime-models/[runtime]/route.ts"],
   },
   {
     id: "gemini",
