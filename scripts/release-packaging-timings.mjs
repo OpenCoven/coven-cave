@@ -7,13 +7,14 @@ const prerequisites = [
   ...["ubuntu-24.04", "windows-latest", "macos-15"].map(os => `Validate release runtime (${os})`),
 ];
 
-export function packagingRows(jobs, attempt) {
+export function packagingRows(jobs, attempt, seenJobs = new Set()) {
   const completed = prerequisites.map(name => jobs.find(job => job.name === name && job.conclusion === "success")?.completed_at);
   const ready = completed.every(Boolean) ? completed.sort().at(-1) : null;
   const rows = [];
   for (const job of jobs.filter(job => job.name.startsWith("Build macOS "))) {
     // The attempt endpoint includes retained successful jobs from earlier attempts.
-    if (job.run_attempt !== attempt) continue;
+    if (job.run_attempt !== attempt || seenJobs.has(job.id)) continue;
+    if (job.id) seenJobs.add(job.id);
     const steps = job.steps ?? [];
     const upload = steps.find(step => step.name === "Upload macOS DMG to GitHub Release" && step.conclusion === "success");
     const interval = name => {
@@ -32,6 +33,7 @@ export function packagingRecord(read, tag, commit) {
   const run = read(`actions/workflows/release.yml/runs?branch=${encodeURIComponent(tag)}&event=push&per_page=1`).workflow_runs[0];
   if (!run || run.head_sha !== commit) return "No matching final-tag push run recorded.";
   const rows = [];
+  const seenJobs = new Set();
   for (let attempt = 1; attempt <= run.run_attempt; attempt++) {
     const jobs = [];
     for (let page = 1; ; page++) {
@@ -39,7 +41,7 @@ export function packagingRecord(read, tag, commit) {
       jobs.push(...result.jobs);
       if (jobs.length >= result.total_count || result.jobs.length < 100) break;
     }
-    rows.push(...packagingRows(jobs, attempt));
+    rows.push(...packagingRows(jobs, attempt, seenJobs));
   }
   const assets = read(`releases/tags/${encodeURIComponent(tag)}`).assets;
   const lines = [
