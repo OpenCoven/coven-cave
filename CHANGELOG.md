@@ -76,6 +76,9 @@ calmer shell (#6794), and **charts move to one system** (#6737).
   Desktop and phone open on Chat. The standalone Home is gone, and old Home
   links and saved panes open Chat. Cave's workspace uses the shared OpenCoven
   UI components.
+- **One Chat** (#6901). The right-side Chat rail is gone. Analytics and
+  Thread Signals hand their chats to the main Chat, which can open in a new
+  window, and unsent drafts from the old rail are recovered without sending.
 - **A calmer shell** (#6794, #6696, #6691, #6686, #6678). The title bar reads sidebar
   toggle, Back and Forward, then search. The sidebar eases open and closed,
   except with reduced motion. Thread lists are flat, and Group chat moves into
