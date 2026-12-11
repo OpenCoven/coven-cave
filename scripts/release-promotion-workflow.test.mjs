@@ -1256,14 +1256,14 @@ test("browser reuse requires a complete exact-attempt artifact and job inventory
   const commit = "a".repeat(40);
   const repository = "OpenCoven/coven-cave";
   const tag = "v0.5.24-rc.1";
-  const run = { id: 22, repository: { full_name: repository }, head_sha: commit, event: "push", head_branch: tag, path: ".github/workflows/release-candidate.yml", status: "completed", conclusion: "success", run_attempt: 2, referenced_workflows: [{path: repository + "/.github/workflows/full-validation.yml@" + commit, sha: commit}] };
+  const run = { id: 22, run_started_at: "2026-12-11T10:00:00Z", repository: { full_name: repository }, head_sha: commit, event: "push", head_branch: tag, path: ".github/workflows/release-candidate.yml", status: "completed", conclusion: "success", run_attempt: 2, referenced_workflows: [{path: repository + "/.github/workflows/full-validation.yml@" + commit, sha: commit}] };
   const lanes = ["agentic", ...Array.from({length:6}, (_, index) => "shard-" + (index + 1))];
-  const jobs = lanes.map(lane => ({name: `full-validation / Validate candidate E2E (${lane === "agentic" ? "agentic" : lane.slice(6) + "/6"})`, run_attempt: 2, status:"completed", conclusion:"success"}));
+  const jobs = lanes.map(lane => ({head_sha:commit, run_id:22, started_at:run.run_started_at, steps:["Load evidence checker from the workflow revision","Preserve Playwright execution evidence"].map(name => ({name, conclusion:"success"})), name: `full-validation / Validate candidate E2E (${lane === "agentic" ? "agentic" : lane.slice(6) + "/6"})`, run_attempt: 2, status:"completed", conclusion:"success"}));
   const artifacts = lanes.map(lane => ({name:`playwright-evidence-${lane}-22-2`, expired:false, digest:"sha256:"+"b".repeat(64), workflow_run:{id:22, head_sha:commit}}));
   const facts = {run, jobs, artifacts, commit, workflow:commit, event:"push", runId:"22", tag};
   assert.equal(Object.keys(candidateArtifacts(facts)).length, 7);
   for (const override of [
-    {event:"workflow_dispatch"}, {workflow:"b".repeat(40)}, {jobs:jobs.slice(1)}, {jobs:[...jobs,jobs[0]]},
+    {event:"workflow_dispatch"}, {workflow:"b".repeat(40)}, {jobs:jobs.slice(1)}, {jobs:[{...jobs[0], started_at:"2026-12-10T10:00:00Z"}, ...jobs.slice(1)]}, {jobs:[...jobs,jobs[0]]},
     {run:{...run, conclusion:"cancelled"}}, {jobs:[{...jobs[0], conclusion:"failure"}, ...jobs.slice(1)]},
     {jobs:[{...jobs[0], run_attempt:1}, ...jobs.slice(1)]}, {artifacts:artifacts.slice(1)},
     {artifacts:[{...artifacts[0], expired:true}, ...artifacts.slice(1)]},

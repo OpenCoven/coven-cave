@@ -36,6 +36,8 @@ export function candidateArtifacts({run, jobs, artifacts, commit, runId, tag, ev
       run.path !== ".github/workflows/release-candidate.yml" || run.repository?.full_name !== repository ||
       String(run.id) !== runId || run.head_branch !== tag || run.status !== "completed" || run.conclusion !== "success") return null;
   if (!run.referenced_workflows?.some(ref => ref.path.startsWith(repository + "/.github/workflows/full-validation.yml@") && ref.sha === commit)) return null;
+  const attemptStart = Date.parse(run.run_started_at);
+  if (!Number.isFinite(attemptStart)) return null;
   const result = {};
   for (const lane of additionalJobs[requested] ? [...lanes, requested] : lanes) {
     const matches = jobs.filter(job => job.name === jobName(lane));
@@ -43,6 +45,12 @@ export function candidateArtifacts({run, jobs, artifacts, commit, runId, tag, ev
     if (matches.length !== 1 || matches[0].run_attempt !== run.run_attempt || matches[0].conclusion !== "success" || matches[0].status !== "completed" ||
         items.length !== 1 || items[0].expired !== false || !/^sha256:[0-9a-f]{64}$/.test(items[0].digest) ||
         items[0].workflow_run?.id !== run.id || items[0].workflow_run?.head_sha !== commit) return null;
+    const job = matches[0];
+    if (job.head_sha !== commit || job.run_id !== run.id || !(Date.parse(job.started_at) >= attemptStart)) return null;
+    const requiredSteps = lane === "windows-native" ? ["Run ./.workflow-tooling/.github/actions/validate-windows-native", "Test Windows upgrade diagnostics fixture"] :
+      lane === "web-static" ? ["Run node scripts/check-conflict-markers.mjs", "Run pnpm lint", "Run pnpm typecheck", "Run pnpm check:tests-wired"] :
+      ["Load evidence checker from the workflow revision", "Preserve Playwright execution evidence"];
+    if (!requiredSteps.every(name => job.steps?.some(step => step.name === name && step.conclusion === "success"))) return null;
     result[lane] = items[0];
   }
   return result;
