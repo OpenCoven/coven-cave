@@ -58,7 +58,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: "⌘K", description: "Open the command palette" },
       { keys: "⌘B", description: "Toggle the left sidebar" },
       { keys: "⌘\\", description: "Toggle the list panel" },
-      { keys: "⇧⌘B", description: "Toggle the right Chat panel" },
       ...WORKSPACE_SHORTCUT_ITEMS.map(({ kbd, label }) => ({ keys: kbd, description: `Open ${label}` })),
       { keys: "⌘9", description: "Jump to Projects (Chat surface)" },
       { keys: "⌘[ / ⌘]", description: "Previous / next surface" },

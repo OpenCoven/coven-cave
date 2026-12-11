@@ -260,10 +260,7 @@
     box-shadow: inset -1px 0 0 var(--border-hairline);
   }
 
-  :root[data-tauri-titlebar] :is(
-    .shell-list-panel,
-    .shell-right-chat-panel
-  ) {
+  :root[data-tauri-titlebar] .shell-list-panel {
     padding-top: var(--shell-native-titlebar-height);
   }
 
@@ -372,10 +369,6 @@
   color: var(--text-muted);
   cursor: not-allowed;
   opacity: 0.45;
-}
-
-.shell-top-toggle__icon--mirrored {
-  transform: scaleX(-1);
 }
 
 /* History Back/Forward — quiet chevrons right of the nav toggle (Codex-style).

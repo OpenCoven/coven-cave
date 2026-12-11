@@ -77,7 +77,11 @@
 }
 
 /* The embedded chat fills its column instead of floating as a side panel. */
-.wfb-studio__chat > * {
+.wfb-studio__chat-familiar {
+  padding: var(--space-2);
+}
+
+.wfb-studio__chat > :not(.wfb-studio__chat-familiar) {
   flex: 1;
   min-height: 0;
   width: 100%;

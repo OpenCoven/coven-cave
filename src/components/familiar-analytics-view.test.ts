@@ -774,7 +774,7 @@ describe("FamiliarAnalyticsView", () => {
     );
     assert.match(
       source,
-      /announce\([\s\S]*?result\.ok \? `Requested a Chat panel thread to repair \$\{familiarName\}'s contract\.` : result\.error/,
+      /announce\([\s\S]*?result\.ok \? `Requested a thread in Chat to repair \$\{familiarName\}'s contract\.` : result\.error/,
       "the request or handoff failure is truthfully announced to assistive tech",
     );
   });

@@ -180,7 +180,6 @@ function launchResolutionThread(familiarId: string, item: ThreadSignalReviewItem
   item = canonicalSignalSweepItem(item, source);
   const analyticsPath = `/dashboard/familiars/${encodeURIComponent(familiarId)}/analytics`;
   return launchSignalSweep(familiarId, [item], {
-    destination: "right-panel",
     origin: "chat" as const,
   }, () => `${buildThreadSignalResolutionPrompt(item)}\n\nAnalytics source: ${analyticsPath}`, retry, canDispatch, signalReportScope(source), source.id);
 }
@@ -274,7 +273,7 @@ function ThreadSignalsTable({
     if (liveFamiliar.current !== familiarId) return;
     if (!result) return;
     setLaunchError(result.ok ? null : result.error);
-    announce(result.ok ? "Requested a Chat panel thread." : result.error, result.ok ? "polite" : "assertive");
+    announce(result.ok ? "Requested a thread in Chat." : result.error, result.ok ? "polite" : "assertive");
   };
 
   const allRows = useMemo(() => sections.flatMap((section) => section.rows), [sections]);
@@ -480,7 +479,7 @@ function ThreadSignalsTable({
       </div>
       <div className="fa-thread-table-wrap">
         <SignalFixAccessNotice access={access} />
-        {launchError ? <ErrorState compact headline="Couldn't open the Chat panel" subtitle={launchError} /> : null}
+        {launchError ? <ErrorState compact headline="Couldn't open Chat" subtitle={launchError} /> : null}
         {access.available && lastRow ? <Button className="tsc-launch-retry" size="xs" variant="secondary" onClick={() => void resolve(lastRow, true)}>Retry fix after changes</Button> : null}
         <table className="board-table board-table--grid fa-thread-table" aria-label="Thread signal summary">
           <colgroup>
@@ -650,7 +649,7 @@ function ThreadSignalReviewQueue({
     const result = await launchResolutionThread(familiarId, item, retry, () => liveFamiliar.current === familiarId, signalSweepSource(item, reports));
     if (liveFamiliar.current !== familiarId) return;
     setLaunchError(result.ok ? null : result.error);
-    announce(result.ok ? "Requested a Chat panel thread." : result.error, result.ok ? "polite" : "assertive");
+    announce(result.ok ? "Requested a thread in Chat." : result.error, result.ok ? "polite" : "assertive");
   };
   const [kindFilter, setKindFilter] = useState<ThreadSignalReviewItem["kind"] | null>(null);
   // Dismissals load after mount — localStorage isn't SSR-safe.
@@ -726,7 +725,7 @@ function ThreadSignalReviewQueue({
   return (
     <div className="fa-thread-review">
       <SignalFixAccessNotice access={access} />
-      {launchError ? <ErrorState compact headline="Couldn't open the Chat panel" subtitle={launchError} /> : null}
+      {launchError ? <ErrorState compact headline="Couldn't open Chat" subtitle={launchError} /> : null}
       {access.available && lastItem ? <Button className="tsc-launch-retry" size="xs" variant="secondary" onClick={() => void resolve(lastItem, true)}>Retry fix after changes</Button> : null}
       <div className="fa-thread-review-head">
         <div>

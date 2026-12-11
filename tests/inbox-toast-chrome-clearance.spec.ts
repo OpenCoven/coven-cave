@@ -40,7 +40,6 @@ async function boot(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({ json: { ok: true, familiars: FAMILIARS } }),
@@ -58,7 +57,6 @@ async function boot(page: Page) {
     project: { id: "workspace", name: "Workspace", root: "/tmp/toast-workspace" },
   });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Open Chat panel" }).first()).toBeVisible();
   releaseMilestone();
 }
 
@@ -77,51 +75,6 @@ async function hitTest(page: Page, x: number, y: number, selector: string) {
     { x, y, selector },
   );
 }
-
-// The two tests are deliberately short and separate rather than one journey:
-// the card auto-hides after 8s (AUTO_DISMISS_MS), so a single test that walked
-// the drawer open and closed before reaching the dismiss button would be
-// racing that timer on a loaded runner.
-
-test("a toast leaves the shell's top-right Chat toggle usable", async ({ page }, testInfo) => {
-  await boot(page);
-
-  const toggle = page.getByRole("button", { name: "Open Chat panel" });
-  await expect(toggle).toBeVisible();
-  const toast = page.locator(TOAST, { hasText: "Mission complete" }).first();
-  await expect(toast).toBeVisible({ timeout: 30_000 });
-
-  const toggleBox = await toggle.boundingBox();
-  const toastBox = await toast.boundingBox();
-  if (!toggleBox || !toastBox) throw new Error("toggle or toast did not lay out");
-  // Recorded so a regression reads as geometry rather than a bare boolean.
-  testInfo.annotations.push({
-    type: "geometry",
-    description:
-      `toast x ${Math.round(toastBox.x)}..${Math.round(toastBox.x + toastBox.width)}` +
-      ` y ${Math.round(toastBox.y)}..${Math.round(toastBox.y + toastBox.height)}` +
-      ` | toggle x ${Math.round(toggleBox.x)}..${Math.round(toggleBox.x + toggleBox.width)}` +
-      ` y ${Math.round(toggleBox.y)}..${Math.round(toggleBox.y + toggleBox.height)}`,
-  });
-
-  // Visibility is not the question — the toggle was always visible underneath.
-  // The question is which element owns the pixel a finger lands on.
-  const hit = await hitTest(
-    page,
-    toggleBox.x + toggleBox.width / 2,
-    toggleBox.y + toggleBox.height / 2,
-    ".shell-top-toggle--right",
-  );
-  expect(hit.matched, `elementFromPoint at the toggle centre resolved to ${hit.describe}`).toBe(
-    true,
-  );
-
-  // …and it really actuates, with no `force`. Assert via the toggle's own
-  // accessible name rather than the panel it opens: mobile opens a dialog and
-  // desktop a persistent panel, but the control reads the same on both.
-  await toggle.click();
-  await expect(page.getByRole("button", { name: "Close Chat panel" }).first()).toBeVisible();
-});
 
 test("a toast keeps its own controls reachable", async ({ page }) => {
   await boot(page);
@@ -174,7 +127,6 @@ async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({ json: { ok: true, familiars: FAMILIARS } }),
@@ -247,7 +199,6 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:first-use:suppressed", "1");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   // A daemon notice and a milestone toast can be visible at the same time.
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({

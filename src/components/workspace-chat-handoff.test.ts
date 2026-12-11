@@ -281,7 +281,7 @@ assert.match(
 const agentsNewChatLib = await readFile(new URL("../lib/agents-new-chat.ts", import.meta.url), "utf8");
 assert.match(
   agentsNewChatLib,
-  /window\.location\.pathname === "\/"[\s\S]*dispatchEvent\(new CustomEvent\(AGENTS_NEW_CHAT_EVENT/,
+  /window\.location\.pathname === "\/"[\s\S]*new CustomEvent\(AGENTS_NEW_CHAT_EVENT[\s\S]*dispatchEvent\(event\);/,
   "same-page callers keep dispatching the live event",
 );
 assert.match(
@@ -321,37 +321,20 @@ assert.match(workspace, /if \(!authority\.familiarRosterLoadedSuccessfully\) \{\
 // leak continue-on-phone handlers (duplicate pairing-modal opens).
 assert.match(
   workspace,
-  /return \(\) => \{\s*window\.removeEventListener\("cave:agents-new-chat", onAgentsNewChat\);\s*window\.removeEventListener\("cave:continue-on-phone", onContinueOnPhone as EventListener\);\s*\};/,
+  /return \(\) => \{\s*window\.removeEventListener\(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat\);\s*window\.removeEventListener\("cave:continue-on-phone", onContinueOnPhone as EventListener\);\s*\};/,
   "Workspace bridge cleanup should remove every listener the effect adds",
 );
 
-const sideLaunchStart = workspace.indexOf('if (destination === "right-panel")');
-const sideLaunchEnd = workspace.indexOf('\n    if (actorHasProjectAccess === false)', sideLaunchStart);
-assert.ok(sideLaunchStart !== -1 && sideLaunchEnd > sideLaunchStart);
-const sideLaunch = workspace.slice(sideLaunchStart, sideLaunchEnd);
-assert.match(sideLaunch, /!familiarId \|\| actorHasProjectAccess !== true/);
-assert.match(sideLaunch, /setRightChatLaunchRequest\([\s\S]*familiarId, projectRoot, initialPrompt, initialControls, origin/);
-assert.match(sideLaunch, /shellRef\.current\?\.openRightChat\(\)/);
-assert.doesNotMatch(sideLaunch, /setMode|setActiveId|setActiveChatSessionId|setPendingChatAction|setPendingProjectChatRoot/, "a side-panel launch cannot mutate main navigation or actor scope");
-assert.match(workspace, /actorHasProjectAccess,\s*request\.destination/, "live requests preserve destination through the existing actor/project gate");
-assert.match(persistedHandoffEffect, /startWorkspaceChat\(pending\)/, "replay forwards the full destination request");
-const sideBridge = workspace.slice(workspace.indexOf("const onRightChat ="), workspace.indexOf("// Read a cross-page"));
-assert.match(sideBridge, /event\.preventDefault\(\);\s*startWorkspaceChat\(detail\)/);
-assert.doesNotMatch(sideBridge, /modeRef/, "the side-panel listener remains available while main Chat is mounted");
-assert.match(workspace, /<RightChatPanel\s*launchRequest=\{rightChatLaunchRequest\}/);
-const independentStart = workspace.indexOf("const startIndependentRightChat =");
+assert.match(persistedHandoffEffect, /startWorkspaceChat\(pending\)/, "replay forwards the full request");
+assert.match(workspace, /const onAgentsNewChat = \(e: Event\) => \{\s*e\.preventDefault\(\)/, "the workspace acknowledges main Chat requests");
+assert.doesNotMatch(workspace, /RightChatPanel|AGENTS_NEW_RIGHT_CHAT_EVENT/);
+const independentStart = workspace.indexOf("const startSourceProjectChat =");
 const independentEnd = workspace.indexOf("const startWorkspaceChat =", independentStart);
 const independentLaunch = workspace.slice(independentStart, independentEnd);
-assert.match(independentLaunch, /resolveRightChatProjectRoot\(request\)/);
+assert.match(independentLaunch, /resolveSourceChatProjectRoot\(request\)/);
 assert.match(independentLaunch, /resolveActorProjectAccess\(familiarId, projectId, projectRoot\)/, "a target outside the main scope gets fresh actor-specific grant proof");
 assert.match(independentLaunch, /projectAccessGenerationRef\.current\.byProject\.get\(projectId\)/, "grant invalidations are checked against the target project");
 assert.doesNotMatch(independentLaunch, /selectWorkspaceProject|setActiveId|setMode\(/, "independent authorization cannot change the main scope");
-assert.match(workspace, /hasIndependentRightChatProject\(request\)[\s\S]{0,160}startIndependentRightChat\(request, generation\)/);
 assert.match(workspace, /if \(projectId === null\) return true;\s*if \(!projectRoot\) return false;/, "a tagged project needs a root before checking its grant");
 
-assert.match(workspace, /onFollowMainChat=\{\(\) => setRightChatLaunchRequest\(null\)\}/, "scoped fixes can return to the main familiar");
-assert.match(workspace, /if \(await startIndependentRightChat\(request, generation\)\) \{\s*clearPendingAgentsNewChat\(\);\s*setPendingAgentsNewChat\(null\);/, "independent launch requests clear only after successful handoff");
-
-assert.match(workspace, /publishRightChatFailure\(request, message\)/, "async launch failures release only the requesting row guard");
-
-assert.match(workspace, /publishRightChatFailure\(workspaceChatLaunchOwnerRef\.current\?\.request,[\s\S]*?workspaceChatLaunchOwnerRef\.current = \{ generation, kind: "live", request \}/, "superseding a request releases its originating action immediately");
+assert.match(workspace, /if \(await startSourceProjectChat\(request, generation\)\) \{\s*clearPendingAgentsNewChat\(\);\s*setPendingAgentsNewChat\(null\);/, "independent launch requests clear only after successful handoff");

@@ -18,6 +18,7 @@ import type { IconName } from "@/lib/icon";
 
 export type SessionMenuItemId =
   | "continue-on-phone"
+  | "open-in-new-window"
   | "project"
   | "thinking"
   // No "activity-map": the transcript's right-side instrument is automatic
@@ -45,6 +46,7 @@ export type SessionMenuSection = SessionMenuItem[];
 
 export function sessionMenuSections(ctx: {
   sessionId: string | null;
+  openInNewWindowAvailable?: boolean;
   /** Whether a project row makes sense (projects exist or add-project is wired). */
   projectPickerAvailable: boolean;
   /** Active project display name; null → "No project". */
@@ -67,6 +69,9 @@ export function sessionMenuSections(ctx: {
       label: "Continue on phone",
       icon: "ph:device-mobile",
     });
+  }
+  if (ctx.sessionId && ctx.openInNewWindowAvailable) {
+    primary.push({ id: "open-in-new-window", label: "Open in new window", icon: "ph:arrow-square-out" });
   }
   if (ctx.projectPickerAvailable) {
     primary.push({

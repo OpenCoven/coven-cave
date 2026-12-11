@@ -2063,7 +2063,6 @@ export function FamiliarAnalyticsContent({
   const confirmAction = useCallback(() => {
     if (!actionModal) return;
     const result = requestAgentsNewChat({
-      destination: "right-panel",
       familiarId: model.familiarId,
       sourceSessionId: actionModal.request.traceSessionId,
       initialPrompt: `${actionModal.prompt}\n\nAnalytics source: /dashboard/familiars/${encodeURIComponent(model.familiarId)}/analytics`,
@@ -2074,7 +2073,7 @@ export function FamiliarAnalyticsContent({
       announce(result.error, "assertive");
       return;
     }
-    announce(`Requested a Chat panel thread to ${actionModal.title.toLowerCase()}.`);
+    announce(`Requested a thread in Chat to ${actionModal.title.toLowerCase()}.`);
     setActionModal(null);
     setBoardOpen(false);
   }, [actionModal, announce, model.familiarId]);
@@ -2084,14 +2083,13 @@ export function FamiliarAnalyticsContent({
   const reviewContract = useCallback(() => {
     if (!model.contractReport) return;
     const result = requestAgentsNewChat({
-      destination: "right-panel",
       familiarId: model.familiarId,
       initialPrompt: `${buildRehabilitationBrief(familiarName, model.contractReport)}\n\nAnalytics source: /dashboard/familiars/${encodeURIComponent(model.familiarId)}/analytics`,
       origin: "chat" as const,
     });
     setChatLaunchError(result.ok ? null : result.error);
     announce(
-      result.ok ? `Requested a Chat panel thread to repair ${familiarName}'s contract.` : result.error,
+      result.ok ? `Requested a thread in Chat to repair ${familiarName}'s contract.` : result.error,
       result.ok ? "polite" : "assertive",
     );
   }, [announce, familiarName, model.contractReport, model.familiarId]);
