@@ -967,10 +967,7 @@ export function SessionChangesInner({
             <p className="mt-1">Edits the agent makes to this project will show up here.</p>
           </div>
         ) : (
-          // A container (#6914): in Chat's narrow rail the Diff column left the
-          // names 30px, and sibling files both read "…ts". Below 20rem the
-          // column steps aside; the header still prints the totals.
-          <div className="session-changes-table-wrap @container overflow-hidden rounded-md border border-[var(--border-hairline)]">
+          <div className="session-changes-table-wrap overflow-hidden rounded-md border border-[var(--border-hairline)]">
             <table
               className="session-changes-table w-full table-fixed border-collapse text-[length:var(--text-xs)]"
               role="grid"
@@ -978,7 +975,7 @@ export function SessionChangesInner({
             >
               <colgroup>
                 <col />
-                <col className="w-[70px] @max-xs:hidden" />
+                <col className="w-[70px]" />
                 {reviewable ? <col className="w-[var(--space-6)]" /> : null}
                 <col className="w-[var(--space-8)]" />
               </colgroup>
@@ -987,7 +984,7 @@ export function SessionChangesInner({
                   <th scope="col" className="px-2 py-1.5 text-left font-medium">
                     File
                   </th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium @max-xs:hidden">
+                  <th scope="col" className="px-2 py-1.5 text-right font-medium">
                     Diff
                   </th>
                   {reviewable ? (
