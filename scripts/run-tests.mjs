@@ -2175,6 +2175,7 @@ export const SUITES = {
     "src/app/api/launch/route.test.ts",
     "scripts/sidecar-archive-manifest.test.mjs",
     "scripts/sidecar-lock.test.mjs",
+    "scripts/bundle-extract-zip.test.mjs",
     "scripts/sidecar-bundle.test.mjs",
     "scripts/sidecar-bundle-deps.test.mjs",
     "scripts/bundled-dependency-floor.test.mjs",
