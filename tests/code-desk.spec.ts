@@ -160,6 +160,7 @@ async function base(
         entries: [
           { name: "README.md", path: `${WORK_ROOT}/README.md`, isDir: false },
           { name: "flux.ts", path: `${WORK_ROOT}/src/flux.ts`, isDir: false },
+          { name: "retry.ts", path: `${WORK_ROOT}/src/retry.ts`, isDir: false },
         ],
       },
     }),
@@ -273,6 +274,16 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await expect(page.getByTestId("code-desk-activity")).toHaveAttribute("data-tone", "neutral");
     await expect(page.getByTestId("code-desk-pr")).toHaveCount(0);
     await expect(page.getByTestId("code-desk-branch")).toContainText("main");
+  });
+
+  test("the file tree fixture lists every file the changes list shows (#6923)", async ({ page }) => {
+    await base(page);
+    await openDesk(page);
+    const tree = page.getByTestId("code-workbench-tree");
+    for (const file of CHANGED_FILES) {
+      const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+      await expect(tree.locator("[data-tree-row]").filter({ hasText: name }), file.path).toHaveCount(1);
+    }
   });
 
   test("3. open-file tabs keep every opened file, mark changed ones, close, and cycle by keyboard", async ({ page }) => {
@@ -2387,7 +2398,10 @@ test.describe("Coding Desk overhaul (#5705)", () => {
       return route.fulfill({ status: 500, contentType: "text/html", body: "<html><body>Internal Server Error</body></html>" });
     });
     await openDesk(page);
-    await expect(page.getByTestId("code-review-rail").getByText("Couldn't load changes: the server answered 500 without a change list")).toBeVisible();
+    const error = page.getByTestId("code-review-rail").getByText("Couldn't load changes: the server answered 500 without a change list");
+    await expect(error).toBeVisible();
+    // Wrapped, not cut (#6914): the status code was the part that went.
+    expect(await error.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   });
 
   test("70. a refresh asked for mid-load runs after it, so an idle session's list catches up", async ({ page }) => {
@@ -4088,4 +4102,164 @@ test("terminal toolbar preserves touch targets, split guards and drawer height @
   }
   await close.tap();
   await expect(workspace.getByTestId("code-terminal-pane")).toHaveCount(1);
+});
+
+test.describe("Coding Desk edges (#6914)", () => {
+  /** Every visible desk text field, its computed size, and what the desk's
+   *  --text-xs and --text-sm tokens resolve to where it sits. */
+  const deskFieldSizes = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("input, textarea, select")]
+        .filter((field) => {
+          const type = (field as HTMLInputElement).type;
+          return field.offsetParent !== null &&
+            !field.closest(".xterm") &&
+            !["checkbox", "radio", "hidden", "range", "file", "color"].includes(type) &&
+            Boolean(field.closest(".code-desk-page, .code-room, .code-room__inspector, .code-picker__panel"));
+        })
+        .map((field) => {
+          const token = (name: string) => {
+            const probe = document.createElement("span");
+            probe.style.fontSize = `var(${name})`;
+            field.parentElement!.append(probe);
+            const size = getComputedStyle(probe).fontSize;
+            probe.remove();
+            return size;
+          };
+          return {
+            name: field.getAttribute("aria-label") ?? field.getAttribute("placeholder") ?? field.tagName,
+            size: getComputedStyle(field).fontSize,
+            compact: [token("--text-xs"), token("--text-sm")],
+          };
+        }),
+    );
+
+  test("79. on desktop every desk text field uses the desk's compact type scale", async ({ page }) => {
+    const live = { ...NEWEST, pullRequest: { ...(NEWEST as unknown as { pullRequest: Record<string, unknown> }).pullRequest, attribution: "branch" } };
+    await base(page, [live, OLDER]);
+    await page.route("**/api/queue/**", (route) => route.fulfill({ json: { ok: true, items: [], prs: [], issues: [] } }));
+    await page.route("**/api/github/**", (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/checks")) return route.fulfill({ json: { ok: true, authed: true, sha: "c".repeat(40), rollup: "passing", runs: [], statuses: [] } });
+      return route.fulfill({ json: { ok: true, authed: true, canResolve: true, issueComments: [], reviewThreads: [], reviews: [], commits: [] } });
+    });
+    await openDesk(page);
+    const rail = page.getByTestId("code-review-rail");
+    await expect(rail.getByRole("textbox", { name: "Commit message" })).toBeVisible();
+    const seen = new Set<string>();
+    const check = async () => {
+      for (const field of await deskFieldSizes(page)) {
+        seen.add(field.name);
+        expect(field.compact, `${field.name} renders at ${field.size}`).toContain(field.size);
+      }
+    };
+    await check();
+    await rail.getByRole("tab", { name: "Pull request" }).click();
+    await expect(rail.getByRole("textbox", { name: "Review comment" })).toBeVisible();
+    await check();
+    await page.getByRole("button", { name: /Session inspector/ }).click();
+    await expect(page.getByRole("textbox", { name: "New worktree branch name" })).toBeVisible();
+    await check();
+    await page.keyboard.press("Escape");
+    await page.getByTestId("code-workbench").locator(".code-picker__trigger").click();
+    await expect(page.locator(".code-picker__search-input")).toBeVisible();
+    await check();
+    for (const name of ["Commit message", "Review comment", "New worktree branch name", "Follow-up"]) {
+      expect([...seen].some((label) => label.toLowerCase().includes(name.toLowerCase())), `checked ${name}`).toBe(true);
+    }
+  });
+
+  test("80. with the Connection button showing, the shell bar keeps the desk tabs and actions on one row", async ({ page }) => {
+    await base(page);
+    await page.route("**/api/daemon/connection**", (route) =>
+      route.fulfill({ status: 503, json: { ok: false, error: "status service unavailable" } }),
+    );
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("navigation", { name: "Coding sessions" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: /^Connection status/ })).toBeVisible({ timeout: 30_000 });
+    const top = (await page.locator(".shell-top").boundingBox())!;
+    const bar = (await page.locator(".shell-top__bar").boundingBox())!;
+    expect(bar.y, "the bar starts inside the shell row").toBeGreaterThanOrEqual(top.y);
+    expect(bar.y + bar.height, "the bar ends inside the shell row").toBeLessThanOrEqual(top.y + top.height);
+    const nav = page.locator(".code-desk-nav");
+    const tabs = nav.getByRole("tablist", { name: "Code surface" });
+    const tabsBox = (await tabs.boundingBox())!;
+    const controls = [
+      ...(await tabs.getByRole("tab").all()),
+      nav.locator(".code-picker__trigger"),
+      ...(await nav.locator(".code-desk-nav__actions > button, .code-desk-nav__actions > * button").all()),
+    ];
+    expect(controls.length).toBeGreaterThanOrEqual(5);
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(Math.abs(box.y + box.height / 2 - (tabsBox.y + tabsBox.height / 2)), "on the tabs' row").toBeLessThanOrEqual(2);
+      expect(box.y).toBeGreaterThanOrEqual(top.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(top.y + top.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(1280);
+    }
+    // Each tab keeps its whole label: the tabs don't scroll to make room.
+    expect(await tabs.evaluate((list) => list.scrollWidth <= list.clientWidth + 1)).toBe(true);
+    // So does the session picker. The shell's search pill took the room
+    // first: it kept 240px with its field hidden, and the picker read "S".
+    const pickerTitle = nav.locator(".code-picker__trigger-title");
+    expect(await pickerTitle.evaluate((title) => title.scrollWidth <= title.clientWidth + 1), "the picker keeps its whole label").toBe(true);
+  });
+
+  test("81. the session picker is opaque and fully on screen at 760px", async ({ page }) => {
+    await base(page);
+    await page.setViewportSize({ width: 760, height: 720 });
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("navigation", { name: "Coding sessions" })).toBeVisible({ timeout: 30_000 });
+    await page.locator(".code-desk-nav .code-picker__trigger").click();
+    const picker = page.getByRole("dialog", { name: "Switch session" });
+    await expect(picker).toBeVisible();
+    await expect.poll(() => picker.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    const box = (await picker.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(760);
+    const fill = await picker.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--bg-panel)";
+      document.body.append(probe);
+      const panel = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { own: getComputedStyle(el).backgroundColor, panel };
+    });
+    expect(fill.own).toBe(fill.panel);
+    expect(fill.own, "an opaque fill").not.toMatch(/rgba\(.*, 0(\.\d+)?\)|transparent/);
+  });
+
+  test("82. paths keep their tail and a failed list's error reads in full", async ({ page }) => {
+    const LONG_ROOT = "/Users/someone/projects/an-unusually-long-folder-name/alpha/.worktrees/feat-flux-capacitor";
+    await base(page);
+    await page.route("**/api/changes**", (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== "GET" || [...url.searchParams.keys()].join() !== "projectRoot") return route.fallback();
+      return route.fulfill({ json: { ok: true, repo: true, repoRoot: LONG_ROOT, files: CHANGED_FILES } });
+    });
+    await openDesk(page);
+    const rail = page.getByTestId("code-review-rail");
+    const path = rail.locator(".session-changes-panel__scope-path");
+    await expect(path).toHaveText(LONG_ROOT);
+    // The right edge shows the path's last characters.
+    const tail = await path.evaluate((label) => {
+      const box = label.getBoundingClientRect();
+      const range = document.caretRangeFromPoint(box.right - 3, box.top + box.height / 2);
+      return { clipped: label.scrollWidth > label.clientWidth, offset: range?.startOffset ?? -1, length: label.textContent!.length };
+    });
+    expect(tail.clipped, "the fixture path is long enough to need cutting").toBe(true);
+    expect(tail.offset).toBeGreaterThanOrEqual(tail.length - 3);
+
+    // A failed refresh keeps its whole message, status code included.
+    await page.route("**/api/changes**", (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== "GET" || [...url.searchParams.keys()].join() !== "projectRoot") return route.fallback();
+      return route.fulfill({ status: 500, contentType: "text/html", body: "<html><body>Internal Server Error</body></html>" });
+    });
+    await rail.getByRole("button", { name: "Refresh working tree changes" }).click();
+    const error = rail.getByText("Couldn't load changes: the server answered 500 without a change list");
+    await expect(error).toBeVisible();
+    expect(await error.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  });
 });

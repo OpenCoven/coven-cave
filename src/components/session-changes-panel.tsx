@@ -823,10 +823,12 @@ export function SessionChangesInner({
                 </span>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]" title={repoRoot ?? projectRoot}>
+            {/* The sentence wraps; the path inside it is cut from the start
+                (#6914), so the worktree's own folder name stays in view. */}
+            <p className="mt-0.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]" title={repoRoot ?? projectRoot}>
               {notARepo
-                ? <>No git working tree at {repoRoot ?? projectRoot}.</>
-                : <>All uncommitted changes in {repoRoot ?? projectRoot} — not only this session&rsquo;s edits.</>}
+                ? <>No git working tree at <ScopePath path={repoRoot ?? projectRoot} />.</>
+                : <>All uncommitted changes in <ScopePath path={repoRoot ?? projectRoot} /> — not only this session&rsquo;s edits.</>}
             </p>
           </div>
           <span className="flex shrink-0 items-center gap-1">
@@ -875,8 +877,9 @@ export function SessionChangesInner({
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <Icon name="ph:warning-circle" width={12} aria-hidden className="shrink-0" />
-              {/* Says what failed (#5756): a bare "Failed to fetch" didn't. */}
-              <span className="min-w-0 truncate" title={`Couldn't load changes: ${error}`}>
+              {/* Says what failed (#5756): a bare "Failed to fetch" didn't.
+                  Wrapped, not cut (#6914): the status code came last. */}
+              <span className="min-w-0 break-words" title={`Couldn't load changes: ${error}`}>
                 Couldn&apos;t load changes: {error}
               </span>
             </span>
@@ -1200,6 +1203,16 @@ export function SessionChangesInner({
 }
 
 // ── Public component ──────────────────────────────────────────────────────────
+
+/** A path inside the scope sentence, cut from the start so its own folder
+ *  name stays visible (#6914). */
+function ScopePath({ path }: { path: string }) {
+  return (
+    <span className="session-changes-panel__scope-path inline-block max-w-full truncate text-left align-bottom [direction:rtl]">
+      <bdi className="[direction:ltr] [unicode-bidi:isolate]">{path}</bdi>
+    </span>
+  );
+}
 
 /** Resolves the active session's project root the same way DebugPane resolves
  *  its session context: via the chat debug store bridge from ChatView. */

@@ -269,6 +269,20 @@
   --text-xl: calc(20px * var(--cave-screen-scale));
   --text-display: calc(28px * var(--cave-screen-scale));
 }
+/* Desk fields at the desk's own scale on desktop (#6914). The global
+   `input, textarea, select { font-size: max(16px, 1em) }` rule
+   (foundations.css) stops iOS Safari's focus-zoom, but it is unlayered, so it
+   also beat each field's layered text-xs/text-sm utility: the commit,
+   review-comment and branch fields rendered at 16px beside an 11px follow-up
+   field. A fine pointer that hovers has no focus-zoom, so there `revert-layer`
+   steps past the unlayered rule and the field's own utility sets its size.
+   `html` + :where() keeps this at (0,0,2): above the bare element rule, below
+   a field's own class rule. Touch keeps 16px. */
+@media (hover: hover) and (pointer: fine) {
+  html :where(.code-desk-page, .code-room, .code-room__inspector, .code-picker__panel) :is(input, textarea, select) {
+    font-size: revert-layer;
+  }
+}
 
 /* ── Header ── */
 .code-room__header {
@@ -508,7 +522,18 @@
 /* The popover caps its height, so the panel and its list shrink to fit and
    the list scrolls (#5781): with more sessions than fit, the rest were
    clipped, out of reach of the pointer and the wheel. */
-.ui-popover:has(> .code-picker__panel) { display: flex; flex-direction: column; }
+.ui-popover:has(> .code-picker__panel) {
+  display: flex;
+  flex-direction: column;
+  /* An opaque panel (#6914): the list sits over the desk's own Reviewable and
+     All local chips, which read through it. */
+  background: var(--bg-panel);
+  /* Its full width from the first frame (#6914). The Popover places itself
+     before it applies its minWidth prop, so it clamped the picker by its
+     narrower content width, and the 352px panel then ran off the right edge
+     at 760px. This matches the picker's minWidth and the Popover's clamp. */
+  min-width: min(352px, calc(100vw - var(--space-2) * 2));
+}
 .code-picker__search {
   display: flex;
   flex: none;
@@ -530,7 +555,10 @@
   background: transparent;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+}
+/* Compact only where focus can't zoom (#6914); touch keeps 16px or more. */
+@media (hover: hover) and (pointer: fine) {
+  .code-picker__search-input { font-size: var(--text-sm); }
 }
 /* The desk's focus ring on the field's box (#5795): the input has no outline
    of its own, so the caret was the only sign of focus. */
@@ -809,7 +837,10 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .code-rail__tabs { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
-.code-rail__tab {
+/* "Full PR view" sits in the strip as a tab does (#6913): it had no rule,
+   took the body size and wrapped to two lines at 1280px. */
+.code-rail__tab,
+.code-rail__full {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -820,7 +851,9 @@
   font-size: var(--text-2xs);
   white-space: nowrap;
 }
-.code-rail__tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__tab:hover,
+.code-rail__full:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__full { flex: none; }
 .code-rail__tab[data-selected="true"] { background: var(--bg-hover); color: var(--text-primary); font-weight: 600; }
 .code-rail__tab-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .code-rail__spacer { flex: 1; }
@@ -1442,8 +1475,12 @@
   border-radius: var(--radius-sm);
   background: var(--bg-base);
   color: var(--text-primary);
-  font-size: var(--text-xs);
   resize: vertical;
+}
+/* Compact only where focus can't zoom (#6914): on touch the follow-up field
+   takes the global 16px, as every other text field does. */
+@media (hover: hover) and (pointer: fine) {
+  .code-composer__input { font-size: var(--text-xs); }
 }
 .code-composer__input::placeholder { color: var(--text-muted); }
 .code-composer__input:disabled { opacity: 0.6; }
@@ -1486,6 +1523,7 @@
    resize grips stay slim: Taller / Shorter and Widen / Restore are
    full-size controls for the same function, which 2.5.8 accepts. */
 .code-rail__tab,
+.code-rail__full,
 .code-terminal-workspace__action,
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-action {
   min-height: var(--space-6);
@@ -1524,7 +1562,8 @@
    Commit and Review rendered 22px tall at phone size, under even WCAG's
    24px minimum. Desktop density is unchanged. */
 @media (hover: none) and (pointer: coarse) {
-  .code-rail .ui-btn {
+  .code-rail .ui-btn,
+  .code-rail__full {
     min-height: var(--touch-target);
   }
 }

@@ -622,8 +622,8 @@ const prPanel = await readFile(new URL("./code-session-pr-panel.tsx", import.met
 
 assert.match(
   reviewRail,
-  /<LazyPr key=\{row\.id\} row=\{row\} \/>/,
-  "Pull request mounts keyed by session id so switching sessions never shows stale PR state",
+  /<LazyPr key=\{row\.id\} row=\{row\} mergedPrKey=\{mergedPrKey\} onMerged=\{onPrMerged\} \/>/,
+  "Pull request mounts keyed by session id so switching sessions never shows stale PR state, and reports a merge to the desk header (#6913)",
 );
 assert.match(
   prPanel,

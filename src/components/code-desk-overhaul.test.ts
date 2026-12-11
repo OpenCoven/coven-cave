@@ -20,7 +20,7 @@ assert.match(
 );
 
 // 2. Identity strip: every tone is paired with a word, and the retired facts row is gone.
-assert.match(workbench, /const identity = codeDeskIdentity\(row, changes\);/, "the header renders from the shared identity model, fed the live worktree summary so its diffstat matches the rail (#5718)");
+assert.match(workbench, /const identity = codeDeskIdentity\(row, changes, mergedPrKey\);/, "the header renders from the shared identity model, fed the live worktree summary so its diffstat matches the rail (#5718), and the PR the rail merged so its chip matches the tab (#6913)");
 assert.match(
   workbench,
   /data-tone=\{identity\.activity\.tone\}[\s\S]{0,300}\{identity\.activity\.word\}/,

@@ -125,4 +125,28 @@ test.describe("code surface mobile drill-in", () => {
     await page.waitForTimeout(600);
     await expect(steps).toHaveCount(0);
   });
+
+  test("on touch every desk text field stays at 16px or more, so focusing one never zooms (#6914)", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "mobile-only (desktop sizes in tests/code-desk.spec.ts)");
+    await base(page);
+    await page.goto("/?mode=code");
+    const rail = page.getByRole("navigation", { name: "Coding sessions" });
+    await expect(rail).toBeVisible({ timeout: 30_000 });
+    await rail.getByText("Refactor auth flow").click();
+    await page.getByRole("button", { name: "Open workbench", exact: true }).click();
+    const steps = page.getByRole("tablist", { name: "Workbench step" });
+    await expect(steps).toBeVisible({ timeout: 15_000 });
+    await steps.getByRole("tab", { name: "Review" }).click();
+    await expect(page.getByTestId("code-review-rail").getByRole("textbox", { name: "Commit message" })).toBeVisible();
+    const sizes = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("input, textarea, select")]
+        .filter((field) => field.offsetParent !== null && !field.closest(".xterm") &&
+          !["checkbox", "radio", "hidden", "range", "file", "color"].includes((field as HTMLInputElement).type) &&
+          Boolean(field.closest(".code-desk-page, .code-room, .code-room__inspector, .code-picker__panel")))
+        .map((field) => ({ name: field.getAttribute("aria-label") ?? field.getAttribute("placeholder") ?? field.tagName, size: parseFloat(getComputedStyle(field).fontSize) })),
+    );
+    expect(sizes.map((field) => field.name)).toEqual(expect.arrayContaining(["Commit message"]));
+    expect(sizes.length).toBeGreaterThanOrEqual(2);
+    for (const field of sizes) expect(field.size, `${field.name}`).toBeGreaterThanOrEqual(16);
+  });
 });

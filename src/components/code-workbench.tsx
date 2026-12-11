@@ -200,6 +200,10 @@ export function CodeWorkbench({
   // (a failed revalidation) used to leave every column and the reader null,
   // a blank desk with no way back.
   const [prFull, setPrFull] = useState<{ repo: string; number: number } | null>(null);
+  // The PR merged from the rail's Pull request tab, `repo#number` (#6913).
+  // Held here, not in the tab, so the header chip says merged in the same
+  // render as the tab does, before the sessions poll catches up.
+  const [mergedPrKey, setMergedPrKey] = useState<string | null>(null);
   // Bumped when the inspector changes the session's git state: the open file
   // is read again even if it is not in the changes list (#5745).
   const [viewerRefresh, setViewerRefresh] = useState(0);
@@ -747,7 +751,7 @@ export function CodeWorkbench({
   }, [announce]);
 
   const changedFiles = useMemo(() => changes.files, [changes.files]);
-  const identity = codeDeskIdentity(row, changes);
+  const identity = codeDeskIdentity(row, changes, mergedPrKey);
   // Nothing of the old changes while the notice shows (#5795): with the
   // folder gone, the header still read "+17 −3 · 0 of 2 viewed", and the dock
   // offered to review changes that were no longer anywhere. The session
@@ -1074,6 +1078,8 @@ export function CodeWorkbench({
               nextUnviewed={nextUnviewed}
               onOpenNextUnviewed={openNextUnviewed}
               onPanelFilesChange={setPanelFiles}
+              mergedPrKey={mergedPrKey}
+              onPrMerged={setMergedPrKey}
             />
           ) : null}
           </>
