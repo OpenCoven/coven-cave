@@ -1,7 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { fetchChangesSummary } from "@/lib/changes-summary-fetch";
@@ -85,6 +85,7 @@ export function SessionChangesInner({
   onToggleViewed,
   onFilesChange,
   draftKey,
+  totalsBar,
 }: {
   projectRoot: string;
   running: boolean;
@@ -106,6 +107,9 @@ export function SessionChangesInner({
   /** Where the commit message, Create PR and PR draft are kept between mounts
    *  (#5745). The Coding Desk keys by session; defaults to the project root. */
   draftKey?: string;
+  /** Drawn right after the header's +/− totals, from the same figures: the
+   *  Coding Desk's added-to-removed bar (#6912). The chat panel has none. */
+  totalsBar?: (insertions: number, deletions: number) => ReactNode;
 }) {
   const reviewable = Boolean(viewed && onToggleViewed);
   const [files, setFiles] = useState<ChangedFile[]>([]);
@@ -817,10 +821,13 @@ export function SessionChangesInner({
                 </span>
               ) : null}
               {loaded && !notARepo && !error && totalInsertions + totalDeletions > 0 ? (
-                <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
-                  <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
-                  <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
-                </span>
+                <>
+                  <span className="min-w-0 truncate font-mono text-[length:var(--text-2xs)]">
+                    <span className="text-[var(--accent-presence)]">+{totalInsertions}</span>{" "}
+                    <span className="text-[var(--color-danger)]">−{totalDeletions}</span>
+                  </span>
+                  {totalsBar?.(totalInsertions, totalDeletions)}
+                </>
               ) : null}
             </div>
             {/* The sentence wraps; the path inside it is cut from the start

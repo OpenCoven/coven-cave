@@ -328,6 +328,30 @@
   align-self: center;
   min-width: min(100%, 16rem);
 }
+/* Below split width the chips keep ONE row and scroll sideways (#6915):
+   wrapped, they took two or three rows above the viewer on a phone. Every
+   chip stays, and a long branch name is still cut short inside its own
+   chip. Where the session row leaves them 10rem (a phone on its side), they
+   join it, as at split width; on a phone held upright they take the next
+   line. The PR link's ring sits inside its box, where the scroller can't
+   clip it. */
+.code-room__header:not([data-split]) .code-room__identity {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.code-room__header:not([data-split]) .code-room__chips {
+  flex: 1 1 10rem;
+  flex-wrap: nowrap;
+  min-width: min(100%, 10rem);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.code-room__header:not([data-split]) .code-room__chip { flex: none; }
+.code-room__header:not([data-split]) .code-room__chip--link:focus-visible {
+  outline-offset: calc(-1 * var(--ring-width));
+}
 .code-room__header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -922,6 +946,9 @@
 }
 .code-rail__bar-add { background: var(--color-success); }
 .code-rail__bar-del { background: var(--color-danger); }
+/* Beside the +/− totals in the changes header (#6912): a short ratio, not a
+   full-width strip that reads as review progress. */
+.code-rail__bar-track--inline { flex: none; width: var(--space-10); }
 .code-rail__add { color: var(--color-success); }
 .code-rail__del { color: var(--color-danger); }
 .code-rail__spine {
@@ -952,6 +979,13 @@
    name and the actions never do. A `flex: none` directory used to squeeze the
    name to nothing and push Edit / Copy past the edge at medium widths. */
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head { min-width: 0; }
+/* With a changed file's Diff / Source toggle the actions can outgrow a medium
+   viewer or a phone (#6912). The group moves whole to a second line, still
+   at the end, rather than running past the edge. */
+.workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-name {
   /* The name is what you are reading: it keeps its full width up to half the
      header and only truncates past that. */
@@ -1595,12 +1629,37 @@
   }
 }
 
-/* Touch keeps the 44px interaction contract in the review rail (#5756):
-   Commit and Review rendered 22px tall at phone size, under even WCAG's
-   24px minimum. Desktop density is unchanged. */
+/* Touch keeps the 44px interaction contract across the whole desk (#5756,
+   #6915): Commit and Review rendered 22px tall at phone size, and Back, the
+   step and rail tabs, Next unviewed, the suggestions and the rest were 24px,
+   under even WCAG's 24px minimum. Spec 74 measures every control the phone
+   layout shows. Desktop density is unchanged. */
 @media (hover: none) and (pointer: coarse) {
+  .code-room__header .ui-btn,
+  .code-room__chip--link,
+  .code-room__step,
+  .code-tree__filter,
+  .code-room .workspace-rail__empty-change,
+  .code-tabs__tab,
+  .code-term__bar,
+  .code-composer .ui-btn,
+  .code-composer__chip,
+  .code-composer__suggestion,
   .code-rail .ui-btn,
-  .code-rail__full {
+  .code-rail__tab,
+  .code-rail__full,
+  .code-rail__next,
+  .code-rail :is(input:not([type]), input[type="text"], textarea) {
+    min-height: var(--touch-target);
+  }
+  /* Square controls grow on both axes. */
+  .code-room__header .ui-icon-btn,
+  .code-tabs__close,
+  .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-action,
+  .code-rail .ui-icon-btn,
+  .code-rail .session-changes-panel__toolbar button,
+  .code-rail__action {
+    min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 }
