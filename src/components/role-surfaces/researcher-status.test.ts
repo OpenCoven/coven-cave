@@ -3,23 +3,11 @@ import test from "node:test";
 import * as statusModule from "./researcher-status.ts";
 
 test("research status projection contract exists", () => {
-  assert.equal(typeof statusModule.researchLiveRunCount, "function");
   assert.equal(typeof statusModule.researchEngineStatus, "function");
-});
-
-test("live-run count includes queued, planning, and running missions only", () => {
-  assert.equal(
-    statusModule.researchLiveRunCount([
-      { status: "queued" },
-      { status: "planning" },
-      { status: "running" },
-      { status: "checkpoint" },
-      { status: "paused" },
-      { status: "completed" },
-      { status: "failed" },
-    ]),
-    3,
-  );
+  // The running count comes from the Research package's one attention
+  // classifier, published through role-surface state; the host keeps no
+  // second status list (#6917).
+  assert.equal("researchLiveRunCount" in statusModule, false);
 });
 
 test("host status reports daemon readiness with the Desk's running count in its words (#6917)", () => {
