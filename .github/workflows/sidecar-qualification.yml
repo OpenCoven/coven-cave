@@ -37,8 +37,8 @@ jobs:
     # Recent macOS runs took 33-50 min before it; 60 leaves a third in reserve.
     timeout-minutes: 60
     steps:
-      - id: inputs
-        name: Check immutable revision and platform
+      - name: Check immutable revision and platform
+        id: inputs
         shell: bash
         env:
           REVISION: ${{ inputs.ref }}
@@ -71,8 +71,8 @@ jobs:
         with:
           workspaces: src-tauri -> target
 
-      - id: linux_deps
-        name: Install Linux runtime dependencies
+      - name: Install Linux runtime dependencies
+        id: linux_deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -86,20 +86,20 @@ jobs:
 
       - id: install
         run: pnpm install --frozen-lockfile
-      - id: fixtures
-        name: Check archive extraction and bundle budget fixtures
+      - name: Check archive extraction and bundle budget fixtures
+        id: fixtures
         shell: bash
         run: |
           if [[ -f scripts/bundle-extract-zip.test.mjs ]]; then node --test scripts/bundle-extract-zip.test.mjs; fi
           node --test scripts/sidecar-bundle-deps.test.mjs
 
-      - id: conformance
-        name: Run cross-environment conformance
+      - name: Run cross-environment conformance
+        id: conformance
         if: inputs.full
         run: pnpm test:conformance
 
-      - id: bundle
-        name: Build packaged sidecar bundle
+      - name: Build packaged sidecar bundle
+        id: bundle
         shell: bash
         run: bash scripts/sidecar-bundle.sh
 
@@ -108,8 +108,8 @@ jobs:
       - id: daemon
         run: pnpm test:daemon-faults
 
-      - id: windows
-        name: Test Windows sidecar cache extraction
+      - name: Test Windows sidecar cache extraction
+        id: windows
         if: runner.os == 'Windows'
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked sidecar_archive
 

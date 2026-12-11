@@ -584,7 +584,9 @@ test("Windows native Rust regression filters are isolated and cannot pass with z
 
   // This filter is cfg-disabled on Windows even when a job completes with
   // zero tests, so pin its absence in both native jobs, the action, and runtime.
-  const sidecarRuntimeJob = getWorkflowJob(validation, "runtime");
+  assert.match(getWorkflowJob(validation, "runtime"), /uses: \.\/\.github\/workflows\/sidecar-qualification\.yml/);
+  const qualification = await readFile(new URL("../.github/workflows/sidecar-qualification.yml", import.meta.url), "utf8");
+  const sidecarRuntimeJob = getWorkflowJob(qualification, "runtime");
   for (const [name, job] of [
     ["windows-native", windowsNativeJob],
     ["release-windows-native", releaseNativeJob],
@@ -656,8 +658,11 @@ test("Windows conformance runs the native harness parser and DryRun fixture", as
   );
   const { SUITES } = await import(new URL("../scripts/run-tests.mjs", import.meta.url));
   const conformanceJob = getWorkflowJob(workflow, "runtime");
+  assert.match(conformanceJob, /full: true/);
+  assert.match(conformanceJob, /platform: \$\{\{ matrix\.os \}\}/);
+  const qualification = await readFile(new URL("../.github/workflows/sidecar-qualification.yml", import.meta.url), "utf8");
   const conformanceStep = getNamedWorkflowStep(
-    conformanceJob,
+    getWorkflowJob(qualification, "runtime"),
     "Run cross-environment conformance",
   );
   const harnessTest = "scripts/windows-native-browser-regression.test.mjs";
