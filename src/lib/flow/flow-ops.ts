@@ -319,7 +319,7 @@ function applyOne(
     case "set_name":
       return applySetName(doc, op.name);
     case "add_node":
-      return applyAddNode(doc, op, refs);
+      return applyAddNode(doc, op, refs, protectedIds);
     case "update_params":
       return applyUpdateParams(doc, op, refs, protectedIds);
     case "rename_node":
@@ -327,7 +327,7 @@ function applyOne(
     case "remove_node":
       return applyRemove(doc, op, refs, protectedIds);
     case "connect":
-      return applyConnect(doc, op, refs);
+      return applyConnect(doc, op, refs, protectedIds);
     case "disconnect":
       return applyDisconnect(doc, op, refs, protectedIds);
     case "set_trigger":
@@ -347,6 +347,7 @@ function applyAddNode(
   doc: FlowDoc,
   op: Extract<FlowOp, { op: "add_node" }>,
   refs: Map<string, string>,
+  protectedIds: ReadonlySet<string>,
 ): OpOutcome {
   const def = catalogNode(op.type);
   const typeLabel = def?.label ?? op.type;
@@ -395,6 +396,7 @@ function applyAddNode(
     // Insert rather than branch: whatever followed `after` on this port now
     // follows the new step, so "add an approval before sending" reads right.
     const displaced = next.edges.filter((edge) => edge.source === anchor.id && edge.sourceHandle === anchorPort);
+    if (output && displaced.some((edge) => protectedIds.has(edge.source) || protectedIds.has(edge.target))) return protectedOutcome(label);
     if (output) {
       for (const edge of displaced) next = disconnect(next, edge.id);
     }
@@ -461,12 +463,14 @@ function applyConnect(
   doc: FlowDoc,
   op: Extract<FlowOp, { op: "connect" }>,
   refs: Map<string, string>,
+  protectedIds: ReadonlySet<string>,
 ): OpOutcome {
   const from = resolveNode(doc, op.from, refs);
   const to = resolveNode(doc, op.to, refs);
   const pending = `Connect ${from?.name ?? op.from} to ${to?.name ?? op.to}`;
   if (!from) return { status: "rejected", label: pending, reason: `There's no step “${op.from}”.` };
   if (!to) return { status: "rejected", label: pending, reason: `There's no step “${op.to}”.` };
+  if (protectedIds.has(from.id) || protectedIds.has(to.id)) return protectedOutcome(pending);
   if (from.id === to.id) return { status: "rejected", label: pending, reason: "A step can't connect to itself." };
   const outputs = catalogNode(from.type)?.outputs ?? [];
   const inputs = catalogNode(to.type)?.inputs ?? [];

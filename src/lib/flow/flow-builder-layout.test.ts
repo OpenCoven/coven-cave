@@ -63,3 +63,23 @@ test("step descriptions name the builder's controls, not the retired canvas's", 
   // The familiar reads these descriptions in its catalog summary too.
   assert.doesNotMatch(workflowCatalogSummary().join("\n"), /\bExecute\b/);
 });
+
+test("swapping adjacent steps preserves the branch and the rest of the chain", async () => {
+  const { moveChainStep } = await import("./flow-chain-order.ts");
+  const doc = build([
+    { op: "set_trigger", type: "trigger.manual" },
+    { op: "add_node", type: "logic.if", name: "Check", after: "manual" },
+    { op: "add_node", type: "http", name: "First", after: "Check", port: "false" },
+    { op: "add_node", type: "familiar", name: "Second", after: "First" },
+    { op: "add_node", type: "data.output", name: "End", after: "Second" },
+  ]);
+  const second = doc.nodes.find((node) => node.name === "Second")!;
+  const first = doc.nodes.find((node) => node.name === "First")!;
+  const moved = moveChainStep(doc, second.id, true);
+  assert.ok(moved);
+  assert.equal(moved.doc.edges.find((edge) => edge.sourceHandle === "false")?.target, second.id);
+  assert.deepEqual(builderLayout(moved.doc).layers.flat().map((n) => n.name), ["Manual Trigger", "Check", "Second", "First", "End"]);
+  const restored = moveChainStep(moved.doc, first.id, true);
+  assert.deepEqual(restored?.doc.edges.map((e) => e.id).sort(), doc.edges.map((e) => e.id).sort());
+  assert.equal(moveChainStep(doc, first.id, true), null);
+});

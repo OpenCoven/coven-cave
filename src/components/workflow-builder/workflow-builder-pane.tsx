@@ -33,6 +33,7 @@ import type { FlowBuilderStore } from "@/lib/flow/flow-builder-store";
 import { relativeTime } from "@/lib/relative-time";
 import type { Familiar } from "@/lib/types";
 import { WorkflowBuilderCanvas, type StepRunState } from "./workflow-builder-canvas";
+import { WorkflowStepConnections } from "./workflow-step-connections";
 import { WorkflowBuilderInspector } from "./workflow-builder-inspector";
 import { WorkflowBuilderRunLog } from "./workflow-builder-run-log";
 import { useWorkflowTestRun } from "./use-workflow-test-run";
@@ -285,6 +286,10 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
         {selected ? (
           <WorkflowBuilderInspector
             node={selected}
+            connections={<WorkflowStepConnections doc={doc} node={selected} onEdit={(next, label, affected) => {
+              edit(tidyFlowLayout(next, "vertical"), label, affected);
+              announce(label);
+            }} />}
             familiars={familiars}
             onClose={() => setSelectedId(null)}
             onRename={(name) => edit(renameNode(doc, selected.id, name), `Renamed ${selected.name} to ${name}`, [selected.id])}
