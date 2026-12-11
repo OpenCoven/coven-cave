@@ -999,7 +999,8 @@
    squares stay uniform without the count covering its glyph (#5956: a "99+"
    at 15px and -4px hid a third of the icon). The menu bar leaves ~3px above
    the buttons, so the badge moves sideways, not up. The bg-base ring
-   separates each badge from its icon. */
+   separates each badge from its icon. The count sits at the 10px label floor
+   (#6781); "99+" is about 2px wider than it was at 9px. */
 .menu-bar__badge,
 .menu-bar .notification-bell__badge {
   min-width: 13px;
@@ -1012,7 +1013,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 3px;
-  font-size: calc(var(--text-2xs) * 0.9);
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--bg-base);
