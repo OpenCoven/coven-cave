@@ -20,14 +20,14 @@ The repository has moved past the written spec. What is already true on
 
 | Piece | State |
 | --- | --- |
-| `PR checks` job in `.github/workflows/ci.yml` | **Shipped** (#4753, refined #5088) — Ubuntu job: install, lint, typecheck, test wiring, app/API/mobile tests. Since #6803 it runs when frontend validation is selected, `Frontend build` requires it, and the six `Frontend validation` lanes that repeated its commands are gone |
+| PR unit suites in `.github/workflows/ci.yml` | `PR checks` runs lint, typecheck, wiring, app and mobile tests. `Frontend API tests` runs the API suite in parallel. `Frontend build` requires both selected results and checks the revision and attempt behind each. [Qualification tracker](https://github.com/OpenCoven/coven-cave/issues/6931) |
 | Classic branch protection | **Still requires `Frontend build`** — `PR checks` reports in parallel but is not yet the required context |
 | `.github/workflows/full-validation.yml` (reusable) | **Shipped** — frontend, rust, e2e (6 shards), e2e-agentic, runtime (Ubuntu/Windows/macOS), windows-native, fail-closed `Release candidate validated` rollup |
 | `.github/workflows/release-candidate.yml` | **Shipped** — signed RC-tag trigger + provenance gate calling `full-validation` |
 | `.github/workflows/release.yml` authorization | **Shipped** — `Authorize release promotion` job gates all publishing paths |
 | `scripts/release-promotion.mjs` + tests | **Shipped and wired** — tag parsing, tag verification, main ancestry, RC-run discovery, legacy recovery boundary |
 | `scripts/ci-recovery.mjs` + tests | **Shipped and wired** — since #5936, requests a full rerun of the latest cancelled first-attempt `pull_request` run after a one-hour cooldown, rechecking exact head, live base, merge parents and workflow guards; it never dispatches, because `workflow_dispatch` checks cannot satisfy branch protection (#5922) |
-| `ci.yml` `push: branches: [main]` trigger | **Still present** — post-merge full reruns still happen |
+| Default-branch validation | Scheduled nightly full validation covers the tip of main. Release preflight reports the tested revision and its relationship to the current tip. |
 | `ci.yml` legacy path-aware fanout | **Still present** — `paths`, `ios`, `frontend-validation`, `windows-conformance` (added 2026-09-14), `frontend-bundle`, `frontend-e2e`, `frontend-e2e-agentic`, `build` |
 | Required-check documentation | **Still names `Frontend build`** — `CLAUDE.md`, `.agents/skills/branch-to-merge/SKILL.md`, `docs/cross-environment.md` |
 
@@ -127,6 +127,8 @@ Operator step, done through the GitHub UI / API against classic branch
 protection. Preserve every unrelated setting — `strict: false`,
 `enforce_admins: false`, current conversation/signature policies. The
 disabled ruleset (`19123333`) is not enabled or edited.
+
+Before any future switch, verify that the proposed required context aggregates both unit-test jobs and every other lane Val intends to require. The current `PR checks` job covers only part of the selected checks. Val owns the protection decision under #6257.
 
 1. Confirm `PR checks` reports successfully on a PR created after the
    `PR checks` context landed.

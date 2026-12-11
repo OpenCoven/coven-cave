@@ -9,13 +9,7 @@ that diverge. It pairs with the conformance suite that enforces them.
 
 - **Current pull-request protection** — branch protection requires `Frontend build`,
   which aggregates every lane `Select validation` chose for the change. Val kept it required on 20 November 2026 (#6257).
-- **Pull-request baseline** — `PR checks` runs lint, typecheck, test wiring,
-  and app/API/mobile tests on Ubuntu in one job whenever frontend validation is
-  selected, and `Frontend build` requires it. No `Frontend validation` lane
-  repeats those commands (#6803): the organisation's runners are a shared pool
-  of about 20 concurrent jobs, so every duplicate lane delays every pull
-  request. A documentation-only change skips it. It deliberately omits builds,
-  Rust, browser, conformance, and packaged-sidecar work.
+- **Pull-request baseline.** When the selector enables frontend validation, `PR checks` runs lint, typecheck, test wiring and the app and mobile suites on Ubuntu. A second Ubuntu job, `Frontend API tests`, runs the API suite concurrently. Both check the merge tree and both must succeed for `Frontend build` to pass. Documentation-only changes skip both jobs. Use the aggregate for merge decisions and the individual suite logs to diagnose failures. [Implementation and timing evidence](https://github.com/OpenCoven/coven-cave/issues/6931)
 - **Slice lanes** — protocol conformance, Windows startup controls and the
   Automations release canary each test one slice of the code. `Select
   validation` computes each lane's static import closure from the checked-out
