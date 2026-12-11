@@ -92,6 +92,7 @@ import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
   agyAccessNote,
   agyDeniedActionsNotice,
+  AGY_REFUSAL_ENDED_TURN_TEXT,
   agyFailureMessage,
   agyIdentityPreamble,
   addAgyUsage,
@@ -4336,6 +4337,9 @@ async function postAdmittedChat(
       // resumed turn; per-step usage is not. Sum the steps for this turn.
       let agyTurnUsage: TurnUsage | undefined;
       let agyFailure: AgyFailureKind | null = null;
+      // AGY ends a headless turn when it refuses a tool call, often with no
+      // reply. The empty-reply copy then names the refusal, not setup.
+      let agyRefusedAction = false;
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -5191,7 +5195,10 @@ async function postAdmittedChat(
                 event.deniedActions,
                 body.permissionMode === "read" ? "read" : "full",
               );
-              if (notice) pushProgress("agy-permission", notice, "notice");
+              if (notice) {
+                agyRefusedAction = true;
+                pushProgress("agy-permission", notice, "notice");
+              }
               if (!event.ok && event.failure !== "interrupted") {
                 recordStdoutErrorTail("Antigravity CLI returned an error result", true);
               }
@@ -7064,26 +7071,34 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        // Empty-response diagnostic: when the harness reports done but never
-        // produced assistant text, the user otherwise sees a silent empty
-        // bubble. Synthesize a short explanation so they know what to do.
-        const harness = binding.harness;
-        const durMs = result.duration_ms;
-        const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
-        const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
-        // No adapter designates raw process diagnostics as display content.
-        // They remain private inputs to existing recovery classification.
-        const diagnosticHint = tailSource.length
-          ? "Runtime diagnostic output was withheld to protect local data. "
-          : "";
-        const diagnostic = result.is_error
-          ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
-          : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
-        pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
-        assistantText = diagnostic;
-        result.is_error = true;
-        push({ kind: "assistant_chunk", text: diagnostic });
-        push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
+        if (agyRefusedAction) {
+          // The permission notice above says what AGY refused. This is not a
+          // setup problem, so no setup recovery and no /doctor hint.
+          pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
+          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          push({ kind: "assistant_chunk", text: assistantText });
+        } else {
+          // Empty-response diagnostic: when the harness reports done but never
+          // produced assistant text, the user otherwise sees a silent empty
+          // bubble. Synthesize a short explanation so they know what to do.
+          const harness = binding.harness;
+          const durMs = result.duration_ms;
+          const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
+          const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
+          // No adapter designates raw process diagnostics as display content.
+          // They remain private inputs to existing recovery classification.
+          const diagnosticHint = tailSource.length
+            ? "Runtime diagnostic output was withheld to protect local data. "
+            : "";
+          const diagnostic = result.is_error
+            ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
+            : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
+          assistantText = diagnostic;
+          result.is_error = true;
+          push({ kind: "assistant_chunk", text: diagnostic });
+          push({ kind: "error", code: "harness_empty_response", message: "The runtime returned no reply. Check its setup, then retry.", harness });
+        }
       }
 
       // Created-row leak sweep (bd cave-p08l): `coven run` registers the
