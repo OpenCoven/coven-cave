@@ -24,9 +24,18 @@ assert.match(src, /!rowCollapsed && \(/, "collapsed section's rows are not rende
 // "Select all" + Delete can never remove chats hidden in a collapsed section.
 assert.match(
   src,
-  /const pinnedIdSet = useMemo\(\(\) => new Set\(pinnedIds\), \[pinnedIds\]\)[\s\S]*const visibleIds = useMemo\(\(\) => \{[\s\S]{0,400}?if \(effectiveSelection !== "all" \|\| groupBy !== "none" \|\| collapsedSections\.size === 0\) return displayIds;\s*\n\s*return displayIds\.filter\(\(id\) => \{\s*\n\s*const key = pinnedIdSet\.has\(id\) \? "pinned" : "sessions";/,
+  /const pinnedIdSet = useMemo\(\(\) => new Set\(pinnedIds\), \[pinnedIds\]\)[\s\S]*const visibleIds = useMemo\(\(\) => \{[\s\S]{0,1200}?if \(effectiveSelection !== "all" \|\| groupBy !== "none" \|\| collapsedSections\.size === 0\) return displayIds;\s*\n\s*return displayIds\.filter\(\(id\) => \{\s*\n\s*const key = pinnedIdSet\.has\(id\) \? "pinned" : "sessions";/,
   "visibleIds excludes rows in a collapsed section (sections exist only in the flat ungrouped view)",
 );
+// #6902: in "Group by project" a collapsed project group's rows leave the
+// visible set too, so bulk actions never reach chats hidden in a folded group.
+assert.match(
+  src,
+  /if \(effectiveSelection === "all" && groupBy === "project"\) \{[\s\S]{0,200}?collapsedProjects\.has\(selectionKey\(null, group\.projectRoot, group\.runtimeHost\)\)\s*\?\s*\[\]/,
+  "visibleIds drops the rows of a collapsed project group",
+);
+assert.match(src, /aria-expanded=\{!groupCollapsed\}[\s\S]{0,120}?onClick=\{\(\) => toggleProjectGroup\(groupKey\)\}/, "the project header is a disclosure");
+assert.match(src, /\{groupCollapsed \? null : \(/, "a collapsed project group renders no rows");
 // A collapsed-"sessions" flag left over from before activity banding must not
 // silently hide (and therefore protect from, or expose to, bulk actions) rows
 // under a header that no longer exists.
