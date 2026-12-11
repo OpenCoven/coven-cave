@@ -65,10 +65,10 @@ test("hero selects edit the live binding through the canonical /api/config write
     "successful saves catch the roster up immediately",
   );
   // The three live selects, sourced from canonical live inventories — no second mapping.
-  assert.match(src, /label="Harnesses"[\s\S]{0,150}?options=\{runtimeOptions\}/, "Runtime select");
+  assert.match(src, /label="Harness"[\s\S]{0,150}?options=\{runtimeOptions\}/, "Runtime select");
   assert.match(
     src,
-    /label="Harnesses"[\s\S]{0,220}?bind\(\{ harness: v, model: modelForRuntimeSwitch\(v\) \}\)/,
+    /label="Harness"[\s\S]{0,220}?bind\(\{ harness: v, model: modelForRuntimeSwitch\(v\) \}\)/,
     "switching runtime clears the old provider model through the durable default sentinel",
   );
   assert.match(src, /label=\{`Model · \$\{inventoryProvenanceLabel[\s\S]{0,220}?options=\{modelOptions\}/, "Model select");

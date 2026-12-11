@@ -342,6 +342,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
   const modelLabel = context.modelLabel ?? context.runtimeName;
   const savedModelMissing = selectedModelMissingFromInventory(props.modelValue, props.modelOptions, props.modelInventory);
   const modelWarning = savedModelMissing ? `${modelLabel} is still selected for the next message but is no longer listed by this harness.` : undefined;
+  const modelWarningId = useId();
 
   return (
     <div
@@ -425,7 +426,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
         aria-label={!context.modelReported ? `Selected model: ${modelLabel} (not reported yet) — change model` : `Selected model: ${modelLabel} — change model`}
-        aria-description={modelWarning}
+        aria-describedby={modelWarning ? modelWarningId : undefined}
         title={modelWarning ?? (!context.modelReported ? "The harness has not reported a model yet" : `Selected for the next message: ${modelLabel}`)}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
@@ -435,6 +436,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
       </Button>
+      {modelWarning ? <span id={modelWarningId} className="sr-only">{modelWarning}</span> : null}
       {(context.hasGit || context.controlChips.length > 0) ? (
         <Button
           variant="ghost"

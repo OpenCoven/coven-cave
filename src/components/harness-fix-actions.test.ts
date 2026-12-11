@@ -107,7 +107,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   assert.match(source, /modelOptions\.filter\(\(option\) => option\.id !== model\)/, "the exhausted model is left out of the switch menu");
   assert.match(source, /<ComposerModelPopover[\s\S]{0,400}modelOptions=\{otherModels\}/, "the switch reuses the composer's model menu");
   assert.match(source, /Use another model…/, "the primary action uses the single ellipsis character");
-  assert.match(source, /Use harness default/, "the secondary action falls back to the runtime default");
+  assert.match(source, /Use Harness default/, "the secondary action falls back to the runtime default");
   assert.match(source, /harnessId === "claude" && onManageUsage \?/, "Manage usage is offered for Claude only");
   assert.match(source, /const CLAUDE_USAGE_SETTINGS_URL = "https:\/\/claude\.ai\/settings\/usage";/, "the usage page is a fixed URL, never one parsed from provider text");
   assert.match(source, /if \(onOpenUrl\) onOpenUrl\(CLAUDE_USAGE_SETTINGS_URL\);/, "Manage usage opens through the host's URL path");

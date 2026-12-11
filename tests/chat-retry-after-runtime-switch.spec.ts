@@ -154,7 +154,7 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
 async function switchToCodex(page: Page, chat: ReturnType<Page["getByTestId"]>) {
   const runtimeChip = chat.getByRole("button", { name: /Choose harness, current selection/ });
   await runtimeChip.click();
-  await page.getByRole("menu", { name: "Harnesses", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+  await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
   await expect(runtimeChip).toContainText("Codex", { timeout: 10_000 });
   const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(modelMenu).toBeVisible();
