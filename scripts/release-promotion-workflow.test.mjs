@@ -251,6 +251,9 @@ test("candidate validation requires signed tag provenance and calls every deferr
   assert.equal(full.jobs.runtime.with.full, true);
   assert.equal(full.jobs.runtime.uses, "./.github/workflows/sidecar-qualification.yml");
   const runtime = (await workflow("sidecar-qualification.yml")).jobs.runtime;
+  const checkoutIndex = runtime.steps.findIndex(step => step.uses?.startsWith("actions/checkout@"));
+  assert.ok(runtime.steps.slice(0, checkoutIndex).some(step => step.run?.includes("git config --global core.autocrlf false")), "Windows fixtures read the exact committed source bytes");
+
   assert.deepEqual(full.jobs.runtime.strategy.matrix.os, [
     "ubuntu-24.04",
     "windows-latest",

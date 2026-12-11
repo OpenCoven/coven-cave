@@ -46,6 +46,11 @@ jobs:
         run: |
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
           case "$PLATFORM" in ubuntu-24.04|windows-latest|macos-15) ;; *) exit 1 ;; esac
+          # The source-contract tests compare committed multiline text. Preserve
+          # its line endings on Windows, including when replaying older commits.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            git config --global core.autocrlf false
+          fi
 
       - id: checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
