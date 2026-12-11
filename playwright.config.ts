@@ -103,7 +103,7 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // projects-page joins too (#6811): the Projects page folds its columns by
 // its own width, which only a phone-width run can measure.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -370,17 +370,11 @@ export default defineConfig({
       use: { ...devices["iPhone 13"] },
     },
     {
-      // Tablet-width project for the right Chat drawer's non-full-bleed case
-      // (cave-4snk9): pixel-5 (393px) and iphone-13 (390px) are the only
-      // mobile projects and both are full-bleed (≤480px), so no project
-      // exercised the right-chat backdrop at a width where the pointer path
-      // exists. iPad Mini is 768×1024 — the drawer is capped at 480px and
-      // the backdrop is genuinely reachable along the left edge. Scoped to
-      // right-chat-panel.spec.ts only: the rest of tests/mobile/ was written
-      // for phone widths and must keep running on the phone projects alone.
+      // Keep a tablet-width check for upgrades from the former Chat drawer.
       name: "tablet",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /right-chat-panel\.spec\.ts/,
+      testMatch: /main-chat-handoff\.spec\.ts/,
+      grep: /@canonical-chat-handoff/,
       use: { ...devices["iPad Mini"] },
     },
   ]).map((project) =>

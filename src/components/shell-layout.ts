@@ -7,6 +7,7 @@ export type ShellPanelLayout = Record<string, number>;
 // rail's text is set in px. The default is the narrowest width that clips
 // nothing in that worst case, so it is also the minimum. Every label is a
 // fixed registry title, so the maximum only leaves a little drag room.
+export const SHELL_DETAIL_MIN_PX = 320;
 export const SHELL_NAV_MIN_PX = 188;
 export const SHELL_NAV_MAX_PX = 220;
 export const SHELL_NAV_DEFAULT_PX = 188;
@@ -294,7 +295,7 @@ export function resolveShellDestinationLayout({
     // object by zipping Object.values(layout) positionally against its
     // internal per-panel constraints array, which is ordered by panel
     // registration (DOM) order — it does not match by key. The loop above
-    // inserts non-nav/detail panel keys (e.g. "right-chat") before "nav" and
+    // inserts non-nav/detail panel keys before "nav" and
     // "detail", so an object built in that order silently validates each
     // panel's requested size against a DIFFERENT panel's min/max/collapsed
     // constraints. Rebuilding the object in panelIds' order (which mirrors

@@ -190,6 +190,8 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { openChatWindow } from "@/lib/chat-window";
+import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
 import { ChatFindBand } from "@/components/chat-find-band";
 import { FamiliarIcon } from "@/components/familiar-icon";
@@ -2768,12 +2770,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     onComposeStarted?.();
   }, [sessionId, projectIdDraft, selectedProject, projectSelection.unregisteredRoot, onComposeStarted]);
-  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, {
+  const draftContext = {
     familiarId: familiar.id,
     sessionId,
     project: activeProjectRoot,
     host: composerHostValue,
-  });
+  };
+  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, draftContext);
+  const retiredRailDraftKey = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    ? chatComposerDraftKey(`cave:right-chat-composer-draft:v1:${familiar.id}`, draftContext)
+    : null;
   const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
     useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
   // Earlier versions stored new workspace drafts under an empty project root.
@@ -4289,6 +4295,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  const tauriPlatform = useTauriPlatform();
+  const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    && !session?.archived_at && session?.status !== "archived"
+    && !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+  const openSessionInNewWindow = async () => {
+    if (!sessionId) return;
+    const opened = await openChatWindow({ familiarId: familiar.id, sessionId });
+    announce(
+      opened ? "Chat opened in a new window." : "Couldn't open a new Chat window. Try again.",
+      opened ? "polite" : "assertive",
+    );
+  };
   // #5546: set when the composer input takes focus, and kept while focus stays
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
@@ -8682,6 +8700,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
+              {retiredRailDraftKey && !input && readComposerDraft(retiredRailDraftKey) ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const draft = readComposerDraft(retiredRailDraftKey);
+                    if (!draft || input || readComposerDraft(scopedDraftKey)) return;
+                    writeComposerDraft(scopedDraftKey, draft);
+                    setInput(draft);
+                    if (readComposerDraft(scopedDraftKey) === draft) {
+                      writeComposerDraft(retiredRailDraftKey, "");
+                    }
+                    announce("Chat panel draft restored.");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  Restore Chat panel draft
+                </Button>
+              ) : null}
               {canRestoreHomeDraft && !input && !legacyDraft ? (
                 <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
                   Restore previous workspace draft
@@ -9070,6 +9107,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   sessionId={sessionId}
                   hasTurns={turns.length > 0}
                   onOpenDebug={openDebug}
+                  onOpenInNewWindow={canOpenChatWindow ? () => void openSessionInNewWindow() : undefined}
                   onOpenGuidance={firstUse.openGuide}
                   guidanceLabel={guidanceLabel}
                   promotableFamiliars={promotableFamiliars}

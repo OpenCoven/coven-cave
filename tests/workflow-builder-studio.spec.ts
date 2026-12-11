@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { emptyFlow } from "../src/lib/flow/flow-doc";
+import { initialBuilderState, persistBuilderDraft } from "../src/lib/flow/flow-builder-state";
 import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -14,7 +16,6 @@ async function openRoutines(page: Page, { enabled }: { enabled: boolean }) {
   });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith("cave:workflow-builder")) localStorage.removeItem(key);
     }
@@ -134,3 +135,43 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("region", { name: "Workflow builder" }).getByRole("textbox", { name: "Workflow name" })).toHaveValue("Weekly digest v2");
   });
 }
+
+test("reopening a workflow restores its Chat session and unsent draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await openRoutines(page, { enabled: true });
+  const flowId = "wf-chat-restore";
+  const sessionId = "workflow-thread";
+  const timestamp = "2026-12-01T00:00:00.000Z";
+  const draft = persistBuilderDraft(initialBuilderState(emptyFlow(flowId, "Saved workflow", timestamp)), {
+    familiarId: "nova", sessionId, now: timestamp,
+  });
+  await page.evaluate(({ flowId, sessionId, draft }) => {
+    localStorage.setItem("cave:workflow-builder:last", flowId);
+    localStorage.setItem(`cave:workflow-builder:draft:${flowId}`, JSON.stringify(draft));
+    const scope = JSON.stringify(["session", "nova", sessionId]);
+    localStorage.setItem(`cave:workflow-builder-composer:v1:${flowId}:nova:scoped:${scope}`, "Unsent workflow draft");
+  }, { flowId, sessionId, draft });
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({
+    json: { ok: true, sessions: [{
+      id: sessionId, familiarId: "nova", project_root: "/tmp/workflow-builder-workspace",
+      title: "Workflow design conversation", status: "completed", hasLocalConversation: true,
+      created_at: timestamp, updated_at: timestamp,
+    }] },
+  }));
+  await page.route("**/api/chat/conversation**", (route) => route.fulfill({
+    json: { ok: true, conversation: {
+      sessionId, familiarId: "nova", activeLeafId: "workflow-turn",
+      turns: [{ id: "workflow-turn", role: "assistant", text: "Workflow context restored.", createdAt: timestamp }],
+    } },
+  }));
+  const openBuilder = async () => {
+    await (await openNewMenu(page)).getByRole("menuitem", { name: "Build a workflow with a familiar" }).click();
+  };
+  await openBuilder();
+  const chat = page.locator(".wfb-studio__chat");
+  await expect(chat.getByText("Workflow context restored.", { exact: true })).toBeVisible();
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent workflow draft");
+  await page.locator(".wfb-studio__bar").getByRole("button", { name: "Routines", exact: true }).click();
+  await openBuilder();
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent workflow draft");
+});

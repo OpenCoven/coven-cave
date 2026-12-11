@@ -47,20 +47,10 @@ import {
   SHELL_NAV_DEFAULT_PX,
   SHELL_NAV_MAX_PX,
   SHELL_NAV_MIN_PX,
+  SHELL_DETAIL_MIN_PX,
   resolveShellNavWidth,
   type ShellPanelLayout,
 } from "./shell-layout";
-import {
-  normalizeRightChatOpen,
-  normalizeRightChatWidth,
-  RIGHT_CHAT_DEFAULT_PX,
-  RIGHT_CHAT_MAX_PX,
-  RIGHT_CHAT_MIN_PX,
-  RIGHT_CHAT_OPEN_PREF_KEY,
-  RIGHT_CHAT_WIDTH_PREF_KEY,
-  SHELL_DETAIL_MIN_PX,
-  shouldAutoCollapseNavForRightChat,
-} from "@/lib/shell-right-chat";
 import {
   CHAT_RAIL_VISIBILITY_EVENT,
   parseChatRailVisibility,
@@ -150,7 +140,7 @@ const hydrationShellStorage = {
 
 // react-resizable-panels can hand back a non-null imperative handle for a
 // panel that hasn't finished registering with its PanelGroup yet — this
-// happens when a conditionally-rendered panel (right-chat, gated on
+// happens when a conditionally rendered panel (gated on
 // isMobile) remounts during a viewport resize that crosses the mobile
 // breakpoint in the same render pass an effect here runs in. Calling
 // `.isCollapsed()` on it then THROWS "Panel constraints not found for Panel
@@ -165,18 +155,6 @@ function readPanelCollapsed(panel: PanelImperativeHandle): boolean | undefined {
     return panel.isCollapsed();
   } catch {
     return undefined;
-  }
-}
-
-// `.resize()` throws "Layout not found for Panel <id>" in the same
-// not-yet-registered window. Skip it the same way: when the Panel arrives with
-// a group change, the destination-layout restore sizes it once registered.
-function resizePanel(panel: PanelImperativeHandle | null, size: string) {
-  if (!panel) return;
-  try {
-    panel.resize(size);
-  } catch {
-    // not registered with its Group yet
   }
 }
 
@@ -306,9 +284,6 @@ export type ShellHandle = {
   openList: () => void;
   closeList: () => void;
   toggleList: () => void;
-  openRightChat: () => void;
-  closeRightChat: () => void;
-  toggleRightChat: () => void;
   /** Dismiss the nav/list ONLY on mobile (where it's an overlay drawer over the
    *  content). On desktop these are persistent side panels, so selecting an
    *  option inside them must NOT collapse them — these are no-ops there. */
@@ -322,7 +297,6 @@ export type ShellListPolicy = "collapsible" | "persistent";
 type ShellMobileChromeState = {
   navDrawerOpen: boolean;
   listDrawerOpen: boolean;
-  rightChatDrawerOpen: boolean;
 };
 
 type ShellTopBar = ReactNode | ((state: ShellMobileChromeState) => ReactNode);
@@ -341,8 +315,6 @@ function ShellInner({
   onCloseSplitTile,
   onPromoteSplitTile,
   onDropSplitPage,
-  rightChat,
-  onRightChatOpenChange,
   onNavOpenChange,
   navPolicy = "remembered",
   defaultOpenNavWidth = NAV_OPEN_PX,
@@ -364,8 +336,6 @@ function ShellInner({
   onCloseSplitTile?: (id: string) => void;
   onPromoteSplitTile?: (id: string) => void;
   onDropSplitPage?: (mode: string, side: "left" | "right") => void;
-  rightChat?: ReactNode;
-  onRightChatOpenChange?: (open: boolean) => void;
   /** Mobile/tablet-only bottom tab bar. Kept in hydration-stable markup after
    *  `.shell-body`; CSS displays it only at the mobile breakpoint (≤1023px). */
   mobileTabs?: ReactNode;
@@ -386,8 +356,6 @@ function ShellInner({
   const navRef = useRef<PanelImperativeHandle | null>(null);
   const listRef = useRef<PanelImperativeHandle | null>(null);
   const bottomRef = useRef<PanelImperativeHandle | null>(null);
-  const rightChatRef = useRef<PanelImperativeHandle | null>(null);
-  const rightChatToggleRef = useRef<HTMLButtonElement | null>(null);
   const navSwipeRef = useRef<{
     pointerId: number;
     intent: "open" | "close";
@@ -401,11 +369,6 @@ function ShellInner({
   // their intent wins and we leave the nav alone.
   const railAutoCollapsedNavRef = useRef(false);
   const userOverrodeNavRef = useRef(false);
-  const hasRightChat = rightChat != null;
-  const [rightChatOpen, setRightChatOpen] = useState(false);
-  const [preferredRightChatWidth, setPreferredRightChatWidth] = useState(RIGHT_CHAT_DEFAULT_PX);
-  const rightChatAutoCollapsedNavRef = useRef(false);
-  const rightChatNavOverrideRef = useRef(false);
   // Chat-list ↔ nav fit (#5956): on a window too narrow for both, the open nav
   // yields to Chat's thread list for the visit (shell-chat-rail-nav.ts).
   const chatRailNavRef = useRef<ChatRailNavState>(CHAT_RAIL_NAV_IDLE);
@@ -446,29 +409,7 @@ function ShellInner({
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerSlot>(null);
   const twoPane = !list;
   const hasBottom = !!bottom;
-  const desktopRightChat = hasRightChat && !isMobile;
-
-  useLayoutEffect(() => {
-    if (!mounted || !hasRightChat) return;
-    let open = false;
-    let width = RIGHT_CHAT_DEFAULT_PX;
-    try {
-      open = normalizeRightChatOpen(window.localStorage.getItem(RIGHT_CHAT_OPEN_PREF_KEY));
-      width = normalizeRightChatWidth(window.localStorage.getItem(RIGHT_CHAT_WIDTH_PREF_KEY));
-    } catch {
-      // closed/default is the safe storage-unavailable fallback
-    }
-    setPreferredRightChatWidth(width);
-    setRightChatOpen(open);
-    if (isMobile) {
-      setMobileDrawer(open ? "right-chat" : null);
-    } else {
-      if (open) resizePanel(rightChatRef.current, `${width}px`);
-      applyPanelOpenState(rightChatRef.current, open);
-    }
-  }, [hasRightChat, isMobile, mounted]);
-
-  // Mobile drawer: which of the nav/list/agent panels is currently slid in
+  // Mobile drawer: which of the nav/list panels is currently slid in
   // as a full-height overlay. On desktop this stays null and react-resizable-
   // panels owns the layout. On phones the panels stay mounted but we override
   // their position to fixed via CSS (see globals.css, @media max-width 767px);
@@ -515,7 +456,6 @@ function ShellInner({
   const mobileChromeState: ShellMobileChromeState = {
     navDrawerOpen: isMobile && mobileDrawer === "nav",
     listDrawerOpen: isMobile && mobileDrawer === "list",
-    rightChatDrawerOpen: isMobile && mobileDrawer === "right-chat",
   };
   const renderedTopBar = typeof topBar === "function" ? topBar(mobileChromeState) : topBar;
   // Desktop only: phones keep the mobile bar and its familiar control.
@@ -525,101 +465,6 @@ function ShellInner({
     [panelShortcutOverrides],
   );
   const leftPanelShortcutLabel = platformizeHint(labelPanelShortcut(panelShortcuts.toggleLeftPanel), keys);
-  const rightPanelShortcutLabel = platformizeHint(labelPanelShortcut(panelShortcuts.toggleRightPanel), keys);
-
-  const writeRightChatOpenPref = (open: boolean) => {
-    try {
-      window.localStorage.setItem(RIGHT_CHAT_OPEN_PREF_KEY, open ? "1" : "0");
-    } catch {}
-  };
-  const writeRightChatWidthPref = (width: number) => {
-    try {
-      window.localStorage.setItem(
-        RIGHT_CHAT_WIDTH_PREF_KEY,
-        String(normalizeRightChatWidth(String(width))),
-      );
-    } catch {}
-  };
-
-  const applyPreferredRightChatWidth = useCallback(() => {
-    const group = groupRef.current;
-    const groupElement = groupElementRef.current;
-    if (!group || !groupElement) return;
-    const layout = group.getLayout();
-    const detail = layout.detail;
-    const current = layout["right-chat"];
-    if (typeof detail !== "number" || typeof current !== "number") return;
-    const groupSize = Array.from(groupElement.children).reduce(
-      (size, child) =>
-        size +
-        (child instanceof HTMLElement && child.hasAttribute("data-panel")
-          ? child.offsetWidth
-          : 0),
-      0,
-    );
-    if (!Number.isFinite(groupSize) || groupSize <= 0) return;
-    const desired = Number.parseFloat(((preferredRightChatWidth / groupSize) * 100).toFixed(3));
-    if (Math.abs(desired - current) < 0.05) return;
-    const nextDetail = Number.parseFloat((detail - (desired - current)).toFixed(3));
-    if (nextDetail <= 0) return;
-    group.setLayout({ ...layout, detail: nextDetail, "right-chat": desired });
-  }, [preferredRightChatWidth]);
-
-  const openRightChat = () => {
-    if (!hasRightChat) return;
-    if (isMobile) {
-      setMobileDrawer("right-chat");
-    } else {
-      const navWidth = navRef.current?.getSize().inPixels ?? NAV_COLLAPSED_PX;
-      const listWidth = twoPane ? 0 : listRef.current?.getSize().inPixels ?? 0;
-      if (
-        shouldAutoCollapseNavForRightChat({
-          viewportWidth: window.innerWidth,
-          navWidth,
-          listWidth,
-          rightChatWidth: preferredRightChatWidth,
-        }) &&
-        navOpen && !navPinned
-      ) {
-        rightChatAutoCollapsedNavRef.current = true;
-        rightChatNavOverrideRef.current = false;
-        navRef.current?.collapse();
-      }
-      applyPreferredRightChatWidth();
-      rightChatRef.current?.expand();
-      rightChatRef.current?.resize(`${preferredRightChatWidth}px`);
-      requestAnimationFrame(() => {
-        applyPreferredRightChatWidth();
-        rightChatRef.current?.resize(`${preferredRightChatWidth}px`);
-      });
-    }
-    setRightChatOpen(true);
-    writeRightChatOpenPref(true);
-  };
-
-  const closeRightChat = () => {
-    if (isMobile) {
-      setMobileDrawer((current) => (current === "right-chat" ? null : current));
-      requestAnimationFrame(() => rightChatToggleRef.current?.focus());
-    } else {
-      rightChatRef.current?.collapse();
-      const restoreNav =
-        rightChatAutoCollapsedNavRef.current && !rightChatNavOverrideRef.current;
-      rightChatAutoCollapsedNavRef.current = false;
-      rightChatNavOverrideRef.current = false;
-      if (restoreNav) {
-        navRef.current?.expand();
-      }
-    }
-    setRightChatOpen(false);
-    writeRightChatOpenPref(false);
-  };
-
-  const toggleRightChat = () => {
-    if (rightChatOpen) closeRightChat();
-    else openRightChat();
-  };
-
   useImperativeHandle(ref, () => {
     const toggleDrawer = (slot: NonNullable<MobileDrawerSlot>) => {
       setMobileDrawer((curr) => (curr === slot ? null : slot));
@@ -662,26 +507,20 @@ function ShellInner({
         if (listPolicy === "persistent") return;
         togglePanel(listRef.current);
       },
-      openRightChat,
-      closeRightChat,
-      toggleRightChat,
     };
-  }, [changeNavPin, closeRightChat, isMobile, listPolicy, openRightChat, toggleRightChat]);
+  }, [changeNavPin, isMobile, listPolicy]);
 
   const panelIds: string[] = ["nav"];
   if (!twoPane) panelIds.push("list");
   panelIds.push("detail");
-  if (desktopRightChat) panelIds.push("right-chat");
   const chatContextual = navPolicy === "chat-contextual";
-  const baseGroupId = chatContextual
+  const groupId = chatContextual
     ? `${SHELL_GROUP_ID}.chat-contextual`
     : twoPane
       ? `${SHELL_GROUP_ID}.two-pane`
       : listPolicy === "persistent"
         ? `${SHELL_GROUP_ID}.persistent-list`
         : SHELL_GROUP_ID;
-  const layoutGroupId = desktopRightChat ? `${baseGroupId}.right-chat` : baseGroupId;
-  const groupId = layoutGroupId;
 
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: groupId,
@@ -891,7 +730,6 @@ function ShellInner({
         // otherwise it must resolve to an explicit 0% share so it starts (and
         // stays) collapsed. Falling through to the "flexible" bucket instead
         // of naming a pixel value here would still hand it a nonzero share.
-        ...(desktopRightChat && { "right-chat": rightChatOpen ? preferredRightChatWidth : 0 }),
       },
       preferredNavPixels: navOpenWidth,
       collapsedNavPixels: NAV_COLLAPSED_PX,
@@ -911,8 +749,7 @@ function ShellInner({
       if (rememberedNavOpen !== null) {
         railAutoCollapsedNavRef.current = false;
         userOverrodeNavRef.current = false;
-        // A group swap mid-visit (the right Chat panel adds a panel) must not
-        // reopen a nav that is yielding to the chat list.
+        // Keep the nav collapsed while it is yielding to the chat list.
         applyPanelOpenState(
           navRef.current,
           navPinned || (rememberedNavOpen && !chatRailNavRef.current.autoCollapsed),
@@ -924,18 +761,7 @@ function ShellInner({
     try {
       commitDestinationLayout();
     } catch {
-      // destinationLayout's key count reflects panelIds/desktopRightChat for
-      // THIS render, but group.setLayout() validates against however many
-      // panels are actually registered with the group right now — and a
-      // groupId change (toggling desktopRightChat remounts the whole
-      // PanelGroup under a new key, see groupId above) can commit before the
-      // freshly-mounted right-chat Panel has finished registering its own
-      // constraints, so the two counts briefly disagree and the library
-      // throws "Invalid N panel layout" instead of applying it. Retry once
-      // after paint, by which point every panel's own mount effects have
-      // run; leaving restoredGroupRef unset until then means a re-render in
-      // between (or the retry itself) is what actually applies it. See
-      // cave-ltl38.4.
+      // Retry after the destination group has registered its panels.
       const groupAtThrow = group;
       requestAnimationFrame(() => {
         if (groupRef.current !== groupAtThrow) return;
@@ -955,12 +781,9 @@ function ShellInner({
     defaultLayout,
     twoPane,
     navPolicy,
-    desktopRightChat,
     preferredNavWidth,
     navOpenWidth,
     navPinned,
-    preferredRightChatWidth,
-    rightChatOpen,
   ]);
 
   const previousNavPolicyRef = useRef<ShellNavPolicy>("remembered");
@@ -1026,31 +849,9 @@ function ShellInner({
     navPrefArmedGroupRef.current = groupId;
   }, [settled, isMobile, groupId, navPolicy, navPinned]);
 
-  useLayoutEffect(() => {
-    if (!settled || !desktopRightChat) return;
-    if (rightChatOpen) {
-      // Only enforce the preferred pixel width while the panel is meant to be
-      // open. Calling this while closed fights applyPanelOpenState's collapse
-      // below: group.setLayout() writes group percentages directly and does
-      // not update the Panel's own imperative collapsed flag, so a stale read
-      // of a just-collapsed layout (current width 0) makes this function
-      // "restore" right-chat to its preferred width immediately after
-      // collapse() ran — leaving the panel visually open (and the group's nav/
-      // detail split throw off) while the Panel itself still reports
-      // collapsed. See cave-ltl38.4 shipping-gate investigation.
-      applyPreferredRightChatWidth();
-      resizePanel(rightChatRef.current, `${preferredRightChatWidth}px`);
-    }
-    applyPanelOpenState(rightChatRef.current, rightChatOpen);
-  }, [applyPreferredRightChatWidth, desktopRightChat, groupId, preferredRightChatWidth, rightChatOpen, settled]);
-
   useEffect(() => {
     onNavOpenChange?.(navOpen);
   }, [navOpen, onNavOpenChange]);
-
-  useEffect(() => {
-    onRightChatOpenChange?.(hasRightChat ? rightChatOpen : false);
-  }, [hasRightChat, onRightChatOpenChange, rightChatOpen]);
 
   useEffect(() => {
     const toggleDrawerSlot = (slot: NonNullable<MobileDrawerSlot>) => {
@@ -1071,30 +872,6 @@ function ShellInner({
       }
     };
     const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      // `matches` is an Element method, and the event target is not always an
-      // Element. A synthetic `new Event("keydown")` dispatched at `window` —
-      // the exact shape behind cave-lryhx — arrives with `target === window`,
-      // which answers the `?.` guard (it is not null) and then throws
-      // "target?.matches is not a function" on the call.
-      //
-      // This sits ABOVE both sites on the reported stack, so guarding only
-      // those left the handler still dying on the reported event. It surfaced
-      // only once an e2e dispatched the real thing at the real window: a unit
-      // test that calls matchesPanelShortcut directly never runs this line.
-      //
-      // A target we cannot ask is treated as not editable, which is the same
-      // answer `?? false` already gave for a null target: the shortcut is
-      // allowed through rather than suppressed.
-      const editable =
-        typeof target?.matches === "function"
-          ? target.matches("input, textarea, select, [contenteditable='true'], [role='textbox']")
-          : false;
-      if (!editable && hasRightChat && matchesPanelShortcut(e, panelShortcuts.toggleRightPanel)) {
-        e.preventDefault();
-        toggleRightChat();
-        return;
-      }
       if (matchesPanelShortcut(e, panelShortcuts.toggleLeftPanel)) {
         e.preventDefault();
         if (isMobile) toggleDrawerSlot("nav");
@@ -1136,7 +913,7 @@ function ShellInner({
       window.removeEventListener("keydown", bottomToggle);
       window.removeEventListener("cave:toggle-left-panel", onToggleLeft);
     };
-  }, [changeNavPin, twoPane, hasBottom, hasRightChat, isMobile, listPolicy, panelShortcuts, preferredRightChatWidth, rightChatOpen, toggleRightChat, groupId, navPolicy]);
+  }, [changeNavPin, twoPane, hasBottom, isMobile, listPolicy, panelShortcuts, groupId, navPolicy]);
 
   // Couple the left nav to the code rail (desktop only — mobile nav is a
   // drawer, so this must never touch it). When the rail opens we collapse the
@@ -1182,9 +959,6 @@ function ShellInner({
   useEffect(() => {
     if (navOpen && railAutoCollapsedNavRef.current) {
       userOverrodeNavRef.current = true;
-    }
-    if (navOpen && rightChatAutoCollapsedNavRef.current) {
-      rightChatNavOverrideRef.current = true;
     }
     // navOpen follows a ResizeObserver, so a width measured just before the
     // chat-list yield closed the nav can still arrive as "open". Only a panel
@@ -1250,8 +1024,6 @@ function ShellInner({
     if (isMobile) {
       railAutoCollapsedNavRef.current = false;
       userOverrodeNavRef.current = false;
-      rightChatAutoCollapsedNavRef.current = false;
-      rightChatNavOverrideRef.current = false;
     }
   }, [isMobile]);
 
@@ -1363,29 +1135,6 @@ function ShellInner({
           writeNavWidthPref(normalizedWidth);
           setSavedNavWidth(String(normalizedWidth));
         }
-        // The imperative panel size can still describe the previous frame
-        // while onLayoutChanged receives the new layout. Persist the width
-        // represented by this callback instead of a stale panel measurement.
-        const groupWidth = groupElementRef.current?.clientWidth ?? 0;
-        const rightChatShare = layout["right-chat"];
-        const rightChatWidth = typeof rightChatShare === "number"
-          ? (rightChatShare / 100) * groupWidth
-          : undefined;
-        if (
-          hasRightChat &&
-          meta.isUserInteraction &&
-          Number.isFinite(rightChatWidth) &&
-          groupWidth > 0
-        ) {
-          const open = rightChatWidth! >= RIGHT_CHAT_MIN_PX;
-          setRightChatOpen(open);
-          writeRightChatOpenPref(open);
-          if (open) {
-            const normalized = normalizeRightChatWidth(String(rightChatWidth));
-            setPreferredRightChatWidth(normalized);
-            writeRightChatWidthPref(normalized);
-          }
-        }
       }}
       data-mobile-drawer={isMobile && mobileDrawer ? mobileDrawer : undefined}
     >
@@ -1490,25 +1239,6 @@ function ShellInner({
           </div>
         </main>
       </Panel>
-      {desktopRightChat ? (
-        <>
-          <Separator className="shell-separator" />
-          <Panel
-            id="right-chat"
-            className="shell-right-chat-panel"
-            defaultSize={`${preferredRightChatWidth}px`}
-            minSize={`${RIGHT_CHAT_MIN_PX}px`}
-            maxSize={`${RIGHT_CHAT_MAX_PX}px`}
-            collapsible
-            collapsedSize={0}
-            panelRef={rightChatRef}
-          >
-            <div id="shell-right-chat-panel" className="shell-right-chat">
-              {rightChat}
-            </div>
-          </Panel>
-        </>
-      ) : null}
     </Group>
   );
 
@@ -1576,35 +1306,6 @@ function ShellInner({
       <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
     </CovenButton>
   );
-  const rightChatToggle = (
-    hasRightChat ? (
-      <CovenButton
-        ref={rightChatToggleRef}
-        type="button"
-        variant="ghost"
-        size="icon"
-        density="compact"
-        disabled={!mounted}
-        className={`shell-top-toggle shell-top-toggle--right focus-ring${rightChatOpen ? " shell-top-toggle--active" : ""}`}
-        aria-label={rightChatOpen ? "Close Chat panel" : "Open Chat panel"}
-        aria-expanded={rightChatOpen}
-        aria-controls={isMobile ? "shell-right-chat-drawer" : "shell-right-chat-panel"}
-        title={`${rightChatOpen ? "Close" : "Open"} Chat panel (${rightPanelShortcutLabel})`}
-        onClick={toggleRightChat}
-      >
-        {/* The two panel toggles are the same control on opposite edges, so
-            they read as a pair: the same sidebar glyph, mirrored, rather than a
-            second chat bubble that says nothing about what the button does.
-            .shell-top-toggle__icon--mirrored is the flip. */}
-        <Icon
-          name={rightChatOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"}
-          className="shell-top-toggle__icon--mirrored"
-          width={CAVE_ICON_SIZE.shellToggle}
-          height={CAVE_ICON_SIZE.shellToggle}
-        />
-      </CovenButton>
-    ) : null
-  );
   return (
     <div
       className="shell-frame flex h-full w-full flex-col"
@@ -1641,7 +1342,6 @@ function ShellInner({
         <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
         <ConnectionStatusMenu />
-        {rightChatToggle}
       </div>
       {/* During a swing the icon strip stays mounted (one element, so its
           animation survives navOpen flipping mid-swing): it folds away as
@@ -1690,11 +1390,7 @@ function ShellInner({
       {mobileTabs ?? null}
       <MobileDrawer
         open={isMobile ? mobileDrawer : null}
-        onClose={() => {
-          if (mobileDrawer === "right-chat") closeRightChat();
-          else setMobileDrawer(null);
-        }}
-        rightChat={isMobile ? rightChat : undefined}
+        onClose={() => setMobileDrawer(null)}
       />
     </div>
   );

@@ -461,11 +461,7 @@ for (const action of ["dismiss", "send", "reload"] as const) {
   });
 }
 
-test("Open projects works from the Chat panel beside Tasks", async ({ page, baseURL }) => {
-  // The side panel sits beside Tasks, where the Familiar page is not mounted:
-  // the action navigates there itself. A desktop layout: phones have no side
-  // panel.
-  test.skip((page.viewportSize()?.width ?? 0) < 1024, "the side Chat panel is a desktop layout");
+test("Open projects preserves an unsent edit and retry data in main Chat", async ({ page, baseURL }) => {
   const sends: Record<string, unknown>[] = [];
   await setup(page, { send: (route) => {
     sends.push(route.request().postDataJSON());
@@ -493,20 +489,8 @@ test("Open projects works from the Chat panel beside Tasks", async ({ page, base
   });
   await page.context().addCookies([{ name: "cave_setup_suppressed", value: "1", url: new URL("/", baseURL).href }]);
   await page.addInitScript(() => localStorage.setItem("cave:setup:suppressed", "1"));
-  const scripts = Promise.withResolvers<void>();
-  await page.route(url => url.pathname.startsWith("/_next/static/chunks/") && url.pathname.endsWith(".js"), async route => {
-    await scripts.promise;
-    await route.continue();
-  });
-  const openPanel = page.getByRole("button", { name: "Open Chat panel" });
-  try {
-    await page.goto("/?mode=board", { waitUntil: "commit" });
-    await expect(openPanel).toBeDisabled();
-  } finally {
-    scripts.resolve();
-  }
-  await openPanel.click();
-  const panel = page.getByRole("complementary", { name: "Chat panel" });
+  await page.goto("/?mode=chat");
+  const panel = page.getByTestId("chat-main");
   await expect(panel.getByRole("textbox", { name: "Message" })).toBeVisible({ timeout: 45_000 });
   await panel.getByRole("textbox", { name: "Message" }).fill("resume the restyle");
   await panel.locator('input[type="file"]').setInputFiles({ name: "side.txt", mimeType: "text/plain", buffer: Buffer.from("side evidence") });

@@ -3,7 +3,7 @@
 // The Workflow builder studio (#6821): a chat with a familiar on the left and
 // the workflow it is drafting on the right. Opened from Routines' New menu or
 // ⌘K while the Workflow builder preference is on. The chat is the ordinary
-// right-panel chat; the bridge context gives it the draft's context on each
+// chat router; the bridge context gives it the draft's context on each
 // send and lets its flow-ops cards apply changes to this draft only.
 //
 // Narrow containers show one pane at a time behind Chat | Builder tabs. Both
@@ -12,7 +12,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@/styles/workflow-builder.css";
-import { RightChatPanel, type RightChatLaunchRequest } from "@/components/right-chat-panel";
+import { ChatRouter, type ChatRouterHandle } from "@/components/chat-router";
+import { StandardSelect } from "@/components/ui/select";
+import { FocusTrapOwnerHiddenContext } from "@/lib/use-focus-trap";
+import { filterVisibleChatSessions } from "@/lib/chat-projects";
+import { useChatSessionList } from "@/lib/use-chat-session-list";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useOptionalConfirm } from "@/components/ui/confirm-dialog";
@@ -40,6 +44,7 @@ const STARTERS = [
 ];
 
 type Tab = "chat" | "builder";
+type WorkflowStarter = { familiarId: string; prompt: string };
 
 export type WorkflowBuilderStudioProps = {
   familiars: Familiar[];
@@ -67,11 +72,10 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
     openBuilderStore(browserBuilderStorage(), { draftId, familiarId: activeFamiliar?.id ?? null }),
   );
   const [familiarId, setFamiliarId] = useState<string | null>(() => store.getMeta().familiarId ?? activeFamiliar?.id ?? null);
-  const [launch, setLaunch] = useState<RightChatLaunchRequest | null>(null);
   const [tab, setTab] = useState<Tab>("chat");
   const [narrow, setNarrow] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const nonceRef = useRef(0);
+  const [starter, setStarter] = useState<WorkflowStarter | null>(null);
   // Remount the chat when the draft changes, so it reattaches to that draft's thread.
   const [chatGeneration, setChatGeneration] = useState(0);
 
@@ -101,7 +105,7 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
   const replaceStore = useCallback((next: FlowBuilderStore) => {
     store.flush();
     setStore(next);
-    setLaunch(null);
+    setStarter(null);
     setChatGeneration((value) => value + 1);
   }, [store]);
 
@@ -126,19 +130,16 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
     store.flush();
     discardBuilderDraft(storage, id);
     setStore(newBuilderStore(storage, { familiarId: familiar?.id ?? null, sessionId: null }));
-    setLaunch(null);
+    setStarter(null);
     setChatGeneration((value) => value + 1);
     announce("Discarded the draft and started a new one.");
   }, [announce, confirm, familiar, store]);
 
   const sendStarter = (prompt: string) => {
     if (!familiar) return;
-    nonceRef.current += 1;
-    setLaunch({ familiarId: familiar.id, initialPrompt: prompt, nonce: nonceRef.current });
+    setStarter({ familiarId: familiar.id, prompt });
     setTab("chat");
   };
-
-  const initialSessionId = store.getMeta().familiarId === familiar?.id ? store.getMeta().sessionId : null;
 
   return (
     <FlowBuilderBridgeContext.Provider value={store}>
@@ -172,40 +173,29 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
             aria-labelledby={narrow ? "wfb-studio-tab-chat" : undefined}
             hidden={narrow && tab !== "chat"}
           >
-            <RightChatPanel
-              key={`${store.flowId}:${chatGeneration}`}
-              open
-              fetchFamiliarSessions
-              launchRequest={launch}
-              familiars={familiars}
-              activeFamiliar={familiar}
-              sessions={[]}
-              sessionsLoaded={false}
-              sessionsError={false}
-              familiarsLoaded={props.familiarsLoaded}
-              familiarsError={props.familiarsError}
-              daemonRunning={props.daemonRunning}
-              initialSessionId={initialSessionId}
-              startWithNewChat={!initialSessionId}
-              composerDraftKeyPrefix={`${WORKFLOW_BUILDER_COMPOSER_PREFIX}${store.flowId}:`}
-              onSelectedSessionChange={(sessionId) => {
-                if (sessionId) store.setMeta({ sessionId });
-              }}
-              onClose={onExit}
-              onSetActiveFamiliar={(id) => {
-                setFamiliarId(id);
-                store.setMeta({ familiarId: id, sessionId: null });
-              }}
-              onRetryFamiliars={props.onRetryFamiliars}
-              onRetrySessions={() => {}}
-              onSessionStarted={props.onSessionsChanged}
-              onSessionsChanged={props.onSessionsChanged}
-              onSessionsDeleted={props.onSessionsDeleted}
-              onSlashFromChat={props.onSlashFromChat}
-              onOpenOnboarding={props.onOpenOnboarding}
-              onOpenTask={props.onOpenTask}
-              onOpenUrl={props.onOpenUrl}
-            />
+            {familiars.length > 1 ? (
+              <div className="wfb-studio__chat-familiar">
+                <StandardSelect
+                  label="Acting familiar"
+                  value={familiar?.id ?? ""}
+                  options={familiars.map((candidate) => ({ value: candidate.id, label: candidate.display_name }))}
+                  onChange={(id) => {
+                    setStarter(null);
+                    setFamiliarId(id);
+                    store.setMeta({ familiarId: id, sessionId: null });
+                  }}
+                />
+              </div>
+            ) : null}
+            <FocusTrapOwnerHiddenContext.Provider value={narrow && tab !== "chat"}>
+              <WorkflowBuilderChat
+                key={`${store.flowId}:${chatGeneration}:${familiar?.id ?? ""}`}
+                props={props}
+                store={store}
+                familiar={familiar}
+                starter={starter}
+              />
+            </FocusTrapOwnerHiddenContext.Provider>
           </div>
           <div
             className="wfb-studio__builder"
@@ -236,5 +226,82 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
         </div>
       </div>
     </FlowBuilderBridgeContext.Provider>
+  );
+}
+
+function WorkflowBuilderChat({
+  props,
+  store,
+  familiar,
+  starter,
+}: {
+  props: WorkflowBuilderStudioProps;
+  store: FlowBuilderStore;
+  familiar: Familiar | null;
+  starter: WorkflowStarter | null;
+}) {
+  const chats = useChatSessionList(familiar?.id ?? null, { enabled: Boolean(familiar) });
+  const saved = store.getMeta();
+  const [initialSessionId] = useState(() => saved.familiarId === familiar?.id ? saved.sessionId : null);
+  const initialized = useRef(false);
+  const consumedStarter = useRef<typeof starter>(null);
+  const chatRef = useRef<ChatRouterHandle | null>(null);
+  useEffect(() => {
+    const router = chatRef.current;
+    if (!router || !familiar) return;
+    if (starter?.familiarId === familiar.id && consumedStarter.current !== starter) {
+      consumedStarter.current = starter;
+      initialized.current = true;
+      router.newChat(undefined, starter.prompt, familiar.id);
+      return;
+    }
+    if (initialized.current || !chats.loaded || chats.error) return;
+    initialized.current = true;
+    const eligible = filterVisibleChatSessions(chats.sessions, familiar.id);
+    if (initialSessionId && eligible.some((session) => session.id === initialSessionId)) {
+      router.openSession(initialSessionId, undefined, undefined, familiar.id);
+    } else {
+      router.newChat(undefined, undefined, familiar.id);
+      if (initialSessionId) store.setMeta({ sessionId: null });
+    }
+  }, [chats.error, chats.loaded, chats.sessions, familiar, initialSessionId, starter, store]);
+  const refresh = () => {
+    void chats.refresh({ fresh: true });
+    props.onSessionsChanged();
+  };
+
+  return (
+    <ChatRouter
+      handleRef={chatRef}
+      familiar={familiar}
+      familiars={familiar ? [familiar] : []}
+      sessions={chats.sessions}
+      sessionsLoaded={chats.loaded}
+      sessionsError={chats.error}
+      familiarsLoaded={props.familiarsLoaded}
+      familiarsError={props.familiarsError}
+      daemonRunning={props.daemonRunning}
+      composerDraftKey={`${WORKFLOW_BUILDER_COMPOSER_PREFIX}${store.flowId}:${familiar?.id ?? ""}`}
+      onActiveSessionChange={(sessionId) => {
+        if (sessionId) store.setMeta({ sessionId });
+      }}
+      onRetryFamiliars={props.onRetryFamiliars}
+      onSessionStarted={refresh}
+      onSessionsChanged={refresh}
+      onSessionsDeleted={(ids) => {
+        chats.removeSessions(ids);
+        props.onSessionsDeleted(ids);
+        refresh();
+      }}
+      onSessionRemoved={(id) => {
+        if (id === store.getMeta().sessionId) store.setMeta({ sessionId: null });
+      }}
+      onSlashFromChat={props.onSlashFromChat}
+      onOpenOnboarding={props.onOpenOnboarding}
+      onOpenTask={props.onOpenTask}
+      onOpenUrl={props.onOpenUrl}
+      activeFamiliarId={familiar?.id}
+      compact
+    />
   );
 }
