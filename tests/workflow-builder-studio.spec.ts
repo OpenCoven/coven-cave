@@ -211,9 +211,10 @@ for (const width of [1440, 390]) {
     await expect(disconnect).toBeVisible();
     await disconnect.press("Enter");
     await expect(disconnect).toHaveCount(0);
-    await builder.press("Control+z");
+    await expect(page.getByRole("group", { name: "false output" })).toBeFocused();
+    await page.keyboard.press("Control+z");
     await expect(disconnect).toBeVisible();
-    await builder.press("Control+Shift+z");
+    await page.keyboard.press("Control+Shift+z");
     await expect(disconnect).toHaveCount(0);
     await page.getByRole("button", { name: "Close step settings" }).press("Enter");
 

@@ -31,11 +31,15 @@ export function WorkflowStepConnections({ doc, node, onEdit }: Props) {
           })),
         ).filter((target) => !connections.some((edge) => edge.id === target.value));
         const branch = output.label ?? output.id;
-        return <div className="wfb-inspector__field" key={output.id}>
+        return <div className="wfb-inspector__field focus-ring" role="group" aria-label={`${branch} output`} tabIndex={-1} key={output.id}>
           <span className="ui-field__label">{branch} output</span>
           {connections.map((edge) => {
             const target = doc.nodes.find((step) => step.id === edge.target);
-            return <Button key={edge.id} size="sm" variant="ghost" onClick={() => onEdit(disconnect(doc, edge.id), `Disconnected ${branch} from ${target?.name ?? edge.target}`, [node.id, edge.target])}>
+            return <Button key={edge.id} size="sm" variant="ghost" onClick={(event) => {
+              // The activated button disappears. Keep keyboard focus in its port group.
+              event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
+              onEdit(disconnect(doc, edge.id), `Disconnected ${branch} from ${target?.name ?? edge.target}`, [node.id, edge.target]);
+            }}>
               Disconnect {target?.name ?? edge.target}
             </Button>;
           })}
