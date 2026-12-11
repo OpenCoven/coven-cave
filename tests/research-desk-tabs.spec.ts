@@ -1149,6 +1149,10 @@ test.describe("research desk tabs", () => {
     await expect(steps).toHaveCount(6);
     await expect(steps.first()).toContainText("Scope");
     await expect(steps.last()).toContainText("Publish");
+    // Publish stays pending until something is published (Cave #6918): this
+    // checkpoint is at iteration 1 of 4 and has only a working draft.
+    await expect(steps.last()).toHaveClass(/research-desk-step--pending/);
+    await expect(steps.last().locator(".research-desk-step__meta")).toHaveText("pending");
     await expect(desk.locator(".research-desk-stepper__track")).not.toContainText("Trigger");
 
     // Checkpoint mission is selected (first unarchived) → checkpoint action

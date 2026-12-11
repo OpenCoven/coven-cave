@@ -673,13 +673,28 @@ const PHASE_IDS = ["scope", "gather", "challenge", "synthesize", "control", "pub
 
 type PhaseSeed = Record<string, "pending" | "running" | "succeeded" | "failed" | "skipped">;
 
+const PUBLISHED_ARTIFACT = {
+  key: "a",
+  kind: "brief",
+  title: "A",
+  relativePath: "a.md",
+  iteration: 1,
+  state: "published",
+  updatedAt: "2026-08-01T00:00:00.000Z",
+};
+
+/** `published` adds one published artifact. Publish stays pending until
+ *  something is published (Cave #6918), so the reconciliation cases that
+ *  expect a fully succeeded trajectory publish one. */
 function missionWithPhases(
   missionStatus: string,
   iterationStatus: string | null,
   steps: PhaseSeed | null,
+  published = false,
 ) {
   return {
     status: missionStatus,
+    artifacts: published ? [PUBLISHED_ARTIFACT] : [],
     iterations: iterationStatus === null ? [] : [{
       number: 1,
       status: iterationStatus,
@@ -700,7 +715,7 @@ test("completed mission with a stale step snapshot reads fully succeeded", () =>
     synthesize: "pending",
     control: "pending",
     publish: "pending",
-  });
+  }, true);
   assert.deepEqual(
     researchPhaseStatuses(mission, PHASE_IDS),
     ["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "succeeded"],
@@ -715,7 +730,7 @@ test("success reconciliation preserves explicit failed and skipped step reports"
     synthesize: "running",
     control: "pending",
     publish: "pending",
-  });
+  }, true);
   assert.deepEqual(
     researchPhaseStatuses(mission, PHASE_IDS),
     ["succeeded", "skipped", "failed", "succeeded", "succeeded", "succeeded"],
@@ -798,7 +813,7 @@ test("an archived completed mission still reads as a success trajectory", () => 
     synthesize: "pending",
     control: "pending",
     publish: "pending",
-  });
+  }, true);
   assert.deepEqual(
     researchPhaseStatuses(mission, PHASE_IDS),
     ["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "succeeded"],
@@ -813,11 +828,42 @@ test("checkpoint iterations settle like success — the run finished its loop", 
     synthesize: "running",
     control: "pending",
     publish: "pending",
-  });
+  }, true);
   assert.deepEqual(
     researchPhaseStatuses(mission, PHASE_IDS),
     ["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "succeeded"],
   );
+});
+
+test("Publish stays pending until something is published (Cave #6918)", () => {
+  // A checkpoint at iteration 1 of 4 used to read Publish as done.
+  const steps: PhaseSeed = {
+    scope: "succeeded",
+    gather: "succeeded",
+    challenge: "succeeded",
+    synthesize: "succeeded",
+    control: "pending",
+    publish: "pending",
+  };
+  for (const [missionStatus, iterationStatus] of [
+    ["checkpoint", "checkpoint"],
+    ["completed", "completed"],
+    ["archived", "completed"],
+  ]) {
+    assert.deepEqual(
+      researchPhaseStatuses(missionWithPhases(missionStatus, iterationStatus, steps), PHASE_IDS),
+      ["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "pending"],
+      `${missionStatus}/${iterationStatus}`,
+    );
+  }
+  // Even a runner-reported publish step is not done while nothing is published.
+  assert.equal(
+    researchPhaseStatuses(missionWithPhases("completed", "completed", { ...steps, publish: "succeeded" }), PHASE_IDS)[5],
+    "pending",
+  );
+  // Failure and cancellation keep their own reading: skipped is not done either.
+  assert.equal(researchPhaseStatuses(missionWithPhases("failed", "failed", steps), PHASE_IDS)[5], "skipped");
+  assert.equal(researchPhaseStatuses(missionWithPhases("cancelled", "cancelled", steps), PHASE_IDS)[5], "skipped");
 });
 
 test("live missions pass raw step statuses through unchanged", () => {
@@ -840,7 +886,7 @@ test("live missions pass raw step statuses through unchanged", () => {
   );
 });
 
-test("acceptance: no terminal mission ever renders a running or pending phase", () => {
+test("acceptance: no terminal mission ever renders a running or pending phase except an unpublished Publish", () => {
   const staleSnapshots: Array<PhaseSeed | null> = [
     null,
     { scope: "running" },
@@ -852,15 +898,19 @@ test("acceptance: no terminal mission ever renders a running or pending phase", 
   for (const missionStatus of ["completed", "failed", "cancelled", "archived"]) {
     for (const iterationStatus of settledIterations) {
       for (const steps of staleSnapshots) {
-        const statuses = researchPhaseStatuses(
-          missionWithPhases(missionStatus, iterationStatus, steps),
-          PHASE_IDS,
-        );
-        for (const status of statuses) {
-          assert.ok(
-            status !== "running" && status !== "pending",
-            `${missionStatus}/${iterationStatus} with ${JSON.stringify(steps)} leaked "${status}"`,
+        for (const published of [true, false]) {
+          const statuses = researchPhaseStatuses(
+            missionWithPhases(missionStatus, iterationStatus, steps, published),
+            PHASE_IDS,
           );
+          statuses.forEach((status, index) => {
+            // Publish is honestly pending while nothing is published.
+            if (!published && PHASE_IDS[index] === "publish" && status === "pending") return;
+            assert.ok(
+              status !== "running" && status !== "pending",
+              `${missionStatus}/${iterationStatus} with ${JSON.stringify(steps)} leaked "${status}"`,
+            );
+          });
         }
       }
     }
@@ -1357,7 +1407,7 @@ test("phase meta reports real counts and says — when it has nothing", () => {
   assert.deepEqual(meta.slice(0, 3), ["bounds set", "2/5 src", "1 conflicting"]);
   // Nothing has been synthesized and nothing is waiting on a person.
   assert.equal(meta[4], "—");
-  assert.equal(meta[5], "gated");
+  assert.equal(meta[5], "pending");
 });
 
 test("phase meta flags the checkpoint as the reader's turn", () => {
@@ -1382,11 +1432,17 @@ test("phase meta counts artifacts but never the rejected ones", () => {
   assert.equal(researchPhaseMeta(mission, PHASE_IDS)[3], "1 artifact");
 });
 
-test("a succeeded publish with nothing published says so, never \"shipped\"", () => {
+test("Publish with nothing published reads pending, never done (Cave #6918)", () => {
   const mission = validMission();
   mission.status = "completed";
   mission.artifacts = [];
-  assert.equal(researchPhaseMeta(mission, PHASE_IDS)[5], "none published");
+  assert.equal(researchPhaseMeta(mission, PHASE_IDS)[5], "pending");
+  // The checkpoint at iteration 1 of 4 that read "none published".
+  mission.status = "checkpoint";
+  mission.bounds = { ...mission.bounds, maxIterations: 4 };
+  mission.iterations = [{ number: 1, status: "checkpoint" }];
+  assert.equal(researchPhaseMeta(mission, PHASE_IDS)[5], "pending");
+  assert.equal(researchPhaseStatuses(mission, PHASE_IDS)[5], "pending");
 });
 
 test("phase meta reports published artifacts rather than a bare shipped", () => {
