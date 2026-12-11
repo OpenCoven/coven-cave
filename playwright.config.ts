@@ -454,3 +454,5 @@ export default defineConfig({
     },
   },
 });
+
+// Hosted selector qualification for #6931.
