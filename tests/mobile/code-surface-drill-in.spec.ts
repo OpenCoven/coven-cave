@@ -1,16 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Code surface mobile drill-in (cave-k0ua, extended cave-k3a9u): on a narrow
-// Room the session rail IS the landing screen — no auto-pick of the newest
-// session — and choosing a session replaces the list with the full-width
-// workbench, returned from via the "Back to sessions" affordance.
+// Code surface mobile drill-in (cave-k0ua, extended cave-k3a9u; flow as of
+// #6915): on a narrow Coding Desk the session list IS the landing screen, with
+// no auto-pick of the newest session. Choosing a session shows its detail in
+// place; "Open workbench" replaces the list with the full-width workbench.
 //
-// The full flow is Sessions -> Terminal -> Context, per the approved design.
-// The third step never existed: the Room tried to stack itself with a CSS
-// media query that react-resizable-panels overrides with an inline
-// flex-direction, so at 390px it rendered two columns whose minimums alone
-// (320px terminal + 300px dock) already exceed the screen. This spec is the
-// end-to-end proof that the replacement actually renders.
+// Below split width the workbench shows one column at a time, chosen by the
+// Files / Source / Review step switcher, and the terminal is a drawer whose
+// bar stays on every step rather than a step of its own. Hiding the review
+// rail steps back to Source. "Back to review", the icon button that leads the
+// session row (#6911), returns to the list, which stays put.
 //
 // Lives under tests/mobile/ because Playwright's mobile projects
 // (pixel-5 / iphone-13) only match specs there (see playwright.config.ts
@@ -124,6 +123,55 @@ test.describe("code surface mobile drill-in", () => {
     await expect(steps).toHaveCount(0);
     await page.waitForTimeout(600);
     await expect(steps).toHaveCount(0);
+  });
+
+  test("the page header gives the 44px targets their room back: no row of icons alone, and each step's content keeps its share of the screen (#6915)", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "mobile-only (the desktop header sits in the shell bar)");
+    // The iPhone 13's portrait screen. Before the desk's 44px targets
+    // (#6915) a step's content had 32% of it (273px, with a PR and an
+    // attached file in the header and dock); the targets alone left 23%.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    // A connected daemon, so the room's status reads "workbench live".
+    await page.route("**/api/daemon/status**", (route) =>
+      route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
+    );
+    await page.route("**/api/daemon/connection**", (route) =>
+      route.fulfill({ json: { running: true, availability: "online", checkedAt: ISO, target: { mode: "local", label: "Local daemon", socket: "/tmp/coven.sock" } } }),
+    );
+    await page.goto("/?mode=code");
+    const rail = page.getByRole("navigation", { name: "Coding sessions" });
+    await expect(rail).toBeVisible({ timeout: 30_000 });
+    await rail.getByText("Refactor auth flow").click();
+    await page.getByRole("button", { name: "Open workbench", exact: true }).click();
+    const steps = page.getByRole("tablist", { name: "Workbench step" });
+    await expect(steps).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".role-surface-header-status")).toHaveText("workbench live");
+
+    // The room's settings and focus buttons and its live status share the
+    // title's row; a row holding only two icons cost a line of height.
+    const rows = await page.locator(".role-surface-host[data-surface-id='code'] .role-surface-header").evaluate((header) => {
+      const middle = (selector: string) => {
+        const box = header.querySelector(selector)!.getBoundingClientRect();
+        return Math.round(box.top + box.height / 2);
+      };
+      return {
+        title: middle(".role-surface-header-title"),
+        actions: middle(".code-desk-nav__actions"),
+        status: middle(".role-surface-header-status"),
+        tabs: middle("[role='tablist']"),
+      };
+    });
+    expect.soft(Math.abs(rows.actions - rows.title), `the buttons share the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
+    expect.soft(Math.abs(rows.status - rows.title), `the live status shares the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
+
+    for (const name of ["Files", "Source", "Review"]) {
+      await steps.getByRole("tab", { name }).click();
+      await expect(steps.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+      const share = await page.locator(".code-room__body").evaluate((body) => body.getBoundingClientRect().height / window.innerHeight);
+      expect.soft(share, `the ${name} step's share of the screen`).toBeGreaterThanOrEqual(0.32);
+    }
   });
 
   test("on touch every desk text field stays at 16px or more, so focusing one never zooms (#6914)", async ({ page, isMobile }) => {
