@@ -285,6 +285,41 @@
   .role-surface-header .code-desk-nav {
     flex-basis: 100%;
   }
+  /* Two rows on a phone, not four (#6915): the room's settings and focus
+     buttons had a row to themselves and the live status another, which cost
+     the step content more height than the desk's 44px targets took. They
+     join the title's row; the crumb and the room tabs take the next. Only
+     the header inside the room changes: on desktop it sits in the shell bar,
+     and a phone held sideways already fits it on one row. */
+  .role-surface-host[data-surface-id="code"] .role-surface-header {
+    row-gap: 0;
+    padding-block: 0;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav {
+    display: contents;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav__actions {
+    order: 1;
+    margin-inline-start: auto;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header::after {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header-title {
+    flex: 0 1 auto;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header-title h2 {
+    white-space: nowrap;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav > :not(.code-desk-nav__actions),
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav [role="tablist"] {
+    order: 4;
+  }
+  .role-surface-host[data-surface-id="code"] .role-surface-header .code-desk-nav [role="tablist"] {
+    flex: 0 1 auto;
+  }
 }
 
 @media (min-width: 768px) {
