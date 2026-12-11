@@ -186,7 +186,7 @@ Point-in-time records. Read for intent, not for current behavior.
 
 ## Tombstone
 
-- [`codeql.md`](codeql.md) — the advisory CodeQL workflow (two languages on pull requests, five on `main` and weekly), the 2026-07-31 retirement of the earlier gated workflow, and why the language split must never become a required gate
+- [`codeql.md`](codeql.md) — the advisory CodeQL workflow (five languages on `main` and weekly, none on pull requests), the 2026-07-31 retirement of the earlier gated workflow, and why it must never become a required gate without pull-request scans
 - [`mobile-memory.md`](mobile-memory.md) — Coven Memory's mobile routes, removed with the canonical memory vault in #5418 (2026-09-16)
 
 ---

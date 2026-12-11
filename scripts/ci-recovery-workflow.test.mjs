@@ -190,7 +190,7 @@ for (const [id, job] of Object.entries(ciWorkflow.jobs)) {
 assert.match(
   pathSelector.run,
   /changed_specs=false\n\s*if \[ -n "\$PR_NUMBER" \]; then\n[\s\S]*changed_specs=true\n\s*fi\n\s*node scripts\/ci-paths\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --full "\$full" --changed-specs "\$changed_specs" >> "\$GITHUB_OUTPUT"/,
-  "only a pull request (or a recovery run that names one) runs just its changed specs; a push keeps the path-based suite",
+  "only a pull request (or a recovery run that names one) runs just its changed specs; a run without one keeps the path-based suite",
 );
 assert.match(
   defaultE2e.run,

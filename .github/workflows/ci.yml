@@ -194,8 +194,9 @@ jobs:
       # and nightly (#6805). The `ci:full` label runs every lane. It is read
       # live, so adding it and re-running the workflow (or pushing) applies it.
       # A pull request runs only the Playwright specs it changes, in one job,
-      # and none when it changes no spec (#6822); a push keeps the path-based
-      # suite. The selector prints its reason to this step's log.
+      # and none when it changes no spec (#6822); a run without a pull request
+      # number keeps the path-based suite. The selector prints its reason to
+      # this step's log.
       - id: paths
         name: Select path-aware validation
         env:

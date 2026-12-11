@@ -1,10 +1,12 @@
 # CodeQL
 
-CodeQL runs from `.github/workflows/codeql.yml` (#6808). Pull requests scan
-JavaScript/TypeScript and Actions; pushes to `main` and a weekly run scan all
-five languages (Actions, C/C++, JavaScript/TypeScript, Python, Rust). It is
-advisory: `CodeQL` is not a required context, and a neutral conclusion is not a
-failure. `scripts/codeql-workflow.test.mjs` pins the language split.
+CodeQL runs from `.github/workflows/codeql.yml` (#6808) on each push to
+`main` and weekly, scanning all five languages (Actions, C/C++,
+JavaScript/TypeScript, Python, Rust). It runs nothing on pull requests (Val,
+9 December 2026), so a finding in a change surfaces on `main` after it merges,
+in Security → Code scanning, rather than on the pull request. It is advisory:
+`CodeQL` is not a required context, and a neutral conclusion is not a failure.
+`scripts/codeql-workflow.test.mjs` pins the triggers and the languages.
 
 The workflow replaces GitHub's CodeQL default setup, which scanned all five
 languages on every pull-request push and every push to `main`: about 54 runs a
@@ -35,7 +37,7 @@ for a defensive pattern. Those are worth keeping: the reasoning holds whether
 or not a scanner is watching, and they explain why some code is shaped the way
 it is.
 
-## Never make it a required gate with this split
+## Never make it a required gate without pull-request scans
 
 The retired configuration — the gated-language matrix, the Swift audit-only
 leg, the ruleset wiring and the rollback procedure — is in this file's git
@@ -67,10 +69,9 @@ PR's CodeQL workflow, or waiting for the merge-commit run, clears it.
 So: every category uploaded on `push` to `main` must also be produced by
 `pull_request` runs, and audit-only legs must keep `upload: never`.
 
-The current workflow deliberately breaks that invariant: `main` uploads
-`/language:rust`, `/language:c-cpp` and `/language:python`, which pull requests
-do not produce. That is safe only because no `code_scanning` rule and no
-required `CodeQL` context exists. Before adding either, make pull requests scan
-every language `main` scans. Recovery
+The current workflow deliberately breaks that invariant: `main` uploads all
+five categories and pull requests produce none. That is safe only because no
+`code_scanning` rule and no required `CodeQL` context exists. Before adding
+either, add a `pull_request` trigger that scans every language `main` scans. Recovery
 from the deadlock required deleting the stale analyses from `main` via
 `DELETE /repos/{owner}/{repo}/code-scanning/analyses/{id}?confirm_delete=true`.

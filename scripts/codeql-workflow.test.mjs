@@ -4,18 +4,21 @@ import { parse } from "yaml";
 
 // CodeQL default setup scanned five languages on every pull-request push and
 // every push to main, about 54 runs a day of five jobs each. This advanced
-// setup scans JavaScript/TypeScript and Actions on pull requests, and all five
-// languages on main and weekly (#6808). Val switches default setup off in
+// setup scans all five languages on each push to main and weekly, and nothing
+// on pull requests (#6808; Val, 9 Dec 2026). Val switches default setup off in
 // Settings → Code security; until then GitHub refuses this workflow's uploads.
 const workflow = parse(
   await readFile(new URL("../.github/workflows/codeql.yml", import.meta.url), "utf8"),
 );
 
-const PULL_REQUEST_LANGUAGES = ["javascript-typescript", "actions"];
 const ALL_LANGUAGES = ["javascript-typescript", "actions", "rust", "c-cpp", "python"];
 
 assert.equal(workflow.name, "CodeQL");
-assert.deepEqual(workflow.on.pull_request, { branches: ["main"] });
+assert.deepEqual(
+  Object.keys(workflow.on).sort(),
+  ["push", "schedule"],
+  "no pull_request trigger: pull requests run no CodeQL jobs",
+);
 assert.deepEqual(workflow.on.push, { branches: ["main"] });
 assert.match(workflow.on.schedule?.[0]?.cron ?? "", /^\d+ \d+ \* \* [0-6]$/, "a weekly full scan");
 assert.deepEqual(workflow.permissions, { contents: "read" });
@@ -28,11 +31,10 @@ assert.deepEqual(job.permissions, {
   "security-events": "write",
 });
 assert.equal(job.strategy["fail-fast"], false);
-const languages = job.strategy.matrix.language;
-assert.equal(
-  languages,
-  `\${{ fromJSON(github.event_name == 'pull_request' && '${JSON.stringify(PULL_REQUEST_LANGUAGES)}' || '${JSON.stringify(ALL_LANGUAGES)}') }}`,
-  "pull requests scan JavaScript/TypeScript and Actions; main and the weekly run scan all five",
+assert.deepEqual(
+  job.strategy.matrix.language,
+  ALL_LANGUAGES,
+  "every run scans all five languages, so main keeps one analysis per category",
 );
 
 const uses = job.steps.map((step) => step.uses).filter(Boolean);
