@@ -27,6 +27,7 @@ export const EVIDENCE_JOB_PREFIXES = [
   "Frontend validation",
   "Frontend bundle",
   "Frontend E2E",
+  "Frontend API tests",
   "PR checks",
 ];
 
