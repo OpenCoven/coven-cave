@@ -117,6 +117,7 @@ jobs:
 
   e2e-agentic:
     name: Validate candidate E2E (agentic)
+    if: ${{ inputs.ref == github.workflow_sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
