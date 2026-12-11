@@ -17,14 +17,12 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-          cache: pnpm
       - uses: ./.github/actions/setup-workflow-parser
       - name: Resolve the latest published stable UI release
-        id: release
+        id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -44,6 +42,26 @@ jobs:
             echo "Verified current immutable UI release $tag against the vendored archive and lockfile."
             exit 0
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - if: steps.lookup.outputs.version != ''
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - if: steps.lookup.outputs.version != ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Download and verify changed UI release
+        id: release
+        if: steps.lookup.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          version: ${{ steps.lookup.outputs.version }}
+          digest: ${{ steps.lookup.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tag="ui-v$version"
+          asset="opencoven-ui-$version.tgz"
           gh release download "$tag" --repo OpenCoven/ui --pattern "$asset" --dir "$RUNNER_TEMP"
           gh release verify-asset "$tag" "$RUNNER_TEMP/$asset" --repo OpenCoven/ui
           node scripts/update-canonical-ui.mjs "$RUNNER_TEMP/$asset" "$digest" "$version"
