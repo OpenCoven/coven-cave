@@ -809,7 +809,10 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .code-rail__tabs { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
-.code-rail__tab {
+/* "Full PR view" sits in the strip as a tab does (#6913): it had no rule,
+   took the body size and wrapped to two lines at 1280px. */
+.code-rail__tab,
+.code-rail__full {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -820,7 +823,9 @@
   font-size: var(--text-2xs);
   white-space: nowrap;
 }
-.code-rail__tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__tab:hover,
+.code-rail__full:hover { background: var(--bg-hover); color: var(--text-primary); }
+.code-rail__full { flex: none; }
 .code-rail__tab[data-selected="true"] { background: var(--bg-hover); color: var(--text-primary); font-weight: 600; }
 .code-rail__tab-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .code-rail__spacer { flex: 1; }
@@ -1486,6 +1491,7 @@
    resize grips stay slim: Taller / Shorter and Widen / Restore are
    full-size controls for the same function, which 2.5.8 accepts. */
 .code-rail__tab,
+.code-rail__full,
 .code-terminal-workspace__action,
 .workspace-rail__preview[data-variant="workbench"] .workspace-rail__preview-action {
   min-height: var(--space-6);
@@ -1524,7 +1530,8 @@
    Commit and Review rendered 22px tall at phone size, under even WCAG's
    24px minimum. Desktop density is unchanged. */
 @media (hover: none) and (pointer: coarse) {
-  .code-rail .ui-btn {
+  .code-rail .ui-btn,
+  .code-rail__full {
     min-height: var(--touch-target);
   }
 }
