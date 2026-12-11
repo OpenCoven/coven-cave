@@ -60,6 +60,8 @@ const E2E_RUN_ID = randomUUID();
 const E2E_PROJECTS_PATH = join(fixtureTmpRoot, `cave-e2e-projects-${E2E_RUN_ID}.json`);
 const E2E_QUEUE_PROJECT_PATH = join(fixtureTmpRoot, `cave-e2e-queue-project-${E2E_RUN_ID}.json`);
 const E2E_PROJECT_PERMISSIONS_PATH = join(fixtureTmpRoot, `cave-e2e-project-permissions-${E2E_RUN_ID}.json`);
+const fixtureUserHome = browserPerformance ? join(fixtureTmpRoot, "home") : join(fixtureTmpRoot, `cave-e2e-home-${E2E_RUN_ID}`);
+if (!browserPerformance) mkdirSync(join(fixtureUserHome, ".coven"), { recursive: true });
 const E2E_COVEN_HOME = join(fixtureTmpRoot, `cave-e2e-coven-${E2E_RUN_ID}`);
 const E2E_CAVE_HOME = join(fixtureTmpRoot, `cave-e2e-cave-${E2E_RUN_ID}`);
 const E2E_COVEN_SOCKET = join(fixtureTmpRoot, `cave-e2e-socket-${E2E_RUN_ID}.sock`);
@@ -398,9 +400,9 @@ export default defineConfig({
     // to an arbitrary server that may be using the developer's real ~/.coven.
     reuseExistingServer: false,
     env: {
+      HOME: fixtureUserHome,
+      USERPROFILE: fixtureUserHome,
       ...(browserPerformance ? {
-        HOME: join(fixtureTmpRoot, "home"),
-        USERPROFILE: join(fixtureTmpRoot, "home"),
         XDG_CONFIG_HOME: join(fixtureTmpRoot, "config"),
         XDG_CACHE_HOME: join(fixtureTmpRoot, "cache"),
         XDG_DATA_HOME: join(fixtureTmpRoot, "data"),
