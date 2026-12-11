@@ -66,7 +66,9 @@
 /* ── counters ── */
 .cave-runrail__counters {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Three counters, or four when an outcome is unknown (#6927 item 8). */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -90,6 +92,9 @@
 /* Only a non-zero failure tints — a red "0 failed" reads as an alarm for the
    healthy case, which is the opposite of what the colour is for. */
 .cave-runrail__counter--failed .cave-runrail__count { color: var(--color-danger); }
+.cave-runrail__counter--unknown .cave-runrail__count { color: var(--color-warning); }
+/* A zero keeps its box (the layout does not jump as counts change) but recedes. */
+.cave-runrail__counter--zero .cave-runrail__count { color: var(--text-muted); font-weight: 400; }
 
 /* ── timeline + mix bars ── */
 .cave-runrail__timeline,

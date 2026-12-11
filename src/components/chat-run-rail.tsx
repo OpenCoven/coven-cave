@@ -96,22 +96,26 @@ function Counters({ model }: { model: RunRailModel }) {
   // measured. The frame's DONE/LEFT/FAILED counts steps against a plan that no
   // harness reports, and LEFT is omitted entirely — with nothing declaring a
   // total, "how many remain" would be invented.
+  //
+  // #6927 item 8: zeros stay in place but recede, and an unknown outcome is a
+  // counter of its own when there is one, rather than a loose line below.
+  const counters: Array<{ key: string; count: number; label: string; tone?: "failed" | "unknown" }> = [
+    { key: "done", count: model.done, label: "done" },
+    { key: "running", count: model.running, label: "running" },
+    { key: "failed", count: model.failed, label: "failed", tone: "failed" },
+    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "unknown", tone: "unknown" as const }] : []),
+  ];
   return (
     <div className="cave-runrail__counters">
-      <div className="cave-runrail__counter">
-        <span className="cave-runrail__count">{model.done}</span>
-        <span className="cave-runrail__countlabel">done</span>
-      </div>
-      <div className="cave-runrail__counter">
-        <span className="cave-runrail__count">{model.running}</span>
-        <span className="cave-runrail__countlabel">running</span>
-      </div>
-      <div
-        className={`cave-runrail__counter${model.failed > 0 ? " cave-runrail__counter--failed" : ""}`}
-      >
-        <span className="cave-runrail__count">{model.failed}</span>
-        <span className="cave-runrail__countlabel">failed</span>
-      </div>
+      {counters.map((counter) => (
+        <div
+          key={counter.key}
+          className={`cave-runrail__counter${counter.count === 0 ? " cave-runrail__counter--zero" : counter.tone ? ` cave-runrail__counter--${counter.tone}` : ""}`}
+        >
+          <span className="cave-runrail__count">{counter.count}</span>
+          <span className="cave-runrail__countlabel">{counter.label}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -220,9 +224,9 @@ export function ChatActivityMap({
       </>)}
       {model.calls > 0 && wide && <>
         <Counters model={model} />
-        {model.requested || model.rejected || model.cancelled || model.unknown ? (
+        {model.requested || model.rejected || model.cancelled ? (
           <p className="cave-runrail__trailing">
-            {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : "", model.unknown ? `${model.unknown} outcome unknown` : ""].filter(Boolean).join(" · ")}
+            {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : ""].filter(Boolean).join(" · ")}
           </p>
         ) : null}
 

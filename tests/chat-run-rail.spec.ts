@@ -91,3 +91,24 @@ test("one tool category shows its legend without repeating it as a bar", async (
   // A path-only call has no multi-line command, so there is nothing to disclose.
   await expect(rail.locator(".cave-runrail__now").getByRole("button", { name: "Show full command" })).toHaveCount(0);
 });
+
+test("counters quiet their zeros and count unknown outcomes beside the rest", async ({ page }) => {
+  const rail = await openRail(page, [READ, { ...SHELL, id: "shell-unknown", status: "unknown" }]);
+  const counters = rail.locator(".cave-runrail__counters");
+  // Item 8: an unknown outcome is a counter, not a loose line under the boxes.
+  await expect(counters.locator(".cave-runrail__counter")).toHaveCount(4);
+  const unknown = counters.locator(".cave-runrail__counter--unknown");
+  await expect(unknown).toContainText("1");
+  await expect(unknown).toContainText(/unknown/i);
+  await expect(rail.getByText(/outcome unknown/)).toHaveCount(0);
+  // Zero counts stay in place but recede.
+  for (const label of ["running", "failed"]) {
+    await expect(counters.locator(".cave-runrail__counter").filter({ hasText: label })).toHaveClass(/cave-runrail__counter--zero/);
+  }
+  await expect(counters.locator(".cave-runrail__counter").filter({ hasText: "done" })).not.toHaveClass(/cave-runrail__counter--zero/);
+});
+
+test("no unknown outcome means three counters", async ({ page }) => {
+  const rail = await openRail(page, [READ, SHELL]);
+  await expect(rail.locator(".cave-runrail__counters .cave-runrail__counter")).toHaveCount(3);
+});
