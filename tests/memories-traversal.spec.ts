@@ -51,6 +51,20 @@ test("Relations preserves reader traversal and clears it when the familiar scope
   await page.screenshot({ path: testInfo.outputPath("relations-narrow.png"), animations: "disabled" });
 });
 
+test("Memories is the page's one h1 at every width (#6781)", async ({ page }) => {
+  // The surface draws its own title, so the workspace shell drops its hidden
+  // copy. Narrow panes hide the title visually, never from assistive tech.
+  await openMemoriesFixture(page);
+  const h1 = page.getByRole("heading", { level: 1 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText("Memories");
+  await expect(h1).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText("Memories");
+});
+
 test("Library failure offers a working retry instead of an empty collection", async ({ page }, testInfo) => {
   const recover = await openMemoriesFixture(page, true);
   const home = page.locator(".gl-root");

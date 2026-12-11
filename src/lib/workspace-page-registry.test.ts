@@ -108,3 +108,17 @@ test("legacy Home addresses resolve to Chat without a discoverable Home page", (
   assert.equal(legacy.palette, "hidden");
   assert.equal(workspacePageKey(legacy), workspacePageKey(chat));
 });
+
+test("surfaces that draw their own visible h1 own the page heading (#6781)", () => {
+  // The shell names every other surface with a visually hidden h1. Memories,
+  // Routines and the Chats list draw a visible one, so the shell steps aside
+  // for them while the surface holds a claim (see page-heading.tsx).
+  const owners = new Set(["chat", "home", "grimoire", "inbox"]);
+  for (const id of BUILT_IN_WORKSPACE_PAGE_IDS) {
+    const definition = workspacePageDefinition(id);
+    assert.ok(definition);
+    assert.equal(definition.heading, owners.has(id) ? "surface" : "shell", `${id} heading owner`);
+  }
+  assert.equal(workspacePageDefinition("surface:research")?.heading, "shell");
+  assert.equal(workspacePageDefinition("home")?.heading, workspacePageDefinition("chat")?.heading);
+});

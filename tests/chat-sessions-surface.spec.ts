@@ -129,6 +129,18 @@ test.describe("sessions list", () => {
     await expect(openThread).toHaveAttribute("aria-current", "page");
   });
 
+  test("the list's title is the page's one h1, and an open thread hands it back to the shell (#6781)", async ({ page }) => {
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chats");
+    await expect(h1).toBeVisible();
+    await rows(page).first().click();
+    await expect(page).toHaveURL(/#chat-s-run$/);
+    await expect(page.locator(".chat-sessions-title")).toHaveCount(0);
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chat");
+  });
+
   test("status chips filter the list and count what the search found", async ({ page }) => {
     // An active chat may have persisted its project for router continuity. The
     // Sessions view starts from familiar scope instead of reviving that filter.
@@ -395,6 +407,12 @@ test.describe("sessions list at phone width", () => {
     // Sort is reachable: a tap opens its menu.
     await controls.Sort.tap();
     await expect(page.getByRole("menu", { name: "Sort sessions" })).toBeVisible();
+  });
+
+  test("the list's title is the page's one h1 on a phone (#6781)", async ({ page }) => {
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chats");
   });
 
   test("status filters stay on one row that scrolls sideways", async ({ page }) => {
