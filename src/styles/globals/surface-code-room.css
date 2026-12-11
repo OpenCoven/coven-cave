@@ -445,6 +445,10 @@
    70% of the two together; a floor here turned that into a sum that grew as
    the drawer did. The floor is for the closed drawer's short host. */
 .code-room__body:has(~ .code-term[data-open="true"]) { min-height: 0; }
+/* The narrow desk's Terminal step (#6915) shows no column: the body gives the
+   terminal the whole work area, and keeps its width for the measurement that
+   chooses the layout. */
+.code-room__body[data-terminal-step] { flex: none; height: 0; min-height: 0; }
 .code-room__tree {
   display: flex;
   /* The frame's fixed tree column. A layout constant belongs in the
@@ -1119,6 +1123,9 @@
   transition: height var(--duration-base) var(--ease-standard);
 }
 .code-term__drawer[aria-hidden="true"] { border-top-color: transparent; }
+/* As the Terminal step (#6915) the open drawer fills the work area. */
+.code-term[data-step="true"][data-open="true"] { flex: 1 1 0; min-height: 0; }
+.code-term[data-step="true"][data-open="true"] .code-term__drawer { flex: 1; }
 .code-term__drawer-body { display: flex; flex: 1; min-height: 0; }
 .code-term__drawer-body > * { flex: 1; min-width: 0; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {

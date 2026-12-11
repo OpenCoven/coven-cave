@@ -220,7 +220,7 @@ assert.match(reviewRail, /className="code-rail__panel" role="tabpanel" id=\{pane
 assert.match(tabs, /aria-controls=\{selected \? panelId : undefined\}/, "open-file tabs name the viewer");
 assert.match(workbench, /role=\{activeTabIndex >= 0 \? "tabpanel" : undefined\}/, "the viewer is the open-file tabs' panel while there are tabs");
 assert.match(workbench, /aria-label=\{`\$\{STEP_LABEL\[id\]\} pane`\}/, "step tabs don't share the code surface's \"Review\" name");
-assert.match(workbench, /const STEP_LABEL[^=]*= \{\s*files: "Files",\s*source: "Source",(?:\s*\/\/[^\n]*)*\s*review: "Changes",\s*\}/, "the phone step that shows the changes is named Changes, not a second Review (#6916)");
+assert.match(workbench, /const STEP_LABEL[^=]*= \{\s*files: "Files",\s*source: "Source",(?:\s*\/\/[^\n]*)*\s*review: "Changes",\s*terminal: "Terminal",\s*\}/, "the phone step that shows the changes is named Changes, not a second Review (#6916), and the terminal step is Terminal (#6915)");
 assert.match(workbench, /tabIndex=\{step === id \? 0 : -1\}/, "step tabs rove");
 assert.match(rowsSrc, /aria-label=\{`Viewed: \$\{file\.path\}`\}/, "the Viewed switch keeps one name");
 assert.match(workspace, /aria-label="Broadcast input"/, "Broadcast keeps one name");
@@ -440,7 +440,8 @@ assert.match(panelSrc, /if \(!panel \|\| \(active && active !== document\.body\)
   assert.match(terminal, /function mayTakeStartupFocus\(wrap: HTMLElement \| null\): boolean \{[\s\S]{0,300}current === document\.body\) return true;[\s\S]{0,200}closest\("\[data-terminal-host\]"\)/);
   assert.equal(terminal.match(/if \(mayTakeStartupFocus\(wrap\)\) term\.focus\(\);/g)?.length, 2, "both transports start by the rule");
   assert.match(terminal, /if \(first && !mayTakeStartupFocus\(wrapRef\.current\)\) return;/, "the first activation is a start too");
-  assert.match(drawerLow6, /className="code-term" data-open=\{open \? "true" : undefined\} data-terminal-host=""/);
+  // The drawer's root is the terminal host; as the Terminal step (#6915) it is also the step's panel.
+  assert.match(drawerLow6, /className="code-term"\s+data-open=\{open \? "true" : undefined\}\s+data-step=\{asStep \? "true" : undefined\}\s+data-terminal-host=""/);
   // 36. State in words beside the colour.
   assert.match(prPanel, /<span className="sr-only">\{`, \$\{\(run\.conclusion \?\? run\.status\)\.replace\(\/_\/g, " "\)\}`\}<\/span>/, "a check run says pass or fail");
   assert.match(prPanel, /title=\{step\.detail\}>[\s\S]{0,200}<span className="sr-only">\{`, \$\{step\.detail\}`\}<\/span>/, "a stage step says its state");

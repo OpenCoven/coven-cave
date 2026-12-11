@@ -5,10 +5,11 @@ import { expect, test, type Page } from "@playwright/test";
 // no auto-pick of the newest session. Choosing a session shows its detail in
 // place; "Open workbench" replaces the list with the full-width workbench.
 //
-// Below split width the workbench shows one column at a time, chosen by the
-// Files / Source / Changes step switcher, and the terminal is a drawer whose
-// bar stays on every step rather than a step of its own. Hiding the review
-// rail steps back to Source. "Back to review", the icon button that leads the
+// Below split width the workbench shows one thing at a time, chosen by the
+// Files / Source / Changes / Terminal step switcher (the terminal became a
+// step in #6915: as a drawer over a step it left that step about 60px). The
+// terminal's bar stays on every other step and selects the Terminal step.
+// Hiding the review rail steps back to Source. "Back to review", the icon button that leads the
 // session row (#6911), returns to the list, which stays put.
 //
 // Lives under tests/mobile/ because Playwright's mobile projects
@@ -93,10 +94,20 @@ test.describe("code surface mobile drill-in", () => {
     await expect(page.getByTestId("code-workbench-tree")).toHaveCount(0);
     await expect(page.getByTestId("code-review-rail")).toHaveCount(0);
 
-    // THE COMMITMENT: the shell is a drawer, not a step, so narrowing the room
-    // never takes it away. Its bar is present on every step.
+    // The shell is never out of reach: its bar is present on every step, and
+    // on a phone it is the fourth step (#6915) rather than a drawer stacked
+    // over the one you are reading.
+    await expect(steps.getByRole("tab")).toHaveText(["Files", "Source", "Changes", "Terminal"]);
     const drawerBar = page.getByRole("button", { name: /the terminal drawer/ });
     await expect(drawerBar).toBeVisible();
+    await drawerBar.click();
+    await expect(steps.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+    await expect(page.locator(".code-room__viewer")).toHaveCount(0);
+    // Its bar there goes back to the step it came from.
+    await drawerBar.click();
+    await expect(steps.getByRole("tab", { name: "Source" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("code-terminal-drawer")).toHaveAttribute("aria-hidden", "true");
 
     // Files and Review are reached explicitly, and each replaces the source.
     await steps.getByRole("tab", { name: "Files" }).click();
@@ -166,10 +177,17 @@ test.describe("code surface mobile drill-in", () => {
     expect.soft(Math.abs(rows.actions - rows.title), `the buttons share the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
     expect.soft(Math.abs(rows.status - rows.title), `the live status shares the title's row: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(4);
 
-    for (const name of ["Files", "Source", "Changes"]) {
+    // The terminal is a step (#6915): selecting it once must not leave it
+    // stacked over the other steps, and it gets the same share they do.
+    await steps.getByRole("tab", { name: "Terminal" }).click();
+    await expect(page.getByTestId("code-terminal-workspace")).toBeVisible();
+    for (const name of ["Files", "Source", "Changes", "Terminal"]) {
       await steps.getByRole("tab", { name }).click();
       await expect(steps.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
-      const share = await page.locator(".code-room__body").evaluate((body) => body.getBoundingClientRect().height / window.innerHeight);
+      const share = await page.evaluate((terminal) => {
+        const content = document.querySelector(terminal ? "[data-testid='code-terminal-drawer']" : ".code-room__body")!;
+        return content.getBoundingClientRect().height / window.innerHeight;
+      }, name === "Terminal");
       expect.soft(share, `the ${name} step's share of the screen`).toBeGreaterThanOrEqual(0.32);
     }
   });
