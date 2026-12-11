@@ -14,6 +14,7 @@
 // scripts. It never tags, pushes, commits or merges: those are printed for the
 // maintainer to run. The runbook is docs/workflows/release-train.md.
 
+import { packagingRecord } from "./release-packaging-timings.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -108,7 +109,7 @@ function git(args) {
 }
 
 function gh(args) {
-  return execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  return execFileSync("gh", args, { cwd: ROOT, maxBuffer: 16 * 1024 * 1024, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
 function attempt(read, fallback) {
@@ -331,6 +332,8 @@ const RUNNERS = {
   record({ facts, log }) {
     log(`Handoff record for v${facts.published}. Fill what is not recorded and post it on the release issue:\n`);
     log(handoffRecord(facts));
+    log("");
+    log(packagingRecord(route => JSON.parse(gh(["api", `repos/${REPOSITORY}/${route}`])), `v${facts.published}`, facts.releaseCommit));
     nextLine(log, "`pnpm release:train preflight` when the next release starts.");
     return true;
   },
