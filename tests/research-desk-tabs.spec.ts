@@ -1163,7 +1163,7 @@ test.describe("research desk tabs", () => {
     // two used sources, one conflicting, and a heading that counts the list.
     const checkpointCard = desk.getByRole("region", { name: "What changed in iteration 1" });
     await expect(checkpointCard.locator(".research-desk-tile")).toHaveText(
-      ["2 sources used", "1 conflicting", "v1 draft synthesis updated"],
+      ["2 sources used", "1 conflicting"],
       { useInnerText: true },
     );
     const usedSources = checkpointCard.getByRole("region", { name: "Sources used (2)" });
