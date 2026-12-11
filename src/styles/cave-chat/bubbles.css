@@ -25,6 +25,9 @@
   opacity: 0;
   transition: opacity var(--duration-fast, 120ms) var(--ease-standard, ease);
 }
+.cave-bubble-actions--pending {
+  min-block-size: var(--space-6);
+}
 .group:hover .cave-bubble-actions,
 .group:focus-within .cave-bubble-actions {
   opacity: 1;
@@ -122,6 +125,10 @@
   .cave-bubble-actions,
   .cave-copy-btn-bubble {
     opacity: 1;
+  }
+
+  .cave-bubble-actions--pending {
+    min-block-size: var(--touch-target);
   }
 
   .cave-response-menu .ui-popover-item {

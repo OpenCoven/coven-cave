@@ -277,6 +277,7 @@ describe("StreamingTurnResponse", () => {
   it("keeps committed block identity when the active block changes and renders one live caret", async () => {
     const renderer = await render(response());
     const before = renderer.root.findByProps({ "data-stream-block-id": "t:0-5" });
+    const activeBefore = renderer.root.findByProps({ "data-stream-block-id": "t:6-10" });
 
     await act(async () => {
       renderer.update(
@@ -294,6 +295,7 @@ describe("StreamingTurnResponse", () => {
     });
 
     expect(renderer.root.findByProps({ "data-stream-block-id": "t:0-5" })).toBe(before);
+    expect(renderer.root.findByProps({ "data-stream-block-id": "t:6-14" })).toBe(activeBefore);
     expect(renderer.root.findAllByProps({ "data-stream-caret": true })).toHaveLength(1);
   });
 

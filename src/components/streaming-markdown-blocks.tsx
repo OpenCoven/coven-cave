@@ -175,7 +175,9 @@ export function StreamingMarkdownBlocks({
         if (fenceCandidate && active && isPartialUiFenceOpener(block.source) && isLiveUiFenceAfter(preceding, block.source)) return null;
         return (
           <StreamingBlock
-            key={block.id}
+            // A Markdown range grows as chunks arrive. Keep its renderer and
+            // last readable frame until the updated Markdown is ready.
+            key={block.id.replace(/-\d+$/, "")}
             block={block}
             live={active}
           />

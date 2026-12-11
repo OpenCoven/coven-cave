@@ -1439,6 +1439,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
       </div>
       {/* Always in the DOM (CHAT-D6-04) — visibility is CSS-gated so the
           actions are reachable by keyboard (Tab), screen readers, and touch. */}
+      {pending && content ? <div className="cave-bubble-actions cave-bubble-actions--pending" aria-hidden="true" /> : null}
       {!pending && (content || isError) ? (
         <div className="cave-bubble-actions" role="group" aria-label="Response actions">
           {content && !hideCopyAction ? <CopyBubble text={content} response /> : null}
