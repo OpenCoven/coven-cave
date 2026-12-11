@@ -132,9 +132,11 @@ session.
   approves it itself, so it is not containment. Leaving shell commands out is
   the only setting that keeps AGY's commands inside the granted folders.
 - **A refused action ends the turn.** When AGY refuses a tool call headlessly,
-  it ends the turn. The reply can be empty, and chat then shows "No assistant
-  text returned" after the permission notice. Calls AGY made in parallel with
-  the refused one report done, but never ran.
+  it ends the turn, often with no reply. Chat then shows the permission
+  notice, and in place of a reply: "Antigravity CLI stopped after Cave refused
+  one of its actions, so it sent no reply. The notice above names the action.
+  Grant the folder, or ask for something else." Calls AGY made in parallel
+  with the refused one report done, but never ran.
 - **The context meter is an estimate.** AGY does not report a model's context
   window.
 - **This host only.** Familiars on an SSH host cannot use AGY, and the usage
