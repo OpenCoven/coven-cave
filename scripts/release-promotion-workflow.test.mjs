@@ -248,17 +248,20 @@ test("candidate validation requires signed tag provenance and calls every deferr
       typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"),
   );
   assert.equal(agenticCheckout?.with?.ref, "${{ inputs.ref }}");
+  assert.equal(full.jobs.runtime.with.full, true);
+  assert.equal(full.jobs.runtime.uses, "./.github/workflows/sidecar-qualification.yml");
+  const runtime = (await workflow("sidecar-qualification.yml")).jobs.runtime;
   assert.deepEqual(full.jobs.runtime.strategy.matrix.os, [
     "ubuntu-24.04",
     "windows-latest",
     "macos-15",
   ]);
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /pnpm test:conformance[\s\S]*bash scripts\/sidecar-bundle\.sh[\s\S]*pnpm test:sidecar-runtime/,
   );
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /cargo test --manifest-path src-tauri\/Cargo\.toml --locked sidecar_archive/,
     "Windows sidecar lifecycle coverage remains with the packaged runtime",
   );
