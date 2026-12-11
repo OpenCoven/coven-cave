@@ -46,6 +46,11 @@ jobs:
         run: |
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
           case "$PLATFORM" in ubuntu-24.04|windows-latest|macos-15) ;; *) exit 1 ;; esac
+          # The source-contract tests compare committed multiline text. Preserve
+          # its line endings on Windows, including when replaying older commits.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            git config --global core.autocrlf false
+          fi
 
       - id: checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -61,6 +66,35 @@ jobs:
         with:
           node-version: 24
           cache: ${{ inputs.full && 'pnpm' || '' }}
+
+      - name: Check platform archive extraction
+        id: fixtures
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            fixture=$(mktemp -d)
+            python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("piper/probe", "ok"); z.close()' "$fixture/probe.zip"
+            for script in scripts/sidecar-bundle.sh scripts/whisper-runtime-bundle.sh; do
+              output="$fixture/$(basename "$script")"
+              if grep -q '^extract_zip() {' "$script"; then
+                source <(sed -n '/^extract_zip() {/,/^}/p' "$script")
+                extract_zip "$fixture/probe.zip" "$output"
+              else
+                # The original RC called unzip directly.
+                mkdir -p "$output"
+                unzip -q "$fixture/probe.zip" -d "$output"
+              fi
+              test "$(cat "$output/piper/probe")" = ok
+            done
+          elif [[ -f scripts/bundle-extract-zip.test.mjs ]]; then
+            node --test scripts/bundle-extract-zip.test.mjs
+          fi
+
+      - id: install
+        run: pnpm install --frozen-lockfile
+      - name: Check bundle source and budget contracts
+        id: budget
+        run: node --test scripts/sidecar-bundle-deps.test.mjs
 
       - id: rust_toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-03-27
@@ -83,32 +117,6 @@ jobs:
             libgtk-3-dev \
             libsoup-3.0-dev \
             libjavascriptcoregtk-4.1-dev
-
-      - id: install
-        run: pnpm install --frozen-lockfile
-      - name: Check archive extraction and bundle budget fixtures
-        id: fixtures
-        shell: bash
-        run: |
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            fixture=$(mktemp -d)
-            python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w"); z.writestr("piper/probe", "ok"); z.close()' "$fixture/probe.zip"
-            for script in scripts/sidecar-bundle.sh scripts/whisper-runtime-bundle.sh; do
-              output="$fixture/$(basename "$script")"
-              if grep -q '^extract_zip() {' "$script"; then
-                source <(sed -n '/^extract_zip() {/,/^}/p' "$script")
-                extract_zip "$fixture/probe.zip" "$output"
-              else
-                # The original RC called unzip directly.
-                mkdir -p "$output"
-                unzip -q "$fixture/probe.zip" -d "$output"
-              fi
-              test "$(cat "$output/piper/probe")" = ok
-            done
-          elif [[ -f scripts/bundle-extract-zip.test.mjs ]]; then
-            node --test scripts/bundle-extract-zip.test.mjs
-          fi
-          node --test scripts/sidecar-bundle-deps.test.mjs
 
       - name: Run cross-environment conformance
         id: conformance
@@ -140,11 +148,12 @@ jobs:
             checkout=${{ steps.checkout.outcome }}
             action_setup=${{ steps.action_setup.outcome }}
             setup_node=${{ steps.setup_node.outcome }}
+            fixtures=${{ steps.fixtures.outcome }}
+            budget=${{ steps.budget.outcome }}
             rust_toolchain=${{ steps.rust_toolchain.outcome }}
             rust_cache=${{ steps.rust_cache.outcome }}
             linux_deps=${{ steps.linux_deps.outcome }}
             install=${{ steps.install.outcome }}
-            fixtures=${{ steps.fixtures.outcome }}
             conformance=${{ steps.conformance.outcome }}
             bundle=${{ steps.bundle.outcome }}
             smoke=${{ steps.smoke.outcome }}
