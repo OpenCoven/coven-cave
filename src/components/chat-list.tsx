@@ -11,6 +11,7 @@ import { Icon } from "@/lib/icon";
 import { modelIcon, modelLabel } from "@/lib/model-label";
 import { useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useIsCoarsePointer } from "@/lib/use-viewport";
+import { useOwnPageHeading } from "@/components/page-heading";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { truncateBranch } from "@/lib/truncate-middle";
@@ -217,6 +218,9 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // activity bands are computed from the same clock, keeps a session that ages
   // out of "Today" from sitting under the wrong header until the list reloads.
   const minuteTick = useMinuteTick();
+  // The list draws its own "Chats" h1 outside the compact layout; while it
+  // does, the workspace shell drops its hidden "Chat" h1 (#6781).
+  useOwnPageHeading(!compact);
   // Scope the project rail to what the active familiar is granted; with no
   // active familiar (all-familiars view) this loads every project as before.
   const { projects } = useProjects({ familiarId: familiar?.id ?? null });

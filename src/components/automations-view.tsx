@@ -70,6 +70,8 @@ import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { invalidateSurfaceResources, readSurfaceResource } from "@/lib/surface-warmup-registry";
 import { useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
+import { useMediaQuery } from "@/lib/use-viewport";
+import { useOwnPageHeading } from "@/components/page-heading";
 // Component-imported, not added to the globals.css facade: this sheet then
 // ships with the dynamically-imported AutomationsView chunk instead of the
 // root bundle every route downloads (#3264 pattern). On the facade it put the
@@ -929,6 +931,11 @@ export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onE
   // hides the list until collapsed again. Reminder details keep the rail.
   const [detailExpanded, setDetailExpanded] = useState(false);
   const cronDetailExpanded = detailExpanded && Boolean(selectedCodex);
+  // The "Routines" h1 sits in the list column. An open detail hides that
+  // column below md and whenever a cron detail is expanded; otherwise the
+  // title is on screen and the workspace shell drops its hidden h1 (#6781).
+  const listColumnBesideDetail = useMediaQuery("(min-width: 48rem)");
+  useOwnPageHeading(!detailOpen || (!cronDetailExpanded && listColumnBesideDetail));
 
   // At-a-glance operational summary for the header: how many automations are
   // live vs paused. Crons fire server-side, so they don't contribute a next-fire
