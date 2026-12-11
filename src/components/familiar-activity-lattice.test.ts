@@ -64,9 +64,13 @@ assert.doesNotMatch(
 // at all: a shade with no readout is a picture, not a measure.
 assert.match(
   lattice,
-  /title=\{`\$\{day\.label\} · \$\{sessionCount\(day\.count\)\}`\}/,
+  /data-tip=\{`\$\{day\.label\} · \$\{sessionCount\(day\.count\)\}`\}/,
   "day cells report their own day and count on hover",
 );
+// The readout is the shared data tip, which looks like the chart tooltip. A
+// native title waits a second and is drawn by the OS, outside the theme.
+assert.match(lattice, /useHeatTip\(\)/, "the lattice uses the shared data tip");
+assert.doesNotMatch(lattice, /\stitle=\{/, "no cell falls back to a native title box");
 // The quarter reuses the shared Sparkline rather than a second hand-rolled bar
 // chart; the primitive owns the hover readout, so the week's own span is what
 // it reports. This also keeps one trend rendering in the app instead of two.

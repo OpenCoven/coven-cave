@@ -2,7 +2,7 @@
 
 import { FamiliarHealCard } from "@/components/familiar-heal-card";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_WINDOW,
@@ -11,12 +11,13 @@ import {
 } from "@/lib/analytics-window";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
 import { DisclosurePanel, disclosureCount } from "@/components/ui/disclosure";
-import { PulseBars } from "@/components/ui/pulse-bars";
+import { PulseChart } from "@/components/familiar-pulse-chart";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Icon } from "@/lib/icon";
 import type { SelfHealRequest } from "@/lib/familiar-heal-requests";
 import type { FamiliarOutcomeCounts } from "@/lib/familiar-outcomes";
 import { pulseTotal, type PulseDay } from "@/lib/session-pulse";
+import { pulseSeriesForWindow } from "@/lib/session-pulse-series";
 import { FamiliarActivityLattice } from "@/components/familiar-activity-lattice";
 import type { ActivityLattice } from "@/lib/activity-lattice";
 import type { SessionRow } from "@/lib/types";
@@ -236,8 +237,12 @@ export const StatBand = memo(function StatBand({
     setFlipped((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const pulse = model.sessionPulse;
-  const pulseSessions = pulseTotal(pulse);
+  // The pulse follows the page's window. Its points are the activity lattice's
+  // own days (weeks, for ALL), so the tile and the year grid cannot disagree.
+  const pulse = useMemo(
+    () => pulseSeriesForWindow(model.activityLattice, windowDays),
+    [model.activityLattice, windowDays],
+  );
   const { activeNow, busiest, lastActive, perWeek } = deriveScopedActivityCadence(sessions, now, windowDays);
   const failed = sessions.filter(isFailed).length;
   const completed = sessions.length - failed;
@@ -464,9 +469,9 @@ export const StatBand = memo(function StatBand({
         </span>
       </button>
 
-      <section className="fa-stat fa-stat--pulse" aria-label="14-day pulse">
+      <section className="fa-stat fa-stat--pulse" aria-label="Session pulse">
         <span className="fa-stat__head">
-          14-day pulse
+          Pulse
           <CovenButton
             variant="ghost"
             density="compact"
@@ -486,18 +491,13 @@ export const StatBand = memo(function StatBand({
           </CovenButton>
         </span>
         <div className="fa-pulse-reading">
-          <b className="fa-stat__value">{pulseSessions}</b>
-          <span>session{pulseSessions === 1 ? "" : "s"}</span>
+          <b className="fa-stat__value">{pulse.total}</b>
+          <span>
+            session{pulse.total === 1 ? "" : "s"} · {pulse.span}{pulse.unit === "week" ? ", by week" : ""}
+          </span>
           {lastActive && <span className="fa-pulse-reading__last">Last active <RelativeTime iso={lastActive} /></span>}
         </div>
-        <PulseBars
-          pulse={pulse}
-          label={`14-day activity: ${pulseSessions} session${pulseSessions === 1 ? "" : "s"}. Select a day to filter recent sessions.`}
-          size="md"
-          showTips
-          onSelectDay={onSelectDay}
-          selectedKey={selectedDayKey}
-        />
+        <PulseChart series={pulse} onSelectDay={onSelectDay} selectedDayKey={selectedDayKey} />
       </section>
     </div>
   );

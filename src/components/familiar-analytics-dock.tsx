@@ -1,6 +1,7 @@
 "use client";
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import dynamic from "next/dynamic";
 import { memo } from "react";
 import { COUNT_DEFINITIONS, COUNT_LABELS } from "@/lib/familiar-counts";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
@@ -33,9 +34,22 @@ export type ContractPropertyDetail = {
   body: string[];
 };
 
-/** Ring geometry — shared by the dock's compact ring and the trust modal. */
-const RING_RADIUS = 42;
-export const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+/** The ring's box in pixels, per size. Matches `.fa-ring--sm` and `.fa-ring--lg`. */
+const RING_SIZE = { sm: 56, lg: 132 } as const;
+
+/** The empty ring: what an unmeasured familiar shows, and what holds the space while the arc loads. */
+function RingTrack() {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden>
+      <circle className="fa-ring__track" cx="50" cy="50" r="42" />
+    </svg>
+  );
+}
+
+const TrustRingBody = dynamic(() => import("./familiar-trust-ring.recharts"), {
+  ssr: false,
+  loading: () => <RingTrack />,
+});
 
 /** Map a confidence label to a tier class so every trust readout agrees. */
 export function confidenceTier(
@@ -65,32 +79,22 @@ export const TrustRing = memo(function TrustRing({
   // One clamped number feeds both the arc and the printed score — an
   // out-of-range value must not let the ring and the digits disagree.
   const score = confidence.hasData ? Math.max(0, Math.min(100, confidence.score)) : null;
-  const dash = score === null ? 0 : (score / 100) * RING_CIRCUMFERENCE;
   const tier = confidence.hasData ? confidenceTier(confidence.label) : "none";
+  const summary = score === null
+    ? "Trust not measured yet — no thread self-reports"
+    : `Trust ${score} of 100, ${confidence.label}, from ${confidence.reportCount} thread report${confidence.reportCount === 1 ? "" : "s"}`;
   // In the dock the ring sits inside a button that already names the score, so
   // it is decoration. As the trust modal's hero it IS the headline — hiding it
   // would leave assistive tech with no score at all.
   const ringAria = size === "lg"
-    ? {
-        role: "img" as const,
-        "aria-label": score === null
-          ? "Trust not measured yet — no thread self-reports"
-          : `Trust ${score} of 100, ${confidence.label}, from ${confidence.reportCount} thread report${confidence.reportCount === 1 ? "" : "s"}`,
-      }
+    ? { role: "img" as const, "aria-label": summary }
     : { "aria-hidden": true as const };
   return (
     <span className={`fa-ring fa-ring--${size} fa-ring--${tier}`} {...ringAria}>
-      <svg viewBox="0 0 100 100" aria-hidden>
-        <circle className="fa-ring__track" cx="50" cy="50" r={RING_RADIUS} />
-        <circle
-          className="fa-ring__value"
-          cx="50"
-          cy="50"
-          r={RING_RADIUS}
-          strokeDasharray={`${dash} ${RING_CIRCUMFERENCE}`}
-          transform="rotate(-90 50 50)"
-        />
-      </svg>
+      {/* With no reports there is no arc to draw, so the chart is not loaded for it. */}
+      {score === null
+        ? <RingTrack />
+        : <TrustRingBody score={score} size={RING_SIZE[size]} summary={size === "lg" ? summary : null} />}
       <span className="fa-ring__label" aria-hidden={size === "lg"}>
         <strong>{score ?? "—"}</strong>
         {size === "lg" ? <span>{confidence.hasData ? confidence.label : "No data"}</span> : null}

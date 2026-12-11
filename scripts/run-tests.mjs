@@ -1066,6 +1066,7 @@ export const SUITES = {
     "src/lib/milestone-defs.test.ts",
     "src/lib/mission-defs.test.ts",
     "src/lib/session-pulse.test.ts",
+    "src/lib/session-pulse-series.test.ts",
     "src/lib/activity-lattice.test.ts",
     "src/components/familiar-activity-lattice.test.ts",
     "src/lib/session-trace.test.ts",
@@ -1076,6 +1077,7 @@ export const SUITES = {
     "src/lib/signal-trends.test.ts",
     "src/lib/familiar-analytics-insight.test.ts",
     "src/lib/familiar-runtime-chart-data.test.ts",
+    "src/lib/familiar-signal-chart-data.test.ts",
     "src/lib/familiar-heal-requests.test.ts",
     "src/lib/familiar-outcomes.test.ts",
     "src/lib/thread-self-report.test.ts",
@@ -2836,6 +2838,8 @@ const ALIAS_LOADER = new Set([
   "src/components/familiar-analytics-view.test.ts",
   "src/lib/thread-confidence.test.ts",
   "src/lib/signal-trends.test.ts",
+  // familiar-signal-chart-data reads the metric keys and labels via "@/lib/…".
+  "src/lib/familiar-signal-chart-data.test.ts",
   "src/lib/server/familiar-self-reports.test.ts",
   "src/lib/server/milestones-ledger.test.ts",
   // run-history-guards imports local-origin via "@/lib/…" alias

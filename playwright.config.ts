@@ -100,6 +100,8 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // familiar-runtime-charts joins too (#6735): the runtime performance charts
 // draw model names and figures in SVG, which does not wrap or clip itself, so
 // they are measured at phone width as well.
+// The stat band and Confidence panel chart specs also run via
+// CHART_SURFACE_SPECS.
 // projects-page joins too (#6811): the Projects page folds its columns by
 // its own width, which only a phone-width run can measure.
 const MOBILE_SURFACE_SPECS =
