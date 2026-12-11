@@ -1,6 +1,5 @@
 import { parseCodexRrule, RRULE_DAY_LABEL } from "./codex-automation-form.ts";
 import { hasUnpairedUtf16Surrogate } from "./utf16.ts";
-import { agySurfaceUnavailableMessage, isAgyHarness } from "./agy-surfaces.ts";
 
 export const RESEARCH_MISSION_MODES = [
   "brief",
@@ -437,6 +436,7 @@ export const RESEARCH_HARNESS_IDS = [
   "grok",
   "openclaw",
   "opencode",
+  "agy",
 ] as const;
 
 export type CreateResearchMissionInput = {
@@ -1124,10 +1124,6 @@ export function validateCreateResearchMissionInput(
       typeof rawHarness !== "string"
       || !(RESEARCH_HARNESS_IDS as readonly string[]).includes(rawHarness)
     ) {
-      // #6856: name AGY's limit in words rather than as a list of ids.
-      if (isAgyHarness(rawHarness)) {
-        return { ok: false, error: agySurfaceUnavailableMessage("research") };
-      }
       return {
         ok: false,
         error: `harness must be one of: ${RESEARCH_HARNESS_IDS.join(", ")}`,

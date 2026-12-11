@@ -1441,10 +1441,9 @@ test("a zero source target reports the count alone, never \"N/0 src\"", () => {
   // Codex local mode (#6049) is chat-only for now. Research launches through
   // the daemon, bypassing the chat preflight that keeps a turn on its local
   // server, and local mode disables web search.
-  // The Antigravity CLI is chat-only until its Coven recipe lands (#6860):
-  // research launches through the daemon, and Cave's direct AGY runner is
-  // chat's. Research support is #6856.
-  const notResearchRuntimes = new Set(["codex-ollama", "codex-lmstudio", "agy"]);
+  // The Antigravity CLI is accepted: the flow executor refuses it at launch
+  // when the installed Coven has no AGY runtime (#6856).
+  const notResearchRuntimes = new Set(["codex-ollama", "codex-lmstudio"]);
   assert.deepEqual(
     [...RESEARCH_HARNESS_IDS].sort(),
     COMPATIBILITY_ADAPTERS.map((adapter) => adapter.id).filter((id) => !notResearchRuntimes.has(id)).sort(),
