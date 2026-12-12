@@ -221,6 +221,7 @@ test("every job that checks out the PR tree runs the freshness guard", () => {
     "ios",
     "frontend-validation",
     "frontend-bundle",
+    "frontend-e2e-build",
     "frontend-e2e",
     "frontend-e2e-agentic",
     "windows-conformance",
