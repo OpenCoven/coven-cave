@@ -922,12 +922,10 @@ export function loadState(): Promise<CaveState> {
   );
 }
 
-/** A coherent, lock-protected snapshot for the frequent daemon status poll. */
-export function loadDaemonStatusSnapshot(): Promise<{ config: CaveConfig; state: CaveState }> {
-  return withCaveHomeReconciledStores(["cave-config.json", "cave-state.json"], async () => ({
-    config: await loadConfigUnlocked(),
-    state: await loadStateUnlocked(),
-  }));
+/** A coherent, cached snapshot for the frequent daemon status poll. */
+export async function loadDaemonStatusSnapshot(): Promise<{ config: CaveConfig; state: CaveState }> {
+  const [config, state] = await Promise.all([loadConfig(), loadState()]);
+  return { config, state };
 }
 
 async function saveStateUnlocked(state: CaveState): Promise<void> {

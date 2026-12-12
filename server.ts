@@ -60,15 +60,15 @@ import {
   windowsAclProbeTimedOut,
   windowsAclProbeTimeoutStage,
 } from "./src/lib/server/client-v1/path-ownership.ts";
-import { createDeviceAccessStore } from "./src/lib/server/device-access/store.ts";
-import { createDeviceAccessGateway } from "./src/lib/server/device-access/gateway.ts";
-import { deferDeviceAccessStore } from "./src/lib/server/device-access/deferred.ts";
 import { managedNodeSpawnEnv } from "./src/lib/server/managed-node-toolchain.ts";
-import { warmHarnessSpawnPath } from "./src/lib/harness-spawn-env.ts";
+import { warmHarnessSpawnPath } from "./src/lib/spawn-path-warmup.ts";
 import {
   createRemoteJsonCompression,
   shouldCompressRemoteRequest,
 } from "./src/lib/server/remote-json-compression.ts";
+import { createDeviceAccessStore } from "./src/lib/server/device-access/store.ts";
+import { createDeviceAccessGateway } from "./src/lib/server/device-access/gateway.ts";
+import { deferDeviceAccessStore } from "./src/lib/server/device-access/deferred.ts";
 
 const require = createRequire(import.meta.url);
 const pty: typeof import("node-pty") = require("node-pty");
