@@ -94,3 +94,38 @@ test("opening a saved flow keeps pending edits and chat, and refreshes a clean l
   assert.deepEqual(dirty.getMeta(), { familiarId: "nova", sessionId: "thread" });
   assert.equal(openBuilderStore(null, { savedFlow: changed }).getState().doc, changed);
 });
+
+test("a late save acknowledges only the submitted revision", () => {
+  const store = openBuilderStore(null);
+  const { doc, revision } = store.getState();
+  store.dispatch({ type: "edit", next: { ...doc, name: "Still editing" }, label: "Rename", nodeIds: [] });
+  store.dispatch({ type: "mark-saved", doc, revision, at: doc.updatedAt });
+  assert.equal(store.getState().doc.name, "Still editing");
+  assert.equal(store.getState().saved, doc);
+});
+
+test("closing a stale window cannot overwrite newer edits or revive a discarded draft", () => {
+  const storage = memoryStorage();
+  const first = openBuilderStore(storage);
+  first.flush();
+  const second = openBuilderStore(storage);
+  second.dispatch({ type: "edit", next: { ...second.getState().doc, name: "Newer" }, label: "Rename", nodeIds: [] });
+  second.flush();
+  first.flush();
+  assert.equal(openBuilderStore(storage).getState().doc.name, "Newer");
+  discardBuilderDraft(storage, first.flowId);
+  second.flush();
+  assert.equal(storage.data.has(BUILDER_DRAFT_KEY_PREFIX + first.flowId), false);
+});
+
+test("a save response after leaving cannot select the old workflow again", () => {
+  const storage = memoryStorage();
+  const old = openBuilderStore(storage);
+  old.flush();
+  const next = openBuilderStore(storage, { draftId: "missing" });
+  next.flush();
+  const { doc, revision } = old.getState();
+  old.dispatch({ type: "mark-saved", doc, revision, at: doc.updatedAt });
+  assert.equal(openBuilderStore(storage).flowId, next.flowId);
+  assert.equal(openBuilderStore(storage, { draftId: old.flowId }).getState().saved?.id, old.flowId);
+});

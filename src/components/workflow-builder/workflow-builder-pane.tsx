@@ -27,7 +27,7 @@ import {
   type FlowParamValue,
 } from "@/lib/flow/flow-doc";
 import { removeNodeAndHeal } from "@/lib/flow/flow-ops";
-import { canRedo, canUndo, draftStatus, type DraftStatus } from "@/lib/flow/flow-builder-state";
+import { canRedo, canUndo, draftStatus, isFlowDoc, type DraftStatus } from "@/lib/flow/flow-builder-state";
 import { stepDescription } from "@/lib/flow/flow-builder-layout";
 import type { FlowBuilderStore } from "@/lib/flow/flow-builder-store";
 import { relativeTime } from "@/lib/relative-time";
@@ -51,12 +51,14 @@ type Props = {
   familiars: readonly Familiar[];
   /** Starter prompts for an empty draft; each sends into the chat. */
   starters: ReactNode;
+  onKeepCopy: () => void;
   onNewDraft: () => void;
   onDiscardDraft: () => void;
 };
 
-export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, onDiscardDraft }: Props) {
+export function WorkflowBuilderPane({ store, familiars, starters, onKeepCopy, onNewDraft, onDiscardDraft }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const conflict = useSyncExternalStore(store.subscribe, store.hasConflict, store.hasConflict);
   const { doc } = state;
   const status = draftStatus(state);
   const { announce } = useAnnouncer();
@@ -118,18 +120,23 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
   };
 
   const save = async () => {
+    if (saving || !store.checkCurrent()) return;
     setSaving(true);
     setSaveError(null);
     try {
       const response = await fetch("/api/flows", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ flow: doc }),
+        body: JSON.stringify({ flow: doc, expectedUpdatedAt: state.saved?.updatedAt ?? null }),
       });
       const json = (await response.json().catch(() => null)) as { ok?: boolean; flow?: FlowDoc; error?: string } | null;
-      if (!json?.ok || !json.flow) throw new Error(json?.error ?? `HTTP ${response.status}`);
-      store.dispatch({ type: "mark-saved", doc: json.flow, at: new Date().toISOString() });
-      announce(`Saved ${json.flow.name}.`);
+      if (response.status === 409) {
+        store.markConflict();
+        return;
+      }
+      if (!response.ok || !json?.ok || !isFlowDoc(json.flow) || json.flow.id !== doc.id) throw new Error(json?.error ?? `HTTP ${response.status}`);
+      store.dispatch({ type: "mark-saved", revision: state.revision, doc: json.flow, at: new Date().toISOString() });
+      announce(store.getState().revision === state.revision ? `Saved ${json.flow.name}.` : "Saved the previous version. Your latest changes are still unsaved.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "save failed";
       setSaveError(`Couldn’t save the workflow: ${message}.`);
@@ -213,7 +220,7 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
           variant="primary"
           className="wfb-pane__save"
           loading={saving}
-          disabled={saving || status === "saved"}
+          disabled={conflict || saving || status === "saved"}
           onClick={() => void save()}
         >
           {status === "saved" ? "Saved" : "Save"}
@@ -245,7 +252,11 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
         </OverflowMenu>
       </header>
 
-      {saveError ? (
+      {conflict ? (
+        <div className="wfb-pane__banner">
+          <ErrorState compact headline="This workflow changed elsewhere. Keep your edits as a new draft before leaving." actions={<Button size="xs" onClick={onKeepCopy}>Keep a copy</Button>} />
+        </div>
+      ) : saveError ? (
         <div className="wfb-pane__banner">
           <ErrorState compact headline={saveError} actions={<Button size="xs" onClick={() => void save()}>Try again</Button>} />
         </div>

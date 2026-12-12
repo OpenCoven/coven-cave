@@ -34,12 +34,16 @@ export class FlowBuilderStore {
   private meta: FlowBuilderMeta;
   private readonly listeners = new Set<() => void>();
   private readonly storage: BuilderStorage | null;
+  private baseline: string | null;
+  private conflict = false;
+  private pending = true;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(state: FlowBuilderState, meta: FlowBuilderMeta, storage: BuilderStorage | null) {
     this.state = state;
     this.meta = meta;
     this.storage = storage;
+    this.baseline = readStorage(storage, BUILDER_DRAFT_KEY_PREFIX + state.doc.id);
   }
 
   get flowId(): string {
@@ -61,7 +65,11 @@ export class FlowBuilderStore {
     const next = flowBuilderReducer(this.state, action);
     if (next === this.state) return;
     this.state = next;
-    this.schedulePersist();
+    if (action.type === "mark-saved") {
+      this.pending = true;
+      // A delayed response may belong to a studio that has already closed.
+      this.persistNow(false);
+    } else this.schedulePersist();
     for (const listener of this.listeners) listener();
   };
 
@@ -98,6 +106,21 @@ export class FlowBuilderStore {
     this.schedulePersist();
   };
 
+  hasConflict = () => this.conflict;
+
+  markConflict = () => {
+    if (this.conflict) return;
+    this.conflict = true;
+    for (const listener of this.listeners) listener();
+  };
+
+  checkCurrent = () => {
+    if (this.storage && readStorage(this.storage, BUILDER_DRAFT_KEY_PREFIX + this.flowId) !== this.baseline) {
+      this.markConflict();
+    }
+    return !this.conflict;
+  };
+
   /** Write any pending change now (on unmount or before discarding). */
   flush = (): void => {
     if (this.persistTimer) clearTimeout(this.persistTimer);
@@ -106,6 +129,7 @@ export class FlowBuilderStore {
   };
 
   private schedulePersist(): void {
+    this.pending = true;
     if (!this.storage) return;
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = setTimeout(() => {
@@ -114,12 +138,18 @@ export class FlowBuilderStore {
     }, PERSIST_DELAY_MS);
   }
 
-  private persistNow(): void {
-    if (!this.storage) return;
+  private persistNow(select = true): void {
+    if (!this.storage || !this.pending || !this.checkCurrent()) return;
     try {
       const record = persistBuilderDraft(this.state, { ...this.meta, now: new Date().toISOString() });
-      this.storage.setItem(`${BUILDER_DRAFT_KEY_PREFIX}${this.flowId}`, JSON.stringify(record));
-      this.storage.setItem(BUILDER_LAST_DRAFT_KEY, this.flowId);
+      const previous = readBuilderDraft(this.storage, this.flowId) && this.baseline ? JSON.parse(this.baseline) : null;
+      if (!previous || JSON.stringify({ ...previous, updatedAt: record.updatedAt }) !== JSON.stringify(record)) {
+        const raw = JSON.stringify(record);
+        this.storage.setItem(BUILDER_DRAFT_KEY_PREFIX + this.flowId, raw);
+        this.baseline = raw;
+      }
+      this.pending = false;
+      if (select) this.storage.setItem(BUILDER_LAST_DRAFT_KEY, this.flowId);
     } catch {
       // Storage full or unavailable: the draft still lives in this tab.
     }

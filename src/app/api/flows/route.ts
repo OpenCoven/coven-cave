@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readJsonBody, rejectNonLocalRequest } from "@/lib/server/api-security";
-import { deleteFlow, listFlows, loadFlow, saveFlow } from "@/lib/server/flow-store";
+import { FlowConflict, deleteFlow, listFlows, loadFlow, saveFlow } from "@/lib/server/flow-store";
 import type { FlowDoc } from "@/lib/flow/flow-doc";
 
 export const dynamic = "force-dynamic";
@@ -24,19 +24,19 @@ export async function POST(req: Request) {
   const forbidden = rejectNonLocalRequest(req);
   if (forbidden) return forbidden;
 
-  const parsed = await readJsonBody<{ flow?: FlowDoc }>(req, MAX_FLOW_JSON_BYTES);
+  const parsed = await readJsonBody<{ flow?: FlowDoc; expectedUpdatedAt?: string | null }>(req, MAX_FLOW_JSON_BYTES);
   if (!parsed.ok) return parsed.response;
   const flow = parsed.body.flow;
   if (!flow || typeof flow.id !== "string" || !flow.id.trim()) {
     return NextResponse.json({ ok: false, error: "flow.id required" }, { status: 400 });
   }
   try {
-    const saved = await saveFlow(flow);
+    const saved = await saveFlow(flow, parsed.body.expectedUpdatedAt);
     return NextResponse.json({ ok: true, flow: saved });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "save failed" },
-      { status: 400 },
+      { status: err instanceof FlowConflict ? 409 : 400 },
     );
   }
 }

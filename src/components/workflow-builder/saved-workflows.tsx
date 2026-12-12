@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,6 +18,7 @@ export function SavedWorkflows({ onOpen, familiars }: { onOpen: (doc: FlowDoc) =
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const confirm = useConfirm();
   const { announce } = useAnnouncer();
 
@@ -49,6 +50,7 @@ export function SavedWorkflows({ onOpen, familiars }: { onOpen: (doc: FlowDoc) =
       if (!response.ok || !result.ok) throw Error();
       if (remove) {
         setFlows((previous) => previous?.filter((item) => item.id !== flow.id) ?? []);
+        heading.current?.focus();
         announce(`Deleted ${flow.name}.`);
       } else {
         if (result.flow?.id !== flow.id) throw Error();
@@ -63,7 +65,7 @@ export function SavedWorkflows({ onOpen, familiars }: { onOpen: (doc: FlowDoc) =
 
   return (
     <section aria-label="Saved workflows" className="@container p-4">
-      <h2>Saved workflows</h2>
+      <h2 ref={heading} tabIndex={-1} className="focus-ring">Saved workflows</h2>
       {error && <ErrorState compact headline={error} actions={<Button onClick={() => setAttempt((value) => value + 1)}>Reload workflows</Button>} />}
       {!error && !flows && <div role="status" aria-label="Loading saved workflows"><SkeletonRows count={2} /></div>}
       {flows?.length === 0 && <EmptyState compact headline="No saved workflows" />}
@@ -71,10 +73,12 @@ export function SavedWorkflows({ onOpen, familiars }: { onOpen: (doc: FlowDoc) =
         const familiarId = readBuilderDraft(browserBuilderStorage(), flow.id)?.familiarId;
         const familiar = familiars.find((item) => item.id === familiarId)?.display_name ?? familiarId;
         const triggers = flow.nodes.filter((node) => catalogNode(node.type)?.isTrigger).map((node) => node.name);
-        return <li key={flow.id} className="flex flex-col gap-2 py-2 @sm:flex-row @sm:items-center">
-          <Button variant="ghost" disabled={busy !== null} onClick={() => void select(flow)}>{flow.name}</Button>
-          <span>{triggers.join(", ") || "No trigger"} · Saved {relativeTime(flow.updatedAt)}{familiar ? ` · ${familiar}` : ""}</span>
-          <Button variant="ghost" disabled={busy !== null} aria-label={`Delete ${flow.name}`} onClick={() => void select(flow, true)}>Delete</Button>
+        return <li key={flow.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <Button variant="ghost" className="min-w-0 max-w-full justify-self-start" title={flow.name} disabled={busy !== null} onClick={() => void select(flow)}>
+            <span className="truncate">{flow.name}</span>
+          </Button>
+          <span className="col-start-1 row-start-2 wrap-anywhere px-3 text-muted-foreground @md:col-start-2 @md:row-start-1">{triggers.join(", ") || "No trigger"} · Saved {relativeTime(flow.updatedAt)}{familiar ? ` · ${familiar}` : ""}</span>
+          <Button variant="ghost" className="col-start-2 row-span-2 row-start-1 @md:col-start-3 @md:row-span-1" disabled={busy !== null} aria-label={`Delete ${flow.name}`} onClick={() => void select(flow, true)}>Delete</Button>
         </li>;
       })}</ul>
     </section>
