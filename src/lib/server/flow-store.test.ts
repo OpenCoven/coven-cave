@@ -44,6 +44,13 @@ try {
   await saveFlow(flow);
   const loaded = await loadFlow("defaults");
   assert.ok(loaded, "saved flow can be loaded");
+  const concurrent = await Promise.allSettled(["First", "Second"].map(name =>
+    saveFlow({ ...loaded, name }, loaded.updatedAt)));
+  assert.equal(concurrent.filter(result => result.status === "fulfilled").length, 1);
+  const winner = await loadFlow(loaded.id);
+  assert.ok(winner);
+  assert.equal(winner.name, "First");
+  assert.deepEqual(await saveFlow({ ...loaded, name: "First" }, loaded.updatedAt), winner, "retry after lost response is idempotent");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.disabled, undefined, "enabled default is omitted");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.displayNote, undefined, "display-note default is omitted");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.settings, undefined, "execution-setting defaults are omitted");

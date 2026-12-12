@@ -1147,14 +1147,44 @@ test.describe("research desk tabs", () => {
     for (const mission of MISSIONS) {
       await expect(rail.getByRole("button", { name: new RegExp(mission.title) })).toBeVisible();
     }
-    // The checkpoint attention line derives from the full mission set.
-    await expect(rail.getByText(/1 checkpoint waiting/)).toBeVisible();
+    // The attention line derives from the full mission set and uses the
+    // "Waiting on you" group's words (#6917).
+    await expect(rail.getByText(/1 waiting on you/)).toBeVisible();
+    // The run list's headings follow the same groups, words and order as the
+    // scope chips (decision 14 on #6910).
+    await expect(rail.locator(".research-mission-nav__section-title > span:first-child")).toHaveText([
+      "Running", "Waiting on you", "Failed", "Finished",
+    ]);
+    // Every surface reads the same groups and words (#6917): the header counts
+    // Running and the review pill counts Waiting on you. Wide layouts carry
+    // no second, unnumbered dot on the Desk tab.
+    await expect(page.locator(".role-surface-status")).toContainText(/· 1 running/);
+    const pill = page.locator(".research-desk__status-review");
+    const tabDot = page.locator(".research-desk__tab-dot");
+    await expect(pill).toHaveText(/^1 waiting on you/);
+    await deskTab(page, /^Library/).click();
+    await expect(deskTab(page, /^Desk/)).toHaveAccessibleName("Desk");
+    await expect(tabDot).toBeHidden();
+    await expect(pill).toHaveText(/^1 waiting on you/);
+    // Phones hide the pill below 560px, so the Desk tab keeps its dot there
+    // and speaks the pill's words (decision 15a on #6910).
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(pill).toBeHidden();
+    await expect(tabDot).toBeVisible();
+    await expect(deskTab(page, /^Desk/)).toHaveAccessibleName("Desk — 1 waiting on you");
+    if (wide) await page.setViewportSize(wide);
+    await expect(tabDot).toBeHidden();
+    await deskTab(page, /^Desk/).click();
+    await expect(tabDot).toHaveCount(0);
 
     // 6-phase stepper: Scope first, six phases, and the runner's plumbing
     // "trigger" step (present in the mock data) never renders a label.
     const steps = desk.locator(".research-desk-stepper__track .research-desk-step");
     await expect(steps).toHaveCount(6);
     await expect(steps.first()).toContainText("Scope");
+    // The phase that waits on a person is called Decide (Cave #6919).
+    await expect(steps.nth(4)).toContainText("Decide");
     await expect(steps.last()).toContainText("Publish");
     // Publish stays pending until something is published (Cave #6918): this
     // checkpoint is at iteration 1 of 4 and has only a working draft.
@@ -1166,6 +1196,22 @@ test.describe("research desk tabs", () => {
     // bar: Continue to iteration 2 of 4 + Finish now on the left, Cancel/Archive
     // on the right.
     await expect(desk.locator("#research-mission-title")).toHaveText(CHECKPOINT_MISSION.title);
+    // Plain words, not raw values: the mode, the attention group and the
+    // iteration; the reason stands without a kicker repeating the status
+    // (Cave #6919).
+    await expect(desk.locator(".research-mission-detail__eyebrow").first()).toHaveText(
+      /^Sweep · Waiting on you · Iteration 1 of 4 · updated /,
+    );
+    await expect(desk.locator(".research-mission-decision")).toHaveText("Checkpoint after every pass for review.");
+    // Every number on the checkpoint card matches a visible list (Cave #6918):
+    // two used sources, one conflicting, and a heading that counts the list.
+    const checkpointCard = desk.getByRole("region", { name: "What changed in iteration 1" });
+    await expect(checkpointCard.locator(".research-desk-tile")).toHaveText(
+      ["2 sources used", "1 conflicting"],
+      { useInnerText: true },
+    );
+    const usedSources = checkpointCard.getByRole("region", { name: "Sources used (2)" });
+    await expect(usedSources.getByRole("listitem")).toHaveCount(2);
     const actions = desk.locator(".research-mission-actions");
     // Continue's accessible name is its full-consequence aria-label, so match
     // the visible iteration text instead of the role name.
@@ -1215,6 +1261,9 @@ test.describe("research desk tabs", () => {
       "The research session crashed before publishing.",
     );
     await expect(desk.locator(".research-mission-actions").getByRole("button", { name: /^Retry/ })).toBeVisible();
+    // The run's failure owns the only Retry; a history-loading failure, if
+    // any, offers Reload history instead (Cave #6918).
+    await expect(desk.getByRole("button", { name: /^Retry/ })).toHaveCount(1);
 
     await desk.getByRole("button", { name: "View diagnostics" }).click();
     const diagnostics = page.getByRole("dialog", { name: /Research.*Diagnostics/ });
@@ -1244,9 +1293,9 @@ test.describe("research desk tabs", () => {
     const title = page.locator("#research-mission-title");
     await expect(title).toHaveText(question);
     await deskTab(page, /^Library/).click();
-    await page.getByRole("button", { name: /^2 review/ }).click();
+    await page.getByRole("button", { name: /^2 waiting on you/ }).click();
     await expect(title).toHaveText(question);
-    const conflict = page.getByRole("button", { name: /Review conflicting evidence/ });
+    const conflict = page.getByRole("button", { name: /^1\s*conflicting$/ });
     await conflict.click();
     const sources = page.getByRole("tabpanel", { name: /^Sources/ });
     await expect(sources.getByRole("button", { name: /^Vendor benchmarks blog/ })).toBeVisible();
@@ -1337,21 +1386,30 @@ test.describe("research desk tabs", () => {
     const scopes = toolbar.getByRole("group", {
       name: "Filter runs by status",
     });
+    // One attention classifier (#6917): the groups never overlap, so with the
+    // four-run fixture each holds one run and together they add up to All.
+    await expect(scopes.getByRole("button")).toHaveText([
+      "All4", "Running1", "Waiting on you1", "Failed1", "Finished1",
+    ]);
     await expect(
-      scopes.getByRole("button", { name: "Active, 2 runs", exact: true }),
+      scopes.getByRole("button", { name: "Running, 1 run", exact: true }),
     ).toBeVisible();
-    await scopes.getByRole("button", { name: "Needs review" }).click();
+    // The toolbar no longer repeats the chips as a summary line.
+    await expect(toolbar).not.toContainText(/need review|\d+ active/);
+    await scopes.getByRole("button", { name: /^Waiting on you/ }).click();
     await expect(
-      scopes.getByRole("button", { name: "Needs review" }),
+      scopes.getByRole("button", { name: /^Waiting on you/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(rail.getByText("Needs review")).toBeVisible();
+    // The run list's headings use the same groups and words (decision 14).
+    await expect(rail.getByText("Waiting on you", { exact: true })).toBeVisible();
+    await expect(rail.getByText(/^(?:Needs review|In progress)$/)).toHaveCount(0);
     await expect(
       rail.getByRole("button", { name: /Agent memory survey/ }),
     ).toHaveCount(0);
 
     await filter.fill("no matching research run");
     await expect(
-      scopes.getByRole("button", { name: "Active, 0 runs", exact: true }),
+      scopes.getByRole("button", { name: "Running, 0 runs", exact: true }),
     ).toBeVisible();
     await rail.getByRole("button", { name: "Clear filters" }).click();
     await expect(filter).toHaveValue("");
@@ -1430,7 +1488,7 @@ test.describe("research desk tabs", () => {
     await deskTab(page, /^Library/).click();
     const autoloop = page.locator(".research-library-autoloop");
     const summary = autoloop.locator(".research-library-autoloop__summary");
-    await expect(summary).toContainText("Autoresearch iterations");
+    await expect(summary).toContainText("Deep loop iterations");
     await expect(autoloop.locator(".research-library-autoloop__count")).toHaveText(String(AUTORESEARCH_ROWS.length));
     await summary.click();
     const rows = autoloop.getByRole("table").locator("tbody tr");
@@ -1888,6 +1946,10 @@ test.describe("research desk tabs", () => {
     await picker.press("ArrowDown");
     await expect(menu.getByRole("menuitemradio").first()).toContainText("no specific kind of research asked for");
     await expect(menu).not.toContainText("ambiguous");
+    // The plan meta starts its own sentence (Cave #6919).
+    await expect(menu.getByRole("menuitemradio", { name: /^Deep loop/ })).toContainText(
+      "Iterative research with checkpoints you review. Up to 6 passes",
+    );
     await menu.getByRole("menuitemradio").first().press("Escape");
     for (const width of [1280, 454, 320]) {
       await page.setViewportSize({ width, height: 800 });

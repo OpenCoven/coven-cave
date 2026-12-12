@@ -25,6 +25,8 @@ import {
   codeRoomFits,
   codeRoomFitsRail,
   codeWorkbenchFitsSplit,
+  codeWorkbenchPhoneChrome,
+  CODE_ROOM_PHONE_MAX_WIDTH_PX,
 } from "./code-surface.ts";
 import type { SessionRow } from "./types.ts";
 
@@ -251,6 +253,21 @@ test("the two Room breakpoints apply their own constants", () => {
   // already sum past the whole screen.
   assert.ok(!codeWorkbenchFitsSplit(390, true), "a phone drills in");
   assert.ok(!codeRoomFitsRail(390, true), "a phone lands on the rail");
+});
+
+test("only a phone held upright folds the session row and the dock (#6915)", () => {
+  // The page header's own phone rule is 48rem; the desk folds at the same width.
+  assert.equal(CODE_ROOM_PHONE_MAX_WIDTH_PX, 768);
+  assert.ok(codeWorkbenchPhoneChrome(390, false), "an iPhone held upright");
+  assert.ok(codeWorkbenchPhoneChrome(320, false), "the narrowest phone");
+  assert.ok(codeWorkbenchPhoneChrome(768, false), "the 48rem edge folds, as the page header does");
+  assert.ok(!codeWorkbenchPhoneChrome(769, true), "just past it, the full row");
+  assert.ok(!codeWorkbenchPhoneChrome(820, true), "an iPad held upright keeps the full row");
+  assert.ok(!codeWorkbenchPhoneChrome(844, true), "a phone on its side keeps the full row");
+  assert.ok(!codeWorkbenchPhoneChrome(1280, true), "a desktop desk keeps the full row");
+  // Before the room is measured, the caller's viewport guess decides.
+  assert.ok(codeWorkbenchPhoneChrome(null, true));
+  assert.ok(!codeWorkbenchPhoneChrome(null, false));
 });
 
 test("the narrow workbench lands on the source, and the terminal is its last step", () => {

@@ -7,7 +7,7 @@
 // Persistence is the person's unsaved draft only. Saving a workflow goes
 // through POST /api/flows from the builder's Save button and nowhere else.
 
-import { emptyFlow, type FlowDoc } from "./flow-doc.ts";
+import { emptyFlow, sameDoc, type FlowDoc } from "./flow-doc.ts";
 import type { FlowOpsPayload } from "./flow-ops.ts";
 import {
   draftStatus,
@@ -34,12 +34,16 @@ export class FlowBuilderStore {
   private meta: FlowBuilderMeta;
   private readonly listeners = new Set<() => void>();
   private readonly storage: BuilderStorage | null;
+  private baseline: string | null;
+  private conflict = false;
+  private pending = true;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(state: FlowBuilderState, meta: FlowBuilderMeta, storage: BuilderStorage | null) {
     this.state = state;
     this.meta = meta;
     this.storage = storage;
+    this.baseline = readStorage(storage, BUILDER_DRAFT_KEY_PREFIX + state.doc.id);
   }
 
   get flowId(): string {
@@ -61,7 +65,11 @@ export class FlowBuilderStore {
     const next = flowBuilderReducer(this.state, action);
     if (next === this.state) return;
     this.state = next;
-    this.schedulePersist();
+    if (action.type === "mark-saved") {
+      this.pending = true;
+      // A delayed response may belong to a studio that has already closed.
+      this.persistNow(false);
+    } else this.schedulePersist();
     for (const listener of this.listeners) listener();
   };
 
@@ -98,6 +106,21 @@ export class FlowBuilderStore {
     this.schedulePersist();
   };
 
+  hasConflict = () => this.conflict;
+
+  markConflict = () => {
+    if (this.conflict) return;
+    this.conflict = true;
+    for (const listener of this.listeners) listener();
+  };
+
+  checkCurrent = () => {
+    if (this.storage && readStorage(this.storage, BUILDER_DRAFT_KEY_PREFIX + this.flowId) !== this.baseline) {
+      this.markConflict();
+    }
+    return !this.conflict;
+  };
+
   /** Write any pending change now (on unmount or before discarding). */
   flush = (): void => {
     if (this.persistTimer) clearTimeout(this.persistTimer);
@@ -106,6 +129,7 @@ export class FlowBuilderStore {
   };
 
   private schedulePersist(): void {
+    this.pending = true;
     if (!this.storage) return;
     if (this.persistTimer) clearTimeout(this.persistTimer);
     this.persistTimer = setTimeout(() => {
@@ -114,12 +138,18 @@ export class FlowBuilderStore {
     }, PERSIST_DELAY_MS);
   }
 
-  private persistNow(): void {
-    if (!this.storage) return;
+  private persistNow(select = true): void {
+    if (!this.storage || !this.pending || !this.checkCurrent()) return;
     try {
       const record = persistBuilderDraft(this.state, { ...this.meta, now: new Date().toISOString() });
-      this.storage.setItem(`${BUILDER_DRAFT_KEY_PREFIX}${this.flowId}`, JSON.stringify(record));
-      this.storage.setItem(BUILDER_LAST_DRAFT_KEY, this.flowId);
+      const previous = readBuilderDraft(this.storage, this.flowId) && this.baseline ? JSON.parse(this.baseline) : null;
+      if (!previous || JSON.stringify({ ...previous, updatedAt: record.updatedAt }) !== JSON.stringify(record)) {
+        const raw = JSON.stringify(record);
+        this.storage.setItem(BUILDER_DRAFT_KEY_PREFIX + this.flowId, raw);
+        this.baseline = raw;
+      }
+      this.pending = false;
+      if (select) this.storage.setItem(BUILDER_LAST_DRAFT_KEY, this.flowId);
     } catch {
       // Storage full or unavailable: the draft still lives in this tab.
     }
@@ -141,27 +171,33 @@ export function newBuilderStore(storage: BuilderStorage | null, meta: FlowBuilde
  */
 export function openBuilderStore(
   storage: BuilderStorage | null,
-  options: { draftId?: string | null; familiarId?: string | null } = {},
+  options: { draftId?: string | null; familiarId?: string | null; savedFlow?: FlowDoc } = {},
 ): FlowBuilderStore {
-  const draftId = options.draftId ?? readStorage(storage, BUILDER_LAST_DRAFT_KEY);
-  if (draftId) {
-    const raw = readStorage(storage, `${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
-    if (raw) {
-      try {
-        const restored = restoreBuilderDraft(JSON.parse(raw));
-        if (restored) {
-          return new FlowBuilderStore(
-            restored.state,
-            { familiarId: restored.familiarId ?? options.familiarId ?? null, sessionId: restored.sessionId },
-            storage,
-          );
-        }
-      } catch {
-        // fall through to a fresh draft
-      }
+  const saved = options.savedFlow;
+  const draftId = saved?.id ?? options.draftId ?? readStorage(storage, BUILDER_LAST_DRAFT_KEY);
+  const local = draftId ? readBuilderDraft(storage, draftId) : null;
+  const meta = { familiarId: local?.familiarId ?? options.familiarId ?? null, sessionId: local?.sessionId ?? null };
+  if (local) {
+    const state = local.state;
+    // Keep pending human edits and the record of batches already applied in chat.
+    if (saved && draftStatus(state) === "saved" && !sameDoc(state.doc, saved)) {
+      return new FlowBuilderStore({ ...state, doc: saved, saved, savedAt: saved.updatedAt, revision: state.revision + 1 }, meta, storage);
     }
+    return new FlowBuilderStore(state, meta, storage);
   }
+  if (saved) return new FlowBuilderStore(initialBuilderState(saved, saved), meta, storage);
   return newBuilderStore(storage, { familiarId: options.familiarId ?? null, sessionId: null });
+}
+
+export function readBuilderDraft(storage: BuilderStorage | null, draftId: string) {
+  const raw = readStorage(storage, `${BUILDER_DRAFT_KEY_PREFIX}${draftId}`);
+  if (!raw) return null;
+  try {
+    const local = restoreBuilderDraft(JSON.parse(raw));
+    return local?.state.doc.id === draftId ? local : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Forget a draft locally. A saved workflow in ~/.coven/flows is untouched. */
