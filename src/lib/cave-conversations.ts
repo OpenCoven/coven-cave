@@ -13,6 +13,7 @@ import { invalidateSessionsListCache } from "./server/sessions-list-cache.ts";
 import { externalizeInlineImages } from "./server/externalize-inline-images.ts";
 import { removeChatImageAttachment } from "./server/chat-attachment-store.ts";
 import { projectLegacyAssistantText } from "./server/legacy-reasoning-projection.ts";
+import { BoundedLruCache } from "./server/bounded-lru-cache.ts";
 import { inspectStoreFile, readCachedStore, type FileIdentity } from "./server/store-read-cache.ts";
 import type { ChatResponseMetadata } from "./chat-response-metadata.ts";
 import type { ModelApplicationState, ModelScope } from "./chat-model-state.ts";
@@ -279,6 +280,7 @@ export function getConversationListMetrics(): ConversationListMetrics {
 export function clearConversationListMetadataCache(): void {
   conversationSummaryCache.clear();
   conversationCreatedAtByFile.clear();
+  searchCache.clear();
   // The persisted index is the same cache on disk; clearing one without the
   // other would rehydrate what the caller just discarded.
   summaryIndexGeneration += 1;
@@ -1469,12 +1471,79 @@ function searchSnippet(text: string, index: number, matchLength: number): string
   return excerpt;
 }
 
-// Per-file content cache, keyed by absolute path and invalidated by mtime, so
-// repeated searches don't re-read + re-parse unchanged conversations (the
-// dominant cost as the transcript count grows). A saveConversation/appendTurn
-// write bumps the mtime, so the next search refreshes just that one file.
-type ConvCacheEntry = { mtimeMs: number; lower: string; conv: ConversationFile | null };
-const searchCache = new Map<string, ConvCacheEntry>();
+// Bounded per-file projected text cache, keyed by absolute path and invalidated
+// by mtime. Stores only display-projected turn strings (never raw ConversationFile
+// ASTs, attachments, or duplicated raw JSON) under strict byte + entry + TTL caps
+// so repeated searches stay fast without pinning hundreds of MiB of V8 heap.
+type SearchProjectedTurn = { text: string; lower: string };
+type ConvSearchIndexEntry = {
+  mtimeMs: number;
+  sessionId: string;
+  title?: string;
+  updatedAt: string;
+  turns: SearchProjectedTurn[];
+  estimatedBytes: number;
+};
+
+const SEARCH_CACHE_MAX_ENTRIES = 500;
+const SEARCH_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const SEARCH_CACHE_MAX_ENTRY_BYTES = 512 * 1024;
+const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
+const SEARCH_READ_CONCURRENCY = 16;
+
+const searchCache = new BoundedLruCache<string, ConvSearchIndexEntry>({
+  maxEntries: SEARCH_CACHE_MAX_ENTRIES,
+  maxBytes: SEARCH_CACHE_MAX_BYTES,
+  maxEntryBytes: SEARCH_CACHE_MAX_ENTRY_BYTES,
+  ttlMs: SEARCH_CACHE_TTL_MS,
+  sizeOf: (entry) => entry.estimatedBytes,
+});
+
+export function getConversationSearchCacheStats(): { entries: number; bytes: number; maxBytes: number; maxEntries: number } {
+  return {
+    entries: searchCache.size,
+    bytes: searchCache.bytes,
+    maxBytes: SEARCH_CACHE_MAX_BYTES,
+    maxEntries: SEARCH_CACHE_MAX_ENTRIES,
+  };
+}
+
+function buildSearchIndexEntry(name: string, mtimeMs: number, raw: string): ConvSearchIndexEntry | null {
+  let conv: ConversationFile | null = null;
+  try {
+    conv = JSON.parse(raw) as ConversationFile;
+  } catch {
+    return null;
+  }
+  if (!conv || !Array.isArray(conv.turns)) return null;
+  const turns: SearchProjectedTurn[] = [];
+  let estimatedBytes = 256;
+  for (const turn of conv.turns) {
+    const stored = typeof turn?.text === "string" ? turn.text : "";
+    // Search what the transcript shows. Legacy reasoning tags are removed
+    // from assistant turns on display, so their content is neither matched
+    // nor quoted here.
+    const text = turn?.role === "assistant"
+      ? projectLegacyAssistantText(stored, Boolean(turn.cancelled || turn.isError))
+      : stored;
+    if (!text) continue;
+    const lower = text.toLowerCase();
+    turns.push({ text, lower });
+    // UTF-16 JS string estimate for both text and lower (~4 bytes per code unit).
+    estimatedBytes += text.length * 4 + 32;
+  }
+  return {
+    mtimeMs,
+    sessionId:
+      typeof conv.sessionId === "string" && conv.sessionId
+        ? conv.sessionId
+        : name.replace(/\.json$/, ""),
+    ...(typeof conv.title === "string" && conv.title ? { title: conv.title } : {}),
+    updatedAt: typeof conv.updatedAt === "string" ? conv.updatedAt : "",
+    turns,
+    estimatedBytes,
+  };
+}
 
 export async function searchConversations(
   query: string,
@@ -1493,74 +1562,69 @@ export async function searchConversations(
     return [];
   }
 
+  const jsonNames = entries.filter((n) => n.endsWith(".json"));
+
   // Drop cache entries for conversations that have since been deleted.
   if (searchCache.size > 0) {
     const live = new Set(
-      entries.filter((n) => n.endsWith(".json")).map((n) => path.join(/* turbopackIgnore: true */ CONV_DIR, n)),
+      jsonNames.map((n) => path.join(/* turbopackIgnore: true */ CONV_DIR, n)),
     );
-    for (const key of searchCache.keys()) if (!live.has(key)) searchCache.delete(key);
+    for (const key of [...searchCache.keys()]) if (!live.has(key)) searchCache.delete(key);
   }
 
   const hits: Array<ConversationSearchHit & { updatedAt: string }> = [];
-  for (const name of entries) {
-    if (!name.endsWith(".json")) continue;
-    try {
-      const file = path.join(/* turbopackIgnore: true */ CONV_DIR, name);
-      const info = await stat(file);
-      if (info.size > maxFileBytes) {
-        searchCache.delete(file); // too big now — don't keep a stale entry
-        continue;
-      }
-      let entry = searchCache.get(file);
-      if (!entry || entry.mtimeMs !== info.mtimeMs) {
-        const raw = await readFile(file, "utf8");
-        let parsed: ConversationFile | null = null;
-        try {
-          parsed = JSON.parse(raw) as ConversationFile;
-        } catch {
-          parsed = null;
+  let cursor = 0;
+  const workerCount = Math.min(SEARCH_READ_CONCURRENCY, jsonNames.length);
+
+  async function scanWorker(): Promise<void> {
+    while (cursor < jsonNames.length) {
+      const name = jsonNames[cursor++];
+      try {
+        const file = path.join(/* turbopackIgnore: true */ CONV_DIR, name);
+        const info = await stat(file);
+        if (info.size > maxFileBytes) {
+          searchCache.delete(file); // too big now — don't keep a stale entry
+          continue;
         }
-        entry = { mtimeMs: info.mtimeMs, lower: raw.toLowerCase(), conv: parsed };
-        searchCache.set(file, entry);
-      }
-      // Cheap substring pre-filter before scanning turns.
-      if (!entry.lower.includes(qLower)) continue;
-      const conv = entry.conv;
-      if (!conv || !Array.isArray(conv.turns)) continue;
-      let matchCount = 0;
-      let snippet = "";
-      for (const turn of conv.turns) {
-        const stored = typeof turn?.text === "string" ? turn.text : "";
-        // Search what the transcript shows. Legacy reasoning tags are removed
-        // from assistant turns on display, so their content is neither matched
-        // nor quoted here; the raw pre-filter above only narrows the files.
-        const text = turn?.role === "assistant"
-          ? projectLegacyAssistantText(stored, Boolean(turn.cancelled || turn.isError))
-          : stored;
-        if (!text) continue;
-        const textLower = text.toLowerCase();
-        let idx = textLower.indexOf(qLower);
-        if (idx < 0) continue;
-        if (!snippet) snippet = searchSnippet(text, idx, q.length);
-        while (idx >= 0) {
-          matchCount += 1;
-          idx = textLower.indexOf(qLower, idx + qLower.length);
+        const now = Date.now();
+        let entry = searchCache.getCached(file, now);
+        if (!entry || entry.mtimeMs !== info.mtimeMs) {
+          const raw = await readFile(file, "utf8");
+          const built = buildSearchIndexEntry(name, info.mtimeMs, raw);
+          if (!built) {
+            searchCache.delete(file);
+            continue;
+          }
+          entry = built;
+          searchCache.setCached(file, entry, now);
         }
+        let matchCount = 0;
+        let snippet = "";
+        for (const turn of entry.turns) {
+          let idx = turn.lower.indexOf(qLower);
+          if (idx < 0) continue;
+          if (!snippet) snippet = searchSnippet(turn.text, idx, q.length);
+          while (idx >= 0) {
+            matchCount += 1;
+            idx = turn.lower.indexOf(qLower, idx + qLower.length);
+          }
+        }
+        if (matchCount === 0) continue;
+        hits.push({
+          sessionId: entry.sessionId,
+          ...(entry.title ? { title: entry.title } : {}),
+          snippet,
+          matchCount,
+          updatedAt: entry.updatedAt,
+        });
+      } catch {
+        /* corrupt or unreadable file — skip */
       }
-      if (matchCount === 0) continue;
-      hits.push({
-        sessionId:
-          typeof conv.sessionId === "string" && conv.sessionId
-            ? conv.sessionId
-            : name.replace(/\.json$/, ""),
-        ...(typeof conv.title === "string" && conv.title ? { title: conv.title } : {}),
-        snippet,
-        matchCount,
-        updatedAt: typeof conv.updatedAt === "string" ? conv.updatedAt : "",
-      });
-    } catch {
-      /* corrupt or unreadable file — skip */
     }
+  }
+
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => scanWorker()));
   }
 
   hits.sort((a, b) => {
