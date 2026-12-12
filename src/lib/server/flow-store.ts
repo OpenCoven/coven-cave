@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { covenHome } from "../coven-paths.ts";
 import path from "node:path";
 import { createTransactionQueue, writeJsonAtomic } from "./atomic-write.ts";
-import { FLOW_SCHEMA_VERSION, normalizeNodeSettings, type FlowDoc, type FlowEdge, type FlowNodeSettings } from "../flow/flow-doc.ts";
+import { sameDoc, FLOW_SCHEMA_VERSION, normalizeNodeSettings, type FlowDoc, type FlowEdge, type FlowNodeSettings } from "../flow/flow-doc.ts";
 import type { FlowRunRecord } from "../flows.ts";
 import { loadState, recordFlowSessionReferences, type CaveState } from "../cave-config.ts";
 import { flowSessionCompletions, flowSessionOwnership } from "../flow-session.ts";
@@ -189,23 +189,38 @@ export async function loadFlow(id: string): Promise<FlowDoc | null> {
   }
 }
 
-export async function saveFlow(input: FlowDoc): Promise<FlowDoc> {
-  const doc = coerceDoc(input);
-  if (!doc) throw new Error("invalid flow document");
-  const now = new Date().toISOString();
-  const saved: FlowDoc = { ...doc, updatedAt: now };
-  await mkdir(/* turbopackIgnore: true */ flowsDir(), { recursive: true });
-  await writeJsonAtomic(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(saved.id)), saved);
-  return saved;
+const withFlowLock = createTransactionQueue();
+
+export class FlowConflict extends Error {}
+
+export function saveFlow(input: FlowDoc, expectedUpdatedAt?: string | null): Promise<FlowDoc> {
+  return withFlowLock(async () => {
+    const doc = coerceDoc(input);
+    if (!doc) throw new Error("invalid flow document");
+    const current = await loadFlow(doc.id);
+    // Existing editor clients omit the precondition. Builder creates expect no file.
+    if (expectedUpdatedAt !== undefined && (current?.updatedAt ?? null) !== expectedUpdatedAt) {
+      if (current && sameDoc(current, doc)) return current;
+      throw new FlowConflict("The saved workflow changed or was deleted. Reopen it from Routines or keep your edits as a copy.");
+    }
+    const previous = Date.parse(current?.updatedAt ?? "");
+    const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
+    const saved: FlowDoc = { ...doc, updatedAt };
+    await mkdir(/* turbopackIgnore: true */ flowsDir(), { recursive: true });
+    await writeJsonAtomic(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(saved.id)), saved);
+    return saved;
+  });
 }
 
-export async function deleteFlow(id: string): Promise<boolean> {
-  try {
-    await rm(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id)), { force: true });
-    return true;
-  } catch {
-    return false;
-  }
+export function deleteFlow(id: string): Promise<boolean> {
+  return withFlowLock(async () => {
+    try {
+      await rm(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id)), { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // ---- Run history -----------------------------------------------------------

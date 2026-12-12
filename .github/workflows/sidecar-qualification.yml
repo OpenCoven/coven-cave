@@ -65,7 +65,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: ${{ inputs.full && 'pnpm' || '' }}
 
       - name: Check platform archive extraction
         id: fixtures
@@ -101,7 +100,7 @@ jobs:
 
       - id: rust_cache
         uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        if: inputs.full
+        if: false
         with:
           workspaces: src-tauri -> target
 
