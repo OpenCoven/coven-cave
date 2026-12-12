@@ -549,10 +549,11 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       if (abortRef.current) return;
       setTranscript(previous => JSON.stringify(previous) === JSON.stringify(room.transcript) ? previous : room.transcript);
     };
+    const isLocalOnly = () => sharedSupport.current === "local-only";
     const runLoop = async (): Promise<void> => {
-      while (!controller.signal.aborted && sharedSupport.current !== "local-only") {
+      while (!controller.signal.aborted && !isLocalOnly()) {
         await refreshOnce();
-        if (controller.signal.aborted || sharedSupport.current === "local-only") break;
+        if (controller.signal.aborted || isLocalOnly()) break;
         await new Promise<void>((resolve) => {
           timerState.id = window.setTimeout(resolve, delayMs);
         });
@@ -1100,7 +1101,6 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       // reply state without waiting for React to render. Apply every update to both.
       let settled = reply;
       const replyRunId = reply.runId ?? newGroupReplyRunId();
-      let readingReply = false;
       const responseText = createCanonicalResponseBuffer(reply.text);
       const attentionText = createAttentionSafeTextAccumulator();
       const apply = (fn: (r: GroupReply) => GroupReply) => {

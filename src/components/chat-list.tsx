@@ -521,7 +521,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     setContentHits([]);
     setContentLoading(true);
     const timer = window.setTimeout(async () => {
-      let nextHits: ConversationSearchHit[] = [];
+      let nextHits: ContentSearchHit[] = [];
       try {
         const res = await fetch(`/api/chat/search?q=${encodeURIComponent(q)}`, {
           cache: "no-store",
