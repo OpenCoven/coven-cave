@@ -1,4 +1,5 @@
 import { asciiSlug } from "@/lib/ascii-slug";
+import { BoundedLruCache } from "@/lib/server/bounded-lru-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -213,7 +214,10 @@ async function branchAndWorktree(repoRoot: TrustedRepoRoot): Promise<{ branch: s
 /** The repo's default branch: origin/HEAD when known, else main/master, else main. */
 const REMOTE_HEAD_TTL_MS = 5 * 60_000;
 const REMOTE_HEAD_FAILED_TTL_MS = 30_000;
-const remoteHeadCache = new Map<string, { branch: string | null; at: number }>();
+const remoteHeadCache = new BoundedLruCache<string, string | null>({
+  maxEntries: 128,
+  ttlMs: REMOTE_HEAD_TTL_MS,
+});
 
 /** The remote's own default branch (#5795). `origin/HEAD` is written once, at
  *  clone: it goes stale when the default is renamed, and a repository made
@@ -224,8 +228,9 @@ async function remoteHeadBranch(repoRoot: TrustedRepoRoot): Promise<string | nul
   const url = await originUrl(repoRoot);
   if (!url) return null;
   const key = `${repoRoot}\0${url}`;
-  const hit = remoteHeadCache.get(key);
-  if (hit && Date.now() - hit.at < (hit.branch ? REMOTE_HEAD_TTL_MS : REMOTE_HEAD_FAILED_TTL_MS)) return hit.branch;
+  const now = Date.now();
+  const hit = remoteHeadCache.getCached(key, now);
+  if (hit !== undefined) return hit;
   const branch = await execFileAsync("git", ["ls-remote", "--symref", "origin", "HEAD"], {
     windowsHide: true,
     cwd: repoRoot,
@@ -233,7 +238,7 @@ async function remoteHeadBranch(repoRoot: TrustedRepoRoot): Promise<string | nul
     maxBuffer: MAX_GIT_BUFFER,
     env: childEnv({ GIT_TERMINAL_PROMPT: "0" }),
   }).then(({ stdout }) => /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(stdout)?.[1] ?? null, () => null);
-  remoteHeadCache.set(key, { branch, at: Date.now() });
+  remoteHeadCache.setCached(key, branch, now, branch ? REMOTE_HEAD_TTL_MS : REMOTE_HEAD_FAILED_TTL_MS);
   return branch;
 }
 
