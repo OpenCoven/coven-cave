@@ -32,7 +32,16 @@ const AUTOSAVE_DEBOUNCE_MS = 1200;
 import { Icon } from "@/lib/icon";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { shouldFlare } from "@/lib/flare-cooldown";
-import { CodeEditor } from "@/components/code-editor";
+const CodeEditor = dynamic(() => import("@/components/code-editor").then((m) => m.CodeEditor), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2.5 p-4" aria-label="Loading editor" aria-busy="true">
+      {["92%", "85%", "97%", "70%"].map((w, i) => (
+        <Skeleton key={i} variant="text" width={w} />
+      ))}
+    </div>
+  ),
+});
 import {
   normalizeMdTags,
   joinLeadingMdComments,
