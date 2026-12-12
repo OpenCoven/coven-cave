@@ -448,7 +448,10 @@
   width: fit-content;
   align-items: center;
   justify-content: center;
-  margin-left: auto;
+  /* Centred on the reading column (#6927 item 14): the column is centred in
+     the scroller, so this keeps #5950's column alignment while clearing the
+     right-aligned Show/Hide controls on tool blocks. */
+  margin-inline: auto;
   padding: 0 var(--space-4);
   border: 1px solid color-mix(in oklch, var(--accent-presence) 40%, transparent);
   border-radius: var(--radius-pill);
@@ -461,11 +464,6 @@
     border-color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
-}
-
-/* Latest sits at the reading column's right edge, not the pane's. */
-.cave-chat-linear .cave-new-response-content {
-  margin-right: max(0px, calc((100% - var(--cave-chat-measure)) / 2));
 }
 
 .cave-new-response-content:hover {
