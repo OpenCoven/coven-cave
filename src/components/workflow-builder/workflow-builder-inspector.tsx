@@ -4,7 +4,7 @@
 // catalog. Text fields commit on blur or Enter, so typing does not create one
 // undo step per keystroke; selects and switches commit immediately.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -20,6 +20,7 @@ import type { Familiar } from "@/lib/types";
 
 type Props = {
   node: FlowNode;
+  connections: ReactNode;
   familiars: readonly Familiar[];
   onRename: (name: string) => void;
   onParam: (key: string, value: FlowParamValue, label: string) => void;
@@ -28,7 +29,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function WorkflowBuilderInspector({ node, familiars, onRename, onParam, onToggleDisabled, onRemove, onClose }: Props) {
+export function WorkflowBuilderInspector({ node, connections, familiars, onRename, onParam, onToggleDisabled, onRemove, onClose }: Props) {
   const def = catalogNode(node.type);
   const headingId = useId();
   const panelRef = useRef<HTMLElement | null>(null);
@@ -69,6 +70,7 @@ export function WorkflowBuilderInspector({ node, familiars, onRename, onParam, o
             <Icon name="ph:info" aria-hidden /> Schedules don’t run on their own in this version of Cave. Use Test to run the workflow now.
           </p>
         ) : null}
+        {connections}
         {def?.params.map((field) => (
           <ParamField
             key={`${node.id}:${field.key}`}

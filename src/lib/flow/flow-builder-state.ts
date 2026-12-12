@@ -16,7 +16,7 @@
 //   from that batch (flow-ops.ts rejects the op and keeps the person's edit).
 // - Nothing here saves, runs or activates a workflow.
 
-import { sameDoc, type FlowDoc } from "./flow-doc.ts";
+import { changedOutputPorts, sameDoc, type FlowDoc } from "./flow-doc.ts";
 import { applyFlowOps, type FlowOpResult, type FlowOpsPayload } from "./flow-ops.ts";
 
 export type BuilderActor = "human" | "familiar";
@@ -26,6 +26,8 @@ export type BuilderEdit = {
   actor: BuilderActor;
   label: string;
   nodeIds: string[];
+  outputPorts?: string[];
+  renamed?: boolean;
 };
 
 export type BuilderBatchRecord = {
@@ -104,7 +106,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision,
         past: pushHistory(state.past, { before: state.doc, after: action.next, label: action.label, actor: "human" }),
         future: [],
-        edits: pushEdit(state.edits, { revision, actor: "human", label: action.label, nodeIds: action.nodeIds }),
+        edits: pushEdit(state.edits, { revision, actor: "human", label: action.label, nodeIds: action.nodeIds, renamed: state.doc.name !== action.next.name, outputPorts: changedOutputPorts(state.doc, action.next) }),
       };
     }
     case "apply-batch":
@@ -118,7 +120,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision: state.revision + 1,
         past: state.past.slice(0, -1),
         future: [entry, ...state.future].slice(0, HISTORY_LIMIT),
-        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Undid: ${entry.label}`, nodeIds: changedIds(entry.after, entry.before) }),
+        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Undid: ${entry.label}`, nodeIds: changedIds(entry.after, entry.before), renamed: entry.after.name !== entry.before.name, outputPorts: changedOutputPorts(entry.after, entry.before) }),
         batches: entry.batchKey ? markBatch(state.batches, entry.batchKey, true) : state.batches,
       };
     }
@@ -131,7 +133,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision: state.revision + 1,
         past: pushHistory(state.past, entry),
         future: state.future.slice(1),
-        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Redid: ${entry.label}`, nodeIds: changedIds(entry.before, entry.after) }),
+        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Redid: ${entry.label}`, nodeIds: changedIds(entry.before, entry.after), renamed: entry.before.name !== entry.after.name, outputPorts: changedOutputPorts(entry.before, entry.after) }),
         batches: entry.batchKey ? markBatch(state.batches, entry.batchKey, false) : state.batches,
       };
     }
@@ -168,12 +170,12 @@ function applyBatch(state: FlowBuilderState, key: string, payload: FlowOpsPayloa
   }
 
   const base = payload.baseRevision ?? state.seenRevision;
-  const protectedNodeIds = new Set(
-    state.edits
-      .filter((edit) => edit.actor === "human" && edit.revision > base)
-      .flatMap((edit) => edit.nodeIds),
-  );
-  const result = applyFlowOps(state.doc, payload, { protectedNodeIds });
+  const laterEdits = state.edits.filter((edit) => edit.actor === "human" && edit.revision > base);
+  const result = applyFlowOps(state.doc, payload, {
+    protectName: laterEdits.some(edit => edit.renamed),
+    protectedNodeIds: new Set(laterEdits.flatMap((edit) => edit.nodeIds)),
+    protectedOutputPorts: new Set(laterEdits.flatMap((edit) => edit.outputPorts ?? [])),
+  });
   if (result.appliedCount === 0 || result.doc === state.doc) {
     return recordBatch(state, {
       key,
@@ -356,7 +358,8 @@ function isEdit(value: unknown): value is BuilderEdit {
   if (!value || typeof value !== "object") return false;
   const edit = value as Partial<BuilderEdit>;
   return typeof edit.revision === "number" && (edit.actor === "human" || edit.actor === "familiar") &&
-    typeof edit.label === "string" && Array.isArray(edit.nodeIds);
+    typeof edit.label === "string" && Array.isArray(edit.nodeIds) &&
+    (edit.outputPorts === undefined || (Array.isArray(edit.outputPorts) && edit.outputPorts.every((port) => typeof port === "string")));
 }
 
 export function isFlowDoc(value: unknown): value is FlowDoc {

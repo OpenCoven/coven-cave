@@ -359,3 +359,165 @@ for (const missing of ["familiar", "thread"]) {
     })).toMatchObject({ familiarId: "nova", sessionId: null, doc });
   });
 }
+
+const branchCases = [
+  { type: "logic.if", initial: "true", other: "false" },
+  { type: "logic.switch", initial: "0", other: "2" },
+];
+for (const { width, branch } of [1440, 390].flatMap((width) => branchCases.map((branch) => ({ width, branch })))) {
+  test(`edit workflow branches and chain order for ${branch.type} with the keyboard at ${width}px`, async ({ page }) => {
+    const { applyFlowOps, parseFlowOpsPayload } = await import("../src/lib/flow/flow-ops");
+    await page.setViewportSize({ width, height: 860 });
+    await openRoutines(page, { enabled: true });
+    const flowId = "wf-edit-branches";
+    const time = "2026-12-01T00:00:00.000Z";
+    const ops = parseFlowOpsPayload(JSON.stringify({ flow_id: flowId, ops: [
+      { op: "set_trigger", type: "trigger.manual" },
+      { op: "add_node", type: branch.type, name: "Check", after: "manual" },
+      { op: "add_node", type: "http", name: "Fetch", after: "Check", port: branch.initial },
+      { op: "add_node", type: "familiar", name: "Draft", after: "Fetch" },
+    ] }));
+    if (!ops.ok) throw new Error(ops.error);
+    const doc = applyFlowOps(emptyFlow(flowId, "Editing", time), ops.payload).doc;
+    const record = persistBuilderDraft(initialBuilderState(doc), { familiarId: "nova", sessionId: null, now: time });
+    await page.evaluate(({ id, record }) => {
+      localStorage.setItem("cave:workflow-builder:last", id);
+      localStorage.setItem(`cave:workflow-builder:draft:${id}`, JSON.stringify(record));
+    }, { id: flowId, record });
+    // The adjacent chat may resolve its session list after a person has
+    // already entered the canvas. Exercise that order without a timer.
+    const chatReady = Promise.withResolvers<void>();
+    if (width >= 760) {
+      await page.route("**/api/sessions/list**", async (route) => {
+        await chatReady.promise;
+        await route.fulfill({ json: { ok: true, sessions: [] } });
+      });
+    }
+    await (await openNewMenu(page)).getByRole("menuitem", { name: "Build a workflow with a familiar" }).click();
+    if (width < 760) await page.getByRole("tab", { name: "Workflow" }).click();
+    const builder = page.getByRole("region", { name: "Workflow builder" });
+    const card = (name: string) => builder.locator(".wfb-step").filter({ has: page.getByText(name, { exact: true }) });
+    const announced = await page.evaluateHandle(() => {
+      const messages: string[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          const target = record.target instanceof Element ? record.target : record.target.parentElement;
+          const message = target?.closest('[aria-live="polite"]')?.textContent;
+          if (message) messages.push(message);
+        }
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+      return messages;
+    });
+    await card("Draft").focus();
+    chatReady.resolve();
+    if (width >= 760) {
+      await expect(page.locator(".wfb-studio__chat").getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+      await expect(card("Draft")).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Move earlier" }).press("Enter");
+    await expect(card("Draft")).toHaveAttribute("aria-label", /after Check/);
+    await page.keyboard.press("Control+z");
+    await expect(card("Draft")).toHaveAttribute("aria-label", /after Fetch/);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(card("Draft")).toHaveAttribute("aria-label", /after Check/);
+    await page.getByRole("button", { name: "Close step settings" }).press("Enter");
+    await card("Check").press("Enter");
+    await page.getByRole("button", { name: `Connect ${branch.other} to` }).press("Enter");
+    await page.getByRole("menuitemradio", { name: "Fetch" }).press("Enter");
+    const disconnect = page.getByRole("button", { name: "Disconnect Fetch" });
+    await expect(disconnect).toBeVisible();
+    await page.keyboard.press("Control+z");
+    await expect(disconnect).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(disconnect).toBeVisible();
+    await disconnect.press("Enter");
+    await expect(disconnect).toHaveCount(0);
+    await expect(page.getByRole("group", { name: `${branch.other} output` })).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(disconnect).toBeVisible();
+    await page.keyboard.press("Control+Shift+z");
+    await expect(disconnect).toHaveCount(0);
+    await page.getByRole("button", { name: "Close step settings" }).press("Enter");
+
+    expect(await announced.jsonValue()).toEqual(expect.arrayContaining([
+      "Moved Draft earlier", `Connected ${branch.other} to Fetch`, `Disconnected ${branch.other} from Fetch`,
+      "Undid the last change.", "Redid the last change.",
+    ]));
+
+    const zoomOut = page.getByRole("button", { name: "Zoom out" });
+    while (await zoomOut.isEnabled()) await zoomOut.click();
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    for (let level = 0; level < 6; level++) {
+      const distance = await builder.evaluate((root) => {
+        const cards = [...root.querySelectorAll(".wfb-step")].map((el) => el.getBoundingClientRect());
+        const deviations = [...root.querySelectorAll<SVGPathElement>(".wfb-canvas__wire")].flatMap((path) => {
+          const transform = path.getScreenCTM()!;
+          return [0, path.getTotalLength()].map((length, end) => {
+            const point = path.getPointAtLength(length).matrixTransform(transform);
+            return Math.min(...cards.map((card) => Math.hypot(card.x + card.width / 2 - point.x, (end ? card.top : card.bottom) - point.y)));
+          });
+        });
+        return deviations.length === 6 ? Math.max(...deviations) : Infinity;
+      });
+      expect(distance, `connector endpoints at zoom level ${level}`).toBeLessThan(3);
+      if (level < 5) await zoomIn.click();
+    }
+  });
+}
+
+for (const width of [1440, 980, 390]) {
+  test(`parallel branches remain readable and reachable at ${width}px`, async ({ page }) => {
+    const { applyFlowOps, parseFlowOpsPayload } = await import("../src/lib/flow/flow-ops");
+    const { connect } = await import("../src/lib/flow/flow-doc");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height: 860 });
+    await openRoutines(page, { enabled: true });
+    const id = "wf-parallel";
+    const now = new Date().toISOString();
+    const ops = parseFlowOpsPayload(JSON.stringify({ flow_id: id, ops: [
+      { op: "set_trigger", type: "trigger.manual" },
+      { op: "add_node", type: "logic.if", name: "Check", after: "manual" },
+      { op: "add_node", type: "http", name: "Fetch", after: "Check", port: "true" },
+      { op: "add_node", type: "http", name: "Side", after: "Check", port: "false" },
+    ] }));
+    if (!ops.ok) throw new Error(ops.error);
+    const base = applyFlowOps(emptyFlow(id, "Parallel", now), ops.payload).doc;
+    const doc = connect(base, base.nodes[1].id, "false", base.nodes[2].id, "in");
+    const record = persistBuilderDraft(initialBuilderState(doc), { familiarId: "nova", sessionId: null, now });
+    await page.evaluate(record => {
+      localStorage.setItem("cave:workflow-builder:last", record.doc.id);
+      localStorage.setItem(`cave:workflow-builder:draft:${record.doc.id}`, JSON.stringify(record));
+    }, record);
+    await (await openNewMenu(page)).getByRole("menuitem", { name: "Build a workflow with a familiar" }).press("Enter");
+    await expect(page.locator(".wfb-studio")).toBeVisible();
+    if (width === 390) await page.getByRole("tab", { name: "Workflow", exact: true }).press("Enter");
+    const canvas = page.locator(".wfb-canvas");
+    await expect(canvas.locator(".wfb-canvas__branch")).toHaveCount(3);
+    const zoomOut = page.getByRole("button", { name: "Zoom out" });
+    while (await zoomOut.isEnabled()) await zoomOut.press("Enter");
+    for (let level = 0; level < 6; level++) {
+      const geometry = await canvas.evaluate(el => {
+        const boxes = Array.from(el.querySelectorAll(".wfb-canvas__branch"), node => node.getBoundingClientRect());
+        const cards = Array.from(el.querySelectorAll(".wfb-step"), node => node.getBoundingClientRect());
+        return {
+          overlap: boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)),
+          left: Math.min(...cards.map(card => card.left)) - el.getBoundingClientRect().left + el.scrollLeft,
+        };
+      });
+      expect(geometry.overlap).toBe(false);
+      expect(geometry.left).toBeGreaterThanOrEqual(0);
+      if (level < 5) await page.getByRole("button", { name: "Zoom in" }).press("Enter");
+    }
+    const side = canvas.locator(".wfb-step").filter({ has: page.getByText("Side", { exact: true }) });
+    await side.press("Enter");
+    await page.getByRole("button", { name: "Close step settings" }).press("Escape");
+    await expect(side).toBeFocused();
+    await side.press("Enter");
+    await page.getByRole("button", { name: "Remove step", exact: true }).press("Enter");
+    await expect(canvas.locator(".wfb-step:focus")).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(side).toBeVisible();
+  });
+}
