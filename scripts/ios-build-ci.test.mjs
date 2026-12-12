@@ -479,8 +479,10 @@ const skipSites = Object.entries(ci.jobs ?? {}).flatMap(([jobId, job]) => [
   ...(job.env?.COVEN_CAVE_SKIP_BUILD_TYPECHECK !== undefined ? [`${jobId} (job env)`] : []),
   ...(job.steps ?? []).filter((step) => step.env?.COVEN_CAVE_SKIP_BUILD_TYPECHECK !== undefined).map((step) => `${jobId}: ${step.name}`),
 ]);
-assert.deepEqual(skipSites, ["ios: Prepare the native TCP fixture"],
-  "only the iOS fixture build may skip Next's build-time TypeScript pass");
+assert.deepEqual(skipSites.sort(), [
+  "frontend-e2e-build: Build shared E2E bundle",
+  "ios: Prepare the native TCP fixture",
+], "only the iOS fixture build and shared E2E bundle build (covered by pr-checks typecheck) may skip Next's build-time TypeScript pass");
 const nextConfig = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
 assert.match(nextConfig, /const skipBuildTypecheck = process\.env\.COVEN_CAVE_SKIP_BUILD_TYPECHECK === "1";/,
   "the skip is opt-in by an exact env value");
