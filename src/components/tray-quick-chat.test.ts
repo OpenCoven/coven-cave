@@ -136,7 +136,7 @@ assert.match(
   /"macOSPrivateApi": true/,
   "transparent webviews on macOS require the private API flag",
 );
-assert.match(cargo, /window-vibrancy = "0\.6"/, "the vibrancy crate is pinned");
+assert.match(cargo, /window-vibrancy = "0\.8"/, "the vibrancy crate is pinned");
 assert.match(
   cargo,
   /\[target\.'cfg\(target_os = "macos"\)'\.dependencies\]\s*\nwindow-vibrancy/,
