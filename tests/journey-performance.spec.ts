@@ -440,7 +440,11 @@ const JOURNEYS: Record<JourneyName, { prepare?: (run: Run) => Promise<void>; run
       const { page } = run;
       const search = page.locator('[aria-label="Search Cave"]').filter({ visible: true }).first();
       const opened = await run.mark("settings-visible");
-      await run.step(() => search.click());
+      // A closed desktop sidebar keeps only its toggle; ⌘K is the same one step.
+      await run.step(async () => {
+        if (await search.isVisible()) await search.click();
+        else await page.keyboard.press("ControlOrMeta+k");
+      });
       const palette = page.getByRole("dialog", { name: "Command palette" });
       await expect(palette).toBeVisible();
       await run.step(() => palette.getByRole("combobox").fill("settings"));

@@ -85,6 +85,8 @@ export type SidebarMinimalProps = {
   /** Live counts surfaced as small nav badges (omitted/0 -> no badge). */
   boardOpenCount?: number;
   scheduleNeedsCount?: number;
+  /** Chats stopped on you. */
+  chatNeedsCount?: number;
   contextNotice: string | null;
 };
 
@@ -95,6 +97,7 @@ function badgeText(n?: number): string | undefined {
 }
 
 const MODE_BADGES: Partial<Record<WorkspaceNavMode, (props: SidebarMinimalProps) => string | undefined>> = {
+  chat: (props) => badgeText(props.chatNeedsCount),
   board: (props) => badgeText(props.boardOpenCount),
   inbox: (props) => badgeText(props.scheduleNeedsCount),
 };

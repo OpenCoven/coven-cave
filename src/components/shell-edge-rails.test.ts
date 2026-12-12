@@ -31,9 +31,8 @@ assert.doesNotMatch(
   "Shell panel chrome icons should use CAVE_ICON_SIZE instead of raw pixel widths",
 );
 
-// The panel toggles are hoisted into the top bar (a flex row wrapping the
-// rendered top bar). They remain in hydration-stable markup and CSS hides them
-// below the desktop breakpoint.
+// The desktop window has no title row: the sidebar's own top row carries the
+// panel toggle, back and forward, and search.
 assert.match(
   shell,
   /const navToggle = \(/,
@@ -41,12 +40,14 @@ assert.match(
 );
 assert.match(
   shell,
-  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
-  "the functional controls share one titlebar row from left toggle through search and actions",
+  /const navHead = \(expanded: boolean\) => \(\s*<div className="shell-nav-head" data-tauri-drag-region="deep">\s*\{expanded \|\| !navOpen \? navToggle : null\}\s*\{expanded \? \([\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?aria-label="Search Cave"[\s\S]*?\) : null\}/,
+  "the sidebar's top row holds the toggle, history and search; collapsed, only the toggle",
+);
+assert.match(shell, /shell-compact-nav[\s\S]{0,400}?\{navHead\(false\)\}/, "the collapsed strip keeps only the toggle");
+assert.match(shell, /\{!isMobile && navOpen \? navHead\(true\) : null\}/, "the open sidebar carries the whole row"
 );
 // With a familiar column (desktop), the column holds only the familiar
-// selection. The sidebar toggle stays first in the title bar, left of back
-// and forward, and search follows the arrows.
+// selection.
 assert.match(
   shell,
   /<aside className="shell-familiar-column" aria-label="Familiar selection">\s*\{familiarColumn\}\s*<\/aside>/,
@@ -59,7 +60,7 @@ assert.equal(
 );
 // `deep` (not the bare attribute) is load-bearing: Tauri drag.js only drags a
 // bare region on DIRECT presses on the attributed element, so empty chrome
-// inside .menu-bar/.top-bar children would short-circuit the composedPath walk
+// inside .top-bar children would short-circuit the composedPath walk
 // and never drag. `deep` covers the whole subtree while drag.js's clickable
 // check keeps buttons/inputs/focusable widgets working. The drag itself is an
 // ACL-gated IPC call — see capabilities/loopback-window-drag.json (the webview
@@ -87,13 +88,8 @@ assert.equal(
 );
 assert.match(
   shell,
-  /<div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" \/>\s*\{navToggle\}/,
-  "the desktop top bar exposes a dedicated non-interactive drag lane before its controls",
-);
-assert.match(
-  shell,
-  /\{navToggle\}\s*<DesktopHistoryNav navigation=\{historyNavigation\} \/>\s*<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
-  "the native title strip keeps its boundary controls together before the surface top bar",
+  /\{!isMobile && navOpen \? navHead\(true\) : null\}/,
+  "the sidebar's top row is drawn on desktop only"
 );
 assert.match(
   shell,
@@ -155,22 +151,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.shell-titlebar-drag-lane\s*\{[\s\S]*?display:\s*none;/,
-  "the drag lane should be hidden outside the macOS Tauri titlebar mode",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-titlebar-drag-lane\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*-webkit-app-region:\s*drag;[^}]*app-region:\s*drag;/,
-  "macOS Tauri titlebar mode should make the full titlebar band draggable/clickable, not only a thin strip",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-titlebar-drag-lane\s*\{[^}]*pointer-events:\s*none;/,
-  "the full-band drag lane must not intercept clicks meant for titlebar controls",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+:is\(\s*\.shell-window-titlebar,\s*\.shell-top,\s*\.shell-top__bar,\s*\.shell-top \.menu-bar,\s*\.shell-top \.top-bar,\s*\.shell-top \.menu-bar__group,\s*\.shell-top \.top-bar__lead,\s*\.shell-top \.top-bar__actions\s*\)\s*\{[\s\S]*?-webkit-app-region:\s*drag;[\s\S]*?app-region:\s*drag;/,
+  /:root\[data-tauri-titlebar\]\s+:is\(\s*\.shell-window-titlebar,\s*\.shell-top,\s*\.shell-top__bar,\s*\.shell-top \.top-bar,\s*\.shell-top \.top-bar__lead,\s*\.shell-top \.top-bar__actions\s*\)\s*\{[\s\S]*?-webkit-app-region:\s*drag;[\s\S]*?app-region:\s*drag;/,
   "macOS Tauri titlebar mode should keep the full rendered top-bar band draggable, including inert layout wrappers",
 );
 assert.doesNotMatch(
@@ -180,18 +161,13 @@ assert.doesNotMatch(
 );
 assert.match(
   css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-top :is\(\s*button,\s*a,\s*input,\s*select,\s*textarea,\s*kbd,\s*label,[\s\S]*?\[role="button"\],[\s\S]*?\[role="textbox"\],[\s\S]*?\[contenteditable\],[\s\S]*?\.menu-bar__search\s*\),[\s\S]*?-webkit-app-region:\s*no-drag;[\s\S]*?app-region:\s*no-drag;/,
+  /:root\[data-tauri-titlebar\]\s+\.shell-top :is\(\s*button,\s*a,\s*input,\s*select,\s*textarea,\s*kbd,\s*label,[\s\S]*?\[role="button"\],[\s\S]*?\[role="textbox"\],[\s\S]*?\[contenteditable\]\s*\),[\s\S]*?-webkit-app-region:\s*no-drag;[\s\S]*?app-region:\s*no-drag;/,
   "macOS titlebar mode should carve only interactive header controls out of the drag region so controls stay clickable",
 );
 assert.match(
   css,
   /\.shell-top\s*\{[\s\S]*?flex-wrap:\s*nowrap;[\s\S]*?overflow:\s*hidden;/,
   "the desktop shell header should stay one row and clip/contain crowded content instead of wrapping over controls",
-);
-assert.match(
-  css,
-  /\.menu-bar\s*\{[\s\S]*?min-width:\s*0;[\s\S]*?width:\s*100%;[\s\S]*?overflow:\s*hidden;/,
-  "the rendered desktop menu bar should shrink inside the shell header on macOS/Windows/Linux",
 );
 assert.match(
   css,

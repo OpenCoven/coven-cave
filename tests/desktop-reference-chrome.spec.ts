@@ -61,7 +61,10 @@ test("reference rail keeps named navigation and accessible compact navigation at
     await page.setViewportSize({ width: 1024, height: 768 });
     await expectExpandedRail(nav);
     const body = await page.locator(".shell-body").boundingBox();
-    expect(body!.y).toBeGreaterThanOrEqual(48);
+    // No title row: content starts at the window's inset, and the sidebar's
+    // own top row is what clears the traffic lights.
+    expect(body!.y).toBeLessThanOrEqual(16);
+    expect((await page.locator(".shell-nav .shell-top-toggle--nav").boundingBox())!.y).toBeGreaterThanOrEqual(36);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
     const familiar = columnFamiliar(page, "Cody");
     const box = await familiar.boundingBox();
@@ -105,7 +108,7 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
-test("a long familiar name keeps its full accessible name in the column and the native title bar never overflows", async ({ page }) => {
+test("a long familiar name keeps its full accessible name in the column and the sidebar top row never overflows", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
@@ -133,7 +136,8 @@ test("a long familiar name keeps its full accessible name in the column and the 
   expect(column!.x + column!.width).toBeLessThanOrEqual(body!.x);
   // Read both widths in one frame: the bar settles as fonts and avatars load,
   // so a width captured earlier goes stale.
-  await expect.poll(() => page.locator(".shell-top").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator(".shell-top")).toBeHidden();
+  await expect.poll(() => page.locator(".shell-nav-head").first().evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath("reference-long-context.png") });
 });
 
