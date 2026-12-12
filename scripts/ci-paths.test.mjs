@@ -186,7 +186,7 @@ test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a
   );
   const prChecks = workflow.match(/^  pr-checks:\n[\s\S]*?(?=^  [a-z][a-z-]+:\n)/m)?.[0];
   assert.ok(prChecks, "CI must retain the PR checks job");
-  for (const suite of ["app-suite", "api-suite", "mobile-suite"]) {
+  for (const suite of ["app-suite", "mobile-suite"]) {
     assert.match(
       prChecks,
       new RegExp(`^      - id: ${suite}\n        name: [^\n]+\n        if: success\\(\\) \\|\\| failure\\(\\)\n        run: `, "m"),
@@ -195,7 +195,7 @@ test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a
   }
   assert.match(
     prChecks,
-    /- Suites: app=\$APP_OUTCOME api=\$API_OUTCOME mobile=\$MOBILE_OUTCOME/,
+    /- Suites: app=\$APP_OUTCOME mobile=\$MOBILE_OUTCOME/,
     "the summary must name each suite outcome so a skipped suite is distinguishable from a passed one",
   );
 });
@@ -649,7 +649,7 @@ test("Select validation publishes one browser mode for a pull request", () => {
   }
 });
 
-test("a push keeps the path-based browser selection", () => {
+test("without a pull request, the path-based browser selection stays", () => {
   const closures = { conformance: new Set(), windows: new Set(), canary: new Set() };
   const ui = selectionOutputs(["src/components/chat.tsx"], { closures });
   assert.equal(ui.e2e, true);

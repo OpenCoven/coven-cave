@@ -47,12 +47,20 @@ assert.match(iosJob, /XCODE_PATH="\/Applications\/Xcode_27\.1\.app"/);
 assert.match(iosJob, /test "\$sdk_version" = "27\.1"/);
 const toolchain = parse(readFileSync(new URL("../.github/workflows/ios-release-toolchain.yml", import.meta.url), "utf8"));
 assert.deepEqual(toolchain.permissions, { contents: "read" });
+// A web dependency change no longer runs two macOS compiles: ci.yml's iOS build
+// still runs on package.json and the lockfile, and this compile runs daily on
+// main (#6807).
+for (const dependencyFile of ["package.json", "pnpm-lock.yaml"]) {
+  assert.ok(!toolchain.on.pull_request.paths.includes(dependencyFile), `${dependencyFile} does not trigger the toolchain compile`);
+}
+assert.ok(toolchain.on.pull_request.paths.includes("apps/ios/**"));
+assert.match(toolchain.on.schedule?.[0]?.cron ?? "", /^\d+ \d+ \* \* \*$/, "the toolchain compile runs daily");
 const unsigned = toolchain.jobs.compile;
 assert.deepEqual(unsigned.strategy.matrix.include, [
   { runner: "xcode-27", version: "27.1", sdk: "27.1" },
   { runner: "macos-15", version: "26.3", sdk: "26.2" },
 ]);
-assert.equal(unsigned.steps[0].with.ref, "${{ github.event.pull_request.head.sha }}");
+assert.equal(unsigned.steps[0].with.ref, "${{ github.event.pull_request.head.sha || github.sha }}");
 const compileCommands = unsigned.steps.map((step) => step.run ?? "").join("\n");
 assert.match(compileCommands, /CODE_SIGNING_ALLOWED=NO build/);
 assert.match(compileCommands, /test -x .*CovenCaveWidgets\.appex\/CovenCaveWidgets/);
@@ -471,8 +479,10 @@ const skipSites = Object.entries(ci.jobs ?? {}).flatMap(([jobId, job]) => [
   ...(job.env?.COVEN_CAVE_SKIP_BUILD_TYPECHECK !== undefined ? [`${jobId} (job env)`] : []),
   ...(job.steps ?? []).filter((step) => step.env?.COVEN_CAVE_SKIP_BUILD_TYPECHECK !== undefined).map((step) => `${jobId}: ${step.name}`),
 ]);
-assert.deepEqual(skipSites, ["ios: Prepare the native TCP fixture"],
-  "only the iOS fixture build may skip Next's build-time TypeScript pass");
+assert.deepEqual(skipSites.sort(), [
+  "frontend-e2e-build: Build shared E2E bundle",
+  "ios: Prepare the native TCP fixture",
+], "only the iOS fixture build and shared E2E bundle build (covered by pr-checks typecheck) may skip Next's build-time TypeScript pass");
 const nextConfig = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
 assert.match(nextConfig, /const skipBuildTypecheck = process\.env\.COVEN_CAVE_SKIP_BUILD_TYPECHECK === "1";/,
   "the skip is opt-in by an exact env value");

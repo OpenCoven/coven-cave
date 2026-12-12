@@ -179,7 +179,7 @@
     box-shadow: none;
   }
 
-  :root[data-tauri-titlebar] :is(.shell-list-panel, .shell-right-chat-panel) {
+  :root[data-tauri-titlebar] .shell-list-panel {
     padding-top: 0;
   }
 

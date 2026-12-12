@@ -3386,7 +3386,15 @@ export function GitHubView({
             ) : (
               <EmptyState
                 icon="ph:check-circle"
-                headline={filter === "all" ? "Nothing open right now" : `No open ${filter === "review_request" ? "review requests" : filter + "s"}`}
+                headline={
+                  filter === "all"
+                    ? "Nothing open right now"
+                    : filter === "pr"
+                      ? "No open PRs"
+                      : filter === "issue"
+                        ? "No open issues"
+                        : "No open review requests"
+                }
                 subtitle={filter === "all" ? "Pull requests, reviews, and issues that need you will show up here." : undefined}
               />
             )}

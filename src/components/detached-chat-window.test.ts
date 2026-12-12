@@ -27,17 +27,12 @@ assert.match(
 );
 assert.match(page, /<FirstUseProvider><TrayQuickChat \/><\/FirstUseProvider>/, "the tray quick chat is unchanged");
 
-// ── It is the Chat panel, not a second chat implementation ─────────────────
-assert.match(source, /<RightChatPanel\b/, "the window hosts the shared Chat panel");
+// The window hosts the shared router.
+assert.match(source, /<ChatRouter\b/, "the window hosts the shared Chat router");
 assert.doesNotMatch(
   source,
-  /chat-router|chat-view|useQuickChat|\/api\/chat\//,
-  "transcript, streaming, composer and sends stay in the shared panel, never reimplemented here",
-);
-assert.match(
-  css,
-  /\.chat-window__chat \.right-chat__rail \{\s*display: none;/,
-  "the docked panel's control rail steps aside: the window's own chrome does those jobs",
+  /RightChatPanel|chat-view|useQuickChat|\/api\/chat\//,
+  "the shared router owns transcript, streaming, composer and sends",
 );
 
 // ── Independent of the main window ─────────────────────────────────────────
@@ -55,19 +50,15 @@ assert.match(
 );
 assert.match(
   source,
-  /sessions=\{chats\.sessions\}[\s\S]{0,160}sessionsScopeFamiliarId=\{familiarId\}/,
-  "the panel is told its sessions are scoped to exactly its familiar",
+  /sessions=\{chats\.sessions\}[\s\S]{0,1800}activeFamiliarId=\{familiarId\}/,
+  "the router receives the selected familiar's scoped sessions",
 );
 assert.match(
   source,
-  /composerDraftKeyPrefix=\{CHAT_WINDOW_DRAFT_KEY_PREFIX\}/,
-  "drafts typed here never overwrite the docked panel's",
+  /composerDraftKey=\{`\$\{CHAT_WINDOW_DRAFT_KEY_PREFIX\}\$\{familiarId\}\x60\}/,
+  "drafts typed here never overwrite another composer's",
 );
-assert.match(
-  source,
-  /onSetActiveFamiliar=\{noop\}/,
-  "a pane is bound to its familiar: the router cannot move the window to another one",
-);
+assert.doesNotMatch(source, /onSetActiveFamiliar=/, "the router cannot move the window to another familiar");
 assert.match(
   source,
   /url\.searchParams\.delete\("familiar"\);\s*url\.searchParams\.delete\("session"\);\s*replaceHistoryUrl\(/,
@@ -95,7 +86,7 @@ assert.match(
   /role="tabpanel"[\s\S]{0,220}hidden=\{!active\}/,
   "a pane behind another is hidden, not unmounted, so its reply keeps streaming",
 );
-assert.match(source, /<RightChatPanel\s+open=\{active\}/, "a hidden pane's panel is inert and out of the accessibility tree");
+assert.match(source, /<FocusTrapOwnerHiddenContext.Provider value=\{!active\}>/, "dialogs are dismissed when their conversation tab is hidden");
 assert.match(
   source,
   /useChatSessionList\(null, \{ enabled: true, intervalMs: 8_000 \}\)[\s\S]{0,200}summarizeChatWindowActivity\(everyone\.sessions\)/,
@@ -133,13 +124,13 @@ assert.match(
 );
 assert.match(
   source,
-  /onClick=\{\(\) => pick\(\(\) => controllerRef\.current\?\.newChat\(\)\)\}[\s\S]{0,120}<span>New chat<\/span>/,
-  "New chat starts a chat with this familiar through the panel's own action",
+  /onClick=\{\(\) => pick\(\(\) => requestSelection\(CHAT_WINDOW_NEW_CHAT\)\)\}[\s\S]{0,120}<span>New chat<\/span>/,
+  "New chat starts a chat with this familiar through the window's selection action",
 );
 assert.match(
   source,
-  /onOpen=\{\(\) => pick\(\(\) => controllerRef\.current\?\.openSession\(session\.id\)\)\}/,
-  "choosing a chat opens it through the panel's own action",
+  /onOpen=\{\(\) => pick\(\(\) => requestSelection\(session\.id\)\)\}/,
+  "choosing a chat opens it through the window's selection action",
 );
 assert.match(source, /aria-current=\{selected \? "true" : undefined\}/, "the open chat is marked current");
 assert.match(source, /placeholder="Filter chats…"/, "the filter uses the canonical placeholder for narrowing a visible list");
@@ -264,19 +255,8 @@ assert.match(
   "a recovery after the first selection never replays the pop-out's familiar or chat",
 );
 
-// A new-chat pop-out opens a new chat, and the panel's unsent draft comes along.
 assert.match(
   source,
-  /adoptPoppedOutDraft\(familiarId, sessionId\);[\s\S]{0,240}else if \(sessionId === CHAT_WINDOW_NEW_CHAT\) controller\.newChat\(\);/,
-  "a popped-out target carries its draft before the chat opens, and a new-chat target starts one",
-);
-assert.match(
-  source,
-  /startWithNewChat=\{initialSessionId === CHAT_WINDOW_NEW_CHAT\}/,
-  "a not-yet-mounted familiar starts on a new chat when the pop-out asked for one",
-);
-assert.match(
-  source,
-  /settle = window\.setTimeout\(\(\) => \{[\s\S]*\}, POP_OUT_DRAFT_SETTLE_MS\);/,
-  "a later pop-out waits out the panel's draft debounce before carrying the draft",
+  /pendingTarget = useRef<string \| null>\(initialSessionId\)[\s\S]*?target === CHAT_WINDOW_NEW_CHAT[\s\S]*?router\.newChat/,
+  "the window can open a new conversation for the requested familiar",
 );

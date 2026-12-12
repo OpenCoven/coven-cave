@@ -41,8 +41,8 @@ assert.match(
 );
 assert.match(
   shell,
-  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>[\s\S]*?\{rightChatToggle\}/,
-  "the functional controls share one titlebar row from left toggle through search/actions to the right toggle",
+  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
+  "the functional controls share one titlebar row from left toggle through search and actions",
 );
 // With a familiar column (desktop), the column holds only the familiar
 // selection. The sidebar toggle stays first in the title bar, left of back
@@ -221,16 +221,6 @@ assert.doesNotMatch(
   "the dead familiar trigger-rail CSS is pruned",
 );
 
-assert.match(shell, /const rightChatToggle = \(/, "the dedicated Chat toggle is hydration-stable");
-assert.match(shell, /aria-label=\{rightChatOpen \? "Close Chat panel" : "Open Chat panel"\}/, "the toggle name is truthful");
-assert.match(shell, /aria-expanded=\{rightChatOpen\}/, "the toggle exposes visibility");
-assert.match(shell, /aria-controls=\{isMobile \? "shell-right-chat-drawer" : "shell-right-chat-panel"\}/, "the toggle controls the active responsive container");
-assert.match(
-  shell,
-  /name=\{rightChatOpen \? "ph:sidebar-simple-fill" : "ph:sidebar-simple"\}[\s\S]{0,180}className="shell-top-toggle__icon--mirrored"/,
-  "the right panel toggle mirrors the left sidebar control instead of using a second chat glyph",
-);
-assert.match(shell, /matchesPanelShortcut\(e, panelShortcuts\.toggleRightPanel\)/, "the existing right-panel shortcut controls Chat");
 assert.doesNotMatch(shell, /RightPanelKind|companionTabs|agent\?: ReactNode|rightPanelPeek/, "generic companion architecture stays retired");
 assert.doesNotMatch(workspace, /rightPanel=|familiarPanel=|agent=/, "Workspace does not restore generic companion props");
 
@@ -260,23 +250,8 @@ assert.doesNotMatch(
   "Shift+B must not fall through to the left sidebar toggle",
 );
 assert.match(shortcuts, /keys: "⌘B"[\s\S]*Toggle the left sidebar/, "shortcut sheet documents the default left panel toggle");
-assert.match(css, /\.shell-right-chat-panel,[\s\S]*?height:\s*100%;[\s\S]*?min-width:\s*0;[\s\S]*?overflow:\s*hidden;/, "the fourth panel fills its allocation");
-assert.match(css, /\.right-chat__rail\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/, "Chat controls occupy a compact vertical rail");
-assert.doesNotMatch(css, /\.right-chat__header\s*\{/, "the redundant horizontal Chat header stays removed");
-assert.match(css, /\.mobile-right-chat-drawer\s*\{[^}]*right:\s*0;[^}]*width:\s*min\(100vw,\s*480px\);/, "the modal enters from the right with a tablet cap");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer\s*\{[^}]*width:\s*100vw;/, "narrow phones use the available width");
-assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?\.mobile-right-chat-drawer[\s\S]*?animation:\s*none/, "drawer motion respects the global reduced-motion contract");
-
-// Full-bleed close strip (cave-4snk9): at ≤480px the drawer is width:100vw
-// and covers the backdrop at every pixel, so the backdrop is hidden for this
-// slot (a control no input modality can reach) and the drawer's own top
-// strip — absolute above the drawer's content, a child of the trapped
-// dialog — owns dismissal. The strip shows exactly when the drawer is
-// full-bleed; the exposed backdrop keeps owning dismissal everywhere else.
-assert.match(css, /\.mobile-right-chat-drawer__close\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*5;/, "the full-bleed close strip is an absolute bar above the drawer's own content");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer__close\s*\{[^}]*display:\s*block;/, "the close strip shows exactly when the right Chat drawer is full-bleed");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-drawer-backdrop\[data-drawer-slot="right-chat"\]\s*\{[^}]*display:\s*none;/, "the backdrop is hidden while the right Chat drawer is full-bleed — a control no input modality could reach (cave-4snk9)");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer\s*\{[^}]*padding-top:\s*calc\(var\(--sai-top\) \+ var\(--touch-target\)\);/, "the full-bleed drawer pushes its content below the close strip so nothing interactive is covered");
+assert.doesNotMatch(css, /shell-right-chat-panel|mobile-right-chat-drawer|right-chat__rail/);
+assert.doesNotMatch(shell, /rightChatToggle|toggleRightPanel|id="right-chat"/);
 
 // The right companion panel (and its in-panel collapse bridge) was removed.
 assert.doesNotMatch(

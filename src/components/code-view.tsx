@@ -67,7 +67,8 @@ import { GithubOrganizationSettings } from "@/components/settings-github";
 import type { GitHubItemTarget } from "@/lib/github-item-url";
 import type { PendingCodeOpen } from "@/lib/pending-code-open";
 import { codeTopTabForGitHubTarget, type PendingCodeNavigation } from "@/lib/pending-code-navigation";
-import type { SessionRow } from "@/lib/types";
+import type { Familiar, SessionRow } from "@/lib/types";
+import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMeasuredWidth } from "@/lib/use-measured-width";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -117,7 +118,7 @@ function githubTabFromTopTab(topTab: CodeTopTab | null | undefined): CodeGithubT
 
 export type CodeViewProps = {
   sessions: SessionRow[];
-  familiar?: { id: string; display_name: string };
+  familiar?: Familiar;
   sessionsLoading?: boolean;
   sessionsFailed?: boolean;
   onJumpToSession: (sessionId: string, familiarId?: string | null) => void;
@@ -326,6 +327,9 @@ export function CodeView({
     [pendingOpen, sessions],
   );
   const queueSelectedId = pendingQueueSelectedId ?? (typeof selectedId === "string" ? selectedId : null);
+  // The session list shows each row's familiar as its avatar (#6916).
+  const familiarRoster = useMemo(() => (familiar ? [familiar] : []), [familiar]);
+  const resolvedFamiliars = useResolvedFamiliars(familiarRoster, { includeArchived: true });
   const queue = useMemo(
     () => codeReviewQueue(sessions, queueMode, queueSelectedId),
     [queueMode, queueSelectedId, sessions],
@@ -596,7 +600,7 @@ export function CodeView({
           <div className="code-desk-stage" hidden={workbenchOpen && !!selected}>
             <CodeTracker
               queue={queue} mode={queueMode} setMode={setQueueMode} selected={selected} onSelect={(id) => { setWorkbenchTarget(null); setSelectedId(id); }}
-              familiar={familiar} loading={sessionsLoading} failed={sessionsFailed} onRetry={onSessionsRefresh}
+              familiar={familiar} familiars={resolvedFamiliars} loading={sessionsLoading} failed={sessionsFailed} onRetry={onSessionsRefresh}
               onNew={() => { setNewSessionSeed(""); setNewSessionOpen(true); }} onChat={onJumpToSession}
               onOpen={(row, tab, path) => {
                 setSelectedId(row.id);
@@ -609,11 +613,6 @@ export function CodeView({
           </div>
           {workbenchOpen && selected && (
             <div className="code-desk-workbench">
-              <div><Button size="xs" variant="ghost" leadingIcon="ph:arrow-left" onClick={() => {
-                setWorkbenchOpen(false);
-                if (!fitsRail) setSelectedId(null);
-                requestAnimationFrame(() => roomRef.current?.querySelector<HTMLButtonElement>(`[data-code-session-id="${CSS.escape(selected.id)}"]`)?.focus());
-              }}>Back to review</Button></div>
                 {activeOrigin ? (
                   <CodeSourceContext
                     origin={activeOrigin}
@@ -630,6 +629,13 @@ export function CodeView({
                   <CodeWorkbench
                     key={selected.id}
                     row={selected}
+                    // Back to review leads the session row (#6911): a row of
+                    // its own above the header cost the viewer a line.
+                    onBack={() => {
+                      setWorkbenchOpen(false);
+                      if (!fitsRail) setSelectedId(null);
+                      requestAnimationFrame(() => roomRef.current?.querySelector<HTMLButtonElement>(`[data-code-session-id="${CSS.escape(selected.id)}"]`)?.focus());
+                    }}
                     // The workbench header carries the same shared queue scope
                     // as the rail, so switching lenses cannot drift.
                     queue={queue}

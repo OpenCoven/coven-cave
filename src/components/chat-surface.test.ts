@@ -366,7 +366,7 @@ assert.match(
 // Workspace accepts launch requests even before the lazy Chat surface mounts.
 assert.match(
   workspace,
-  /const onAgentsNewChat = \(e: Event\) => \{\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\("cave:agents-new-chat", onAgentsNewChat\)/,
+  /const onAgentsNewChat = \(e: Event\) => \{\s*e\.preventDefault\(\);\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat\)/,
   "Workspace accepts new-chat requests through the actor gate regardless of the current surface",
 );
 assert.match(
