@@ -70,6 +70,20 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
+      - name: Require trusted immutable ref for privileged execution
+        shell: bash
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$INPUT_REF" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$INPUT_REF" != "$WORKFLOW_SHA" ]]; then
+            echo "Ref mismatch: inputs.ref must equal github.workflow_sha for this job."
+            exit 1
+          fi
+
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.ref }}
