@@ -77,6 +77,10 @@ jobs:
 
       - name: ${{ inputs.candidate && 'Build with Turbopack flake retry' || 'Build release web bundle' }}
         # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).
+        # `pnpm typecheck` already succeeded above (or was verified on this immutable
+        # candidate revision via web-static evidence), so skip the duplicate build tsc pass.
+        env:
+          COVEN_CAVE_SKIP_BUILD_TYPECHECK: "1"
         run: node scripts/build-with-retry.mjs
 
       # Client v1 compatibility gates (Chat v1 Phase 7, Task 2). External

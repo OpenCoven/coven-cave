@@ -115,7 +115,9 @@ export function previewSchedule(
 ): SchedulePreview {
   const resolved = canonicalPreviewZone(zone);
   if (!resolved) return { kind: "invalid-zone", zone };
-  const rule = rrule.trim();
+  const hours = rrule.match(/(?:^|;)BYHOUR=(\d+(?:,\d+)+)(?:;|$)/)?.[1].split(",").map(Number);
+  if (hours && (hours.length > 24 || hours.some(hour => hour > 23))) return { kind: "unparsed" };
+  const rule = hours ? rrule.trim().replace(/BYHOUR=[0-9,]+/, "BYHOUR=" + hours[0]) : rrule.trim();
   const recurrence = recurrenceFromRrule(rule.startsWith("RRULE:") ? rule : `RRULE:${rule}`);
   if (!recurrence || (recurrence.type !== "daily" && recurrence.type !== "weekly")) return { kind: "unparsed" };
   const days = recurrence.type === "weekly" ? new Set(recurrence.days) : null;
@@ -125,29 +127,31 @@ export function previewSchedule(
   const today = wallTime(fromMs, resolved);
   const start = Date.UTC(today.year, today.month - 1, today.day);
   let previousOffset: number | null = null;
+  const slots = hours ? [...new Set(hours)].sort((a, b) => a - b) : [recurrence.hour];
   for (let index = 0; index <= horizonDays; index++) {
     const calendar = new Date(start + index * DAY_MS);
     // Weekday of the zone-local calendar date, which no offset can change.
-    if (!days || days.has(calendar.getUTCDay())) {
+    if (days && !days.has(calendar.getUTCDay())) continue;
+    for (const hour of slots) {
       const wall: WallTime = {
         year: calendar.getUTCFullYear(), month: calendar.getUTCMonth() + 1, day: calendar.getUTCDate(),
-        hour: recurrence.hour, minute: recurrence.minute,
+        hour, minute: recurrence.minute,
       };
       const date = isoDate(wall.year, wall.month, wall.day);
       const all = instantsFor(wall, resolved);
-      const upcoming = all.filter((ms) => ms > fromMs);
-      const first = upcoming[0];
+      // Coven takes only the first instant in a repeated wall-clock hour.
+      const first = all[0];
       if (all.length === 0) {
         warnings.push({ kind: "nonexistent", date });
-      } else if (first !== undefined) {
+      } else if (first !== undefined && first > fromMs) {
         const offset = offsetMinutes(first, resolved);
-        if (upcoming.length > 1) warnings.push({ kind: "repeated", date, at: new Date(first).toISOString() });
+        if (all.length > 1) warnings.push({ kind: "repeated", date, at: new Date(first).toISOString() });
         if (previousOffset !== null && offset !== previousOffset) {
           warnings.push({ kind: "offset-change", at: new Date(first).toISOString(), fromOffsetMinutes: previousOffset, toOffsetMinutes: offset });
         }
         previousOffset = offset;
         if (occurrences.length < count) {
-          occurrences.push({ at: new Date(first).toISOString(), offsetMinutes: offset, repeated: upcoming.length > 1 });
+          occurrences.push({ at: new Date(first).toISOString(), offsetMinutes: offset, repeated: all.length > 1 });
         }
       }
     }
