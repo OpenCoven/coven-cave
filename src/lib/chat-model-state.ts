@@ -17,6 +17,7 @@ export type ModelApplicationState =
   | "failed";
 
 export type ChatModelState = {
+  authentication?: { sessionId: string; mode: "api-key" | "runtime" | "default" };
   familiarId: string;
   harness: string;
   runtime: string | null;

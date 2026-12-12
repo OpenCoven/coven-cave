@@ -82,7 +82,7 @@ export async function GET(
     const openai = runtime === "codex";
     const name = openai ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
     const entry = loadVaultMap(true)[name];
-    const key = entry && isVaultKeyGrantedTo(entry, familiarId) ? resolveVaultManagedSecret(name, entry) : undefined;
+    const key = entry && isVaultKeyGrantedTo(entry, familiarId) ? resolveVaultManagedSecret(name, entry)?.trim() : undefined;
     if (!key) return NextResponse.json({ ok: false, discoveryIssue: "key-unavailable", error: "Configure the selected credential in Vault." }, { status: 409 });
     try {
       const headers = new Headers();

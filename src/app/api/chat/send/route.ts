@@ -2304,6 +2304,9 @@ async function postAdmittedChat(
   // run` is invoked with an unknown harness name. Every downstream check and
   // the spawn use this canonical id.
   binding.harness = canonicalHarnessId(binding.harness);
+  const configuredRoute = binding.hasInvalidInferenceRouteBinding || Boolean(
+    binding.inferenceRouteId && binding.inferenceRouteId !== `native:${binding.harness}`,
+  );
   const runtimeHandoff = existingConversation
     ? resolveRuntimeHandoff(existingConversation)
     : null;
@@ -2334,23 +2337,26 @@ async function postAdmittedChat(
   if (body.credentialMode !== undefined && body.credentialMode !== "api-key" && body.credentialMode !== "runtime") {
     return NextResponse.json({ ok: false, error: "Choose a supported authentication mode." }, { status: 400 });
   }
-  const previousKeyRoute = existingConversation?.inferenceRouteId?.startsWith("chat-key:")
-    ? existingConversation.inferenceRouteId
-    : undefined;
-  const selectedKeyRoute = body.credentialMode === "api-key"
-    ? `chat-key:${binding.harness}`
-    : previousKeyRoute;
-  const keepRuntimeSelection = body.credentialMode === undefined && !runtimeHandoff?.startsFresh
-    && existingConversation?.inferenceRouteId === `native:pinned:${binding.harness}`;
-  if (body.credentialMode === "runtime" || keepRuntimeSelection) {
-    binding.inferenceRouteId = `native:pinned:${binding.harness}`;
-    delete binding.hasInvalidInferenceRouteBinding;
-  } else if (selectedKeyRoute) {
-    if ((binding.harness !== "codex" && binding.harness !== "claude") || selectedKeyRoute !== `chat-key:${binding.harness}`) {
-      return NextResponse.json({ ok: false, error: "Choose an authentication mode supported by this harness." }, { status: 400 });
+  const supportsCredentialMode = binding.harness === "codex" || binding.harness === "claude";
+  const previousRoute = existingConversation?.inferenceRouteId;
+  const wasExplicit = previousRoute?.startsWith("chat-key:") || previousRoute?.startsWith("native:pinned:");
+  if (body.credentialMode !== undefined && !supportsCredentialMode) {
+    return NextResponse.json({ ok: false, error: "This harness does not support credential selection." }, { status: 400 });
+  }
+  const sameHarness = previousRoute === `chat-key:${binding.harness}`
+    || previousRoute === `native:pinned:${binding.harness}`;
+  if (supportsCredentialMode && wasExplicit && !sameHarness && !body.credentialMode) {
+    return NextResponse.json({ ok: false, error: "Choose authentication for the new harness in Response options." }, { status: 409 });
+  }
+  const previousMode = previousRoute?.startsWith("chat-key:") ? "api-key" : "runtime";
+  const selectedMode = body.credentialMode ?? (sameHarness ? previousMode : undefined);
+  if (selectedMode) {
+    if (configuredRoute || !supportsCredentialMode) {
+      return NextResponse.json({ ok: false, error: "Check this familiar’s inference route before selecting authentication." }, { status: 409 });
     }
-    binding.inferenceRouteId = selectedKeyRoute;
-    delete binding.hasInvalidInferenceRouteBinding;
+    binding.inferenceRouteId = selectedMode === "api-key"
+      ? `chat-key:${binding.harness}`
+      : `native:pinned:${binding.harness}`;
   }
   // Native Board handoffs reserve Cave's conversation id before the harness
   // writes its transcript. Bind that pre-transcript id to the server-owned
@@ -3222,18 +3228,19 @@ async function postAdmittedChat(
     }, { status: 400 });
   }
   const inferencePlan = inferenceLaunch.plan;
-  const wrappedCodexKey = process.platform === "darwin" && !sshRuntime
+  const chatKeyRoute = inferencePlan.route.id === `chat-key:${binding.harness}`;
+  const wrappedCodexKey = chatKeyRoute && process.platform === "darwin" && !sshRuntime
     && codexRouting.mode === "fallback" && codexRouting.diagnosticCode === "unsupported-version"
     && codexRouting.report?.version === "0.177.0" && codexLaunchAvailability?.state === "ready"
     && localRuntimePlan?.runner === "coven" && !!codexDirectLaunch
     && inferencePlan.route.supportTier === "native-byok" && inferencePlan.route.harness === "codex"
     && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY";
-  const directCodexKey = inferencePlan.route.supportTier === "native-byok"
+  const directCodexKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
     && inferencePlan.route.harness === "codex"
     && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY"
     && !sshRuntime && codexDirect && localRuntimePlan?.runner === "codex";
   const localCodexKey = directCodexKey || wrappedCodexKey;
-  const localClaudeKey = inferencePlan.route.supportTier === "native-byok"
+  const localClaudeKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
     && inferencePlan.route.harness === "claude"
     && inferencePlan.route.credentialRef === "vault:ANTHROPIC_API_KEY"
     && !sshRuntime && localRuntimePlan?.runner === "coven";
@@ -6409,9 +6416,9 @@ async function postAdmittedChat(
                     const vaultKey = localCodexKey ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
                     const entry = loadVaultMap(true)[vaultKey];
                     const key = entry && isVaultKeyGrantedTo(entry, body.familiarId)
-                      ? resolveVaultManagedSecret(vaultKey, entry)
+                      ? resolveVaultManagedSecret(vaultKey, entry)?.trim()
                       : undefined;
-                    if (!key?.trim()) {
+                    if (!key) {
                       launchFailure = {
                         code: "harness_auth_configuration_required",
                         message: "Set the selected API key in Vault and grant this familiar access before retrying.",
@@ -6455,6 +6462,7 @@ async function postAdmittedChat(
                       ...spawnOptions,
                       stdio: ["pipe", "pipe", "pipe"],
                     });
+                    if (launcher) child.once("close", launcher.cleanup);
                     // Always observe stdin errors: a fast child exit can close
                     // the pipe while a large prompt is still being written.
                     // Keep diagnostics fixed and value-free so prompt contents

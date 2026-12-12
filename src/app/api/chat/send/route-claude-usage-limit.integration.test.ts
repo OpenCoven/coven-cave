@@ -222,7 +222,7 @@ try {
   const { setLocalEncryptedSecret, deleteLocalEncryptedSecret } = await import("@/lib/local-encrypted-vault");
   const { loadConversation } = await import("@/lib/cave-conversations");
   saveVaultMap({ ANTHROPIC_API_KEY: { storage: "encrypted", scope: ["sage"] } });
-  setLocalEncryptedSecret("ANTHROPIC_API_KEY", "synthetic-fixture-one");
+  setLocalEncryptedSecret("ANTHROPIC_API_KEY", "  synthetic-fixture-one\n");
   const first = await readSse(await send("fixture", { credentialMode: "api-key" }));
   const firstDone = first.events.findLast(event => event.kind === "done");
   assert.equal(firstDone?.isError, false, first.body);

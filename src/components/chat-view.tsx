@@ -4369,8 +4369,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   } | null>(null);
   const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
   const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
-  const effectiveCredentialMode = credentialMode ?? (lastCredentialRoute?.startsWith("chat-key:") ? "api-key" : "runtime");
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode);
+  const savedMode = sessionId && modelState?.authentication?.sessionId === sessionId
+    ? modelState.authentication.mode
+    : undefined;
+  const inferredMode = lastCredentialRoute === `chat-key:${modelHarness}` ? "api-key"
+    : lastCredentialRoute === `native:pinned:${modelHarness}` ? "runtime" : "default";
+  const effectiveCredentialMode = credentialMode ?? savedMode ?? inferredMode;
+  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode === "api-key" ? "api-key" : "runtime");
   const composerModelOptions = composerModelInventory.models;
   const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
   const composerModelValue =
@@ -4437,6 +4442,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
       } : {}),
       options: [
+        ...(effectiveCredentialMode === "default" ? [{ value: "default", label: "Familiar default", disabled: true }] : []),
         { value: "runtime", label: "Runtime sign-in" },
         { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
       ],
