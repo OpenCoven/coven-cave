@@ -40,10 +40,12 @@ const ciWorkflow = parse(ciSource);
 assert.deepEqual(
   Object.keys(ciWorkflow.jobs).sort(),
   [
+    "api-tests",
     "build",
     "frontend-bundle",
     "frontend-e2e",
     "frontend-e2e-agentic",
+    "frontend-e2e-build",
     "frontend-validation",
     "ios",
     "paths",
@@ -65,6 +67,7 @@ assert.deepEqual(ciWorkflow.permissions, {
 assert.deepEqual(ciWorkflow.jobs.build.needs, [
   "paths",
   "pr-checks",
+  "api-tests",
   "ios",
   "frontend-validation",
   "frontend-bundle",
@@ -173,6 +176,7 @@ for (const output of ["phones", "e2e_shards", "e2e_shard_total", "e2e_mode", "e2
 assert.deepEqual(
   defaultE2e.env,
   {
+    CAVE_E2E_SKIP_BUILD: "1",
     PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
     PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
     CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
@@ -285,6 +289,7 @@ assert.equal(
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
+  "api-tests": "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "pr-checks":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
@@ -293,6 +298,8 @@ const expectedSubordinateJobGuards = {
     "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "frontend-e2e-build":
+    "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-agentic":
@@ -348,7 +355,6 @@ assert.deepEqual(prCommands, [
   "pnpm typecheck",
   "pnpm check:tests-wired",
   "pnpm test:app",
-  "pnpm test:api",
   "pnpm test:mobile",
 ]);
 assert.match(
@@ -383,6 +389,7 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  API_RESULT: "success",
   PR_CHECKS_RESULT: "success",
   VALIDATION_LANES: '[{"name":"protocol conformance","command":"test:conformance"}]',
   FRONTEND_VALIDATION_RESULT: "success",
@@ -398,6 +405,7 @@ const aggregateEnvironment = {
 };
 for (const field of [
   "PATHS_RESULT",
+  "API_RESULT",
   "PR_CHECKS_RESULT",
   "FRONTEND_VALIDATION_RESULT",
   "FRONTEND_BUNDLE_RESULT",
@@ -417,6 +425,7 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    API_RESULT: "skipped",
     PR_CHECKS_RESULT: "skipped",
     VALIDATION_LANES: "[]",
     FRONTEND_VALIDATION_RESULT: "skipped",
@@ -517,7 +526,8 @@ for (const [job, sourceRef] of [
   [candidateWindows, "${{ inputs.ref }}"],
 ]) {
   assert.equal(job["runs-on"], "windows-latest");
-  const [source, tooling, validate] = job.steps;
+  const [source, tooling] = job.steps;
+  const validate = job.steps.find(step => step.uses === `./.workflow-tooling/${sharedWindowsActionPath}`);
   assert.ok(source.uses.startsWith("actions/checkout@"));
   assert.equal(source.with.ref, sourceRef);
   assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
@@ -529,9 +539,9 @@ for (const [job, sourceRef] of [
     "persist-credentials": false,
   });
   assert.equal(validate.uses, `./.workflow-tooling/${sharedWindowsActionPath}`);
-  assert.match(job.steps.at(-1).run, /windows-upgrade-diagnostics\.test\.ps1/);
+  assert.match(job.steps.find(step => step.name === "Test Windows upgrade diagnostics fixture").run, /windows-upgrade-diagnostics\.test\.ps1/);
 }
-assert.equal(releaseWindows.steps.length, 4);
-assert.equal(candidateWindows.steps.length, 6, "candidate-only startup checks still run before upgrade diagnostics");
+assert.equal(releaseWindows.steps.length, 6);
+assert.equal(candidateWindows.steps.length, 8, "candidate-only startup checks still run before upgrade diagnostics");
 
 console.log("ci-recovery-workflow.test.mjs: ok");

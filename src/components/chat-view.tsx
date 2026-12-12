@@ -190,6 +190,8 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { openChatWindow } from "@/lib/chat-window";
+import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
 import { ChatFindBand } from "@/components/chat-find-band";
 import { FamiliarIcon } from "@/components/familiar-icon";
@@ -2768,12 +2770,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     onComposeStarted?.();
   }, [sessionId, projectIdDraft, selectedProject, projectSelection.unregisteredRoot, onComposeStarted]);
-  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, {
+  const draftContext = {
     familiarId: familiar.id,
     sessionId,
     project: activeProjectRoot,
     host: composerHostValue,
-  });
+  };
+  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, draftContext);
+  const retiredRailDraftKey = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    ? chatComposerDraftKey(`cave:right-chat-composer-draft:v1:${familiar.id}`, draftContext)
+    : null;
   const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
     useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
   // Earlier versions stored new workspace drafts under an empty project root.
@@ -4289,6 +4295,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  const tauriPlatform = useTauriPlatform();
+  const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    && !session?.archived_at && session?.status !== "archived"
+    && !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+  const openSessionInNewWindow = async () => {
+    if (!sessionId) return;
+    const opened = await openChatWindow({ familiarId: familiar.id, sessionId });
+    announce(
+      opened ? "Chat opened in a new window." : "Couldn't open a new Chat window. Try again.",
+      opened ? "polite" : "assertive",
+    );
+  };
   // #5546: set when the composer input takes focus, and kept while focus stays
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
@@ -4344,7 +4362,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const modelHarness = canonicalHarnessId(modelState?.harness ?? session?.harness ?? familiar.harness ?? "claude");
   // Stable model menu for the composer chip (independent of the /model
   // autocomplete below, which is null outside `/model <arg>` position).
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost);
+  const credentialScope = JSON.stringify([familiar.id, sessionId ?? null, modelHarness]);
+  const [credentialPick, setCredentialPick] = useState<{
+    scope: string;
+    mode: "api-key" | "runtime";
+  } | null>(null);
+  const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
+  const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
+  const savedMode = sessionId && modelState?.authentication?.sessionId === sessionId
+    ? modelState.authentication.mode
+    : undefined;
+  const inferredMode = lastCredentialRoute === `chat-key:${modelHarness}` ? "api-key"
+    : lastCredentialRoute === `native:pinned:${modelHarness}` ? "runtime" : "default";
+  const effectiveCredentialMode = credentialMode ?? savedMode ?? inferredMode;
+  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode === "api-key" ? "api-key" : "runtime");
   const composerModelOptions = composerModelInventory.models;
   const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
   const composerModelValue =
@@ -4403,6 +4434,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
   const composerResponseSections: ComposerOptionSection[] = [
+    ...(modelHarness === "claude" || modelHarness === "codex" ? [{
+      id: "authentication",
+      label: "Authentication",
+      value: effectiveCredentialMode,
+      ...(effectiveCredentialMode === "api-key" ? {
+        note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
+      } : {}),
+      options: [
+        ...(effectiveCredentialMode === "default" ? [{ value: "default", label: "Familiar default", disabled: true }] : []),
+        { value: "runtime", label: "Runtime sign-in" },
+        { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
+      ],
+      onChange: (mode: string) => {
+        if (mode === "api-key" || mode === "runtime") setCredentialPick({ scope: credentialScope, mode });
+      },
+    }] : []),
     {
       id: "access",
       label: "Access",
@@ -5019,6 +5066,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   useEffect(() => {
     const composer = inputRef.current;
     if (!composer || !canAutofocusElement(composer)) return;
+    // The workflow chat can finish opening after the person starts editing
+    // the adjacent canvas. Keep their keyboard focus in the builder.
+    const builder = composer.closest(".wfb-studio")?.querySelector(".wfb-studio__builder");
+    if (builder?.contains(document.activeElement)) return;
     // Touch devices read first when a thread opens on the chat surface (#5546).
     // A programmatic focus pops the keyboard on Android and, on iOS, leaves the
     // composer focused with no keyboard, which also holds the phone composer
@@ -6057,6 +6108,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         body: JSON.stringify({
           familiarId: familiar.id,
           prompt: submitPrompt,
+          ...(credentialMode ? { credentialMode } : {}),
           runId,
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),
@@ -8682,6 +8734,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
+              {retiredRailDraftKey && !input && readComposerDraft(retiredRailDraftKey) ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const draft = readComposerDraft(retiredRailDraftKey);
+                    if (!draft || input || readComposerDraft(scopedDraftKey)) return;
+                    writeComposerDraft(scopedDraftKey, draft);
+                    setInput(draft);
+                    if (readComposerDraft(scopedDraftKey) === draft) {
+                      writeComposerDraft(retiredRailDraftKey, "");
+                    }
+                    announce("Chat panel draft restored.");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  Restore Chat panel draft
+                </Button>
+              ) : null}
               {canRestoreHomeDraft && !input && !legacyDraft ? (
                 <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
                   Restore previous workspace draft
@@ -9070,6 +9141,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   sessionId={sessionId}
                   hasTurns={turns.length > 0}
                   onOpenDebug={openDebug}
+                  onOpenInNewWindow={canOpenChatWindow ? () => void openSessionInNewWindow() : undefined}
                   onOpenGuidance={firstUse.openGuide}
                   guidanceLabel={guidanceLabel}
                   promotableFamiliars={promotableFamiliars}

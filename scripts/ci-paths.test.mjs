@@ -186,7 +186,7 @@ test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a
   );
   const prChecks = workflow.match(/^  pr-checks:\n[\s\S]*?(?=^  [a-z][a-z-]+:\n)/m)?.[0];
   assert.ok(prChecks, "CI must retain the PR checks job");
-  for (const suite of ["app-suite", "api-suite", "mobile-suite"]) {
+  for (const suite of ["app-suite", "mobile-suite"]) {
     assert.match(
       prChecks,
       new RegExp(`^      - id: ${suite}\n        name: [^\n]+\n        if: success\\(\\) \\|\\| failure\\(\\)\n        run: `, "m"),
@@ -195,7 +195,7 @@ test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a
   }
   assert.match(
     prChecks,
-    /- Suites: app=\$APP_OUTCOME api=\$API_OUTCOME mobile=\$MOBILE_OUTCOME/,
+    /- Suites: app=\$APP_OUTCOME mobile=\$MOBILE_OUTCOME/,
     "the summary must name each suite outcome so a skipped suite is distinguishable from a passed one",
   );
 });

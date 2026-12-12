@@ -77,6 +77,7 @@ async function argvCalls(): Promise<string[][]> {
 
 try {
   const { saveConfig } = await import("@/lib/cave-config");
+  const { AGY_REFUSAL_ENDED_TURN_TEXT } = await import("@/lib/agy-chat");
   const { loadConversation } = await import("@/lib/cave-conversations");
   const { createProject } = await import("@/lib/cave-projects");
   const { grantProjectToFamiliar } = await import("@/lib/project-permissions");
@@ -189,6 +190,10 @@ try {
   assert.match(denied.body, /Antigravity CLI refused Bash/);
   assert.ok(denied.events.some((event) => event.kind === "tool_use" && event.name === "run_command" && event.status === "error"),
     "the refused command shows as a failed tool");
+  // AGY ended the turn with no reply: say so, without setup recovery.
+  assert.ok(denied.events.some((event) => event.kind === "assistant_chunk" && event.text === AGY_REFUSAL_ENDED_TURN_TEXT), denied.body);
+  assert.ok(!denied.events.some((event) => event.kind === "error"), "a refusal is not a setup failure");
+  assert.doesNotMatch(denied.body, /produced no output|\/doctor/);
 
   // A conversation AGY no longer has is retried fresh with recent context.
   // (A new Full-access conversation: an access change already starts fresh.)

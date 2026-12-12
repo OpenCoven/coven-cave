@@ -8,7 +8,7 @@ test.use({ serviceWorkers: "block" });
 const ISO = "2026-08-25T02:00:00.000Z";
 const SESSION_ID = "composer-access";
 
-async function setup(page: Page, sends: Array<Record<string, unknown>>) {
+async function setup(page: Page, sends: Array<Record<string, unknown>>, harness: "claude" | "codex" = "claude") {
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
@@ -36,7 +36,7 @@ async function setup(page: Page, sends: Array<Record<string, unknown>>) {
           title: "Composer access",
           status: "idle",
           project_root: "/tmp/coven-cave",
-          harness: "claude",
+          harness,
           familiarId: "nova",
           model: "test",
           runtime: "local:/tmp/coven-cave",
@@ -81,7 +81,7 @@ async function setup(page: Page, sends: Array<Record<string, unknown>>) {
     });
   });
   await installCompletedFirstUse(page, {
-    familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", seedWorkspaceScope: true,
+    familiarIds: ["nova"], actingFamiliarId: "nova", harness, seedWorkspaceScope: true,
     project: { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" },
   });
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
@@ -464,3 +464,29 @@ test("linking a task filters the board and preserves the search after a rejected
   await expect(picker).toHaveCount(0);
   expect(requests).toEqual([{ sessionId: SESSION_ID }, { sessionId: SESSION_ID }]);
 });
+
+for (const harness of ["claude", "codex"] as const) {
+  test(`selects the ${harness} API key for the next Chat send`, async ({ page, isMobile }) => {
+    const sends: Array<Record<string, unknown>> = [];
+    await page.route("**/api/chat/model-state**", route => route.fulfill({
+      json: { ok: true, state: {
+        familiarId: "nova", runtime: null, harness, effectiveModel: "test",
+        source: "runtime-default", applicationState: "saved", reason: "Fixture runtime",
+      } },
+    }));
+    await setup(page, sends, harness);
+    await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+    const trigger = page.getByRole("menuitem", { name: /Response options/ });
+    if (isMobile) await trigger.tap();
+    else await trigger.hover();
+    const group = page.getByRole("radiogroup", { name: "Authentication" });
+    const selected = group.getByRole("radio", { name: harness === "claude" ? "Anthropic API key" : "OpenAI API key" });
+    await group.getByRole("radio", { name: "Runtime sign-in" }).press("End");
+    await expect(selected).toBeFocused();
+    await expect(selected).toBeChecked();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await send(page, "Check the selected authentication mode");
+    await expect.poll(() => sends.at(-1)?.credentialMode).toBe("api-key");
+  });
+}

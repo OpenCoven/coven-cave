@@ -64,10 +64,11 @@ assert.match(
   /const openUrlInApp = useCallback\(\(url: string\) => \{\s*\n\s*if \(openGitHubTarget\(url\)\) \{/,
   "workspace tries the native GitHubView target before falling back to the browser pane",
 );
+const mainChat = workspace.match(/<ChatSurface\b[\s\S]*?\n      \/>/)?.[0] ?? "";
 assert.match(
-  workspace,
-  /<ChatSurface[\s\S]*?onOpenUrl=\{openUrlInApp\}/,
-  "workspace passes the GitHub-aware app URL opener to chat-list badges",
+  mainChat,
+  /onOpenUrl=\{\(url\) => \{\s*shellRef\.current\?\.dismissNavMobile\(\);\s*openUrlInApp\(url\);\s*\}\}/,
+  "main Chat dismisses mobile navigation before opening the badge through the GitHub-aware opener",
 );
 
 // ── Badge styling: GitHub's state colors ─────────────────────────────────────
