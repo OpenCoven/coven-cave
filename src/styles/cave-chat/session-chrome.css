@@ -411,3 +411,12 @@
     transition: none;
   }
 }
+
+/* ── Session options: "Start a coven with…" submenu (#6927 item 2) ──────── */
+.cave-coven-submenu__search { padding: var(--space-1) var(--space-1) var(--space-2); }
+.cave-coven-submenu__empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

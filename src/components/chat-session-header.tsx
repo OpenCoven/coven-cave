@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { CaveProject } from "@/lib/cave-projects";
 import { chatProjectById } from "@/lib/chat-projects";
 import { archiveAction, sessionMenuSections, voiceAction, type SessionMenuItemId } from "@/lib/chat-session-menu-model";
@@ -9,7 +9,8 @@ import { useShowThinking } from "@/lib/reasoning-visibility";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { ProjectPickerPopover } from "@/components/project-picker";
-import { Popover, PopoverBody, PopoverItem, PopoverLabel, PopoverSeparator } from "@/components/ui/popover";
+import { Popover, PopoverBody, PopoverItem, PopoverLabel, PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
+import { SearchInput } from "@/components/ui/search-input";
 import { useMenuKeyboard } from "@/components/ui/use-menu-keyboard";
 
 /** Slim overflow kebab (cave-zolo): secondary tools, plus Delete in its own
@@ -193,20 +194,13 @@ export function SessionOverflowMenu({
             {promotableFamiliars.length > 0 ? (
               <>
                 <PopoverSeparator />
-                <PopoverLabel>Start a coven with</PopoverLabel>
-                {promotableFamiliars.map((candidate) => (
-                  <PopoverItem
-                    key={candidate.id}
-                    leading={<span aria-hidden><FamiliarIcon familiar={candidate} size="sm" /></span>}
-                    title={`Continue this chat in a coven with ${candidate.display_name}`}
-                    onSelect={() => {
-                      close();
-                      onPromoteToCoven(candidate.id);
-                    }}
-                  >
-                    {candidate.display_name}
-                  </PopoverItem>
-                ))}
+                <CovenSubmenu
+                  familiars={promotableFamiliars}
+                  onPick={(id) => {
+                    close();
+                    onPromoteToCoven(id);
+                  }}
+                />
               </>
             ) : null}
             {/* Delete is always last and alone (#6927). The guidance row and
@@ -568,5 +562,104 @@ export function ChatTitleEditable({
         </button>
       ) : null}
     </span>
+  );
+}
+
+/** Above this many candidates the coven submenu gains a search field. */
+const COVEN_SEARCH_THRESHOLD = 8;
+
+const COVEN_ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)';
+
+/**
+ * "Start a coven with…" as one submenu row (#6927 item 2, D1). The flat list
+ * of every familiar made Session options about 600px tall. The current
+ * familiar is already excluded by `addableFamiliars`.
+ *
+ * The list handles its own arrow keys: the panel is portaled, and React would
+ * otherwise bubble them to the root menu's handler, which only knows the root
+ * menu's items.
+ */
+function CovenSubmenu({ familiars, onPick }: { familiars: Familiar[]; onPick: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const searchable = familiars.length > COVEN_SEARCH_THRESHOLD;
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? familiars.filter((candidate) => candidate.display_name.toLowerCase().includes(needle) || candidate.id.toLowerCase().includes(needle))
+    : familiars;
+  const items = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(COVEN_ITEM_SELECTOR) ?? []);
+
+  const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const rows = items();
+    if (rows.length === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const current = rows.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowUp" && current === 0 && searchable) {
+      searchRef.current?.focus();
+      return;
+    }
+    const next = e.key === "Home" ? 0
+      : e.key === "End" ? rows.length - 1
+        : e.key === "ArrowDown" ? (current + 1) % rows.length
+          : current <= 0 ? rows.length - 1 : current - 1;
+    rows[next]?.focus();
+  };
+
+  const rows = shown.map((candidate) => (
+    <PopoverItem
+      key={candidate.id}
+      leading={<span aria-hidden><FamiliarIcon familiar={candidate} size="sm" /></span>}
+      title={`Continue this chat in a coven with ${candidate.display_name}`}
+      onSelect={() => onPick(candidate.id)}
+    >
+      {candidate.display_name}
+    </PopoverItem>
+  ));
+
+  return (
+    <PopoverSubmenu
+      icon="ph:users-three"
+      label="Start a coven with…"
+      hint={familiars.length}
+      minWidth={220}
+      panelRole={searchable ? "dialog" : "menu"}
+    >
+      {searchable ? (
+        <SearchInput
+          ref={searchRef}
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Search familiars"
+          aria-label="Search familiars"
+          // The flyout focuses its first [tabindex] on keyboard open, so the
+          // field is where typing starts.
+          tabIndex={0}
+          containerClassName="cave-coven-submenu__search"
+          onKeyDown={(e) => {
+            // Left/Right move the caret here; the flyout would close on them.
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              e.stopPropagation();
+              items()[0]?.focus();
+            }
+          }}
+        />
+      ) : null}
+      <div
+        ref={listRef}
+        role={searchable ? "menu" : "presentation"}
+        aria-label={searchable ? "Familiars" : undefined}
+        onKeyDown={onListKeyDown}
+      >
+        {rows}
+        {shown.length === 0 ? (
+          <p className="cave-coven-submenu__empty" role="status">No familiar matches “{query.trim()}”.</p>
+        ) : null}
+      </div>
+    </PopoverSubmenu>
   );
 }
