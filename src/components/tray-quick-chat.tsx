@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/quick-chat.css";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import "@/styles/quick-chat-glass.css";
 import "@/styles/first-use-guide.css";

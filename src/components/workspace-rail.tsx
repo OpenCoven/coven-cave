@@ -6,10 +6,15 @@ import { CodeRailChangeCount, describeCodeRailChanges } from "@/components/code-
 import { IconButton } from "@/components/ui/icon-button";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
+import dynamic from "next/dynamic";
 import { SessionChangesPanel } from "@/components/session-changes-panel";
 import { RailFilesPanel } from "@/components/rail-files-panel";
-import { RailTerminalPanel } from "@/components/rail-terminal-panel";
 import type { CodeRailTab } from "@/lib/code-rail";
+
+const RailTerminalPanel = dynamic(
+  () => import("@/components/rail-terminal-panel").then((module) => module.RailTerminalPanel),
+  { ssr: false, loading: () => null },
+);
 import type { PendingCodeOpen as CodeRailFocus } from "@/lib/pending-code-open";
 
 const TAB_TITLE: Record<CodeRailTab, string> = {

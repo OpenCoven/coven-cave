@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { createContext, useContext } from "react";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Button } from "@/components/ui/button";

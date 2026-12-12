@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/calendar.css";
+
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CwdPickerField } from "@/components/cwd-picker-field";
 import { Button } from "@/components/ui/button";

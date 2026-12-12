@@ -223,8 +223,19 @@ const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 2400) * 1024
 // (settings-familiars.css, calendar-agenda.css, surface-compact-calendar.css,
 // surface-role-workspaces.css), untouched here; this is a ceiling for this
 // feature's CSS, not a licence for the next one.
-const MAX_ROOT_CSS_BYTES = (Number(process.env.BUNDLE_MAX_ROOT_CSS_KB) || 640) * 1024;
-const MAX_HOME_CSS_BYTES = (Number(process.env.BUNDLE_MAX_HOME_CSS_KB) || 945) * 1024;
+// LOWERED root 640→500 / home 945→600 (2026-12-12, #3264 extraction pass):
+// extracted document-reader.css, .agentic-recommendation-card*, calendar-agenda
+// (.cal-agenda-*, .chat-list-*), surface-compact-calendar (.rituals-*,
+// .workflow-*, .automation-*, .cave-next-paths*, .board-kanban-card--grabbed),
+// shell-cards-and-controls (.tsc-*, .cave-edit-card*, .cave-review-modal*), and
+// surface-chat-overlays (.quick-chat-*, .chat-split-*, .streaming-turn-*) into
+// component-imported stylesheets while keeping global utilities and cascade
+// order intact (settings-familiars.css was already component-imported).
+// Measured on this branch: root 439 → 375 KiB (−64 KiB), home 487 → 423 KiB
+// (−64 KiB); 500 / 600 KiB preserves ~25%–30% growth headroom while locking in
+// the reduction.
+const MAX_ROOT_CSS_BYTES = (Number(process.env.BUNDLE_MAX_ROOT_CSS_KB) || 500) * 1024;
+const MAX_HOME_CSS_BYTES = (Number(process.env.BUNDLE_MAX_HOME_CSS_KB) || 600) * 1024;
 
 if (!existsSync(chunksDir)) {
   console.error(
