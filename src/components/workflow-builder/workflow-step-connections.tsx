@@ -37,7 +37,7 @@ export function WorkflowStepConnections({ doc, node, onEdit }: Props) {
             label: input.label ? `${step.name} · ${input.label}` : step.name,
             step, input,
           })),
-        ).filter((target) => !connections.some((edge) => edge.id === target.value));
+        ).filter((target) => !connections.some((edge) => edge.id === target.value || (edge.target === target.step.id && edge.targetHandle === target.input.id)));
         const branch = output.label ?? output.id;
         const groupId = `${connectionsId}-${output.id}`;
         return <div id={groupId} className="wfb-inspector__field focus-ring" role="group" aria-label={`${branch} output`} tabIndex={-1} key={output.id}>

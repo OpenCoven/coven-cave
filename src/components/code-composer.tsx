@@ -56,6 +56,12 @@ export type CodeComposerProps = {
   initialDraft?: string;
   /** Reports every edit so the desk can keep the draft across session switches. */
   onDraftChange?: (draft: string) => void;
+  /**
+   * A phone held upright (#6915, decision 16 on #6910): the field rests on one
+   * line, its label beside it, and opens when the dock takes focus, with the
+   * attach chip and the suggestions.
+   */
+  compact?: boolean;
 };
 
 export function CodeComposer({
@@ -68,6 +74,7 @@ export function CodeComposer({
   hasProject = true,
   initialDraft = "",
   onDraftChange,
+  compact = false,
 }: CodeComposerProps) {
   const id = useId();
   const [prompt, setPrompt] = useState(initialDraft);
@@ -180,12 +187,24 @@ export function CodeComposer({
   const showReply = phase !== "idle" && (reply.length > 0 || phase !== "done");
   const showSuggestions = Boolean(row.familiarId) && !prompt.trim() && !busy && suggestions.length > 0 && dockFocused;
   const sendChips = codeComboChips("Mod+Enter", apple);
+  // Compact and at rest, the dock is the field's one row: label, field, Send.
+  const expanded = !compact || dockFocused;
+  // The keyboard hint shows on a wide dock only; on a compact one it is not
+  // rendered, so the field isn't described by it either.
+  const describedBy = [compact ? null : `${id}-hint`, row.familiarId ? null : `${id}-no-familiar`].filter(Boolean).join(" ") || undefined;
+  const label = (
+    <label className="code-composer__label" htmlFor={`${id}-prompt`}>
+      Follow-up
+    </label>
+  );
 
   return (
     <section
       className="code-composer"
       aria-label="Follow-up"
       data-testid="code-composer"
+      data-compact={compact ? "true" : undefined}
+      data-expanded={compact && dockFocused ? "true" : undefined}
       onFocus={() => setDockFocused(true)}
       onBlur={(event) => {
         // Moving between the field and a suggestion keeps them; leaving the dock hides them.
@@ -227,35 +246,42 @@ export function CodeComposer({
         </div>
       ) : null}
 
-      <div className="code-composer__meta">
-        <label className="code-composer__label" htmlFor={`${id}-prompt`}>
-          Follow-up
-        </label>
-        {contextPath ? (
-          <button
-            type="button"
-            className="focus-ring code-composer__chip"
-            aria-pressed={attached}
-            title={attached ? `${contextPath} rides with the ask. Click to leave it out.` : `Attach ${contextPath} to the ask.`}
-            onClick={() => setIncludeContext((on) => !on)}
-            data-testid="code-composer-context"
-          >
-            <Icon name="ph:paperclip" width={11} height={11} aria-hidden />
-            <span className="code-composer__chip-name">{fileName}</span>
-            {rangeLabel ? <span className="code-composer__chip-note">{rangeLabel}</span> : null}
-            <span className="code-composer__chip-state">{attached ? "attached" : "not attached"}</span>
-          </button>
-        ) : null}
-        <span className="code-composer__spacer" />
-        <span className="code-composer__hint" id={`${id}-hint`}>
-          {sendChips.map((chip) => (
-            <kbd key={chip} className="code-composer__kbd">
-              {chip}
-            </kbd>
-          ))}
-          to send
-        </span>
-      </div>
+      {/* Compact, the label sits in the field's row and this row holds only the
+          attach chip, shown while the dock has focus. */}
+      {!compact || (expanded && contextPath) ? (
+        <div className="code-composer__meta">
+          {compact ? null : label}
+          {contextPath ? (
+            <button
+              type="button"
+              className="focus-ring code-composer__chip"
+              aria-pressed={attached}
+              title={attached ? `${contextPath} rides with the ask. Click to leave it out.` : `Attach ${contextPath} to the ask.`}
+              // Compact, the chip shows only while the dock has focus: a tap
+              // that took focus away (WebKit) would hide it under the tap.
+              onMouseDown={compact ? (event) => event.preventDefault() : undefined}
+              onClick={() => setIncludeContext((on) => !on)}
+              data-testid="code-composer-context"
+            >
+              <Icon name="ph:paperclip" width={11} height={11} aria-hidden />
+              <span className="code-composer__chip-name">{fileName}</span>
+              {rangeLabel ? <span className="code-composer__chip-note">{rangeLabel}</span> : null}
+              <span className="code-composer__chip-state">{attached ? "attached" : "not attached"}</span>
+            </button>
+          ) : null}
+          <span className="code-composer__spacer" />
+          {compact ? null : (
+            <span className="code-composer__hint" id={`${id}-hint`}>
+              {sendChips.map((chip) => (
+                <kbd key={chip} className="code-composer__kbd">
+                  {chip}
+                </kbd>
+              ))}
+              to send
+            </span>
+          )}
+        </div>
+      ) : null}
 
       {!row.familiarId ? (
         // Say why Send is off (#5729): a disabled control with no reason
@@ -301,11 +327,12 @@ export function CodeComposer({
       ) : null}
 
       <div className="code-composer__row">
+        {compact ? label : null}
         <textarea
           ref={textareaRef}
           id={`${id}-prompt`}
           className="focus-ring-inset code-composer__input"
-          rows={2}
+          rows={expanded ? (compact ? 3 : 2) : 1}
           placeholder={busy ? "The familiar is working…" : "Ask for follow-up changes…"}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -319,14 +346,23 @@ export function CodeComposer({
           // the focused field dropped keyboard focus on the page.
           readOnly={busy}
           aria-busy={busy || undefined}
-          aria-describedby={row.familiarId ? `${id}-hint` : `${id}-hint ${id}-no-familiar`}
+          aria-describedby={describedBy}
         />
         {busy ? (
           <Button size="sm" variant="danger-ghost" onClick={stop}>
             Stop
           </Button>
         ) : (
-          <Button size="sm" variant="primary" disabled={!prompt.trim() || !row.familiarId} onClick={() => void send()}>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!prompt.trim() || !row.familiarId}
+            // Compact, a tap keeps focus in the field (#6915): a browser that
+            // doesn't focus a tapped button (WebKit) would close the dock
+            // under the tap.
+            onMouseDown={compact ? (event) => event.preventDefault() : undefined}
+            onClick={() => void send()}
+          >
             Send
           </Button>
         )}

@@ -671,6 +671,31 @@
   color: var(--text-primary);
 }
 .code-picker__chip-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* The open session's chips and actions, under the list (#6915). On a phone
+   they leave the session row for here; the whole branch name wraps, since a
+   touch screen has no tooltip to read it in. */
+.code-picker__session {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-top: 1px solid var(--border-hairline);
+}
+.code-picker__session-head { position: static; padding-inline: var(--space-1); }
+.code-picker__session-chips { padding-inline: var(--space-1); }
+.code-picker__session-chips .code-room__chip {
+  height: auto;
+  min-height: var(--space-6);
+  white-space: normal;
+}
+.code-picker__session-chips .code-room__chip-value { overflow-wrap: anywhere; white-space: normal; }
+.code-picker__session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 .code-picker__list { flex: 1; min-height: 0; overflow-y: auto; }
 .code-picker__group-head {
   position: sticky;
@@ -1562,6 +1587,20 @@
 }
 .code-composer__input::placeholder { color: var(--text-muted); }
 .code-composer__input:disabled { opacity: 0.6; }
+/* On a phone held upright (#6915, decision 16 on #6910) the dock rests as
+   one row: the label, a one-line field and Send. It opens when it takes
+   focus (more lines, the attach chip, the suggestions), and the steps above
+   keep the height it would otherwise hold. */
+.code-composer[data-compact] { padding: var(--space-2); }
+.code-composer[data-compact]:not([data-expanded]) { padding-block: var(--space-1); }
+.code-composer[data-compact] .code-composer__label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--space-8);
+}
+.code-composer[data-compact] .code-composer__input { flex: 1; min-width: 0; }
+.code-composer[data-compact]:not([data-expanded]) .code-composer__input { resize: none; }
 
 /* ── Terminal drawer grip ── */
 .code-term__grip {
@@ -1656,7 +1695,11 @@
   .code-rail__tab,
   .code-rail__full,
   .code-rail__next,
-  .code-rail :is(input:not([type]), input[type="text"], textarea) {
+  .code-rail :is(input:not([type]), input[type="text"], textarea),
+  .code-composer[data-compact] .code-composer__label,
+  .code-composer[data-compact] .code-composer__input,
+  .code-picker__session .ui-btn,
+  .code-picker__session .code-room__chip--link {
     min-height: var(--touch-target);
   }
   /* Square controls grow on both axes. */

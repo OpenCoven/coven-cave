@@ -83,3 +83,33 @@ test("swapping adjacent steps preserves the branch and the rest of the chain", a
   assert.deepEqual(restored?.doc.edges.map((e) => e.id).sort(), doc.edges.map((e) => e.id).sort());
   assert.equal(moveChainStep(doc, first.id, true), null);
 });
+
+test("joins, fan-out and disconnected steps cannot be silently rewired by a move", async () => {
+  const { moveChainStep } = await import("./flow-chain-order.ts");
+  const doc = build([
+    { op: "set_trigger", type: "trigger.manual" },
+    { op: "add_node", type: "http", name: "First", after: "manual" },
+    { op: "add_node", type: "http", name: "Second", after: "First" },
+    { op: "add_node", type: "http", name: "Loose" },
+  ]);
+  const [trigger, first, second, loose] = doc.nodes;
+  assert.equal(moveChainStep(doc, loose.id, true), null);
+  assert.equal(moveChainStep(connect(doc, loose.id, "main", second.id, "in"), second.id, true), null);
+  assert.equal(moveChainStep(connect(doc, first.id, "main", loose.id, "in"), first.id, false), null);
+  const unrelated = connect(doc, trigger.id, "main", loose.id, "in");
+  const moved = moveChainStep(unrelated, second.id, true);
+  assert.ok(moved);
+  assert.deepEqual(moved.doc.edges.filter(edge => edge.target === loose.id), unrelated.edges.filter(edge => edge.target === loose.id));
+});
+
+test("a large chain with a return edge and long labels lays out each step once", () => {
+  const sample = build([{ op: "add_node", type: "http", name: "Fetch" }]);
+  const nodes = Array.from({ length: 300 }, (_, i) => ({ ...sample.nodes[0], id: "step-" + i, name: "Long name ".repeat(12) + i }));
+  const edges = nodes.map((node, i) => ({
+    id: "link-" + i, source: node.id, sourceHandle: "main", target: nodes[(i + 1) % nodes.length].id, targetHandle: "in",
+  }));
+  const layout = builderLayout({ ...sample, nodes, edges });
+  assert.equal(new Set(layout.layers.flat().map(node => node.id)).size, nodes.length);
+  assert.equal(layout.edges.length, edges.length);
+  assert.equal(layout.edges.filter(edge => edge.loop).length, 1);
+});

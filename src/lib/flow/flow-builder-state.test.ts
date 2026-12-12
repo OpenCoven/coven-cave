@@ -139,3 +139,24 @@ test("persisted drafts restore without undo history; malformed ones are refused"
   assert.equal(restoreBuilderDraft({ ...persisted, doc: { id: 1 } }), null);
   assert.equal(restoreBuilderDraft("nope"), null);
 });
+
+test("a stale proposal cannot rename a workflow after a manual rename, undo, redo and reload", () => {
+  let state = start();
+  state = flowBuilderReducer(state, { type: "edit", next: { ...state.doc, name: "My title" }, label: "Rename", nodeIds: [] });
+  state = flowBuilderReducer(state, { type: "undo" });
+  const base_revision = state.revision;
+  state = flowBuilderReducer(state, { type: "redo" });
+  const restored = restoreBuilderDraft(persistBuilderDraft(state, { familiarId: null, sessionId: null, now: NOW }))!;
+  const result = flowBuilderReducer(restored.state, { type: "apply-batch", key: "late", payload: payload([
+    { op: "set_name", name: "Old title" }, { op: "set_trigger", type: "trigger.manual" },
+  ], { base_revision }) });
+  assert.equal(result.doc.name, "My title");
+  assert.equal(result.doc.nodes.length, 1);
+});
+
+test("malformed nodes and mismatched saved ids cannot restore a broken draft", () => {
+  const state = flowBuilderReducer(start(), { type: "apply-batch", key: "initial", payload: BATCH_ONE });
+  const draft = persistBuilderDraft(state, { familiarId: null, sessionId: null, now: NOW });
+  assert.equal(restoreBuilderDraft({ ...draft, doc: { ...draft.doc, nodes: [{ ...state.doc.nodes[0], params: null }] } }), null);
+  assert.equal(restoreBuilderDraft({ ...draft, saved: { ...draft.doc, id: "other" } }), null);
+});

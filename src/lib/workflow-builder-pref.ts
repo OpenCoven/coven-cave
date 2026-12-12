@@ -30,7 +30,7 @@ export function setWorkflowBuilderEnabled(enabled: boolean): void {
 /** Window event that opens the studio (Routines, ⌘K). */
 export const OPEN_WORKFLOW_BUILDER_EVENT = "cave:open-workflow-builder";
 
-export function requestOpenWorkflowBuilder(): void {
+export function requestOpenWorkflowBuilder(flow?: import("./flow/flow-doc").FlowDoc): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(OPEN_WORKFLOW_BUILDER_EVENT));
+  window.dispatchEvent(new CustomEvent(OPEN_WORKFLOW_BUILDER_EVENT, { detail: flow }));
 }

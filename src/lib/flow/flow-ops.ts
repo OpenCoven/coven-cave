@@ -104,6 +104,7 @@ export type ApplyFlowOpsOptions = {
    * person's edit.
    */
   protectedNodeIds?: ReadonlySet<string>;
+  protectName?: boolean;
   protectedOutputPorts?: ReadonlySet<string>;
 };
 
@@ -294,7 +295,9 @@ export function applyFlowOps(
     // a removed node). Only publish new batch refs once the rewiring is accepted.
     const guarded = options.protectedOutputPorts;
     const nextRefs = guarded?.size ? new Map(refs) : refs;
-    let outcome = applyOne(current, op, nextRefs, protectedIds);
+    let outcome = options.protectName && op.op === "set_name"
+      ? protectedOutcome("Rename the workflow")
+      : applyOne(current, op, nextRefs, protectedIds);
     if (outcome.status === "applied" && guarded?.size && changedOutputPorts(current, outcome.doc).some((port) => guarded.has(port))) {
       outcome = protectedOutcome(outcome.label);
     }

@@ -470,7 +470,10 @@ export function connect(
   if (source === target) return doc;
   if (!findNode(doc, source) || !findNode(doc, target)) return doc;
   const id = edgeId(source, sourceHandle, target, targetHandle);
-  if (doc.edges.some((edge) => edge.id === id)) return doc;
+  if (doc.edges.some((edge) => edge.id === id || (
+    edge.source === source && edge.sourceHandle === sourceHandle &&
+    edge.target === target && edge.targetHandle === targetHandle
+  ))) return doc;
   return { ...doc, edges: [...doc.edges, { id, source, sourceHandle, target, targetHandle }] };
 }
 

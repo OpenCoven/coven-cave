@@ -27,6 +27,7 @@ export type BuilderEdit = {
   label: string;
   nodeIds: string[];
   outputPorts?: string[];
+  renamed?: boolean;
 };
 
 export type BuilderBatchRecord = {
@@ -72,7 +73,7 @@ export type FlowBuilderAction =
   | { type: "redo" }
   | { type: "undo-batch"; key: string }
   | { type: "mark-seen" }
-  | { type: "mark-saved"; doc: FlowDoc; at: string }
+  | { type: "mark-saved"; doc: FlowDoc; at: string; revision?: number }
   | { type: "reset"; doc: FlowDoc };
 
 const HISTORY_LIMIT = 60;
@@ -105,7 +106,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision,
         past: pushHistory(state.past, { before: state.doc, after: action.next, label: action.label, actor: "human" }),
         future: [],
-        edits: pushEdit(state.edits, { revision, actor: "human", label: action.label, nodeIds: action.nodeIds, outputPorts: changedOutputPorts(state.doc, action.next) }),
+        edits: pushEdit(state.edits, { revision, actor: "human", label: action.label, nodeIds: action.nodeIds, renamed: state.doc.name !== action.next.name, outputPorts: changedOutputPorts(state.doc, action.next) }),
       };
     }
     case "apply-batch":
@@ -119,7 +120,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision: state.revision + 1,
         past: state.past.slice(0, -1),
         future: [entry, ...state.future].slice(0, HISTORY_LIMIT),
-        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Undid: ${entry.label}`, nodeIds: changedIds(entry.after, entry.before), outputPorts: changedOutputPorts(entry.after, entry.before) }),
+        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Undid: ${entry.label}`, nodeIds: changedIds(entry.after, entry.before), renamed: entry.after.name !== entry.before.name, outputPorts: changedOutputPorts(entry.after, entry.before) }),
         batches: entry.batchKey ? markBatch(state.batches, entry.batchKey, true) : state.batches,
       };
     }
@@ -132,7 +133,7 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
         revision: state.revision + 1,
         past: pushHistory(state.past, entry),
         future: state.future.slice(1),
-        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Redid: ${entry.label}`, nodeIds: changedIds(entry.before, entry.after), outputPorts: changedOutputPorts(entry.before, entry.after) }),
+        edits: pushEdit(state.edits, { revision: state.revision + 1, actor: "human", label: `Redid: ${entry.label}`, nodeIds: changedIds(entry.before, entry.after), renamed: entry.before.name !== entry.after.name, outputPorts: changedOutputPorts(entry.before, entry.after) }),
         batches: entry.batchKey ? markBatch(state.batches, entry.batchKey, false) : state.batches,
       };
     }
@@ -141,7 +142,13 @@ export function flowBuilderReducer(state: FlowBuilderState, action: FlowBuilderA
     case "mark-seen":
       return state.seenRevision === state.revision ? state : { ...state, seenRevision: state.revision };
     case "mark-saved":
-      return { ...state, doc: action.doc, saved: action.doc, savedAt: action.at };
+      if (action.doc.id !== state.doc.id) return state;
+      return {
+        ...state,
+        doc: action.revision === undefined || action.revision === state.revision ? action.doc : state.doc,
+        saved: action.doc,
+        savedAt: action.at,
+      };
     case "reset":
       return initialBuilderState(action.doc, action.doc);
     default:
@@ -165,6 +172,7 @@ function applyBatch(state: FlowBuilderState, key: string, payload: FlowOpsPayloa
   const base = payload.baseRevision ?? state.seenRevision;
   const laterEdits = state.edits.filter((edit) => edit.actor === "human" && edit.revision > base);
   const result = applyFlowOps(state.doc, payload, {
+    protectName: laterEdits.some(edit => edit.renamed),
     protectedNodeIds: new Set(laterEdits.flatMap((edit) => edit.nodeIds)),
     protectedOutputPorts: new Set(laterEdits.flatMap((edit) => edit.outputPorts ?? [])),
   });
@@ -319,7 +327,7 @@ export function restoreBuilderDraft(value: unknown): { state: FlowBuilderState; 
   if (!value || typeof value !== "object") return null;
   const draft = value as Partial<PersistedBuilderDraft>;
   if (draft.version !== BUILDER_PERSIST_VERSION || !isFlowDoc(draft.doc)) return null;
-  if (draft.saved !== null && draft.saved !== undefined && !isFlowDoc(draft.saved)) return null;
+  if (draft.saved !== null && draft.saved !== undefined && (!isFlowDoc(draft.saved) || draft.saved.id !== draft.doc.id)) return null;
   const revision = safeCount(draft.revision);
   const batches = draft.batches && typeof draft.batches === "object" ? draft.batches : {};
   const batchOrder = Array.isArray(draft.batchOrder) ? draft.batchOrder.filter((key): key is string => typeof key === "string" && key in batches) : [];
@@ -358,6 +366,6 @@ export function isFlowDoc(value: unknown): value is FlowDoc {
   if (!value || typeof value !== "object") return false;
   const doc = value as Partial<FlowDoc>;
   return typeof doc.id === "string" && typeof doc.name === "string" && Array.isArray(doc.nodes) && Array.isArray(doc.edges) &&
-    doc.nodes.every((node) => node && typeof node.id === "string" && typeof node.type === "string" && typeof node.name === "string" && typeof node.params === "object" && node.position && typeof node.position.x === "number") &&
+    doc.nodes.every((node) => node && typeof node.id === "string" && typeof node.type === "string" && typeof node.name === "string" && node.params !== null && typeof node.params === "object" && !Array.isArray(node.params) && node.position && Number.isFinite(node.position.x) && Number.isFinite(node.position.y)) &&
     doc.edges.every((edge) => edge && typeof edge.id === "string" && typeof edge.source === "string" && typeof edge.target === "string" && typeof edge.sourceHandle === "string" && typeof edge.targetHandle === "string");
 }
