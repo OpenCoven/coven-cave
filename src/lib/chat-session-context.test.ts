@@ -10,7 +10,7 @@ import {
   formatContextDuration,
 } from "./chat-session-context.ts";
 
-test("detail cards aggregate successful tools and elapsed time", () => {
+test("detail cards count every call and elapsed time", () => {
   const details = chatContextDetails({
     turns: [
       {
@@ -34,11 +34,16 @@ test("detail cards aggregate successful tools and elapsed time", () => {
     model: "anthropic/claude-haiku-4-5",
   });
 
-  assert.equal(details.done?.value, "3");
-  assert.deepEqual(details.done?.rows.map((row) => [row.label, row.value]), [
+  // Every call, whatever its outcome (#6927 item 5): the failed edit counts
+  // and is named in the breakdown.
+  assert.equal(details.calls?.heading, "Calls");
+  assert.equal(details.calls?.value, "4");
+  assert.deepEqual(details.calls?.rows.map((row) => [row.label, row.value]), [
     ["shell", "1 call"],
     ["read", "1 call"],
+    ["edit", "1 call"],
     ["github", "1 call"],
+    ["failed", "1 call"],
   ]);
   assert.equal(details.elapsed?.value, "23m 10s");
   assert.deepEqual(details.elapsed?.rows.map((row) => row.label), ["thinking", "tools"]);
@@ -47,7 +52,7 @@ test("detail cards aggregate successful tools and elapsed time", () => {
   assert.equal("context" in details, false);
 });
 
-test("stats carry steps, active time, tokens and cost — each only when real", () => {
+test("stats carry calls, active time, tokens and cost — each only when real", () => {
   assert.deepEqual(chatContextStats({}), []);
   const stats = chatContextStats({
     turns: [{
@@ -59,7 +64,9 @@ test("stats carry steps, active time, tokens and cost — each only when real", 
     costUsd: 0.08,
     model: "claude-opus-5",
   });
-  assert.deepEqual(stats.map((stat) => stat.id), ["done", "elapsed", "tokens", "cost"]);
+  assert.deepEqual(stats.map((stat) => stat.id), ["calls", "elapsed", "tokens", "cost"]);
+  assert.equal(stats[0].label, "calls");
+  assert.equal(stats[0].title, "1 tool call");
   assert.equal(stats[1].value, "38s");
 });
 

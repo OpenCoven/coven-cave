@@ -1,4 +1,5 @@
 import type { ToolStatus } from "./chat-tool-state.ts";
+import { callCounts, callOutcomeNotes, callsLabel } from "./run-activity-counts.ts";
 // Pure model for the chat session's slim context row (Chat.dc.html 2a ③).
 //
 // The row states what a machine decided about the last run — done, elapsed,
@@ -19,7 +20,7 @@ import { formatCost, formatTokens, type TurnUsage } from "./usage-format.ts";
 export type ChatContextTint = "accent" | "success" | "warning" | "danger" | "muted";
 
 export type ChatContextStat = {
-  id: "done" | "elapsed" | "tokens" | "cost";
+  id: "calls" | "elapsed" | "tokens" | "cost";
   label: string;
   value: string;
   title: string;
@@ -52,7 +53,7 @@ export type ChatContextTurn = {
 };
 
 export type ChatContextDetails = {
-  done: (ChatContextDetail & { value: string }) | null;
+  calls: (ChatContextDetail & { value: string }) | null;
   elapsed: (ChatContextDetail & { value: string }) | null;
 };
 
@@ -72,9 +73,6 @@ function positiveMs(value: number | undefined): number {
   return value != null && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-function callLabel(count: number): string {
-  return `${count} ${count === 1 ? "call" : "calls"}`;
-}
 
 type ToolCategory = "shell" | "read" | "edit" | "github" | "search" | "other";
 
@@ -110,30 +108,37 @@ export function chatContextDetails(args: {
   turns?: ChatContextTurn[];
 }): ChatContextDetails {
   const assistantTurns = (args.turns ?? []).filter((turn) => turn.role === "assistant");
-  const completedTools = assistantTurns
-    .flatMap((turn) => turn.tools ?? [])
-    .filter((tool) => tool.status === "ok");
+  // Every call, whatever its outcome (#6927 item 5): the run rail and the
+  // last-run summary count the same calls from the same model.
+  const allTools = assistantTurns.flatMap((turn) => turn.tools ?? []);
+  const outcomes = callCounts(allTools.map((tool) => tool.status));
   const counts = new Map<ToolCategory, number>();
-  for (const tool of completedTools) {
+  for (const tool of allTools) {
     const category = contextToolCategory(tool.name, tool.input);
     counts.set(category, (counts.get(category) ?? 0) + 1);
   }
-  const doneRows = TOOL_CATEGORY_ORDER.flatMap((category) => {
+  const categoryRows = TOOL_CATEGORY_ORDER.flatMap((category) => {
     const count = counts.get(category) ?? 0;
     return count > 0
       ? [{
           id: category,
           label: category,
-          value: callLabel(count),
+          value: callsLabel(count),
           tint: TOOL_CATEGORY_TINT[category],
         }]
       : [];
   });
-  const done = completedTools.length > 0
+  const outcomeRows: ChatContextDetailRow[] = callOutcomeNotes(outcomes).map((note) => ({
+    id: note.id,
+    label: note.id === "unknown" ? "outcome unknown" : note.id,
+    value: callsLabel(note.count),
+    tint: note.id === "failed" ? "danger" : note.id === "running" ? "accent" : "warning",
+  }));
+  const calls = outcomes.calls > 0
     ? {
-        heading: "Steps",
-        value: String(completedTools.length),
-        rows: doneRows,
+        heading: "Calls",
+        value: String(outcomes.calls),
+        rows: [...categoryRows, ...outcomeRows],
       }
     : null;
 
@@ -168,7 +173,7 @@ export function chatContextDetails(args: {
     ? { heading: "Active", value: elapsedValue, rows: elapsedRows }
     : null;
 
-  return { done, elapsed };
+  return { calls, elapsed };
 }
 
 export function chatContextStats(args: {
@@ -182,19 +187,21 @@ export function chatContextStats(args: {
     ? [{ role: "assistant" as const, durationMs: args.durationMs }]
     : []);
   const details = chatContextDetails({ turns });
-  if (details.done) {
-    // "28 steps", not "done 28" (cave-dkdev). The old label named a state the
-    // pill one row up already owns, so the band appeared to report status a
-    // second time and disagree with it — the header could read "connecting…"
-    // above "done 28" in the same breath. Naming the UNIT instead makes the
-    // band unambiguously a count of work, not a verdict on it.
+  if (details.calls) {
+    // A unit, not a state (cave-dkdev): "done 28" read as a second status
+    // beside the pill one row up. The unit is "calls" (#6927 D3), the word
+    // the run rail and the last-run summary use for the same count, which
+    // includes every outcome; the title names the ones that did not succeed.
+    const notes = callOutcomeNotes(callCounts(
+      (args.turns ?? []).filter((turn) => turn.role === "assistant").flatMap((turn) => turn.tools ?? []).map((tool) => tool.status),
+    ));
     stats.push({
-      id: "done",
-      label: "steps",
-      value: details.done.value,
+      id: "calls",
+      label: "calls",
+      value: details.calls.value,
       tint: "success",
-      title: `${details.done.value} completed tool calls`,
-      detail: details.done,
+      title: [`${details.calls.value} tool ${details.calls.value === "1" ? "call" : "calls"}`, ...notes.map((note) => note.text)].join(" · "),
+      detail: details.calls,
     });
   }
   if (details.elapsed) {
