@@ -1602,7 +1602,6 @@ export function Workspace() {
       addSplitTarget(secondary, readSplitSideParam());
     }
     if (target !== "calendar" && target !== "browser" && splitTarget !== "calendar" && splitTarget !== "browser") clearModeParam();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // `/#card-<id>` deep link (daily-report pages, dashboard action inbox):
@@ -1617,7 +1616,6 @@ export function Workspace() {
     if (typeof window === "undefined") return;
     if (/^#card-/.test(window.location.hash)) setMode("board");
     else if (window.location.hash.startsWith("#grimoire:")) setMode("grimoire");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // File/diff links land on the Code room (cave-ohcj, cave-cc5r): every open —

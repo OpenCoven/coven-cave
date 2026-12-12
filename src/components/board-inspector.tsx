@@ -146,6 +146,97 @@ function TimeoutBadge({ runningSince, timeoutMs }: { runningSince?: string; time
   );
 }
 
+async function saveGithubPatRequest(body: Record<string, string>): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/github/pat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error ?? "Failed to save." };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Network error — please try again." };
+  }
+}
+
+async function postBoardEnhanceRequest(
+  cardId: string,
+  payload: Record<string, unknown>,
+): Promise<{ ok: true; card: Card } | { ok: false; code?: string; error?: string; network?: boolean }> {
+  try {
+    const response = await fetch(`/api/board/${cardId}/enhance`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-coven-cave-intent": "board-agentic-enhance",
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      card?: Card;
+      code?: string;
+      error?: string;
+    } | null;
+    if (!response.ok || !body?.ok || !body.card) {
+      return { ok: false, code: body?.code, error: body?.error };
+    }
+    return { ok: true, card: body.card };
+  } catch {
+    return { ok: false, network: true };
+  }
+}
+
+async function postBoardLifecycleRequest(
+  cardId: string,
+  to: CardLifecycle,
+  retry?: boolean,
+): Promise<{ ok: true; card: Card } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/board/${cardId}/lifecycle`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ to, retry }),
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      return { ok: false, error: json.error ?? "failed" };
+    }
+    return { ok: true, card: json.card as Card };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "failed" };
+  }
+}
+
+async function launchBoardFleetRun(boardCardId: string, title: string, familiarId?: string): Promise<void> {
+  const systemBrowserReservation = reserveSystemBrowserUrlWindow();
+  let systemBrowserReservationConsumed = false;
+  try {
+    const { startOmnigentRunFromBrowser } = await import("@/lib/omnigent/browser-run");
+    const result = await startOmnigentRunFromBrowser({
+      prompt: title,
+      familiarId,
+      boardCardId,
+      title,
+      source: "cave-board",
+    });
+    if (!result.ok) {
+      window.alert(result.error);
+      return;
+    }
+    systemBrowserReservationConsumed = true;
+    void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
+  } finally {
+    if (!systemBrowserReservationConsumed) {
+      cancelSystemBrowserUrlWindow(systemBrowserReservation);
+    }
+  }
+}
+
 // ── Inline PAT Setup ─────────────────────────────────────────────────────────
 function InlinePATSetup({ onSaved }: { onSaved: () => void }) {
   const [pat, setPat] = useState("");
@@ -158,20 +249,16 @@ function InlinePATSetup({ onSaved }: { onSaved: () => void }) {
     const trimmedUser = usernameInput.trim();
     if (!trimmedPat && !trimmedUser) { setError("Enter a GitHub username or PAT."); return; }
     setSaving(true); setError(null);
-    try {
-      const body: Record<string, string> = {};
-      if (trimmedPat) body.pat = trimmedPat;
-      if (trimmedUser) body.username = trimmedUser;
-      const res = await fetch("/api/github/pat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) { setError(data?.error ?? "Failed to save."); return; }
-      onSaved();
-    } catch { setError("Network error — please try again."); }
-    finally { setSaving(false); }
+    const body: Record<string, string> = {};
+    if (trimmedPat) body.pat = trimmedPat;
+    if (trimmedUser) body.username = trimmedUser;
+    const result = await saveGithubPatRequest(body);
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onSaved();
   }
 
   return (
@@ -875,16 +962,13 @@ function AttachmentsSection({
     const room = Math.max(0, MAX_CARD_ATTACHMENTS - attachments.length);
     if (room === 0) return;
     setBusy(true);
-    try {
-      const picked = Array.from(files).slice(0, room);
-      const converted = await Promise.all(picked.map((file) => fileToAttachment(file)));
-      // Drop the composer-only `id`; the server re-normalizes to the lean shape.
-      onPatch(card.id, {
-        ops: { attachmentOps: [{ op: "add", attachments: converted.map(({ id: _id, ...rest }) => rest) }] },
-      });
-    } finally {
-      setBusy(false);
-    }
+    const picked = Array.from(files).slice(0, room);
+    const converted = await Promise.all(picked.map((file) => fileToAttachment(file)))
+      .finally(() => setBusy(false));
+    // Drop the composer-only `id`; the server re-normalizes to the lean shape.
+    onPatch(card.id, {
+      ops: { attachmentOps: [{ op: "add", attachments: converted.map(({ id: _id, ...rest }) => rest) }] },
+    });
   }
 
   function removeAt(index: number) {
@@ -1421,7 +1505,9 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
   const previousOpenRef = useRef(open);
   const mutationSequenceRef = useRef(0);
   const currentCardIdRef = useRef(card.id);
-  currentCardIdRef.current = card.id;
+  useEffect(() => {
+    currentCardIdRef.current = card.id;
+  }, [card.id]);
   const proposals = card.agenticEnhance?.proposals ?? [];
   const mutationBusy = activeMutation !== null;
 
@@ -1461,87 +1547,58 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
     } else {
       setGenerationError(null);
     }
-    try {
-      const response = await fetch(`/api/board/${card.id}/enhance`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-coven-cave-intent": "board-agentic-enhance",
-        },
-        body: JSON.stringify({
-          ...(action === "generate"
-            ? {
-              intent: "generate",
-              familiarId: card.familiarId ?? undefined,
-              model: card.modelOverride ?? undefined,
-            }
-            : {
-              intent: "board-agentic-enhance",
-              action,
-              proposalId: proposal?.id,
-              contextFingerprint: proposal?.context.fingerprint,
-            }),
-        }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        card?: Card;
-        code?: string;
-        error?: string;
-      } | null;
-      if (
-        sequence !== mutationSequenceRef.current
-        || requestCardId !== currentCardIdRef.current
-      ) {
-        return;
-      }
-      if (!response.ok || !body?.ok || !body.card) {
-        const message = body?.code === AGY_SURFACE_UNAVAILABLE && body.error
-          ? body.error
+    const payload = action === "generate"
+      ? {
+          intent: "generate",
+          familiarId: card.familiarId ?? undefined,
+          model: card.modelOverride ?? undefined,
+        }
+      : {
+          intent: "board-agentic-enhance",
+          action,
+          proposalId: proposal?.id,
+          contextFingerprint: proposal?.context.fingerprint,
+        };
+    const result = await postBoardEnhanceRequest(card.id, payload);
+    if (
+      sequence === mutationSequenceRef.current
+      && requestCardId === currentCardIdRef.current
+    ) {
+      if (!result.ok) {
+        const message = !result.network && result.code === AGY_SURFACE_UNAVAILABLE && result.error
+          ? result.error
           : action === "generate"
-          ? body?.error === "stale_context"
+          ? !result.network && result.error === "stale_context"
             ? "The task changed before recommendations could be generated. Try Enhance again."
             : "Recommendations could not be generated. Try Enhance again."
-          : body?.error === "stale_context"
+          : !result.network && result.error === "stale_context"
             ? "This proposal is out of date. Refresh the card before applying it."
             : "This proposal could not be updated. Try again.";
         if (proposal) {
           setProposalErrors((current) => ({ ...current, [proposal.id]: message }));
-          if (body?.error === "stale_context") {
+          if (!result.network && result.error === "stale_context") {
             setStaleProposalIds((current) => new Set([...current, proposal.id]));
           }
         } else {
           setGenerationError(message);
         }
         announce(message);
-        return;
-      }
-      onCardReplaced(body.card as Card);
-      if (action === "generate") setOpen(true);
-      const label = action === "generate"
-        ? body.card.agenticEnhance?.proposals.length
-          ? "Recommendations are ready to review."
-          : "No grounded recommendations are available yet."
-        : action === "apply"
-        ? "Applied proposal."
-        : action === "dismiss"
-          ? "Dismissed proposal."
-          : "Reverted normalization.";
-      announce(label);
-    } catch {
-      if (sequence !== mutationSequenceRef.current || requestCardId !== currentCardIdRef.current) return;
-      const message = action === "generate"
-        ? "Recommendations could not be generated. Try Enhance again."
-        : "This proposal could not be updated. Try again.";
-      if (proposal) {
-        setProposalErrors((current) => ({ ...current, [proposal.id]: message }));
       } else {
-        setGenerationError(message);
+        onCardReplaced(result.card);
+        if (action === "generate") setOpen(true);
+        const label = action === "generate"
+          ? result.card.agenticEnhance?.proposals.length
+            ? "Recommendations are ready to review."
+            : "No grounded recommendations are available yet."
+          : action === "apply"
+          ? "Applied proposal."
+          : action === "dismiss"
+            ? "Dismissed proposal."
+            : "Reverted normalization.";
+        announce(label);
       }
-      announce(message);
-    } finally {
-      if (sequence === mutationSequenceRef.current) setActiveMutation(null);
     }
+    if (sequence === mutationSequenceRef.current) setActiveMutation(null);
   };
 
   return (
@@ -1924,18 +1981,14 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
 
   const doLifecycle = async (to: CardLifecycle, retry?: boolean) => {
     setLifecycleBusy(to); setLifecycleErr(null);
-    try {
-      const res = await fetch(`/api/board/${card.id}/lifecycle`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ to, retry }),
-      });
-      const json = await res.json();
-      if (!json.ok) { setLifecycleErr(json.error ?? "failed"); return; }
+    const result = await postBoardLifecycleRequest(card.id, to, retry);
+    if (!result.ok) {
+      setLifecycleErr(result.error);
+    } else {
       publishBoardChanged();
-      onCardReplaced(json.card as Card);
-    } catch (err) {
-      setLifecycleErr(err instanceof Error ? err.message : "failed");
-    } finally { setLifecycleBusy(null); }
+      onCardReplaced(result.card);
+    }
+    setLifecycleBusy(null);
   };
 
   if (typeof document === "undefined") return null;
@@ -2079,30 +2132,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                       className="board-drawer-chat-cta"
                       title="Run on Omnigent fleet"
                       onClick={() => {
-                        const systemBrowserReservation = reserveSystemBrowserUrlWindow();
-                        void (async () => {
-                          let systemBrowserReservationConsumed = false;
-                          try {
-                            const { startOmnigentRunFromBrowser } = await import("@/lib/omnigent/browser-run");
-                            const result = await startOmnigentRunFromBrowser({
-                              prompt: card.title,
-                              familiarId: card.familiarId ?? undefined,
-                              boardCardId: card.id,
-                              title: card.title,
-                              source: "cave-board",
-                            });
-                            if (!result.ok) {
-                              window.alert(result.error);
-                              return;
-                            }
-                            systemBrowserReservationConsumed = true;
-                            void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
-                          } finally {
-                            if (!systemBrowserReservationConsumed) {
-                              cancelSystemBrowserUrlWindow(systemBrowserReservation);
-                            }
-                          }
-                        })();
+                        void launchBoardFleetRun(card.id, card.title, card.familiarId ?? undefined);
                       }}
                     >
                       Fleet

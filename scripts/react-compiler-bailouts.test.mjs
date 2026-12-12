@@ -1,0 +1,78 @@
+// Regression guard for React Compiler optimization on core UI surfaces.
+// Runs babel-plugin-react-compiler's logger over core components that must
+// compile without bailouts, and ensures stale `react-hooks/exhaustive-deps`
+// suppressions do not silently skip React Compiler on core surfaces.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(path.join(root, "package.json"));
+const babel = require("next/dist/compiled/babel/core");
+const reactCompiler = require("babel-plugin-react-compiler");
+
+const ZERO_BAILOUT_FILES = [
+  "src/components/shell.tsx",
+  "src/components/chat-list.tsx",
+  "src/components/first-use-provider.tsx",
+  "src/components/board-inspector.tsx",
+  "src/components/github-view.tsx",
+  "src/components/group-chat-view.tsx",
+];
+
+const NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES = [
+  ...ZERO_BAILOUT_FILES,
+  "src/components/chat-view.tsx",
+  "src/components/workspace.tsx",
+];
+
+for (const rel of ZERO_BAILOUT_FILES) {
+  const abs = path.join(root, rel);
+  const src = readFileSync(abs, "utf8");
+  let compiled = 0;
+  const bailouts = [];
+  babel.transformSync(src, {
+    filename: abs,
+    parserOpts: { plugins: ["typescript", "jsx"] },
+    plugins: [
+      [
+        reactCompiler,
+        {
+          logger: {
+            logEvent(_filename, event) {
+              if (event.kind === "CompileSuccess") {
+                compiled += 1;
+              } else if (event.kind === "CompileError") {
+                const line = event.detail?.loc?.start?.line ?? event.fnLoc?.start?.line ?? "?";
+                const reason = event.detail?.reason ?? event.detail?.description ?? event.kind;
+                bailouts.push(`L${line}: ${reason}`);
+              }
+            },
+          },
+        },
+      ],
+    ],
+    code: false,
+  });
+  assert.ok(compiled > 0, `${rel} must compile at least one component/hook with React Compiler`);
+  assert.deepEqual(
+    bailouts,
+    [],
+    `${rel} must have 0 React Compiler bailouts (found ${bailouts.length}):\n  ${bailouts.join("\n  ")}`,
+  );
+}
+
+for (const rel of NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES) {
+  const src = readFileSync(path.join(root, rel), "utf8");
+  assert.doesNotMatch(
+    src,
+    /eslint-disable(?:-next-line)?\s+react-hooks\/exhaustive-deps/,
+    `${rel} must not contain stale react-hooks/exhaustive-deps suppressions (React Compiler bails out on disabled React ESLint rules)`,
+  );
+}
+
+console.log(
+  `react-compiler-bailouts.test.mjs: ok (${ZERO_BAILOUT_FILES.length} core surfaces verified at 0 bailouts)`,
+);
