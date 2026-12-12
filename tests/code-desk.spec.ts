@@ -3844,11 +3844,13 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     expect(await ring(page.locator(".code-picker__search"))).toBe("solid 2px");
   });
 
-  test("124. a long branch name ends in an ellipsis inside the header, with the whole name in its tooltip", async ({ page }) => {
+  test("124. a long branch name ends in an ellipsis inside the header, with the whole name in its tooltip, and shows whole in the phone's session menu", async ({ page }) => {
     const LONG_BRANCH = "feature/very-long-branch-name-for-the-flux-capacitor-wiring-and-retry-handling";
     const long = codingSession({ ...NEWEST, id: "s-long", workBranch: LONG_BRANCH, git: { ...(NEWEST as unknown as { git: object }).git, branch: LONG_BRANCH } });
     await base(page, [long, OLDER]);
-    for (const width of [720, 390]) {
+    // At or under 768px the chips are in the session menu (#6915), where the
+    // whole name wraps: a phone has no tooltip to read it in.
+    for (const width of [800]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/?mode=code&session=s-long", { waitUntil: "domcontentloaded" });
       const branch = page.getByTestId("code-desk-branch");
@@ -3866,6 +3868,21 @@ test.describe("Coding Desk overhaul (#5705)", () => {
       });
       expect(layout, `at ${width}px`).toEqual({ inside: true, overlaps: false, cut: true });
     }
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto("/?mode=code&session=s-long", { waitUntil: "domcontentloaded" });
+    const header = page.getByTestId("code-workbench-header");
+    await expect(header).toBeVisible({ timeout: 30_000 });
+    await expect(header.getByTestId("code-desk-branch")).toHaveCount(0);
+    await header.locator(".code-picker__trigger").click();
+    const branch = page.getByRole("dialog", { name: "Switch session" }).getByTestId("code-desk-branch");
+    await expect(branch).toHaveAttribute("title", new RegExp(`^${LONG_BRANCH}\\n`));
+    await expect(branch).toContainText(LONG_BRANCH);
+    const phone = await branch.evaluate((chip) => {
+      const value = chip.querySelector<HTMLElement>(".code-room__chip-value")!;
+      const box = chip.getBoundingClientRect();
+      return { inside: box.left >= 0 && box.right <= window.innerWidth, cut: value.scrollWidth > value.clientWidth + 1 };
+    });
+    expect(phone, "at 390px, in the session menu").toEqual({ inside: true, cut: false });
   });
 
   test("125. in light mode the running pill reads at 4.5:1 on the narrow desk", async ({ page }) => {
@@ -4185,7 +4202,9 @@ test.describe("Coding Desk overhaul (#5705)", () => {
   });
 
   test("135. on a narrow desk the Source step stays empty until a file is chosen (#6912)", async ({ page }) => {
-    await page.setViewportSize({ width: 760, height: 900 });
+    // Narrow enough for the steps, wide enough to keep the session row's
+    // chips: at 768px or less they are in the session menu (#6915).
+    await page.setViewportSize({ width: 800, height: 900 });
     await base(page);
     const steps = await openNarrowDesk(page);
     await expect(page.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
@@ -4327,6 +4346,8 @@ test.describe("Coding Desk on a phone (#5756)", () => {
     await steps.getByRole("tab", { name: "Files" }).click();
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
     await steps.getByRole("tab", { name: "Source" }).click();
+    // On a phone the attach chip shows while the dock has focus (#6915).
+    await page.getByRole("textbox", { name: "Follow-up" }).focus();
     await expect(page.getByTestId("code-composer-context")).toBeVisible();
     small.file = await smallDeskControls(page);
 
@@ -4345,6 +4366,176 @@ test.describe("Coding Desk on a phone (#5756)", () => {
     small.terminal = await smallDeskControls(page);
 
     expect(small, "every desk control at 44px on both axes").toEqual({ files: [], source: [], file: [], review: [], terminal: [] });
+  });
+
+  /** The session menu (the picker next to the session's name) and its
+   *  section about the session on screen. */
+  const openSessionMenu = async (page: Page) => {
+    await page.getByTestId("code-workbench-header").locator(".code-picker__trigger").click();
+    const menu = page.getByRole("dialog", { name: "Switch session" });
+    await expect(menu).toBeVisible();
+    return { menu, session: menu.getByRole("group", { name: "This session" }) };
+  };
+
+  test("C1. the session row's chips and actions fold into the session menu, each keeping its action (#6915)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    await openNarrowDesk(page);
+    const header = page.getByTestId("code-workbench-header");
+    // The running status stays on the session row, beside the name.
+    const activity = header.getByTestId("code-desk-activity");
+    await expect(activity).toBeVisible();
+    await expect(activity).toHaveText("running");
+    // The chips and the three actions leave the row.
+    await expect(header.getByTestId("code-desk-chips")).toHaveCount(0);
+    for (const name of [/Session inspector/, /Keyboard shortcuts/, /Open in Chat/]) {
+      await expect(header.getByRole("button", { name })).toHaveCount(0);
+    }
+
+    // Each is in the session menu, with the same words.
+    let { menu, session } = await openSessionMenu(page);
+    await expect(session).toBeVisible();
+    await expect(session.getByTestId("code-desk-branch")).toContainText("feat/flux");
+    await expect(session.getByTestId("code-desk-branch")).toContainText("worktree");
+    const pr = session.getByRole("link", { name: /#7/ });
+    await expect(pr).toHaveAttribute("href", "https://github.com/acme/alpha/pull/7");
+    await expect(pr).toContainText("open");
+    await expect(session.getByTestId("code-desk-diffstat")).toContainText("+17");
+    await expect(session.getByTestId("code-desk-diffstat")).toContainText("−3");
+    await expect(session.getByTestId("code-desk-progress")).toHaveText("0 of 2 viewed");
+    // Every control in the section is a 44px target, inside the screen.
+    const small = await session.evaluate((group) =>
+      [...group.querySelectorAll<HTMLElement>("button, a[href]")]
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return { name: control.textContent?.trim(), width: box.width, height: box.height, left: box.left, right: box.right };
+        })
+        .filter((control) => control.width < 44 || control.height < 44 || control.left < 0 || control.right > window.innerWidth),
+    );
+    expect(small, "the section's controls are 44px targets on screen").toEqual([]);
+
+    // Session inspector: opens the inspector, focus inside it.
+    await session.getByRole("button", { name: /Session inspector/ }).click();
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Session inspector" })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest(".code-room__inspector"))))
+      .toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Session inspector" })).toBeHidden();
+
+    // Keyboard shortcuts: opens the shortcuts dialog.
+    ({ menu, session } = await openSessionMenu(page));
+    await session.getByRole("button", { name: "Keyboard shortcuts", exact: true }).click();
+    await expect(menu).toBeHidden();
+    const sheet = page.getByRole("dialog", { name: /Keyboard shortcuts/ });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
+    // Open in Chat: the session's chat.
+    ({ menu, session } = await openSessionMenu(page));
+    await session.getByRole("button", { name: "Open in Chat", exact: true }).click();
+    await expect(page).toHaveURL(/#chat-s-new$/);
+  });
+
+  test("C2. the follow-up field rests on one line and opens on focus, at 16px, with Send in reach (#6915)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    // A file open, so the dock has its attach chip to offer.
+    await steps.getByRole("tab", { name: "Files pane", exact: true }).click();
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await expect(steps.getByRole("tab", { name: "Source pane", exact: true })).toHaveAttribute("aria-selected", "true");
+    const dock = page.getByTestId("code-composer");
+    const field = page.getByRole("textbox", { name: "Follow-up" });
+    const send = dock.getByRole("button", { name: "Send", exact: true });
+    const label = dock.getByText("Follow-up", { exact: true });
+
+    // At rest: one line, its label and Send beside it.
+    await expect(label).toBeVisible();
+    await expect(send).toBeVisible();
+    await expect(page.getByTestId("code-composer-context")).toBeHidden();
+    const rest = await dock.evaluate((node) => {
+      const box = (el: Element | null) => el?.getBoundingClientRect() ?? null;
+      const input = node.querySelector("textarea")!;
+      return {
+        dock: node.getBoundingClientRect().height,
+        field: input.getBoundingClientRect().height,
+        size: parseFloat(getComputedStyle(input).fontSize),
+        label: box(node.querySelector("label")),
+        input: box(input),
+      };
+    });
+    expect(rest.size, "16px, so focusing it never zooms").toBeGreaterThanOrEqual(16);
+    expect(rest.field, `one line at rest: ${JSON.stringify(rest)}`).toBeLessThanOrEqual(48);
+    expect(rest.dock, `the dock at rest is one row: ${JSON.stringify(rest)}`).toBeLessThanOrEqual(64);
+    expect(Math.abs((rest.label!.top + rest.label!.height / 2) - (rest.input!.top + rest.input!.height / 2)), "the label sits on the field's row").toBeLessThanOrEqual(4);
+
+    // Focused: the field opens, the attach chip and suggestions show.
+    await field.focus();
+    await expect(page.getByTestId("code-composer-context")).toBeVisible();
+    await expect(page.getByTestId("code-composer-suggestions")).toBeVisible();
+    const open = await field.evaluate((input) => ({ height: input.getBoundingClientRect().height, size: parseFloat(getComputedStyle(input).fontSize) }));
+    expect(open.size).toBeGreaterThanOrEqual(16);
+    expect(open.height, "the field opens to more than one line").toBeGreaterThan(rest.field + 16);
+
+    // Send still sends, and the field closes again once you leave it.
+    await field.fill("Tighten the flux check");
+    await send.click();
+    await expect(page.getByTestId("code-composer-reply")).toBeVisible();
+    await steps.getByRole("tab", { name: "Files pane", exact: true }).click();
+    await expect.poll(() => field.evaluate((input) => input.getBoundingClientRect().height)).toBeLessThanOrEqual(48);
+  });
+
+  test("C3. each step's content keeps at least half of the portrait screen, with a PR, changes and an open file (#6915)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await base(page);
+    const steps = await openNarrowDesk(page);
+    await steps.getByRole("tab", { name: "Files pane", exact: true }).click();
+    await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
+    await expect(page.getByTestId("code-open-file-tabs")).toContainText("flux.ts");
+    const shares: Record<string, number> = {};
+    for (const name of ["Files", "Source", "Changes", "Terminal"]) {
+      await steps.getByRole("tab", { name: `${name} pane`, exact: true }).click();
+      await expect(steps.getByRole("tab", { name: `${name} pane`, exact: true })).toHaveAttribute("aria-selected", "true");
+      shares[name] = await page.evaluate((terminal) => {
+        const content = document.querySelector(terminal ? "[data-testid='code-terminal-drawer']" : ".code-room__body")!;
+        const box = content.getBoundingClientRect();
+        // What shows on screen: the desk does not scroll it out of view.
+        const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+        return Math.round((shown / window.innerHeight) * 1000) / 1000;
+      }, name === "Terminal");
+    }
+    for (const [name, share] of Object.entries(shares)) {
+      expect.soft(share, `the ${name} step's share of the screen: ${JSON.stringify(shares)}`).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+});
+
+test.describe("Coding Desk phone chrome off the phone (#6915)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "desktop project; the widths are set per test");
+
+  test("C4. at desktop, tablet and phone-landscape widths the session row keeps its chips and actions, and the session menu doesn't repeat them", async ({ page }) => {
+    await base(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openDesk(page);
+    for (const [width, height] of [[1280, 720], [820, 1180], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      const header = page.getByTestId("code-workbench-header");
+      await expect(header.getByTestId("code-desk-chips"), `${width}px`).toBeVisible();
+      await expect(header.getByTestId("code-desk-pr"), `${width}px`).toBeVisible();
+      for (const name of [/Session inspector/, /Keyboard shortcuts/, /^Open in Chat$/]) {
+        await expect(header.getByRole("button", { name }), `${width}px`).toBeVisible();
+      }
+      await expect(page.getByRole("textbox", { name: "Follow-up" }), `${width}px: the follow-up field keeps two lines`).toHaveAttribute("rows", "2");
+      await header.locator(".code-picker__trigger").click();
+      const menu = page.getByRole("dialog", { name: "Switch session" });
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("group", { name: "This session" }), `${width}px`).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
   });
 });
 
