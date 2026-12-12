@@ -105,6 +105,54 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
+test("the native sidebar toggle holds its place beside the traffic lights (#6907)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  await page.evaluate(() => {
+    document.documentElement.dataset.tauriTitlebar = "";
+    document.documentElement.dataset.trafficLights = "visible";
+  });
+  const nav = page.locator(".shell-nav-panel");
+  await expectExpandedRail(nav);
+  const toggle = page.locator(".shell-top-toggle--nav");
+  const history = page.locator(".shell-top-history");
+  const band = page.locator(".shell-top");
+  const lightsInset = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-lights-inset")));
+  expect(lightsInset).toBeGreaterThan(0);
+  const expectPinned = async (left: number, state: string) => {
+    await expect.poll(async () => Math.round((await toggle.boundingBox())!.x), { message: state }).toBe(left);
+    const t = (await toggle.boundingBox())!;
+    const h = (await history.boundingBox())!;
+    const b = (await band.boundingBox())!;
+    // History starts past the toggle, and the toggle sits inside the band.
+    expect(h.x, state).toBeGreaterThanOrEqual(t.x + t.width);
+    expect(t.y, state).toBeGreaterThanOrEqual(b.y);
+    expect(t.y + t.height, state).toBeLessThanOrEqual(b.y + b.height);
+  };
+  const pinned = Math.round(lightsInset + 8);
+  await expectPinned(pinned, "sidebar open");
+  await page.screenshot({ path: test.info().outputPath("toggle-pinned-open.png"), clip: { x: 0, y: 0, width: 720, height: 120 } });
+
+  // The toggle itself still works where it now sits.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(0);
+  await expectPinned(pinned, "sidebar closed");
+  await page.screenshot({ path: test.info().outputPath("toggle-pinned-closed.png"), clip: { x: 0, y: 0, width: 720, height: 120 } });
+  await toggle.click();
+  await expectExpandedRail(nav);
+  await expectPinned(pinned, "sidebar reopened");
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expectExpandedRail(nav);
+  await expectPinned(pinned, "narrow window");
+
+  // Without traffic lights (hidden or fullscreen) it sits at the window edge.
+  await page.evaluate(() => { document.documentElement.dataset.trafficLights = "hidden"; });
+  await expectPinned(8, "traffic lights hidden");
+});
+
 test("a long familiar name keeps its full accessible name in the column and the native title bar never overflows", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.addInitScript(() => {

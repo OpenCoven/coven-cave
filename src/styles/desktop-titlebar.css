@@ -148,10 +148,27 @@
     font-weight: 500;
   }
 
+  /* The sidebar toggle holds one place beside the traffic lights, flush left
+     when they are hidden, however wide the sidebar is (#6907). History and
+     search start at the content edge, and never sooner than just past the
+     toggle: 28px is its .shell-top-toggle box. Fixed rather than absolute, so
+     it stays put while the bar's `left` transitions. */
   :root[data-tauri-titlebar] .shell-top {
-    left: max(var(--titlebar-lights-inset), calc(var(--shell-nav-chrome-width) + var(--shell-window-inset)));
+    left: max(
+      calc(var(--titlebar-lights-inset) + 28px + var(--space-1)),
+      calc(var(--shell-nav-chrome-width) + var(--shell-window-inset))
+    );
     padding-inline: var(--space-2);
     gap: var(--space-1);
+  }
+
+  :root[data-tauri-titlebar] .shell-top > .shell-top-toggle--nav {
+    position: fixed;
+    top: calc(
+      var(--titlebar-content-top-nudge, 0px)
+      + (var(--shell-native-titlebar-height) - var(--titlebar-content-top-nudge, 0px) - 28px) / 2
+    );
+    left: calc(var(--titlebar-lights-inset) + var(--space-2));
   }
 
   /* The surface spends its inset out of the flex height. Panel padding no
