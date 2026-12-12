@@ -131,10 +131,12 @@ fn ensure_browser(
 	                        if (!window.__CAVE_BROWSER_INSTALLED__) {{
 	                          window.__CAVE_BROWSER_INSTALLED__ = true;
 	                          var lastScrollY = -1;
-	                          var scrollRaf = 0;
-	                          var reportScroll = function() {{
+	                          var lastScrollSentAt = 0;
+	                          var scrollTimer = 0;
+	                          var SCROLL_THROTTLE_MS = 120;
+	                          var flushScroll = function() {{
 	                            try {{
-	                              scrollRaf = 0;
+	                              scrollTimer = 0;
 	                              var scrollY = Math.max(
 	                                window.scrollY || 0,
 	                                document.documentElement ? document.documentElement.scrollTop || 0 : 0,
@@ -142,6 +144,7 @@ fn ensure_browser(
 	                              );
 	                              if (Math.abs(scrollY - lastScrollY) < 8) return;
 	                              lastScrollY = scrollY;
+	                              lastScrollSentAt = Date.now();
 	                              if (window.__TAURI_INTERNALS__) {{
 	                                window.__TAURI_INTERNALS__.invoke("browser_report_scroll", {{
 	                                  scrollY: scrollY
@@ -150,7 +153,17 @@ fn ensure_browser(
 	                            }} catch (_) {{}}
 	                          }};
 	                          window.addEventListener("scroll", function() {{
-	                            if (!scrollRaf) scrollRaf = window.requestAnimationFrame(reportScroll);
+	                            var now = Date.now();
+	                            var remaining = SCROLL_THROTTLE_MS - (now - lastScrollSentAt);
+	                            if (remaining <= 0) {{
+	                              if (scrollTimer) {{
+	                                window.clearTimeout(scrollTimer);
+	                                scrollTimer = 0;
+	                              }}
+	                              flushScroll();
+	                            }} else if (!scrollTimer) {{
+	                              scrollTimer = window.setTimeout(flushScroll, remaining);
+	                            }}
 	                          }}, {{ passive: true }});
 	                          var reportUserNavigation = function(targetUrl, allowQueryChange) {{
 	                            try {{
