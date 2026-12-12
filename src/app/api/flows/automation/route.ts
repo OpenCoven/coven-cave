@@ -4,10 +4,10 @@ import { FlowConflict } from "@/lib/server/flow-store";
 import { confirmWorkflow, workflowReview } from "@/lib/server/workflow-activation";
 
 export const runtime = "nodejs";
-export async function POST(request: Request) {
-  const forbidden = rejectNonLocalRequest(request);
+export async function POST(req: Request) {
+  const forbidden = rejectNonLocalRequest(req);
   if (forbidden) return forbidden;
-  const parsed = await readJsonBody<{ id?: string; command?: string; token?: string }>(request, 4096);
+  const parsed = await readJsonBody<{ id?: string; command?: string; token?: string }>(req, 4096);
   if (!parsed.ok) return parsed.response;
   const { id, command, token } = parsed.body ?? {};
   if (typeof id !== "string" || !id || !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(id)) return NextResponse.json({ error: "Invalid workflow." }, { status: 400 });
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     let committed;
     if (command !== "review") {
       if ((command !== "activate" && command !== "pause" && command !== "disable") || typeof token !== "string" ||
-          request.headers.get("sec-fetch-site") !== "same-origin" || !request.headers.get("origin")) {
+          req.headers.get("sec-fetch-site") !== "same-origin" || !req.headers.get("origin")) {
         return NextResponse.json({ error: "Review this action in the local builder." }, { status: 403 });
       }
       committed = await confirmWorkflow(id, command, token);

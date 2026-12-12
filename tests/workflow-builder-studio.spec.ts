@@ -533,6 +533,7 @@ for (const width of [1440, 980, 390]) {
     const commands: string[] = [];
     let offline = false;
     let failed = false;
+    let revised = false;
     let status = "absent";
     await page.route("**/api/flows/automation", route => {
       const { command, token, id } = route.request().postDataJSON();
@@ -545,7 +546,8 @@ for (const width of [1440, 980, 390]) {
       }
       return route.fulfill({ json: {
         id: "workflow-review", updatedAt: flow.updatedAt, revision: commands.length, token: "review-" + commands.length,
-        status, current: status !== "absent", proposal, previous: commands.length ? proposal : undefined,
+        status, current: status !== "absent" && !revised, proposal,
+        previous: commands.length ? { ...proposal, prompt: revised ? "Keep the earlier note." : proposal.prompt } : undefined,
         health: { consecutiveFailures: failed ? 1 : 0, nextDueAt: null }, last: failed ? { status: "failed", at: flow.updatedAt } : null,
       } });
     });
@@ -572,6 +574,17 @@ for (const width of [1440, 980, 390]) {
     await button("Approve and activate").press("Enter");
     await expect(button("Pause automation")).toBeVisible();
     await capture("active");
+    revised = true;
+    await button("Refresh status").click();
+    const prompt = button("Current automation prompt");
+    await expect(prompt).toHaveAttribute("aria-expanded", "false");
+    await prompt.press("Enter");
+    await expect(prompt).toHaveAttribute("aria-expanded", "true");
+    await expect(dialog.getByText("Keep the earlier note.")).toBeVisible();
+    await capture("revised");
+    await prompt.press("Space");
+    await expect(dialog.getByText("Keep the earlier note.")).toBeHidden();
+    revised = false;
     failed = true;
     await button("Refresh status").click();
     await expect(dialog.getByRole("alert")).toContainText("consecutive failures");

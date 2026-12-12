@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -29,6 +29,8 @@ export function WorkflowActivation({ id, savedAt, clean, onKeepCopy, onOpenRouti
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
+  const promptId = useId();
+  const [promptOpen, setPromptOpen] = useState(false);
   const sending = useRef(false);
 
   useEffect(() => {
@@ -95,7 +97,11 @@ export function WorkflowActivation({ id, savedAt, clean, onKeepCopy, onOpenRouti
                 <p>{review.previous.familiarId} · {review.previous.runtime}</p>
                 <p>{humanRrule(review.previous.rrule)} · {review.previous.timezone}</p>
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => onOpenRoutine(review.id)}>Open in Routines</Button>
-                {!review.current && <details><summary>Current automation prompt</summary><p>{review.previous.prompt}</p></details>}
+                {!review.current && <>
+                  <Button variant="secondary" size="sm" aria-expanded={promptOpen} aria-controls={promptId}
+                    onClick={() => setPromptOpen(open => !open)}>Current automation prompt</Button>
+                  <p id={promptId} hidden={!promptOpen} className="wfb-activation__prompt">{review.previous.prompt}</p>
+                </>}
               </section>
               <p>Last run · {review.last ? review.last.status + " · " + date(review.last.at) : review.last === null ? "No runs yet" : "History unavailable"}</p>
               {active && <p>Next run · {review.health?.nextDueAt ? date(review.health.nextDueAt) : "No time reported"}</p>}
