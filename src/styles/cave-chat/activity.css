@@ -1212,7 +1212,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-run-activity-panel {
   display: grid;
   max-height: min(60vh, 32rem);
-  gap: var(--space-2);
+  gap: var(--space-3);
   overflow-y: auto;
   padding: var(--space-3);
   font-size: var(--text-xs);

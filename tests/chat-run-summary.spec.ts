@@ -99,11 +99,16 @@ test("a last run with no recorded activity still shows the chat's totals", async
   await expect(page.getByRole("dialog", { name: "Run details" }).getByRole("region", { name: "This chat" })).toBeVisible();
 });
 
-test("the summary and its details fit a phone-width chat", async ({ page }) => {
-  const summary = await openChat(page, runs({ tools: [call("c", "Bash", 10_000)] }), 390);
-  await expect(summary).toBeInViewport({ ratio: 1 });
-  await summary.click();
-  const box = (await page.getByRole("dialog", { name: "Run details" }).boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
-});
+for (const width of [390, 1440]) {
+  test(`the summary and its details stay inside a ${width}px window`, async ({ page }) => {
+    const summary = await openChat(page, runs({ tools: [call("c", "Bash", 10_000)] }), width);
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    await summary.click();
+    const details = page.getByRole("dialog", { name: "Run details" });
+    await expect(details.getByRole("region", { name: "This chat" })).toBeVisible();
+    // The popover used to clamp before its minWidth applied, then grow off-screen.
+    const box = (await details.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  });
+}
