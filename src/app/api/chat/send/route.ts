@@ -1,3 +1,6 @@
+import { codexKeyBaseUrl, codexKeyConfigArgs, createCodexKeyLauncher } from "@/lib/server/codex-key-launcher";
+import { claudeApiKeyEnvironment } from "@/lib/server/claude-api-key-environment";
+import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecret } from "@/lib/vault";
 import {
   assertCurrentPinnedLaunchRootIn,
   pinnedProjectRoot,
@@ -493,6 +496,7 @@ function hermesLaunchFailure(plan?: LocalRuntimePlan): { code: string; message: 
 }
 
 type SendBody = {
+  credentialMode?: "api-key" | "runtime";
   familiarId: string;
   prompt?: string;
   /** Per-send client token for /api/chat/stop — lets Stop target this run
@@ -783,6 +787,13 @@ async function maybeQueueOfflineChat(args: {
     hubReachable: state.travel.hubUnreachableSince ? false : null,
   });
   if (travelStatus.authority !== "travel-local") return null;
+  if (args.responseMetadata.inferenceSupportTier === "native-byok") {
+    return NextResponse.json({
+      ok: false,
+      code: "inference_route_unavailable",
+      error: "Reconnect to the selected local runtime before sending with this API key.",
+    }, { status: 409 });
+  }
 
   const sessionId = args.body.sessionId ?? crypto.randomUUID();
   const queuedUserTurnId = crypto.randomUUID();
@@ -2293,6 +2304,9 @@ async function postAdmittedChat(
   // run` is invoked with an unknown harness name. Every downstream check and
   // the spawn use this canonical id.
   binding.harness = canonicalHarnessId(binding.harness);
+  const configuredRoute = binding.hasInvalidInferenceRouteBinding || Boolean(
+    binding.inferenceRouteId && binding.inferenceRouteId !== `native:${binding.harness}`,
+  );
   const runtimeHandoff = existingConversation
     ? resolveRuntimeHandoff(existingConversation)
     : null;
@@ -2319,6 +2333,30 @@ async function postAdmittedChat(
         existingConversation.inferenceRouteId ?? `native:${binding.harness}`;
       delete binding.hasInvalidInferenceRouteBinding;
     }
+  }
+  if (body.credentialMode !== undefined && body.credentialMode !== "api-key" && body.credentialMode !== "runtime") {
+    return NextResponse.json({ ok: false, error: "Choose a supported authentication mode." }, { status: 400 });
+  }
+  const supportsCredentialMode = binding.harness === "codex" || binding.harness === "claude";
+  const previousRoute = existingConversation?.inferenceRouteId;
+  const wasExplicit = previousRoute?.startsWith("chat-key:") || previousRoute?.startsWith("native:pinned:");
+  if (body.credentialMode !== undefined && !supportsCredentialMode) {
+    return NextResponse.json({ ok: false, error: "This harness does not support credential selection." }, { status: 400 });
+  }
+  const sameHarness = previousRoute === `chat-key:${binding.harness}`
+    || previousRoute === `native:pinned:${binding.harness}`;
+  if (supportsCredentialMode && wasExplicit && !sameHarness && !body.credentialMode) {
+    return NextResponse.json({ ok: false, error: "Choose authentication for the new harness in Response options." }, { status: 409 });
+  }
+  const previousMode = previousRoute?.startsWith("chat-key:") ? "api-key" : "runtime";
+  const selectedMode = body.credentialMode ?? (sameHarness ? previousMode : undefined);
+  if (selectedMode) {
+    if (configuredRoute || !supportsCredentialMode) {
+      return NextResponse.json({ ok: false, error: "Check this familiar’s inference route before selecting authentication." }, { status: 409 });
+    }
+    binding.inferenceRouteId = selectedMode === "api-key"
+      ? `chat-key:${binding.harness}`
+      : `native:pinned:${binding.harness}`;
   }
   // Native Board handoffs reserve Cave's conversation id before the harness
   // writes its transcript. Bind that pre-transcript id to the server-owned
@@ -3190,7 +3228,32 @@ async function postAdmittedChat(
     }, { status: 400 });
   }
   const inferencePlan = inferenceLaunch.plan;
-  if (!inferencePlan.route.id.startsWith("native:")) {
+  const chatKeyRoute = inferencePlan.route.id === `chat-key:${binding.harness}`;
+  const wrappedCodexKey = chatKeyRoute && process.platform === "darwin" && !sshRuntime
+    && codexRouting.mode === "fallback" && codexRouting.diagnosticCode === "unsupported-version"
+    && codexRouting.report?.version === "0.177.0" && codexLaunchAvailability?.state === "ready"
+    && localRuntimePlan?.runner === "coven" && !!codexDirectLaunch
+    && inferencePlan.route.supportTier === "native-byok" && inferencePlan.route.harness === "codex"
+    && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY";
+  const directCodexKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
+    && inferencePlan.route.harness === "codex"
+    && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY"
+    && !sshRuntime && codexDirect && localRuntimePlan?.runner === "codex";
+  const localCodexKey = directCodexKey || wrappedCodexKey;
+  const localClaudeKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
+    && inferencePlan.route.harness === "claude"
+    && inferencePlan.route.credentialRef === "vault:ANTHROPIC_API_KEY"
+    && !sshRuntime && localRuntimePlan?.runner === "coven";
+  if (inferencePlan.route.supportTier === "native-byok" && !localCodexKey && !localClaudeKey) {
+    return NextResponse.json({
+      ok: false,
+      code: "inference_route_unavailable",
+      error: inferencePlan.route.harness === "codex"
+        ? "The selected OpenAI key requires a local Codex CLI with direct Chat support. Choose a supported runtime or change the authentication mode."
+        : "The selected Anthropic key requires a local Claude Code runtime. Choose a supported runtime or change the authentication mode.",
+    }, { status: 409 });
+  }
+  if (!inferencePlan.route.id.startsWith("native:") && !localCodexKey && !localClaudeKey) {
     return NextResponse.json({
       ok: false,
       code: "inference_route_not_implemented",
@@ -6328,7 +6391,58 @@ async function postAdmittedChat(
                     command: localPlan.command,
                     args: [...localPlan.fixedArgs, ...spawnArgs],
                   };
+                let launcher: ReturnType<typeof createCodexKeyLauncher> | undefined;
                 try {
+                  let launchEnv = localPlan.env;
+                  if (inferencePlan.route.id === `native:pinned:${binding.harness}`) {
+                    // Vault also supplies granted variables to ordinary harness launches.
+                    // An explicit runtime sign-in must leave credential selection to
+                    // the saved runtime account when both sources are present.
+                    launchEnv = { ...localPlan.env };
+                    if (binding.harness === "codex") {
+                      delete launchEnv.CODEX_API_KEY;
+                      delete launchEnv.OPENAI_API_KEY;
+                    } else if (binding.harness === "claude") {
+                      delete launchEnv.ANTHROPIC_API_KEY;
+                    }
+                  }
+                  if (localCodexKey || localClaudeKey) {
+                    if (localPlan.runner !== (directCodexKey ? "codex" : "coven")) {
+                      launchFailure = { code: "inference_route_unavailable", message: "The selected API key is unavailable on this runtime." };
+                      result.is_error = true;
+                      push({ kind: "error", ...launchFailure, harness: binding.harness });
+                      return null;
+                    }
+                    const vaultKey = localCodexKey ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
+                    const entry = loadVaultMap(true)[vaultKey];
+                    const key = entry && isVaultKeyGrantedTo(entry, body.familiarId)
+                      ? resolveVaultManagedSecret(vaultKey, entry)?.trim()
+                      : undefined;
+                    if (!key) {
+                      launchFailure = {
+                        code: "harness_auth_configuration_required",
+                        message: "Set the selected API key in Vault and grant this familiar access before retrying.",
+                      };
+                      result.is_error = true;
+                      push({ kind: "error", ...launchFailure, harness: binding.harness });
+                      return null;
+                    }
+                    if (localCodexKey) {
+                      launchEnv = {
+                        ...localPlan.env,
+                        CODEX_API_KEY: key,
+                        OPENAI_BASE_URL: codexKeyBaseUrl,
+                      };
+                      if (wrappedCodexKey && codexDirectLaunch) {
+                        launcher = createCodexKeyLauncher(codexDirectLaunch.command, codexDirectLaunch.fixedArgs);
+                        launchEnv.PATH = launcher.directory + ":" + (launchEnv.PATH ?? "");
+                      } else {
+                        command.args = [...localPlan.fixedArgs, ...codexKeyConfigArgs, ...spawnArgs];
+                      }
+                    } else {
+                      launchEnv = claudeApiKeyEnvironment(localPlan.env, key);
+                    }
+                  }
                   const spawnOptions = {
                     // Spawn IN the familiar's workspace when no project root was
                     // supplied, so coven's project-root resolver picks that dir as
@@ -6336,7 +6450,7 @@ async function postAdmittedChat(
                     // from the familiar's home. When a project root IS supplied,
                     // honor that instead.
                     cwd: localPlan.cwd ?? cwd,
-                    env: localPlan.env,
+                    env: launchEnv,
                     shell: false,
                     // The sidecar runs without a console (CREATE_NO_WINDOW), so
                     // a console-subsystem child would be given a fresh, visible
@@ -6348,6 +6462,7 @@ async function postAdmittedChat(
                       ...spawnOptions,
                       stdio: ["pipe", "pipe", "pipe"],
                     });
+                    if (launcher) child.once("close", launcher.cleanup);
                     // Always observe stdin errors: a fast child exit can close
                     // the pipe while a large prompt is still being written.
                     // Keep diagnostics fixed and value-free so prompt contents
@@ -6359,11 +6474,14 @@ async function postAdmittedChat(
                     child.stdin.end(apiPrompt, "utf8");
                     return child;
                   }
-                  return spawn(/* turbopackIgnore: true */ command.command, command.args, {
+                  const spawned = spawn(/* turbopackIgnore: true */ command.command, command.args, {
                     ...spawnOptions,
                     stdio: ["ignore", "pipe", "pipe"],
                   });
+                  if (launcher) spawned.once("close", launcher.cleanup);
+                  return spawned;
                 } catch (error) {
+                  launcher?.cleanup();
                   reportLaunchFailure(error as NodeJS.ErrnoException);
                   return null;
                 }
@@ -6918,7 +7036,7 @@ async function postAdmittedChat(
         for (const line of [...stderrTail, ...stdoutErrTail]) {
           recordRuntimeAuthKind(parseHarnessAuthFailure(line, binding.harness)?.kind);
         }
-        const configuration = runtimeAuthKind === "configuration";
+        const configuration = localCodexKey || localClaudeKey || runtimeAuthKind === "configuration";
         const code = configuration ? "harness_auth_configuration_required" : "harness_auth_required";
         const label = parseHarnessAuthFailure("authentication required", binding.harness)?.harnessLabel ?? "The runtime";
         const message = configuration
@@ -6958,7 +7076,7 @@ async function postAdmittedChat(
       if (!launchFailure && !sshRuntime && !runHandle.stopRequested && !assistantText.trim()
           && runtimeProcessReason === "unknown" && binding.harness === "codex" && codexDirectLaunch && localRuntimePlan
           && codexLaunchAvailability?.state === "ready"
-          && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
+          && !localCodexKey && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
           && !runHandle.stopRequested) {
         const message = "Sign in to Codex, then retry your message.";
         launchFailure = { code: "harness_auth_required", message };

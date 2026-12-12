@@ -57,6 +57,14 @@ persist state offline, and hand a live session off to your phone over Tailscale.
 - **⚙️ Workflows & automations** — Run and inspect OpenCoven workflows and
   automations.
 
+### Use an API key in Chat
+
+In Vault, save an OpenAI key as `OPENAI_API_KEY` or an Anthropic key as `ANTHROPIC_API_KEY`. Grant the familiar access. Open a local Chat with Codex or Claude Code, open **Tools → Response options**, and choose the provider key under **Authentication**. Choose **Runtime sign-in** to use the runtime’s configured authentication.
+
+**Familiar default** keeps the existing launch configuration. Explicit provider keys require a local, online runtime. Codex uses direct Chat support or the macOS compatibility launcher for Codex CLI 0.177.0. Claude Code runs through the local Coven CLI. When switching harnesses, choose authentication for the new harness.
+
+Chat remembers the selected mode when you resume the conversation. Replacing or removing a key in Vault affects the next launch. A running turn keeps the credential it started with until its process exits. Use **Stop** to end that turn. If the key is unavailable or the familiar’s grant has been revoked, restore access in Vault or explicitly change the authentication mode.
+
 ### Flow executions and Chat
 
 Automated Flow transcripts stay in **Flow runs**, not the ordinary Chat list.

@@ -1,3 +1,5 @@
+import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecret } from "@/lib/vault";
 import { NextResponse } from "next/server";
 import { warmHarnessSpawnPath } from "@/lib/harness-spawn-env";
 import { canonicalHarnessId } from "@/lib/harness-adapters";
@@ -73,6 +75,44 @@ export async function GET(
     allowOpenCodeInventory: runtime === "opencode" && localInventoryRequest,
     allowHermesInventory,
   });
+  if (new URL(req.url).searchParams.get("credentialMode") === "api-key") {
+    if (!localInventoryRequest || !familiarId || remoteRuntime || (runtime !== "codex" && runtime !== "claude")) {
+      return NextResponse.json({ ok: false, error: "API-key inventory requires a local Chat runtime." }, { status: 403 });
+    }
+    const openai = runtime === "codex";
+    const name = openai ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
+    const entry = loadVaultMap(true)[name];
+    const key = entry && isVaultKeyGrantedTo(entry, familiarId) ? resolveVaultManagedSecret(name, entry)?.trim() : undefined;
+    if (!key) return NextResponse.json({ ok: false, discoveryIssue: "key-unavailable", error: "Configure the selected credential in Vault." }, { status: 409 });
+    try {
+      const headers = new Headers();
+      if (openai) headers.set("Authorization", `Bearer ${key}`);
+      else {
+        headers.set("x-api-key", key);
+        headers.set("anthropic-version", "2023-06-01");
+      }
+      const response = await upstreamFetch(openai ? "openai" : "anthropic", openai ? "https://api.openai.com/v1/models" : "https://api.anthropic.com/v1/models?limit=1000", {
+        headers, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+      }, { retries: 0, honorCooldown: false });
+      if (response.status === 401 || response.status === 403) {
+        return NextResponse.json({ ok: false, discoveryIssue: "key-access-denied" }, { status: 403 });
+      }
+      if (response.status === 429) {
+        return NextResponse.json({ ok: false, discoveryIssue: "provider-rate-limit" }, { status: 429 });
+      }
+      if (!response.ok) return NextResponse.json({ ok: false, error: "The provider could not list models for this key." }, { status: 502 });
+      const payload = await response.json();
+      if (!Array.isArray(payload?.data)) throw new Error("Invalid model list");
+      const ids = new Set(payload.data.map((model: { id?: unknown } | null) => model?.id));
+      const models = inventory.models.filter((model) => ids.has(model.id) || ids.has(model.id.replace(/^(openai|anthropic)\//, "")));
+      return NextResponse.json({
+        ...inventory, ok: true, models,
+        ...(models.length ? {} : { provenance: "unavailable", availability: "unavailable", freshness: "unavailable", refreshState: "degraded", discoveryIssue: "no-models" }),
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ ok: false, error: "Provider model discovery is unavailable." }, { status: 502 });
+    }
+  }
   return NextResponse.json({
     ok: true,
     ...inventory,

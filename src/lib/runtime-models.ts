@@ -59,6 +59,9 @@ export type RuntimeModelInventoryScope = {
 };
 
 export type RuntimeModelDiscoveryIssue =
+  | "key-unavailable"
+  | "key-access-denied"
+  | "provider-rate-limit"
   | "no-models"
   | "discovery-failed"
   | "runtime-managed"

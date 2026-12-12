@@ -16,6 +16,9 @@ const log = path.join(home, "coven-calls.jsonl");
 await mkdir(bin, { recursive: true });
 await mkdir(familiarWorkspace, { recursive: true });
 
+const vaultEnv = Object.fromEntries(["COVEN_VAULT_FILE", "COVEN_CAVE_LOCAL_VAULT_FILE", "COVEN_CAVE_LOCAL_VAULT_KEY_FILE"].map(name => [name, process.env[name]]));
+for (const name of Object.keys(vaultEnv)) process.env[name] = path.join(home, name);
+
 const previousHome = process.env.COVEN_HOME;
 const previousCaveHome = process.env.COVEN_CAVE_HOME;
 const previousCovenBin = process.env.COVEN_BIN;
@@ -53,7 +56,7 @@ const shim = [
   "const { appendFileSync } = require('node:fs');",
   "appendFileSync(process.env.COVEN_TEST_LOG, `${JSON.stringify(process.argv.slice(2))}\\n`);",
   "if (process.argv[2] === 'adapter' && process.argv[3] === 'list' && process.argv[4] === '--json') {",
-  "  process.stdout.write(JSON.stringify([{ id: 'codex', executable: 'codex', available: ['post-start', 'silent-exit', 'silent-stderr', 'auth-stderr', 'auth-key', 'result-auth-login', 'result-auth-key', 'result-error', 'result-config', 'result-cli-arguments', 'result-unknown', 'result-context-exit-0', 'result-error-exit-0', 'result-bare-exit', 'result-model-rejected', 'result-usage-limit', 'assistant-envelope', 'assistant-envelope-exit-1', 'assistant-envelope-multi', 'assistant-envelope-reasoning', 'cancel', 'cancel-partial-attention'].includes(process.env.COVEN_TEST_MODE) }]));",
+  "  process.stdout.write(JSON.stringify([{ id: 'codex', executable: 'codex', available: ['key-wrapper', 'post-start', 'silent-exit', 'silent-stderr', 'auth-stderr', 'auth-key', 'result-auth-login', 'result-auth-key', 'result-error', 'result-config', 'result-cli-arguments', 'result-unknown', 'result-context-exit-0', 'result-error-exit-0', 'result-bare-exit', 'result-model-rejected', 'result-usage-limit', 'assistant-envelope', 'assistant-envelope-exit-1', 'assistant-envelope-multi', 'assistant-envelope-reasoning', 'cancel', 'cancel-partial-attention'].includes(process.env.COVEN_TEST_MODE) }]));",
   "  process.exit(0);",
   "}",
   "if (process.argv[2] === 'run' && process.argv[3] === '--help') {",
@@ -61,6 +64,13 @@ const shim = [
   "  process.exit(0);",
   "}",
   "if (process.argv[2] === 'run' && process.argv[3] === 'codex') {",
+  "  if (process.env.COVEN_TEST_MODE === 'key-wrapper') {",
+  "    const args = process.argv.includes('--continue') ? ['exec','resume','fixture'] : ['exec','fixture'];",
+  "    const text = require('node:child_process').execFileSync('codex', args, { encoding:'utf8' }).trim();",
+  "    const session_id = 'cave-key-wrapper-session';",
+  "    for (const frame of [{type:'system',subtype:'init',session_id},{type:'assistant',message:{content:[{type:'text',text}]},session_id},{type:'result',subtype:'success',is_error:false,session_id}]) console.log(JSON.stringify(frame));",
+  "    process.exit(0);",
+  "  }",
   "  if (process.env.COVEN_TEST_MODE === 'silent-exit') process.exit(1);",
   "  if (process.env.COVEN_TEST_MODE === 'silent-stderr') { console.error('model gpt-5.6-sol is unsupported at /private/fixture/secret SYNTHETIC_PRIVATE_DIAGNOSTIC_SENTINEL'); process.exit(1); }",
   // Coven relays Codex's own failure reason in the result frame's `error`
@@ -246,6 +256,21 @@ try {
   );
   assert.equal(envelopeEvents.find((event) => event.kind === "error"), undefined);
   assert.equal(envelopeEvents.findLast((event) => event.kind === "done")?.isError, false);
+
+  // The wrapper just proved it can answer an account-backed turn. A key
+  // selection must refuse this fallback before another harness invocation.
+  const countHarnessRuns = async () => (await readFile(log, "utf8"))
+    .trim().split("\n").map(line => JSON.parse(line))
+    .filter(args => args[0] === "run" && args[1] === "codex").length;
+  const priorRuns = await countHarnessRuns();
+  const keyFallback = await POST(new Request("http://localhost/api/chat/send", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ familiarId: "opal", prompt: "key mode", credentialMode: "api-key", projectRoot: familiarWorkspace }),
+  }));
+  assert.equal(keyFallback.status, 409);
+  assert.equal((await keyFallback.json()).code, "inference_route_unavailable");
+  assert.equal(await countHarnessRuns(), priorRuns);
 
   // Coven is only the outer launch vehicle. A post-response cleanup failure
   // cannot rewrite a completed assistant/result pair into a failed turn.
@@ -685,7 +710,46 @@ try {
   assert.equal(cancelledPartialTurn?.cancelled, true);
   assert.equal(cancelledPartialTurn?.isError, false);
   assert.doesNotMatch(cancelledPartialTurn?.text ?? "", /<coven:attention/);
+  if (process.platform === "darwin") {
+    const { setLocalEncryptedSecret, deleteLocalEncryptedSecret } = await import("@/lib/local-encrypted-vault");
+    const { saveVaultMap } = await import("@/lib/vault");
+    const detected = path.join(bin, "codex-detected");
+    await writeFile(detected, [
+      "#!" + process.execPath,
+      "const args = process.argv.slice(2);",
+      "if (args.includes('--version')) { console.log('codex-cli 0.177.0'); process.exit(0); }",
+      "if (args.includes('--help')) { console.log('exec resume --json --sandbox --config --model'); process.exit(0); }",
+      "if (!args.includes('model_provider=\"openai\"') || !args.includes('openai_base_url=\"https://api.openai.com/v1\"')) process.exit(2);",
+      "const value = process.env.CODEX_API_KEY;",
+      "if (args.some(arg => arg.includes(value))) process.exit(3);",
+      "console.log(value === 'synthetic-provider-one' ? 'first receipt' : value === 'synthetic-provider-two' ? 'rotated receipt' : 'unexpected credential');",
+    ].join("\n"), { mode: 0o700 });
+    process.env.CODEX_BIN = detected;
+    process.env.COVEN_TEST_MODE = "key-wrapper";
+    saveVaultMap({ OPENAI_API_KEY: { storage: "encrypted", scope: ["opal"] } });
+    const sendKey = async selection => readSse(await POST(new Request("http://localhost/api/chat/send", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ familiarId: "opal", projectRoot: familiarWorkspace, prompt: "fixture", ...selection }),
+    })));
+    setLocalEncryptedSecret("OPENAI_API_KEY", "synthetic-provider-one");
+    const first = await sendKey({ credentialMode: "api-key" });
+    assert.match(first.body, /first receipt/);
+    const sessionId = first.events.findLast(event => event.kind === "done").sessionId;
+    setLocalEncryptedSecret("OPENAI_API_KEY", "synthetic-provider-two");
+    const resumed = await sendKey({ sessionId });
+    assert.match(resumed.body, /rotated receipt/);
+    const saved = await loadConversation(sessionId);
+    assert.equal(saved.inferenceRouteId, "chat-key:codex");
+    assert.doesNotMatch(JSON.stringify(saved) + first.body + resumed.body, /synthetic-provider-(one|two)/);
+    deleteLocalEncryptedSecret("OPENAI_API_KEY");
+    const removed = await sendKey({ sessionId });
+    assert.equal(removed.events.find(event => event.kind === "error")?.code, "harness_auth_configuration_required");
+  }
 } finally {
+  for (const [name, value] of Object.entries(vaultEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   if (previousHome === undefined) delete process.env.COVEN_HOME;
   else process.env.COVEN_HOME = previousHome;
   if (previousCaveHome === undefined) delete process.env.COVEN_CAVE_HOME;

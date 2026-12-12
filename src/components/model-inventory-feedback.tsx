@@ -35,6 +35,9 @@ export function ModelInventoryFeedback({ runtime, modelInventory, modelCount, me
     : issue === "remote-runtime" ? "Models are managed on the remote machine. Use Harness default or set a model with /model."
     : issue === "local-only" ? "Open Cave on this computer to discover models. You can still use Harness default or /model."
     : issue === "profile-managed" ? "This profile manages its own models. Use Harness default or set a model with /model."
+    : issue === "key-unavailable" ? "Save the provider key in Vault and grant this familiar access, then retry model discovery."
+    : issue === "key-access-denied" ? "The provider denied model access for this key. Check the key and its permissions, then retry."
+    : issue === "provider-rate-limit" ? "The provider is limiting model requests. Wait a moment, then retry."
     : managed ? `${name} manages its own models. Use Harness default or set a model with /model.`
     : issue === "no-models" ? `${name} reported no models.`
     : modelCount === 0 ? `Couldn’t load ${name} models. Retry discovery, or continue with Harness default. If it persists, check the harness setup and sign-in in Settings.`
