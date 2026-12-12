@@ -136,27 +136,6 @@ pub(super) fn validate_update_release_url(url: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(desktop)]
-pub(super) fn validate_shell_open_path(path: &str) -> Result<PathBuf, String> {
-    let path = path.trim();
-    if path.is_empty() {
-        return Err("shell_open_path requires a path".to_string());
-    }
-
-    let path = PathBuf::from(path);
-    if !path.is_absolute() {
-        return Err("shell_open_path requires an absolute path".to_string());
-    }
-
-    let metadata =
-        std::fs::metadata(&path).map_err(|_| "shell_open_path path does not exist".to_string())?;
-    if !metadata.is_dir() {
-        return Err("shell_open_path only opens directories".to_string());
-    }
-
-    Ok(path)
-}
-
 /// `~` and `~/…` name the person's home folder. Chat links use it; the page
 /// cannot expand it, so the shell does. `~someone` is not supported.
 #[cfg(desktop)]

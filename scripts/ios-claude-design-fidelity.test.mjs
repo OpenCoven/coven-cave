@@ -26,14 +26,10 @@ const caveClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClien
 const appModel = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
 const caveApp = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
 const tasks = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
-const linkedTasks = await read("apps/ios/CovenCave/CovenCave/Views/LinkedTasksSheet.swift");
 const settings = await read("apps/ios/CovenCave/CovenCave/Views/SettingsView.swift");
 const glass = await read("apps/ios/CovenCave/CovenCave/Theme/Glass.swift");
 const chatChrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift");
 const zoom = await read("apps/ios/CovenCave/CovenCave/Views/ContentZoom.swift");
-const globalSearch = await read(
-  "apps/ios/CovenCave/CovenCave/Views/GlobalSearchView.swift",
-).catch(() => "");
 
 // Supplied device reference: this is the canonical first empty conversation.
 assert.match(chat, /Text\("Start a chat"\)/, "empty chat keeps its heading with canonical chat terminology");
@@ -713,11 +709,6 @@ assert.match(
   "Chats exposes a concrete recovery action after first-load failure",
 );
 assert.match(
-  linkedTasks,
-  /if !app\.tasksLoaded[\s\S]{0,260}else if let error = app\.tasksError, assignable\.isEmpty[\s\S]{0,700}Button\("Retry"\)/,
-  "task linking renders refresh failure and recovery before an empty result",
-);
-assert.match(
   projects,
   /if let error = app\.projectsError, app\.projects\.isEmpty/,
   "the projects surface renders first-load failure before empty state",
@@ -841,48 +832,6 @@ assert.match(drawer, /openSearch\(\)/, "the drawer search control opens global s
 assert.match(drawer, /openSearch: \{\s*performNavigation \{\s*app\.selectedTab = \.chats\s*app\.chatSearchRequested = true/,
   "the drawer opens the chat list's search rather than a global operational search");
 assert.match(
-  globalSearch,
-  /\.searchable\(text: \$query, prompt: "Search everything…"\)/,
-  "global search uses the canonical app-wide placeholder",
-);
-assert.match(
-  globalSearch,
-  /Picker\("Search scope", selection: \$scope\)[\s\S]*Text\(projectScopeLabel\)\.tag\(SearchScope\.project\)[\s\S]*Text\("Everywhere"\)\.tag\(SearchScope\.everywhere\)/,
-  "global search exposes project and everywhere scope options",
-);
-assert.match(
-  globalSearch,
-  /app\.projectThreads[\s\S]*app\.projectServerSessions[\s\S]*app\.projectFamiliars[\s\S]*app\.projectTasks/,
-  "project-scoped global search uses the active project collections",
-);
-assert.match(
-  globalSearch,
-  /if let trailing \{[\s\S]*?Text\(trailing\)[\s\S]*?\.foregroundStyle\(chrome\.textSecondary\)/,
-  "global search recency metadata remains legible in dark mode",
-);
-for (const label of ["Chats", "Projects", "Familiars", "Tasks"]) {
-  assert.match(
-    globalSearch,
-    new RegExp(`Section\\("${label}"\\)`),
-    `global search includes truthful ${label.toLowerCase()} results`,
-  );
-}
-assert.match(
-  globalSearch,
-  /boundSessionIDs[\s\S]*!boundSessionIDs\.contains\(\$0\.id\)/,
-  "global search deduplicates local-bound server sessions",
-);
-assert.match(
-  globalSearch,
-  /openServerSession: \(SessionRow, String\?\) -> Void/,
-  "global search routes server-only chat opens through a central callback",
-);
-assert.doesNotMatch(
-  globalSearch,
-  /app\.openServerSession\(/,
-  "global search itself must not materialize server sessions",
-);
-assert.match(
   projects,
   /threadsByProjectRoot/,
   "project summaries derive chat activity from real project-root threads",
@@ -956,11 +905,6 @@ assert.match(
 );
 assert.match(root, /--ui-open-search/, "simulator validation can launch directly into global search");
 assert.doesNotMatch(root, /--ui-open-projects/, "a debug launch cannot resurrect project navigation");
-assert.match(
-  globalSearch,
-  /--ui-search-query/,
-  "simulator validation can seed a deterministic global-search query",
-);
 assert.match(
   appModel,
   /--ui-preview-light/,

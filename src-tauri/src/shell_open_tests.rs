@@ -42,14 +42,6 @@ fn windows_system32_binary_uses_an_absolute_system_path() {
 }
 
 #[test]
-fn validates_absolute_existing_directories_for_path_open() {
-    let current = std::env::current_dir().expect("current dir");
-    assert!(super::validate_shell_open_path(&current.to_string_lossy()).is_ok());
-    assert!(super::validate_shell_open_path("relative/path").is_err());
-    assert!(super::validate_shell_open_path(&file!()).is_err());
-}
-
-#[test]
 fn reveal_accepts_existing_files_and_folders_but_nothing_else() {
     let current = std::env::current_dir().expect("current dir");
     let file = std::env::current_exe().expect("test binary");

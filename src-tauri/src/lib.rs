@@ -131,12 +131,12 @@ use reliability_metrics::*;
 use shell_open_commands::{launch_update_release_url_with, launch_x_oauth_url_with_window};
 #[cfg(desktop)]
 use shell_open_commands::{
-    open_tailscale_app, open_update_release_url, open_x_oauth_url, shell_open, shell_open_path,
+    open_tailscale_app, open_update_release_url, open_x_oauth_url, shell_open,
     shell_pick_directory, shell_reveal_path,
 };
 #[cfg(desktop)]
 use shell_open_helpers::{
-    normalize_picked_directory, validate_shell_open_path, validate_shell_open_url,
+    normalize_picked_directory, validate_shell_open_url,
     reveal_opens_as_folder, validate_shell_reveal_path, validate_update_release_url,
     validate_x_oauth_url, windows_system32_binary,
 };

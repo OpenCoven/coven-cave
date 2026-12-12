@@ -224,36 +224,6 @@ pub(super) async fn open_tailscale_app() -> Result<(), String> {
         .map_err(|_| "The Tailscale launcher task did not complete.".to_string())?
 }
 
-/// Open an absolute local directory in the system file explorer.
-#[cfg(desktop)]
-#[tauri::command]
-pub(super) fn shell_open_path(path: String) -> Result<(), String> {
-    let path = validate_shell_open_path(&path)?;
-
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(&path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "windows")]
-    {
-        windows_command::hidden_command(windows_system32_binary("explorer.exe"))
-            .arg(&path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(&path)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
 /// Show a local file or folder in the system file manager: a folder opens, a
 /// file is selected in its folder (Finder `open -R`, Explorer `/select,`).
 /// The file itself is never launched, so a chat link cannot run anything by
@@ -301,7 +271,14 @@ pub(super) fn shell_reveal_path(path: String) -> Result<(), String> {
 /// Ask the OS for a local directory and return its absolute path.
 #[cfg(desktop)]
 #[tauri::command]
-pub(super) fn shell_pick_directory() -> Result<Option<String>, String> {
+pub(super) async fn shell_pick_directory() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(shell_pick_directory_blocking)
+        .await
+        .map_err(|_| "folder picker task did not complete".to_string())?
+}
+
+#[cfg(desktop)]
+fn shell_pick_directory_blocking() -> Result<Option<String>, String> {
     #[cfg(target_os = "macos")]
     {
         // `tell app "System Events" ... activate` pulls the picker to the
