@@ -99,12 +99,6 @@ jobs:
       - id: rust_toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-03-27
 
-      - id: rust_cache
-        uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
-        if: false
-        with:
-          workspaces: src-tauri -> target
-
       - name: Install Linux runtime dependencies
         id: linux_deps
         if: runner.os == 'Linux'
@@ -151,7 +145,6 @@ jobs:
             fixtures=${{ steps.fixtures.outcome }}
             budget=${{ steps.budget.outcome }}
             rust_toolchain=${{ steps.rust_toolchain.outcome }}
-            rust_cache=${{ steps.rust_cache.outcome }}
             linux_deps=${{ steps.linux_deps.outcome }}
             install=${{ steps.install.outcome }}
             conformance=${{ steps.conformance.outcome }}
