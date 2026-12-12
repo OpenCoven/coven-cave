@@ -58,6 +58,10 @@ const frontendBuild = ciWorkflow.jobs.build;
 const paths = ciWorkflow.jobs.paths;
 assert.equal(prChecks.name, "PR checks");
 assert.equal(frontendBuild.name, "Frontend build");
+const buildNodeSetup = frontendBuild.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+assert.equal(buildNodeSetup.with["node-version"], 24);
+assert.equal(buildNodeSetup.with.cache, undefined, "the install-free gate must not save a missing pnpm store");
+assert.ok(!frontendBuild.steps.some((step) => step.uses?.startsWith("pnpm/action-setup@")));
 assert.deepEqual(ciWorkflow.permissions, {
   actions: "read",
   contents: "read",
