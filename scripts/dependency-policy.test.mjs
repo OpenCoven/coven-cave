@@ -12,8 +12,8 @@ const depBlocks = ["dependencies", "devDependencies", "optionalDependencies", "p
 
 // Independently released Research: one reviewed URL with locked content integrity.
 // Do not allow arbitrary URL, git, or local-path dependencies.
-const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.2/opencoven-research-0.2.2.tgz";
-const researchIntegrity = "sha512-dYqY9ErdMp7ynl2v4pOXwHtp33ND/Cs8tLV0VrZz6yc9cmO/4BXcIhTDXdEyjzXPrB3jvAmJGSNjzoIC71KPew==";
+const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz";
+const researchIntegrity = "sha512-giCLsydnff36W/rvw53U+PCj4gvOhigF4SRa775v8JKUKU6NAt8a2eMY8AUg/aMlQrA3fFW6Co2+XvBx4I28+g==";
 assert.equal(packageJson.optionalDependencies?.["@opencoven/research"], researchPin);
 
 // The selected SDK is not published. These two reviewed tarballs are immutable
