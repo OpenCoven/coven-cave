@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Full commit SHA to qualify
-        type: string
+        description: Trusted ref to qualify
+        type: choice
+        options: [main]
         required: true
       platform:
         description: Hosted platform
