@@ -168,7 +168,7 @@ assert.ok(
 assert.match(replay, /if \(!firstUse\.loaded\) return;[\s\S]{0,200}startWorkspaceChat\(pending\)/, "persisted requests use the same validated launch path once first-use state loads");
 assert.match(
   workspaceSource,
-  /workspaceChatLaunchOwnerRef\.current = \{ generation, kind: "live", request \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
+  /workspaceChatLaunchOwnerRef\.current = \{ generation \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
   "a superseded persisted handoff retries after the newer actor request settles",
 );
 // One sidebar now (cave-fh9so): the actor-gated launch is wired on

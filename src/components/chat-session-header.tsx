@@ -29,6 +29,7 @@ export function SessionOverflowMenu({
   sessionId,
   hasTurns,
   onOpenDebug,
+  onOpenInNewWindow,
   onOpenGuidance,
   guidanceLabel = "Working with familiars",
   promotableFamiliars,
@@ -53,6 +54,7 @@ export function SessionOverflowMenu({
   /** Gates the Show-thinking toggle — pointless on an empty transcript. */
   hasTurns: boolean;
   onOpenDebug: () => void;
+  onOpenInNewWindow?: () => void;
   onOpenGuidance?: () => void;
   guidanceLabel?: string;
   promotableFamiliars: Familiar[];
@@ -74,6 +76,7 @@ export function SessionOverflowMenu({
 
   const sections = sessionMenuSections({
     sessionId: sessionId ?? null,
+    openInNewWindowAvailable: Boolean(onOpenInNewWindow),
     projectPickerAvailable: projects.length > 0 || Boolean(onAddProject),
     projectName: activeProject?.name ?? null,
     projectRoot: activeProject?.root ?? null,
@@ -102,6 +105,10 @@ export function SessionOverflowMenu({
         new CustomEvent("cave:continue-on-phone", { detail: { chatId: sessionId } }),
       );
     },
+    "open-in-new-window": () => {
+      close();
+      onOpenInNewWindow?.();
+    },
     project: () => {
       // Chain popovers: the kebab closes on this click; the picker
       // mounts after it, so its outside-click listener misses the
@@ -128,6 +135,25 @@ export function SessionOverflowMenu({
       setConfirmingDelete(true);
     },
   };
+
+  const leadingSections = sections.filter((section) => !section.some((item) => item.danger));
+  const dangerSections = sections.filter((section) => section.some((item) => item.danger));
+  const renderItem = (item: (typeof sections)[number][number]) => (
+    <PopoverItem
+      key={item.id}
+      icon={item.icon}
+      checked={item.checked}
+      // Only `thinking` carries `checked` here, and it is an
+      // independent on/off toggle, not one of a set.
+      checkedRole="checkbox"
+      disabled={item.disabled}
+      danger={item.danger}
+      title={item.title}
+      onSelect={handlers[item.id]}
+    >
+      {item.label}
+    </PopoverItem>
+  );
 
   return (
     <>
@@ -157,25 +183,10 @@ export function SessionOverflowMenu({
       >
         <div ref={menuRef} onKeyDown={onBodyKeyDown}>
           <PopoverBody role="menu" ariaLabel="Chat options">
-            {sections.map((section, si) => (
+            {leadingSections.map((section, si) => (
               <Fragment key={si}>
                 {si > 0 ? <PopoverSeparator /> : null}
-                {section.map((item) => (
-                  <PopoverItem
-                    key={item.id}
-                    icon={item.icon}
-                    checked={item.checked}
-                    // Only `thinking` carries `checked` here, and it is an
-                    // independent on/off toggle, not one of a set.
-                    checkedRole="checkbox"
-                    disabled={item.disabled}
-                    danger={item.danger}
-                    title={item.title}
-                    onSelect={handlers[item.id]}
-                  >
-                    {item.label}
-                  </PopoverItem>
-                ))}
+                {section.map(renderItem)}
               </Fragment>
             ))}
             {onOpenGuidance ? <><PopoverSeparator /><PopoverItem onSelect={() => { close(); onOpenGuidance(); }}>{guidanceLabel}</PopoverItem></> : null}
@@ -198,6 +209,15 @@ export function SessionOverflowMenu({
                 ))}
               </>
             ) : null}
+            {/* Delete is always last and alone (#6927). The guidance row and
+                the coven list used to render after it, leaving the only
+                destructive item mid-menu. */}
+            {dangerSections.map((section, si) => (
+              <Fragment key={`danger-${si}`}>
+                <PopoverSeparator />
+                {section.map(renderItem)}
+              </Fragment>
+            ))}
           </PopoverBody>
         </div>
       </Popover>

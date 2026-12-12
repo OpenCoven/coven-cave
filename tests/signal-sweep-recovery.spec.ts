@@ -26,7 +26,7 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
   const report = signalReport();
   try {
     await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
-    // Every API, including any popup, is synthetic. No provider is contacted.
+    // The analytics and workspace endpoints use the same synthetic receipts.
     await context.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
       const pathname = url.pathname;
@@ -56,10 +56,12 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     // consuming its saved request. The target's sessionStorage is the receipt.
     await context.route("**/", (route) => new URL(route.request().url()).pathname === "/" && route.request().resourceType() === "document"
       ? route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Synthetic workspace handoff</title><p>Saved handoff</p>" }) : route.continue());
-    await page.goto("/dashboard/familiars/nova/analytics");
-    await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-    await expect(page.getByRole("button", { name: "Open full view", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Open full view", exact: true }).click();
+    const openAnalyticsQueue = async () => {
+      await page.goto("/dashboard/familiars/nova/analytics");
+      await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+      await page.getByRole("button", { name: "Open full view", exact: true }).click();
+    };
+    await openAnalyticsQueue();
     const queue = page.locator(".fa-thread-review");
     await expect(queue.getByText(/cannot enforce project write access/)).toBeVisible();
     const resolve = queue.getByRole("button", { name: "Resolve Synthetic auth prerequisite", exact: true });
@@ -73,19 +75,17 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     await queue.getByRole("button", { name: "Blockers 1", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(resolve).toBeFocused();
-    const popupPromise = page.waitForEvent("popup");
     await resolve.click();
-    const popup = await popupPromise;
-    await popup.waitForURL("**/");
-    const original = await popup.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
+    await page.waitForURL("**/");
+    const original = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
     expect(original.familiarId).toBe("nova"); expect(original.initialControls.permissionMode).toBe("full");
     expect(original.initialPrompt).toContain("Synthetic auth prerequisite");
-    await popup.close();
+    expect(context.pages()).toHaveLength(1);
+    await openAnalyticsQueue();
     await resolve.click();
     await expect(queue.getByText(/already has a requested fix/)).toBeVisible();
     await expect.poll(() => context.pages().length).toBe(1);
     // A linked capability's table action must share the blocker's receipt.
-    await page.locator(".fa-thread-table-wrap").getByRole("button", { name: "Check again", exact: true }).click();
     const capability = page.getByRole("row").filter({ hasText: "provider-api" });
     if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
       await capability.getByRole("button", { name: "Actions for signal provider-api", exact: true }).click();
@@ -105,12 +105,12 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     await expect.poll(() => context.pages().length).toBe(1);
     // A human repaired a credential, which does not change runtime/grant hashes.
     // Only this explicit retry acknowledges that change and replaces its receipt.
-    const retryPopupPromise = page.waitForEvent("popup");
     await queue.getByRole("button", { name: "Retry fix after changes", exact: true }).click();
-    const retryPopup = await retryPopupPromise; await retryPopup.waitForURL("**/");
-    const retried = await retryPopup.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
+    await page.waitForURL("**/");
+    const retried = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
     expect(retried.requestId).not.toBe(original.requestId); expect(retried.initialPrompt).toBe(original.initialPrompt);
-    await retryPopup.close();
+    expect(context.pages()).toHaveLength(1);
+    await openAnalyticsQueue();
     await page.screenshot({ path: testInfo.outputPath("signal-retry-restored.png"), animations: "disabled" });
     await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
     await page.screenshot({ path: testInfo.outputPath("signal-retry-light-tide.png"), animations: "disabled" });

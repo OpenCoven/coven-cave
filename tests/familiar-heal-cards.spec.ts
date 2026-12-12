@@ -82,3 +82,26 @@ test("dragging on a request leaves it closed and the next click still opens it",
   await title.click();
   await expect(page.getByRole("dialog").getByText("The source thread recorded a workspace access issue.", { exact: true })).toBeVisible();
 });
+
+for (const action of ["self-heal", "contract repair"]) {
+  test(`Analytics ${action} stages a main Chat handoff in the same tab`, async ({ page, context }) => {
+    await page.route(/\/$/, (route) => route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>Workspace handoff fixture</title>",
+    }));
+    if (action === "self-heal") {
+      const request = page.getByRole("listitem", { name: "Review workspace access" });
+      await request.getByRole("button", { name: /^Review access/ }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Open a thread", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Review and resolve", exact: true }).first().click();
+    }
+    await page.waitForURL("**/");
+    expect(context.pages()).toHaveLength(1);
+    const pending = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
+    expect(pending).toMatchObject({ familiarId: "cody", origin: "chat" });
+    expect(pending.initialPrompt).toContain("Analytics source: /dashboard/familiars/cody/analytics");
+    if (action === "self-heal") expect(pending.sourceSessionId).toBe("fixture-source");
+    else expect(pending.initialPrompt).toContain("SOUL.md");
+  });
+}

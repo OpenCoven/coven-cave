@@ -255,7 +255,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(modelChip).not.toContainText("Codex");
 
     await runtimeChip.click();
-    const runtimeMenu = page.getByRole("menu", { name: "Harnesses", exact: true });
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await expect(runtimeMenu).toBeVisible();
     for (const name of ["Codex", "Claude Code", "Hermes", "OpenClaw"]) {
       await expect(runtimeMenu.getByRole("menuitemradio", { name, exact: true })).toBeVisible();
@@ -277,6 +277,24 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
   });
 
+  test("the harness picker is singular, and its Tools row says it opens a picker (#6772)", async ({ page }) => {
+    await seed(page);
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    await expect(main.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 45_000 });
+    await main.getByRole("button", { name: "Tools" }).click();
+    const tools = page.getByRole("menu", { name: "Tools" });
+    const harnessRow = tools.getByRole("menuitem", { name: /^Harness…/ });
+    await expect(harnessRow).toBeVisible();
+    await expect(tools.getByRole("menuitem", { name: /Harnesses/ })).toHaveCount(0);
+    await expect(tools.getByRole("menuitem", { name: "Model & tuning…" })).toBeVisible();
+    await harnessRow.click();
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
+    await expect(runtimeMenu).toBeVisible();
+    await expect(runtimeMenu.getByText("Harness", { exact: true })).toBeVisible();
+    await expect(runtimeMenu.getByRole("menuitemradio", { name: "Codex", exact: true })).toHaveAttribute("aria-checked", "true");
+  });
+
   test("picking a runtime rebinds via /api/config, chains into the Model menu, refreshes the roster, and reveals the reported control chips", async ({ page }) => {
     const state = await seed(page);
     await page.goto("/?mode=chat");
@@ -290,7 +308,7 @@ test.describe("composer runtime picker (context chips)", () => {
     const modelStateGetsBefore = state.modelStateServed;
 
     await runtimeChip.click();
-    const runtimeMenu = page.getByRole("menu", { name: "Harnesses", exact: true });
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await runtimeMenu.getByRole("menuitemradio", { name: "Claude Code", exact: true }).click();
 
     // The runtime menu closes and the Model menu opens on the model chip —
@@ -397,7 +415,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await draft.fill("Project-specific draft");
     await runtime.focus();
     await runtime.press("Enter");
-    const menu = page.getByRole("menu", { name: "Harnesses", exact: true });
+    const menu = page.getByRole("menu", { name: "Harness", exact: true });
     await expect(menu.getByRole("menuitemradio", { checked: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
@@ -488,7 +506,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(runtimeChip).toContainText("Codex", { timeout: 45_000 });
 
     await runtimeChip.click();
-    const runtimeMenu = page.getByRole("menu", { name: "Harnesses", exact: true });
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await runtimeMenu.getByRole("menuitemradio", { name: "Antigravity CLI", exact: true }).click();
     const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(modelMenu).toBeVisible();
@@ -685,10 +703,27 @@ test("refresh retains scoped models on transport failure and accepts an authorit
   } }));
   await menu.getByRole("menuitem", { name: /refresh models|retry model discovery/i }).click();
   await expect(menu.getByRole("status")).toContainText(/reported no models/i);
-  await expect(menu.getByText(/saved model is still selected for the next message/i)).toBeVisible();
+  // #6772: the menu owns only items, so the explanation rides inside the one
+  // disabled current-selection item instead of a paragraph that repeats it.
+  const saved = menu.getByRole("menuitemradio", {
+    name: /^Current selection · .+ \(not in current inventory\)\s*Still selected for the next message\. Choose another model to change it\.$/,
+  });
+  await expect(saved).toBeVisible();
+  await expect(saved).toBeDisabled();
+  await expect(saved).toHaveAttribute("aria-checked", "true");
+  // The item grows to hold its second line instead of spilling onto its neighbours.
+  expect(await saved.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  await expect(menu.getByText(/still selected for the next message/i)).toHaveCount(1);
+  await expect(menu.locator(":scope > p:not([role=status])")).toHaveCount(0);
   await expect(model).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: /change model/ })).toHaveAccessibleDescription(/still selected for the next message/);
+  const chip = page.getByRole("button", { name: /change model/ });
+  await expect(chip).toHaveAccessibleDescription(/still selected for the next message/);
+  // aria-describedby to visually hidden text, not the draft aria-description.
+  await expect(chip).not.toHaveAttribute("aria-description", /.*/);
+  const describedBy = await chip.getAttribute("aria-describedby");
+  expect(describedBy).toBeTruthy();
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveClass(/\bsr-only\b/);
 });
 
 test("switching back during discovery keeps the current harness and model options", async ({ page }) => {

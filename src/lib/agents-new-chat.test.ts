@@ -2,15 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   AGENTS_NEW_CHAT_EVENT,
-  publishRightChatFailure,
-  subscribeRightChatFailures,
-  AGENTS_NEW_RIGHT_CHAT_EVENT,
   PENDING_AGENTS_NEW_CHAT_KEY,
   clearPendingAgentsNewChat,
   consumePendingAgentsNewChat,
-  hasIndependentRightChatProject,
   readPendingAgentsNewChat,
-  resolveRightChatProjectRoot,
+  resolveSourceChatProjectRoot,
   requestAgentsNewChat,
 } from "./agents-new-chat.ts";
 
@@ -22,7 +18,6 @@ type FakeWindow = {
     removeItem: (k: string) => void;
   };
   dispatchEvent: (e: Event) => boolean;
-  open?: (url: string, target: string) => unknown;
 };
 
 function makeWindow(pathname: string) {
@@ -121,74 +116,23 @@ describe("requestAgentsNewChat", () => {
     });
   });
 
-  it("still navigates when sessionStorage writes throw", () => {
-    const { win, assigned } = makeWindow("/dashboard/familiars/cody/analytics");
-    win.sessionStorage.setItem = () => {
-      throw new Error("quota");
-    };
-    withWindow(win, () => requestAgentsNewChat({ familiarId: "cody" }));
-    assert.deepEqual(assigned, ["/"], "chat opens unprimed rather than not at all");
+  it("rejects a request when the workspace listener has not mounted", () => {
+    const { win } = makeWindow("/");
+    assert.equal(withWindow(win, () => requestAgentsNewChat({ familiarId: "cody" })).ok, false);
   });
 
-  it("uses an acknowledged side-panel event, never the main-chat event", () => {
-    const { win, assigned, store } = makeWindow("/");
-    const events: Event[] = [];
-    win.dispatchEvent = (event) => {
-      events.push(event);
-      event.preventDefault();
-      return false;
-    };
-    const request = { destination: "right-panel" as const, familiarId: "sage", initialPrompt: "fix it", projectRoot: "/work" };
-    const result = withWindow(win, () => requestAgentsNewChat(request));
-    assert.equal(result.ok, true);
-    assert.equal(events.length, 1);
-    assert.equal(events[0].type, AGENTS_NEW_RIGHT_CHAT_EVENT);
-    assert.deepEqual((events[0] as CustomEvent).detail, request);
-    assert.deepEqual(assigned, []);
-    assert.equal(store.size, 0);
-  });
-
-  it("reports an unavailable side-panel listener without navigating", () => {
-    const { win, assigned } = makeWindow("/");
-    const result = withWindow(win, () => requestAgentsNewChat({ destination: "right-panel" }));
-    assert.equal(result.ok, false);
-    assert.deepEqual(assigned, []);
-  });
-
-  it("stages a standalone fix before loading a new tab and preserves its source page", () => {
-    const { win, store, assigned } = makeWindow("/dashboard/familiars/sage/analytics");
-    const handoffs = new Map<string, string>();
-    const navigations: string[] = [];
-    const target = {
-      opener: win as unknown,
-      sessionStorage: { setItem: (key: string, value: string) => handoffs.set(key, value) },
-      location: { replace: (url: string) => { assert.equal(handoffs.size, 1); navigations.push(url); } },
-    };
-    win.open = (url, name) => {
-      assert.equal(url, "about:blank");
-      assert.equal(name, "_blank");
-      return target;
-    };
-    const request = { destination: "right-panel" as const, familiarId: "sage", initialPrompt: "repair" };
-    assert.deepEqual(withWindow(win, () => requestAgentsNewChat(request)), { ok: true, destination: "new-window" });
-    assert.deepEqual(JSON.parse(handoffs.get(PENDING_AGENTS_NEW_CHAT_KEY)!), request);
-    assert.equal(target.opener, null);
-    assert.deepEqual(navigations, ["/"]);
-    assert.deepEqual(assigned, []);
-    assert.equal(store.size, 0, "the analytics page cannot replay the child's request");
-  });
-
-  it("reports popup and storage failures rather than opening an unprimed chat", () => {
-    const { win, assigned } = makeWindow("/familiars/cody/analytics");
-    win.open = () => null;
-    assert.equal(withWindow(win, () => requestAgentsNewChat({ destination: "right-panel" })).ok, false);
-    let closed = false;
-    win.open = () => ({
-      sessionStorage: { setItem: () => { throw new Error("storage denied"); } },
-      close: () => { closed = true; },
+  it("returns success when the workspace acknowledges the launch", () => {
+    const { win } = makeWindow("/");
+    win.dispatchEvent = (event) => { event.preventDefault(); return false; };
+    assert.deepEqual(withWindow(win, () => requestAgentsNewChat({ familiarId: "cody" })), {
+      ok: true, destination: "workspace",
     });
-    assert.equal(withWindow(win, () => requestAgentsNewChat({ destination: "right-panel" })).ok, false);
-    assert.equal(closed, true);
+  });
+
+  it("keeps the source page when sessionStorage writes fail", () => {
+    const { win, assigned } = makeWindow("/dashboard/familiars/cody/analytics");
+    win.sessionStorage.setItem = () => { throw new Error("quota"); };
+    assert.equal(withWindow(win, () => requestAgentsNewChat({ familiarId: "cody" })).ok, false);
     assert.deepEqual(assigned, []);
   });
 });
@@ -203,18 +147,11 @@ describe("consumePendingAgentsNewChat", () => {
   });
 
   describe("independent fix-thread projects", () => {
-    it("routes explicit and source-thread targets independently, not ordinary main launches", () => {
-      assert.equal(hasIndependentRightChatProject({ destination: "right-panel", projectRoot: "/repo/alpha" }), true);
-      assert.equal(hasIndependentRightChatProject({ destination: "right-panel", sourceSessionId: "source" }), true);
-      assert.equal(hasIndependentRightChatProject({ destination: "right-panel" }), false);
-      assert.equal(hasIndependentRightChatProject({ projectRoot: "/repo/alpha" }), false);
-    });
-
     it("keeps an explicit project root without resolving a different source", async () => {
-      assert.equal(await resolveRightChatProjectRoot({ projectRoot: "/repo/alpha", sourceSessionId: "old" }), "/repo/alpha");
+      assert.equal(await resolveSourceChatProjectRoot({ projectRoot: "/repo/alpha", sourceSessionId: "old" }), "/repo/alpha");
     });
 
-    it("resolves the popup's actual source project through the actor-scoped session list", async () => {
+    it("resolves the source project through the actor-scoped session list", async () => {
       const previous = globalThis.fetch;
       globalThis.fetch = async (url) => {
         assert.equal(new URL(String(url), "http://localhost").searchParams.get("familiarId"), "cody");
@@ -222,7 +159,7 @@ describe("consumePendingAgentsNewChat", () => {
         return Response.json({ ok: true, sessions: [{ id: "source", familiarId: "cody", project_root: "/repo/alpha", archived_at: "2026-09-01" }] });
       };
       try {
-        assert.equal(await resolveRightChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), "/repo/alpha");
+        assert.equal(await resolveSourceChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), "/repo/alpha");
       } finally {
         globalThis.fetch = previous;
       }
@@ -233,10 +170,10 @@ describe("consumePendingAgentsNewChat", () => {
       try {
         for (const sessions of [[], [{ id: "source", familiarId: "nova", project_root: "/repo/alpha" }], [{ id: "source", familiarId: "cody", project_root: null }]]) {
           globalThis.fetch = async () => Response.json({ ok: true, sessions });
-          await assert.rejects(resolveRightChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), /source thread's project is unavailable/);
+          await assert.rejects(resolveSourceChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), /source thread's project is unavailable/);
         }
         globalThis.fetch = async () => Response.json({ ok: false }, { status: 503 });
-        await assert.rejects(resolveRightChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), /Couldn't load/);
+        await assert.rejects(resolveSourceChatProjectRoot({ familiarId: "cody", sourceSessionId: "source" }), /Couldn't load/);
       } finally {
         globalThis.fetch = previous;
       }
@@ -276,56 +213,4 @@ describe("consumePendingAgentsNewChat", () => {
     assert.equal(store.has(PENDING_AGENTS_NEW_CHAT_KEY), false, "invalid field types cannot crash cold boot");
   });
 
-  it("validates the destination and preserves a pending side-panel prompt until consumption", () => {
-    const { win, store } = makeWindow("/");
-    const request = { familiarId: "cody", destination: "right-panel", initialPrompt: "fix it" };
-    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request));
-    assert.deepEqual(withWindow(win, () => readPendingAgentsNewChat()), request);
-    assert.deepEqual(withWindow(win, () => consumePendingAgentsNewChat()), request);
-    assert.equal(withWindow(win, () => consumePendingAgentsNewChat()), null);
-    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ destination: "unknown" }));
-    assert.equal(withWindow(win, () => readPendingAgentsNewChat()), null);
-    assert.equal(store.size, 0);
-  });
-});
-
-
-describe("right chat failure acknowledgements", () => {
-  it("delivers failures across windows and removes a disposed subscription", () => {
-    const channels = new Set<FakeChannel>();
-    class FakeChannel extends EventTarget {
-      readonly name: string;
-      constructor(name: string) { super(); this.name = name; channels.add(this); }
-      postMessage(data: unknown) {
-        for (const channel of channels) {
-          if (channel !== this && channel.name === this.name) {
-            channel.dispatchEvent(new MessageEvent("message", { data }));
-          }
-        }
-      }
-      close() { channels.delete(this); }
-    }
-    function context() {
-      const events = new EventTarget();
-      return Object.assign(makeWindow("/").win, {
-        BroadcastChannel: FakeChannel,
-        addEventListener: events.addEventListener.bind(events),
-        removeEventListener: events.removeEventListener.bind(events),
-        dispatchEvent: events.dispatchEvent.bind(events),
-      });
-    }
-    const source = context();
-    const target = new FakeChannel("cave:agents-right-chat-failed");
-    const failures: unknown[] = [];
-    const unsubscribe = withWindow(source, () => subscribeRightChatFailures((detail) => failures.push(detail)));
-    target.postMessage({ requestId: "first", error: "Superseded. Retry." });
-    assert.deepEqual(failures, [{ requestId: "first", error: "Superseded. Retry." }]);
-    withWindow(source, () => publishRightChatFailure({ requestId: "second", destination: "right-panel" }, "Unavailable"));
-    assert.equal(failures.length, 2, "same-window failure is delivered once");
-    unsubscribe();
-    target.postMessage({ requestId: "third", error: "Unavailable" });
-    target.close();
-    assert.equal(failures.length, 2);
-    assert.equal(channels.size, 0, "no channels survive unsubscribe/publish");
-  });
 });

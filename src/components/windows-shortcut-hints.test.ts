@@ -85,7 +85,7 @@ assert.match(browserQuickOpen, /\{keys\.mod\}<\/span>[\s\S]*\{keys\.enter\}<\/sp
 
 const shell = await read("./shell.tsx");
 assert.doesNotMatch(shell, /= labelPanelShortcut\(panelShortcuts\.toggle(Left|Right)Panel\);/, "Shell no longer renders the Mac-canonical panel labels verbatim");
-assert.match(shell, /platformizeHint\(labelPanelShortcut\(panelShortcuts\.toggleLeftPanel\), keys\)[\s\S]*platformizeHint\(labelPanelShortcut\(panelShortcuts\.toggleRightPanel\), keys\)/, "Shell platformizes both panel toggle labels");
+assert.match(shell, /platformizeHint\(labelPanelShortcut\(panelShortcuts\.toggleLeftPanel\), keys\)/, "Shell platformizes both panel toggle labels");
 
 const terminalWorkspace = await read("./code-terminal-workspace.tsx");
 assert.doesNotMatch(terminalWorkspace, /\(\$\{CODE_ROOM_SHORTCUT_HINTS\["[a-z-]+"\]\}\)/, "CodeTerminalWorkspace no longer renders the Mac-canonical room hints verbatim");

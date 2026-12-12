@@ -27,12 +27,14 @@ import {
   type FlowParamValue,
 } from "@/lib/flow/flow-doc";
 import { removeNodeAndHeal } from "@/lib/flow/flow-ops";
-import { canRedo, canUndo, draftStatus, type DraftStatus } from "@/lib/flow/flow-builder-state";
+import { canRedo, canUndo, draftStatus, isFlowDoc, type DraftStatus } from "@/lib/flow/flow-builder-state";
 import { stepDescription } from "@/lib/flow/flow-builder-layout";
 import type { FlowBuilderStore } from "@/lib/flow/flow-builder-store";
 import { relativeTime } from "@/lib/relative-time";
 import type { Familiar } from "@/lib/types";
 import { WorkflowBuilderCanvas, type StepRunState } from "./workflow-builder-canvas";
+import { WorkflowStepConnections } from "./workflow-step-connections";
+import { WorkflowActivation } from "./workflow-activation";
 import { WorkflowBuilderInspector } from "./workflow-builder-inspector";
 import { WorkflowBuilderRunLog } from "./workflow-builder-run-log";
 import { useWorkflowTestRun } from "./use-workflow-test-run";
@@ -51,17 +53,21 @@ type Props = {
   familiars: readonly Familiar[];
   /** Starter prompts for an empty draft; each sends into the chat. */
   starters: ReactNode;
+  onOpenRoutine: (id: string) => void;
+  onKeepCopy: () => void;
   onNewDraft: () => void;
   onDiscardDraft: () => void;
 };
 
-export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, onDiscardDraft }: Props) {
+export function WorkflowBuilderPane({ store, familiars, starters, onOpenRoutine, onKeepCopy, onNewDraft, onDiscardDraft }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const conflict = useSyncExternalStore(store.subscribe, store.hasConflict, store.hasConflict);
   const { doc } = state;
   const status = draftStatus(state);
   const { announce } = useAnnouncer();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
@@ -86,7 +92,9 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
   }, [selected, selectedId]);
 
   const edit = (next: FlowDoc, label: string, nodeIds: string[]) => {
+    const revision = store.getState().revision;
     store.dispatch({ type: "edit", next, label, nodeIds });
+    if (revision !== store.getState().revision) announce(label);
   };
 
   const removeStep = (id: string) => {
@@ -94,7 +102,6 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
     if (!node) return;
     edit(tidyFlowLayout(removeNodeAndHeal(doc, id), "vertical"), `Removed ${node.name}`, [id]);
     if (selectedId === id) setSelectedId(null);
-    announce(`Removed ${node.name}. Undo with Command Z.`);
   };
 
   const addStepAfter = (afterId: string | null, type: string) => {
@@ -114,22 +121,26 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
     }
     edit(tidyFlowLayout(next, "vertical"), after ? `Added ${created.name} after ${after.name}` : `Added ${created.name}`, [created.id]);
     setSelectedId(created.id);
-    announce(`Added ${created.name}.`);
   };
 
   const save = async () => {
+    if (saving || !store.checkCurrent()) return;
     setSaving(true);
     setSaveError(null);
     try {
       const response = await fetch("/api/flows", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ flow: doc }),
+        body: JSON.stringify({ flow: doc, expectedUpdatedAt: state.saved?.updatedAt ?? null }),
       });
       const json = (await response.json().catch(() => null)) as { ok?: boolean; flow?: FlowDoc; error?: string } | null;
-      if (!json?.ok || !json.flow) throw new Error(json?.error ?? `HTTP ${response.status}`);
-      store.dispatch({ type: "mark-saved", doc: json.flow, at: new Date().toISOString() });
-      announce(`Saved ${json.flow.name}.`);
+      if (response.status === 409) {
+        store.markConflict();
+        return;
+      }
+      if (!response.ok || !json?.ok || !isFlowDoc(json.flow) || json.flow.id !== doc.id) throw new Error(json?.error ?? `HTTP ${response.status}`);
+      store.dispatch({ type: "mark-saved", revision: state.revision, doc: json.flow, at: new Date().toISOString() });
+      announce(store.getState().revision === state.revision ? `Saved ${json.flow.name}.` : "Saved the previous version. Your latest changes are still unsaved.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "save failed";
       setSaveError(`Couldn’t save the workflow: ${message}.`);
@@ -213,16 +224,19 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
           variant="primary"
           className="wfb-pane__save"
           loading={saving}
-          disabled={saving || status === "saved"}
+          disabled={conflict || saving || status === "saved"}
           onClick={() => void save()}
         >
           {status === "saved" ? "Saved" : "Save"}
         </Button>
         <OverflowMenu ariaLabel="More workflow actions" size="sm" placement="bottom-end" minWidth={220}>
-          <PopoverItem icon="ph:arrow-counter-clockwise" disabled={!canUndo(state)} onSelect={() => store.dispatch({ type: "undo" })}>
+          <PopoverItem icon="ph:clock" disabled={!state.saved} onSelect={() => setReviewing(true)}>
+            Review activation
+          </PopoverItem>
+          <PopoverItem icon="ph:arrow-counter-clockwise" disabled={!canUndo(state)} onSelect={() => { store.dispatch({ type: "undo" }); announce("Undid the last change."); }}>
             Undo
           </PopoverItem>
-          <PopoverItem icon="ph:arrow-clockwise" disabled={!canRedo(state)} onSelect={() => store.dispatch({ type: "redo" })}>
+          <PopoverItem icon="ph:arrow-clockwise" disabled={!canRedo(state)} onSelect={() => { store.dispatch({ type: "redo" }); announce("Redid the last change."); }}>
             Redo
           </PopoverItem>
           <PopoverItem icon="ph:tree-structure" disabled={doc.nodes.length === 0} onSelect={() => edit(tidyFlowLayout(doc, "vertical"), "Tidied the layout", [])}>
@@ -244,8 +258,15 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
           </PopoverItem>
         </OverflowMenu>
       </header>
+      {reviewing && state.saved && (
+        <WorkflowActivation onKeepCopy={onKeepCopy} onOpenRoutine={onOpenRoutine} key={doc.id} id={doc.id} savedAt={state.saved.updatedAt} clean={status === "saved" && !conflict} onClose={() => setReviewing(false)} />
+      )}
 
-      {saveError ? (
+      {conflict ? (
+        <div className="wfb-pane__banner">
+          <ErrorState compact headline="This workflow changed elsewhere. Keep your edits as a new draft before leaving." actions={<Button size="xs" onClick={onKeepCopy}>Keep a copy</Button>} />
+        </div>
+      ) : saveError ? (
         <div className="wfb-pane__banner">
           <ErrorState compact headline={saveError} actions={<Button size="xs" onClick={() => void save()}>Try again</Button>} />
         </div>
@@ -285,6 +306,9 @@ export function WorkflowBuilderPane({ store, familiars, starters, onNewDraft, on
         {selected ? (
           <WorkflowBuilderInspector
             node={selected}
+            connections={<WorkflowStepConnections doc={doc} node={selected} onEdit={(next, label, affected) => {
+              edit(tidyFlowLayout(next, "vertical"), label, affected);
+            }} />}
             familiars={familiars}
             onClose={() => setSelectedId(null)}
             onRename={(name) => edit(renameNode(doc, selected.id, name), `Renamed ${selected.name} to ${name}`, [selected.id])}

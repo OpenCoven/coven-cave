@@ -31,26 +31,16 @@ assert.deepEqual(DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel, {
   shift: false,
   alt: false,
 });
-assert.deepEqual(DEFAULT_PANEL_SHORTCUTS.toggleRightPanel, {
-  key: "b",
-  primary: true,
-  shift: true,
-  alt: false,
-});
-
 assert.equal(matchesPanelShortcut(keyEvent({ key: "b", metaKey: true }), DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel), true);
 assert.equal(matchesPanelShortcut(keyEvent({ key: "b", ctrlKey: true }), DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel), true);
 assert.equal(matchesPanelShortcut(keyEvent({ key: "B", metaKey: true, shiftKey: true }), DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel), false);
-assert.equal(matchesPanelShortcut(keyEvent({ key: "B", metaKey: true, shiftKey: true }), DEFAULT_PANEL_SHORTCUTS.toggleRightPanel), true);
-assert.equal(matchesPanelShortcut(keyEvent({ key: "b", metaKey: true }), DEFAULT_PANEL_SHORTCUTS.toggleRightPanel), false);
 
 const custom = getPanelShortcutBindings({
-  toggleRightPanel: { key: "]", primary: true, shift: false, alt: false },
+  toggleLeftPanel: { key: "]", primary: true, shift: false, alt: false },
 });
-assert.equal(matchesPanelShortcut(keyEvent({ key: "]", metaKey: true }), custom.toggleRightPanel), true);
-assert.equal(matchesPanelShortcut(keyEvent({ key: "B", metaKey: true, shiftKey: true }), custom.toggleRightPanel), false);
+assert.equal(matchesPanelShortcut(keyEvent({ key: "]", metaKey: true }), custom.toggleLeftPanel), true);
+assert.equal(matchesPanelShortcut(keyEvent({ key: "B", metaKey: true, shiftKey: true }), custom.toggleLeftPanel), false);
 assert.equal(labelPanelShortcut(DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel), "⌘B");
-assert.equal(labelPanelShortcut(DEFAULT_PANEL_SHORTCUTS.toggleRightPanel), "⌘⇧B");
 
 const priorWindow = globalThis.window;
 Object.defineProperty(globalThis, "window", {
@@ -121,10 +111,6 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
   const target = new EventTarget();
   target.addEventListener("keydown", (e) => {
     try {
-      if (matchesPanelShortcut(e, DEFAULT_PANEL_SHORTCUTS.toggleRightPanel)) {
-        served.push("right");
-        return;
-      }
       if (matchesPanelShortcut(e, DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel)) {
         served.push("left");
         return;
@@ -158,12 +144,12 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
   assert.deepEqual(served, ["left"], "a real shortcut still fires after a bad event");
 
   target.dispatchEvent(goodEvent("B", { metaKey: true, shiftKey: true }));
-  assert.deepEqual(served, ["left", "right"], "and the next one after that");
+  assert.deepEqual(served, ["left"], "the retired right-panel chord does nothing");
 
   target.dispatchEvent(goodEvent("\\", { metaKey: true }));
   assert.deepEqual(
     served,
-    ["left", "right", "list"],
+    ["left", "list"],
     "the direct-key site downstream of the guard still serves its shortcut",
   );
 }

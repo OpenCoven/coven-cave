@@ -50,6 +50,7 @@ import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
 import { listVoiceProviders } from "@/lib/voice/registry";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { relativeTime } from "@/lib/relative-time";
 import { FamiliarSkillsSection } from "@/components/familiar-tab-skills";
 import { FamiliarIdentitySection } from "@/components/familiar-tab-identity";
@@ -215,14 +216,17 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   const runtimeModelInventory = useRuntimeModelInventory(effectiveHarness, familiar.id);
   const runtimeModelOptions = runtimeModelInventory.models;
   const modelValue = familiar.model ?? "";
+  // Local Codex backends have no default model, so, as in the composer chip,
+  // only their real models are offered.
+  const harnessHasNoDefault = localCodexBackendInfo(effectiveHarness) !== null;
   const modelOptions: StandardSelectOption<string>[] = [
-    {
+    ...(harnessHasNoDefault ? [] : [{
       value: "",
       label: familiar.model === "" || runtimeModelInventory.defaultOwner === "runtime"
         ? "Harness default"
         : "Cave default",
       detail: inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading),
-    },
+    }]),
     ...runtimeModelOptions.map((m) => ({ value: m.id, label: m.label ?? m.id, detail: m.id })),
   ];
   if (modelValue && !modelOptions.some((o) => o.value === modelValue)) {
@@ -252,7 +256,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   return <>
         <div className="familiar-tab__props">
           <StandardSelect
-            label="Harnesses"
+            label="Harness"
             value={runtimeValue}
             onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
             options={runtimeOptions}
@@ -262,6 +266,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
             value={modelValue}
             onChange={(v) => void bind({ model: v })}
             options={modelOptions}
+            placeholder={harnessHasNoDefault ? "Choose model" : undefined}
           />
           <StandardSelect
             label="Voice"

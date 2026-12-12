@@ -12,8 +12,9 @@ on:
         description: Pull request number used for recovery concurrency
         required: true
         type: string
-  push:
-    branches: [main]
+  # No push trigger: re-running this fan-out after every merge to main cost
+  # about 25 jobs per merge against a shared pool of about 20 runners. Nightly
+  # validation judges main instead, and main-health reads it (#6806).
   pull_request:
     branches: [main]
 
@@ -30,11 +31,10 @@ on:
 # dispatch. The required check can never report while that runs.
 #
 # So a dispatch never cancels: with cancel-in-progress false it QUEUES behind
-# the in-flight run for that head and starts only once the group frees. Every
-# main push shares ci-main and cancels its predecessor, while pull requests and
-# their recovery dispatches continue to share their PR-scoped group.
+# the in-flight run for that head and starts only once the group frees. Pull
+# requests and their recovery dispatches share their PR-scoped group.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number || inputs.expected_pr_number || github.run_id) }}
+  group: ci-pr-${{ github.event.pull_request.number || inputs.expected_pr_number || github.run_id }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
@@ -46,11 +46,48 @@ permissions:
   actions: read
 
 jobs:
-  # The one home of lint, typecheck, test wiring and the app, API and mobile
-  # suites on a pull request. Frontend build requires it whenever frontend
-  # validation is selected; no Frontend validation lane repeats these commands,
-  # because each repeat is another job queued against the organisation's shared
-  # runner pool (#6803). Documentation-only changes skip it.
+  # App and API checks run concurrently whenever frontend validation is selected.
+  api-tests:
+    name: Frontend API tests
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Refuse recovery SHA mismatch
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ACTUAL_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Recovery SHA mismatch: expected $EXPECTED_SHA but actual workflow SHA is $ACTUAL_SHA."
+            exit 1
+          fi
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
+          persist-credentials: false
+
+      # The required Frontend build rollup consumes this merge-tree result.
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree predates the merge-freshness guard (scripts/check-merge-tree-freshness.mjs is absent); refusing to run tests on a tree that cannot be the current merge (cave-d9xfq)."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:api
+
   pr-checks:
     name: PR checks
     needs: paths
@@ -78,8 +115,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
-      # This job IS the required check; a green from it that ran a stale tree
-      # is the hazard this guard exists for (cave-d9xfq #4934).
+      # The required Frontend build rollup consumes this merge-tree result.
       - name: Refuse a stale merge-tree checkout
         if: github.event_name == 'pull_request'
         env:
@@ -107,10 +143,6 @@ jobs:
         name: Frontend app tests
         if: success() || failure()
         run: pnpm test:app
-      - id: api-suite
-        name: Frontend API tests
-        if: success() || failure()
-        run: pnpm test:api
       - id: mobile-suite
         name: Mobile tests
         if: success() || failure()
@@ -121,7 +153,6 @@ jobs:
         env:
           START_EPOCH: ${{ steps.clock.outputs.epoch }}
           APP_OUTCOME: ${{ steps.app-suite.outcome }}
-          API_OUTCOME: ${{ steps.api-suite.outcome }}
           MOBILE_OUTCOME: ${{ steps.mobile-suite.outcome }}
         run: |
           end_epoch=$(date +%s)
@@ -131,7 +162,7 @@ jobs:
             echo
             echo "- Duration: ${duration}s"
             echo "- Commit: $GITHUB_SHA"
-            echo "- Suites: app=$APP_OUTCOME api=$API_OUTCOME mobile=$MOBILE_OUTCOME"
+            echo "- Suites: app=$APP_OUTCOME mobile=$MOBILE_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
 
   paths:
@@ -194,14 +225,15 @@ jobs:
       # and nightly (#6805). The `ci:full` label runs every lane. It is read
       # live, so adding it and re-running the workflow (or pushing) applies it.
       # A pull request runs only the Playwright specs it changes, in one job,
-      # and none when it changes no spec (#6822); a push keeps the path-based
-      # suite. The selector prints its reason to this step's log.
+      # and none when it changes no spec (#6822); a run without a pull request
+      # number keeps the path-based suite. The selector prints its reason to
+      # this step's log.
       - id: paths
         name: Select path-aware validation
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.expected_pr_number }}
-          BASE_SHA: ${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}
+          BASE_SHA: ${{ steps.base_snapshot.outputs.run_base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.expected_sha || github.sha }}
         run: |
           set -euo pipefail
@@ -526,9 +558,57 @@ jobs:
         # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).
         run: node scripts/build-with-retry.mjs
 
+  frontend-e2e-build:
+    name: Frontend E2E bundle
+    needs: paths
+    if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COVEN_CAVE_E2E: "1"
+      NEXT_PUBLIC_CAVE_ROOMS: "all"
+      NEXT_PUBLIC_CAVE_CRAFTS: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree predates the merge-freshness guard (scripts/check-merge-tree-freshness.mjs is absent); refusing to run tests on a tree that cannot be the current merge (cave-d9xfq)."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build shared E2E bundle
+        # Types are enforced by the `pr-checks` job on the same PR; building the
+        # E2E standalone bundle once here shares it across all Playwright shards.
+        env:
+          COVEN_CAVE_SKIP_BUILD_TYPECHECK: "1"
+        run: node scripts/build-with-retry.mjs
+
+      - name: Pack shared E2E bundle
+        run: tar -czf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz" .next/standalone .next/static public/sandbox public/pdf.worker.min.mjs server.mjs
+
+      - name: Upload shared E2E bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-e2e-bundle.tar.gz
+          retention-days: 1
+
   frontend-e2e:
     name: Frontend E2E (${{ needs.paths.outputs.e2e_mode == 'specs' && 'changed specs' || format('{0}/{1}', matrix.shard, needs.paths.outputs.e2e_shard_total) }})
-    needs: paths
+    needs: [paths, frontend-e2e-build]
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -571,6 +651,14 @@ jobs:
       - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
 
+      - name: Download shared E2E bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Unpack shared E2E bundle
+        run: tar -xzf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz"
+
       # The tests run inside the official Playwright image for the installed
       # version, which carries the browsers and their system packages, so the
       # runner's apt mirror is never used (#5722, #6191). The pull is bounded
@@ -581,6 +669,7 @@ jobs:
       - name: Validate end-to-end behavior
         id: e2e
         env:
+          CAVE_E2E_SKIP_BUILD: "1"
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}
           PLAYWRIGHT_SHARD_TOTAL: ${{ needs.paths.outputs.e2e_shard_total }}
           CAVE_E2E_PHONE_PROJECTS: ${{ needs.paths.outputs.phones }}
@@ -690,7 +779,7 @@ jobs:
 
   build:
     name: Frontend build
-    needs: [paths, pr-checks, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
+    needs: [paths, pr-checks, api-tests, ios, frontend-validation, frontend-bundle, frontend-e2e, frontend-e2e-agentic, windows-conformance]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -712,6 +801,7 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          API_RESULT: ${{ needs.api-tests.result }}
           PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
           VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
@@ -728,6 +818,7 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
+            test "$API_RESULT" = "success"
             test "$PR_CHECKS_RESULT" = "success"
             test "$FRONTEND_BUNDLE_RESULT" = "success"
           fi

@@ -29,6 +29,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   scrubInheritedProcessModeEnv,
+  scrubLauncherClaudeSessionEnv,
   scrubSidecarInternalEnv,
   vaultFreeDiscoveryEnv,
 } from "./child-spawn-env.ts";
@@ -1139,7 +1140,7 @@ function spawnEnv(
   // starts, and every shell under them otherwise run in Cave's process mode
   // (#5731). The PTY terminal already drops it; this keeps the two in step.
   return withCovenWrapperWindowPolicy(
-    scrubSidecarInternalEnv(scrubInheritedProcessModeEnv(env)),
+    scrubSidecarInternalEnv(scrubLauncherClaudeSessionEnv(scrubInheritedProcessModeEnv(env))),
     process.platform,
     false,
   );

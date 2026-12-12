@@ -169,10 +169,10 @@ export function ComposerRuntimePopover({
         anchorRef={anchorRef}
         placement={placement}
         minWidth={200}
-        ariaLabel="Harnesses"
+        ariaLabel="Harness"
       >
-        <PopoverBody role="menu" ariaLabel="Harnesses">
-          <PopoverLabel>Harnesses</PopoverLabel>
+        <PopoverBody role="menu" ariaLabel="Harness">
+          <PopoverLabel>Harness</PopoverLabel>
           {runtimePickerCatalogs().map((catalog) => (
             <PopoverItem
               key={catalog.runtime}
@@ -291,14 +291,19 @@ export function ComposerModelPopover({
           </PopoverItem>
         )}
         <ModelInventoryFeedback runtime={runtime} modelInventory={modelInventory} modelCount={modelOptions.length} menu />
+        {/* A role="menu" owns only items, groups and separators, so a saved
+            model that live discovery no longer lists is explained inside
+            this one disabled item rather than in a paragraph beside it (#6772). */}
         {modelIsOutsideInventory ? (
           <PopoverItem checked disabled title={modelValue}>
             Current selection · {modelValue} (not in current inventory)
+            {selectedModelMissingFromInventory(modelValue, modelOptions, modelInventory) ? (
+              <span className="composer-model-missing-note">
+                Still selected for the next message. Choose another model to change it.
+              </span>
+            ) : null}
           </PopoverItem>
         ) : null}
-        {selectedModelMissingFromInventory(modelValue, modelOptions, modelInventory) && (
-          <p className="composer-model-inventory-status">Your saved model is still selected for the next message. Choose another model to change it.</p>
-        )}
         {modelOptions.map((m) => (
           <PopoverItem
             key={m.id}

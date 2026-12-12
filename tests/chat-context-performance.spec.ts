@@ -410,7 +410,7 @@ for (const departure of ["project", "new-chat"] as const) {
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Origin message waiting for runtime");
     await main.getByRole("button", { name: /Choose harness, current selection/ }).click();
-    await page.getByRole("menu", { name: "Harnesses", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+    await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
     await expect.poll(() => saves).toBe(1);
     await page.keyboard.press("Escape");
     await composer.focus();

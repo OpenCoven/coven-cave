@@ -922,6 +922,11 @@ test("a completed bound chat keeps its transcript space and opens guidance from 
   await guidanceMenu.click();
   await expect(page.getByRole("menuitem", { name: "Working with familiars", exact: true })).toBeVisible();
   await page.screenshot({ animations: "disabled", path: `artifacts/issue-6458/approval-guidance-menu-${test.info().project.name}.png` });
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    // Delete is the menu's last item, after guidance and any coven list (#6927).
+    const items = page.locator('[role="menu"][aria-label="Chat options"] :is([role="menuitem"], [role="menuitemcheckbox"])');
+    await expect(items.last()).toHaveText(/^Delete chat…$/);
+  }
   await page.getByRole("menuitem", { name: "Working with familiars", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();

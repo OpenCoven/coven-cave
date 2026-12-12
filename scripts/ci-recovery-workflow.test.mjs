@@ -40,10 +40,12 @@ const ciWorkflow = parse(ciSource);
 assert.deepEqual(
   Object.keys(ciWorkflow.jobs).sort(),
   [
+    "api-tests",
     "build",
     "frontend-bundle",
     "frontend-e2e",
     "frontend-e2e-agentic",
+    "frontend-e2e-build",
     "frontend-validation",
     "ios",
     "paths",
@@ -65,6 +67,7 @@ assert.deepEqual(ciWorkflow.permissions, {
 assert.deepEqual(ciWorkflow.jobs.build.needs, [
   "paths",
   "pr-checks",
+  "api-tests",
   "ios",
   "frontend-validation",
   "frontend-bundle",
@@ -104,8 +107,8 @@ assert.ok(
 );
 assert.equal(
   pathSelector.env.BASE_SHA,
-  "${{ github.event_name == 'push' && github.event.before || steps.base_snapshot.outputs.run_base_sha }}",
-  "PR and dispatch path selection use the live base snapshot; only push uses event.before",
+  "${{ steps.base_snapshot.outputs.run_base_sha }}",
+  "PR and dispatch path selection use the live base snapshot",
 );
 // Lint, typecheck, test wiring and the app, API and mobile suites run once, in
 // PR checks (#6803). The remaining lanes come from Select validation, which
@@ -173,6 +176,7 @@ for (const output of ["phones", "e2e_shards", "e2e_shard_total", "e2e_mode", "e2
 assert.deepEqual(
   defaultE2e.env,
   {
+    CAVE_E2E_SKIP_BUILD: "1",
     PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
     PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
     CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
@@ -190,7 +194,7 @@ for (const [id, job] of Object.entries(ciWorkflow.jobs)) {
 assert.match(
   pathSelector.run,
   /changed_specs=false\n\s*if \[ -n "\$PR_NUMBER" \]; then\n[\s\S]*changed_specs=true\n\s*fi\n\s*node scripts\/ci-paths\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --full "\$full" --changed-specs "\$changed_specs" >> "\$GITHUB_OUTPUT"/,
-  "only a pull request (or a recovery run that names one) runs just its changed specs; a push keeps the path-based suite",
+  "only a pull request (or a recovery run that names one) runs just its changed specs; a run without one keeps the path-based suite",
 );
 assert.match(
   defaultE2e.run,
@@ -263,13 +267,14 @@ assert.deepEqual(ciWorkflow.on.workflow_dispatch, {
     },
   },
 });
+// ci.yml no longer runs on push to main; nightly validation judges main (#6806).
+assert.equal(ciWorkflow.on.push, undefined);
 assert.equal(
   ciWorkflow.concurrency.group,
-  "ci-${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number || inputs.expected_pr_number || github.run_id) }}",
-  "main pushes must share one key while each pull request and its recovery dispatch share a PR-scoped key",
+  "ci-pr-${{ github.event.pull_request.number || inputs.expected_pr_number || github.run_id }}",
+  "each pull request and its recovery dispatch share a PR-scoped key",
 );
-// Main pushes share a constant key and cancel stale predecessors. Sharing the
-// PR key is also deliberate, but CANCELLING from a recovery dispatch is not: a
+// Sharing the PR key is deliberate, but CANCELLING from a recovery dispatch is not: a
 // dispatch resolves to the same group as the run it is rescuing, so with a
 // blanket cancel-in-progress it kills that run and the required check never
 // reports — observed on #4618, where one head collected three cancelled runs
@@ -280,10 +285,11 @@ assert.equal(
 assert.equal(
   ciWorkflow.concurrency["cancel-in-progress"],
   "${{ github.event_name != 'workflow_dispatch' }}",
-  "a main push must cancel its predecessor while a recovery dispatch never cancels the run it exists to rescue",
+  "a new push cancels its pull request's stale run while a recovery dispatch never cancels the run it exists to rescue",
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
+  "api-tests": "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "pr-checks":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
@@ -292,6 +298,8 @@ const expectedSubordinateJobGuards = {
     "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "frontend-e2e-build":
+    "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-agentic":
@@ -347,7 +355,6 @@ assert.deepEqual(prCommands, [
   "pnpm typecheck",
   "pnpm check:tests-wired",
   "pnpm test:app",
-  "pnpm test:api",
   "pnpm test:mobile",
 ]);
 assert.match(
@@ -382,6 +389,7 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  API_RESULT: "success",
   PR_CHECKS_RESULT: "success",
   VALIDATION_LANES: '[{"name":"protocol conformance","command":"test:conformance"}]',
   FRONTEND_VALIDATION_RESULT: "success",
@@ -397,6 +405,7 @@ const aggregateEnvironment = {
 };
 for (const field of [
   "PATHS_RESULT",
+  "API_RESULT",
   "PR_CHECKS_RESULT",
   "FRONTEND_VALIDATION_RESULT",
   "FRONTEND_BUNDLE_RESULT",
@@ -416,6 +425,7 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    API_RESULT: "skipped",
     PR_CHECKS_RESULT: "skipped",
     VALIDATION_LANES: "[]",
     FRONTEND_VALIDATION_RESULT: "skipped",
@@ -516,7 +526,8 @@ for (const [job, sourceRef] of [
   [candidateWindows, "${{ inputs.ref }}"],
 ]) {
   assert.equal(job["runs-on"], "windows-latest");
-  const [source, tooling, validate] = job.steps;
+  const [source, tooling] = job.steps;
+  const validate = job.steps.find(step => step.uses === `./.workflow-tooling/${sharedWindowsActionPath}`);
   assert.ok(source.uses.startsWith("actions/checkout@"));
   assert.equal(source.with.ref, sourceRef);
   assert.equal(source.with.path, undefined, "the release source stays in the workspace root");
@@ -528,9 +539,9 @@ for (const [job, sourceRef] of [
     "persist-credentials": false,
   });
   assert.equal(validate.uses, `./.workflow-tooling/${sharedWindowsActionPath}`);
-  assert.match(job.steps.at(-1).run, /windows-upgrade-diagnostics\.test\.ps1/);
+  assert.match(job.steps.find(step => step.name === "Test Windows upgrade diagnostics fixture").run, /windows-upgrade-diagnostics\.test\.ps1/);
 }
-assert.equal(releaseWindows.steps.length, 4);
-assert.equal(candidateWindows.steps.length, 6, "candidate-only startup checks still run before upgrade diagnostics");
+assert.equal(releaseWindows.steps.length, 6);
+assert.equal(candidateWindows.steps.length, 8, "candidate-only startup checks still run before upgrade diagnostics");
 
 console.log("ci-recovery-workflow.test.mjs: ok");
