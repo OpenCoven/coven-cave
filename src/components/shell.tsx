@@ -542,7 +542,9 @@ function ShellInner({
   // taking navOpen as a dependency (the policy handoff must fire on the policy
   // change, not on every sidebar toggle).
   const navOpenRef = useRef(navOpen);
-  navOpenRef.current = navOpen;
+  useLayoutEffect(() => {
+    navOpenRef.current = navOpen;
+  }, [navOpen]);
   // The native macOS traffic lights float inside the connected rail's title
   // strip, so they follow the rail rather than the window: visible while the
   // navigation is expanded, and on mobile where the rail IS the navigation;
