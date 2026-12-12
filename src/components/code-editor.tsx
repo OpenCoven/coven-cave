@@ -223,7 +223,7 @@ export function CodeEditor({ value, filename, onChange, onSave, onCancel, onRead
         highlightActiveLine: true,
         highlightActiveLineGutter: true,
         foldGutter: false,
-        searchKeymap: true,
+        autocompletion: false,
       }}
     />
   );
