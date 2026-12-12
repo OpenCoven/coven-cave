@@ -101,7 +101,12 @@ test("a last run with no recorded activity still shows the chat's totals", async
 
 for (const width of [390, 1440]) {
   test(`the summary and its details stay inside a ${width}px window`, async ({ page }) => {
-    const summary = await openChat(page, runs({ tools: [call("c", "Bash", 10_000)] }), width);
+    // Usage facts share the row; they must not push the run's status off a phone.
+    const summary = await openChat(page, runs({
+      tools: [call("c", "Bash", 10_000), call("d", "Bash", 0, "unknown")],
+      progress: [{ id: "n", label: "Runtime compatibility notice", status: "notice", createdAt: ISO }],
+      usage: { inputTokens: 12_000, outputTokens: 400 }, costUsd: 0.08,
+    }), width);
     await expect(summary).toBeInViewport({ ratio: 1 });
     await summary.click();
     const details = page.getByRole("dialog", { name: "Run details" });
