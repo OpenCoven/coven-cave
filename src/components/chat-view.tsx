@@ -73,7 +73,8 @@ import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder
 import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
-import { ChatSessionContextRow } from "@/components/chat-session-context-row";
+import { ChatSessionContextRow, RunTotalsBreakdown } from "@/components/chat-session-context-row";
+import { chatRunTotals } from "@/lib/chat-session-context";
 import { ChatActivityMap } from "@/components/chat-run-rail";
 import { buildSketchPrompt, extractArtifactBlocks, titleFromPrompt } from "@/lib/canvas-artifacts";
 import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-command";
@@ -81,6 +82,7 @@ import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
 import { groupConsecutiveTools, segmentTurn } from "@/lib/turn-segments";
 import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
+import { callCounts, callsLabel } from "@/lib/run-activity-counts";
 import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import {
   CHAT_OPEN_COVEN_EVENT,
@@ -9053,15 +9055,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <div className="cave-chat-header-status">
                 {sessionId !== null || turns.length > 0 ? (
                   <ChatSessionContextRow
-                    turns={turns}
                     usage={lastSettledAssistantTurn?.usage}
                     costUsd={lastSettledAssistantTurn?.costUsd}
-                    durationMs={lastSettledAssistantTurn?.durationMs}
                   />
                 ) : null}
                 <RunActivityStrip
                   activeTurn={activePendingTurn}
                   lastTurn={lastSettledAssistantTurn}
+                  turns={turns}
                   identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
                 />
               </div>
@@ -11601,7 +11602,8 @@ const TurnRow = memo(TurnRowImpl, areTurnRowPropsEqual);
  * is doing *now* — the running tool (with its arg summary) or current
  * plan/todo step, plus running/done/issue counts — and, unlike the inline
  * per-turn ProgressGroup (hidden after settle, CHAT-D13-01), keeps a compact,
- * dismissible "last run" summary after the turn settles. It used to be its own
+ * run summary after the turn settles: the whole chat's calls and active time,
+ * with the last run's status (#6927 item 4, D7). It used to be its own
  * band above the transcript; it is now a chip whose details (the full running
  * tool, any unverified runtime identity, the ProgressGroup and tool list) open
  * in an anchored popover. Reads live turn data directly, so it works for both
@@ -11610,35 +11612,41 @@ const TurnRow = memo(TurnRowImpl, areTurnRowPropsEqual);
 function RunActivityStrip({
   activeTurn,
   lastTurn,
+  turns,
   identityGaps = [],
 }: {
   activeTurn: Turn | undefined;
   lastTurn: Turn | undefined;
+  /** Every turn of the chat, for the totals. */
+  turns: Turn[];
   /** What the last run's runtime did not report about itself (#5953). */
   identityGaps?: string[];
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [dismissedId, setDismissedId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
   const live = !!activeTurn;
   const turn = activeTurn ?? lastTurn;
-  if (!turn) return null;
-  if (!live && dismissedId === turn.id) return null;
+  const totals = chatRunTotals(turns);
 
-  const tools = turn.tools ?? [];
-  const progress = turn.progress ?? [];
-  if (tools.length === 0 && progress.length === 0) return null;
+  const tools = turn?.tools ?? [];
+  const progress = turn?.progress ?? [];
+  const recorded = tools.length > 0 || progress.length > 0;
+  if (!recorded && !totals) return null;
 
   const toolCounts = toolStatusCounts(tools.map((t) => t.status));
   const runningTool = [...tools].reverse().find((t) => toolStatusCounts([t.status]).running);
   const runningToolDetail = live && runningTool ? toolArgDetail(runningTool.name, runningTool.input) : "";
   const step = currentProgress(progress);
-  const running = toolCounts.running + progress.filter((p) => p.status === "running").length;
+  // The same unit as the calls chip beside it: a step's "running" counts only
+  // while the run has no calls, or the strip reads "3 running 2 calls".
+  const running = tools.length ? toolCounts.running : progress.filter((p) => p.status === "running").length;
   const issues = toolCounts.error + progress.filter((p) => p.status === "error").length;
   const { requested, unknown, rejected, cancelled } = toolCounts;
   const notices = progress.filter((p) => p.status === "notice").length;
-  const done = toolCounts.ok + progress.filter((p) => p.status === "done").length;
+  // Settled, the line is the whole chat's (D7). A live run counts its own calls,
+  // whatever their outcome. Progress steps are not calls; the popover lists them.
+  const calls = callCounts(tools.map((t) => t.status)).calls;
 
   let headline: string;
   if (live && runningTool) {
@@ -11650,6 +11658,7 @@ function RunActivityStrip({
     headline = issues ? "Last run needs attention" : "Last run";
   }
 
+  const showHeadline = live || issues > 0 || !totals;
   const tint = live ? "is-live" : issues ? "is-issue" : notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
   return (
     <div className={`cave-run-activity ${tint}`}>
@@ -11661,9 +11670,9 @@ function RunActivityStrip({
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"
-        aria-label={live ? "Agent activity" : "Last run summary"}
-        aria-describedby={`${live || issues ? `${panelId}-headline ` : ""}${panelId}-counts`}
-        title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : headline}
+        aria-label={live ? "Agent activity" : "Run summary"}
+        aria-describedby={`${showHeadline ? `${panelId}-headline ` : ""}${panelId}-counts`}
+        title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : !live && totals ? totals.title : headline}
       >
         <Icon
           name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
@@ -11671,10 +11680,11 @@ function RunActivityStrip({
           className="cave-run-activity__icon"
           aria-hidden
         />
-        {/* A clean settled run is just its icon and counts on the title row;
-            the trigger's name and tooltip still say "Last run". */}
-        {live || issues ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        {/* A clean settled run is its icon and the chat's totals; the last run's
+            notices and issues join only when there are any. */}
+        {showHeadline ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
         <span id={`${panelId}-counts`} className="cave-run-activity__counts">
+          {!live && totals ? <span className="cave-run-activity__totals">{totals.line}</span> : null}
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
           {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
@@ -11682,20 +11692,10 @@ function RunActivityStrip({
           {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
           {notices ? <span className="cave-tool-count cave-tool-count--notice">{notices} {notices === 1 ? "notice" : "notices"}</span> : null}
           {issues ? <span className="cave-tool-count cave-tool-count--error">{issues} {issues === 1 ? "issue" : "issues"}</span> : null}
-          {done ? <span className="cave-tool-count">{done} done</span> : null}
+          {live && calls ? <span className="cave-tool-count">{callsLabel(calls)}</span> : null}
         </span>
         <Icon name={expanded ? "ph:caret-up" : "ph:caret-down"} width={11} className="cave-run-activity__caret" aria-hidden />
       </button>
-      {!live ? (
-        <button
-          type="button"
-          onClick={() => setDismissedId(turn.id)}
-          className="cave-run-activity__dismiss focus-ring"
-          aria-label="Dismiss last run summary"
-        >
-          <Icon name="ph:x" width={11} aria-hidden />
-        </button>
-      ) : null}
       <Popover
         open={expanded}
         onOpenChange={setExpanded}
@@ -11703,20 +11703,31 @@ function RunActivityStrip({
         placement="bottom-end"
         minWidth={360}
         className="cave-run-activity-popover"
-        ariaLabel={live ? "Agent activity" : "Last run details"}
+        ariaLabel={live ? "Agent activity" : "Run details"}
       >
         <PopoverBody>
           <div id={panelId} className="cave-run-activity-panel">
-            {live && runningTool && runningToolDetail ? (
-              <div className="cave-run-activity-context" title={`${runningTool.name}(${runningToolDetail})`}>
-                <span className="cave-run-activity-context__tool">{runningTool.name}</span>({runningToolDetail})
-              </div>
+            {recorded || (!live && identityGaps.length) ? (
+              <section className="cave-run-activity-section" aria-labelledby={`${panelId}-run`}>
+                <h3 id={`${panelId}-run`} className="cave-run-activity-section__title">{live ? "This run" : "Last run"}</h3>
+                {live && runningTool && runningToolDetail ? (
+                  <div className="cave-run-activity-context" title={`${runningTool.name}(${runningToolDetail})`}>
+                    <span className="cave-run-activity-context__tool">{runningTool.name}</span>({runningToolDetail})
+                  </div>
+                ) : null}
+                {!live && identityGaps.length ? (
+                  <div className="cave-run-activity-identity">Runtime unverified: {identityGaps.join(" · ")}</div>
+                ) : null}
+                {progress.length ? <ProgressGroup progress={progress} pending={live} /> : null}
+                {tools.length ? <ToolGroup tools={tools} /> : null}
+              </section>
             ) : null}
-            {!live && identityGaps.length ? (
-              <div className="cave-run-activity-identity">Runtime unverified: {identityGaps.join(" · ")}</div>
+            {totals ? (
+              <section className="cave-run-activity-section" aria-labelledby={`${panelId}-chat`}>
+                <h3 id={`${panelId}-chat`} className="cave-run-activity-section__title">This chat</h3>
+                <RunTotalsBreakdown totals={totals} />
+              </section>
             ) : null}
-            {progress.length ? <ProgressGroup progress={progress} pending={live} /> : null}
-            {tools.length ? <ToolGroup tools={tools} /> : null}
           </div>
         </PopoverBody>
       </Popover>

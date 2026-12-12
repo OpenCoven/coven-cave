@@ -123,8 +123,8 @@ for (const summaries of [true, false]) {
     for (const tool of tools.slice(0, 2)) await emit(page, { kind: "tool_use", ...tool, status: "running", activity: activity(tool.id, "running", tool.activity.sequence), output: undefined });
     const activitySummary = main.getByRole("button", { name: "Agent activity", exact: true });
     await expect(activitySummary).toHaveAccessibleDescription(/Read/);
-    // Two tools plus the application response-progress step are running.
-    await expect(activitySummary).toHaveAccessibleDescription(/3 running 2 done/);
+    // Both calls are running. The response-progress step is not a call (#6927 item 5).
+    await expect(activitySummary).toHaveAccessibleDescription(/2 running 2 calls/);
     // The canonical state and counts carry activity; no decorative perpetual spin.
     await expect(activitySummary.locator(".cave-run-activity__icon")).toHaveCSS("animation-name", "none");
     await activitySummary.screenshot({ path: test.info().outputPath("live-activity-summary.png") });
@@ -231,7 +231,7 @@ for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-p
     expect((await position()).top).toBeCloseTo(beforeActivity.top, 0);
     await expect(composer).toHaveValue("Keep this unsent next-message draft");
     await emit(page, { kind: "done", sessionId: "activity-5765", responseMetadata: metadata });
-    await expect(main.getByRole("button", { name: "Last run summary", exact: true })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Run summary", exact: true })).toBeVisible();
     await expect(composer).toHaveValue("Keep this unsent next-message draft");
     expect(await page.evaluate(() => (window as unknown as { activitySendCount: number }).activitySendCount)).toBe(1);
     await info.attach("reading-position", { body: JSON.stringify({ beforeDetails, beforeActivity, afterUpdate }, null, 2), contentType: "application/json" });
