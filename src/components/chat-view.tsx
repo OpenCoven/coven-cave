@@ -11121,7 +11121,7 @@ function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           </span>
         </>}>
         {runsMounted ? (
-          <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
+          <div className="cave-tool-group__runs mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
             <ToolRuns tools={tools} />
           </div>
         ) : null}
