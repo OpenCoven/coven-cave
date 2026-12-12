@@ -6,7 +6,7 @@ import type { ThreadSelfReport } from "@/lib/thread-self-report";
 
 const source = readFileSync(new URL("./thread-signal-card.tsx", import.meta.url), "utf8");
 const styles = readFileSync(
-  new URL("../styles/globals/shell-cards-and-controls.css", import.meta.url),
+  new URL("../styles/thread-signal-card.css", import.meta.url),
   "utf8",
 );
 

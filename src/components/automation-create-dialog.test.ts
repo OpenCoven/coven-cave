@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./automation-create-dialog.tsx", import.meta.url), "utf8");
 const styles = await readFile(
-  new URL("../styles/globals/surface-compact-calendar.css", import.meta.url),
+  new URL("../styles/automations-rituals.css", import.meta.url),
   "utf8",
 );
 

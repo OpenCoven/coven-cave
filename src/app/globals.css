@@ -32,7 +32,9 @@
 @import "../styles/globals/surface-chat-overlays.css";
 @import "../styles/globals/shared-pickers-and-toasts.css";
 @import "../styles/globals/surface-role-workspaces.css";
-@import "../styles/document-reader.css";
+/* document-reader.css, agentic-recommendation-card.css, thread-signal-card.css,
+ * quick-chat.css, and automations-rituals.css are component-imported by their
+ * respective surfaces (#3264 pattern) so they do not bloat the root CSS. */
 /* Familiar Settings styles load with the lazy Settings and Chat Familiar roots. */
 /* The five surface-research-*.css sheets are imported by researcher-surface.tsx
  * so they code-split with the mode-gated Research Desk (#3264 pattern).

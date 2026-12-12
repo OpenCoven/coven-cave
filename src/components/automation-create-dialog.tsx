@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { useId, useRef, useState } from "react";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import {

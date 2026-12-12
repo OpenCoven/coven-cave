@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/cave-chat.css";
+
 /**
  * ChatSplitHost — wraps the chat surface and adds two things:
  *

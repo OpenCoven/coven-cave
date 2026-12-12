@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { pendingIntentSession } from "@/lib/automations/pending-intent-store";

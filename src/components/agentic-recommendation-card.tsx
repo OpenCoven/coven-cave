@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/agentic-recommendation-card.css";
+
 import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";

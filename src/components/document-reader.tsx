@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/document-reader.css";
+
 import { toggleSetMember } from "@/lib/toggle-set-member";
 import {
   Fragment,

@@ -14,10 +14,10 @@ const navigation = readFileSync(new URL("../lib/workspace-navigation.ts", import
 const pageRegistry = readFileSync(new URL("../lib/workspace-page-registry.ts", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const calendar = readFileSync(new URL("./calendar-view.tsx", import.meta.url), "utf8");
-const compactCalendarStyles = readFileSync(
-  new URL("../styles/globals/surface-compact-calendar.css", import.meta.url),
-  "utf8",
-);
+const compactCalendarStyles = [
+  readFileSync(new URL("../styles/globals/surface-compact-calendar.css", import.meta.url), "utf8"),
+  readFileSync(new URL("../styles/automations-rituals.css", import.meta.url), "utf8"),
+].join("\n");
 const mobileTabs = readFileSync(new URL("./mobile-bottom-tabs.tsx", import.meta.url), "utf8");
 const notificationBell = readFileSync(new URL("./notification-bell.tsx", import.meta.url), "utf8");
 const slashCommands = readFileSync(new URL("../lib/slash-commands.ts", import.meta.url), "utf8");

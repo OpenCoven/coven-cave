@@ -1,3 +1,4 @@
+import "@/styles/quick-chat.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GitHubActionCard } from "@/components/github-action-card";
 import { GitHubCard } from "@/components/github-card";

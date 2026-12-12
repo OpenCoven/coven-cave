@@ -293,7 +293,7 @@ import {
   enqueueBrowserNavigation,
   type BrowserNavigationRequest,
 } from "@/lib/browser-navigation-queue";
-import { isRenderablePreviewUrl } from "@/lib/preview-blocks";
+import { isRenderablePreviewUrl } from "@/lib/preview-url";
 import {
   addSecondaryWorkspaceTile,
   removeSecondaryWorkspaceTile,

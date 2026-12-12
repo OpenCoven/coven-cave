@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
 import "@/styles/empty-workspace.css";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useShowThinking } from "@/lib/reasoning-visibility";

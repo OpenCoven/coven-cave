@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/document-reader.css";
+
 import {
   Fragment,
   createContext,
