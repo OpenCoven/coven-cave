@@ -684,7 +684,7 @@ export function SidebarChatsSection({
             {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
               : <Icon name="ph:folder" width={14} aria-hidden />}
             <span className="cnav__project-name">{name}</span>
-            {folded ? <span className="cnav__project-count">{threads.length}</span> : null}
+            {folded ? <span className="cnav__project-count">{threads.length}<span className="sr-only"> {threads.length === 1 ? "chat" : "chats"}</span></span> : null}
             <Icon name={folded ? "ph:caret-right" : "ph:caret-down"} width={10} className="cnav__project-caret" aria-hidden />
           </button>
         </h3>
