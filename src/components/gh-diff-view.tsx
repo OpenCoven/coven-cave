@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ThemedToken } from "shiki";
+import type { ThemedToken } from "shiki/core";
 import { parseDiff, diffStats, diffLineClass, type DiffLine } from "@/lib/gh-diff";
 import { resolveShikiLang } from "@/lib/code-lang";
 import { getShikiHighlighter } from "@/lib/shiki-highlighter";
