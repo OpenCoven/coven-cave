@@ -63,7 +63,8 @@ async function openChatWithLongStatus(page: Page) {
   await expect(page.locator(".cave-run-activity")).toContainText("Last run needs attention");
   // D0: the short button name must not hide the observed counts from a reader.
   await expect(page.getByRole("button", { name: "Last run summary", exact: true }))
-    .toHaveAccessibleDescription("Last run needs attention 2 notices 2 issues 1 done");
+    // Progress steps are not tool calls, so a run with none shows no call count (#6927 item 5).
+    .toHaveAccessibleDescription("Last run needs attention 2 notices 2 issues");
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
 }
 
