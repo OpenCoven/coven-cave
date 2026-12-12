@@ -10,7 +10,7 @@
 // panes stay mounted, so a streaming reply keeps going while you look at the
 // workflow.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "@/styles/workflow-builder.css";
 import { ChatRouter, type ChatRouterHandle } from "@/components/chat-router";
 import { StandardSelect } from "@/components/ui/select";
@@ -28,6 +28,8 @@ import {
   openBuilderStore,
   type FlowBuilderStore,
 } from "@/lib/flow/flow-builder-store";
+import type { FlowDoc } from "@/lib/flow/flow-doc";
+import { draftStatus } from "@/lib/flow/flow-builder-state";
 import type { Familiar } from "@/lib/types";
 import { FlowBuilderBridgeContext } from "./flow-builder-bridge";
 import { WorkflowBuilderPane } from "./workflow-builder-pane";
@@ -53,6 +55,7 @@ export type WorkflowBuilderStudioProps = {
   familiarsError: string | null;
   daemonRunning: boolean;
   /** A draft to reopen; otherwise the last draft, or a new one. */
+  savedFlow?: FlowDoc;
   draftId?: string | null;
   onExit: () => void;
   onRetryFamiliars: () => void;
@@ -69,10 +72,11 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
   const { announce } = useAnnouncer();
   const confirm = useOptionalConfirm();
   const [store, setStore] = useState<FlowBuilderStore>(() =>
-    openBuilderStore(browserBuilderStorage(), { draftId, familiarId: activeFamiliar?.id ?? null }),
+    openBuilderStore(browserBuilderStorage(), { draftId, savedFlow: props.savedFlow, familiarId: activeFamiliar?.id ?? null }),
   );
+  const draft = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [familiarId, setFamiliarId] = useState<string | null>(() => store.getMeta().familiarId ?? activeFamiliar?.id ?? null);
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<Tab>(props.savedFlow ? "builder" : "chat");
   const [narrow, setNarrow] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [starter, setStarter] = useState<WorkflowStarter | null>(null);
@@ -80,14 +84,27 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
   const [chatGeneration, setChatGeneration] = useState(0);
 
   // Keep the draft on disk when the studio closes.
-  useEffect(() => () => store.flush(), [store]);
+  useEffect(() => {
+    store.flush();
+    const check = () => store.checkCurrent();
+    window.addEventListener("pagehide", store.flush);
+    window.addEventListener("storage", check);
+    return () => {
+      window.removeEventListener("pagehide", store.flush);
+      window.removeEventListener("storage", check);
+      store.flush();
+    };
+  }, [store]);
 
   // Fall back to the workspace familiar once the roster arrives.
   useEffect(() => {
+    if (!props.familiarsLoaded || props.familiarsError) return;
     if (familiarId && familiars.some((familiar) => familiar.id === familiarId)) return;
     const fallback = activeFamiliar?.id ?? familiars[0]?.id ?? null;
-    if (fallback && fallback !== familiarId) setFamiliarId(fallback);
-  }, [activeFamiliar, familiarId, familiars]);
+    if (!fallback) return;
+    if (store.getMeta().familiarId !== fallback) store.setMeta({ familiarId: fallback, sessionId: null });
+    if (fallback !== familiarId) setFamiliarId(fallback);
+  }, [activeFamiliar, familiarId, familiars, props.familiarsLoaded, props.familiarsError, store]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -128,7 +145,7 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
     const storage = browserBuilderStorage();
     const id = store.flowId;
     store.flush();
-    discardBuilderDraft(storage, id);
+    if (store.checkCurrent()) discardBuilderDraft(storage, id);
     setStore(newBuilderStore(storage, { familiarId: familiar?.id ?? null, sessionId: null }));
     setStarter(null);
     setChatGeneration((value) => value + 1);
@@ -165,6 +182,9 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
             />
           ) : null}
         </header>
+        {props.savedFlow?.id === store.flowId && draftStatus(draft) !== "saved" ? (
+          <p role="status">Showing your local workflow edits. The saved copy stays available until you save again.</p>
+        ) : null}
         <div className="wfb-studio__split">
           <div
             className="wfb-studio__chat"
@@ -209,6 +229,14 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
               store={store}
               familiars={familiars}
               onNewDraft={startNewDraft}
+              onKeepCopy={() => {
+                const copy = newBuilderStore(browserBuilderStorage(), { familiarId: familiar?.id ?? null, sessionId: null });
+                const { nodes, edges, name } = store.getState().doc;
+                copy.dispatch({ type: "edit", next: { ...copy.getState().doc, nodes, edges, name: name + " (copy)" }, label: "Copied workflow", nodeIds: nodes.map(node => node.id) });
+                copy.flush();
+                replaceStore(copy);
+                announce("Kept your edits in a new draft.");
+              }}
               onDiscardDraft={() => void discardDraft()}
               starters={STARTERS.map((prompt) => (
                 <button

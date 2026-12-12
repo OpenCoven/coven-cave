@@ -5037,6 +5037,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   useEffect(() => {
     const composer = inputRef.current;
     if (!composer || !canAutofocusElement(composer)) return;
+    // The workflow chat can finish opening after the person starts editing
+    // the adjacent canvas. Keep their keyboard focus in the builder.
+    const builder = composer.closest(".wfb-studio")?.querySelector(".wfb-studio__builder");
+    if (builder?.contains(document.activeElement)) return;
     // Touch devices read first when a thread opens on the chat surface (#5546).
     // A programmatic focus pops the keyboard on Android and, on iOS, leaves the
     // composer focused with no keyboard, which also holds the phone composer
