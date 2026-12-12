@@ -3120,8 +3120,9 @@ export function Workspace() {
   // Routines' New menu and ⌘K open the workflow builder studio (#6821). The
   // preference is checked again here, so a stale event can't open it while off.
   useEffect(() => {
-    const onOpenStudio = () => {
+    const onOpenStudio = (event: Event) => {
       if (!readWorkflowBuilderEnabled()) return;
+      setSavedWorkflow((event as CustomEvent<import("@/lib/flow/flow-doc").FlowDoc | undefined>).detail ?? undefined);
       setWorkflowStudioOpen(true);
       setMode("inbox");
     };
@@ -3662,6 +3663,7 @@ export function Workspace() {
   const clearDeadlineTask = useCallback(() => setDeadlineTaskId(null), []);
   const [routineTarget, setRoutineTarget] = useState<{ id?: string } | null>(null);
   // Workflow builder studio (#6821): shown in place of Routines while open.
+  const [savedWorkflow, setSavedWorkflow] = useState<import("@/lib/flow/flow-doc").FlowDoc>();
   const [workflowStudioOpen, setWorkflowStudioOpen] = useState(false);
   const calendarFamiliarId = activeId ?? visibleFamiliars[0]?.id ?? null;
   const {
@@ -4164,6 +4166,7 @@ export function Workspace() {
           />
     ) : mode === "inbox" && workflowStudioOpen ? (
       <WorkflowBuilderStudio
+        savedFlow={savedWorkflow}
         familiars={familiars}
         activeFamiliar={active}
         familiarsLoaded={familiarsLoaded}

@@ -9,7 +9,7 @@ type Props = {
   familiars?: Familiar[];
   onNewReminder?: () => void;
   /** Opens the workflow builder studio; shown only when the preference is on (#6821). */
-  onBuildWorkflow?: () => void;
+  onBuildWorkflow?: (flow?: import("@/lib/flow/flow-doc").FlowDoc) => void;
   onEditReminder?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   /** Calendar surface rendered as the leading tab (merged schedule page). */
