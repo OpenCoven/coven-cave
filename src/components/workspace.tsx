@@ -4173,6 +4173,7 @@ export function Workspace() {
         familiarsError={familiarsError}
         daemonRunning={daemonRunning}
         onExit={() => setWorkflowStudioOpen(false)}
+        onOpenRoutine={(id) => { setRoutineTarget({ id }); setWorkflowStudioOpen(false); }}
         onRetryFamiliars={() => void loadFamiliars()}
         onSessionsChanged={loadSessions}
         onSessionsDeleted={handleSessionsDeleted}

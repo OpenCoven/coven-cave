@@ -48,6 +48,14 @@ export async function DELETE(req: Request) {
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
-  const ok = await deleteFlow(id);
-  return NextResponse.json({ ok });
+  try {
+    const ok = await deleteFlow(id, async automationId => {
+      const { readAutomationDefinitionSnapshot } = await import("@/lib/server/automation-definition-snapshot");
+      const snapshot = await readAutomationDefinitionSnapshot(automationId);
+      return Boolean(snapshot.tombstonedAt || snapshot.routine?.status === "DISABLED");
+    });
+    return NextResponse.json({ ok });
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof FlowConflict ? error.message : "Reconnect to Coven to verify deactivation before deleting." }, { status: 409 });
+  }
 }

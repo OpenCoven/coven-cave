@@ -189,7 +189,29 @@ export async function loadFlow(id: string): Promise<FlowDoc | null> {
   }
 }
 
-const withFlowLock = createTransactionQueue();
+// Next can bundle the flow and automation routes separately.
+const shared = globalThis as typeof globalThis & { caveFlowQueue?: ReturnType<typeof createTransactionQueue> };
+export const withFlowLock = shared.caveFlowQueue ??= createTransactionQueue();
+
+// A backlink only. Lifecycle and run state always come from Coven.
+function linkPath(id: string) {
+  return path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id) + ".automation");
+}
+
+export async function linkAutomation(id: string, automationId: string) {
+  await writeJsonAtomic(linkPath(id), { automationId });
+}
+
+async function linkedAutomation(id: string): Promise<string | null> {
+  try {
+    const link = JSON.parse(await readFile(linkPath(id), "utf8"));
+    if (typeof link?.automationId !== "string" || !link.automationId) throw new FlowConflict("Cannot verify the linked automation.");
+    return link.automationId;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
 
 export class FlowConflict extends Error {}
 
@@ -212,10 +234,15 @@ export function saveFlow(input: FlowDoc, expectedUpdatedAt?: string | null): Pro
   });
 }
 
-export function deleteFlow(id: string): Promise<boolean> {
+export function deleteFlow(id: string, canDelete?: (automationId: string) => Promise<boolean>): Promise<boolean> {
   return withFlowLock(async () => {
+    const linked = await linkedAutomation(id);
+    if (linked && !await canDelete?.(linked)) {
+      throw new FlowConflict("Open the workflow and deactivate its automation before deleting it.");
+    }
     try {
       await rm(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id)), { force: true });
+      if (linked) await rm(linkPath(id), { force: true });
       return true;
     } catch {
       return false;

@@ -509,6 +509,7 @@ export const SUITES = {
     "src/lib/flow/flow-builder-state.test.ts",
     "src/lib/flow/flow-builder-context.test.ts",
     "src/lib/flow/flow-builder-store.test.ts",
+    "src/lib/flow/workflow-activation.test.ts",
     "src/lib/flow/flow-builder-layout.test.ts",
     "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
     "src/components/workflow-builder/workflow-builder-wiring.test.ts",

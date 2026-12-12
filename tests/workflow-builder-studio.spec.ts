@@ -521,3 +521,91 @@ for (const width of [1440, 980, 390]) {
     await expect(side).toBeVisible();
   });
 }
+
+for (const width of [1440, 980, 390]) {
+  test(`review is cancellable and only confirms the reviewed revision at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openRoutines(page, { enabled: true });
+    const flow = emptyFlow("wf-review", "Weekly " + "notes".repeat(21), new Date().toISOString());
+    await page.route(/\/api\/flows(\?.*)?$/, route => route.fulfill({ json: { ok: true, flows: [flow], flow } }));
+    const proposal = { name: flow.name, familiarId: "nova", runtime: "codex", cwd: "/tmp/weekly", prompt: "Draft local notes.", timezone: "America/Chicago", rrule: "FREQ=WEEKLY;BYDAY=MO;BYHOUR=9" };
+    const commands: string[] = [];
+    let offline = false;
+    let failed = false;
+    let revised = false;
+    let status = "absent";
+    await page.route("**/api/flows/automation", route => {
+      const { command, token, id } = route.request().postDataJSON();
+      expect(id).toBe(flow.id);
+      if (offline) return route.fulfill({ status: 503, json: { error: "Offline" } });
+      if (command !== "review") {
+        expect(token).toBe("review-" + commands.length);
+        commands.push(command);
+        status = command === "pause" ? "paused" : command === "disable" ? "disabled" : "active";
+      }
+      return route.fulfill({ json: {
+        id: "workflow-review", updatedAt: flow.updatedAt, revision: commands.length, token: "review-" + commands.length,
+        status, current: status !== "absent" && !revised, proposal,
+        previous: commands.length ? { ...proposal, prompt: revised ? "Keep the earlier note." : proposal.prompt } : undefined,
+        health: { consecutiveFailures: failed ? 1 : 0, nextDueAt: null }, last: failed ? { status: "failed", at: flow.updatedAt } : null,
+      } });
+    });
+    await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
+    await page.getByRole("region", { name: "Saved workflows" }).getByRole("button", { name: flow.name, exact: true }).click();
+    const more = page.getByRole("button", { name: "More workflow actions" });
+    const open = async () => {
+      await more.click();
+      await page.getByRole("menuitem", { name: "Review activation" }).click();
+    };
+    const dialog = page.getByRole("dialog");
+    const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+    const capture = async (name: string) => {
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(name + ".png") });
+    };
+    await open();
+    await expect(button("Approve and activate")).toBeVisible();
+    await capture("review");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(commands).toEqual([]);
+    await open();
+    await button("Approve and activate").press("Enter");
+    await expect(button("Pause automation")).toBeVisible();
+    await capture("active");
+    revised = true;
+    await button("Refresh status").click();
+    const prompt = button("Current automation prompt");
+    await expect(prompt).toHaveAttribute("aria-expanded", "false");
+    await prompt.press("Enter");
+    await expect(prompt).toHaveAttribute("aria-expanded", "true");
+    await expect(dialog.getByText("Keep the earlier note.")).toBeVisible();
+    await capture("revised");
+    await prompt.press("Space");
+    await expect(dialog.getByText("Keep the earlier note.")).toBeHidden();
+    revised = false;
+    failed = true;
+    await button("Refresh status").click();
+    await expect(dialog.getByRole("alert")).toContainText("consecutive failures");
+    await capture("failed");
+    await button("Pause automation").click();
+    await expect(button("Resume automation")).toBeVisible();
+    await capture("paused");
+    offline = true;
+    await button("Refresh status").click();
+    await expect(dialog.getByRole("alert")).toContainText("connection");
+    await expect(button("Resume automation")).toHaveCount(0);
+    await capture("offline");
+    offline = failed = false;
+    await button("Refresh status").click();
+    await button("Resume automation").click();
+    await expect(button("Pause automation")).toBeVisible();
+    await capture("recovery");
+    await button("Deactivate automation").click();
+    await button("Confirm deactivation").click();
+    await expect(dialog.getByRole("status")).toContainText("Deactivated");
+    await expect(button("Resume automation")).toHaveCount(0);
+    expect(commands).toEqual(["activate", "pause", "activate", "disable"]);
+  });
+}

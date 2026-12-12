@@ -47,6 +47,11 @@ export function SavedWorkflows({ onOpen, familiars }: { onOpen: (doc: FlowDoc) =
     try {
       const response = await fetch(`/api/flows?id=${encodeURIComponent(flow.id)}`, { method: remove ? "DELETE" : "GET", cache: "no-store" });
       const result = await response.json();
+      if (remove && response.status === 409 && result.error) {
+        setError(result.error);
+        announce(result.error, "assertive");
+        return;
+      }
       if (!response.ok || !result.ok) throw Error();
       if (remove) {
         setFlows((previous) => previous?.filter((item) => item.id !== flow.id) ?? []);

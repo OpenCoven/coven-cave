@@ -67,9 +67,10 @@ export function WorkflowBuilderInspector({ node, connections, familiars, onRenam
         <CommitTextField label="Step name" value={node.name} onCommit={(value) => value.trim() && onRename(value.trim())} />
         {node.type === "trigger.schedule" ? (
           <p className="wfb-inspector__notice" role="note">
-            <Icon name="ph:info" aria-hidden /> Schedules don’t run on their own in this version of Cave. Use Test to run the workflow now.
+            <Icon name="ph:info" aria-hidden /> Connect one familiar, then save and choose Review activation under More workflow actions. Saving alone never schedules a run.
           </p>
         ) : null}
+        {node.type === "trigger.webhook" && <p className="wfb-inspector__notice" role="note">Coven Automations cannot receive webhooks yet. Use Test with sample input.</p>}
         {connections}
         {def?.params.map((field) => (
           <ParamField

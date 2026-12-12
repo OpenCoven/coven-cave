@@ -185,8 +185,9 @@ export function buildWorkflowBuilderDirective(context: WorkflowBuilderContext): 
     example,
     "Step types:",
     ...workflowCatalogSummary(),
+    "For unattended scheduling, connect a single whole-hour schedule directly to one familiar with an explicit familiar ID and a self-contained prompt. After saving, the person must choose Review activation under More workflow actions. Webhooks and multi-step graphs are test-only here. Never activate, approve, publish, schedule or change permissions.",
     "Authority: your ops only edit this unsaved draft. Saving, testing, running and turning the workflow on are the person's own actions in the builder. Never claim you saved, ran or scheduled it.",
-    "Schedule triggers do not fire on their own in this version of Cave; say so if the person expects the workflow to run unattended.",
+    "Schedule triggers do not fire on their own after Save or Test. Only a person can approve a specific saved revision in Coven Automations.",
     "Never put passwords, tokens or other secrets in step settings; point the person to Cave's settings for credentials instead.",
     context.humanEdits.length
       ? `Since you last read the draft, the person changed: ${context.humanEdits.join("; ")}. Keep their changes.`
