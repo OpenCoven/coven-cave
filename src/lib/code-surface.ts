@@ -125,6 +125,24 @@ export function codeWorkbenchFitsSplit(
   return codeRoomFits(width, CODE_ROOM_SPLIT_MIN_WIDTH_PX, fallbackNarrow);
 }
 
+/**
+ * At or under this width the desk is on a phone held upright (#6915,
+ * decision 16 on #6910): the session row's chips and actions move into the
+ * session menu, and the follow-up field rests on one line, so each step keeps
+ * half the screen. The page header's own phone rule uses the same 48rem
+ * (code-tracker.css). A tablet, a phone on its side and a narrow desktop
+ * window wider than this keep the full row.
+ */
+export const CODE_ROOM_PHONE_MAX_WIDTH_PX = 768;
+
+/** Does the desk fold its session row and dock for a phone? */
+export function codeWorkbenchPhoneChrome(
+  width: number | null | undefined,
+  fallbackNarrow: boolean,
+): boolean {
+  return !codeRoomFits(width, CODE_ROOM_PHONE_MAX_WIDTH_PX + 1, fallbackNarrow);
+}
+
 /** Top-level surface tabs: the session workbench plus Activity (the former
  *  all-content GitHub feed) and focused GitHub slices. Legacy `ctab=github`
  *  deep links normalize onto Activity. */

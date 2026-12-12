@@ -127,6 +127,7 @@ package-lock.json
 /docs/audits
 test-results/
 playwright-evidence/
+/output/
 # Agent skill installs are machine-local by default. Skills that every familiar
 # must load are the exception and ARE tracked (`branch-curator`,
 # `branch-to-merge`, `work-continuity`, …) — because this rule ignores the whole

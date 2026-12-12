@@ -255,7 +255,14 @@ export async function GET(req: Request) {
   );
   return NextResponse.json({
     ok: true,
-    state,
+    state: conversation && sessionId ? {
+      ...state,
+      authentication: {
+        sessionId,
+        mode: conversation.inferenceRouteId === `chat-key:${state.harness}` ? "api-key"
+          : conversation.inferenceRouteId === `native:pinned:${state.harness}` ? "runtime" : "default",
+      },
+    } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
     controls,
     options: inventory.models,

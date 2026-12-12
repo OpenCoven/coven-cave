@@ -153,6 +153,7 @@ test("candidate validation requires signed tag provenance and calls every deferr
   assert.deepEqual(Object.keys(full.jobs).sort(), [
     "e2e",
     "e2e-agentic",
+    "e2e-build",
     "frontend",
     "release-candidate-validated",
     "runtime",

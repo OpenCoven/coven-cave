@@ -184,7 +184,7 @@ const LOGIN_FAILURE_PATTERNS: RegExp[] = [
   /\binvalid authentication (?:credentials?|token)\b/i,
 ];
 const CONFIGURATION_FAILURE_PATTERNS: RegExp[] = [
-  /\binvalid (?:x[-_])?api[-_ ]key\b/i,
+  /\b(?:invalid|incorrect)[ _](?:x[-_])?api[-_ ]key\b/i,
   /\b(?:x[-_])?api[-_ ]key (?:not set|missing|not found|expired|invalid|required)\b/i,
 ];
 
