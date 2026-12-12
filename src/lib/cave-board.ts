@@ -6,6 +6,7 @@ import { captureBoardReplay, projectReplaySteps, replayFrame, replayMatchesProje
 import { caveHome } from "./coven-paths.ts";
 import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 import { markResourceChanged } from "./server/cave-event-plane-publisher.ts";
+import { readCachedStore } from "./server/store-read-cache.ts";
 
 import {
   DEFAULT_MAX_RETRIES,
@@ -404,8 +405,14 @@ async function readStoredBoard(strict: boolean): Promise<StoredBoard> {
 }
 
 export async function loadBoard(options?: { requireComplete?: boolean }): Promise<BoardFile> {
-  const { version, cards } = await readStoredBoard(options?.requireComplete === true);
-  return { version, cards };
+  if (options?.requireComplete === true) {
+    const { version, cards } = await readStoredBoard(true);
+    return { version, cards };
+  }
+  return readCachedStore(BOARD_PATH, async () => {
+    const { version, cards } = await readStoredBoard(false);
+    return { version, cards };
+  });
 }
 
 export async function loadProjectReplay(projectId: string | null) {

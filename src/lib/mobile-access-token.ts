@@ -1,6 +1,27 @@
 import { timingSafeEqualString } from "../proxy-helpers.ts";
 
 const VERSION = "v1";
+const textEncoder = new TextEncoder();
+const MAX_CACHED_HMAC_KEYS = 8;
+const hmacKeyCache = new Map<string, Promise<CryptoKey>>();
+
+function getHmacKey(secret: string): Promise<CryptoKey> {
+  const cached = hmacKeyCache.get(secret);
+  if (cached) return cached;
+  const keyPromise = crypto.subtle.importKey(
+    "raw",
+    textEncoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  if (hmacKeyCache.size >= MAX_CACHED_HMAC_KEYS) {
+    const oldest = hmacKeyCache.keys().next().value;
+    if (oldest !== undefined) hmacKeyCache.delete(oldest);
+  }
+  hmacKeyCache.set(secret, keyPromise);
+  return keyPromise;
+}
 
 export type MobileAccessVerification =
   | { ok: true; expiresAt: number; legacy: boolean }
@@ -13,15 +34,8 @@ function base64Url(bytes: Uint8Array) {
 }
 
 async function hmac(secret: string, message: string) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+  const key = await getHmacKey(secret);
+  const signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(message));
   return base64Url(new Uint8Array(signature));
 }
 

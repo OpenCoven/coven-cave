@@ -70,7 +70,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { open } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 
 export type StoreReadCacheMetrics = {
   /** Reads served from cache without touching the reconciliation lock. */
@@ -91,6 +91,15 @@ export type StoreReadCacheMetrics = {
  * Entries older than this are re-read even when their identity is unchanged.
  */
 const DEFAULT_TTL_MS = 1_000;
+/**
+ * Large files whose mtime and ctime have been quiescent for longer than this
+ * cannot collide inside a single host clock tick (WSL's ~10–15 ms tick), so a
+ * stat-only check avoids re-reading and SHA-256 hashing megabytes of unchanged
+ * transcripts on every poll. Small files and recently-modified files still
+ * verify the full SHA-256 digest.
+ */
+const QUIESCENT_STAT_MIN_BYTES = BigInt(64 * 1024);
+const QUIESCENT_AGE_NS = BigInt(2_000_000_000);
 
 type Entry = {
   dev: bigint;
@@ -237,6 +246,44 @@ export async function readCachedStore<T>(
   const now = options.now ?? Date.now;
   const maxBytes = options.maxBytes;
 
+  const cached = entries.get(filePath);
+  if (
+    cached &&
+    !options.identity &&
+    !options.inspectFile &&
+    cached.size >= QUIESCENT_STAT_MIN_BYTES &&
+    now() - cached.readAt <= ttlMs
+  ) {
+    try {
+      const stats = await stat(/* turbopackIgnore: true */ filePath, { bigint: true });
+      const nowNs = BigInt(now()) * BigInt(1_000_000);
+      const isQuiescent =
+        nowNs - stats.mtimeNs > QUIESCENT_AGE_NS &&
+        nowNs - stats.ctimeNs > QUIESCENT_AGE_NS;
+      if (
+        isQuiescent &&
+        cached.dev === stats.dev &&
+        cached.ino === stats.ino &&
+        cached.mtimeNs === stats.mtimeNs &&
+        cached.ctimeNs === stats.ctimeNs &&
+        cached.size === stats.size
+      ) {
+        const copy = cloneStoreValue(cached.value);
+        if (copy.ok) {
+          hits += 1;
+          if (maxBytes !== undefined) {
+            entries.delete(filePath);
+            entries.set(filePath, cached);
+          }
+          return copy.value as T;
+        }
+        dropEntry(filePath);
+      }
+    } catch {
+      // Fall through to full inspectStoreFile / ENOENT handling below.
+    }
+  }
+
   let identity: FileIdentity;
   try {
     // `turbopackIgnore` because this path is a runtime value, and Turbopack
@@ -257,25 +304,25 @@ export async function readCachedStore<T>(
     return load();
   }
 
-  const cached = entries.get(filePath);
+  const existing = entries.get(filePath);
   if (
-    cached &&
-    cached.dev === identity.dev &&
-    cached.ino === identity.ino &&
-    cached.mtimeNs === identity.mtimeNs &&
-    cached.ctimeNs === identity.ctimeNs &&
-    cached.size === identity.size &&
-    cached.digest === identity.digest &&
-    now() - cached.readAt <= ttlMs
+    existing &&
+    existing.dev === identity.dev &&
+    existing.ino === identity.ino &&
+    existing.mtimeNs === identity.mtimeNs &&
+    existing.ctimeNs === identity.ctimeNs &&
+    existing.size === identity.size &&
+    existing.digest === identity.digest &&
+    now() - existing.readAt <= ttlMs
   ) {
-    const copy = cloneStoreValue(cached.value);
+    const copy = cloneStoreValue(existing.value);
     if (copy.ok) {
       hits += 1;
       // Re-insert so recency, not insertion order, decides what a bounded
       // caller evicts. Skipped for the unbounded store paths, which never evict.
       if (maxBytes !== undefined) {
         entries.delete(filePath);
-        entries.set(filePath, cached);
+        entries.set(filePath, existing);
       }
       return copy.value as T;
     }

@@ -16,6 +16,7 @@ import {
 } from "./cave-private-state.ts";
 import { withCaveHomeReconciledStore, withCaveHomeReconciledStores } from "./server/cave-home-migration.ts";
 import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
+import { invalidateCachedStore, readCachedStore } from "./server/store-read-cache.ts";
 
 import { loadProjects, projectForRoot, withProjectRegistryMutex, type ProjectRootChangeGuard } from "./cave-projects.ts";
 import type { CaveProject } from "./cave-projects-types.ts";
@@ -240,6 +241,7 @@ async function readJsonFile<T>(filePath: string): Promise<T | null> {
 async function writeJsonFile(filePath: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, JSON.stringify(value, null, 2), "utf8");
+  invalidateCachedStore(filePath);
 }
 
 const withWriteMutex = createTransactionQueue();
@@ -281,9 +283,11 @@ async function loadHumanPermissionConfigUnlocked(): Promise<HumanPermissionConfi
 }
 
 export async function loadHumanPermissionConfig(): Promise<HumanPermissionConfigFile> {
-  const config = process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE
-    ? await loadHumanPermissionConfigUnlocked()
-    : await withCaveHomeReconciledStore("cave-permission-config.json", loadHumanPermissionConfigUnlocked);
+  const config = await readCachedStore(humanPermissionConfigPath(), () =>
+    process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE
+      ? loadHumanPermissionConfigUnlocked()
+      : withCaveHomeReconciledStore("cave-permission-config.json", loadHumanPermissionConfigUnlocked),
+  );
   const fromEnv = process.env.CAVE_SUPREME_FAMILIAR_ID?.trim();
   if (fromEnv) return { ...config, supremeFamiliarId: fromEnv };
   return config;
@@ -405,7 +409,13 @@ async function loadProjectPermissionsUnlocked(): Promise<ProjectPermissionsFile>
 }
 
 export async function loadProjectPermissions(): Promise<ProjectPermissionsFile> {
-  return withProjectPermissionsStore(loadProjectPermissionsUnlocked);
+  const file = await readCachedStore(permissionsFilePath(), () =>
+    withProjectPermissionsStore(loadProjectPermissionsUnlocked),
+  );
+  // Keep delayed grant acceptance converging on wall-clock deadlines even
+  // when served from the short-TTL read cache.
+  materializeDueGrantProposals(file, new Date());
+  return file;
 }
 
 /**
