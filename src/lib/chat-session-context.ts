@@ -20,12 +20,11 @@ import { formatCost, formatTokens, type TurnUsage } from "./usage-format.ts";
 export type ChatContextTint = "accent" | "success" | "warning" | "danger" | "muted";
 
 export type ChatContextStat = {
-  id: "calls" | "elapsed" | "tokens" | "cost";
+  id: "tokens" | "cost";
   label: string;
   value: string;
   title: string;
   tint: ChatContextTint;
-  detail?: ChatContextDetail;
 };
 
 export type ChatContextDetailRow = {
@@ -176,49 +175,46 @@ export function chatContextDetails(args: {
   return { calls, elapsed };
 }
 
+export type ChatRunTotals = {
+  /** "4 calls · 4m 16s": the parts that are real, in one line. */
+  line: string;
+  title: string;
+  details: ChatContextDetails;
+};
+
+/**
+ * The whole chat's work in one line (#6927 item 4, D7). The run summary shows
+ * it beside the last run's status, and its popover breaks it down.
+ *
+ * The time is the SUM of assistant turn durations (cave-dkdev): time spent
+ * thinking and calling tools, not time since the chat opened. The run rail
+ * states that one separately.
+ */
+export function chatRunTotals(turns: ChatContextTurn[]): ChatRunTotals | null {
+  const details = chatContextDetails({ turns });
+  const calls = details.calls ? callsLabel(Number(details.calls.value)) : null;
+  const active = details.elapsed?.value ?? null;
+  if (!calls && !active) return null;
+  const notes = callOutcomeNotes(callCounts(
+    turns.filter((turn) => turn.role === "assistant").flatMap((turn) => turn.tools ?? []).map((tool) => tool.status),
+  ));
+  return {
+    line: [calls, active].filter(Boolean).join(" · "),
+    title: `This chat: ${[
+      calls ? `${details.calls?.value} tool ${details.calls?.value === "1" ? "call" : "calls"}` : null,
+      ...notes.map((note) => note.text),
+      active ? `${active} spent working` : null,
+    ].filter(Boolean).join(" · ")}`,
+    details,
+  };
+}
+
+/** The last run's usage. Calls and active time are the run summary's. */
 export function chatContextStats(args: {
-  turns?: ChatContextTurn[];
   usage?: TurnUsage;
   costUsd?: number;
-  durationMs?: number;
 }): ChatContextStat[] {
   const stats: ChatContextStat[] = [];
-  const turns = args.turns ?? (args.durationMs
-    ? [{ role: "assistant" as const, durationMs: args.durationMs }]
-    : []);
-  const details = chatContextDetails({ turns });
-  if (details.calls) {
-    // A unit, not a state (cave-dkdev): "done 28" read as a second status
-    // beside the pill one row up. The unit is "calls" (#6927 D3), the word
-    // the run rail and the last-run summary use for the same count, which
-    // includes every outcome; the title names the ones that did not succeed.
-    const notes = callOutcomeNotes(callCounts(
-      (args.turns ?? []).filter((turn) => turn.role === "assistant").flatMap((turn) => turn.tools ?? []).map((tool) => tool.status),
-    ));
-    stats.push({
-      id: "calls",
-      label: "calls",
-      value: details.calls.value,
-      tint: "success",
-      title: [`${details.calls.value} tool ${details.calls.value === "1" ? "call" : "calls"}`, ...notes.map((note) => note.text)].join(" · "),
-      detail: details.calls,
-    });
-  }
-  if (details.elapsed) {
-    // "active", not "elapsed" (cave-dkdev). This value is the SUM of assistant
-    // turn durations — time the run actually spent thinking and calling tools.
-    // "Elapsed" names wall-clock, which is a different and much larger number
-    // for any chat left open, so the old label promised a fact the value was
-    // not. The list row states wall-clock separately, and says "open".
-    stats.push({
-      id: "elapsed",
-      label: "active",
-      value: details.elapsed.value,
-      tint: "accent",
-      title: `Active ${details.elapsed.value} — time spent working, not time since the chat opened`,
-      detail: details.elapsed,
-    });
-  }
   const total = args.usage ? args.usage.inputTokens + args.usage.outputTokens : 0;
   const tokens = total > 0 ? formatTokens(total) : null;
   if (tokens) {

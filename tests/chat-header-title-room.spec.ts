@@ -62,7 +62,7 @@ async function openChatWithLongStatus(page: Page) {
   await expect(header).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".cave-run-activity")).toContainText("Last run needs attention");
   // D0: the short button name must not hide the observed counts from a reader.
-  await expect(page.getByRole("button", { name: "Last run summary", exact: true }))
+  await expect(page.getByRole("button", { name: "Run summary", exact: true }))
     // Progress steps are not tool calls, so a run with none shows no call count (#6927 item 5).
     .toHaveAccessibleDescription("Last run needs attention 2 notices 2 issues");
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
@@ -150,10 +150,10 @@ test("two-row header retains actions and keyboard details in narrow split panes"
     await metadata.focus();
     await expect(metadata).toBeFocused();
     await metadata.press("End");
-    const summary = page.getByRole("button", { name: "Last run summary", exact: true });
+    const summary = page.getByRole("button", { name: "Run summary", exact: true });
     await summary.focus();
     await summary.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Last run details" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Run details" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(summary).toBeFocused();
   }
@@ -163,10 +163,10 @@ test("two-row header retains actions and keyboard details in narrow split panes"
 test("mobile retains activity and detail access after the desktop header compacts", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openChatWithLongStatus(page);
-  const summary = page.getByRole("button", { name: "Last run summary", exact: true });
+  const summary = page.getByRole("button", { name: "Run summary", exact: true });
   await expect(summary).toBeVisible();
   await summary.click();
-  await expect(page.getByRole("dialog", { name: "Last run details" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Run details" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(summary).toBeFocused();
 });

@@ -153,18 +153,6 @@
   white-space: nowrap;
 }
 
-.cave-chat-context-stat--action {
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.cave-chat-context-stat--action:hover,
-.cave-chat-context-stat--action[aria-expanded="true"] {
-  background: color-mix(in oklch, var(--foreground) 6%, transparent);
-}
-
 .cave-chat-context-stat__dot {
   background: var(--ctx-tint);
   width: 4px;
@@ -182,23 +170,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cave-chat-context-popover {
-  overflow: hidden;
-  border-color: var(--border-strong);
-  border-radius: var(--radius-card);
-  background-color: var(--bg-panel);
-  background-image: linear-gradient(
-    color-mix(in oklch, var(--foreground) 6%, transparent),
-    color-mix(in oklch, var(--foreground) 6%, transparent)
-  );
-  box-shadow: var(--shadow-popover);
-}
-
+/* Calls by tool and time by kind, in the run summary's "This chat" section. */
 .cave-chat-context-breakdown {
-  min-width: 320px;
-  padding: var(--space-4);
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
   font-family: var(--font-mono);
-  font-size: var(--text-base);
+  font-size: var(--text-xs);
 }
 
 .cave-chat-context-breakdown__heading,

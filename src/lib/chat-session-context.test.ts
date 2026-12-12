@@ -7,6 +7,7 @@ import { test } from "node:test";
 import {
   chatContextDetails,
   chatContextStats,
+  chatRunTotals,
   formatContextDuration,
 } from "./chat-session-context.ts";
 
@@ -52,22 +53,27 @@ test("detail cards count every call and elapsed time", () => {
   assert.equal("context" in details, false);
 });
 
-test("stats carry calls, active time, tokens and cost — each only when real", () => {
+test("run totals put the whole chat's calls and active time on one line", () => {
+  const run = (status, durationMs) => ({ role: "assistant", durationMs, tools: [{ name: "Read", status, durationMs: 4_000 }] });
+  const totals = chatRunTotals([run("ok", 38_000), { role: "user" }, run("unknown", 22_000)]);
+  assert.equal(totals.line, "2 calls · 1m 00s", "every turn counts, not only the last run");
+  assert.equal(totals.title, "This chat: 2 tool calls · 1 outcome unknown · 1m 00s spent working");
+  assert.equal(totals.details.calls.value, "2");
+  // Only the parts that are real.
+  assert.equal(chatRunTotals([{ role: "assistant", durationMs: 38_000 }]).line, "38s");
+  assert.equal(chatRunTotals([{ role: "assistant", tools: [{ name: "Read", status: "ok" }] }]).line, "1 call");
+  assert.equal(chatRunTotals([{ role: "assistant" }]), null);
+  assert.equal(chatRunTotals([]), null);
+});
+
+test("stats carry the last run's tokens and cost — each only when real", () => {
   assert.deepEqual(chatContextStats({}), []);
   const stats = chatContextStats({
-    turns: [{
-      role: "assistant",
-      durationMs: 38_000,
-      tools: [{ name: "Read", status: "ok", durationMs: 4_000 }],
-    }],
     usage: { inputTokens: 12_000, outputTokens: 400 },
     costUsd: 0.08,
     model: "claude-opus-5",
   });
-  assert.deepEqual(stats.map((stat) => stat.id), ["calls", "elapsed", "tokens", "cost"]);
-  assert.equal(stats[0].label, "calls");
-  assert.equal(stats[0].title, "1 tool call");
-  assert.equal(stats[1].value, "38s");
+  assert.deepEqual(stats.map((stat) => stat.id), ["tokens", "cost"]);
 });
 
 test("the header strip never repeats the composer's context meter", () => {

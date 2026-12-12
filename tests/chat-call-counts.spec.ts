@@ -61,20 +61,16 @@ test("header, last-run summary and rail count the same calls", async ({ page }) 
   const rail = await openRail(page, RUN);
   const main = page.getByTestId("chat-main");
 
-  const stat = main.locator(".cave-chat-context-stat").filter({ hasText: "calls" });
-  await expect(stat).toContainText("4");
-  await expect(stat).toHaveAttribute("title", "4 tool calls · 1 outcome unknown");
-  await expect(main.locator(".cave-chat-context-row")).not.toContainText("steps");
-
-  const counts = main.locator(".cave-run-activity__counts");
-  await expect(counts).toContainText("4 calls");
-  await expect(counts).toContainText("1 outcome unknown");
-  await expect(counts).not.toContainText("done");
+  const summary = main.getByRole("button", { name: "Run summary", exact: true });
+  await expect(summary.locator(".cave-run-activity__totals")).toHaveText("4 calls");
+  await expect(summary).toHaveAttribute("title", "This chat: 4 tool calls · 1 outcome unknown");
+  await expect(summary).toContainText("1 outcome unknown");
+  await expect(main.locator(".cave-chat-header-status")).not.toContainText(/steps|done/);
 
   await expect(rail.locator(".cave-runrail__panel").filter({ hasText: "Tool mix" })).toContainText("4 calls");
 
-  await stat.click();
-  const breakdown = page.getByRole("dialog", { name: "Calls details" });
-  await expect(breakdown).toContainText("shell");
-  await expect(breakdown).toContainText("outcome unknown");
+  await summary.click();
+  const chat = page.getByRole("dialog", { name: "Run details" }).getByRole("region", { name: "This chat" });
+  await expect(chat).toContainText("shell");
+  await expect(chat).toContainText("outcome unknown");
 });
