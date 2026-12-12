@@ -392,6 +392,7 @@ export const SUITES = {
     "src/lib/chat-recency.test.ts",
     "src/lib/chat-open-tasks.test.ts",
     "src/lib/chat-session-context.test.ts",
+    "src/lib/run-activity-counts.test.ts",
     "src/lib/chat-start-from.test.ts",
     "src/lib/chat-thread-instruments.test.ts",
     "src/lib/chat-tool-batches.test.ts",

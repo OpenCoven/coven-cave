@@ -584,6 +584,12 @@
     max-width: 100%;
   }
 
+  /* The row scrolls here, so the run's status leads and usage facts follow
+     (#6927 item 4: issues and failures stay visible). */
+  .cave-chat-header-status > .cave-run-activity {
+    order: -1;
+  }
+
   /* No header context strip to re-show here any more (cave-zfmqm): the
      context controls live in the composer footer at every width. */
 
