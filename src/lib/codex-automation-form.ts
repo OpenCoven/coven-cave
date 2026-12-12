@@ -32,6 +32,8 @@ export function parseCodexRrule(rrule: string | null): {
   const days = raw.match(/BYDAY=([^;]+)/)?.[1]?.split(",").filter(Boolean) ?? [];
   const time = `${(hour ?? "9").padStart(2, "0")}:${(min ?? "0").padStart(2, "0")}`;
 
+  // A single time input would silently erase every other scheduled hour.
+  if (/BYHOUR=\d+,/.test(raw)) return { mode: "raw", days, time, raw };
   if (freq === "DAILY" && hour !== undefined) return { mode: "daily", days: [], time, raw };
   if (freq === "WEEKLY" && hour !== undefined) {
     return {
