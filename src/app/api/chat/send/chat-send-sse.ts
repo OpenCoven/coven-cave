@@ -10,7 +10,7 @@ export function chatSse(event: StreamEvent, seq?: number): Uint8Array {
   return encoder.encode(`${id}data: ${json}\n\n`);
 }
 
-const HEARTBEAT = encoder.encode(": hb\n\n");
+const HEARTBEAT = new TextEncoder().encode(": hb\n\n");
 const HEARTBEAT_INTERVAL_MS = 20_000;
 
 /** Keep quiet long-running streams alive without exposing synthetic events. */

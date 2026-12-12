@@ -3,7 +3,7 @@ import path from "node:path";
 import { caveHome } from "./coven-paths.ts";
 import { normalizeFlowSessionCompletions, normalizeFlowSessionReferences } from "./flow-session.ts";
 import { writeJsonAtomic } from "./server/atomic-write.ts";
-import { withCaveHomeReconciledStore, withCaveHomeReconciledStores } from "./server/cave-home-migration.ts";
+import { withCaveHomeReconciledStore } from "./server/cave-home-migration.ts";
 import { readCachedStore } from "./server/store-read-cache.ts";
 import { invalidateSessionsListCache } from "./server/sessions-list-cache.ts";
 import {
