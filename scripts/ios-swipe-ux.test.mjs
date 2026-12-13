@@ -6,9 +6,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { blockAfter } from "./ios-source-block.mjs";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const tasksView = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
 const detailView = await read("apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift");
 
@@ -35,7 +36,7 @@ assert.match(
 // -- Status-write races ---------------------------------------------------
 assert.match(
   model,
-  /private final class TaskMutationCoordinator \{[\s\S]*previousTask\?\.cancel\(\)[\s\S]*_ = await previousTask\?\.result/,
+  /(?:private )?final class TaskMutationCoordinator \{[\s\S]*previousTask\?\.cancel\(\)[\s\S]*_ = await previousTask\?\.result/,
   "a newer same-field write must cancel the older lane task and wait for it before sending",
 );
 

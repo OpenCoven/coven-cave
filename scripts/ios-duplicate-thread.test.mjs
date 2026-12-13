@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
 
-const model = await read(`${iosRoot}/State/AppModel.swift`);
+const model = readIosAppModelSource();
 const familiarThreads = await read(`${iosRoot}/Views/FamiliarThreadsView.swift`);
 
 assert.match(model, /func duplicateThread\(_ thread: ChatThread\) -> ChatThread/, "AppModel should duplicate a thread");
