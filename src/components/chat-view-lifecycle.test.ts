@@ -679,7 +679,7 @@ assert.match(
 // problem); the announced meta string only changes on state transitions.
 assert.match(
   source,
-  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?setInterval\(tick, 1000\)[\s\S]*?aria-hidden="true"/,
+  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?useVisibleInterval\([\s\S]*?, 1000[\s\S]*?aria-hidden="true"/,
   "MetaLineElapsed ticks on a 1s interval and renders aria-hidden (CHAT-D3-06)",
 );
 assert.match(
