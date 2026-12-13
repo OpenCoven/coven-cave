@@ -193,6 +193,10 @@ test("three coven:ui fixtures render natively in light and dark", async ({ page 
 
 test("local State drives values and a Button only prefills the composer", { tag: "@chat-feedback" }, async ({ page }) => {
   const { chat, sends } = await setup(page, SHOWCASE_REPLY);
+  const transcript = chat.locator(".cave-chat-transcript");
+  // Playwright's automatic scrolling does not release the transcript's follow pin.
+  await transcript.press("Home");
+  await expect(chat.getByRole("button", { name: "Latest", exact: true })).toBeVisible();
   const pricing = chat.getByRole("group", { name: "Seat pricing" });
   const seats = pricing.getByRole("slider", { name: "Seats" });
   await expect(seats).toHaveAttribute("data-slot", "range-input");
