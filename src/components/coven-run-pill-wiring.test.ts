@@ -79,7 +79,7 @@ assert.match(
 );
 assert.match(
   statusBar,
-  /if \(!ticking\) return;[\s\S]{0,200}setInterval/,
+  /useVisibleInterval\([\s\S]{0,120},\s*1000,\s*ticking\)/,
   "the 1s ticker runs only while the run is genuinely live",
 );
 assert.match(
