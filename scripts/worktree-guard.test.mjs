@@ -240,7 +240,18 @@ process.exit(Number.isInteger(result.status) ? result.status : 127);
 }
 
 // The advisory gh 2.106+ prints to stderr when it detects an agent (#6584).
-const GH_AGENT_MARKERS = ["CLAUDECODE", "AI_AGENT", "CODEX_CI", "CODEX_THREAD_ID"];
+const GH_AGENT_MARKERS = [
+  "CLAUDECODE",
+  "AI_AGENT",
+  "CODEX_CI",
+  "CODEX_THREAD_ID",
+  "ANTIGRAVITY_AGENT",
+  "GEMINI_CLI",
+  "CURSOR_AGENT",
+  "OPENCODE",
+  "AUGMENT_AGENT",
+  "COPILOT_CLI",
+];
 const GH_AGENT_HINT =
   "hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:\n" +
   "    gh event listen --resource https://github.com/OpenCoven/coven-cave/pull/4214 --event com.github.pull_request.state.changed.v1\n";
