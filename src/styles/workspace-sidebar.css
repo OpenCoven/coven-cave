@@ -10,36 +10,79 @@
   min-width: 0;
   border-bottom: 0;
 }
-/* Groups are structure, not more surfaces: a heading and its rows, with
-   space between groups instead of a panel around each. */
+/* Each project group is one card, and its chats sit on it as blocks of their
+   own: a sunken well holding raised rows, so the group and every chat in it
+   read apart. The heading is the group's disclosure. */
 .workspace-sidebar.cnav .cnav__project-group {
-  margin: 0 var(--space-2) var(--space-3);
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-sunken);
 }
 .workspace-sidebar.cnav .cnav__project-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--space-8);
-  padding-inline: var(--space-2);
   margin: 0;
   color: var(--text-secondary);
   font: 600 var(--text-xs) var(--font-sans);
 }
-.workspace-sidebar.cnav .cnav__project-heading > span:last-child {
+.workspace-sidebar.cnav .cnav__project-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-sidebar.cnav .cnav__project-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.workspace-sidebar.cnav .cnav__project-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.workspace-sidebar.cnav .cnav__project-count {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.workspace-sidebar.cnav .cnav__project-caret {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.workspace-sidebar.cnav .cnav__project-group[data-collapsed="true"] .cnav__project-caret {
+  transform: rotate(-90deg);
+}
 .workspace-sidebar.cnav .cnav__project-group > ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
+}
+/* A chat inside a project card is its own raised block. Hover and the open
+   chat keep their treatments below. */
+.workspace-sidebar.cnav .cnav__project-group .cnav__thread {
+  border-color: var(--border-hairline);
+  background: var(--bg-raised);
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar.cnav .cnav__project-caret { transition: none; }
 }
 .workspace-sidebar.cnav .cnav__label {
   padding: var(--space-5) var(--space-3) var(--space-2);
@@ -86,10 +129,14 @@
     box-shadow var(--duration-base) var(--ease-standard);
 }
 .workspace-sidebar.cnav .cnav__thread:hover,
-.workspace-sidebar.cnav .cnav__thread:focus-within {
+.workspace-sidebar.cnav .cnav__thread:focus-within,
+.workspace-sidebar.cnav .cnav__project-group .cnav__thread:hover,
+.workspace-sidebar.cnav .cnav__project-group .cnav__thread:focus-within {
+  border-color: var(--border-strong);
   background: var(--bg-hover);
 }
-.workspace-sidebar.cnav .cnav__thread.is-active {
+.workspace-sidebar.cnav .cnav__thread.is-active,
+.workspace-sidebar.cnav .cnav__project-group .cnav__thread.is-active {
   --cnav-active-background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-base));
   background: var(--cnav-active-background);
   border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);

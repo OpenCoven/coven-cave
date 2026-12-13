@@ -30,6 +30,12 @@ import {
   toggleStoredPinnedSession,
 } from "@/lib/chat-session-prefs";
 import { usePinnedSessions } from "@/lib/use-pinned-sessions";
+import {
+  CHAT_RAIL_COLLAPSED_PROJECTS_KEY,
+  parseCollapsedProjectGroups,
+  serializeCollapsedProjectGroups,
+} from "@/lib/chat-session-grouping";
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import { deriveChatRecencyBuckets } from "@/lib/chat-recency";
 import {
   chatAttentionDescription,
@@ -535,6 +541,27 @@ export function SidebarChatsSection({
   );
   const [reflectionsOpen, setReflectionsOpen] = useState(false);
   const reflectionsListId = useId();
+  // Project groups collapsed in the rail, keyed by project, so collapsing a
+  // project folds it under every section it appears in. They load after mount
+  // so the server and first client render agree.
+  const [collapsedProjectGroups, setCollapsedProjectGroups] = useState<Set<string>>(() => new Set());
+  const [collapsedGroupsLoaded, setCollapsedGroupsLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsedProjectGroups(parseCollapsedProjectGroups(window.localStorage.getItem(CHAT_RAIL_COLLAPSED_PROJECTS_KEY)));
+    } catch {
+      // storage unavailable: every group starts open
+    }
+    setCollapsedGroupsLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!collapsedGroupsLoaded) return;
+    try {
+      window.localStorage.setItem(CHAT_RAIL_COLLAPSED_PROJECTS_KEY, serializeCollapsedProjectGroups(collapsedProjectGroups));
+    } catch {
+      // persistence is best-effort
+    }
+  }, [collapsedGroupsLoaded, collapsedProjectGroups]);
   const reflectionsExpanded =
     reflectionsOpen || (activeSessionId != null && reflectionSessions.some((s) => s.id === activeSessionId));
 
@@ -660,13 +687,24 @@ export function SidebarChatsSection({
     }
     return [...buckets].map(([key, { project, threads }]) => {
       const name = folderLabel(project);
-      return <li className="cnav__project-group" key={key}>
+      const collapsed = collapsedProjectGroups.has(key);
+      return <li className="cnav__project-group" key={key} data-collapsed={collapsed ? "true" : undefined}>
         <h3 className="cnav__project-heading" title={project.projectRoot ?? name}>
-          {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
-            : <Icon name="ph:folder" width={14} aria-hidden />}
-          <span>{name}</span>
+          <button
+            type="button"
+            className="cnav__project-toggle focus-ring"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsedProjectGroups((prev) => toggleSetMember(prev, key))}
+          >
+            <Icon name="ph:caret-down" width={10} className="cnav__project-caret" aria-hidden />
+            {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
+              : <Icon name="ph:folder" width={14} aria-hidden />}
+            <span className="cnav__project-name">{name}</span>
+            <span className="cnav__project-count">{threads.length}</span>
+            <span className="sr-only">{threads.length === 1 ? "chat" : "chats"}</span>
+          </button>
         </h3>
-        <ul aria-label={name}>
+        {collapsed ? null : <ul aria-label={name}>
           {threads.map(session => <li key={session.id}>
             <ThreadRow session={session} active={session.id === activeSessionId || session.id === outOfScopeActiveSession?.id}
               pinned={allowPin && isSessionPinned(pinnedIds, session.id)} now={now}
@@ -679,7 +717,7 @@ export function SidebarChatsSection({
               onRequestDelete={() => setConfirmingSessionId(session.id)} onCancelDelete={() => setConfirmingSessionId(null)}
               onConfirmDelete={() => void handleDeleteSession(session)} />
           </li>)}
-        </ul>
+        </ul>}
       </li>;
     });
   }

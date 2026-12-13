@@ -71,6 +71,8 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
     window.localStorage.setItem("cave:chat:project-selected", JSON.stringify("root:/other"));
   });
+  // A milestone toast can land over the toolbar; these cases are about the list.
+  await page.route("**/api/milestones**", (r) => r.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
   await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: seededSessions } }));
   await page.goto("/?mode=chat");
@@ -331,6 +333,72 @@ test.describe("sessions list", () => {
     await expect(page).toHaveURL(/#chat-s-run$/);
     await expect(page.getByText("Ready.", { exact: true })).toBeVisible();
     expect(requestCount).toBe(1);
+  });
+
+  test("a project group is one card that collapses from its header and stays collapsed (#6902)", async ({ page }) => {
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    const main = page.locator(".chat-surface");
+    const repoHeader = main.locator(".chat-list-group-toggle").filter({ hasText: /^repo/ });
+    const repoGroup = main.locator(".chat-list-project-group").filter({
+      has: page.locator(".chat-list-group-toggle", { hasText: /^repo/ }),
+    });
+    await expect(repoHeader).toHaveAttribute("aria-expanded", "true");
+    await expect(repoGroup.locator(".chat-session-card")).toHaveCount(3);
+    // One card per group, and each chat a block of its own on it.
+    const groupBg = await repoGroup.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const rowBg = await repoGroup.locator(".chat-session-card").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(groupBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(rowBg).not.toBe(groupBg);
+
+    await repoHeader.click();
+    await expect(repoHeader).toHaveAttribute("aria-expanded", "false");
+    await expect(repoGroup.locator(".chat-session-card")).toHaveCount(0);
+    await expect(repoHeader).toContainText("3");
+    await expect(rows(page)).toHaveCount(SEEDS.length - 3);
+
+    await page.reload();
+    await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
+    const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
+    await group.click();
+    await group.click();
+    const header = page.locator(".chat-surface .chat-list-group-toggle").filter({ hasText: /^repo/ });
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await header.focus();
+    await page.keyboard.press("Enter");
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await expect(rows(page)).toHaveCount(SEEDS.length);
+  });
+
+  test("the Chats rail folds a project under every section it appears in (#6902)", async ({ page }) => {
+    const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
+    if (await expand.isVisible()) await expand.click();
+    const rail = page.locator(".workspace-sidebar:visible").first();
+    const repoToggles = () => rail.locator(".cnav__project-toggle").filter({
+      has: page.locator(".cnav__project-name", { hasText: /^repo$/ }),
+    });
+    await expect(repoToggles().first()).toBeVisible();
+    const before = await rail.locator(".cnav__thread").count();
+    expect(before).toBeGreaterThan(0);
+    // Each chat sits on its group's card as a block of its own.
+    const card = rail.locator(".cnav__project-group").first();
+    const cardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const threadBg = await card.locator(".cnav__thread").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(threadBg).not.toBe(cardBg);
+
+    await repoToggles().first().focus();
+    await page.keyboard.press("Space");
+    for (const toggle of await repoToggles().all()) {
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    }
+    await expect(rail.locator(".cnav__project-group[data-collapsed='true'] .cnav__thread")).toHaveCount(0);
+    await expect(rail.locator(".cnav__thread")).not.toHaveCount(before);
+
+    await page.reload();
+    await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
+    if (await expand.isVisible()) await expand.click();
+    await expect(repoToggles().first()).toHaveAttribute("aria-expanded", "false");
+    await repoToggles().first().click();
+    await expect(rail.locator(".cnav__thread")).toHaveCount(before);
   });
 
   test("the list never presents an order it has not named", async ({ page }) => {

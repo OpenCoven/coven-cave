@@ -218,6 +218,30 @@
   background: linear-gradient(to right, var(--border-hairline), transparent);
 }
 
+/* ── Project groups ───────────────────────────────────────────────────── */
+
+/* "Group by project": the header is the group's disclosure, with its name,
+   count and a fading rule. */
+.chat-list-group-toggle {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.chat-list-group-toggle:hover .chat-list-group-toggle__caret,
+.chat-list-group-toggle:hover > span:not(.chat-list-group-toggle__count) {
+  color: var(--text-primary);
+}
+.chat-list-group-toggle__caret {
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.chat-list-project-group[data-collapsed="true"] .chat-list-group-toggle__caret {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-list-group-toggle__caret { transition: none; }
+}
+
 /* ── Row as a card ─────────────────────────────────────────────────────── */
 
 @media (min-width: 768px) {
@@ -254,6 +278,25 @@
     display: grid;
     gap: var(--space-1);
     padding-block: var(--space-1);
+  }
+  /* Each project group is one card, a sunken well holding its raised chat
+     cards, so the group and every chat in it read apart. */
+  .chat-list-project-group {
+    margin: var(--space-2) var(--space-3);
+    padding-bottom: var(--space-1);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-card);
+    background: var(--bg-sunken);
+  }
+  .chat-list-project-group[data-collapsed="true"] {
+    padding-bottom: 0;
+  }
+  .chat-list-project-group > .chat-list-group-toggle {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-card);
+  }
+  .chat-list-project-group .chat-list-row.chat-session-card {
+    margin-inline: var(--space-2);
   }
 }
 

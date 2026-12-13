@@ -92,6 +92,9 @@ import {
   CHAT_GROUP_BY_KEY,
   deriveChatDaySections,
   normalizeChatGroupBy,
+  CHAT_COLLAPSED_PROJECTS_KEY,
+  parseCollapsedProjectGroups,
+  serializeCollapsedProjectGroups,
   sessionCountLine,
   type ChatSessionGroupBy,
 } from "@/lib/chat-session-grouping";
@@ -236,6 +239,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
   const toggleSection = useCallback((key: string) => {
     setCollapsedSections((prev) => toggleSetMember(prev, key));
+  }, []);
+  // Project groups collapsed in "Group by project", keyed like the group's
+  // selection key and kept across reloads.
+  const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(() => new Set());
+  const toggleProjectGroup = useCallback((key: string) => {
+    setCollapsedProjects((prev) => toggleSetMember(prev, key));
   }, []);
   // Status filter — the counted chip row above the list (cave-n3jg2). Replaces
   // the old All/Active segmented control: "Active" was one of five states the
@@ -431,6 +440,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     try {
       setGroupBy(normalizeChatGroupBy(window.localStorage.getItem(CHAT_GROUP_BY_KEY)));
       setSessionSort(normalizeChatSessionSort(window.localStorage.getItem(CHAT_SESSION_SORT_KEY)));
+      setCollapsedProjects(parseCollapsedProjectGroups(window.localStorage.getItem(CHAT_COLLAPSED_PROJECTS_KEY)));
     } catch {
       // storage unavailable — default grouping and sort stand
     }
@@ -442,10 +452,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     try {
       window.localStorage.setItem(CHAT_GROUP_BY_KEY, groupBy);
       window.localStorage.setItem(CHAT_SESSION_SORT_KEY, sessionSort);
+      window.localStorage.setItem(CHAT_COLLAPSED_PROJECTS_KEY, serializeCollapsedProjectGroups(collapsedProjects));
     } catch {
       // persistence is best-effort
     }
-  }, [listPrefsHydrated, groupBy, sessionSort]);
+  }, [listPrefsHydrated, groupBy, sessionSort, collapsedProjects]);
 
   // Archived sessions only load while the toggle is on; archive/unarchive
   // bumps archiveNonce so the opt-in list refetches after each change.
@@ -611,9 +622,19 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // exist in the flat "All" view; there a row is hidden when its section is
   // collapsed. Mirrors the per-row `rowCollapsed` computed during render.
   const visibleIds = useMemo(() => {
+    // A collapsed project group (its header shows only in the "All" scope)
+    // hides its rows, so they leave the visible set too.
+    if (effectiveSelection === "all" && groupBy === "project") {
+      if (collapsedProjects.size === 0) return displayIds;
+      return displayGroups.flatMap((group) =>
+        collapsedProjects.has(selectionKey(null, group.projectRoot, group.runtimeHost))
+          ? []
+          : group.sessions.map((session) => session.id),
+      );
+    }
     // The collapsible Pinned/Sessions sections only exist in the flat
-    // ungrouped view — project/date grouping renders every row, so nothing is
-    // hidden and displayIds is already the visible set.
+    // ungrouped view — date grouping renders every row, so nothing is hidden
+    // and displayIds is already the visible set.
     if (effectiveSelection !== "all" || groupBy !== "none" || collapsedSections.size === 0) return displayIds;
     return displayIds.filter((id) => {
       const key = pinnedIdSet.has(id) ? "pinned" : "sessions";
@@ -622,7 +643,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
       if (key === "sessions" && bandsByIndex) return true;
       return !collapsedSections.has(key);
     });
-  }, [displayIds, effectiveSelection, groupBy, collapsedSections, pinnedIdSet, bandsByIndex]);
+  }, [displayIds, displayGroups, effectiveSelection, groupBy, collapsedSections, collapsedProjects, pinnedIdSet, bandsByIndex]);
   const visibleRows = useMemo(
     () => scopedGroups.reduce((n, g) => n + g.sessions.length, 0),
     [scopedGroups],
@@ -1334,8 +1355,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               const restCount = rows.length - pinnedCount;
               const firstPinnedIdx = pinnedFlags.indexOf(true);
               const firstRestIdx = pinnedFlags.indexOf(false);
+              const groupKey = selectionKey(null, projectRoot, runtimeHost);
+              // The project header renders for every group in "Group by
+              // project", the no-project bucket included. Such a group is one
+              // card holding its sessions, and it collapses from its header.
+              const projectHeader = effectiveSelection === "all" && (projectRoot !== null || groupBy === "project");
+              const groupCollapsed = projectHeader && collapsedProjects.has(groupKey);
+              const groupLabel = projectName ?? (projectRoot ? repoName(projectRoot) : "No project");
               return (
-              <Fragment key={selectionKey(null, projectRoot, runtimeHost)}>
+              <Fragment key={groupKey}>
                 {showOrganizationHeader ? (
                   <li className="chat-list-org-header" aria-label={organization.label}>
                     <span className="truncate text-[length:var(--text-2xs)] font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
@@ -1347,19 +1375,36 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                     <span aria-hidden className="h-px min-w-0 flex-1 bg-gradient-to-r from-[var(--border-hairline)] to-transparent" />
                   </li>
                 ) : null}
-              <li>
-                {/* Project group header — uppercase label + count + fading rule
-                    (rendered for every group in the "Group by project" mode,
-                    including the no-project bucket). */}
-                {effectiveSelection === "all" && (projectRoot !== null || groupBy === "project") && (
-                  <div className="chat-list-group-header group relative flex items-center gap-2 px-4 pb-1 pt-3">
-                    <span className="truncate text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                      {projectName ?? (projectRoot ? repoName(projectRoot) : "No project")}
+              <li
+                className={projectHeader ? "chat-list-project-group" : undefined}
+                data-collapsed={groupCollapsed ? "true" : undefined}
+              >
+                {/* Project group header: a disclosure button with the
+                    project's name and chat count. */}
+                {projectHeader && (
+                  <button
+                    type="button"
+                    className="chat-list-group-header chat-list-group-toggle focus-ring group relative flex w-full items-center gap-2 text-left"
+                    aria-expanded={!groupCollapsed}
+                    onClick={() => toggleProjectGroup(groupKey)}
+                  >
+                    <Icon
+                      name="ph:caret-down"
+                      width={11}
+                      className="chat-list-group-toggle__caret shrink-0 text-[var(--text-muted)]"
+                      aria-hidden
+                    />
+                    <span className="truncate text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                      {groupLabel}
                     </span>
-                    <span className="shrink-0 text-[length:var(--text-xs)] text-[var(--text-muted)]">{rows.length}</span>
+                    <span className="chat-list-group-toggle__count shrink-0 font-mono text-[length:var(--text-xs)] text-[var(--text-muted)]">
+                      {rows.length}
+                    </span>
+                    <span className="sr-only">{rows.length === 1 ? "chat" : "chats"}</span>
                     <span aria-hidden className="h-px min-w-0 flex-1 bg-gradient-to-r from-[var(--border-hairline)] to-transparent" />
-                  </div>
+                  </button>
                 )}
+                {groupCollapsed ? null : (
                 <ul className="chat-session-list divide-y divide-[var(--border-hairline)]">
                   {rows.map((s, idx) => {
                     const prStatus = sessionPrStatus(s.pullRequest);
@@ -1862,6 +1907,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                     );
                   })}
                 </ul>
+                )}
               </li>
               </Fragment>
               );

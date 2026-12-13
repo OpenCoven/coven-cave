@@ -20,6 +20,37 @@ export function normalizeChatGroupBy(value: unknown): ChatSessionGroupBy {
   return value === "project" || value === "date" ? value : "none";
 }
 
+// ── Collapsed project groups (group-by: project) ────────────────────────────
+
+/** localStorage key for the project groups collapsed in "Group by project". */
+export const CHAT_COLLAPSED_PROJECTS_KEY = "cave:chat:list:collapsed-projects";
+
+/** localStorage key for the Chats rail's collapsed project groups, keyed by
+ *  project: a collapsed project folds under every section it appears in. */
+export const CHAT_RAIL_COLLAPSED_PROJECTS_KEY = "cave:chat:rail:collapsed-projects";
+
+/** Most group keys kept, so a long history of retired projects stays bounded. */
+export const CHAT_COLLAPSED_PROJECTS_MAX = 200;
+
+/** Reads the stored JSON array of group keys. Anything else is an empty set. */
+export function parseCollapsedProjectGroups(raw: unknown): Set<string> {
+  if (typeof raw !== "string" || raw === "") return new Set();
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return new Set();
+  }
+  if (!Array.isArray(value)) return new Set();
+  const keys = value.filter((key): key is string => typeof key === "string" && key.length > 0);
+  return new Set(keys.slice(-CHAT_COLLAPSED_PROJECTS_MAX));
+}
+
+/** Serializes the collapsed group keys, keeping the most recent ones. */
+export function serializeCollapsedProjectGroups(keys: Iterable<string>): string {
+  return JSON.stringify([...keys].slice(-CHAT_COLLAPSED_PROJECTS_MAX));
+}
+
 // ── Calendar-day sections (group-by: date) ──────────────────────────────────
 
 export type ChatDaySection = {
