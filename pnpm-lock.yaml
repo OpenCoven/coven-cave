@@ -58,9 +58,6 @@ importers:
       '@hpke/dhkem-x25519':
         specifier: 1.8.0
         version: 1.8.0
-      '@iconify-json/ph':
-        specifier: 1.2.2
-        version: 1.2.2
       '@iconify/react':
         specifier: 6.0.2
         version: 6.0.2(react@19.2.8)
@@ -88,9 +85,6 @@ importers:
       '@opencoven/ui':
         specifier: file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz
         version: file:vendor/opencoven-ui/opencoven-ui-0.1.5.tgz(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@tailwindcss/browser':
-        specifier: 4.3.3
-        version: 4.3.3
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -106,9 +100,6 @@ importers:
       '@tauri-apps/plugin-updater':
         specifier: 2.14.1
         version: 2.14.1
-      '@types/qrcode':
-        specifier: 1.5.6
-        version: 1.5.6
       '@uiw/codemirror-extensions-langs':
         specifier: 4.25.11
         version: 4.25.11(@codemirror/autocomplete@6.20.4)(@codemirror/language@6.12.4)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@lezer/common@1.5.7)(@lezer/highlight@1.2.3)(@lezer/javascript@1.5.7)(@lezer/lr@1.4.13)
@@ -142,9 +133,6 @@ importers:
       pdfjs-dist:
         specifier: 6.2.108
         version: 6.2.108
-      punycode:
-        specifier: 2.3.1
-        version: 2.3.1
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -172,9 +160,6 @@ importers:
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
-      sucrase:
-        specifier: 3.35.1
-        version: 3.35.1
       twitter-text:
         specifier: 3.1.0
         version: 3.1.0
@@ -188,12 +173,18 @@ importers:
         specifier: 2.9.0
         version: 2.9.0
     devDependencies:
+      '@iconify-json/ph':
+        specifier: 1.2.2
+        version: 1.2.2
       '@next/bundle-analyzer':
         specifier: 16.2.12
         version: 16.2.12
       '@playwright/test':
         specifier: 1.62.0
         version: 1.62.0
+      '@tailwindcss/browser':
+        specifier: 4.3.3
+        version: 4.3.3
       '@tailwindcss/postcss':
         specifier: 4.3.3
         version: 4.3.3
@@ -203,6 +194,9 @@ importers:
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
       '@types/react':
         specifier: 19.2.17
         version: 19.2.17
@@ -236,12 +230,18 @@ importers:
       postcss:
         specifier: 8.5.33
         version: 8.5.33
+      punycode:
+        specifier: 2.3.1
+        version: 2.3.1
       react-test-renderer:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
       simple-icons:
         specifier: 16.28.0
         version: 16.28.0
+      sucrase:
+        specifier: 3.35.1
+        version: 3.35.1
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3

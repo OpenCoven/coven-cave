@@ -7,19 +7,21 @@
 // Run directly (`node scripts/build-sandbox-runtime.mjs`) or via `prebuild`.
 // Exports buildSandboxRuntime() so tests can invoke it without a subprocess.
 
-import { build } from "esbuild";
 import { copyFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { computeInputFingerprint, isPrebuildStepCurrent, markPrebuildStepCurrent } from "./prebuild-cache.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const scriptPath = fileURLToPath(import.meta.url);
+const root = path.resolve(path.dirname(scriptPath), "..");
 const ENTRY = path.join(root, "src", "sandbox", "runtime-entry.ts");
 const OUTDIR = path.join(root, "public", "sandbox");
 export const OUTFILE = path.join(OUTDIR, "react-runtime.js");
 export const TAILWIND_OUTFILE = path.join(OUTDIR, "tailwind.js");
 
 async function buildReactRuntime() {
+  const { build } = await import("esbuild");
   await build({
     entryPoints: [ENTRY],
     outfile: OUTFILE,
@@ -46,16 +48,41 @@ async function copyTailwind() {
   await copyFile(src, TAILWIND_OUTFILE);
 }
 
-export async function buildSandboxRuntime() {
+function sandboxFingerprint() {
+  const require = createRequire(import.meta.url);
+  return computeInputFingerprint([
+    ENTRY,
+    scriptPath,
+    require.resolve("@tailwindcss/browser"),
+    require.resolve("react/package.json"),
+    require.resolve("react-dom/package.json"),
+    require.resolve("sucrase/package.json"),
+  ]);
+}
+
+async function buildSandboxRuntimeInternal({ force = false } = {}) {
+  const fingerprint = sandboxFingerprint();
+  if (!force && isPrebuildStepCurrent("sandbox-runtime", fingerprint, [OUTFILE, TAILWIND_OUTFILE])) {
+    return { outfile: OUTFILE, skipped: true };
+  }
   await mkdir(OUTDIR, { recursive: true });
   await Promise.all([buildReactRuntime(), copyTailwind()]);
-  return OUTFILE;
+  markPrebuildStepCurrent("sandbox-runtime", fingerprint);
+  return { outfile: OUTFILE, skipped: false };
+}
+
+export async function buildSandboxRuntime(options) {
+  const { outfile } = await buildSandboxRuntimeInternal(options);
+  return outfile;
 }
 
 // Run when invoked directly (not when imported by the test).
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  buildSandboxRuntime()
-    .then(() => console.log(`sandbox assets → ${path.relative(root, OUTDIR)}/{react-runtime,tailwind}.js`))
+if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+  const force = process.argv.includes("--force");
+  buildSandboxRuntimeInternal({ force })
+    .then(({ skipped }) => console.log(
+      `sandbox assets → ${path.relative(root, OUTDIR)}/{react-runtime,tailwind}.js${skipped ? " (already current)" : ""}`,
+    ))
     .catch((err) => {
       console.error(err);
       process.exit(1);

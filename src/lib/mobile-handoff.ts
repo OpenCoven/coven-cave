@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { CAVE_PORTS } from "../../scripts/ports.mjs";
 import { signMobileAccessToken } from "./mobile-access-token.ts";
-import { scrubSidecarInternalEnv } from "./coven-bin.ts";
+import { scrubSidecarInternalEnv } from "./child-spawn-env.ts";
 import { appTokenTtlMs } from "./mobile-token-refresh.ts";
 import {
   BoundedProcessOutput,
