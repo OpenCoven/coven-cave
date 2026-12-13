@@ -931,6 +931,7 @@ export const SUITES = {
     "src/lib/shared-json-fetch.test.ts",
     "src/lib/shared-requests.test.ts",
     "src/lib/use-pausable-poll.behavior.test.tsx",
+    "src/lib/use-visible-interval.test.tsx",
   "src/components/automations/ritual-finished-group.behavior.test.tsx",
     // event plane client manager and React hook (#5833)
     "src/lib/cave-event-plane-client.test.ts",
@@ -2993,6 +2994,7 @@ const VITEST_TESTS = new Set([
   "src/server-startup-worker-shutdown.behavior.test.ts",
   "src/server-packaged-parent-lease.behavior.test.ts",
   "src/lib/use-pausable-poll.behavior.test.tsx",
+  "src/lib/use-visible-interval.test.tsx",
   "src/lib/use-cave-event-plane.test.tsx",
   "src/lib/use-reply-recommendation.behavior.test.tsx",
   "src/app/wikis/wiki-page.test.tsx",
@@ -3121,6 +3123,10 @@ function runSuitePreflights(names, root) {
 const SERIAL_NODE_TESTS = new Set([
   // Writes public/sandbox/{react-runtime,tailwind}.js in place.
   "scripts/build-sandbox-runtime.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/contract-fixture.* in place.
+  "scripts/export-client-v1-contract.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/hpke-bound-v1-vectors.* in place.
+  "scripts/export-client-v1-hpke-vectors.test.mjs",
 ]);
 
 function makeSecretEnv(secretRoot) {

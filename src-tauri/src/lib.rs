@@ -51,6 +51,8 @@ mod desktop_reachability;
 mod desktop_reachability_policy;
 #[cfg(desktop)]
 mod discord_presence;
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+mod linux_webkit_env;
 #[cfg(desktop)]
 mod main_window;
 #[cfg(all(desktop, target_os = "macos"))]

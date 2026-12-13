@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChatTerminalFooter } from "@/components/chat-terminal-footer";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon, type IconName } from "@/lib/icon";
 import type { SessionPrStatus } from "@/lib/session-pr-status";
 import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
@@ -72,11 +73,7 @@ function CovenRunPillChip({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const ticking = run.live && run.startedAtMs !== null;
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [ticking]);
+  useVisibleInterval(() => setNow(Date.now()), 1000, ticking);
 
   const elapsed =
     run.startedAtMs !== null

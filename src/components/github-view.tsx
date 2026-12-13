@@ -6,6 +6,7 @@
 // board-view, so opening GitHub first left this surface unstyled.
 import { GitHubLoginDialog } from "./github-login-dialog";
 import { SearchInput } from "@/components/ui/search-input";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import "@/styles/board.css";
 import {
   createContext,
@@ -2615,11 +2616,7 @@ function GhSyncPill({ syncedAt, failing }: { syncedAt: number | null; failing: b
   // pill renders nothing, and a ticker behind it is a timer plus a re-render
   // per 15s for no pixels.
   const ticking = syncedAt !== null;
-  useEffect(() => {
-    if (!ticking) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 15_000);
-    return () => window.clearInterval(id);
-  }, [ticking]);
+  useVisibleInterval(() => setTick((n) => n + 1), 15_000, ticking);
 
   if (syncedAt === null && !failing) return null;
   const ageMs = syncedAt === null ? Number.POSITIVE_INFINITY : Date.now() - syncedAt;
