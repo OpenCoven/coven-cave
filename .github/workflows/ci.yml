@@ -84,13 +84,11 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version-file: .nvmrc
+          node-version: 24
           cache: pnpm
-      - uses: pnpm/action-setup@e2e3942b5f25a6b0a7f2e3a8b6b9f4f4f6c2a3b1 # v4
-        with:
-          run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:api
 
