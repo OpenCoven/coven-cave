@@ -44,7 +44,10 @@ import { readFile } from "node:fs/promises";
 
 // ── Chat view: ChatErrorStrip ────────────────────────────────────────────────
 {
-  const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+  const source = [
+    await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  ].join("\n");
   assert.match(
     source,
     /import \{[^}]*\bparseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure \} from "@\/lib\/harness-failure"/,
@@ -92,7 +95,10 @@ import { readFile } from "node:fs/promises";
 // model. The strip swaps Retry for a one-turn model switch, and the row never
 // renders the provider's notice (which can carry a tracking URL).
 {
-  const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+  const source = [
+    await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  ].join("\n");
   assert.match(source, /const usageLimit = code === "harness_usage_limit";/, "the strip recognizes the usage-limit code");
   assert.match(source, /\{canRetry && !usageLimit && !\(accessFix\?\.replacesRetry && accessFix\.actions\.length\) \? \(/, "a quota failure hides the plain Retry, and so does a read-only-project refusal whose fixes cover every way out (#6445)");
 assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419)");
@@ -152,7 +158,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /familiars: \{[\s\S]*?\[reply\.familiarId\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
+    /familiars: \{[\s\S]*?\[(?:reply\.familiarId|familiarId)\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
     "the group-chat fix should rebind the failing reply's familiar",
   );
   assert.match(
@@ -162,7 +168,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /const applyHarnessToReply = useCallback\([\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
+    /const applyHarnessToReply = (?:useCallback\()?[\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
     "group-chat recovery must not rebind a familiar when the failed reply already has a pinned session",
   );
 }

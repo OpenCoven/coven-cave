@@ -7,6 +7,14 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+### Added
+
+- **The Antigravity CLI is in the trusted runtime registry** (#6860). Cave
+  syncs AGY's accepted entry from coven-runtimes and writes the adapter
+  manifest Coven trusts from it, so Workflows, flows, research missions,
+  Enhance, step suggestions and Rewrite run on AGY once the installed Coven
+  carries the `agy` recipe.
+
 ## [0.5.25] - 2026-12-11
 
 > Familiars can run on the Antigravity CLI, Chat becomes the workspace's home, and Projects gets a page of its own.

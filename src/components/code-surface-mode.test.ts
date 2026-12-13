@@ -409,13 +409,21 @@ assert.match(
 // only its `visible` prop changes.
 assert.match(
   workbench,
-  /<CodeTerminalDrawer[\s\S]{0,240}open=\{panels\.terminalOpen\}/,
+  /<CodeTerminalDrawer[\s\S]{0,240}open=\{terminalShown\}/,
   "the terminal drawer sits outside the column body, so no step can unmount it",
 );
-assert.doesNotMatch(
+// On a narrow desk the terminal is the last step (#6915): the step decides
+// whether the one drawer shows, and fills the work area with it, instead of
+// stacking it over another step. A wide desk keeps the drawer's own state.
+assert.match(
   workbench,
-  /step === "terminal"/,
-  "the terminal is not a drill-in step — narrowing the room must never take the shell away",
+  /const terminalShown = terminalAsStep \? step === "terminal" : panels\.terminalOpen;/,
+  "the narrow desk's terminal step shows the drawer; elsewhere the drawer keeps its own open state",
+);
+assert.equal(
+  workbench.match(/<CodeTerminalDrawer\b/g)?.length,
+  1,
+  "the terminal step reuses the one drawer — a second would start a second shell",
 );
 assert.match(
   terminalDrawer,
@@ -994,8 +1002,8 @@ assert.match(
 );
 assert.match(
   workbench,
-  /const initialTabNeedsMeasuredLayout = initialTab === "files" && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;/,
-  "a file-tab deep link waits for a real narrow/wide layout decision before it is consumed",
+  /const initialTabNeedsMeasuredLayout = \(initialTab === "files" \|\| initialTab === "terminal"\) && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;/,
+  "a file-tab or terminal deep link waits for a real narrow/wide layout decision before it is consumed (the terminal is a narrow step, #6915)",
 );
 assert.match(
   workbench,

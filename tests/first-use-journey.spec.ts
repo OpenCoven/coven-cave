@@ -704,7 +704,8 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
   expect(f.sends).toEqual([]);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await page.goto("/?mode=board");
-    await page.getByRole("button", { name: /Enhance every open task/ }).click();
+    // Desktop names it in the Tasks toolbar; narrower windows keep the top bar's button.
+    await page.getByRole("button", { name: /^Enhance (tasks|every open task)/ }).filter({ visible: true }).first().click();
     await expect(guide).toBeVisible();
   }
   expect(enrichRequests).toBe(0);
@@ -922,6 +923,11 @@ test("a completed bound chat keeps its transcript space and opens guidance from 
   await guidanceMenu.click();
   await expect(page.getByRole("menuitem", { name: "Working with familiars", exact: true })).toBeVisible();
   await page.screenshot({ animations: "disabled", path: `artifacts/issue-6458/approval-guidance-menu-${test.info().project.name}.png` });
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    // Delete is the menu's last item, after guidance and any coven list (#6927).
+    const items = page.locator('[role="menu"][aria-label="Chat options"] :is([role="menuitem"], [role="menuitemcheckbox"])');
+    await expect(items.last()).toHaveText(/^Delete chat…$/);
+  }
   await page.getByRole("menuitem", { name: "Working with familiars", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();

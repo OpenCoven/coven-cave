@@ -10,6 +10,7 @@
  *   [source-context]  the handoff card, when you arrived from a chat block
  *   tree | viewer | review rail
  *   terminal bar      always present, expands into a drawer over the room
+ *                     (on a narrow desk, the last step instead: #6915)
  *   composer
  *
  * What changed from the previous three-zone room, and why. The terminal used to
@@ -63,7 +64,7 @@ import dynamic from "next/dynamic";
 import { CodeInspector } from "@/components/code-inspector";
 import { RailFilePreview } from "@/components/rail-file-preview";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useIsMobile } from "@/lib/use-viewport";
+import { useIsMobile, useMediaQuery } from "@/lib/use-viewport";
 import { useMeasuredHeight, useMeasuredWidth } from "@/lib/use-measured-width";
 import {
   CODE_STEP_ANNOUNCEMENT,
@@ -72,6 +73,7 @@ import {
   codeSessionActivity,
   codeSessionWorkRoot,
   codeWorkbenchFitsSplit,
+  codeWorkbenchPhoneChrome,
   resolveCodeWorkbenchPanels,
   type CodeWorkbenchStep,
   type CodeWorkbenchTab,
@@ -127,7 +129,10 @@ const LazyPrReader = dynamic(
 const STEP_LABEL: Record<CodeWorkbenchStep, string> = {
   files: "Files",
   source: "Source",
-  review: "Review",
+  // The step that shows the review rail: "Changes", so the phone's steps
+  // don't hold a second "Review" beside the surface's own tab (#6916).
+  review: "Changes",
+  terminal: "Terminal",
 };
 
 export function CodeWorkbench({
@@ -216,6 +221,8 @@ export function CodeWorkbench({
   const [viewerRefresh, setViewerRefresh] = useState(0);
   const [keysOpen, setKeysOpen] = useState(false);
   const inspectorAnchor = useRef<HTMLButtonElement | null>(null);
+  // On a phone the inspector opens from the session menu, under its trigger.
+  const pickerTrigger = useRef<HTMLButtonElement | null>(null);
 
   // The inspector's actions change the session's branch or worktree: re-poll
   // the session list (the host's onRefresh) and read the open file again
@@ -269,7 +276,13 @@ export function CodeWorkbench({
   // split, so viewport width systematically overstates what it actually got.
   // Three crushed columns is the failure this prevents.
   const fitsSplit = codeWorkbenchFitsSplit(measuredWidth, isMobile);
-  const initialTabNeedsMeasuredLayout = initialTab === "files" && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
+  // On a phone held upright (#6915, decision 16 on #6910) the session row's
+  // chips and actions live in the session menu and the follow-up field rests
+  // on one line: each step keeps half the screen. The viewport stands in only
+  // until the room is measured.
+  const phoneViewport = useMediaQuery("(max-width: 768px)");
+  const phoneChrome = codeWorkbenchPhoneChrome(measuredWidth, phoneViewport);
+  const initialTabNeedsMeasuredLayout = (initialTab === "files" || initialTab === "terminal") && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
   const [step, setStep] = useState<CodeWorkbenchStep>("source");
   const { announce } = useAnnouncer();
   // Tab ↔ panel wiring (#5729): the steps, the open files and the viewer each
@@ -319,6 +332,9 @@ export function CodeWorkbench({
         element =
           room?.querySelector<HTMLElement>('[data-testid="code-open-file-tabs"] [role="tab"][aria-selected="true"]') ??
           room?.querySelector<HTMLElement>(".code-room__viewer .workspace-rail__preview-head");
+      } else if (target === "terminal") {
+        // The shell takes focus itself once it starts; until then, its bar.
+        element = deskRef.current?.querySelector<HTMLElement>(".code-term__bar");
       } else {
         element = room?.querySelector<HTMLElement>('[data-testid="code-review-rail"] [role="tab"][aria-selected="true"]');
       }
@@ -460,7 +476,11 @@ export function CodeWorkbench({
     if (handledInitialTabRef.current === initialTab) return;
     handledInitialTabRef.current = initialTab;
     const nextRailTab = codeRailTabForWorkbenchTab(initialTab);
-    if (initialTab === "terminal") onTerminalOpenChange(true);
+    if (initialTab === "terminal") {
+      onTerminalOpenChange(true);
+      // On a narrow desk the terminal is a step (#6915).
+      if (!fitsSplit) setStep("terminal");
+    }
     if (initialTab === "files" && !fitsSplit) setStep("files");
     if (nextRailTab) {
       setRailTab(nextRailTab);
@@ -516,6 +536,32 @@ export function CodeWorkbench({
           retry: true,
         }
       : null;
+
+  // ── The terminal as a step (#6915) ─────────────────────────────────────────
+  // On a desk too narrow for the split the terminal is the last step, not a
+  // drawer stacked over the step you are reading: on a phone that left the
+  // step about 60px. The step shows the desk's one drawer, filling the work
+  // area, so the shell still never unmounts. Not over the full PR view or the
+  // folder notice, which hide the steps: there, as on a wide desk, the drawer
+  // keeps its own open state.
+  const terminalAsStep = !fitsSplit && !prFull && !rootNotice;
+  const terminalShown = terminalAsStep ? step === "terminal" : panels.terminalOpen;
+  // The step the terminal goes back to when it is closed.
+  const readingStepRef = useRef<CodeWorkbenchStep>("source");
+  useEffect(() => {
+    if (step !== "terminal") readingStepRef.current = step;
+  }, [step]);
+  // Everything that opens or closes the terminal — its bar, the terminal key
+  // — selects the Terminal step on a narrow desk, and leaves it for the step
+  // it came from.
+  const setTerminalOpen = useCallback(
+    (open: boolean) => {
+      if (!terminalAsStep) onTerminalOpenChange(open);
+      else setStep(open ? "terminal" : readingStepRef.current);
+    },
+    [onTerminalOpenChange, terminalAsStep],
+  );
+
   // The tree and the tabs resolve change paths against the same base.
   const changesBase = changes.repoRoot || workRoot;
   // Keyed by each tab's own spelling, matched in one Unicode form (#5795): a
@@ -773,10 +819,10 @@ export function CodeWorkbench({
       if (action === "help") setKeysOpen((open) => !open);
       else if (action === "terminal") {
         const leavingTerminal =
-          panels.terminalOpen &&
+          terminalShown &&
           event.target instanceof Element &&
           Boolean(event.target.closest(".code-term__drawer"));
-        onTerminalOpenChange(!panels.terminalOpen);
+        setTerminalOpen(!terminalShown);
         // Closing hides the drawer (inert), which would drop focus on the
         // page; land it on the bar that reopens the drawer instead.
         if (leavingTerminal) {
@@ -810,7 +856,7 @@ export function CodeWorkbench({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, onTerminalOpenChange, panels.terminalOpen]);
+  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, setTerminalOpen, terminalShown]);
 
   // ⌘S with the viewer away (#5781): the narrow Files and Review steps and
   // the full PR view unmount it, and ⌘S opened the browser's Save page even
@@ -839,6 +885,118 @@ export function CodeWorkbench({
   // offered to review changes that were no longer anywhere. The session
   // list's figure is no better a witness then.
   const diffChip = rootNotice ? null : identity.diff;
+  // The session's identity chips: on the session row, or on a phone in the
+  // session menu with the row's actions (#6915, decision 16 on #6910), so the
+  // steps get the height. Each keeps its words and its action there.
+  const identityChips = (
+    <>
+      {identity.branch ? (
+        // The whole name in its tooltip (#5795): a long one is cut
+        // short with an ellipsis rather than running over the actions.
+        <span
+          className="code-room__chip"
+          title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
+          data-testid="code-desk-branch"
+        >
+          <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
+          <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
+          {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
+        </span>
+      ) : null}
+      {identity.pr ? (
+        identity.pr.url ? (
+          <a
+            className="focus-ring code-room__chip code-room__chip--link"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+            href={identity.pr.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </a>
+        ) : (
+          <span
+            className="code-room__chip"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+          >
+            <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </span>
+        )
+      ) : null}
+      {diffChip ? (
+        <span
+          className="code-room__chip"
+          data-testid="code-desk-diffstat"
+          // The tooltip reads the same figure the chip prints (#5720 review).
+          title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
+        >
+          <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
+          <span className="code-rail__add">+{diffChip.additions}</span>
+          <span className="code-rail__del">&minus;{diffChip.deletions}</span>
+        </span>
+      ) : null}
+      {reviewProgress && !rootNotice ? (
+        <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
+          <Icon name="ph:eye" width={11} height={11} aria-hidden />
+          {reviewProgress}
+        </span>
+      ) : null}
+      <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
+        {relativeTime(row.updated_at)}
+      </span>
+    </>
+  );
+  const sessionMenu = phoneChrome
+    ? (close: () => void) => (
+        <>
+          <div className="code-room__chips code-picker__session-chips">{identityChips}</div>
+          <div className="code-picker__session-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:sliders-bold"
+              aria-label="Session inspector — branch, worktree, environment"
+              onClick={() => {
+                close();
+                setInspectorOpen(true);
+              }}
+            >
+              Session inspector
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              onClick={() => {
+                close();
+                setKeysOpen(true);
+              }}
+            >
+              Keyboard shortcuts
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                close();
+                onJumpToSession(row.id, row.familiarId);
+              }}
+            >
+              Open in Chat
+            </Button>
+          </div>
+        </>
+      )
+    : undefined;
 
   return (
     <div className="code-room" data-testid="code-workbench" ref={deskRef}>
@@ -855,6 +1013,8 @@ export function CodeWorkbench({
               onModeChange={onQueueModeChange}
               onSelect={(id) => onSelectSession?.(id)}
               onCreate={onNewSession}
+              triggerRef={pickerTrigger}
+              session={sessionMenu}
             />
             {/* Activity is a WORD beside the dot, never the dot alone. */}
             <span
@@ -867,104 +1027,48 @@ export function CodeWorkbench({
               {identity.activity.word}
             </span>
           </div>
-          <div className="code-room__chips" data-testid="code-desk-chips">
-            {identity.branch ? (
-              // The whole name in its tooltip (#5795): a long one is cut
-              // short with an ellipsis rather than running over the actions.
-              <span
-                className="code-room__chip"
-                title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
-                data-testid="code-desk-branch"
-              >
-                <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
-                <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
-                {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
-              </span>
-            ) : null}
-            {identity.pr ? (
-              identity.pr.url ? (
-                <a
-                  className="focus-ring code-room__chip code-room__chip--link"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                  href={identity.pr.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </a>
-              ) : (
-                <span
-                  className="code-room__chip"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                >
-                  <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </span>
-              )
-            ) : null}
-            {diffChip ? (
-              <span
-                className="code-room__chip"
-                data-testid="code-desk-diffstat"
-                // The tooltip reads the same figure the chip prints (#5720 review).
-                title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
-              >
-                <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
-                <span className="code-rail__add">+{diffChip.additions}</span>
-                <span className="code-rail__del">&minus;{diffChip.deletions}</span>
-              </span>
-            ) : null}
-            {reviewProgress && !rootNotice ? (
-              <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
-                <Icon name="ph:eye" width={11} height={11} aria-hidden />
-                {reviewProgress}
-              </span>
-            ) : null}
-            <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
-              {relativeTime(row.updated_at)}
-            </span>
+          {/* On a phone they are in the session menu instead (#6915). */}
+          {phoneChrome ? null : (
+            <div className="code-room__chips" data-testid="code-desk-chips">
+              {identityChips}
+            </div>
+          )}
+        </div>
+        {phoneChrome ? null : (
+          <div className="code-room__header-actions" role="group" aria-label="Session controls">
+            <Button
+              ref={inspectorAnchor}
+              type="button"
+              size="xs"
+              variant={inspectorOpen ? "secondary" : "ghost"}
+              leadingIcon="ph:sliders-bold"
+              aria-expanded={inspectorOpen}
+              aria-label="Session inspector — branch, worktree, environment"
+              title="Session inspector — branch, worktree, environment"
+              onClick={() => setInspectorOpen((open) => !open)}
+            >
+              Session
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts"
+              onClick={() => setKeysOpen(true)}
+            >
+              Shortcuts
+            </Button>
+            <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
+              Open in Chat
+            </Button>
           </div>
-        </div>
-        <div className="code-room__header-actions" role="group" aria-label="Session controls">
-          <Button
-            ref={inspectorAnchor}
-            type="button"
-            size="xs"
-            variant={inspectorOpen ? "secondary" : "ghost"}
-            leadingIcon="ph:sliders-bold"
-            aria-expanded={inspectorOpen}
-            aria-label="Session inspector — branch, worktree, environment"
-            title="Session inspector — branch, worktree, environment"
-            onClick={() => setInspectorOpen((open) => !open)}
-          >
-            Session
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            leadingIcon="ph:key-bold"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts"
-            onClick={() => setKeysOpen(true)}
-          >
-            Shortcuts
-          </Button>
-          <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
-            Open in Chat
-          </Button>
-        </div>
+        )}
         <Popover
           open={inspectorOpen}
           onOpenChange={setInspectorOpen}
-          anchorRef={inspectorAnchor}
+          anchorRef={phoneChrome ? pickerTrigger : inspectorAnchor}
           placement="bottom-end"
           minWidth={320}
           scrollStrategy="content"
@@ -994,8 +1098,8 @@ export function CodeWorkbench({
               type="button"
               role="tab"
               id={stepTabId(id)}
-              // "Review pane", not "Review": the code surface's own tabs
-              // already have a Review, and two same-named tabs on one
+              // "Changes pane", not "Changes": the review rail's own tabs
+              // already have a Changes, and two same-named tabs on one
               // screen are indistinguishable by name (#5729).
               aria-label={`${STEP_LABEL[id]} pane`}
               aria-selected={step === id}
@@ -1025,6 +1129,8 @@ export function CodeWorkbench({
           className="code-room__body"
           ref={roomRef}
           data-split={fitsSplit ? "true" : undefined}
+          // The Terminal step shows no column: the body gives it the room.
+          data-terminal-step={terminalAsStep && step === "terminal" ? "true" : undefined}
           onFocus={(event) => { lastBodyFocusRef.current = event.target; }}
         >
           {rootNotice ? (
@@ -1178,10 +1284,12 @@ export function CodeWorkbench({
           sessionId={row.id}
           projectRoot={workRoot}
           running={running}
-          open={panels.terminalOpen}
-          onOpenChange={onTerminalOpenChange}
+          open={terminalShown}
+          onOpenChange={setTerminalOpen}
           workAreaHeightPx={workAreaHeight}
           toolsInBar={fitsSplit}
+          asStep={terminalAsStep}
+          stepPanel={terminalAsStep && step === "terminal" ? { id: stepPanelId("terminal"), labelledBy: stepTabId("terminal") } : undefined}
         />
       </div>
 
@@ -1197,6 +1305,7 @@ export function CodeWorkbench({
         hasChanges={!rootNotice && changedFiles.length > 0}
         hasPr={Boolean(pr)}
         hasProject={!rootNotice}
+        compact={phoneChrome}
       />
 
       <CodeShortcutsDialog

@@ -80,6 +80,7 @@ assert.match(
 
 // Swimlane collapse is a real <button> with aria-expanded (keyboard-operable).
 assert.match(source, /board-swimlane-toggle/, "swimlane toggle is a button");
+assert.match(source, /\{isMultiSwimlane && \(\s*<div className="board-swimlane-header">/, "only project and familiar groups fold; the Status board has no toggle");
 assert.match(source, /aria-expanded=\{!isCollapsed\}/, "swimlane toggle announces expanded state");
 
 console.log("board-kanban-keyboard.test.ts OK");

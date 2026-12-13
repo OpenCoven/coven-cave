@@ -240,7 +240,7 @@ export const FileRow = memo(function FileRow({
             </span>
           </button>
         </td>
-        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums">{diffCounts}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums @max-xs:hidden">{diffCounts}</td>
         {reviewable ? (
           <td className="px-1 py-1.5 text-right">
             {/* "Viewed" is per-VERSION: the rail clears the tick when the file

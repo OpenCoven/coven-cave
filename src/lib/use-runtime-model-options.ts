@@ -161,6 +161,7 @@ export function useRuntimeModelInventory(
   familiarId?: string | null,
   executionRuntime?: string | null,
   pendingHost?: string | null,
+  credentialMode: "runtime" | "api-key" = "runtime",
 ): RuntimeModelInventoryResult {
   // Configs created by older/package-based setup flows can retain an alias
   // such as `opencode-ai`. Keep the local inventory on the same canonical
@@ -172,7 +173,7 @@ export function useRuntimeModelInventory(
   const remoteExecution = pendingHost
     ? pendingHost !== LOCAL_HOST_ID
     : executionRuntime?.startsWith("ssh:") ?? false;
-  const inventoryKey = `${canonicalRuntime}\u0000${inventoryFamiliarId ?? ""}${remoteExecution ? "\u0000remote" : ""}`;
+  const inventoryKey = `${canonicalRuntime}\u0000${inventoryFamiliarId ?? ""}${remoteExecution ? "\u0000remote" : ""}${credentialMode === "api-key" ? "\u0000api-key" : ""}`;
   const staticModels = useMemo(
     () => catalogForRuntime(canonicalRuntime)?.models ?? [],
     [canonicalRuntime],
@@ -222,8 +223,10 @@ export function useRuntimeModelInventory(
       setRuntimeInventory({ key: null, inventory: null, loading: true });
       setRefreshRevision((revision) => revision + 1);
     };
+    window.addEventListener("cave:vault-changed", refreshAfterConfigWrite);
     window.addEventListener("cave:familiars-refresh", refreshAfterConfigWrite);
     return () => {
+      window.removeEventListener("cave:vault-changed", refreshAfterConfigWrite);
       window.removeEventListener("cave:familiars-refresh", refreshAfterConfigWrite);
     };
   }, [dynamicInventory]);
@@ -242,6 +245,7 @@ export function useRuntimeModelInventory(
       : { key: inventoryKey, inventory: null, loading: true });
     const params = new URLSearchParams();
     if (inventoryFamiliarId) params.set("familiarId", inventoryFamiliarId);
+    if (credentialMode === "api-key") params.set("credentialMode", credentialMode);
     if (remoteExecution) params.set("remote", "true");
     if (explicitRefreshKey.current === inventoryKey) params.set("refresh", "1");
     explicitRefreshKey.current = null;
@@ -251,7 +255,18 @@ export function useRuntimeModelInventory(
       .then(async (res) => {
         // Any refusal is transient for a scope that already has a list: a
         // 408, 429 or a proxy's 401 must not empty it any more than a 503.
-        if (!res.ok) throw new Error("Discovery unavailable");
+        if (!res.ok) {
+          if (credentialMode === "api-key") {
+            const issue = (await res.json())?.discoveryIssue;
+            if (issue === "key-unavailable" || issue === "key-access-denied" || issue === "provider-rate-limit") {
+              if (!cancelled && requestGeneration === inventoryRequestGenerationRef.current) {
+                setRuntimeInventory({ key: inventoryKey, inventory: { ...fallback, discoveryIssue: issue }, loading: false });
+              }
+              return;
+            }
+          }
+          throw new Error("Discovery unavailable");
+        }
         const json: ModelResponse | null = await res.json();
         if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
         const inventory = isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback;
@@ -268,7 +283,7 @@ export function useRuntimeModelInventory(
         if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
         setRuntimeInventory(current => {
           const previous = current.key === inventoryKey ? current.inventory : null;
-          const inventory: RuntimeModelInventory = previous?.models.length
+          const inventory: RuntimeModelInventory = previous?.models.length && credentialMode !== "api-key"
             ? { ...previous, provenance: "cached", freshness: "cached", refreshState: "degraded", availability: "degraded", discoveryIssue: "discovery-failed" }
             : fallback;
           return { key: inventoryKey, inventory, loading: false };
@@ -282,6 +297,7 @@ export function useRuntimeModelInventory(
     };
   }, [
     canonicalRuntime,
+    credentialMode,
     dynamicInventory,
     fallback,
     inventoryFamiliarId,
