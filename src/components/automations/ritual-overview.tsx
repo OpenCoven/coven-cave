@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { StatusIcon } from "@/components/automations/status-icon";

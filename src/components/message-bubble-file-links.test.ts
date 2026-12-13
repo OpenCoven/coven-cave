@@ -42,7 +42,10 @@ const matches = (s) => FILE_REF_RE.exec(s);
 // ── wiring ───────────────────────────────────────────────────────────────────
 const bubble = await readFile(new URL("./message-bubble.tsx", import.meta.url), "utf8");
 const wiring = await readFile(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 const css = (
   await Promise.all(
     [

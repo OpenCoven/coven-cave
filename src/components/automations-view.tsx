@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { pendingIntentSession } from "@/lib/automations/pending-intent-store";
@@ -101,6 +103,8 @@ type Props = {
   focusItem?: { id: string; nonce: number } | null;
   /** Called once focusItem has been opened, or found not to exist. */
   onFocusItemConsumed?: () => void;
+  /** The notification bell, at the end of the header (desktop). */
+  notifications?: React.ReactNode;
 };
 
 // The active Routines surface: Inbox (the full feed, mostly reminders) plus
@@ -122,7 +126,7 @@ function navigateToMode(mode: string) {
 // ── Routine overview ──────────────────────────────────────────────────────────
 
 // ── Root ──────────────────────────────────────────────────────────────────────
-export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed }: Props) {
+export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed, notifications }: Props) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const ritualNow = useRitualNow();
   const confirm = useConfirm(); // still used by "Run now" (a non-delete action)
@@ -1195,6 +1199,7 @@ export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onE
                 New job
               </Button>
             ) : null}
+            {notifications}
             <SurfaceFocusButton />
           </div>
         </div>

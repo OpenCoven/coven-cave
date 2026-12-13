@@ -104,8 +104,7 @@ type ClientState = {
 
 type RingRecord = { seq: number; topic: CaveEventTopic; encoded: string; bytes: number };
 
-const encoder = new TextEncoder();
-const byteLength = (value: string) => encoder.encode(value).byteLength;
+const byteLength = (value: string) => Buffer.byteLength(value, "utf8");
 const zeroCounts = (): TopicCounts =>
   Object.fromEntries(CAVE_EVENT_TOPICS.map((topic) => [topic, 0])) as TopicCounts;
 
@@ -152,7 +151,8 @@ export function createEventBroker(options: EventBrokerOptions = {}): EventBroker
   const epoch = (options.newEpoch ?? randomUUID)();
   let seq = 0;
   const versions = zeroCounts();
-  const ring: RingRecord[] = [];
+  let ring: RingRecord[] = [];
+  let ringHead = 0;
   let ringBytes = 0;
   const clients = new Map<EventSocket, ClientState>();
   let heartbeat: unknown = null;
@@ -247,12 +247,13 @@ export function createEventBroker(options: EventBrokerOptions = {}): EventBroker
       } else {
         // The oldest sequence still replayable; everything after the cursor
         // must be in the ring, or the client has missed events.
-        const oldest = ring[0]?.seq ?? seq + 1;
+        const oldest = ring[ringHead]?.seq ?? seq + 1;
         if (resume.seq < oldest - 1) {
           counters.replayGaps += 1;
           if (!resync(socket, state, "replay-gap")) return;
         } else {
-          for (const record of ring) {
+          for (let i = ringHead; i < ring.length; i += 1) {
+            const record = ring[i];
             if (record.seq <= resume.seq || !state.topics.has(record.topic)) continue;
             if (!deliver(socket, record.encoded)) return;
             counters.replayed += 1;
@@ -376,12 +377,17 @@ export function createEventBroker(options: EventBrokerOptions = {}): EventBroker
       const bytes = byteLength(encoded);
       ring.push({ seq, topic, encoded, bytes });
       ringBytes += bytes;
-      while (ring.length > ringCountLimit || ringBytes > ringByteLimit) {
-        const evicted = ring.shift();
-        if (!evicted) break;
+      while (ring.length - ringHead > ringCountLimit || ringBytes > ringByteLimit) {
+        if (ringHead >= ring.length) break;
+        const evicted = ring[ringHead];
+        ringHead += 1;
         ringBytes -= evicted.bytes;
       }
-      for (const [socket, state] of [...clients]) {
+      if (ringHead > 0 && (ringHead === ring.length || (ringHead >= 512 && ringHead * 2 >= ring.length))) {
+        ring = ringHead === ring.length ? [] : ring.slice(ringHead);
+        ringHead = 0;
+      }
+      for (const [socket, state] of clients) {
         if (!state.helloed || !state.topics.has(topic)) continue;
         if (deliver(socket, encoded)) counters.delivered[topic] += 1;
       }
@@ -407,7 +413,7 @@ export function createEventBroker(options: EventBrokerOptions = {}): EventBroker
         replayGaps: counters.replayGaps,
         restartResyncs: counters.restartResyncs,
         acknowledgements: counters.acknowledgements,
-        ringEvents: ring.length,
+        ringEvents: ring.length - ringHead,
         ringBytes,
         closures: { ...counters.closures },
       };

@@ -58,7 +58,7 @@ assert.ok(workspaceSidebar.includes("renderProjectRows(rows)") && workspaceSideb
 assert.match(workspaceSidebar, /const sessionProjectById = useMemo\(\(\) => \{[\s\S]*?for \(const group of groups\)/, "recent-row project lookup derives from override-aware groups");
 assert.match(workspaceSidebar, /sessionProjectById\.get\(session\.id\)/, "recent rows pass project identity");
 assert.match(workspaceSidebar, /cnav__project-heading[\s\S]*?<ProjectAvatar name=\{name\} root=\{project\.projectRoot\} color=\{project\.projectColor\} size="sm"/, "renders ProjectAvatar tile in flat rows with the explicit project color");
-assert.match(workspaceSidebar, /<ul aria-label=\{name\}>/, "project lists remain accessible when the tile collapses");
+assert.match(workspaceSidebar, /<ul id=\{listId\} aria-label=\{name\}>/, "project lists remain accessible when the tile collapses");
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "should not render user plan footer");
 assert.doesNotMatch(workspaceSidebar, /cnav__group-name|cnav__group-meta|renderProjectGroup/, "the redundant project grouping branch is removed");
 // Quick actions are New chat alone: the Scheduled/Plugins icon chips and the

@@ -12,6 +12,7 @@ import {
 function installStorage(options: { throwOnWrite?: boolean } = {}) {
   const store = new Map<string, string>();
   (globalThis as { window?: unknown }).window = {
+    dispatchEvent: () => true,
     localStorage: {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => {
