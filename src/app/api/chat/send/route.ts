@@ -107,6 +107,7 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
+import { lastReportedRuntimeModels, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -395,6 +396,7 @@ import {
 import { claudeOpus5Routability } from "@/lib/server/claude-models";
 import {
   appliedModelControls,
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -3201,7 +3203,13 @@ async function postAdmittedChat(
     codexReasoningForwardable(codexDirectCapabilities, Boolean(codexResumeTarget));
   const copilotReasoningForwardingEnabled =
     Boolean(copilotStream) && copilotSupportsReasoningEffort(copilotCapability?.version ?? null);
+  // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+  // `coven run` launch, which passes its environment through to Claude Code.
+  // The SSH builder starts a remote process with its own environment.
+  const claudeEffortForwardingEnabled =
+    !sshRuntime && binding.harness === "claude" && localRuntimePlan?.runner === "coven";
   const forwardableControlParameters = new Set<string>([
+    ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
@@ -3403,12 +3411,29 @@ async function postAdmittedChat(
   const agyInventoryModels = agySelectedModel
     ? (await listAgyModelInventory(body.familiarId, { staleOk: true }).catch(() => null))?.models
     : undefined;
+  // Claude Code, Codex and Copilot report each model's own reasoning levels.
+  // A turn validates against the list the composer was offered (the model
+  // state route records it); only a turn that asks for a level before any list
+  // exists runs discovery here, and a failure leaves the fixed fallbacks.
+  const effortReportingHarness = !sshRuntime &&
+    (binding.harness === "claude" || binding.harness === "codex" || binding.harness === "copilot");
+  const requestsReasoningLevel = Boolean(
+    typeof body.reasoningEffort === "string" ||
+    (body.modelControls && typeof body.modelControls === "object" &&
+      ("reasoning" in body.modelControls || "performance" in body.modelControls)),
+  );
+  const effortInventoryModels = effortReportingHarness
+    ? lastReportedRuntimeModels(binding.harness, body.familiarId) ??
+      (requestsReasoningLevel
+        ? (await listRuntimeModelInventory(binding.harness, body.familiarId).catch(() => null))?.models
+        : undefined)
+    : undefined;
   // Controls are negotiated after model resolution and before any prompt or
   // argv is built. A native Hermes control is available only for its verified
   // Responses API transport; the CLI path must fail closed rather than quietly
   // turning a provider setting into prompt prose.
   const controlCapabilities = withForwardableRuntimeCliControls(
-    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels })
+    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels ?? effortInventoryModels })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     forwardableControlParameters,
   );
@@ -3437,6 +3462,14 @@ async function postAdmittedChat(
     codexReasoningForwardingEnabled || copilotReasoningForwardingEnabled
       ? controlValidation.values.reasoning ?? null
       : null;
+  const forwardClaudeEffort = controlCapabilities.some(
+    (capability) => capability.parameter === CLAUDE_EFFORT_CONTROL_PARAMETER,
+  ) ? controlValidation.values.reasoning ?? null : null;
+  // Set on the launch environment only for an explicit, validated pick; Auto
+  // leaves Claude Code on its own setting (including one the person exported).
+  if (forwardClaudeEffort && claudeEffortForwardingEnabled && localRuntimePlan) {
+    localRuntimePlan.env[CLAUDE_EFFORT_CONTROL_PARAMETER] = forwardClaudeEffort;
+  }
   const promptModelControls = promptOnlyModelControls(controlCapabilities, controlValidation.values);
   const appliedModelControlValues = appliedModelControls(controlCapabilities, controlValidation.values);
   const hermesReasoningEffort = controlCapabilities.some(

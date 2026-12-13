@@ -29,8 +29,27 @@ assert.deepEqual(normalizeCliRuntimeModels("claude", [
   { value: "haiku", resolvedModel: "claude-haiku-4-5-20251001", displayName: "Haiku 4.5" },
   { value: "unresolved-alias", displayName: "Alias" },
 ]), [
-  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5" },
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", runtimeDefault: true },
   { id: "anthropic/claude-haiku-4-5-20251001", label: "Haiku 4.5" },
+]);
+
+// Reported reasoning levels travel per model; a CLI whose list carries none
+// leaves the field off (unknown), and the runtime's default row is marked.
+assert.deepEqual(normalizeCliRuntimeModels("codex", [
+  { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra", isDefault: true, defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }, { reasoningEffort: "ultra" }, { reasoningEffort: "bogus" }] },
+  { model: "gpt-6-luna", displayName: "GPT-6 Luna", defaultReasoningEffort: "xhigh", supportedReasoningEfforts: ["low", "high"] },
+]), [
+  { id: "openai/gpt-6.3-astra", label: "GPT-6.3 Astra", efforts: ["low", "medium", "ultra"], defaultEffort: "medium", runtimeDefault: true },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", efforts: ["low", "high"] },
+]);
+assert.deepEqual(normalizeCliRuntimeModels("claude", [
+  { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "haiku", resolvedModel: "claude-haiku-4-5-20251001", displayName: "Haiku 4.5", supportsThinkingOff: true },
+]), [
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "medium", "high", "xhigh", "max"], runtimeDefault: true },
+  { id: "anthropic/claude-haiku-4-5-20251001", label: "Haiku 4.5", efforts: [] },
 ]);
 
 const methods: string[] = [];

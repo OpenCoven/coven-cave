@@ -390,6 +390,7 @@ import {
   type InitialCommandControls,
 } from "@/lib/command-controls";
 import {
+  carryModelControlValues,
   cleanModelControlValues,
   type ModelControlCapability,
   type ModelControlFamily,
@@ -2635,6 +2636,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [modelState, setModelState] = useState<ChatModelState | null>(null);
   const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
+  // Picks made before a model or harness switch, re-applied (to the nearest
+  // offered level) once the new model's capability report arrives.
+  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
+  const latestModelControlsRef = useRef<ModelControlValues>({});
+  useEffect(() => {
+    latestModelControlsRef.current = modelControls;
+  }, [modelControls]);
   // Send paths need the model selection synchronously. React state alone can
   // still expose the previous render between a picker action and its PATCH.
   const modelStateRef = useRef<ChatModelState | null>(null);
@@ -3412,18 +3420,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }, [refreshModelState]);
 
-  // A model switch can change the available families or values. Keep only
-  // explicit selections that remain valid; do not silently substitute a
-  // prompt value or a provider default.
+  // A model switch can change the available families or values. A pick the
+  // new report still offers stays; a Thinking level the new model lacks moves
+  // to its nearest level (never a costlier one on a tie) and says so; any
+  // other value is dropped. Nothing is substituted for a family left on Auto.
   useEffect(() => {
-    setModelControls((current) => Object.fromEntries(
-      Object.entries(current).filter(([family, value]) =>
-        modelCapabilities.some((capability) =>
-          capability.family === family && capability.values.some((option) => option.value === value),
-        ),
-      ),
-    ) as ModelControlValues);
-  }, [modelCapabilities]);
+    const carried = carriedModelControlsRef.current;
+    if (carried && modelCapabilities.length > 0) {
+      carriedModelControlsRef.current = null;
+      const { values, moved } = carryModelControlValues(modelCapabilities, carried);
+      setModelControls(values);
+      const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
+      if (moved.reasoning && thinking) {
+        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
+        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
+      }
+      return;
+    }
+    setModelControls((current) => carryModelControlValues(modelCapabilities, current).values);
+  }, [announce, modelCapabilities]);
 
   // The Thinking · Speed chips and the Tools → Response options sections edit
   // the same selection: an explicit value per family, or nothing (Auto), which
@@ -3466,6 +3481,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : sessionId ? "runtime-default" : "next-message";
       // A staged model switch invalidates every prior model's controls until
       // the scoped capability response arrives; never render/send stale native values.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       const current = modelStateRef.current;
@@ -3582,7 +3600,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       pendingModelOverrideRef.current = nextModel;
       pendingModelScopeRef.current = "next-message";
       // A runtime switch invalidates the previous runtime's controls before
-      // the async scoped capability refresh returns.
+      // the async scoped capability refresh returns. The Thinking level is
+      // carried: every harness shares one scale of level names.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       // Optimistic: the chip flips immediately; the refetch reconciles.
