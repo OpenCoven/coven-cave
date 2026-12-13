@@ -3624,6 +3624,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const tabs = page.getByTestId("code-open-file-tabs");
     await tree.getByText("flux.ts", { exact: true }).click();
     await desk.getByRole("button", { name: "Edit" }).click();
+    await expect(desk.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
     await page.keyboard.press("Escape");
@@ -4011,6 +4012,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer).toContainText("export const flux = 1;");
     await viewer.getByRole("button", { name: "Edit" }).click();
+    await expect(viewer.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("// SAVED");
     // The agent touches the file: the viewer reads it again, and that read is slow.
@@ -4055,6 +4057,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
     const viewer = page.locator(".code-room__viewer");
     await viewer.getByRole("button", { name: "Edit" }).click();
+    await expect(viewer.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
     await steps.getByRole("tab", { name: "Changes" }).click();
