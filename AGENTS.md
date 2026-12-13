@@ -69,6 +69,10 @@ Use the existing Git-only secret and attribution hooks, installed with
 `bash scripts/install-git-hooks.sh`; never replace safety hooks with an empty
 path.
 
+## String handling and workflow conventions
+
+Run `pnpm check:security-policy` before staging and `pnpm check:security-policy --staged` for the index. Prefer string operations and one level of unbounded repetition. Use `src/lib/string-literals.ts` for quoted HTML values or literal pattern fragments, and the appropriate platform API for other contexts. For candidate validation, follow the cache-free setup in `.github/workflows/full-validation.yml`. Keep the CodeQL schedule intact. See [maintenance and scope](docs/workflows/security-conventions.md).
+
 ## Pull-request Review Standard
 
 A review request is **read-only** unless repairs are separately authorized.

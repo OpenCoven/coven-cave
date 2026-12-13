@@ -116,6 +116,8 @@ jobs:
 
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # Compare the synthetic PR merge to its actual first parent in lint.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
@@ -136,6 +138,8 @@ jobs:
       - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+        env:
+          CAVE_POLICY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
       - run: pnpm typecheck
       - run: pnpm check:tests-wired
       # Each suite must report its own result even when an earlier step failed:
