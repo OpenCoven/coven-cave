@@ -57,6 +57,7 @@ export type WorkflowBuilderStudioProps = {
   /** A draft to reopen; otherwise the last draft, or a new one. */
   savedFlow?: FlowDoc;
   draftId?: string | null;
+  onOpenRoutine: (id: string) => void;
   onExit: () => void;
   onRetryFamiliars: () => void;
   onSessionsChanged: () => void;
@@ -228,6 +229,7 @@ export function WorkflowBuilderStudio(props: WorkflowBuilderStudioProps) {
               key={store.flowId}
               store={store}
               familiars={familiars}
+              onOpenRoutine={props.onOpenRoutine}
               onNewDraft={startNewDraft}
               onKeepCopy={() => {
                 const copy = newBuilderStore(browserBuilderStorage(), { familiarId: familiar?.id ?? null, sessionId: null });

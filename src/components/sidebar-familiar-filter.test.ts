@@ -26,7 +26,7 @@ assert.doesNotMatch(
 );
 
 // The horizontal dock is gone, and the profile switcher is not in the left
-// panel: scope selection lives in the top bars (FamiliarMenuBar on desktop, the
+// panel: scope selection lives in the chrome (the familiar column on desktop, the
 // mobile top bar). The sidebar is pure navigation.
 assert.doesNotMatch(sidebar, /<FamiliarDock/, "the horizontal familiar dock is replaced");
 assert.doesNotMatch(

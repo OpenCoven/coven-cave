@@ -45,6 +45,7 @@ assert.deepEqual(
     "frontend-bundle",
     "frontend-e2e",
     "frontend-e2e-agentic",
+    "frontend-e2e-build",
     "frontend-validation",
     "ios",
     "paths",
@@ -175,6 +176,7 @@ for (const output of ["phones", "e2e_shards", "e2e_shard_total", "e2e_mode", "e2
 assert.deepEqual(
   defaultE2e.env,
   {
+    CAVE_E2E_SKIP_BUILD: "1",
     PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
     PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
     CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
@@ -296,6 +298,8 @@ const expectedSubordinateJobGuards = {
     "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "frontend-e2e-build":
+    "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-agentic":

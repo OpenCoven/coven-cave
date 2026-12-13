@@ -34,6 +34,7 @@ import { relativeTime } from "@/lib/relative-time";
 import type { Familiar } from "@/lib/types";
 import { WorkflowBuilderCanvas, type StepRunState } from "./workflow-builder-canvas";
 import { WorkflowStepConnections } from "./workflow-step-connections";
+import { WorkflowActivation } from "./workflow-activation";
 import { WorkflowBuilderInspector } from "./workflow-builder-inspector";
 import { WorkflowBuilderRunLog } from "./workflow-builder-run-log";
 import { useWorkflowTestRun } from "./use-workflow-test-run";
@@ -52,12 +53,13 @@ type Props = {
   familiars: readonly Familiar[];
   /** Starter prompts for an empty draft; each sends into the chat. */
   starters: ReactNode;
+  onOpenRoutine: (id: string) => void;
   onKeepCopy: () => void;
   onNewDraft: () => void;
   onDiscardDraft: () => void;
 };
 
-export function WorkflowBuilderPane({ store, familiars, starters, onKeepCopy, onNewDraft, onDiscardDraft }: Props) {
+export function WorkflowBuilderPane({ store, familiars, starters, onOpenRoutine, onKeepCopy, onNewDraft, onDiscardDraft }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const conflict = useSyncExternalStore(store.subscribe, store.hasConflict, store.hasConflict);
   const { doc } = state;
@@ -65,6 +67,7 @@ export function WorkflowBuilderPane({ store, familiars, starters, onKeepCopy, on
   const { announce } = useAnnouncer();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
@@ -227,6 +230,9 @@ export function WorkflowBuilderPane({ store, familiars, starters, onKeepCopy, on
           {status === "saved" ? "Saved" : "Save"}
         </Button>
         <OverflowMenu ariaLabel="More workflow actions" size="sm" placement="bottom-end" minWidth={220}>
+          <PopoverItem icon="ph:clock" disabled={!state.saved} onSelect={() => setReviewing(true)}>
+            Review activation
+          </PopoverItem>
           <PopoverItem icon="ph:arrow-counter-clockwise" disabled={!canUndo(state)} onSelect={() => { store.dispatch({ type: "undo" }); announce("Undid the last change."); }}>
             Undo
           </PopoverItem>
@@ -252,6 +258,9 @@ export function WorkflowBuilderPane({ store, familiars, starters, onKeepCopy, on
           </PopoverItem>
         </OverflowMenu>
       </header>
+      {reviewing && state.saved && (
+        <WorkflowActivation onKeepCopy={onKeepCopy} onOpenRoutine={onOpenRoutine} key={doc.id} id={doc.id} savedAt={state.saved.updatedAt} clean={status === "saved" && !conflict} onClose={() => setReviewing(false)} />
+      )}
 
       {conflict ? (
         <div className="wfb-pane__banner">

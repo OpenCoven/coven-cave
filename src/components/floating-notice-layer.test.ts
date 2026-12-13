@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const notice = readFileSync(new URL("../styles/floating-notice.css", import.meta.url), "utf8");
-const agenda = readFileSync(new URL("../styles/globals/calendar-agenda.css", import.meta.url), "utf8");
+const agenda = readFileSync(new URL("../styles/chat-list.css", import.meta.url), "utf8");
 
 // The floating notice shares a stacking context with the page beneath it, so
 // its anchor must outrank that page's sticky layers. On phones the chat list's

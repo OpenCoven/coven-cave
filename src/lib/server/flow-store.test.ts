@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { saveFlow, loadFlow } from "./flow-store.ts";
+import { saveFlow, loadFlow, linkAutomation, deleteFlow } from "./flow-store.ts";
 import type { FlowDoc } from "../flow/flow-doc.ts";
 
 const dir = await mkdtemp(path.join(tmpdir(), "coven-flow-store-"));
@@ -84,6 +84,13 @@ try {
     ["e-valid"],
     "only the edge whose source and target both exist survives coercion",
   );
+  await linkAutomation(flow.id, "workflow-owner");
+  await saveFlow({ ...winner, name: "Changed after activation" });
+  await assert.rejects(deleteFlow(flow.id), /deactivate/);
+  await assert.rejects(deleteFlow(flow.id, async () => false), /deactivate/);
+  assert.ok(await loadFlow(flow.id));
+  assert.equal(await deleteFlow(flow.id, async id => id === "workflow-owner"), true);
+  assert.equal(await loadFlow(flow.id), null);
 } finally {
   await rm(dir, { recursive: true, force: true });
   delete process.env.COVEN_FLOWS_DIR;

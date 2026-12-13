@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
 import "@/styles/empty-workspace.css";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useShowThinking } from "@/lib/reasoning-visibility";
@@ -4362,7 +4364,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const modelHarness = canonicalHarnessId(modelState?.harness ?? session?.harness ?? familiar.harness ?? "claude");
   // Stable model menu for the composer chip (independent of the /model
   // autocomplete below, which is null outside `/model <arg>` position).
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost);
+  const credentialScope = JSON.stringify([familiar.id, sessionId ?? null, modelHarness]);
+  const [credentialPick, setCredentialPick] = useState<{
+    scope: string;
+    mode: "api-key" | "runtime";
+  } | null>(null);
+  const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
+  const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
+  const savedMode = sessionId && modelState?.authentication?.sessionId === sessionId
+    ? modelState.authentication.mode
+    : undefined;
+  const inferredMode = lastCredentialRoute === `chat-key:${modelHarness}` ? "api-key"
+    : lastCredentialRoute === `native:pinned:${modelHarness}` ? "runtime" : "default";
+  const effectiveCredentialMode = credentialMode ?? savedMode ?? inferredMode;
+  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode === "api-key" ? "api-key" : "runtime");
   const composerModelOptions = composerModelInventory.models;
   const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
   const composerModelValue =
@@ -4421,6 +4436,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
   const composerResponseSections: ComposerOptionSection[] = [
+    ...(modelHarness === "claude" || modelHarness === "codex" ? [{
+      id: "authentication",
+      label: "Authentication",
+      value: effectiveCredentialMode,
+      ...(effectiveCredentialMode === "api-key" ? {
+        note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
+      } : {}),
+      options: [
+        ...(effectiveCredentialMode === "default" ? [{ value: "default", label: "Familiar default", disabled: true }] : []),
+        { value: "runtime", label: "Runtime sign-in" },
+        { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
+      ],
+      onChange: (mode: string) => {
+        if (mode === "api-key" || mode === "runtime") setCredentialPick({ scope: credentialScope, mode });
+      },
+    }] : []),
     {
       id: "access",
       label: "Access",
@@ -6079,6 +6110,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         body: JSON.stringify({
           familiarId: familiar.id,
           prompt: submitPrompt,
+          ...(credentialMode ? { credentialMode } : {}),
           runId,
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),
@@ -7330,7 +7362,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     }, 0);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId, firstUse.payload?.state.step]);
 
   // "Start a task" tail end: the first send's "session" event hands over the
@@ -8016,7 +8047,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setPendingBranchParent(undefined);
       promptEnhance.reset();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
   // Re-read the per-session dismiss flag whenever the active chat changes, so
@@ -8181,7 +8211,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         inputRef.current?.focus();
       },
     }),
-    [], // eslint-disable-line react-hooks/exhaustive-deps
+    [],
   );
 
   // The linked-context strip (task/GitHub chips + link/create affordances)
@@ -11237,6 +11267,26 @@ const ToolProjectRootContext = createContext<string | null>(null);
 // itself recoverable). Undo requires a two-step arm→confirm to avoid an
 // accidental one-click revert, and is only offered when the target resolves to
 // a repo-relative path under the project root.
+async function revertFileChangeRequest(
+  projectRoot: string,
+  relPath: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/changes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectRoot, path: relPath, confirmUntracked: true }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error || `revert failed (${res.status})` };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error)?.message ?? "revert failed" };
+  }
+}
+
 function EditCardActions({
   targetFile,
   diff,
@@ -11268,18 +11318,12 @@ function EditCardActions({
     if (!projectRoot || !relPath) return;
     setState("reverting");
     setErr(null);
-    try {
-      const res = await fetch("/api/changes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectRoot, path: relPath, confirmUntracked: true }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) throw new Error(json?.error || `revert failed (${res.status})`);
+    const result = await revertFileChangeRequest(projectRoot, relPath);
+    if (result.ok) {
       setState("reverted");
       window.dispatchEvent(new CustomEvent("cave:changes-refresh"));
-    } catch (e) {
-      setErr((e as Error)?.message ?? "revert failed");
+    } else {
+      setErr(result.error);
       setState("error");
     }
   };
