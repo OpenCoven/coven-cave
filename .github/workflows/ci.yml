@@ -84,7 +84,13 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: ./.github/actions/setup-cave-node
+      - uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: pnpm/action-setup@e2e3942b5f25a6b0a7f2e3a8b6b9f4f4f6c2a3b1 # v4
+        with:
+          run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:api
 
