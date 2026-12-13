@@ -79,7 +79,7 @@ assert.match(
   /\.tray-quick-chat__pane\[hidden\] \{\s*\n\s*display: none;/,
   "the pane's display:flex must not defeat the hidden attribute",
 );
-const threadCss = readFileSync(new URL("../styles/globals/surface-chat-overlays.css", import.meta.url), "utf8");
+const threadCss = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
 const threadLayout = threadCss.match(/\.quick-chat-thread \{([^}]*)\}/)?.[1] ?? "";
 assert.match(threadLayout, /flex: 1;\s*min-height: 0;/, "the thread fills the available tray height");
 assert.doesNotMatch(threadLayout, /max-height:/, "the thread has no viewport height cap");

@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
 import "@/styles/thread-signal-launch.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";

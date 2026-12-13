@@ -1,3 +1,456 @@
+/* ── Quick Chat conversation thread ─────────────────────────── */
+.quick-chat-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hairline) transparent;
+}
+.quick-chat-thread::-webkit-scrollbar {
+  width: 8px;
+}
+.quick-chat-thread::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: var(--radius-pill);
+}
+
+/* Turns — user right-aligned; familiar left with an avatar gutter. */
+.quick-chat-turn {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.quick-chat-turn--user {
+  justify-content: flex-end;
+}
+.quick-chat-turn--familiar {
+  align-items: flex-start;
+}
+.quick-chat-turn--familiar > :first-child {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.quick-chat-bubble {
+  min-width: 0;
+  border-radius: var(--radius-panel, 14px);
+  padding: var(--space-2) 11px;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.quick-chat-bubble--user {
+  max-width: 84%;
+  color: var(--text-primary);
+  background: color-mix(in oklch, var(--accent-presence) 20%, var(--bg-base));
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 34%, transparent);
+  border-bottom-right-radius: 5px;
+}
+.quick-chat-bubble--familiar {
+  max-width: calc(100% - 28px);
+  background: color-mix(in oklch, var(--bg-raised) 60%, var(--bg-base));
+  border: 1px solid var(--border-hairline);
+  border-bottom-left-radius: 5px;
+}
+
+/* Markdown reply — trim create-markdown's default block margins in the bubble. */
+.quick-chat-md > .cave-md > :first-child {
+  margin-top: 0;
+}
+.quick-chat-md > .cave-md > :last-child {
+  margin-bottom: 0;
+}
+.quick-chat-md pre {
+  white-space: pre-wrap;
+}
+
+/* Per-turn actions (copy / regenerate) — quiet until the reply is hovered. */
+.quick-chat-turn__actions {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+  opacity: 0.55;
+  transition: opacity var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+.quick-chat-bubble--familiar:hover .quick-chat-turn__actions,
+.quick-chat-turn__actions:focus-within {
+  opacity: 1;
+}
+.quick-chat-turn__error {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+}
+
+/* Streaming affordances: a blinking caret and a three-dot "thinking" pulse. */
+.quick-chat-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: var(--accent-presence);
+  animation: quick-chat-caret-blink 1s steps(2, start) infinite;
+}
+@keyframes quick-chat-caret-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-chat-caret {
+    animation: none;
+  }
+  .quick-chat-caret {
+    opacity: 1;
+  }
+}
+
+/* Empty state — a friendly nudge + one-tap starters. */
+.quick-chat-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  text-align: center;
+}
+.quick-chat-empty__glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  color: var(--accent-presence);
+  background: color-mix(in oklch, var(--accent-presence) 12%, transparent);
+}
+.quick-chat-empty__title {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.quick-chat-empty__hint {
+  max-width: 20rem;
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+.quick-chat-empty__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--space-1);
+}
+.quick-chat-chip {
+  border-radius: var(--radius-pill);
+}
+
+/* Reply recommendation — a proposed next reply offered above the composer,
+ * Tab-to-autofill once a familiar has replied (shared overlay + tray). */
+.quick-chat-reco {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2) 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 6%, var(--bg-raised));
+}
+.quick-chat-reco__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent-presence);
+}
+.quick-chat-reco__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.quick-chat-reco__text--preview {
+  color: var(--fg-muted);
+}
+.quick-chat-reco__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.quick-chat-reco__kbd {
+  font-size: var(--text-2xs);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+  color: var(--fg-muted);
+}
+.quick-chat-reco__shimmer {
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--fg-muted) 12%, transparent) 25%,
+    color-mix(in oklch, var(--fg-muted) 22%, transparent) 50%,
+    color-mix(in oklch, var(--fg-muted) 12%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: quick-chat-reco-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes quick-chat-reco-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-chat-reco__shimmer {
+    animation: none;
+  }
+}
+
+/* Next-path suggestions — the agent's parseable trailer surfaced as tap-to-fill
+ * chips on the latest familiar reply (shared overlay + tray). Same accent-tint
+ * language as the main chat's .cave-next-path, sized for the compact tray.
+ * `.ui-btn.` specificity: the chips ride the shared Button primitive, so the
+ * base .ui-btn geometry (32px, nowrap) must lose here. */
+.quick-chat-next-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+.ui-btn.quick-chat-next-path {
+  height: auto;
+  min-height: 24px;
+  padding: 3px 10px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 38%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+  color: var(--text-secondary);
+}
+.ui-btn.quick-chat-next-path:hover {
+  background: color-mix(in oklch, var(--accent-presence) 18%, transparent);
+  border-color: var(--accent-presence);
+  color: var(--text-primary);
+}
+
+/* Composer — textarea + action row pinned to the bottom (shared overlay + tray). */
+.quick-chat-overlay__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+  background: color-mix(in oklch, var(--bg-raised) 30%, transparent);
+}
+.quick-chat-overlay__error {
+  font-size: 11.5px;
+  color: var(--color-danger);
+}
+.quick-chat-overlay__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.quick-chat-overlay__actions button:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+/* Composer meta chips (cave-fdt5): thinking/speed/model as quiet pills
+   instead of a plain-text run-on sentence. */
+.quick-chat-meta-chips {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+.quick-chat-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  padding: 1px 7px;
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.quick-chat-meta-chip:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A disabled Send at 50% opacity over the dark composer was near-invisible —
+   keep the control legible as "present but not ready" (cave-fdt5). */
+.quick-chat-overlay__actions .ui-btn--primary:disabled {
+  opacity: 1;
+  border-color: var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+/* Drag-and-drop attachments — the composer footer is the drop target; the
+ * counted enter/leave handlers (shared useAttachmentStaging) keep this veil
+ * steady while the drag crosses child elements. */
+.quick-chat-overlay__composer--drop {
+  outline: 1.5px dashed var(--accent-presence);
+  outline-offset: -4px;
+}
+.quick-chat-dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-presence);
+  background: color-mix(in oklch, var(--bg-base) 78%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* Staged-file chips (above the actions row) and the paperclip line a sent
+ * user turn keeps in its bubble. */
+.quick-chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.quick-chat-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 2px var(--space-1) 2px var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.quick-chat-attachment-chip__name {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-chat-bubble__files {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Queued messages — parked while a reply streams, auto-send on settle. The
+ * tinted border echoes the reply-recommendation strip: "held, not lost". */
+.quick-chat-queued {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.quick-chat-queued__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px var(--space-1) 2px var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px dashed color-mix(in oklch, var(--accent-presence) 45%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 6%, transparent);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.quick-chat-queued__steer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.quick-chat-queued__steer[aria-disabled="true"] {
+  cursor: default;
+}
+.quick-chat-queued__steer:focus-visible {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: 2px;
+  border-radius: calc(var(--radius-control) - 2px);
+}
+.quick-chat-queued__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-chat-queued__count {
+  flex-shrink: 0;
+  font-size: var(--text-2xs);
+  color: var(--fg-muted);
+}
+
+
+/* Quick Chat tray header. */
+.quick-chat-overlay__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
+}
+
+/* Context bar — familiar picker (grows) + compact thinking/speed selects. */
+.quick-chat-overlay__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
 /* Quick Chat details shared by the tray and notch panes (#6421).
  * Component-imported by quick-chat-controls.tsx, after cave-composer.css, so
  * only /quick-chat pays for it and its overrides land later in the cascade. */
