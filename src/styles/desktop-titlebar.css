@@ -268,6 +268,13 @@
     justify-content: center;
     padding-inline: 0;
   }
+  /* Collapsed, the toggle and the history pair stack on the icon axis. */
+  .shell-compact-nav > .shell-nav-head,
+  .shell-compact-nav > .shell-nav-head > .shell-top-history {
+    flex-direction: column;
+    height: auto;
+    gap: var(--space-1);
+  }
   /* One glyph size across the row (CAVE_ICON_SIZE.shellToggle, 14px). */
   .shell-nav-head .shell-top-toggle svg {
     width: var(--icon-sm);

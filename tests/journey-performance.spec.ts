@@ -440,7 +440,7 @@ const JOURNEYS: Record<JourneyName, { prepare?: (run: Run) => Promise<void>; run
       const { page } = run;
       const search = page.locator('[aria-label="Search Cave"]').filter({ visible: true }).first();
       const opened = await run.mark("settings-visible");
-      // A closed desktop sidebar keeps only its toggle; ⌘K is the same one step.
+      // A closed desktop sidebar has no search button; ⌘K is the same one step.
       await run.step(async () => {
         if (await search.isVisible()) await search.click();
         else await page.keyboard.press("ControlOrMeta+k");

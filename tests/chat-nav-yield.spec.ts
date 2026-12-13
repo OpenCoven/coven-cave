@@ -128,8 +128,10 @@ test.describe("Chat list fit on a narrow desktop window", () => {
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
-    // The closed sidebar keeps its toggle and page icons, not the history pair.
-    await expect(page.locator(".shell-top-history")).toHaveCount(0);
+    // The closed sidebar keeps its toggle, the history pair and page icons, not search.
+    const strip = page.getByRole("complementary", { name: "Compact sidebar" });
+    await expect(strip.getByRole("button", { name: "Go back", exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Search Cave" })).toHaveCount(0);
     const tasks = page.getByRole("complementary", { name: "Compact sidebar" }).getByRole("button", { name: /^Tasks/ });
     await tasks.focus();
     await page.keyboard.press("Enter");

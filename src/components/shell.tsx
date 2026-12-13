@@ -1139,14 +1139,20 @@ function ShellInner({
   );
   // The desktop window has no title row: the sidebar's own top row holds the
   // toggle, history and search, and drags the window on macOS. Collapsed, the
-  // strip keeps only the toggle. While the strip folds away (navOpen already
-  // true) it holds an empty row, so there is never a second live toggle.
+  // strip stacks the toggle over Back and Forward: many pages open with the
+  // sidebar closed, and they still need one-click history. While the strip
+  // folds away (navOpen already true) it holds an empty row, so no control is
+  // ever drawn twice.
   const navHead = (expanded: boolean) => (
     <div className="shell-nav-head" data-tauri-drag-region="deep">
-      {expanded || !navOpen ? navToggle : null}
+      {expanded || !navOpen ? (
+        <>
+          {navToggle}
+          <DesktopHistoryNav navigation={historyNavigation} />
+        </>
+      ) : null}
       {expanded ? (
         <>
-          <DesktopHistoryNav navigation={historyNavigation} />
           {onOpenSearch ? (
             <IconButton
               icon="ph:magnifying-glass"

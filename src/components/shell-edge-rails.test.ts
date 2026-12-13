@@ -40,10 +40,10 @@ assert.match(
 );
 assert.match(
   shell,
-  /const navHead = \(expanded: boolean\) => \(\s*<div className="shell-nav-head" data-tauri-drag-region="deep">\s*\{expanded \|\| !navOpen \? navToggle : null\}\s*\{expanded \? \([\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?aria-label="Search Cave"[\s\S]*?\) : null\}/,
-  "the sidebar's top row holds the toggle, history and search; collapsed, only the toggle",
+  /const navHead = \(expanded: boolean\) => \(\s*<div className="shell-nav-head" data-tauri-drag-region="deep">\s*\{expanded \|\| !navOpen \? \(\s*<>\s*\{navToggle\}\s*<DesktopHistoryNav navigation=\{historyNavigation\} \/>\s*<\/>\s*\) : null\}\s*\{expanded \? \([\s\S]*?aria-label="Search Cave"[\s\S]*?\) : null\}/,
+  "the sidebar's top row holds the toggle, history and search; collapsed, the toggle and history",
 );
-assert.match(shell, /shell-compact-nav[\s\S]{0,400}?\{navHead\(false\)\}/, "the collapsed strip keeps only the toggle");
+assert.match(shell, /shell-compact-nav[\s\S]{0,400}?\{navHead\(false\)\}/, "the collapsed strip keeps the toggle and history");
 assert.match(shell, /\{!isMobile && navOpen \? navHead\(true\) : null\}/, "the open sidebar carries the whole row"
 );
 // With a familiar column (desktop), the column holds only the familiar
