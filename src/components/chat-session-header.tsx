@@ -136,6 +136,25 @@ export function SessionOverflowMenu({
     },
   };
 
+  const leadingSections = sections.filter((section) => !section.some((item) => item.danger));
+  const dangerSections = sections.filter((section) => section.some((item) => item.danger));
+  const renderItem = (item: (typeof sections)[number][number]) => (
+    <PopoverItem
+      key={item.id}
+      icon={item.icon}
+      checked={item.checked}
+      // Only `thinking` carries `checked` here, and it is an
+      // independent on/off toggle, not one of a set.
+      checkedRole="checkbox"
+      disabled={item.disabled}
+      danger={item.danger}
+      title={item.title}
+      onSelect={handlers[item.id]}
+    >
+      {item.label}
+    </PopoverItem>
+  );
+
   return (
     <>
       <button
@@ -164,25 +183,10 @@ export function SessionOverflowMenu({
       >
         <div ref={menuRef} onKeyDown={onBodyKeyDown}>
           <PopoverBody role="menu" ariaLabel="Chat options">
-            {sections.map((section, si) => (
+            {leadingSections.map((section, si) => (
               <Fragment key={si}>
                 {si > 0 ? <PopoverSeparator /> : null}
-                {section.map((item) => (
-                  <PopoverItem
-                    key={item.id}
-                    icon={item.icon}
-                    checked={item.checked}
-                    // Only `thinking` carries `checked` here, and it is an
-                    // independent on/off toggle, not one of a set.
-                    checkedRole="checkbox"
-                    disabled={item.disabled}
-                    danger={item.danger}
-                    title={item.title}
-                    onSelect={handlers[item.id]}
-                  >
-                    {item.label}
-                  </PopoverItem>
-                ))}
+                {section.map(renderItem)}
               </Fragment>
             ))}
             {onOpenGuidance ? <><PopoverSeparator /><PopoverItem onSelect={() => { close(); onOpenGuidance(); }}>{guidanceLabel}</PopoverItem></> : null}
@@ -205,6 +209,15 @@ export function SessionOverflowMenu({
                 ))}
               </>
             ) : null}
+            {/* Delete is always last and alone (#6927). The guidance row and
+                the coven list used to render after it, leaving the only
+                destructive item mid-menu. */}
+            {dangerSections.map((section, si) => (
+              <Fragment key={`danger-${si}`}>
+                <PopoverSeparator />
+                {section.map(renderItem)}
+              </Fragment>
+            ))}
           </PopoverBody>
         </div>
       </Popover>

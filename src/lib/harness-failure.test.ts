@@ -124,6 +124,9 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   assert.ok(codex);
   assert.equal(codex.kind, "configuration", "key-specific failures take priority over generic login advice");
   assert.equal(codex.loginCommand, null, "a shell login cannot repair a scoped API key");
+  for (const message of ["Incorrect API key provided", "invalid_api_key"]) {
+    assert.equal(parseHarnessAuthFailure(message, "codex")?.kind, "configuration");
+  }
   assert.equal(parseHarnessAuthFailure("api key missing", "copilot")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("invalid x-api-key", "claude")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("credentials expired", "claude")?.kind, "login", "expired CLI credentials still need sign-in");

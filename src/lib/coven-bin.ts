@@ -29,13 +29,14 @@ import os from "node:os";
 import path from "node:path";
 import {
   scrubInheritedProcessModeEnv,
+  scrubLauncherClaudeSessionEnv,
   scrubSidecarInternalEnv,
   vaultFreeDiscoveryEnv,
 } from "./child-spawn-env.ts";
 import { covenHomePath } from "./coven-home.ts";
 import { caveHome } from "./coven-paths.ts";
 import { managedNodePaths, managedNodeSpawnEnv } from "./server/managed-node-toolchain.ts";
-import { loadVaultMap } from "./vault.ts";
+import { loadVaultKeyRecord } from "./vault-keys.ts";
 import { isWindowsRemoteExecutablePath } from "./windows-local-path.ts";
 
 export { scrubSidecarInternalEnv } from "./child-spawn-env.ts";
@@ -114,7 +115,7 @@ type DiscoveryOptions = {
 function discoveryOptions(options: CovenSpawnEnvOptions = {}): DiscoveryOptions {
   return {
     env: options.discoveryEnv ??
-      vaultFreeDiscoveryEnv(process.env, loadVaultMap(true)),
+      vaultFreeDiscoveryEnv(process.env, loadVaultKeyRecord()),
     deadline: options.discoveryDeadline,
     now: options.now ?? Date.now,
   };
@@ -1139,7 +1140,7 @@ function spawnEnv(
   // starts, and every shell under them otherwise run in Cave's process mode
   // (#5731). The PTY terminal already drops it; this keeps the two in step.
   return withCovenWrapperWindowPolicy(
-    scrubSidecarInternalEnv(scrubInheritedProcessModeEnv(env)),
+    scrubSidecarInternalEnv(scrubLauncherClaudeSessionEnv(scrubInheritedProcessModeEnv(env))),
     process.platform,
     false,
   );

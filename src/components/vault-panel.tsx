@@ -210,6 +210,7 @@ function AddMappingForm({
       announce(isBatch
         ? `Saved ${pasteResult.entries.length} Vault entries.`
         : `Saved ${normalizeVaultKey(key)}.`);
+      window.dispatchEvent(new Event("cave:vault-changed"));
       onSaved();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Couldn't save the variable. Try again.";
@@ -413,11 +414,12 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
     scheduleDelete(mapping, `secret “${key}”`, async () => {
       setMappings((prev) => prev.filter((m) => m.key !== key));
       try {
-        await fetch("/api/vault", {
+        const response = await fetch("/api/vault", {
           method: "DELETE",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ key }),
         });
+        if (response.ok) window.dispatchEvent(new Event("cave:vault-changed"));
       } finally {
         await load();
       }
@@ -446,6 +448,7 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
       if (!response.ok || !payload.ok || !payload.scope) {
         throw new Error(payload.error || "Couldn't update the familiar grant.");
       }
+      window.dispatchEvent(new Event("cave:vault-changed"));
       setMappings((current) => current.map((item) =>
         item.key === mapping.key ? { ...item, scope: payload.scope! } : item));
       announce(

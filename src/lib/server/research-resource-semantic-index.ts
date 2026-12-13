@@ -7,6 +7,8 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  watch,
+  type FSWatcher,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { rename as renameFile } from "node:fs/promises";
@@ -589,7 +591,25 @@ export async function openResearchResourceSemanticIndex(
   }
   const openedIdentity = lstatSync(file);
   let closedForRebuild = false;
-  let watcher: ReturnType<typeof setInterval> | null = null;
+  let fsWatcher: FSWatcher | null = null;
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  const stopWatcher = (): void => {
+    if (fsWatcher) {
+      try { fsWatcher.close(); } catch { /* ignore */ }
+      fsWatcher = null;
+    }
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+  const checkRebuildMarker = (): void => {
+    try {
+      if (hasActiveRebuildMarker(file)) controller.closeForRebuild();
+    } catch {
+      controller.closeForRebuild();
+    }
+  };
   const controller: CanonicalHandleController = {
     closeForRebuild() {
       if (!database) return;
@@ -598,8 +618,7 @@ export async function openResearchResourceSemanticIndex(
         database.close();
       } finally {
         database = null;
-        if (watcher) clearInterval(watcher);
-        watcher = null;
+        stopWatcher();
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller);
         if (controllers?.size === 0) canonicalHandleControllers.delete(file);
@@ -609,14 +628,19 @@ export async function openResearchResourceSemanticIndex(
   const controllers = canonicalHandleControllers.get(file) ?? new Set<CanonicalHandleController>();
   controllers.add(controller);
   canonicalHandleControllers.set(file, controllers);
-  watcher = setInterval(() => {
-    try {
-      if (hasActiveRebuildMarker(file)) controller.closeForRebuild();
-    } catch {
-      controller.closeForRebuild();
-    }
-  }, 25);
-  watcher.unref();
+  try {
+    fsWatcher = watch(/* turbopackIgnore: true */ path.dirname(file), { persistent: false }, () => {
+      checkRebuildMarker();
+    });
+    fsWatcher.on("error", () => {
+      stopWatcher();
+      fallbackTimer = setInterval(checkRebuildMarker, 1_000);
+      fallbackTimer.unref();
+    });
+  } catch {
+    fallbackTimer = setInterval(checkRebuildMarker, 1_000);
+    fallbackTimer.unref();
+  }
   if (hasActiveRebuildMarker(file)) {
     controller.closeForRebuild();
     throw staleIndex("Research semantic index is rebuilding");
@@ -834,8 +858,7 @@ export async function openResearchResourceSemanticIndex(
 
     close() {
       if (!database) return;
-      if (watcher) clearInterval(watcher);
-      watcher = null;
+      stopWatcher();
       const controllers = canonicalHandleControllers.get(file);
       controllers?.delete(controller);
       if (controllers?.size === 0) canonicalHandleControllers.delete(file);

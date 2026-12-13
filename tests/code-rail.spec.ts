@@ -302,7 +302,7 @@ test.describe("code rail beside chat", () => {
     await expect(rail).toBeVisible({ timeout: RAIL_MOUNT_TIMEOUT });
 
     await rail.getByRole("button", { name: "Changes", exact: true }).click();
-    const review = rail.getByRole("button", { name: "Review changes in a new session" });
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
     await expect(review).toBeVisible({ timeout: 15_000 });
     await expect(review).toBeEnabled();
 
