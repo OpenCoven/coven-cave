@@ -277,7 +277,9 @@ async function toggleGitHubRepoWatchRequest(repo: string, watched: boolean): Pro
   try {
     const res = await fetch("/api/github/subscriptions", { cache: "no-store" });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.ok) return false;
+    if (!res.ok || !data?.ok) {
+      return false;
+    }
     const repos: string[] = Array.isArray(data?.prefs?.repos) ? data.prefs.repos : [];
     const next = watched ? repos.filter((r) => r !== repo) : [...new Set([...repos, repo])];
     const body = watched ? { repos: next } : { repos: next, enabled: true };

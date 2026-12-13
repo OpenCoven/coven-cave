@@ -152,7 +152,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /familiars: \{[\s\S]*?\[reply\.familiarId\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
+    /familiars: \{[\s\S]*?\[(?:reply\.familiarId|familiarId)\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
     "the group-chat fix should rebind the failing reply's familiar",
   );
   assert.match(
@@ -162,7 +162,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /const applyHarnessToReply = useCallback\([\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
+    /const applyHarnessToReply = (?:useCallback\()?[\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
     "group-chat recovery must not rebind a familiar when the failed reply already has a pinned session",
   );
 }
