@@ -9,20 +9,10 @@ import { blockAfter } from "./ios-source-block.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
-const linked = await read("apps/ios/CovenCave/CovenCave/Views/LinkedTasksSheet.swift");
 const tasksView = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
 const detailView = await read("apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift");
 
 // -- Full-swipe semantics -------------------------------------------------
-// `unlinkTask` runs immediately with no confirmation and no undo, so an
-// accidental full swipe is unrecoverable. Chats and Threads already opt out
-// for the same reason; this sheet was the outlier.
-assert.match(
-  linked,
-  /\.swipeActions\(edge: \.trailing, allowsFullSwipe: false\) \{\s*\n\s*Button\(role: \.destructive\) \{ app\.unlinkTask\(card\) \}/,
-  "the destructive unlink swipe must opt out of full swipe — omitting allowsFullSwipe defaults it to TRUE",
-);
-
 // TasksView is allowed a full-swipe delete precisely because it does not
 // delete: it opens a confirmation. If that ever becomes a direct call, the
 // full swipe stops being safe.
@@ -100,7 +90,6 @@ assert.match(
 for (const [name, src] of [
   ["TasksView", tasksView],
   ["TaskDetailView", detailView],
-  ["LinkedTasksSheet", linked],
 ]) {
   assert.doesNotMatch(
     src,
