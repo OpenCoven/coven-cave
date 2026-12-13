@@ -40,7 +40,7 @@ import {
   type WeaveAuditView,
   type WeaveDetail,
 } from "./threads-read.ts";
-import { normalizeProposalTerminal, type ProposalTerminalReceipt } from "./proposal-terminal.ts";
+import { normalizeProposalTerminal, PROPOSAL_TERMINAL_EVENTS, type ProposalTerminalReceipt } from "./proposal-terminal.ts";
 import { normalizeProposal } from "./proposal-normalize.ts";
 
 export interface ThreadsReadAdapter {
@@ -712,14 +712,15 @@ export class DaemonThreadsAdapter implements ThreadsReadAdapter {
       const db = new DatabaseSync(dbPath, { readOnly: true });
       try {
         // Check uniqueness across the whole audit, not just the display page.
+        const terminalEvents = PROPOSAL_TERMINAL_EVENTS.map((event) => `'${event}'`).join(", ");
         const rows = db.prepare(`WITH recent AS MATERIALIZED (
-          SELECT id, proposal_id, event_type, substr(detail, 1, 16384) AS detail, decided_at
-          FROM ward_audit WHERE event_type IN ('proposal_approved', 'proposal_rejected', 'proposal_vetoed')
+          SELECT id, proposal_id, event_type, substr(detail, 1, 16384) AS detail, approver, decided_at
+          FROM ward_audit WHERE event_type IN (${terminalEvents})
           ORDER BY id DESC LIMIT 50
         ), counts AS MATERIALIZED (
           SELECT proposal_id, COUNT(*) AS terminal_count FROM ward_audit
           WHERE proposal_id IN (SELECT proposal_id FROM recent)
-            AND event_type IN ('proposal_approved', 'proposal_rejected', 'proposal_vetoed')
+            AND event_type IN (${terminalEvents})
           GROUP BY proposal_id
         ) SELECT recent.*, counts.terminal_count FROM recent
           LEFT JOIN counts USING (proposal_id) ORDER BY recent.id DESC`).all();

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { PROPOSAL_TERMINAL_EVENTS } from "../../src/lib/proposal-terminal.ts";
 import { test, expect, type LiveDaemon } from "./fixture";
 
 async function submit(page: Page, live: LiveDaemon) {
@@ -25,7 +26,8 @@ async function terminal(live: LiveDaemon, proposalId: string, event: string, rea
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(path.join(live.home, "coven.sqlite3"), { readOnly: true });
   try {
-    const rows = db.prepare("SELECT event_type, detail FROM ward_audit WHERE proposal_id = ? AND event_type IN ('proposal_approved', 'proposal_vetoed', 'proposal_rejected')").all(proposalId);
+    const rows = db.prepare(`SELECT event_type, detail FROM ward_audit WHERE proposal_id = ? AND event_type IN (${PROPOSAL_TERMINAL_EVENTS.map(() => "?").join(", ")})`)
+      .all(proposalId, ...PROPOSAL_TERMINAL_EVENTS);
     expect(rows).toHaveLength(1);
     expect(rows[0].event_type).toBe(event);
     const detail = JSON.parse(String(rows[0].detail));
