@@ -45,6 +45,74 @@ export function firstUseNudgeHidden(firstUse: Pick<FirstUseContextValue, "payloa
   return firstUse.suppressed || (!firstUse.loaded && !firstUse.error) || (firstUse.conversationUsed && complete && !repair && !firstUse.error);
 }
 
+async function fetchOnboardingJourney(): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
+  try {
+    const response = await fetch("/api/onboarding/journey", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+      return { ok: false, error: data.error ?? "Couldn't restore the introduction. Retry." };
+    }
+    return { ok: true, data };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : "Couldn't restore the introduction. Retry." };
+  }
+}
+
+async function postOnboardingJourney(
+  revision: number,
+  action: FirstUseAction,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; code?: string; error: string }> {
+  try {
+    const response = await fetch("/api/onboarding/journey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision, action }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+      return {
+        ok: false,
+        code: typeof data.code === "string" ? data.code : undefined,
+        error: data.error ?? "Couldn't save introduction progress. Retry.",
+      };
+    }
+    return { ok: true, data };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : "Couldn't save introduction progress. Retry." };
+  }
+}
+
+function readSuppressedPref(): boolean {
+  try {
+    return window.localStorage.getItem("cave:first-use:suppressed") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeStorageFlag(key: string): void {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch { /* Keep the current visit. */ }
+}
+
+function syncReviewedPermissionMode(state: ReturnType<typeof parseFirstUseState>): void {
+  try {
+    if (state.defaults && restoreReviewedPermissionMode(window.localStorage, state.permissionMode ?? "read")) {
+      window.dispatchEvent(new Event(CHAT_COMPOSER_PREFS_CHANGED_EVENT));
+    }
+  } catch { /* The guide reports unavailable persistence before access review. */ }
+}
+
+function readSavedConversationUsed(key: string): boolean {
+  try {
+    return Boolean(localStorage.getItem(key) || localStorage.getItem(FIRST_REPLY_AT_KEY));
+  } catch {
+    return false;
+  }
+}
+
 const FirstUseContext = createContext<FirstUseContextValue | null>(null);
 
 export function FirstUseProvider({ children }: { children: ReactNode }) {
@@ -57,7 +125,9 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
   const suppressionRef = useRef(false);
   const [open, setOpen] = useState(false);
   const payloadRef = useRef(payload);
-  payloadRef.current = payload;
+  useEffect(() => {
+    payloadRef.current = payload;
+  }, [payload]);
   const requestId = useRef(0);
   const justCreated = useContext(FirstFamiliarJustCreated);
   const firstLoad = useRef(!justCreated);
@@ -65,12 +135,10 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const key = "cave:first-use:conversation-used";
-    try {
-      setConversationUsed(Boolean(localStorage.getItem(key) || localStorage.getItem(FIRST_REPLY_AT_KEY)));
-    } catch { /* The live event still works without storage. */ }
+    if (readSavedConversationUsed(key)) setConversationUsed(true);
     const onReply = () => {
       setConversationUsed(true);
-      try { localStorage.setItem(key, "1"); } catch { /* Keep the current visit. */ }
+      writeStorageFlag(key);
     };
     window.addEventListener(CHAT_REPLY_COMPLETED_EVENT, onReply);
     return () => window.removeEventListener(CHAT_REPLY_COMPLETED_EVENT, onReply);
@@ -78,36 +146,32 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const generation = ++requestId.current;
-    try {
-      const response = await fetch("/api/onboarding/journey", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error ?? "Couldn't restore the introduction. Retry.");
-      const next: FirstUsePayload = { ...data, state: parseFirstUseState(data.state) };
-      if (generation !== requestId.current || next.state.revision < (payloadRef.current?.state.revision ?? -1)) return null;
-      payloadRef.current = next;
-      publishFirstUseExecutionState(next.state);
-      try { if (next.state.defaults && restoreReviewedPermissionMode(window.localStorage, next.state.permissionMode ?? "read")) window.dispatchEvent(new Event(CHAT_COMPOSER_PREFS_CHANGED_EVENT)); } catch { /* The guide reports unavailable persistence before access review. */ }
-      setPayload(next);
-      setError(null);
-      setLoaded(true);
-      const bootstrapStatus = getOnboardingBootstrapStatusSnapshot().state?.status;
-      if (firstLoad.current && !suppressionRef.current && next.state.revision === 0 && bootstrapStatus !== "running" && bootstrapStatus !== "failed") setOpen(true);
-      firstLoad.current = false;
-      return next;
-    } catch (cause) {
+    const result = await fetchOnboardingJourney();
+    if (!result.ok) {
       if (generation === requestId.current) {
-        setError(cause instanceof Error ? cause.message : "Couldn't restore the introduction. Retry.");
+        setError(result.error);
         setLoaded(true);
       }
       return null;
     }
+    const data = result.data as Omit<FirstUsePayload, "state"> & { state: unknown };
+    const next: FirstUsePayload = { ...data, state: parseFirstUseState(data.state) };
+    if (generation !== requestId.current || next.state.revision < (payloadRef.current?.state.revision ?? -1)) return null;
+    payloadRef.current = next;
+    publishFirstUseExecutionState(next.state);
+    syncReviewedPermissionMode(next.state);
+    setPayload(next);
+    setError(null);
+    setLoaded(true);
+    const bootstrapStatus = getOnboardingBootstrapStatusSnapshot().state?.status;
+    if (firstLoad.current && !suppressionRef.current && next.state.revision === 0 && bootstrapStatus !== "running" && bootstrapStatus !== "failed") setOpen(true);
+    firstLoad.current = false;
+    return next;
   }, []);
 
   useEffect(() => {
-    try {
-      suppressionRef.current = window.localStorage.getItem("cave:first-use:suppressed") === "1";
-      setSuppressed(suppressionRef.current);
-    } catch { /* Storage may be unavailable. */ }
+    suppressionRef.current = readSuppressedPref();
+    setSuppressed(suppressionRef.current);
     // Backgrounding local setup returns to the workspace. Leave its progress
     // and Retry action reachable even if the introduction request is in flight.
     const onSetupBackgrounded = () => {
@@ -133,30 +197,30 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     ++requestId.current;
-    try {
-      const response = await fetch("/api/onboarding/journey", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: expectedRevision ?? current.state.revision, action }), signal: AbortSignal.timeout(15_000),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.ok) {
-        if (data.code === "first_use_changed") await refresh();
-        throw new Error(data.error ?? "Couldn't save introduction progress. Retry.");
-      }
-      const next: FirstUsePayload = { ...data, starterRoot: current.starterRoot, state: parseFirstUseState(data.state) };
-      ++requestId.current;
-      if (next.state.revision < (payloadRef.current?.state.revision ?? -1)) throw new Error("The introduction changed in another window. Review the current context before continuing.");
-      payloadRef.current = next;
-      publishFirstUseExecutionState(next.state);
-      setPayload(next);
-      announce(next.state.step === "complete" ? "Introduction complete. Your default context is saved." : "Introduction progress saved.");
-      return true;
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Couldn't save introduction progress. Retry.";
+    const result = await postOnboardingJourney(expectedRevision ?? current.state.revision, action);
+    if (!result.ok) {
+      if (result.code === "first_use_changed") await refresh();
+      setError(result.error);
+      announce(result.error, "assertive");
+      setBusy(false);
+      return false;
+    }
+    const data = result.data as Omit<FirstUsePayload, "state" | "starterRoot"> & { state: unknown };
+    const next: FirstUsePayload = { ...data, starterRoot: current.starterRoot, state: parseFirstUseState(data.state) };
+    ++requestId.current;
+    if (next.state.revision < (payloadRef.current?.state.revision ?? -1)) {
+      const message = "The introduction changed in another window. Review the current context before continuing.";
       setError(message);
       announce(message, "assertive");
+      setBusy(false);
       return false;
-    } finally { setBusy(false); }
+    }
+    payloadRef.current = next;
+    publishFirstUseExecutionState(next.state);
+    setPayload(next);
+    announce(next.state.step === "complete" ? "Introduction complete. Your default context is saved." : "Introduction progress saved.");
+    setBusy(false);
+    return true;
   }, [announce, refresh]);
 
   const openGuide = useCallback(() => { setOpen(true); void refresh(); }, [refresh]);
@@ -164,7 +228,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
   const suppressGuide = useCallback(() => {
     suppressionRef.current = true;
     setSuppressed(true);
-    try { window.localStorage.setItem("cave:first-use:suppressed", "1"); } catch { /* Keep this visit's preference. */ }
+    writeStorageFlag("cave:first-use:suppressed");
     setOpen(false);
     announce("Automatic setup prompts turned off.");
   }, [announce]);
