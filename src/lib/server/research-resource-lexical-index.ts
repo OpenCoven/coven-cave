@@ -1,3 +1,4 @@
+import { escapeRegExp } from "../string-literals.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
@@ -254,10 +255,6 @@ export function closeCanonicalResearchResourceLexicalHandlesForRestore(fileInput
     }
   }
   if (firstError) throw firstError;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function purgeResidualFiles(file: string): void {

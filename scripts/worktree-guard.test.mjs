@@ -1752,3 +1752,78 @@ for (const replacement of ["symlink", "regular"]) {
     }
   });
 }
+
+await test("strictRegisteredWorktree accepts case-only filesystem path differences for the same inode and rejects symlinks", {
+  skip: process.platform !== "darwin",
+}, () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const realWt = realpathSync(fixture.wt);
+  const dirPart = path.dirname(realWt);
+  const basePart = path.basename(realWt);
+  const flipped = path.join(dirPart, basePart.toUpperCase());
+  if (flipped === realWt || !existsSync(flipped)) return;
+
+  const caseMismatchResult = runStrict(
+    ["--strict-worktree-remove", flipped, "--expected-head", head],
+    fixture.dir,
+    strictEnv(),
+  );
+  assert.equal(caseMismatchResult.status, 0, `case-only APFS path should succeed: ${caseMismatchResult.stderr}`);
+  const parsed = JSON.parse(caseMismatchResult.stdout.trim());
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.path, realWt);
+
+  // Also test when git worktree list itself reports a different-cased path than realpathSync.
+  const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-case-git-"));
+  const realGit = sh("which", ["git"], fixture.dir).trim();
+  const wrapper = path.join(bin, "git");
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + flipped)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  chmodSync(wrapper, 0o755);
+  const wrappedResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(wrappedResult.status, 0, `case-only registered path should succeed: ${wrappedResult.stderr}`);
+
+  // A different path pointing via symlink must still be refused.
+  const symlinkPath = path.join(fixture.dir, "wt-alias-symlink");
+  symlinkSync(realWt, symlinkPath);
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + symlinkPath)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  const symlinkResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(symlinkResult.status, 2, "symlink registered path must be refused");
+  assert.match(symlinkResult.stderr, /not an exactly registered worktree/);
+});
