@@ -2225,7 +2225,7 @@ jobs:
   partial-release-notes:
     name: Describe partial desktop release
     needs: [build, source-version, checksums]
-    if: ${{ always() && needs.source-version.result == 'success' && needs.checksums.result != 'success' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'ios' && !inputs.windows_diagnostics_only)) }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && needs.build.result != 'cancelled' && needs.source-version.result == 'success' && needs.checksums.result != 'success' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'ios' && !inputs.windows_diagnostics_only)) }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04

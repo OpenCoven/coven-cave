@@ -1088,6 +1088,30 @@ test("checksums publishes SHA256SUMS only for a wholly successful build", async 
   );
 });
 
+test("partial release notes only run after a desktop build has run", async () => {
+  const release = await workflow("release.yml");
+  const job = release.jobs["partial-release-notes"];
+  assert.deepEqual([...needs(job)].sort(), ["build", "checksums", "source-version"]);
+  const results = (build, checksums = "skipped", source = "success") => ({
+    build: { result: build },
+    checksums: { result: checksums },
+    "source-version": { result: source },
+  });
+  const runs = (options = {}) => evaluateCondition(job.if, releaseRun(options));
+
+  assert.equal(runs({ needs: results("skipped"), success: false, failure: true }), false);
+  assert.equal(runs({ needs: results("cancelled"), success: false }), false);
+  assert.equal(runs({ needs: results("failure"), success: false, failure: true }), true);
+  assert.equal(runs({ needs: results("success", "failure"), success: false, failure: true }), true);
+  assert.equal(runs({ needs: results("success", "success") }), false);
+  assert.equal(runs({ needs: results("failure", "skipped", "failure"), success: false }), false);
+  assert.equal(runs({ needs: results("failure"), cancelled: true, success: false }), false);
+  assert.equal(runs({ event: "workflow_dispatch", needs: results("failure"), success: false }), true);
+  for (const inputs of [{ platform: "ios" }, { platform: "windows", windows_diagnostics_only: true }]) {
+    assert.equal(runs({ event: "workflow_dispatch", inputs, needs: results("failure"), success: false }), false);
+  }
+});
+
 test("iOS-only recovery does not run desktop release publication", async () => {
   const release = await workflow("release.yml");
   const iosOnly = releaseRun({
