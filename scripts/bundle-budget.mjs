@@ -43,7 +43,11 @@ const routeStatsFile = path.join(nextDir, "diagnostics", "route-bundle-stats.jso
 // 4.57 MiB graph back in unnoticed.
 const MAX_HOME_BYTES = (Number(process.env.BUNDLE_MAX_HOME_KB) || 2800) * 1024;
 const MAX_SHELL_BYTES = (Number(process.env.BUNDLE_MAX_SHELL_KB) || 650) * 1024;
-const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 2400) * 1024;
+// Lowered 2400→1200 KiB after migrating Shiki to shiki/core + JS regex engine
+// (40 explicit languages, stubbing unused bare `shiki`) and replacing
+// @uiw/codemirror-extensions-langs with lazy per-language CodeMirror loaders
+// (largest remaining chunk: 732 KiB).
+const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 1200) * 1024;
 // CSS budgets (#3264). ROOT CSS is what EVERY route pays (measured via the
 // minimal _not-found route, which only loads the root layout's styles);
 // HOME CSS is the complete first-load stylesheet set for `/`. The Phase A

@@ -3121,6 +3121,10 @@ function runSuitePreflights(names, root) {
 const SERIAL_NODE_TESTS = new Set([
   // Writes public/sandbox/{react-runtime,tailwind}.js in place.
   "scripts/build-sandbox-runtime.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/contract-fixture.* in place.
+  "scripts/export-client-v1-contract.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/hpke-bound-v1-vectors.* in place.
+  "scripts/export-client-v1-hpke-vectors.test.mjs",
 ]);
 
 function makeSecretEnv(secretRoot) {
