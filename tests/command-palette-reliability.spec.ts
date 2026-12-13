@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-/** Search: a button at the top of the familiar column on desktop, the top
- *  bar's search box on phones. Both open the palette and take focus back. */
+/** Search: a button in the open sidebar's top row on desktop, the top bar's
+ *  search box on phones. Both open the palette and take focus back. */
 const searchCave = (page: Page) => page.locator('[aria-label="Search Cave"]').filter({ visible: true }).first();
 
 async function openPalette(page: Page) {
@@ -22,6 +22,9 @@ async function openPalette(page: Page) {
   // A server-rendered searchbox can appear before its click handler hydrates.
   await page.waitForFunction(() => performance.getEntriesByName("cave:first-interactive").length > 0);
   const palette = page.getByRole("dialog", { name: "Command palette" });
+  // Closed, the desktop sidebar keeps only its toggle.
+  const expand = page.getByRole("button", { name: "Expand navigation", exact: true });
+  if (await expand.isVisible()) await expand.click();
   await searchCave(page).click();
   await expect(palette).toBeVisible();
   const input = palette.getByRole("combobox");

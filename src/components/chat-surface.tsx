@@ -84,6 +84,8 @@ type Props = {
   sessions: SessionRow[];
   browseScope?: ChatBrowseScope;
   browseFilter?: ReactNode;
+  /** The needs-you inbox, shown at the top of the docked chat list. */
+  needsYou?: ReactNode;
   composeProjectRoot?: string | null;
   activeFamiliar: Familiar | null;
   activeFamiliarId: string | null;
@@ -132,6 +134,7 @@ export function ChatSurface({
   sessions,
   browseScope,
   browseFilter,
+  needsYou,
   composeProjectRoot,
   activeFamiliar,
   activeFamiliarId,
@@ -635,13 +638,14 @@ export function ChatSurface({
         <div className="chat-inner-rail__spine-stack">
           <CollapsedInnerRail ref={railButton} action="Expand chat list" onOpen={toggleDockedRail} />
           <ChatGroupChatButton />
+          {needsYou}
         </div>
       ) : null}
       {railAvailable && railOpen ? (
         <ChatThreadRail availableWidth={surfaceWidth}>
           <SidebarChatsSection
             headerRef={railButton}
-            headerAction={<ChatGroupChatButton />}
+            headerAction={<>{needsYou}<ChatGroupChatButton /></>}
             onCollapse={toggleDockedRail}
             sessions={browseSessions}
             reflectionSourceSessions={sessions}

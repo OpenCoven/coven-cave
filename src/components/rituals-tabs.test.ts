@@ -9,7 +9,6 @@ const automations = [
   readFileSync(new URL("./automations-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./automations/ritual-overview.tsx", import.meta.url), "utf8"),
 ].join("\n");
-const menuBar = readFileSync(new URL("./familiar-menu-bar.tsx", import.meta.url), "utf8");
 const navigation = readFileSync(new URL("../lib/workspace-navigation.ts", import.meta.url), "utf8");
 const pageRegistry = readFileSync(new URL("../lib/workspace-page-registry.ts", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
@@ -48,11 +47,6 @@ assert.match(
 // /routines slash command below and the tray. What still matters here is the
 // naming rule that button used to carry: nothing may advertise an "Inbox"
 // surface, because none exists — inbox items live in the notification bell.
-assert.doesNotMatch(
-  menuBar,
-  /<span>Inbox<\/span>|"View inbox"|ph:tray/,
-  "Desktop menu bar does not advertise a nonexistent Inbox surface",
-);
 assert.match(
   slashCommands,
   /name: "\/routines", aliases: \["\/rituals"\], hint: "Routines", description: "Open reminders and scheduled jobs\."/,

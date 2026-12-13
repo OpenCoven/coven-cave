@@ -1529,7 +1529,7 @@ export const SUITES = {
     "src/components/ui/chart.test.tsx",
     "src/components/security/sidecar-auth-bridge.test.ts",
     "src/components/familiar-switcher.test.ts",
-    "src/components/familiar-menu-bar.test.ts",
+    "src/components/page-owned-chrome.test.ts",
     "src/components/needs-you-popover.test.ts",
     "src/components/top-bar-polish.test.ts",
     "src/components/menu-bar-icon-size.test.ts",
