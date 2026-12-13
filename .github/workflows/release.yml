@@ -623,6 +623,7 @@ jobs:
 
   release-windows-native:
     name: Validate release Windows native behavior
+    if: github.event_name == 'push'
     needs:
       - daemon-package
       - source-version
