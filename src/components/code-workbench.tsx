@@ -64,7 +64,7 @@ import dynamic from "next/dynamic";
 import { CodeInspector } from "@/components/code-inspector";
 import { RailFilePreview } from "@/components/rail-file-preview";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useIsMobile } from "@/lib/use-viewport";
+import { useIsMobile, useMediaQuery } from "@/lib/use-viewport";
 import { useMeasuredHeight, useMeasuredWidth } from "@/lib/use-measured-width";
 import {
   CODE_STEP_ANNOUNCEMENT,
@@ -73,6 +73,7 @@ import {
   codeSessionActivity,
   codeSessionWorkRoot,
   codeWorkbenchFitsSplit,
+  codeWorkbenchPhoneChrome,
   resolveCodeWorkbenchPanels,
   type CodeWorkbenchStep,
   type CodeWorkbenchTab,
@@ -220,6 +221,8 @@ export function CodeWorkbench({
   const [viewerRefresh, setViewerRefresh] = useState(0);
   const [keysOpen, setKeysOpen] = useState(false);
   const inspectorAnchor = useRef<HTMLButtonElement | null>(null);
+  // On a phone the inspector opens from the session menu, under its trigger.
+  const pickerTrigger = useRef<HTMLButtonElement | null>(null);
 
   // The inspector's actions change the session's branch or worktree: re-poll
   // the session list (the host's onRefresh) and read the open file again
@@ -273,6 +276,12 @@ export function CodeWorkbench({
   // split, so viewport width systematically overstates what it actually got.
   // Three crushed columns is the failure this prevents.
   const fitsSplit = codeWorkbenchFitsSplit(measuredWidth, isMobile);
+  // On a phone held upright (#6915, decision 16 on #6910) the session row's
+  // chips and actions live in the session menu and the follow-up field rests
+  // on one line: each step keeps half the screen. The viewport stands in only
+  // until the room is measured.
+  const phoneViewport = useMediaQuery("(max-width: 768px)");
+  const phoneChrome = codeWorkbenchPhoneChrome(measuredWidth, phoneViewport);
   const initialTabNeedsMeasuredLayout = (initialTab === "files" || initialTab === "terminal") && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
   const [step, setStep] = useState<CodeWorkbenchStep>("source");
   const { announce } = useAnnouncer();
@@ -876,6 +885,118 @@ export function CodeWorkbench({
   // offered to review changes that were no longer anywhere. The session
   // list's figure is no better a witness then.
   const diffChip = rootNotice ? null : identity.diff;
+  // The session's identity chips: on the session row, or on a phone in the
+  // session menu with the row's actions (#6915, decision 16 on #6910), so the
+  // steps get the height. Each keeps its words and its action there.
+  const identityChips = (
+    <>
+      {identity.branch ? (
+        // The whole name in its tooltip (#5795): a long one is cut
+        // short with an ellipsis rather than running over the actions.
+        <span
+          className="code-room__chip"
+          title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
+          data-testid="code-desk-branch"
+        >
+          <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
+          <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
+          {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
+        </span>
+      ) : null}
+      {identity.pr ? (
+        identity.pr.url ? (
+          <a
+            className="focus-ring code-room__chip code-room__chip--link"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+            href={identity.pr.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </a>
+        ) : (
+          <span
+            className="code-room__chip"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+          >
+            <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </span>
+        )
+      ) : null}
+      {diffChip ? (
+        <span
+          className="code-room__chip"
+          data-testid="code-desk-diffstat"
+          // The tooltip reads the same figure the chip prints (#5720 review).
+          title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
+        >
+          <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
+          <span className="code-rail__add">+{diffChip.additions}</span>
+          <span className="code-rail__del">&minus;{diffChip.deletions}</span>
+        </span>
+      ) : null}
+      {reviewProgress && !rootNotice ? (
+        <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
+          <Icon name="ph:eye" width={11} height={11} aria-hidden />
+          {reviewProgress}
+        </span>
+      ) : null}
+      <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
+        {relativeTime(row.updated_at)}
+      </span>
+    </>
+  );
+  const sessionMenu = phoneChrome
+    ? (close: () => void) => (
+        <>
+          <div className="code-room__chips code-picker__session-chips">{identityChips}</div>
+          <div className="code-picker__session-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:sliders-bold"
+              aria-label="Session inspector — branch, worktree, environment"
+              onClick={() => {
+                close();
+                setInspectorOpen(true);
+              }}
+            >
+              Session inspector
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              onClick={() => {
+                close();
+                setKeysOpen(true);
+              }}
+            >
+              Keyboard shortcuts
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                close();
+                onJumpToSession(row.id, row.familiarId);
+              }}
+            >
+              Open in Chat
+            </Button>
+          </div>
+        </>
+      )
+    : undefined;
 
   return (
     <div className="code-room" data-testid="code-workbench" ref={deskRef}>
@@ -892,6 +1013,8 @@ export function CodeWorkbench({
               onModeChange={onQueueModeChange}
               onSelect={(id) => onSelectSession?.(id)}
               onCreate={onNewSession}
+              triggerRef={pickerTrigger}
+              session={sessionMenu}
             />
             {/* Activity is a WORD beside the dot, never the dot alone. */}
             <span
@@ -904,104 +1027,48 @@ export function CodeWorkbench({
               {identity.activity.word}
             </span>
           </div>
-          <div className="code-room__chips" data-testid="code-desk-chips">
-            {identity.branch ? (
-              // The whole name in its tooltip (#5795): a long one is cut
-              // short with an ellipsis rather than running over the actions.
-              <span
-                className="code-room__chip"
-                title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
-                data-testid="code-desk-branch"
-              >
-                <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
-                <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
-                {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
-              </span>
-            ) : null}
-            {identity.pr ? (
-              identity.pr.url ? (
-                <a
-                  className="focus-ring code-room__chip code-room__chip--link"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                  href={identity.pr.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </a>
-              ) : (
-                <span
-                  className="code-room__chip"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                >
-                  <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </span>
-              )
-            ) : null}
-            {diffChip ? (
-              <span
-                className="code-room__chip"
-                data-testid="code-desk-diffstat"
-                // The tooltip reads the same figure the chip prints (#5720 review).
-                title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
-              >
-                <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
-                <span className="code-rail__add">+{diffChip.additions}</span>
-                <span className="code-rail__del">&minus;{diffChip.deletions}</span>
-              </span>
-            ) : null}
-            {reviewProgress && !rootNotice ? (
-              <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
-                <Icon name="ph:eye" width={11} height={11} aria-hidden />
-                {reviewProgress}
-              </span>
-            ) : null}
-            <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
-              {relativeTime(row.updated_at)}
-            </span>
+          {/* On a phone they are in the session menu instead (#6915). */}
+          {phoneChrome ? null : (
+            <div className="code-room__chips" data-testid="code-desk-chips">
+              {identityChips}
+            </div>
+          )}
+        </div>
+        {phoneChrome ? null : (
+          <div className="code-room__header-actions" role="group" aria-label="Session controls">
+            <Button
+              ref={inspectorAnchor}
+              type="button"
+              size="xs"
+              variant={inspectorOpen ? "secondary" : "ghost"}
+              leadingIcon="ph:sliders-bold"
+              aria-expanded={inspectorOpen}
+              aria-label="Session inspector — branch, worktree, environment"
+              title="Session inspector — branch, worktree, environment"
+              onClick={() => setInspectorOpen((open) => !open)}
+            >
+              Session
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts"
+              onClick={() => setKeysOpen(true)}
+            >
+              Shortcuts
+            </Button>
+            <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
+              Open in Chat
+            </Button>
           </div>
-        </div>
-        <div className="code-room__header-actions" role="group" aria-label="Session controls">
-          <Button
-            ref={inspectorAnchor}
-            type="button"
-            size="xs"
-            variant={inspectorOpen ? "secondary" : "ghost"}
-            leadingIcon="ph:sliders-bold"
-            aria-expanded={inspectorOpen}
-            aria-label="Session inspector — branch, worktree, environment"
-            title="Session inspector — branch, worktree, environment"
-            onClick={() => setInspectorOpen((open) => !open)}
-          >
-            Session
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            leadingIcon="ph:key-bold"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts"
-            onClick={() => setKeysOpen(true)}
-          >
-            Shortcuts
-          </Button>
-          <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
-            Open in Chat
-          </Button>
-        </div>
+        )}
         <Popover
           open={inspectorOpen}
           onOpenChange={setInspectorOpen}
-          anchorRef={inspectorAnchor}
+          anchorRef={phoneChrome ? pickerTrigger : inspectorAnchor}
           placement="bottom-end"
           minWidth={320}
           scrollStrategy="content"
@@ -1238,6 +1305,7 @@ export function CodeWorkbench({
         hasChanges={!rootNotice && changedFiles.length > 0}
         hasPr={Boolean(pr)}
         hasProject={!rootNotice}
+        compact={phoneChrome}
       />
 
       <CodeShortcutsDialog

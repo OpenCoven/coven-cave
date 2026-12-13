@@ -5,6 +5,8 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  watch,
+  type FSWatcher,
 } from "node:fs";
 import path from "node:path";
 
@@ -377,7 +379,23 @@ async function openAt(
   const restoreMarker = options.observeRestoreMarker ? canonicalRestoreMarker(file) : null;
   const openedIdentity = restoreMarker ? lstatSync(file) : null;
   let closedForRestore = false;
-  let watcher: ReturnType<typeof setInterval> | null = null;
+  let fsWatcher: FSWatcher | null = null;
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  const stopWatcher = (): void => {
+    if (fsWatcher) {
+      try { fsWatcher.close(); } catch { /* ignore */ }
+      fsWatcher = null;
+    }
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+  const checkRestoreMarker = (): void => {
+    if (restoreMarker && existsSync(restoreMarker)) {
+      try { controller?.closeForRestore(); } catch { /* the next operation reports unavailability */ }
+    }
+  };
   const controller: CanonicalHandleController | null = restoreMarker ? {
     closeForRestore() {
       if (!database) return;
@@ -386,8 +404,7 @@ async function openAt(
         database.close();
       } finally {
         database = null;
-        if (watcher) clearInterval(watcher);
-        watcher = null;
+        stopWatcher();
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller!);
         if (controllers?.size === 0) canonicalHandleControllers.delete(file);
@@ -398,12 +415,19 @@ async function openAt(
     const controllers = canonicalHandleControllers.get(file) ?? new Set<CanonicalHandleController>();
     controllers.add(controller);
     canonicalHandleControllers.set(file, controllers);
-    watcher = setInterval(() => {
-      if (restoreMarker && existsSync(restoreMarker)) {
-        try { controller.closeForRestore(); } catch { /* the next operation reports unavailability */ }
-      }
-    }, 25);
-    watcher.unref();
+    try {
+      fsWatcher = watch(/* turbopackIgnore: true */ path.dirname(file), { persistent: false }, () => {
+        checkRestoreMarker();
+      });
+      fsWatcher.on("error", () => {
+        stopWatcher();
+        fallbackTimer = setInterval(checkRestoreMarker, 1_000);
+        fallbackTimer.unref();
+      });
+    } catch {
+      fallbackTimer = setInterval(checkRestoreMarker, 1_000);
+      fallbackTimer.unref();
+    }
     if (restoreMarker && existsSync(restoreMarker)) {
       controller.closeForRestore();
       throw unavailableDuringRestore();
@@ -630,8 +654,7 @@ async function openAt(
 
     close() {
       if (!database) return;
-      if (watcher) clearInterval(watcher);
-      watcher = null;
+      stopWatcher();
       if (controller) {
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller);

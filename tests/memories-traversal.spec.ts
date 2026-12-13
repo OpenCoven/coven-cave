@@ -44,7 +44,6 @@ test("Relations preserves reader traversal and clears it when the familiar scope
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await expect(page.locator(".grimoire-graph-explorer")).not.toContainText("Release decisions");
   await page.setViewportSize({ width: 640, height: 900 });
-  if (await page.locator(".shell-top-toggle--nav").getAttribute("aria-expanded") === "true") await page.keyboard.press("Meta+b");
   await expect(page.getByRole("button", { name: "Fit all", exact: true })).toBeVisible();
   const fits = await page.locator(".grimoire-view").evaluate((element) => element.scrollWidth <= element.clientWidth + 1);
   expect(fits).toBe(true);

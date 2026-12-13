@@ -464,7 +464,7 @@ assert.match(
 );
 
 const destinationLayoutEffect =
-  shell.match(/const navPrefArmedGroupRef = useRef<string \| null>\(null\);[\s\S]*?\}, \[\s*mounted,[\s\S]*?navPinned,\s*\]\);/)?.[0] ?? "";
+  shell.match(/const navPrefArmedGroupRef = useRef<string \| null>\(null\);[\s\S]*?\}, \[\s*mounted,[\s\S]*?\]\);/)?.[0] ?? "";
 assert.ok(destinationLayoutEffect.length > 0, "the destination group restoration effect exists");
 assert.match(
   destinationLayoutEffect,
@@ -493,7 +493,7 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /const rememberedNavOpen =\s*navPolicy === "remembered" \? seedNavOpenPref\(false\) : null;[\s\S]*?const commitDestinationLayout = \(\) => \{[\s\S]*?group\.setLayout\(destinationLayout\);[\s\S]*?if \(rememberedNavOpen !== null\) \{\s*railAutoCollapsedNavRef\.current = false;\s*userOverrodeNavRef\.current = false;[\s\S]{0,200}?applyPanelOpenState\(\s*navRef\.current,\s*navPinned \|\| \(rememberedNavOpen && !chatRailNavRef\.current\.autoCollapsed\),\s*\);\s*minimizedGroupsRef\.current\.add\(groupId\);\s*markShellMinimizeApplied\(groupId\);\s*\}\s*\};/,
+  /const rememberedNavOpen =\s*navPolicy === "remembered" \? seedNavOpenPref\(false\) : null;[\s\S]*?const commitDestinationLayout = \(\) => \{[\s\S]*?group\.setLayout\(destinationLayout\);[\s\S]*?if \(rememberedNavOpen !== null\) \{\s*railAutoCollapsedNavRef\.current = false;\s*userOverrodeNavRef\.current = false;[\s\S]{0,200}?applyPanelOpenState\(\s*navRef\.current,\s*rememberedNavOpen && !chatRailNavRef\.current\.autoCollapsed,\s*\);\s*minimizedGroupsRef\.current\.add\(groupId\);\s*markShellMinimizeApplied\(groupId\);\s*\}\s*\};/,
   "normal destination restoration applies the remembered state before paint (unless the nav is yielding to the chat list) while retaining the expanded layout",
 );
 assert.match(
@@ -503,7 +503,7 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*preferredNavWidth,\s*navOpenWidth,\s*navPinned,\s*\]\);/,
+  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*preferredNavWidth,\s*navOpenWidth,\s*\]\);/,
   "destination restoration reruns with the active nav policy, and shared nav width",
 );
 assert.match(
@@ -523,7 +523,7 @@ assert.doesNotMatch(
 // Boot/group-switch application: after the group settles, a saved preference
 // wins over the group's own stale layout (and over the first-run rail).
 const applyEffect =
-  shell.match(/const navPrefArmedGroupRef[\s\S]*?\}, \[settled, isMobile, groupId, navPolicy, navPinned\]\);/)?.[0] ?? "";
+  shell.match(/const navPrefArmedGroupRef[\s\S]*?\}, \[settled, isMobile, groupId, navPolicy\]\);/)?.[0] ?? "";
 assert.ok(applyEffect.length > 0, "the nav preference apply effect exists");
 assert.match(
   applyEffect,
@@ -532,7 +532,7 @@ assert.match(
 );
 assert.match(
   applyEffect,
-  /const pref = navPinned \|\| seedNavOpenPref\(false\);/,
+  /const pref = seedNavOpenPref\(false\);/,
   "boot backfills a missing collapsed default preference while preserving an existing preference",
 );
 assert.match(
@@ -552,7 +552,7 @@ assert.match(
 );
 
 const routePolicyEffect =
-  shell.match(/const previousNavPolicyRef = useRef<ShellNavPolicy>\("remembered"\);[\s\S]*?\}, \[mounted, groupId, isMobile, navPolicy, navPinned\]\);/)?.[0] ?? "";
+  shell.match(/const previousNavPolicyRef = useRef<ShellNavPolicy>\("remembered"\);[\s\S]*?\}, \[mounted, groupId, isMobile, navPolicy\]\);/)?.[0] ?? "";
 assert.ok(
   routePolicyEffect.length > 0,
   "the route-policy layout effect reruns after the real nav panel mounts",
@@ -593,10 +593,10 @@ assert.equal(
       ) {
         navPrefArmedGroupRef.current = null;
         visitCollapsedGroupRef.current = groupId;
-        if (!navPinned) navRef.current?.collapse();
+        navRef.current?.collapse();
       }
       previousNavPolicyRef.current = navPolicy;
-    }, [mounted, groupId, isMobile, navPolicy, navPinned]);
+    }, [mounted, groupId, isMobile, navPolicy]);
   `),
   "Chat opens after destination restoration without arming memory, while visit-collapsed keeps its desktop-only behavior",
 );

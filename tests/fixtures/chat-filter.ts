@@ -69,10 +69,10 @@ export function chatFilterAtAllChats(page: Page): Locator {
 }
 
 /**
- * Cave's search entry: the title-bar search field on phones, or the search
- * button at the top of the familiar column from 1024px. Either one painting is
- * the shell's "chrome is up" signal that specs used to read off the field.
+ * The shell's "chrome is up" signal: the top bar's search field on phones, or
+ * from 1024px the sidebar toggle, which is there whether the sidebar is open
+ * (with search beside it) or closed to its icon strip.
  */
 export function shellSearchEntry(page: Page): Locator {
-  return page.getByRole("searchbox").or(page.getByRole("button", { name: "Search Cave", exact: true })).first();
+  return page.getByRole("searchbox").or(page.locator(".shell-top-toggle--nav")).first();
 }

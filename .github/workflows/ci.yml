@@ -558,9 +558,57 @@ jobs:
         # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).
         run: node scripts/build-with-retry.mjs
 
+  frontend-e2e-build:
+    name: Frontend E2E bundle
+    needs: paths
+    if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COVEN_CAVE_E2E: "1"
+      NEXT_PUBLIC_CAVE_ROOMS: "all"
+      NEXT_PUBLIC_CAVE_CRAFTS: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Refuse a stale merge-tree checkout
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test -f scripts/check-merge-tree-freshness.mjs || {
+            echo "::error::Checked-out tree predates the merge-freshness guard (scripts/check-merge-tree-freshness.mjs is absent); refusing to run tests on a tree that cannot be the current merge (cave-d9xfq)."
+            exit 1
+          }
+          node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
+
+      - uses: ./.github/actions/setup-cave-node
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build shared E2E bundle
+        # Types are enforced by the `pr-checks` job on the same PR; building the
+        # E2E standalone bundle once here shares it across all Playwright shards.
+        env:
+          COVEN_CAVE_SKIP_BUILD_TYPECHECK: "1"
+        run: node scripts/build-with-retry.mjs
+
+      - name: Pack shared E2E bundle
+        run: tar -czf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz" .next/standalone .next/static public/sandbox public/pdf.worker.min.mjs server.mjs
+
+      - name: Upload shared E2E bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-e2e-bundle.tar.gz
+          retention-days: 1
+
   frontend-e2e:
     name: Frontend E2E (${{ needs.paths.outputs.e2e_mode == 'specs' && 'changed specs' || format('{0}/{1}', matrix.shard, needs.paths.outputs.e2e_shard_total) }})
-    needs: paths
+    needs: [paths, frontend-e2e-build]
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -603,6 +651,14 @@ jobs:
       - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
 
+      - name: Download shared E2E bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Unpack shared E2E bundle
+        run: tar -xzf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz"
+
       # The tests run inside the official Playwright image for the installed
       # version, which carries the browsers and their system packages, so the
       # runner's apt mirror is never used (#5722, #6191). The pull is bounded
@@ -613,6 +669,7 @@ jobs:
       - name: Validate end-to-end behavior
         id: e2e
         env:
+          CAVE_E2E_SKIP_BUILD: "1"
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}
           PLAYWRIGHT_SHARD_TOTAL: ${{ needs.paths.outputs.e2e_shard_total }}
           CAVE_E2E_PHONE_PROJECTS: ${{ needs.paths.outputs.phones }}

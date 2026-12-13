@@ -62,8 +62,7 @@
        still escape the floor. */
     overflow: clip;
   }
-  /* The column's first button shares a top edge with the sidebar toggle
-     (the title bar's row starts below the lip). */
+  /* The column's first button shares a top edge with the sidebar's. */
   :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column {
     padding-block-start: 0;
     padding-block-end: 0;
@@ -79,42 +78,13 @@
     padding-top: 0;
   }
   :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-familiar-column .familiar-column__list {
-    /* The first button fills the title bar's row exactly: the row is as tall
-       as an avatar and starts a gutter below the lip. */
+    /* The first button starts level with the sidebar and the content card:
+       a gutter below the lip. */
     padding-block-start: calc(var(--shell-lip) + var(--space-2));
-  }
-  /* The title bar reads left to right: sidebar toggle, back and forward,
-     then search. Search leaves the centre and follows the arrows as a compact
-     pill that opens wider while it has focus, so the bar stays quiet until
-     you reach for it. */
-  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search,
-  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar:has(.menu-bar__task-label--live) .menu-bar__search {
-    position: relative;
-    left: auto;
-    transform: none;
-    flex: 0 1 auto;
-    width: min(240px, 28vw);
-    height: 28px;
-    padding-block: 0;
-    margin-inline: var(--space-1) auto;
-    border-radius: var(--radius-pill);
-    transition:
-      width var(--duration-base) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      background var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
-  }
-  :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search:focus-within {
-    width: min(440px, 40vw);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-tauri-titlebar]) .shell-frame__row--column .shell-top .menu-bar__search {
-      transition: none;
-    }
   }
   /* The floor paints the frame tone once; the layers inside it stay clear so
      its rounded corners show. */
-  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main :is(.shell-top, .shell-body, .shell-root) {
+  :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main :is(.shell-body, .shell-root) {
     background: transparent;
   }
   :root[data-tauri-titlebar] .shell-familiar-column {
@@ -131,42 +101,37 @@
     background: var(--bg-raised);
   }
 
-  :root[data-tauri-titlebar] .shell-window-titlebar,
-  :root[data-tauri-titlebar] .shell-top {
-    background: var(--bg-raised);
+  /* No title row: a thin strip along the window's top edge still drags, and
+     its corner covers the space the traffic lights keep above the familiar
+     column. The sidebar's own top row is the main handle (Shell's navHead). */
+  :root[data-tauri-titlebar] .shell-window-titlebar {
+    display: block;
+    height: var(--shell-window-inset);
+    min-height: 0;
+    padding: 0;
+    background: transparent;
     backdrop-filter: none;
+  }
+  :root[data-tauri-titlebar] .shell-window-titlebar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: calc(var(--space-12) + var(--space-3));
+    height: var(--shell-native-titlebar-height);
   }
 
   :root[data-tauri-titlebar] .shell-window-titlebar__rail {
-    background: transparent;
-    border-right: 0;
+    display: none;
   }
 
-  :root[data-tauri-titlebar] .shell-window-titlebar__title {
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-
-  :root[data-tauri-titlebar] .shell-top {
-    left: max(var(--titlebar-lights-inset), calc(var(--shell-nav-chrome-width) + var(--shell-window-inset)));
-    padding-inline: var(--space-2);
-    gap: var(--space-1);
-  }
-
-  /* The surface spends its inset out of the flex height. Panel padding no
-     longer reserves the same title bar a second time inside that surface. */
+  /* The surface spends its inset out of the flex height. */
   :root[data-tauri-titlebar] .shell-body {
     height: auto;
-    margin: var(--shell-native-titlebar-height) var(--shell-window-inset) var(--shell-window-inset);
+    margin: var(--shell-window-inset);
     border: 1px solid var(--border-hairline);
     border-radius: var(--radius-panel);
     background: var(--bg-base);
     overflow: hidden;
-  }
-
-  :root[data-tauri-titlebar] .shell-nav {
-    padding-top: var(--space-2);
   }
 
   :root[data-tauri-titlebar] .shell-detail-panel {
@@ -203,64 +168,6 @@
     background: var(--bg-hover);
   }
 
-  :root[data-tauri-titlebar] .workspace-titlebar-context {
-    flex: 0 0 auto;
-    max-width: 50%;
-    margin-inline-end: var(--space-2);
-  }
-
-  :root[data-tauri-titlebar] .workspace-context-switcher--titlebar {
-    max-width: 100%;
-    padding-inline-start: var(--space-1);
-    border-inline-start: 0;
-  }
-
-  :root[data-tauri-titlebar] .workspace-context-switcher--titlebar .familiar-switcher__trigger--labeled {
-    width: max-content;
-    max-width: 100%;
-    flex-shrink: 1;
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-control);
-    background: var(--bg-elevated);
-  }
-
-  /* Let search use the actual remaining row width instead of intersecting
-     long context labels with an independently centered absolute field. */
-  :root[data-tauri-titlebar] .shell-top .menu-bar {
-    gap: var(--space-2);
-    height: auto;
-    min-height: 0;
-  }
-
-  :root[data-tauri-titlebar] .shell-top .menu-bar__search,
-  :root[data-tauri-titlebar] .shell-top .menu-bar:has(.menu-bar__task-label--live) .menu-bar__search {
-    position: relative;
-    left: auto;
-    transform: none;
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-    max-width: calc(var(--space-10) * 12);
-    margin-inline: auto;
-    padding-block: var(--space-1);
-    padding-inline: var(--space-2);
-    background: var(--bg-base);
-    border-radius: var(--radius-control);
-  }
-
-  :root[data-tauri-titlebar] .shell-top .menu-bar__search kbd {
-    flex-shrink: 0;
-  }
-
-  :root[data-tauri-titlebar] .shell-top .menu-bar__search:focus-within {
-    border-color: var(--border-strong);
-  }
-
-  :root[data-tauri-titlebar] .shell-top .menu-bar__group--status {
-    padding-inline-start: var(--space-2);
-    border-inline-start: 1px solid var(--border-hairline);
-  }
-
   /* Expanded navigation shares the desktop window surface. */
   :root[data-tauri-titlebar] .shell-nav-panel {
     box-shadow: none;
@@ -280,18 +187,14 @@
     display: none;
   }
 
-  :root[data-tauri-titlebar] .shell-window-titlebar__title {
-    visibility: hidden;
-  }
-
   .shell-compact-nav {
     flex: 0 0 var(--space-12);
     width: var(--space-12);
     min-height: 0;
     overflow: hidden;
     /* The end hairline takes a pixel, so the end padding gives one back: the
-       buttons are square and centred on the strip, the axis the title bar's
-       sidebar toggle and the open list's icons share. */
+       buttons are square and centred on the strip, the axis the sidebar's
+       toggle and the open list's icons share. */
     padding: var(--space-1) calc(var(--space-1) - 1px) var(--space-1) var(--space-1);
     /* One step below the panel floor, so the icon-only rail reads as chrome
        beside the content (#6687). Derived from --bg-panel, as --bg-sunken is
@@ -330,32 +233,74 @@
   :root:not([data-tauri-titlebar])[data-mode="light"] .shell-nav-panel > .shell-nav {
     background: color-mix(in oklch, var(--bg-panel) 96%, black);
   }
-  :root:not([data-tauri-titlebar]) .shell-nav-panel > .shell-nav > .shell-nav-pin {
-    margin-inline: var(--space-1);
-    padding-inline-start: calc(var(--space-2) - 1px);
+  /* The window has no title row, so the sidebar carries its controls: the
+     toggle, back and forward, and search at the far end. The toggle sits on
+     the same icon axis open or closed, and the row clears the traffic lights
+     on macOS. */
+  :root {
+    --shell-lights-clearance: 0px;
   }
-  /* The title bar's sidebar toggle sits over the strip's icon axis. Its row
-     is as tall as a familiar avatar (40px) with a gutter above it matching
-     the cards' gutter below, so the row lines up edge to edge with the
-     column's first button and sits on the middle of its band. Toasts clear
-     the taller band through --shell-top-band (dash-act.css). */
+  :root[data-tauri-titlebar] {
+    --shell-lights-clearance: calc(var(--shell-native-titlebar-height) - var(--shell-window-inset));
+  }
+  :root[data-tauri-titlebar]:is([data-traffic-lights="hidden"], [data-window-fullscreen]) {
+    --shell-lights-clearance: 0px;
+  }
+  /* Toasts clear the lip and gutter above the content card, not a band. */
   :root:not([data-tauri-titlebar]) {
-    --shell-top-row: var(--space-10);
-    --shell-top-band: calc(var(--space-2) + var(--space-2) + var(--shell-top-row));
+    --shell-top-band: calc(var(--space-2) + var(--space-2));
   }
-  :root:not([data-tauri-titlebar]) .shell-top {
-    padding-inline-start: calc((var(--space-12) - 28px) / 2);
-    box-sizing: border-box;
-    height: calc(var(--space-2) + var(--shell-top-row));
-    min-height: 0;
-    padding-block-start: var(--space-2);
+  .shell-top { display: none; }
+  .shell-nav-head {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: var(--space-1);
+    height: var(--space-10);
+    box-sizing: content-box;
+    padding-block-start: var(--shell-lights-clearance);
+    padding-inline: calc(var(--space-1) + 1px);
   }
-  /* One glyph size across the bar (CAVE_ICON_SIZE.shellToggle, 14px): the
-     button primitives otherwise draw the toggle and history chevrons at 16. */
-  .shell-top .shell-top-toggle svg {
+  .shell-nav-head__search {
+    margin-inline-start: auto;
+  }
+  .shell-compact-nav > .shell-nav-head {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  /* Collapsed, the toggle and the history pair stack on the icon axis. */
+  .shell-compact-nav > .shell-nav-head,
+  .shell-compact-nav > .shell-nav-head > .shell-top-history {
+    flex-direction: column;
+    height: auto;
+    gap: var(--space-1);
+  }
+  /* One glyph size across the row (CAVE_ICON_SIZE.shellToggle, 14px). */
+  .shell-nav-head .shell-top-toggle svg {
     width: var(--icon-sm);
     height: var(--icon-sm);
   }
+  .shell-compact-nav {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell-nav-panel > .shell-nav { gap: 0; overflow: hidden; }
+  :is(.shell-nav, .shell-compact-nav) > nav {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* A connection problem, at the sidebar's foot and only while there is one. */
+  :is(.shell-nav, .shell-compact-nav) > .shell-connection-trigger {
+    justify-content: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-1);
+  }
+  .shell-compact-nav > .shell-connection-trigger {
+    justify-content: center;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .shell-compact-nav .shell-connection-trigger__label { display: none; }
   .shell-compact-nav .sidebar-minimal { height: 100%; min-width: 0; }
   .shell-compact-nav .sidebar-minimal :is(.workspace-context-switcher__scope, .sidebar-section__head-row) { display: none; }
   .shell-compact-nav .sidebar-minimal :is(.rail-header, .sidebar-nav-scroll) {
@@ -468,10 +413,6 @@
     text-transform: none;
   }
 }
-
-.shell-nav:has(> .shell-nav-pin) { display: flex; flex-direction: column; }
-.shell-nav:has(> .shell-nav-pin) > nav { flex: 1; min-height: 0; }
-.shell-nav > .shell-nav-pin { flex: none; margin: var(--space-1) var(--space-2); justify-content: flex-start; color: var(--text-secondary); }
 
 /* ────────────────────────────────────────────────
    The left rail's swing (desktop). A user toggle marks .shell-body with
