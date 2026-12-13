@@ -202,6 +202,10 @@ fn webview_probe_report(report: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Must run first: WebKitGTK reads these when it starts, and changing the
+    // environment is only safe before any thread exists.
+    #[cfg(all(desktop, target_os = "linux"))]
+    crate::linux_webkit_env::apply_linux_webkit_env_defaults();
     #[cfg(all(desktop, target_os = "windows"))]
     if let Some(code) = startup_failure_dialog::run_fatal_dialog_helper_if_requested() {
         std::process::exit(code);
