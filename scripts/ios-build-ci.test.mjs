@@ -47,6 +47,10 @@ assert.match(iosJob, /XCODE_PATH="\/Applications\/Xcode_27\.1\.app"/);
 assert.match(iosJob, /test "\$sdk_version" = "27\.1"/);
 const toolchain = parse(readFileSync(new URL("../.github/workflows/ios-release-toolchain.yml", import.meta.url), "utf8"));
 assert.deepEqual(toolchain.permissions, { contents: "read" });
+assert.deepEqual(toolchain.concurrency, {
+  group: "ios-release-toolchain-${{ github.event.pull_request.number || github.ref }}",
+  "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+});
 // A web dependency change no longer runs two macOS compiles: ci.yml's iOS build
 // still runs on package.json and the lockfile, and this compile runs daily on
 // main (#6807).
