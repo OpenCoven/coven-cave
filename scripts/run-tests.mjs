@@ -1626,6 +1626,7 @@ export const SUITES = {
     "scripts/heap-limits.test.mjs",
     "scripts/sync-runtimes.test.mjs",
     "scripts/surface-claim-guard.test.mjs",
+    "scripts/bounded-log.test.mjs",
     "scripts/worktree-guard.test.mjs",
     "scripts/worktree-autolock.test.mjs",
     "scripts/worktree-retention-push.test.mjs",
