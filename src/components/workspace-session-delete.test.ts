@@ -82,7 +82,7 @@ assert.match(chatViewDelete, /if \(!res\.ok \|\| !json\.ok\) \{[\s\S]*?return;[\
 assert.doesNotMatch(chatViewDelete, /invalidateConversation|onSessionsChanged/, "header delete delegates reconciliation only after success");
 
 const chatListDelete = chatList.match(/const deleteSession = async[\s\S]*?\n  \};/)?.[0] ?? "";
-assert.match(chatListDelete, /if \(!res\.ok \|\| !json\.ok\) \{[\s\S]*?return;[\s\S]*?onSessionsDeleted\(\[sessionId\]\)/);
+assert.match(chatListDelete, /if \(!result\.ok\) \{[\s\S]*?setError\(result\.error\);[\s\S]*?\} else \{[\s\S]*?onSessionsDeleted\(\[sessionId\]\)/);
 assert.doesNotMatch(chatListDelete, /invalidateConversation|onSessionsChanged/, "list delete delegates reconciliation only after success");
 
 // The Projects access page never deletes sessions and takes no session props

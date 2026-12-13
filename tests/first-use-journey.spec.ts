@@ -704,7 +704,8 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
   expect(f.sends).toEqual([]);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await page.goto("/?mode=board");
-    await page.getByRole("button", { name: /Enhance every open task/ }).click();
+    // Desktop names it in the Tasks toolbar; narrower windows keep the top bar's button.
+    await page.getByRole("button", { name: /^Enhance (tasks|every open task)/ }).filter({ visible: true }).first().click();
     await expect(guide).toBeVisible();
   }
   expect(enrichRequests).toBe(0);
