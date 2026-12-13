@@ -552,6 +552,8 @@
   padding: 13px var(--space-5);
   border-bottom: 1px solid var(--border-hairline);
   box-shadow: inset 3px 0 0 var(--fwq-rail, transparent);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
   transition: background 0.12s, box-shadow 0.12s;
 }
 /* Rail tone (set by railClass()): priority for issue rows, lane for PR rows. */

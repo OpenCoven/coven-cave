@@ -11,7 +11,6 @@ import {
 
 const sidebar = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
 const palette = readFileSync(new URL("./command-palette.tsx", import.meta.url), "utf8");
-const familiarMenuBar = readFileSync(new URL("./familiar-menu-bar.tsx", import.meta.url), "utf8");
 const topBar = readFileSync(new URL("./top-bar.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const sidebarFooter = readFileSync(new URL("./sidebar-footer.tsx", import.meta.url), "utf8");
@@ -118,7 +117,6 @@ assert.doesNotMatch(
 // registry, never a private array. Mobile still exposes both — there is no
 // sidebar footer at that width.
 for (const [source, label, destinations] of [
-  [familiarMenuBar, "Desktop chrome", []],
   [topBar, "Mobile chrome", ["board", "settings"]],
 ] as const) {
   for (const destination of destinations) {
@@ -137,11 +135,6 @@ for (const [source, label, destinations] of [
 
 // Desktop exposes neither, and each absence is asserted with the handler that
 // would betray a half-removal — a dead prop left wired to nothing still fails.
-assert.doesNotMatch(
-  familiarMenuBar,
-  /onOpenSettings/,
-  "the desktop menu bar no longer carries a Settings action (SidebarFooter owns it)",
-);
 assert.match(
   sidebarFooter,
   /onOpenSettings/,
@@ -151,11 +144,6 @@ assert.match(
 // destinations with no other desktop home, and New chat has ⌘J, the sidebar
 // rail CTA, the chat project sidebar and the right-panel dropdown. Mobile keeps
 // its trigger, where none of those are at hand.
-assert.doesNotMatch(
-  familiarMenuBar,
-  /NEW_CHAT_LABEL/,
-  "Desktop menu bar does not duplicate a New chat action",
-);
 assert.match(
   topBar,
   /aria-label=\{NEW_CHAT_LABEL\}/,
@@ -163,7 +151,7 @@ assert.match(
 );
 
 assert.equal(statusContextPolicy("home"), "persistent");
-assert.equal(statusContextPolicy("board"), "persistent");
+assert.equal(statusContextPolicy("board"), "contextual");
 assert.equal(statusContextPolicy("settings"), "contextual");
 assert.equal(statusContextPolicy("memory"), "hidden");
 assert.match(

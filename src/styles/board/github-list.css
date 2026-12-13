@@ -419,6 +419,8 @@
   border-bottom:1px solid color-mix(in oklch,var(--text-primary) 5%,transparent);
   background:transparent;
   cursor:pointer;
+  content-visibility:auto;
+  contain-intrinsic-size:auto 68px;
   transition:background var(--duration-fast) var(--ease-standard);
 }
 .gh-stream-row:hover { background:color-mix(in oklch,var(--text-primary) 5%,transparent); }

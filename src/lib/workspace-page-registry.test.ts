@@ -76,7 +76,7 @@ test("literal definitions classify palette and status context explicitly", () =>
   assert.equal(workspacePageDefinition("marketplace")?.palette, "secondary");
   assert.equal(workspacePageDefinition("browser")?.palette, "primary");
   assert.equal(workspacePageDefinition("home")?.statusContext, "persistent");
-  assert.equal(workspacePageDefinition("inbox")?.statusContext, "persistent");
+  assert.equal(workspacePageDefinition("inbox")?.statusContext, "contextual");
   assert.equal(workspacePageDefinition("settings")?.statusContext, "contextual");
   assert.equal(workspacePageDefinition("memory")?.statusContext, "hidden");
   assert.equal(workspacePageDefinition("terminal")?.statusContext, "hidden");

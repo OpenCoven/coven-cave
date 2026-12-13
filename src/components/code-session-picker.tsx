@@ -16,7 +16,7 @@
  * than a shrug.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { CodeReviewQueueControls } from "@/components/code-review-queue-controls";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -104,6 +104,14 @@ export type CodeSessionPickerProps = {
    * a session's title belongs to the daemon and is not set here.
    */
   onCreate?: (seed: string) => void;
+  /** Also points at the trigger, for a popover the desk anchors under it. */
+  triggerRef?: MutableRefObject<HTMLButtonElement | null>;
+  /**
+   * The open session's chips and actions, shown under the list (#6915). On a
+   * phone they leave the session row for this menu; `close` shuts the menu
+   * before an action opens what it opens.
+   */
+  session?: (close: () => void) => ReactNode;
 };
 
 export function CodeSessionPicker({
@@ -113,12 +121,16 @@ export function CodeSessionPicker({
   onModeChange,
   onSelect,
   onCreate,
+  triggerRef,
+  session,
 }: CodeSessionPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const listboxId = useId();
+  const sessionHeadId = `${listboxId}-session`;
+  const close = useCallback(() => setOpen(false), []);
   const optionId = useCallback((sessionId: string) => `${listboxId}-option-${sessionId}`, [listboxId]);
   // The active option by session, not by position (#5756): each sessions
   // poll re-sorts the queue, so an index moved the highlight under the user
@@ -235,7 +247,10 @@ export function CodeSessionPicker({
   return (
     <>
       <Button size="sm" variant="ghost"
-        ref={anchorRef}
+        ref={(node) => {
+          anchorRef.current = node;
+          if (triggerRef) triggerRef.current = node;
+        }}
         type="button"
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -349,6 +364,15 @@ export function CodeSessionPicker({
               <p className="code-picker__empty-text">{emptyMessage}</p>
             ) : null}
           </div>
+          {/* After the list, so opening the menu still lands on the search. */}
+          {session ? (
+            <div className="code-picker__session" role="group" aria-labelledby={sessionHeadId}>
+              <div className="code-picker__group-head code-picker__session-head" id={sessionHeadId}>
+                This session
+              </div>
+              {session(close)}
+            </div>
+          ) : null}
         </div>
       </Popover>
     </>

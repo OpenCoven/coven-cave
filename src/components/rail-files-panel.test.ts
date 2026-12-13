@@ -53,7 +53,7 @@ assert.match(preview, /MarkdownBlock/, "renders markdown via MarkdownBlock");
 assert.match(preview, /kind === "image"/, "handles image files");
 
 // Inline editing: text files (except .env) can be edited and saved back.
-assert.match(preview, /import \{ CodeEditor \} from "@\/components\/code-editor"/, "uses the shared CodeMirror editor");
+assert.match(preview, /import\("@\/components\/code-editor"\)/, "uses the shared CodeMirror editor");
 assert.match(preview, /const saveEdit = useCallback/, "has a saveEdit callback");
 assert.match(preview, /method: "POST"/, "writes back to the project-file route");
 // Since #5795 in any case or compatibility form, as the server reads it.

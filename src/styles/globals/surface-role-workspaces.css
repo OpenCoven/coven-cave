@@ -21,8 +21,9 @@
   min-width: 0;
   padding: 10px var(--space-4);
   border-bottom: 1px solid var(--border-hairline);
+  /* Tint only: nothing scrolls under the header, and a backdrop-filter here
+     paints past the detail card's rounded corner. */
   background: var(--glass-raised);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 
 .role-surface-header-title {

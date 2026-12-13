@@ -40,7 +40,10 @@ import {
 } from "./proxy-helpers";
 import { isValidMobileAccessCredential } from "./lib/mobile-access-token.ts";
 import { PRESENCE_COOKIE, verifyPresenceToken } from "./lib/passkey-presence.ts";
-import { isValidResearchMediaTicketRequest } from "./lib/research-media-ticket.ts";
+import {
+  RESEARCH_MEDIA_PATH,
+  isValidResearchMediaTicketRequest,
+} from "./lib/research-media-ticket.ts";
 import {
   DEVICE_GRANT_HEADER,
   DEVICE_PAIRING_PAGE_HEADER,
@@ -101,18 +104,29 @@ function mobileAccessSuppliedTokens(req: NextRequest) {
   ].filter((token): token is string => Boolean(token));
 }
 
+const mobileVerificationByRequest = new WeakMap<
+  NextRequest,
+  { expected: string; result: Awaited<ReturnType<typeof isValidMobileAccessCredential>> | null }
+>();
+
 async function mobileAccessVerification(
   req: NextRequest,
   expected: string,
   suppliedTokens = mobileAccessSuppliedTokens(req),
 ) {
+  const cached = mobileVerificationByRequest.get(req);
+  if (cached && cached.expected === expected) return cached.result;
   for (const token of suppliedTokens) {
     const result = await isValidMobileAccessCredential({
       supplied: token,
       expectedSecret: expected,
     });
-    if (result.ok) return result;
+    if (result.ok) {
+      mobileVerificationByRequest.set(req, { expected, result });
+      return result;
+    }
   }
+  mobileVerificationByRequest.set(req, { expected, result: null });
   return null;
 }
 
@@ -346,7 +360,11 @@ export async function proxy(req: NextRequest) {
     if (!sidecarToken || !supplied) return false;
     return timingSafeEqualString(supplied, sidecarToken);
   };
-  const mediaTicketAuthenticated = await isValidResearchMediaTicketRequest(req, sidecarToken);
+  const pathname = req.nextUrl.pathname;
+  const mediaTicketAuthenticated =
+    pathname === RESEARCH_MEDIA_PATH
+      ? await isValidResearchMediaTicketRequest(req, sidecarToken)
+      : false;
   const sidecarAuthenticatedAtGate = sidecarTokenMatches(
     req.headers.get(TOKEN_HEADER) ?? req.nextUrl.searchParams.get(TOKEN_PARAM),
   ) || mediaTicketAuthenticated;
@@ -381,10 +399,11 @@ export async function proxy(req: NextRequest) {
   // pairing/admin target before classification (cave-f1xki, #4854).
   // Canonically encoded conversation IDs are the narrow exception; the helper
   // validates them before the authenticated matcher can apply the gates below.
-  if (isRefusedClientV1Path(req.nextUrl.pathname)) {
+  const isClientV1 = isClientV1Path(pathname);
+  if (isClientV1 && isRefusedClientV1Path(pathname)) {
     return jsonError(400, "invalid client v1 path");
   }
-  const clientV1Ingress = clientV1IngressKind(req.nextUrl.pathname);
+  const clientV1Ingress = isClientV1 ? clientV1IngressKind(pathname) : null;
   const mobileRes = clientV1Ingress || deviceAuthenticated
     ? null
     : await mobileAccessGate(
@@ -395,7 +414,7 @@ export async function proxy(req: NextRequest) {
     );
   if (mobileRes) return mobileRes;
 
-  if (!req.nextUrl.pathname.startsWith("/api/")) {
+  if (!pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
@@ -424,8 +443,12 @@ export async function proxy(req: NextRequest) {
   // auto-sent access cookie) must not reclassify it as a phone — that marker
   // makes isLocalOrigin() 403 every desktop-only route (research missions,
   // links, automations) for a genuinely local user.
+  const needsMobileAccessCheck =
+    !trustedLocalPeer
+    || isProductionWebhookGet(req.nextUrl.pathname, req.method)
+    || isClientV1;
   const mobileAccessVerified = deviceAuthenticated || (mobileAccessToken
-    ? Boolean(await mobileAccessVerification(req, mobileAccessToken))
+    ? (needsMobileAccessCheck ? Boolean(await mobileAccessVerification(req, mobileAccessToken)) : false)
     : false);
   const mobileAccessAuthenticated = !trustedLocalPeer && mobileAccessVerified;
   // Tailscale app mode (`pnpm mobile:tailscale:app`) now always provisions the

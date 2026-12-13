@@ -27,7 +27,10 @@ assert.match(
   "focusPath matches repo-relative or absolute paths by /-boundary suffix",
 );
 
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 assert.match(chatView, /const isEditTool = inputDiff != null/, "ToolBlock detects edit tools by their input diff");
 assert.match(
   chatView,

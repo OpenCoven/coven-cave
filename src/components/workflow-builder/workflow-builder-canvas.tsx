@@ -56,6 +56,20 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
   const layout = useMemo(() => builderLayout(doc), [doc]);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef(new Map<string, HTMLElement>());
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const previous = useRef({ selectedId, order: layout.order });
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { selectedId, order: layout.order };
+    if (selectedId || !last.selectedId || document.activeElement !== document.body) return;
+    // The inspector's close and remove buttons disappear. Prefer the selected
+    // card, then the next surviving step in reading order or the empty canvas.
+    const index = last.order.indexOf(last.selectedId);
+    const id = layout.order[Math.min(Math.max(0, index), layout.order.length - 1)];
+    const target = cardRefs.current.get(last.selectedId) ?? cardRefs.current.get(id)
+      ?? emptyRef.current?.querySelector<HTMLElement>("button:not(:disabled)");
+    target?.focus();
+  }, [layout.order, selectedId]);
   const [paths, setPaths] = useState<ConnectorPath[]>([]);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
@@ -77,6 +91,15 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
       return { left, top, width: element.offsetWidth, height: element.offsetHeight };
     };
     const next: ConnectorPath[] = [];
+    // Parallel outputs share endpoints. Spread their cubic control points
+    // symmetrically, keeping each label on its own curve at t = 0.5.
+    const groups = new Map<string, string[]>();
+    for (const edge of layout.edges) {
+      const pair = JSON.stringify([edge.source, edge.target]);
+      const ids = groups.get(pair) ?? [];
+      ids.push(edge.id);
+      groups.set(pair, ids);
+    }
     for (const edge of layout.edges) {
       const from = box(edge.source);
       const to = box(edge.target);
@@ -95,12 +118,14 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
       const tx = to.left + to.width / 2;
       const ty = to.top;
       const bend = Math.max(24, (ty - sy) / 2);
+      const parallel = groups.get(JSON.stringify([edge.source, edge.target]))!;
+      const offset = (parallel.indexOf(edge.id) - (parallel.length - 1) / 2) * 80;
       next.push({
         id: edge.id,
         loop: false,
         label: edge.label,
-        d: `M ${sx} ${sy} C ${sx} ${sy + bend}, ${tx} ${ty - bend}, ${tx} ${ty}`,
-        labelX: (sx + tx) / 2,
+        d: `M ${sx} ${sy} C ${sx + offset} ${sy + bend}, ${tx + offset} ${ty - bend}, ${tx} ${ty}`,
+        labelX: (sx + tx) / 2 + offset * 0.75,
         labelY: (sy + ty) / 2,
       });
     }
@@ -162,7 +187,7 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
     }
   };
 
-  if (layout.layers.length === 0) return <div className="wfb-canvas wfb-canvas--empty">{empty}</div>;
+  if (layout.layers.length === 0) return <div ref={emptyRef} className="wfb-canvas wfb-canvas--empty">{empty}</div>;
 
   return (
     <div className="wfb-canvas" onClick={(event) => { if (event.target === event.currentTarget) onSelect(null); }}>
@@ -170,7 +195,7 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
         ref={stageRef}
         className="wfb-canvas__stage"
         // Zoom is a runtime value; the CSS reads it from this property.
-        style={{ "--wfb-zoom": zoom } as CSSProperties}
+        style={{ "--wfb-zoom": zoom, transformOrigin: zoom > 1 ? "top left" : undefined } as CSSProperties}
       >
         <svg
           className="wfb-canvas__wires"

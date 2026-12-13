@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/cave-chat.css";
+
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 

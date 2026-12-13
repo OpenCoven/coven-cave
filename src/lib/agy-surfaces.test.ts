@@ -82,7 +82,7 @@ test("every daemon surface checks Coven's AGY support before its daemon call or 
   );
   assert.match(
     read("../components/board-inspector.tsx"),
-    /body\?\.code === AGY_SURFACE_UNAVAILABLE && body\.error\s*\? body\.error/,
+    /result\.code === AGY_SURFACE_UNAVAILABLE && result\.error\s*\? result\.error/,
     "the inspector shows the refusal's own copy instead of a generic retry",
   );
   assert.match(

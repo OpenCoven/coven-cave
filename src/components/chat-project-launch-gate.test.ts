@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
-const chat = read("./chat-view.tsx");
+const chat = [read("./chat-view.tsx"), read("./chat-view-error-strip.tsx")].join("\n");
 const sessionHeader = read("./chat-session-header.tsx");
 const emptyState = read("./chat-empty-state.tsx");
 
