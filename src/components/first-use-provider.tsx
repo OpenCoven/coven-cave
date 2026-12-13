@@ -45,14 +45,15 @@ export function firstUseNudgeHidden(firstUse: Pick<FirstUseContextValue, "payloa
   return firstUse.suppressed || (!firstUse.loaded && !firstUse.error) || (firstUse.conversationUsed && complete && !repair && !firstUse.error);
 }
 
-async function fetchOnboardingJourney(): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
+async function fetchOnboardingJourney(): Promise<{ ok: true; payload: FirstUsePayload } | { ok: false; error: string }> {
   try {
     const response = await fetch("/api/onboarding/journey", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
     const data = await response.json();
     if (!response.ok || !data.ok) {
       return { ok: false, error: data.error ?? "Couldn't restore the introduction. Retry." };
     }
-    return { ok: true, data };
+    const payload: FirstUsePayload = { ...data, state: parseFirstUseState(data.state) };
+    return { ok: true, payload };
   } catch (cause) {
     return { ok: false, error: cause instanceof Error ? cause.message : "Couldn't restore the introduction. Retry." };
   }
@@ -61,7 +62,7 @@ async function fetchOnboardingJourney(): Promise<{ ok: true; data: Record<string
 async function postOnboardingJourney(
   revision: number,
   action: FirstUseAction,
-): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; code?: string; error: string }> {
+): Promise<{ ok: true; payload: Omit<FirstUsePayload, "starterRoot"> } | { ok: false; code?: string; error: string }> {
   try {
     const response = await fetch("/api/onboarding/journey", {
       method: "POST",
@@ -77,7 +78,8 @@ async function postOnboardingJourney(
         error: data.error ?? "Couldn't save introduction progress. Retry.",
       };
     }
-    return { ok: true, data };
+    const payload: Omit<FirstUsePayload, "starterRoot"> = { ...data, state: parseFirstUseState(data.state) };
+    return { ok: true, payload };
   } catch (cause) {
     return { ok: false, error: cause instanceof Error ? cause.message : "Couldn't save introduction progress. Retry." };
   }
@@ -154,8 +156,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
       }
       return null;
     }
-    const data = result.data as Omit<FirstUsePayload, "state"> & { state: unknown };
-    const next: FirstUsePayload = { ...data, state: parseFirstUseState(data.state) };
+    const next = result.payload;
     if (generation !== requestId.current || next.state.revision < (payloadRef.current?.state.revision ?? -1)) return null;
     payloadRef.current = next;
     publishFirstUseExecutionState(next.state);
@@ -205,8 +206,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
       setBusy(false);
       return false;
     }
-    const data = result.data as Omit<FirstUsePayload, "state" | "starterRoot"> & { state: unknown };
-    const next: FirstUsePayload = { ...data, starterRoot: current.starterRoot, state: parseFirstUseState(data.state) };
+    const next: FirstUsePayload = { ...result.payload, starterRoot: current.starterRoot };
     ++requestId.current;
     if (next.state.revision < (payloadRef.current?.state.revision ?? -1)) {
       const message = "The introduction changed in another window. Review the current context before continuing.";
