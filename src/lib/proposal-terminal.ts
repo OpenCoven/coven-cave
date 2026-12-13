@@ -31,15 +31,23 @@ export function describeProposalTerminal(receipt: ProposalTerminalReceipt): stri
       ? "A write may have started." : "This proposal’s history predates the store’s durability marker."}`,
     `Owner’s reason: ${attested.rationale}`,
   );
+  lines.push("Check the target file before relying on it.");
   return lines;
+}
+
+// Threads and Coven call text blank only when it is all space, tab, LF, FF
+// or CR (coven-threads audit.rs `is_blank`). JavaScript's trim() strips more,
+// which would refuse a row the daemon accepted and block the whole panel.
+function isProducerBlank(text: string): boolean {
+  return /^[ \t\n\f\r]*$/.test(text);
 }
 
 function outcomeUnknownAttestation(row: Record<string, unknown>, close: Record<string, unknown>): ProposalTerminalReceipt["ownerAttestation"] | null {
   const { attestation, rationale } = close;
   if (close.reason !== OUTCOME_UNKNOWN.reason || close.replay_hash_matched !== null || !isRecord(attestation)
-    || typeof rationale !== "string" || !rationale.trim()
+    || typeof rationale !== "string" || isProducerBlank(rationale)
     || attestation.method !== OUTCOME_UNKNOWN.method || attestation.proposal_id !== row.proposal_id
-    || typeof row.approver !== "string" || !row.approver.trim() || attestation.owner_principal !== row.approver
+    || typeof row.approver !== "string" || isProducerBlank(row.approver) || attestation.owner_principal !== row.approver
     || (attestation.eligibility !== "interrupted_apply" && attestation.eligibility !== "pre_marker_history")) return null;
   return { owner: row.approver, rationale, eligibility: attestation.eligibility };
 }

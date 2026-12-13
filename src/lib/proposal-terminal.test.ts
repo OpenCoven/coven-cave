@@ -137,7 +137,7 @@ test("an owner-attested close is its own outcome: unknown, never rejected", () =
     ownerAttestation: { owner, rationale: "The disk failed during the write.", eligibility: "interrupted_apply" } });
 });
 
-test("an unknown outcome needs a complete owner attestation for this proposal", () => {
+test("an unknown outcome needs the owner attestation fields Cave shows, for this proposal", () => {
   for (const invalid of [
     unknownOutcome({}, { reason: "revalidation_failed" }), unknownOutcome({}, { replay_hash_matched: false }),
     unknownOutcome({}, { rationale: null }), unknownOutcome({}, { rationale: "  " }), unknownOutcome({}, { attestation: null }),
@@ -162,6 +162,7 @@ test("unknown-outcome copy keeps both halves and names who decided", () => {
     assert.match(text, /The disk failed during the write\./);
     assert.doesNotMatch(text, /reject|veto|applied|approved|recovery_unresolved/i);
   }
+  for (const text of texts) assert.match(text, /Check the target file before relying on it\./);
   assert.match(texts[0], /A write may have started/);
   assert.match(texts[1], /predates the store’s durability marker/);
   assert.notEqual(texts[0], texts[1]);
@@ -196,5 +197,31 @@ test("the outcomes read includes an unknown outcome and counts it toward the one
     const contradicted = await adapter.proposalOutcomes();
     assert.equal(contradicted.why, "unparseable");
     assert.equal(contradicted.data, null);
+  } finally { db.close(); rmSync(home, { recursive: true, force: true }); }
+});
+
+test("a rationale Coven accepts is shown, whatever whitespace or escaping it carries", async () => {
+  // Coven and Threads call a rationale blank only when it is all space, tab,
+  // LF, FF or CR. Other whitespace is a real (if odd) owner rationale.
+  for (const rationale of ["\u000b", " ", "﻿", " "]) {
+    const receipt = normalizeProposalTerminal(unknownOutcome({}, { rationale }));
+    assert.equal(receipt?.terminal, "outcome_unknown", JSON.stringify(rationale));
+  }
+  for (const rationale of [" \t\n\f\r", ""]) assert.equal(normalizeProposalTerminal(unknownOutcome({}, { rationale })), null);
+  // A 4096-byte rationale of control characters is valid for Coven and
+  // escapes to six JSON characters each; the read must not cut its detail.
+  const home = mkdtempSync(path.join(os.tmpdir(), "cave-outcome-escaped-"));
+  const db = new DatabaseSync(path.join(home, "coven.sqlite3"));
+  try {
+    db.exec("CREATE TABLE ward_audit (id INTEGER PRIMARY KEY, proposal_id TEXT, event_type TEXT, detail TEXT, approver TEXT, decided_at TEXT)");
+    const long = unknownOutcome({}, { rationale: "\u0001".repeat(4096) });
+    assert.ok(long.detail.length > 16384);
+    db.prepare("INSERT INTO ward_audit(proposal_id,event_type,detail,approver,decided_at) VALUES (?,?,?,?,?)")
+      .run(long.proposal_id, long.event_type, long.detail, long.approver, long.decided_at);
+    const adapter = new DaemonThreadsAdapter({ covenHomeDir: home,
+      call: async <T>() => ({ ok: true, status: 200, data: { proposals: [] } as T }) });
+    const shown = await adapter.proposalOutcomes();
+    assert.equal(shown.blocked, false, shown.why ?? "");
+    assert.equal(shown.data?.[0].terminal, "outcome_unknown");
   } finally { db.close(); rmSync(home, { recursive: true, force: true }); }
 });

@@ -712,9 +712,11 @@ export class DaemonThreadsAdapter implements ThreadsReadAdapter {
       const db = new DatabaseSync(dbPath, { readOnly: true });
       try {
         // Check uniqueness across the whole audit, not just the display page.
+        // The detail cap covers an owner rationale of 4096 control-character
+        // bytes, each escaped to six JSON characters, plus the attestation.
         const terminalEvents = PROPOSAL_TERMINAL_EVENTS.map((event) => `'${event}'`).join(", ");
         const rows = db.prepare(`WITH recent AS MATERIALIZED (
-          SELECT id, proposal_id, event_type, substr(detail, 1, 16384) AS detail, approver, decided_at
+          SELECT id, proposal_id, event_type, substr(detail, 1, 32768) AS detail, approver, decided_at
           FROM ward_audit WHERE event_type IN (${terminalEvents})
           ORDER BY id DESC LIMIT 50
         ), counts AS MATERIALIZED (
