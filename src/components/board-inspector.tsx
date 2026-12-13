@@ -164,11 +164,11 @@ async function saveGithubPatRequest(body: Record<string, string>): Promise<{ ok:
 }
 
 async function postBoardEnhanceRequest(
-  cardId: string,
+  card: Pick<Card, "id">,
   payload: Record<string, unknown>,
 ): Promise<{ ok: true; card: Card } | { ok: false; code?: string; error?: string; network?: boolean }> {
   try {
-    const response = await fetch(`/api/board/${cardId}/enhance`, {
+    const response = await fetch(`/api/board/${card.id}/enhance`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -1559,7 +1559,7 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
           proposalId: proposal?.id,
           contextFingerprint: proposal?.context.fingerprint,
         };
-    const result = await postBoardEnhanceRequest(card.id, payload);
+    const result = await postBoardEnhanceRequest(card, payload);
     if (
       sequence === mutationSequenceRef.current
       && requestCardId === currentCardIdRef.current
