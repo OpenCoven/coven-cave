@@ -82,6 +82,11 @@ type Props = {
   onSlashFromChat?: (command: string, args: string) => boolean;
   onOpenOnboarding?: () => void;
   onOpenUrl?: (url: string) => void;
+  /** Has each assigned familiar review its open tasks. Phones keep this in
+   *  their own top bar, so the toolbar shows it on desktop only. */
+  onEnrichTasks?: () => void;
+  enrichingTasks?: boolean;
+  enrichProgress?: { done: number; total: number } | null;
 };
 
 export function BoardView({
@@ -100,6 +105,9 @@ export function BoardView({
   requestedCardId,
   onRequestedCardHandled,
   initialTab,
+  onEnrichTasks,
+  enrichingTasks = false,
+  enrichProgress = null,
 }: Props) {
   const isMobile = useIsMobile();
   const [storedActiveTab, setStoredActiveTab] = useSurfacePreference(surfacePreferenceSpecs.board.activeTab);
@@ -1380,6 +1388,20 @@ export function BoardView({
         trailingControl={<SurfaceFocusButton />}
         actions={activeTab === "tasks" ? [
           newTaskAction,
+          ...(!isMobile && onEnrichTasks ? [{
+            id: "enhance-tasks",
+            // The running count is information, so it replaces the icon.
+            label: enrichingTasks
+              ? enrichProgress ? `Enhancing ${enrichProgress.done}/${enrichProgress.total}` : "Enhancing…"
+              : "Enhance tasks",
+            title: "Enhance every open task: each assigned familiar reviews its tasks, then updates or closes them",
+            placement: "visible" as const,
+            icon: "ph:sparkle" as const,
+            iconOnly: !enrichingTasks,
+            outlined: true,
+            disabled: enrichingTasks,
+            onSelect: onEnrichTasks,
+          }] : []),
           ...(!isMobile && (viewMode === "kanban" || viewMode === "table") ? [{
             id: "select-tasks",
             label: cardSelect.selectMode ? "Stop selecting" : "Select tasks",

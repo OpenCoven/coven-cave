@@ -240,9 +240,9 @@ import { attachGitHubTaskContext } from "@/lib/workspace-github-task-context";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useShellBanners } from "@/lib/shell-banners";
 import { TopBar } from "@/components/top-bar";
-import { FamiliarMenuBar } from "@/components/familiar-menu-bar";
 import { NeedsYouPopover } from "@/components/needs-you-popover";
-import { NEEDS_YOU_OPEN_EVENT } from "@/lib/needs-you-inbox";
+import { needsYouItems, requestNeedsYouOpen, unseenNeedsYouItems } from "@/lib/needs-you-inbox";
+import { useNeedsYouSeen } from "@/lib/use-needs-you-seen";
 import { NotificationBell } from "@/components/notification-bell";
 import { StatusBar } from "@/components/status-bar";
 import {
@@ -293,7 +293,7 @@ import {
   enqueueBrowserNavigation,
   type BrowserNavigationRequest,
 } from "@/lib/browser-navigation-queue";
-import { isRenderablePreviewUrl } from "@/lib/preview-blocks";
+import { isRenderablePreviewUrl } from "@/lib/preview-url";
 import {
   addSecondaryWorkspaceTile,
   removeSecondaryWorkspaceTile,
@@ -419,7 +419,6 @@ export function Workspace() {
   const shellRef = useRef<ShellHandle | null>(null);
   const isMobile = useIsMobile();
   const [mobileTerminalSlot, setMobileTerminalSlot] = useState<HTMLDivElement | null>(null);
-  const [codeHeaderTarget, setCodeHeaderTarget] = useState<HTMLDivElement | null>(null);
   // ⌘J quick-chat launcher (cave-xsq.6): a ref so the global keydown effect
   // (declared above startFamiliarChat) can call it without a TDZ, and without
   // workspace self-dispatching a chat-nav event. Assigned in an effect below.
@@ -1602,7 +1601,6 @@ export function Workspace() {
       addSplitTarget(secondary, readSplitSideParam());
     }
     if (target !== "calendar" && target !== "browser" && splitTarget !== "calendar" && splitTarget !== "browser") clearModeParam();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // `/#card-<id>` deep link (daily-report pages, dashboard action inbox):
@@ -1617,7 +1615,6 @@ export function Workspace() {
     if (typeof window === "undefined") return;
     if (/^#card-/.test(window.location.hash)) setMode("board");
     else if (window.location.hash.startsWith("#grimoire:")) setMode("grimoire");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // File/diff links land on the Code room (cave-ohcj, cave-cc5r): every open —
@@ -3273,7 +3270,9 @@ export function Workspace() {
       // wired to fix. The popover owns its open state and listens for the ask.
       if (meta && e.shiftKey && !alt && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        window.dispatchEvent(new Event(NEEDS_YOU_OPEN_EVENT));
+        // The inbox lives in Chat, so ask there first from any other page.
+        if (mode !== "chat") setMode("chat");
+        requestNeedsYouOpen();
         return;
       }
 
@@ -3739,6 +3738,13 @@ export function Workspace() {
     [inboxItemsWithEphemeral],
   );
   const scheduleNeedsCount = inboxNeedsYou.length;
+  // Chats stopped on you, counted on the sidebar's Chat row from every page.
+  // Same list and dismissals as the inbox in the chat list.
+  const needsYouSeen = useNeedsYouSeen();
+  const chatNeedsCount = useMemo(
+    () => unseenNeedsYouItems(needsYouItems(sessions), needsYouSeen).length,
+    [sessions, needsYouSeen],
+  );
 
   // Mood C three-pane Shell:
   //   nav   = always present (mode switcher + command launchers)
@@ -3961,6 +3967,7 @@ export function Workspace() {
       onNotificationPrefsChanged={refreshPrefs}
       boardOpenCount={boardTaskCount}
       scheduleNeedsCount={scheduleNeedsCount}
+      chatNeedsCount={chatNeedsCount}
       contextNotice={null}
     />
   );
@@ -4002,7 +4009,6 @@ export function Workspace() {
       // Generic Role Surface host — the registry decides what renders here.
       <RoleSurfaceHost
         surfaceId={parseRoleSurfaceMode(mode) ?? ""}
-        headerTarget={mode === "surface:code" ? codeHeaderTarget : null}
         context={roleSurfaceSession.context}
         visibleSurfaces={roleSurfaceSession.visibleSurfaces}
         rolesLoaded={roleSurfaceSession.rolesLoaded}
@@ -4093,6 +4099,14 @@ export function Workspace() {
         onOpenPreview={openPreviewBeside}
         initialScope={variant === "group" ? "coven" : "conversation"}
         scopeHistoryId={instanceId ? `chat:scope:${instanceId}` : undefined}
+        needsYou={isMobile ? null : (
+          <NeedsYouPopover
+            sessions={sessions}
+            familiars={familiars}
+            onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
+            onOpenSessions={showFamiliarChatList}
+          />
+        )}
       />
     ) : mode === "board" || mode === "familiar-work-queue" ? (
       // Tasks and the Work Queue are one surface (cave-oa1z, the Schedules
@@ -4117,6 +4131,9 @@ export function Workspace() {
         onJumpToSession={(sessionId, familiarId) => {
           openFamiliarSession(sessionId, familiarId);
         }}
+        onEnrichTasks={handleEnrichTasks}
+        enrichingTasks={enrichingTasks}
+        enrichProgress={enrichProgress}
       />
     ) : mode === "grimoire" ? (
       <GrimoireView
@@ -4201,6 +4218,17 @@ export function Workspace() {
         onOpenLink={openReminderLink}
         focusItem={inboxFocus}
         onFocusItemConsumed={clearInboxFocus}
+        notifications={isMobile ? null : (
+          <NotificationBell
+            items={inboxItemsWithEphemeral}
+            familiars={familiars}
+            prefs={inboxPrefs}
+            badgeCount={notificationUnreadCount}
+            onOpenInbox={() => setMode("inbox")}
+            onOpenItem={openBellItem}
+            onPrefsChanged={refreshPrefs}
+          />
+        )}
       />
     ) : mode === "browser" ? (
       <BrowserPane
@@ -4272,8 +4300,7 @@ export function Workspace() {
     || (statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null)
     || statusSession?.project_root
     || statusPr
-    || covenRun
-    || boardTaskCount > 0,
+    || covenRun,
   );
   const statusBar =
     statusBarVisibility === "hidden"
@@ -4285,8 +4312,6 @@ export function Workspace() {
         branch={statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null}
         cwd={statusSession?.project_root ?? null}
         pr={statusPr}
-        taskCount={boardTaskCount}
-        onViewTasks={() => setMode("board")}
         onOpenPr={(url) => openUrlInApp(url)}
         run={covenRun}
         onJumpToRun={() => {
@@ -4526,6 +4551,7 @@ export function Workspace() {
         setupNotice={mode === "chat" && !activeChatSessionId && firstUseNudgeWanted ? <Suspense fallback={null}><FirstUseNudge /></Suspense> : null}
         defaultOpenNavWidth={primaryStatusPageId === "surface:code" || primaryStatusPageId === "code" ? 220 : undefined}
         ref={shellRef}
+        onOpenSearch={openPalette}
         historyNavigation={{
           // Mirror goBack/goForward exactly, gate included — a button enabled
           // for a stack the traversal then refuses reads as a dead control.
@@ -4595,57 +4621,6 @@ export function Workspace() {
                 <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" />
               </div>
             ) : null}
-            {!isMobile && splitTargets.length === 0 && (primaryStatusPageId === "surface:code" || primaryStatusPageId === "code") && (
-              <div className="code-shell-header-slot" ref={setCodeHeaderTarget} />
-            )}
-            <FamiliarMenuBar
-              // Needs you: the bell opens the attention inbox — sessions that
-              // are blocked, failed or awaiting you, oldest wait first — with
-              // the running count demoted to footer text (cave-21rp; the
-              // design handoff's frame 2c — the frame is named in
-              // docs/design-handoff/IMPLEMENTATION-STATUS.md and in
-              // needs-you-popover.tsx, because spelling it here would put the
-              // two-word brand in a file that owes the one-word one).
-              //
-              // This slot used to hold RunningActivityPopover, which listed
-              // everything in flight. The handoff's diagnosis was that such a
-              // list is never empty, so its badge stopped being a signal and
-              // the popover stopped being a popover. Running work is still
-              // counted here, in the footer, where it reads as context rather
-              // than as a demand.
-              runningStatus={
-                <NeedsYouPopover
-                  sessions={sessions}
-                  familiars={familiars}
-                  onOpenSession={(sessionId, familiarId) =>
-                    openFamiliarSession(sessionId, familiarId)
-                  }
-                  onOpenSessions={showFamiliarChatList}
-                />
-              }
-              // Desktop notifications: the same NotificationBell the mobile
-              // TopBar hosts, mounted in this bar's right status cluster.
-              bell={
-                <NotificationBell
-                  items={inboxItemsWithEphemeral}
-                  familiars={familiars}
-                  prefs={inboxPrefs}
-                  badgeCount={notificationUnreadCount}
-                  onOpenInbox={() => setMode("inbox")}
-                  onOpenItem={openBellItem}
-                  onPrefsChanged={refreshPrefs}
-                />
-              }
-              onOpenSearch={() => openPalette()}
-              searchQuery={topSearchQuery}
-              onSearchQueryChange={(query) => {
-                setTopSearchQuery(query);
-                openPalette();
-              }}
-              onEnrichTasks={handleEnrichTasks}
-              enrichingTasks={enrichingTasks}
-              enrichProgress={enrichProgress}
-            />
             <TopBar
               onOpenPalette={() => openPalette()}
               searchQuery={topSearchQuery}

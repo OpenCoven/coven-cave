@@ -49,11 +49,6 @@ description = "Allows hiding an embedded browser webview."
 commands.allow = ["browser_hide"]
 
 [[permission]]
-identifier = "allow-browser-hide-all-except"
-description = "Allows hiding all embedded browser webviews except one."
-commands.allow = ["browser_hide_all_except"]
-
-[[permission]]
 identifier = "allow-browser-close"
 description = "Allows closing an embedded browser webview."
 commands.allow = ["browser_close"]

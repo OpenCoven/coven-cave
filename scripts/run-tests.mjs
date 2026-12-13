@@ -205,6 +205,8 @@ export const SUITES = {
     "src/lib/tweet-thread-blinding.test.ts",
     "scripts/tweet-thread-protocol-drift.test.mjs",
     "scripts/tweet-thread-validator.test.mjs",
+    "src/lib/server/bounded-lru-cache.test.ts",
+    "scripts/react-compiler-bailouts.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",
@@ -929,6 +931,7 @@ export const SUITES = {
     "src/lib/shared-json-fetch.test.ts",
     "src/lib/shared-requests.test.ts",
     "src/lib/use-pausable-poll.behavior.test.tsx",
+    "src/lib/use-visible-interval.test.tsx",
   "src/components/automations/ritual-finished-group.behavior.test.tsx",
     // event plane client manager and React hook (#5833)
     "src/lib/cave-event-plane-client.test.ts",
@@ -1528,7 +1531,7 @@ export const SUITES = {
     "src/components/ui/chart.test.tsx",
     "src/components/security/sidecar-auth-bridge.test.ts",
     "src/components/familiar-switcher.test.ts",
-    "src/components/familiar-menu-bar.test.ts",
+    "src/components/page-owned-chrome.test.ts",
     "src/components/needs-you-popover.test.ts",
     "src/components/top-bar-polish.test.ts",
     "src/components/menu-bar-icon-size.test.ts",
@@ -2991,6 +2994,7 @@ const VITEST_TESTS = new Set([
   "src/server-startup-worker-shutdown.behavior.test.ts",
   "src/server-packaged-parent-lease.behavior.test.ts",
   "src/lib/use-pausable-poll.behavior.test.tsx",
+  "src/lib/use-visible-interval.test.tsx",
   "src/lib/use-cave-event-plane.test.tsx",
   "src/lib/use-reply-recommendation.behavior.test.tsx",
   "src/app/wikis/wiki-page.test.tsx",
@@ -3119,6 +3123,10 @@ function runSuitePreflights(names, root) {
 const SERIAL_NODE_TESTS = new Set([
   // Writes public/sandbox/{react-runtime,tailwind}.js in place.
   "scripts/build-sandbox-runtime.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/contract-fixture.* in place.
+  "scripts/export-client-v1-contract.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/hpke-bound-v1-vectors.* in place.
+  "scripts/export-client-v1-hpke-vectors.test.mjs",
 ]);
 
 function makeSecretEnv(secretRoot) {

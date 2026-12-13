@@ -6,7 +6,7 @@ const view = [
   readFileSync(new URL("./calendar-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./calendar-view-primitives.tsx", import.meta.url), "utf8"),
 ].join("\n");
-const css = readFileSync(new URL("../styles/globals/calendar-agenda.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/calendar.css", import.meta.url), "utf8");
 
 // ── Agenda "timeline" redesign ───────────────────────────────────────────────
 // The agenda reads as one vertical thread per day: a date badge header, rows on

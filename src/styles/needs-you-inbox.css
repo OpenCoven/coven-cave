@@ -145,6 +145,8 @@
   text-align: start;
   cursor: pointer;
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 54px;
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard);
 }
