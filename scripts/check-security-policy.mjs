@@ -4,8 +4,18 @@ import { readFileSync, lstatSync } from "node:fs";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
 const staged = process.argv.includes("--staged");
 const requested = staged ? undefined : process.env.CAVE_POLICY_BASE;
-// Recovery checks out a branch tip instead of a synthetic merge.
-const base = requested === "origin/main" ? git("merge-base", "origin/main", "HEAD").trim() : requested;
+function comparisonBase() {
+  // Recovery checks out a branch tip instead of a synthetic merge.
+  if (requested === "origin/main") return git("merge-base", "origin/main", "HEAD").trim();
+  if (requested !== "HEAD^1") return requested;
+  // Checkout downloads both parents. The freshness guard then fetches at
+  // depth one, hiding ancestry from rev-parse but retaining the objects.
+  const header = git("cat-file", "commit", "HEAD").split("\n\n", 1)[0];
+  const parent = /^parent ([a-f0-9]{40})$/m.exec(header)?.[1];
+  if (!parent) throw new Error("Cannot identify the PR base. Check out the merge commit at depth 2.");
+  return parent;
+}
+const base = comparisonBase();
 const args = staged ? ["--cached"] : base ? [base, "HEAD"] : ["HEAD"];
 const raw = git("diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=ACMT", "-z", ...args, "--").split("\0");
 const files = [];

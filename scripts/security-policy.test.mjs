@@ -87,7 +87,14 @@ test("staged and merge checks use git objects, independent of later edits", t =>
   assert.match(result.stderr, /two words.ts:1.*Import escapeHtml/);
   assert.equal(run(process.execPath, [cli]).status, 0);
   git("commit", "-qm", "candidate");
-  const ci = run(process.execPath, [cli], { CAVE_POLICY_BASE: "HEAD^1" });
+  // Mirror checkout followed by check-merge-tree-freshness.mjs.
+  const shallow = join(cwd, "shallow");
+  git("clone", "--no-local", "--depth=2", ".", shallow);
+  git("-C", shallow, "fetch", "--depth=1", "origin", "+HEAD:refs/ci/fresh");
+  assert.notEqual(run("git", ["-C", shallow, "rev-parse", "--verify", "HEAD^1"]).status, 0);
+  const ci = spawnSync(process.execPath, [cli], {
+    cwd: shallow, encoding: "utf8", env: { ...env, CAVE_POLICY_BASE: "HEAD^1" },
+  });
   assert.equal(ci.status, 1);
   assert.match(ci.stderr, /two words.ts:1.*Import escapeHtml/);
 });
