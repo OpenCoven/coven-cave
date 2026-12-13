@@ -345,7 +345,7 @@ assert.match(source, /useFocusTrap\(focused, panelRef, \{ onEscape: onUnfocus \}
 
 // The freshness ticker only runs when there is a label on screen to age.
 assert.match(source, /const ticking = syncedAt !== null;/, "the sync pill gates its ticker on having something to age");
-assert.match(source, /if \(!ticking\) return;/, "no interval is created for a pill that renders nothing");
+assert.match(source, /useVisibleInterval\([\s\S]{0,120},\s*15_000,\s*ticking\)/, "no interval is created for a pill that renders nothing");
 
 // A notification has a url but no number — gating the copy control on the
 // number made its link uncopyable.

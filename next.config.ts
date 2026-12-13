@@ -66,7 +66,16 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   turbopack: {
     root: process.cwd(),
-    resolveAlias: { ...researchPackage.aliases, ...submissionsBuild.aliases, ...uiPreviewAliases },
+    resolveAlias: {
+      // Cave highlights code via `src/lib/shiki-highlighter.ts` (`shiki/core` +
+      // `shiki/engine/javascript` + 40 explicit languages). Stub bare `shiki` so
+      // `@create-markdown/preview`'s unused `shikiPlugin` does not emit all 244
+      // grammars, 65 themes, and the 608 KiB Oniguruma WASM chunk.
+      shiki: "./src/lib/shiki-disabled-stub.ts",
+      ...researchPackage.aliases,
+      ...submissionsBuild.aliases,
+      ...uiPreviewAliases,
+    },
   },
   // Standalone output produces a self-contained Node server at
   // .next/standalone/ that we can bundle as a Tauri sidecar.
