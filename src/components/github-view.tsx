@@ -495,20 +495,20 @@ function SafeMergeAction({
       "Worktree: no linked local project root was available; resolve the repo root before editing.";
 
     if (linkedCard?.cwd) {
-      const result = await postGitHubWorktreeRequest({
+      const json = await postGitHubWorktreeRequest({
         projectRoot: linkedCard.cwd,
         kind: item.kind,
         number: item.number ?? null,
         title: item.title,
       });
-      if (!result.ok) {
-        setError(result.error);
+      if (!json.ok) {
+        setError(json.error);
         setBusy(false);
         return;
       }
-      safeMergeRoot = typeof result.worktree === "string" && result.worktree ? result.worktree : linkedCard.cwd;
-      worktreeLine = `Worktree: ${result.worktree} (${result.created ? "created" : "reused"}). Branch: ${result.branch}.`;
-      announce(`Worktree ${result.created ? "created" : "reused"} for the safe merge.`);
+      safeMergeRoot = typeof json.worktree === "string" && json.worktree ? json.worktree : linkedCard.cwd;
+      worktreeLine = `Worktree: ${json.worktree} (${json.created ? "created" : "reused"}). Branch: ${json.branch}.`;
+      announce(`Worktree ${json.created ? "created" : "reused"} for the safe merge.`);
     }
 
     const initialPrompt = [
@@ -2805,9 +2805,10 @@ export function GitHubView({
     const result = await readGitHubActivityResource(force);
     if (!mountedRef.current) return;
     if (!result.ok) {
-      const retryDelayMs = surfaceWarmupRetryAfterSeconds(result.error) * 1000;
+      const e = result.error;
+      const retryDelayMs = surfaceWarmupRetryAfterSeconds(e) * 1000;
       applyRetryCooldown(retryDelayMs);
-      setError(result.error instanceof Error ? result.error.message : "Failed to load GitHub activity");
+      setError(e instanceof Error ? e.message : "Failed to load GitHub activity");
       schedulePoll(Math.max(60_000, retryDelayMs));
       setLoading(false);
       return;
