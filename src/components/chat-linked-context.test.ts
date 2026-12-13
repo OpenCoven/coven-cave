@@ -126,7 +126,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*window\.location\.hash = `card-\$\{intent\.cardId\}`/,
+  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*(?:window\.location\.hash = `card-\$\{intent\.cardId\}`|setWindowLocationHash\(`card-\$\{intent\.cardId\}`\))/,
   "Workspace should open the board view and focus the linked task card",
 );
 
