@@ -268,6 +268,7 @@ import type { PendingChatAction } from "@/lib/pending-chat-action";
 import {
   AGENTS_NEW_CHAT_EVENT,
   PENDING_AGENTS_NEW_CHAT_KEY,
+  announceAgentsNewChatResult,
   clearPendingAgentsNewChat,
   readPendingAgentsNewChat,
   resolveSourceChatProjectRoot,
@@ -2946,6 +2947,7 @@ export function Workspace() {
     } catch (error) {
       if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
         const message = error instanceof Error ? error.message : "Couldn't open the chat. Try again.";
+        announceAgentsNewChatResult(request, { ok: false, error: message });
         setPendingChatProblem(message);
         announce(message, "assertive");
         pushToast(message);
@@ -2972,6 +2974,7 @@ export function Workspace() {
       setPendingChatProblem(message);
       announce(message, "assertive");
       if (request.initialPrompt || request.requestId) pushToast(message);
+      announceAgentsNewChatResult(request, { ok: false, error: message });
     };
     const pendingActorRequest = actingFamiliarRequestRef.current;
     if (pendingActorRequest) {
@@ -2988,6 +2991,7 @@ export function Workspace() {
           if (await startSourceProjectChat(request, generation)) {
             clearPendingAgentsNewChat();
             setPendingAgentsNewChat(null);
+            announceAgentsNewChatResult(request, { ok: true });
           }
           return;
         }

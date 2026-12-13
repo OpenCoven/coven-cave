@@ -338,3 +338,9 @@ assert.doesNotMatch(independentLaunch, /selectWorkspaceProject|setActiveId|setMo
 assert.match(workspace, /if \(projectId === null\) return true;\s*if \(!projectRoot\) return false;/, "a tagged project needs a root before checking its grant");
 
 assert.match(workspace, /if \(await startSourceProjectChat\(request, generation\)\) \{\s*clearPendingAgentsNewChat\(\);\s*setPendingAgentsNewChat\(null\);/, "independent launch requests clear only after successful handoff");
+
+// A launch that carries a requestId settles it either way, so a caller such
+// as Send to familiar records a delivery only once the chat really started.
+assert.match(workspace, /setPendingAgentsNewChat\(null\);\s*announceAgentsNewChatResult\(request, \{ ok: true \}\);/, "a started source-project chat confirms its request");
+assert.match(workspace, /const message = error instanceof Error \? error\.message : "Couldn't open the chat\. Try again\.";\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "a refused source-project launch reports why");
+assert.match(workspace, /if \(request\.initialPrompt \|\| request\.requestId\) pushToast\(message\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");

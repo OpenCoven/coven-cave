@@ -188,6 +188,8 @@ export const SUITES = {
     "src/lib/use-stick-to-bottom.test.ts",
     "src/lib/model-control-capabilities.test.ts",
     "src/lib/thinking-levels.test.ts",
+    "src/lib/handoff-document.test.ts",
+    "src/lib/handoff-deliveries.test.ts",
     "src/lib/chat-transcript-groups.test.ts",
     "src/components/chat-view-chunk-coalescing.test.ts",
     "src/lib/child-spawn-window.test.ts",
@@ -1487,6 +1489,7 @@ export const SUITES = {
     "scripts/plan-doc-checkbox-hygiene.test.mjs",
     "src/components/ui/select.test.ts",
     "src/components/ui/select.behavior.test.tsx",
+    "src/components/handoff-send-dialog.behavior.test.tsx",
     "src/components/thinking-level-control.behavior.test.tsx",
     "src/components/new-chat-launch.behavior.test.tsx",
     "src/components/ui/context-menu.test.ts",
@@ -3053,6 +3056,7 @@ const VITEST_TESTS = new Set([
   // Topic Discovery (Unit 2): rendered JSX + hook through react-test-renderer.
   // drives the Studio config + review dialogs through react-test-renderer
   "src/components/ui/select.behavior.test.tsx",
+  "src/components/handoff-send-dialog.behavior.test.tsx",
   "src/components/thinking-level-control.behavior.test.tsx",
   "src/components/role-surfaces/researcher-surface-loader.test.tsx",
   "src/components/voice-provider-settings.test.tsx",

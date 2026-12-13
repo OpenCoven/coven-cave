@@ -361,6 +361,7 @@ import {
 import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
+import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
 import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
 import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
@@ -8287,6 +8288,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     () => ({ prefill: offlineReadOnly ? null : prefillComposerFromUiBlock, announce }),
     [offlineReadOnly, prefillComposerFromUiBlock, announce],
   );
+  // Handoff cards send their document to another familiar through the
+  // workspace's verified new-chat launch; they need the roster and this chat.
+  const handoffDelivery = useMemo<HandoffDeliveryContextValue>(
+    () => ({
+      sourceSessionId: sessionId ?? null,
+      sourceFamiliar: { id: familiar.id, name: familiar.display_name || familiar.id },
+      familiars,
+      projectRoot: activeProjectRoot || null,
+      canSend: !offlineReadOnly,
+    }),
+    [sessionId, familiar.id, familiar.display_name, familiars, activeProjectRoot, offlineReadOnly],
+  );
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
   const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
   const hasStagedComposerInput =
@@ -9008,6 +9021,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   return (
     <UiBlockHostContext.Provider value={uiBlockHost}>
+    <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
@@ -9759,6 +9773,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       </Modal>
     </section>
+    </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
   );
 });
