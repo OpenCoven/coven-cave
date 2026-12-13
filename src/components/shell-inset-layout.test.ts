@@ -140,7 +140,7 @@ console.log("shell-inset-layout.test.ts: ok");
 
 // One icon axis down the left edge (desktop-titlebar.css): the strip's end
 // hairline is paid back in its padding so its buttons centre on the strip,
-// the title bar's toggle sits over that centre, and the open list's rows
+// the toggle above them sits on that centre, and the open list's rows
 // start where the strip's buttons do.
 {
   const titlebar = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
@@ -151,8 +151,8 @@ console.log("shell-inset-layout.test.ts: ok");
   );
   assert.match(
     titlebar,
-    /:root:not\(\[data-tauri-titlebar\]\) \.shell-top \{\s*padding-inline-start: calc\(\(var\(--space-12\) - 28px\) \/ 2\);/,
-    "the sidebar toggle sits over the strip's icon axis",
+    /\.shell-compact-nav > \.shell-nav-head \{\s*justify-content: center;\s*padding-inline: 0;/,
+    "the collapsed strip centres its toggle on the icon axis",
   );
   assert.match(
     titlebar,
@@ -161,7 +161,7 @@ console.log("shell-inset-layout.test.ts: ok");
   );
   assert.match(
     titlebar,
-    /\.shell-top \.shell-top-toggle svg \{\s*width: var\(--icon-sm\);\s*height: var\(--icon-sm\);/,
-    "the title bar draws one glyph size",
+    /\.shell-nav-head \.shell-top-toggle svg \{\s*width: var\(--icon-sm\);\s*height: var\(--icon-sm\);/,
+    "the sidebar's top row draws one glyph size",
   );
 }

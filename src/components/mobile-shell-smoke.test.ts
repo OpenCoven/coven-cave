@@ -32,6 +32,7 @@ const globals = (
       "../styles/globals/surface-chat-overlays.css",
       "../styles/globals/shared-pickers-and-toasts.css",
       "../styles/globals/surface-role-workspaces.css",
+      "../styles/automations-rituals.css",
     ].map((path) => readFile(new URL(path, import.meta.url), "utf8")),
   )
 ).join("\n");

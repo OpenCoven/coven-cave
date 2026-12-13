@@ -170,7 +170,7 @@ assert.match(
 );
 assert.match(
   filesRouteSource,
-  /const CACHE_TTL_MS = 10_000;[\s\S]*Date\.now\(\) - cached\.at < CACHE_TTL_MS/,
+  /const CACHE_TTL_MS = 10_000;[\s\S]*ttlMs:\s*CACHE_TTL_MS/,
   "The route must keep a ~10s module-level cache keyed by root",
 );
 

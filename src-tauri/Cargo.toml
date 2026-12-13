@@ -48,7 +48,7 @@ tauri-plugin-os = "2"
 # Spelling it as "not(ios) and not(android)" is equivalent to
 # `cfg(desktop)` for the platforms we care about.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
-tauri = { version = "2.12.5", features = ["tray-icon", "macos-private-api"] }
+tauri = { version = "2.12.5", features = ["tray-icon"] }
 portable-pty = "0.8"
 # Desktop auto-update: the updater plugin checks/downloads/installs signed
 # release artifacts; process gives us relaunch() after an install. Both are
@@ -103,7 +103,7 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Securit
 # behind the transparent webview on macOS (the only platform we apply it on;
 # the crate compiles everywhere and the call sites are cfg(target_os) gated).
 [target.'cfg(target_os = "macos")'.dependencies]
-window-vibrancy = "0.6"
+window-vibrancy = "0.8"
 signal-hook-registry = "1.4"
 # Signal numbers for the daemon shutdown handler; signal-hook-registry only
 # exposes register(), not the SIG* constants.
@@ -133,3 +133,13 @@ keyring = { version = "3", default-features = false, features = ["linux-native"]
 # test-only on Linux while reusing the macOS runtime dependency above.
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
+
+# Release binary optimization: thin LTO + single codegen unit + symbol stripping
+# shrink the desktop binary without sacrificing stack unwinding. Keep
+# `panic = "unwind"` explicitly because `tauri_setup.rs` relies on
+# `std::panic::catch_unwind`.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

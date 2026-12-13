@@ -443,7 +443,8 @@ test("notification actions share the canonical button and restore row focus @can
     contentType: "text/event-stream",
     body: `data: ${JSON.stringify({ type: "snapshot", items })}\n\n`,
   }));
-  await page.goto("/");
+  // Routines holds the bell on desktop; phones keep it in the top bar.
+  await page.goto("/?mode=inbox");
   await page.locator(".notification-bell__trigger:visible").click();
   const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
   const row = panel.getByRole("listitem").filter({ hasText: title });

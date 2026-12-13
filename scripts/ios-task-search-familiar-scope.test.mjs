@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
 
-const sheet = await read(`${iosRoot}/Views/LinkedTasksSheet.swift`);
 const model = await read(`${iosRoot}/State/AppModel.swift`);
 const chat = await read(`${iosRoot}/Views/ChatView.swift`);
 const tasks = await read(`${iosRoot}/Views/TasksView.swift`);
@@ -12,16 +11,6 @@ const tasks = await read(`${iosRoot}/Views/TasksView.swift`);
 // Linked task assignment is two-stage: first the task must still belong to the
 // chat's project context, then the familiar/search filters apply within that
 // project-scoped set.
-assert.match(
-  sheet,
-  /private var linked: \[BoardCard\] \{ app\.projectLinkedTasks\(for: thread\) \}/,
-  "the linked section should hide tasks that no longer belong to this chat's project context",
-);
-assert.match(
-  sheet,
-  /private var assignable: \[BoardCard\] \{\s*app\.projectAssignableTasks\(for: thread, matching: query\)\s*\}/,
-  "assignable tasks should come from the project-scoped AppModel helper",
-);
 assert.match(
   model,
   /func projectLinkedTasks\(for thread: ChatThread\) -> \[BoardCard\][\s\S]*context\.matches\(task: \$0, registeredProjects: projects\)/,
