@@ -23,6 +23,7 @@ A document in `docs/` proper should be one somebody keeps current.
 
 ### Working in this repo
 
+- [String handling and validation workflows](workflows/security-conventions.md) covers local, staged and PR checks for new code.
 - [`workflows/github-work-tracking.md`](workflows/github-work-tracking.md): GitHub Issues and the Cave Project, ownership, Git-only hooks, worktrees, and handoff
 - [`multi-session-coordination.md`](multi-session-coordination.md) — how concurrent agent sessions produce overlapping or orphaned work, and the hooks that catch it
 - [`workflows/release-train.md`](workflows/release-train.md) — the ordered release runbook behind `pnpm release:train`: cut, validate, publish, roll out, then README screenshots, docs review and the handoff record

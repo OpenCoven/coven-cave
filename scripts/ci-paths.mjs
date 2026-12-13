@@ -10,7 +10,7 @@ import { SUITES } from "./run-tests.mjs";
 // The pinned Coven release is the Automations release canary's input: bumping
 // it must run that frontend validation lane (#5217).
 const FRONTEND_PATH =
-  /^(?:src\/|public\/|schemas\/research\/|server\.(?:mjs|ts)$|scripts\/|tests\/|fixtures\/coven-automations-release\/|package\.json$|pnpm-lock\.yaml$|next\.config|playwright\.config|tsconfig|eslint\.config|postcss\.config|\.github\/(?:workflows\/|actions\/validate-windows-native\/))/;
+  /^(?:src\/|public\/|schemas\/research\/|server\.(?:mjs|ts)$|scripts\/|tests\/|fixtures\/coven-automations-release\/|package\.json$|pnpm-lock\.yaml$|next\.config|playwright\.config|tsconfig|eslint\.config|postcss\.config|\.github\/(?:workflows\/|actions\/))/;
 // Rust validation includes the doctest job and its contract test. Workflow
 // changes must exercise that job too; otherwise a broken command can merge
 // while only the frontend path-aware lanes run.
