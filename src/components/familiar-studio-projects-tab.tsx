@@ -6,6 +6,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon, type IconName } from "@/lib/icon";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -847,14 +848,9 @@ function FinalizeCountdown({
   useEffect(() => {
     if (elapsed) {
       void onElapsed();
-      return;
     }
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-    // onElapsed is a stable useCallback in the parent; re-arming on `elapsed`
-    // keeps exactly one interval alive and fires the reload once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elapsed]);
+  }, [elapsed, onElapsed]);
+  useVisibleInterval(() => setNow(Date.now()), 1_000, !elapsed);
 
   if (elapsed) return <>Grant finalized</>;
   const seconds = Math.max(1, Math.ceil(remainingMs / 1000));

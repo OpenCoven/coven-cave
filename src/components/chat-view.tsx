@@ -19,6 +19,7 @@ import {
   ToolProjectRootContext,
   ToolRuns,
 } from "./chat-view-tool-blocks";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
@@ -1137,14 +1138,14 @@ function MetaLineStartDaemon() {
 }
 
 function MetaLineElapsed({ since }: { since: string }) {
-  const [elapsed, setElapsed] = useState(0);
+  const start = new Date(since).getTime();
+  const [elapsed, setElapsed] = useState(() => Math.max(0, Math.floor((Date.now() - start) / 1000)));
   useEffect(() => {
-    const start = new Date(since).getTime();
-    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [since]);
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, [start]);
+  useVisibleInterval(() => {
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, 1000, true);
   return (
     <span aria-hidden="true" className="cave-chat-meta-line__elapsed">{` · ${elapsed}s`}</span>
   );
