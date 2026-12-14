@@ -1,11 +1,11 @@
 // Contract test for docs/psyche-oversight-boundary.md (#6703).
 //
-// That page says Cave has no pinned Psyche producer, names every place Cave
+// That page pins one read-only Psyche producer kit, names every place Cave
 // creates a daemon session, and lists the Cave vocabularies that overlap
 // Psyche's. Each of those is a claim about the tree, and the page is only
 // worth reading while the claims hold. So derive them from the tree here: when
-// someone adds a Psyche dependency, a new launch path or a lifecycle state,
-// this fails and the page changes in the same pull request.
+// someone adds a Psyche dependency, runtime integration, new launch path or
+// lifecycle state, this fails and the page changes in the same pull request.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +17,7 @@ const DOC = "docs/psyche-oversight-boundary.md";
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const doc = read(DOC);
 
-const NO_PRODUCER = /^Pinned Psyche producer: none\.$/m;
+const PINNED_PRODUCER = /^Pinned Psyche producer: `psyche\.experimental\.cave-observation\.v1` from candidate `c2fed26d6fcfd6485e771a2c7ce30228b47de391`, delivered as `40fc98dac3efbce6b446b1f2fbbf118d36904eaa` with source tree `341feb8ebf4f95b0eceef27e757a1315cb892bf3`\.$/m;
 const UPDATE = `update ${DOC} and issue #6703 in the same change`;
 
 /** The body of one `## ` section, without its heading. */
@@ -77,8 +77,8 @@ test("the page is indexed as a living document", () => {
   );
 });
 
-test("no Psyche producer is pinned while the page says there is none", () => {
-  assert.match(doc, NO_PRODUCER, `${DOC} must state its pinned producer on one line`);
+test("the read-only Psyche producer pin does not create a runtime integration", () => {
+  assert.match(doc, PINNED_PRODUCER, `${DOC} must state its exact pinned producer on one line`);
 
   const manifest = JSON.parse(read("package.json"));
   const dependencies = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
@@ -89,11 +89,7 @@ test("no Psyche producer is pinned while the page says there is none", () => {
     `package.json now depends on a Psyche package; ${UPDATE}`,
   );
 
-  assert.deepEqual(
-    fs.readdirSync(path.join(ROOT, "vendor")).filter((name) => /psyche/i.test(name)),
-    [],
-    `vendor/ now holds a Psyche artifact; ${UPDATE}`,
-  );
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, "vendor")).filter((name) => /psyche/i.test(name)), ["psyche-cave-observation"]);
 
   const sidecar = JSON.parse(read("cave-sidecar.lock.json"));
   assert.deepEqual(
