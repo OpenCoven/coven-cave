@@ -83,6 +83,7 @@ export const SUITES = {
     "src/lib/use-code-rail.test.ts",
     "src/lib/initial-prompt-handoff.test.ts",
     "src/lib/cave-board-retention.test.ts",
+    "src/lib/server/psyche-observation-reader.test.ts",
     "src/lib/cave-board-backfill-idempotence.test.ts",
     "src/components/board-retention.test.ts",
     "src/lib/workspace-tiles.test.ts",
