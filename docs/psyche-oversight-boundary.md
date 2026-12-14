@@ -11,17 +11,15 @@ client: Cave shows that state and sends a person's answer back. This page says
 which Cave records overlap Psyche's, what Cave may and may not do with them,
 and what has to exist before Cave reads a single Psyche record.
 
-It is a boundary, not a plan of record for an integration. Nothing here says
-Cave supports Psyche today.
+It is the boundary for Cave's pinned read-only adapter. Cave does not yet have a live Psyche transport or an approval interaction.
 
 ## Current state
 
 Pinned Psyche producer: `psyche.experimental.cave-observation.v1` from candidate `c2fed26d6fcfd6485e771a2c7ce30228b47de391`, delivered as `40fc98dac3efbce6b446b1f2fbbf118d36904eaa` with source tree `341feb8ebf4f95b0eceef27e757a1315cb892bf3`.
 
-- Cave vendors the two immutable target archives, their manifests and their
-  provenance under `vendor/psyche-cave-observation`. It has no Psyche package
-  dependency or bundled Psyche sidecar component, and no Cave record carries a
-  Psyche ID.
+- Cave vendors the two immutable target archives, their manifests and their provenance under `vendor/psyche-cave-observation`. It has no Psyche package dependency or bundled Psyche sidecar component.
+- `src/lib/server/psyche-observation-reader.ts` provides an injected, read-once adapter with typed degraded outcomes, a one MiB bound, cancellation and timeout handling, and a second exact-profile check after decoding. It has no default or live transport.
+- A Board `Card` may retain one `psycheObservation` association containing only the exact pin, schema, opaque producer reference and observation time. The Board never copies the producer state or treats the association as authority.
 - Psyche now names Cave in the experimental prerelease observation kit. The
   pin covers read-only decoding and display of graph, graph-node,
   execution-binding, recovery, approval and approval-response records. It does
@@ -61,7 +59,7 @@ of it is a Psyche record, and none of it may become a second copy of one.
 
 | Cave concept | Where it lives | Closest Psyche record | Relationship |
 | --- | --- | --- | --- |
-| Board task (`Card`) | `src/lib/cave-board-types.ts` | Task, a projection of `psyche.graph.v1` (`grf_`) | Product-local. May later reference one `grf_` ID. |
+| Board task (`Card`) | `src/lib/cave-board-types.ts` | Task, a projection of `psyche.graph.v1` (`grf_`) | Product-local. May retain one opaque pinned Psyche reference without copying its state. |
 | Task lifecycle | `src/lib/cave-board.ts` | `graph.state` (11 states) | Different vocabularies. Do not mirror one into the other. |
 | Task-to-task dependency | `src/lib/task-orchestration.ts` | None. `graph_node.dependencies` relate lanes inside one graph. | Product-local. |
 | Checklist step (`CardStep`) | `src/lib/cave-board-types.ts` | None. A step is a line of text with a tick, not a lane. | Product-local. |
@@ -154,7 +152,7 @@ gives Build for its native IDs.
 | Slice | Needs before it starts |
 | --- | --- |
 | Pin a producer artifact | Satisfied by `vendor/psyche-cave-observation` at the exact producer revisions and source tree recorded above. The dependency-policy gate pins both archives and manifests. |
-| Read-only projection | The pin above. A reader shaped like `src/lib/server/automation-consumer-reads.ts`: injected transport, typed degraded errors, unknown states refused. The opaque reference on `Card` lands in the same change. |
+| Read-only projection | Delivered by the injected reader and opaque `Card` reference described above. A live transport remains outside this slice. |
 | Approval interaction | Psyche's rows 7 and 17 approved for Cave. An authenticated response path, a duplicate reply that keeps its original outcome, reconnect that resumes at the last committed cursor, and physical-device evidence. |
 
 Each slice records its exact producer pin, its consumer evidence and its
@@ -165,8 +163,7 @@ responsible owner on #6703 before it starts.
 `scripts/psyche-oversight-boundary-contract.test.mjs` pins this page to the
 tree. It fails when:
 
-- a Psyche dependency, additional vendored artifact, sidecar component or
-  `Card` field appears beyond this read-only pin;
+- a Psyche dependency, additional vendored artifact, sidecar component or `Card` integration appears beyond this read-only pin;
 - a source file starts or stops creating daemon sessions without the table
   above changing;
 - the task lifecycle or the group response modes change without this page.

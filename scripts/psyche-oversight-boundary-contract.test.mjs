@@ -77,7 +77,7 @@ test("the page is indexed as a living document", () => {
   );
 });
 
-test("the read-only Psyche producer pin does not create a runtime integration", () => {
+test("the read-only Psyche pin has an inert reader but no live transport", () => {
   assert.match(doc, PINNED_PRODUCER, `${DOC} must state its exact pinned producer on one line`);
 
   const manifest = JSON.parse(read("package.json"));
@@ -98,11 +98,11 @@ test("the read-only Psyche producer pin does not create a runtime integration", 
     `cave-sidecar.lock.json now bundles a Psyche component; ${UPDATE}`,
   );
 
-  assert.doesNotMatch(
-    read("src/lib/cave-board-types.ts"),
-    /psyche/i,
-    `the Board card types now mention Psyche; ${UPDATE}`,
-  );
+  const boardTypes = read("src/lib/cave-board-types.ts");
+  assert.match(boardTypes, /psycheObservation\?: PsycheObservationReference;/, `the opaque Card reference disappeared; ${UPDATE}`);
+  const reader = read("src/lib/server/psyche-observation-reader.ts");
+  assert.match(reader, /PSYCHE_CAVE_OBSERVATION_PIN/, `the pinned read-only adapter disappeared; ${UPDATE}`);
+  assert.doesNotMatch(reader, /callDaemon|fetch\(|method:\s*"(?:POST|PUT|PATCH|DELETE)"/, `the reader gained a live or mutating transport; ${UPDATE}`);
 });
 
 test("the page lists exactly the sources that create a daemon session", () => {
