@@ -1,8 +1,8 @@
 # Psyche oversight boundary
 
 **Issue:** [#6703](https://github.com/OpenCoven/coven-cave/issues/6703).
-**Source observations:** Cave `0c89811ccce65f72352759786a8138939978e9fa` and
-Psyche `0414a655669e5b120593681d4e1b4f8b66ae8700`, 6 December 2026.
+**Source observations:** Cave `2b4240604824729bb9fe660c496433daa4b76938` and
+Psyche `40fc98dac3efbce6b446b1f2fbbf118d36904eaa`, 14 December 2026.
 
 [Psyche](https://github.com/OpenCoven/psyche) is OpenCoven's orchestration
 protocol. It owns the durable records for tasks, graphs, lanes, attempts,
@@ -16,18 +16,18 @@ Cave supports Psyche today.
 
 ## Current state
 
-Pinned Psyche producer: none.
+Pinned Psyche producer: `psyche.experimental.cave-observation.v1` from candidate `c2fed26d6fcfd6485e771a2c7ce30228b47de391`, delivered as `40fc98dac3efbce6b446b1f2fbbf118d36904eaa` with source tree `341feb8ebf4f95b0eceef27e757a1315cb892bf3`.
 
-- Cave has no Psyche dependency, vendored artifact or bundled binary, and no
-  Cave record carries a Psyche ID.
-- Psyche makes no claim for Cave. Its
-  [publication surface](https://github.com/OpenCoven/psyche/blob/0414a655669e5b120593681d4e1b4f8b66ae8700/docs/protocol/PUBLICATION-SURFACE.md)
-  defers row 17, the Cave row. The
-  [archived ownership packet](https://github.com/OpenCoven/psyche/blob/595e715f93820305dcb1ff222d23a4954fa77dbf/docs/protocol/OWNERSHIP-DECISION-PACKET.md)
-  titles it "Cross-device observation and approval interaction". Psyche Build
-  is the only consumer in range, and no profile is pinned for anyone yet.
-- The task and lane projection is
-  [experimental and unpublished](https://github.com/OpenCoven/psyche/blob/0414a655669e5b120593681d4e1b4f8b66ae8700/profiles/task-lane-projection/README.md).
+- Cave vendors the two immutable target archives, their manifests and their
+  provenance under `vendor/psyche-cave-observation`. It has no Psyche package
+  dependency or bundled Psyche sidecar component, and no Cave record carries a
+  Psyche ID.
+- Psyche now names Cave in the experimental prerelease observation kit. The
+  pin covers read-only decoding and display of graph, graph-node,
+  execution-binding, recovery, approval and approval-response records. It does
+  not publish a Cave transport or authorize approval responses.
+- The kit carries the experimental task and lane projection with exact schemas,
+  vectors, denial cases and manifests for macOS arm64 and Linux x64.
 - That Psyche build has no daemon IPC, so Cave has no Psyche endpoint to call.
   Psyche-orchestrated work reaches Cave through Coven's automations contract
   ([psyche#18](https://github.com/OpenCoven/psyche/issues/18)), which Cave
@@ -153,7 +153,7 @@ gives Build for its native IDs.
 
 | Slice | Needs before it starts |
 | --- | --- |
-| Pin a producer artifact | A Psyche profile that names Cave, with its manifest, artifact digest, producer revision and vector digests. Vendor it the way `vendor/opencoven-sdk` is vendored: a provenance manifest and the dependency-policy gate. |
+| Pin a producer artifact | Satisfied by `vendor/psyche-cave-observation` at the exact producer revisions and source tree recorded above. The dependency-policy gate pins both archives and manifests. |
 | Read-only projection | The pin above. A reader shaped like `src/lib/server/automation-consumer-reads.ts`: injected transport, typed degraded errors, unknown states refused. The opaque reference on `Card` lands in the same change. |
 | Approval interaction | Psyche's rows 7 and 17 approved for Cave. An authenticated response path, a duplicate reply that keeps its original outcome, reconnect that resumes at the last committed cursor, and physical-device evidence. |
 
@@ -165,8 +165,8 @@ responsible owner on #6703 before it starts.
 `scripts/psyche-oversight-boundary-contract.test.mjs` pins this page to the
 tree. It fails when:
 
-- a Psyche dependency, vendored artifact, sidecar component or `Card` field
-  appears while this page still says there is no pinned producer;
+- a Psyche dependency, additional vendored artifact, sidecar component or
+  `Card` field appears beyond this read-only pin;
 - a source file starts or stops creating daemon sessions without the table
   above changing;
 - the task lifecycle or the group response modes change without this page.
