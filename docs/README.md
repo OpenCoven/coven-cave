@@ -202,7 +202,7 @@ Point-in-time records. Read for intent, not for current behavior.
 - [`chart-room/`](chart-room) — the Chart Room data contract (**Living**) and the handoff-receipt proposal (**Program**)
 - [`design/`](design) — runtime-activity design notes for the chat-observability work (#5761, #5767)
 - [`client-v1-conformance-results/`](client-v1-conformance-results), [`release-acceptance-results/`](release-acceptance-results) — machine-written run records; see [client-v1 conformance](workflows/client-v1-conformance.md) and [release acceptance](workflows/release-acceptance.md)
-- [`design-handoff/`](design-handoff), [`diagrams/`](diagrams), [`screenshots/`](screenshots), [`familiar-chatout-codex/`](familiar-chatout-codex) — supporting material
+- [`design-handoff/`](design-handoff), [`diagrams/`](diagrams), [`screenshots/`](screenshots) — supporting material
 
 ## Keeping this honest
 
