@@ -26,9 +26,15 @@ export type RuntimeModelOption = {
   /** Discovery's configured backing model for an alias. Used only for menu
    * ordering; neither a launch ID nor confirmation of the served model. */
   configuredModelId?: string;
-  /** Efforts this model family accepts, when its runtime lists them per
-   * family (the Antigravity CLI, #6851). Absent for every other runtime. */
+  /** Reasoning levels this model accepts, as its runtime reports them: the
+   * Antigravity CLI per family (#6851); Claude Code, Codex and Copilot per
+   * model from their own model lists. Absent when the runtime says nothing;
+   * an empty list means the model takes no level. */
   efforts?: string[];
+  /** The level the runtime applies to this model when none is sent. */
+  defaultEffort?: string;
+  /** The model the runtime runs when Cave sends no model. */
+  runtimeDefault?: boolean;
 };
 
 export type RuntimeModelInventoryProvenance =
