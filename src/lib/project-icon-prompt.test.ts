@@ -61,8 +61,13 @@ for (const root of [
   assert.match(subjectOf(vault) ?? "", /vault door/);
   assert.notEqual(subjectOf(logs), subjectOf(vault), "renaming a project must change what its icon depicts");
   // The folder's hash motif is an accent, never the subject.
-  assert.doesNotMatch(subjectOf(logs) ?? "", new RegExp(projectIconMotif("/tmp/x")));
-  assert.match(logs, new RegExp(`accent only[^.]*${projectIconMotif("/tmp/x")}`));
+  const motif = projectIconMotif("/tmp/x");
+  assert.ok(!(subjectOf(logs) ?? "").includes(motif), "the motif is not the subject");
+  const accentAt = logs.indexOf("accent only");
+  assert.ok(accentAt >= 0, "the prompt names an accent");
+  const accentSentenceEnd = logs.indexOf(".", accentAt);
+  const accentSentence = logs.slice(accentAt, accentSentenceEnd < 0 ? undefined : accentSentenceEnd);
+  assert.ok(accentSentence.includes(motif), "the motif is named as the accent");
   // Regenerating varies the composition, not what it depicts.
   const again = buildProjectIconPrompt({ name: "logs", root: "/tmp/x", variant: 1 });
   assert.equal(subjectOf(logs), subjectOf(again));
