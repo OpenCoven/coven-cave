@@ -96,6 +96,38 @@ export function accessStateMeta(state: AccessState, writeBlocked = false): {
   return { label: "No access", action: "grant read access" };
 }
 
+/**
+ * Why the level on a pill can't move the way the cycle suggests.
+ *
+ * - `limit`: the folder holds Cave's private state, so Read is the most anyone
+ *   gets. The grant can still be removed.
+ * - `group`: the whole level comes from an access group. There is no direct
+ *   grant to remove and nothing higher to add, so a click changes nothing.
+ *
+ * `note` is the sentence shown beside the pill. A lock is never only a colour
+ * or a tooltip.
+ */
+export type AccessLock = { kind: "limit" | "group"; note: string };
+
+export function accessLock(row: {
+  state: AccessState;
+  direct: ProjectAccessLevel | null;
+  groupNames: readonly string[];
+  writeBlocked?: boolean;
+}): AccessLock | null {
+  if (row.state === "none") return null;
+  const next = nextAccessState(row.state, row.writeBlocked);
+  const limited = Boolean(row.writeBlocked) && row.state === "read";
+  if (next === "none" && !row.direct) {
+    const names = row.groupNames.join(", ") || "an access group";
+    return {
+      kind: "group",
+      note: `${limited ? "Cave’s private folder: Read only. " : ""}Set by ${names}. Edit the group to change it.`,
+    };
+  }
+  return limited ? { kind: "limit", note: "Cave’s private folder: Read is the most it allows." } : null;
+}
+
 export type AccessCounts = { none: number; read: number; write: number };
 
 /** Toolbar tally — one dot per state, counted over EVERY project (never the

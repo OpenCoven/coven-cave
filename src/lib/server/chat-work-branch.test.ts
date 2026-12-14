@@ -59,10 +59,16 @@ assert.equal(await captureWorkBranch(path.join(scratch, "missing")), null, "miss
 assert.equal(await captureWorkBranch(null), null);
 
 // ── 4. send-route wiring: snapshot recorded at every transcript save ─────────
-const sendRoute = readFileSync(
-  fileURLToPath(new URL("../../app/api/chat/send/route.ts", import.meta.url)),
-  "utf8",
-);
+const sendRoute = [
+  readFileSync(
+    fileURLToPath(new URL("../../app/api/chat/send/route.ts", import.meta.url)),
+    "utf8",
+  ),
+  readFileSync(
+    fileURLToPath(new URL("../../app/api/chat/send/openclaw-chat-response.ts", import.meta.url)),
+    "utf8",
+  ),
+].join("\n");
 const captures = sendRoute.match(
   /const workBranch = await captureWorkBranch\(cwdFromConversationRuntime\(conv\.runtime\)\);\s*\n\s*if \(workBranch\) conv\.branch = workBranch;/g,
 );

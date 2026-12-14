@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { startFromCount, startFromGroup, startFromSub, taskTileBadge } from "./chat-start-from.ts";
+import { startFromCount, startFromGroup, startFromProjectLabel, startFromSub, taskTileBadge } from "./chat-start-from.ts";
 
 test("counts read '3 of 12' only when the strip is actually capped", () => {
   assert.equal(startFromCount(3, 12), "3 of 12");
@@ -41,4 +41,17 @@ test("the tile badge is the loud priority, else the status — never both", () =
 test("sub-lines drop empty segments instead of rendering stray separators", () => {
   assert.equal(startFromSub(["coven-cave", null, "11m"]), "coven-cave · 11m");
   assert.equal(startFromSub([undefined, "  ", ""]), "");
+});
+
+test("a chat tile names its project folder, never a path or a bare home", () => {
+  assert.equal(startFromProjectLabel("/Users/val/code/coven-cave"), "coven-cave");
+  assert.equal(startFromProjectLabel("/Users/val/code/coven-cave/"), "coven-cave");
+  assert.equal(startFromProjectLabel("C:\\work\\wisp\\"), "wisp");
+  assert.equal(startFromProjectLabel("~"), null);
+  assert.equal(startFromProjectLabel("  "), null);
+  assert.equal(startFromProjectLabel(undefined), null);
+  assert.equal(
+    startFromSub([startFromProjectLabel("/repo/alpha"), "7m"]),
+    "alpha · 7m",
+  );
 });
