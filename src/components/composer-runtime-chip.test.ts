@@ -279,7 +279,7 @@ assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "chip styles stay on semantic to
 
 assert.match(
   chatView,
-  /const composerModelValue =\s*\n\s*pendingModelOverrideRef\.current !== undefined\s*\n\s*\? pendingModelOverrideRef\.current[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
+  /const composerModelValue =\s*\n\s*pendingModelOverride(?:Ref\.current|State) !== undefined\s*\n\s*\? pendingModelOverride(?:Ref\.current|State)[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
   "the composer preserves a pending explicit model intent and otherwise carries an explicit empty runtime-default value",
 );
 assert.match(
