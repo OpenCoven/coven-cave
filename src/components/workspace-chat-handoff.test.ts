@@ -342,5 +342,6 @@ assert.match(workspace, /if \(await startSourceProjectChat\(request, generation\
 // A launch that carries a requestId settles it either way, so a caller such
 // as Send to familiar records a delivery only once the chat really started.
 assert.match(workspace, /setPendingAgentsNewChat\(null\);\s*announceAgentsNewChatResult\(request, \{ ok: true \}\);/, "a started source-project chat confirms its request");
-assert.match(workspace, /const message = error instanceof Error \? error\.message : "Couldn't open the chat\. Try again\.";\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "a refused source-project launch reports why");
+assert.match(workspace, /const reportLaunchError = \(message: string\): false => \{\s*if \(workspaceMountedRef\.current && workspaceChatLaunchOwnerRef\.current\?\.generation === generation\) \{\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every refused source-project launch reports why");
+assert.match(workspace, /\(error\) => reportLaunchError\(error instanceof Error \? error\.message : "Couldn't open the chat\. Try again\."\)/, "a thrown source-project launch goes through the same report");
 assert.match(workspace, /if \(request\.initialPrompt \|\| request\.requestId\) pushToast\(message\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");

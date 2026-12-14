@@ -310,6 +310,8 @@
   border-radius: var(--radius-control);
   background: var(--bg-raised);
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
   transition: background var(--duration-fast) var(--ease-standard);
 }
 

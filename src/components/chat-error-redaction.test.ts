@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(source, /const recoveryText = useMemo/, "raw context is isolated for recovery classification");
 assert.match(source, /const detailText = useMemo[\s\S]{0,700}Chat request did not complete/, "copied detail uses a fixed safe summary");

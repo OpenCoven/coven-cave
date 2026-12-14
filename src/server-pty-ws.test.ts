@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { buildServer } from "../scripts/build-server.mjs";
 
-const src = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+const src = [
+  readFileSync(new URL("../server.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./lib/server/server-pty-manager.ts", import.meta.url), "utf8"),
+].join("\n");
 const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 assert.equal(packageJson.type, "module", "Node loads server.ts and TypeScript scripts as ESM without reparsing warnings");
 
@@ -600,7 +603,7 @@ assert.match(src, /server\.headersTimeout = 80_000/, "headersTimeout exceeds kee
 // actual socket. This protects both the one-large-chunk memory cap and exact
 // cursor slicing used for reconnect replay.
 {
-  const ringBlock = src.match(/type PtySession[\s\S]+?(?=\nfunction getTokensFromCookie)/);
+  const ringBlock = src.match(/type PtySession[\s\S]+?(?=\nfunction defaultShell)/);
   assert.ok(ringBlock, "scrollback helpers are available for behavioral coverage");
   const { transformSync } = await import("esbuild");
   const transformed = transformSync(
@@ -644,7 +647,7 @@ assert.match(src, /server\.headersTimeout = 80_000/, "headersTimeout exceeds kee
 // source-pattern test cannot: small bursts must become one frame, every frame
 // stays capped, and a slow consumer is detached without killing its PTY.
 {
-  const stateBlock = src.match(/type PtySession[\s\S]+?(?=\nfunction getTokensFromCookie)/);
+  const stateBlock = src.match(/type PtySession[\s\S]+?(?=\nfunction defaultShell)/);
   const streamingBlock = src.match(/function sendPtyData[\s\S]+?(?=\nfunction sendPtyExit)/);
   assert.ok(stateBlock && streamingBlock, "streaming helpers are available for behavioral coverage");
   const { transformSync } = await import("esbuild");
@@ -780,7 +783,7 @@ assert.match(
 assert.match(src, /while \(snapshots\.length > HEAP_SNAPSHOT_KEEP\)/, "old snapshots are pruned (bounded diagnostics dir)");
 assert.match(
   src,
-  /ptySessions=\$\{sessions\.size\}/,
+  /ptySessions=\$\{(?:sessions\.size|activePtySessionCount\(\))\}/,
   "the warning line carries server-owned state context (PTY session count)",
 );
 assert.match(src, /startHeapMonitor\(\);/, "the heap monitor starts with the server");

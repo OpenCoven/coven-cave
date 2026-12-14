@@ -209,6 +209,7 @@ export const SUITES = {
     "scripts/tweet-thread-protocol-drift.test.mjs",
     "scripts/tweet-thread-validator.test.mjs",
     "src/lib/server/bounded-lru-cache.test.ts",
+    "scripts/react-compiler-bailouts.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",
@@ -300,6 +301,7 @@ export const SUITES = {
     "scripts/enforce-branch-cap.test.mjs",
     "scripts/branch-cap-workflow.test.mjs",
     "scripts/codeql-workflow.test.mjs",
+    "scripts/security-policy.test.mjs",
     "scripts/signed-registry-config.test.mjs",
     "scripts/check-x-app-release.test.mjs",
     "src/components/open-coven-tools-update.test.ts",
@@ -933,6 +935,7 @@ export const SUITES = {
     "src/lib/shared-json-fetch.test.ts",
     "src/lib/shared-requests.test.ts",
     "src/lib/use-pausable-poll.behavior.test.tsx",
+    "src/lib/use-visible-interval.test.tsx",
   "src/components/automations/ritual-finished-group.behavior.test.tsx",
     // event plane client manager and React hook (#5833)
     "src/lib/cave-event-plane-client.test.ts",
@@ -1628,6 +1631,7 @@ export const SUITES = {
     "scripts/heap-limits.test.mjs",
     "scripts/sync-runtimes.test.mjs",
     "scripts/surface-claim-guard.test.mjs",
+    "scripts/bounded-log.test.mjs",
     "scripts/worktree-guard.test.mjs",
     "scripts/worktree-autolock.test.mjs",
     "scripts/worktree-retention-push.test.mjs",
@@ -2999,6 +3003,7 @@ const VITEST_TESTS = new Set([
   "src/server-startup-worker-shutdown.behavior.test.ts",
   "src/server-packaged-parent-lease.behavior.test.ts",
   "src/lib/use-pausable-poll.behavior.test.tsx",
+  "src/lib/use-visible-interval.test.tsx",
   "src/lib/use-cave-event-plane.test.tsx",
   "src/lib/use-reply-recommendation.behavior.test.tsx",
   "src/app/wikis/wiki-page.test.tsx",
@@ -3129,6 +3134,10 @@ function runSuitePreflights(names, root) {
 const SERIAL_NODE_TESTS = new Set([
   // Writes public/sandbox/{react-runtime,tailwind}.js in place.
   "scripts/build-sandbox-runtime.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/contract-fixture.* in place.
+  "scripts/export-client-v1-contract.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/hpke-bound-v1-vectors.* in place.
+  "scripts/export-client-v1-hpke-vectors.test.mjs",
 ]);
 
 function makeSecretEnv(secretRoot) {

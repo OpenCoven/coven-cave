@@ -94,6 +94,7 @@ test("documentation changes run the docs contract and nothing heavier", () => {
 });
 
 test("workflow and script changes run their validation lanes", () => {
+  assert.equal(classifyCiPaths([".github/actions/example/action.yml"]).frontend, true);
   assert.deepEqual(classifyCiPaths([".github/workflows/ci.yml"]), {
     frontend: true,
     rust: true,

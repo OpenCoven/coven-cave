@@ -23,6 +23,7 @@ A document in `docs/` proper should be one somebody keeps current.
 
 ### Working in this repo
 
+- [String handling and validation workflows](workflows/security-conventions.md) covers local, staged and PR checks for new code.
 - [`workflows/github-work-tracking.md`](workflows/github-work-tracking.md): GitHub Issues and the Cave Project, ownership, Git-only hooks, worktrees, and handoff
 - [`multi-session-coordination.md`](multi-session-coordination.md) — how concurrent agent sessions produce overlapping or orphaned work, and the hooks that catch it
 - [`workflows/release-train.md`](workflows/release-train.md) — the ordered release runbook behind `pnpm release:train`: cut, validate, publish, roll out, then README screenshots, docs review and the handoff record
@@ -199,7 +200,7 @@ Point-in-time records. Read for intent, not for current behavior.
 - [`plans/`](plans), [`audits/`](audits), [`contracts/`](contracts) — small point-in-time sets predating the `superpowers/` store; their documents are listed under **Historical** above, except `audits/home-route-js-budget.md`, a living budget under **Platform and runtime**
 - [`roadmaps/`](roadmaps), [`performance/`](performance) — program records kept current; listed under **Program** above, except `performance/daemon-lifecycle.md`, which is under **Living**
 - [`chart-room/`](chart-room) — the Chart Room data contract (**Living**) and the handoff-receipt proposal (**Program**)
-- [`design/`](design) — runtime-activity design notes and their [`evidence/`](design/evidence) for the chat-observability work (#5761, #5767)
+- [`design/`](design) — runtime-activity design notes for the chat-observability work (#5761, #5767)
 - [`client-v1-conformance-results/`](client-v1-conformance-results), [`release-acceptance-results/`](release-acceptance-results) — machine-written run records; see [client-v1 conformance](workflows/client-v1-conformance.md) and [release acceptance](workflows/release-acceptance.md)
 - [`design-handoff/`](design-handoff), [`diagrams/`](diagrams), [`screenshots/`](screenshots), [`familiar-chatout-codex/`](familiar-chatout-codex) — supporting material
 

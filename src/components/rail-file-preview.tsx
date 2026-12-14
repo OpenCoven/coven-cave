@@ -2,12 +2,28 @@
 
 import "@/styles/cave-chat.css";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MarkdownBlock, SyntaxBlock } from "@/components/message-bubble";
-import { CodeEditor } from "@/components/code-editor";
 import { useAnnouncer } from "@/components/ui/live-region";
+
+const loadCodeEditor = () => import("@/components/code-editor").then((m) => m.CodeEditor);
+const preloadCodeEditor = () => {
+  void loadCodeEditor();
+};
+
+const CodeEditor = dynamic(loadCodeEditor, {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2.5 p-4" aria-label="Loading editor" aria-busy="true">
+      {["92%", "85%", "97%", "70%"].map((w, i) => (
+        <Skeleton key={i} variant="text" width={w} />
+      ))}
+    </div>
+  ),
+});
 import { copyText } from "@/lib/clipboard";
 import { codeOutline } from "@/lib/code-outline";
 import { FILE_CHANGED_ON_DISK, fileEditDrafts, isDraftDirty } from "@/lib/file-edit-drafts";
@@ -722,6 +738,8 @@ export function RailFilePreview({
                     ref={editButtonRef}
                     type="button"
                     className="focus-ring workspace-rail__preview-action"
+                    onMouseEnter={preloadCodeEditor}
+                    onFocus={preloadCodeEditor}
                     onClick={startEditing}
                   >
                     <Icon name="ph:pencil-simple" width={11} aria-hidden />
