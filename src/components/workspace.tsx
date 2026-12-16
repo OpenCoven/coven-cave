@@ -532,6 +532,11 @@ export function Workspace() {
     useState<AgentsNewChatRequest | null | undefined>(undefined);
   const [pendingAgentsNewChatRetryEpoch, setPendingAgentsNewChatRetryEpoch] = useState(0);
   const [pendingChatProblem, setPendingChatProblem] = useState<string | null>(null);
+  // The one request the pending-chat effect may launch; undefined until the
+  // first launch. State can't decide this: an effect from an earlier render can
+  // run just after a launch settles and still see the request as pending, which
+  // opened the chat and sent its prompt again (#7055).
+  const launchablePendingChatRef = useRef<AgentsNewChatRequest | null | undefined>(undefined);
   // Blocks writeWorkspaceContext after any storage read or write failure so
   // unknown fallback state is never persisted over real saved data.
   const [workspaceContextPersistenceBlocked, setWorkspaceContextPersistenceBlocked] = useState(false);
@@ -2973,6 +2978,7 @@ export function Workspace() {
     const reportLaunchError = (message: string): false => {
       if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
         announceAgentsNewChatResult(request, { ok: false, error: message });
+        launchablePendingChatRef.current = null;
         setPendingChatProblem(message);
         announce(message, "assertive");
         pushToast(message);
@@ -3024,6 +3030,7 @@ export function Workspace() {
 
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
+    launchablePendingChatRef.current = request;
     setPendingChatProblem(null);
     try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request)); } catch { /* Keep the in-window handoff when storage is unavailable. */ }
     setPendingAgentsNewChat(request);
@@ -3037,6 +3044,7 @@ export function Workspace() {
     workspaceChatLaunchOwnerRef.current = { generation };
     const reportProblem = (message: string) => {
       if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+      launchablePendingChatRef.current = null;
       setPendingChatProblem(message);
       announce(message, "assertive");
       if (request.initialPrompt || request.requestId) pushToast(message);
@@ -3057,6 +3065,7 @@ export function Workspace() {
             clearPendingAgentsNewChat();
             setPendingAgentsNewChat(null);
             announceAgentsNewChatResult(request, { ok: true });
+            launchablePendingChatRef.current = null;
           }
           return;
         }
@@ -3137,7 +3146,7 @@ export function Workspace() {
           actorHasProjectAccess,
           request.initialDraft,
         );
-        if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
+        if (launched) { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
         else reportProblem("Review the requested actor and project before continuing this pending chat.");
         return;
         }
@@ -3262,6 +3271,7 @@ export function Workspace() {
     if (
       !pending
       || pendingChatProblem
+      || (launchablePendingChatRef.current !== undefined && launchablePendingChatRef.current !== pending)
       || workspaceChatLaunchOwnerRef.current !== null
     ) return;
     if (!firstUse.loaded) return;
@@ -4454,17 +4464,18 @@ export function Workspace() {
                 title={splitNoticeHeadline(pendingChatProblem).headline}
                 actions={
                   <>
-                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
+                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { launchablePendingChatRef.current = pendingAgentsNewChat; setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
                     <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
               const payload = firstUse.payload;
               if (payload?.resolution.kind !== "ready" || !payload.project) return;
               const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
               try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
+              launchablePendingChatRef.current = revised;
               setPendingAgentsNewChat(revised);
               setPendingChatProblem(null);
             }}>Use saved default context for this brief</Button>
                     <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
-                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
+                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
                   </>
                 }
               >
