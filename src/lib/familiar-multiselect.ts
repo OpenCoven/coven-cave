@@ -17,6 +17,19 @@ export function toggleFamiliarSelection(
   return toggleSetMember(current, id);
 }
 
+/**
+ * The selection once a chat with `familiarId` is open, so the chat on screen is
+ * always one the selection includes (#7057). One selected familiar switches to
+ * the chat's; several keep their places and gain it. "All" already includes it.
+ */
+export function selectionForOpenedChat(
+  current: Set<string>,
+  familiarId: string,
+): Set<string> {
+  if (current.size === 0 || current.has(familiarId)) return current;
+  return current.size === 1 ? new Set([familiarId]) : new Set([...current, familiarId]);
+}
+
 /** The canonical "All" selection (empty set). */
 export function selectAll(): Set<string> {
   return new Set();

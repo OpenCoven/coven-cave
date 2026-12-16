@@ -62,7 +62,7 @@ import { blankChatProjectRoot, retainOpenChatSession, scopeChatBrowseSessions, t
 
 type View =
   | { kind: "list" }
-  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; origin?: SessionOrigin };
+  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; /** The thread's own familiar, named by whoever opened it. `familiarId` may be a stand-in. */ ownerFamiliarId?: string | null; origin?: SessionOrigin };
 
 type Props = {
   /** Only the explicit refused-send round trip may restore an unmounted route. */
@@ -121,6 +121,10 @@ type Props = {
    *  session as state instead of reading the imperative handle during render,
    *  which always lagged one update behind (the n-1 highlight bug). */
   onActiveSessionChange?: (sessionId: string | null) => void;
+  /** Names the familiar of a chat the person just opened, once per opening, so
+   *  the shell's familiar selection can follow it (#7057). Leave it unset until
+   *  that selection has loaded; the opening is reported once it is set. */
+  onChatFamiliarOpened?: (familiarId: string) => void;
   /** Allow split panes (drag/keyboard multi-pane) on this mount. Only the
    *  full-width main chat surface opts in — the compact companion rail has no
    *  room, and two mounts must not fight over the persisted layout. */
@@ -205,6 +209,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     syncUrlHash,
     compact = false,
     onActiveSessionChange,
+    onChatFamiliarOpened,
     enableSplitPanes = false,
     composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY,
     activeFamiliarId,
@@ -338,6 +343,29 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       ?? (retainedFamiliarRef.current?.id === boundFamiliarId ? retainedFamiliarRef.current : null)
     : familiar ?? null;
   retainedFamiliarRef.current = chatFamiliar;
+  // A filter change while a chat is open is deliberate, so this reports the
+  // opening, not the mismatch. It waits until the thread's own familiar is
+  // known rather than reporting the stand-in a chat opens under.
+  const openedChatKey = view.kind === "chat" ? view.sessionId ?? `compose:${composeInstance}` : null;
+  const openedFamiliarId = view.kind !== "chat"
+    ? null
+    : activeSession?.familiarId ?? view.ownerFamiliarId ?? (view.sessionId === null ? chatFamiliar?.id ?? null : null);
+  const reportedChatKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedChatKey === null) {
+      reportedChatKeyRef.current = null;
+      return;
+    }
+    if (reportedChatKeyRef.current === openedChatKey) return;
+    if (!onChatFamiliarOpened || !openedFamiliarId || !visibleFamiliars.some((entry) => entry.id === openedFamiliarId)) return;
+    reportedChatKeyRef.current = openedChatKey;
+    onChatFamiliarOpened(openedFamiliarId);
+    // `view` re-runs this when the chat already on screen is opened again.
+  }, [view, openedChatKey, openedFamiliarId, visibleFamiliars, onChatFamiliarOpened]);
+  // A new chat getting its session id is the same chat, not another opening.
+  const carryReportedChat = (newSessionId: string) => {
+    if (reportedChatKeyRef.current?.startsWith("compose:")) reportedChatKeyRef.current = newSessionId;
+  };
   const {
     projects,
   } = useProjects({ familiarId: browseScope?.familiarIds !== undefined ? null : familiar?.id ?? null });
@@ -703,7 +731,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         const session = sessions.find((entry) => entry.id === sessionId);
         const threadFamiliarId = session?.familiarId ?? familiarHint ?? null;
         const next = selectFamiliarForChat(threadFamiliarId);
-        setView({ kind: "chat", sessionId, familiarId: next?.id ?? threadFamiliarId });
+        reportedChatKeyRef.current = null;
+        setView({ kind: "chat", sessionId, familiarId: next?.id ?? threadFamiliarId, ownerFamiliarId: threadFamiliarId });
         const fq = findQuery?.trim();
         if (fq) setPendingFind({ query: fq, nonce: Date.now() });
         setPendingVoice(autoVoice ? { nonce: Date.now(), sessionId } : null);
@@ -825,7 +854,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         onOpenUrl={onOpenUrl}
         onOpen={(sessionId, familiarId, findQuery) => {
           const next = selectFamiliarForChat(familiarId);
-          setView({ kind: "chat", sessionId, familiarId: next?.id ?? familiarId ?? null });
+          reportedChatKeyRef.current = null;
+          setView({ kind: "chat", sessionId, familiarId: next?.id ?? familiarId ?? null, ownerFamiliarId: familiarId ?? null });
           const fq = findQuery?.trim();
           if (fq) setPendingFind({ query: fq, nonce: Date.now() });
         }}
@@ -958,6 +988,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         // Match both the originating session and compose lineage. The functional
         // update makes A→B atomic with navigation, while the synchronously advanced
         // nonce prevents an old null-origin compose from claiming a newer one.
+        carryReportedChat(request.newSessionId);
         setView((prev) => {
           if (
             prev.kind !== "chat"
@@ -985,6 +1016,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         // Pre-session voice call: ChatView created the conversation; promote
         // it into the view (null-only: a voice pre-session is always sessionless)
         // and arm the auto-open nonce so the overlay opens once the session mounts.
+        carryReportedChat(sid);
         setView((prev) =>
           prev.kind === "chat" && prev.sessionId === null && viewProjectRootRef.current === viewProjectRoot
             ? { kind: "chat", sessionId: sid, projectRoot: viewProjectRoot, familiarId: prev.familiarId,
