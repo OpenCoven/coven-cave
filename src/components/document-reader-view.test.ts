@@ -128,8 +128,8 @@ test("the shared reader uses the popover scaffold, roving outline keys, and redu
     new URL("../app/globals.css", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(source, /import "@\/styles\/document-reader\.css"/);
-  assert.match(globals, /@import "\.\.\/styles\/document-reader\.css";/);
+  assert.match(source, /import "@\/styles\/document-reader\.css"/);
+  assert.doesNotMatch(globals, /@import "\.\.\/styles\/document-reader\.css";/);
   assert.match(source, /from "@\/components\/ui\/popover"/);
   assert.match(source, /ArrowDown/);
   assert.match(source, /ArrowUp/);

@@ -25,6 +25,16 @@
   overflow: hidden;
 }
 
+/* A backdrop image is a fixed z-0 layer, so it paints over the column's clear
+   background and the avatars end up floating on the photo. Like the sidebar
+   and the list (backdrop.css), the column steps above it on its own solid
+   tone. */
+html[data-backdrop-on] .shell-familiar-column {
+  position: relative;
+  z-index: 1;
+  background: var(--familiar-column-bg);
+}
+
 /* macOS overlay title bar: the traffic lights and the drag strip own the
    window's top edge, so the column starts below them, level with the body. */
 @media (min-width: 1024px) {

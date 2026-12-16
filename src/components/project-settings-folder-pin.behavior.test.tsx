@@ -16,9 +16,10 @@ vi.mock("@/components/ui/live-region", () => ({
   }),
 }));
 vi.mock("@/components/ui/modal", () => ({
-  Modal: ({ children, footerActions }: { children: unknown; footerActions: unknown }) => (
+  Modal: ({ children, footerPills, footerActions }: { children: unknown; footerPills: unknown; footerActions: unknown }) => (
     <div>
       {children}
+      {footerPills}
       {footerActions}
     </div>
   ),
@@ -49,7 +50,7 @@ const legacy = {
 
 let renderer: ReactTestRenderer | null = null;
 
-function render(project, onConfirmRoot) {
+function render(project, onConfirmRoot, props = {}) {
   act(() => {
     renderer = create(
       <ProjectSettingsModal
@@ -57,6 +58,7 @@ function render(project, onConfirmRoot) {
         onClose={vi.fn()}
         onSaveRepoUrl={vi.fn(async () => true)}
         onConfirmRoot={onConfirmRoot}
+        {...props}
       />,
     );
   });
@@ -123,4 +125,48 @@ test("a folder that no longer exists fails with a repair, announced assertively"
 test("the row stays hidden when the surface wires no confirm handler", () => {
   const root = render(legacy, undefined);
   expect(text(root)).not.toContain("Folder not confirmed");
+});
+
+// Saving a new name updates the project while the sheet is open. The sheet
+// used to re-seed its fields then, so a repository save that failed next took
+// the typed repository with it.
+test("a repository that fails to save survives the rename that landed before it", async () => {
+  const onSaveRepoUrl = vi.fn(async () => false);
+  let root;
+  const props = {
+    onSaveRepoUrl,
+    onRename: vi.fn(async (_id, name) => {
+      root.update(element({ ...legacy, name }));
+      return true;
+    }),
+  };
+  const element = (project) => (
+    <ProjectSettingsModal project={project} onClose={vi.fn()} {...props} />
+  );
+  act(() => { root = renderer = create(element(legacy)); });
+  const inputs = () => root.root.findAllByType("input");
+  act(() => inputs()[0].props.onChange({ target: { value: "Cave two" }, currentTarget: { value: "Cave two" } }));
+  act(() => inputs()[1].props.onChange({ target: { value: "OpenCoven/cave" }, currentTarget: { value: "OpenCoven/cave" } }));
+  await act(async () => { await root.root.findByType("form").props.onSubmit({ preventDefault() {} }); });
+
+  expect(props.onRename).toHaveBeenCalledWith("proj-1", "Cave two");
+  expect(onSaveRepoUrl).toHaveBeenCalledWith("proj-1", "https://github.com/OpenCoven/cave");
+  expect(inputs()[1].props.value).toBe("OpenCoven/cave");
+  expect(text(root)).toContain("The new name is saved. Couldn’t save the repository link.");
+});
+
+test("Save changes waits for a change, and removal asks before it removes", async () => {
+  const onDelete = vi.fn(async () => true);
+  const root = render(legacy, undefined, { onRename: vi.fn(), onDelete });
+  expect(button(root, "Save changes").props.disabled).toBe(true);
+  expect(text(root)).not.toContain("Unsaved changes");
+  act(() => root.root.findAllByType("input")[0].props.onChange({ target: { value: "New" }, currentTarget: { value: "New" } }));
+  expect(button(root, "Save changes").props.disabled).toBe(false);
+  expect(text(root)).toContain("Unsaved changes");
+
+  await act(async () => { button(root, "Remove project").props.onClick(); });
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(text(root)).toContain("Remove Cave from Cave?");
+  await act(async () => { button(root, "Remove project").props.onClick(); });
+  expect(onDelete).toHaveBeenCalledWith("proj-1");
 });

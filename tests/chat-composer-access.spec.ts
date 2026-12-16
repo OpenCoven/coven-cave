@@ -267,7 +267,10 @@ for (const width of [1280, 390]) {
     const status = page.getByRole("button", { name: /^Connection status — Daemon offline/ });
     await expect(status).toHaveAttribute("aria-expanded", "false");
     await expect(status.locator("svg")).toBeVisible();
-    await expect(status.getByText("Connection", { exact: true })).toBeVisible({ visible: width >= 1024 });
+    // On desktop the control sits at the foot of the sidebar (#7002). The
+    // collapsed icon strip has room for the icon only; the name is unchanged.
+    const inIconStrip = await status.evaluate((el) => el.closest(".shell-compact-nav") !== null);
+    await expect(status.getByText("Connection", { exact: true })).toBeVisible({ visible: width >= 1024 && !inIconStrip });
     await page.evaluate(() => {
       const slice = File.prototype.slice;
       File.prototype.slice = function(...args) {

@@ -1,8 +1,25 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
 import "@/styles/empty-workspace.css";
-import { Switch } from "@opencoven/ui/components/ui/switch";
-import { useShowThinking } from "@/lib/reasoning-visibility";
+import { ChatErrorStrip, CLAUDE_USAGE_SETTINGS_URL } from "./chat-view-error-strip";
+import {
+  KEYBOARD_OPEN_THRESHOLD_PX,
+  MobileChatActionStrip,
+  MobileChatContextMenu,
+  MobileHeaderTask,
+  visibleModelId,
+} from "./chat-view-mobile-chrome";
+import {
+  DurationText,
+  fmtDuration,
+  ToolBlock,
+  ToolGroup,
+  ToolProjectRootContext,
+  ToolRuns,
+} from "./chat-view-tool-blocks";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
@@ -11,13 +28,13 @@ import { useFirstUse } from "@/components/first-use-provider";
 import { mergeReasoningBlock, normalizeReasoningBlock, normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
 import { ResponseRunDetails } from "@/components/response-run-details";
 import { normalizeToolActivity } from "@/lib/chat-activity";
-import { isToolActive, mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
+import { mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel } from "@/lib/chat-tool-state";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
-import { createContext, forwardRef, Fragment, memo, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { forwardRef, Fragment, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { FeedbackContext } from "@/lib/message-feedback";
@@ -37,7 +54,6 @@ import {
   FileLinkResolverContext,
   MessageBubble,
   ProgressiveMarkdownBlock,
-  SyntaxBlock,
   type CodeReading,
   type MessageBubbleSegment,
 } from "@/components/message-bubble";
@@ -55,10 +71,6 @@ const CodeReadingInspector = dynamic(
 const FlowOpsCard = dynamic(
   () => import("@/components/workflow-builder/flow-ops-card").then((m) => m.FlowOpsCard),
   { ssr: false, loading: () => <span className="sr-only" role="status">Loading workflow change…</span> },
-);
-const HarnessAuthTerminal = dynamic(
-  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
-  { ssr: false },
 );
 import type { CodeReadingTarget } from "@/components/code-reading-inspector";
 import type { InspectorPin } from "@/lib/code-reading";
@@ -79,10 +91,8 @@ import { buildSketchPrompt, extractArtifactBlocks, titleFromPrompt } from "@/lib
 import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-command";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
-import { groupConsecutiveTools, segmentTurn } from "@/lib/turn-segments";
-import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
+import { segmentTurn } from "@/lib/turn-segments";
 import { callCounts, callsLabel } from "@/lib/run-activity-counts";
-import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import {
   CHAT_OPEN_COVEN_EVENT,
   markCovenGroupPending,
@@ -110,14 +120,12 @@ import {
   readChatAccessOverride,
   undoProjectGrant,
   writeChatAccessOverride,
-  type AccessFixAction,
   type AccessRefusalCode,
   type ChatBuildAccess,
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
-import { AccessFixActions, ChatAccessBar } from "@/components/chat-access-bar";
+import { ChatAccessBar } from "@/components/chat-access-bar";
 import { invalidateConversation } from "@/lib/conversation-cache";
-import { useToolOutput } from "@/lib/use-tool-output";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import {
@@ -179,13 +187,8 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { useCopy } from "@/lib/use-copy";
-import { authRecoveryHarness, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
+import { authRecoveryHarness } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
-import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
-import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
-import type { RuntimeModelOption } from "@/lib/runtime-models";
-import { HarnessFixActions } from "@/components/harness-fix-actions";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -220,11 +223,9 @@ import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import type { Card } from "@/lib/cave-board-types";
 import {
   cancelSystemBrowserUrlWindow,
-  openExternalUrl,
   openSystemBrowserUrl,
   reserveSystemBrowserUrlWindow,
 } from "@/lib/open-external";
-import { githubIcon, githubLabel, repoName } from "@/components/composer-linked-work-actions";
 import { LinkedContextRow } from "@/components/composer-linked-work-actions";
 import { ComposerContextChips } from "@/components/composer-context-pill";
 import {
@@ -275,7 +276,6 @@ import {
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
 import { canonicalHarnessId } from "@/lib/harness-adapters";
-import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import { VoiceCallOverlay } from "./voice-call-overlay";
@@ -360,6 +360,7 @@ import {
 import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
+import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
 import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
 import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
@@ -389,6 +390,7 @@ import {
   type InitialCommandControls,
 } from "@/lib/command-controls";
 import {
+  carryModelControlValues,
   cleanModelControlValues,
   type ModelControlCapability,
   type ModelControlFamily,
@@ -408,8 +410,6 @@ import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
 import { ProjectSetupModal } from "@/components/project-setup-modal";
 import { toolArgDetail, toolArgSummary } from "@/lib/tool-arg-summary";
-import { toolVisual } from "@/lib/tool-visual";
-import { toolReadableFields, prettyToolOutput, type ReadableField } from "@/lib/tool-readable";
 import { ChatReasoningDisclosure } from "./chat-reasoning-disclosure";
 import { ChatTurnTimeline } from "./chat-turn-timeline";
 import { chatActivityTimeline } from "@/lib/chat-activity-timeline";
@@ -417,10 +417,9 @@ import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
 import { StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
-import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
-import { diffStat } from "@/lib/tool-edit-stat";
+import { toolInputAsDiff, toolTargetFile } from "@/lib/tool-input-diff";
 import { findTranscriptHits } from "@/lib/transcript-find";
-import { isSyntheticLocalModel, type ChatModelState } from "@/lib/chat-model-state";
+import type { ChatModelState } from "@/lib/chat-model-state";
 import { useComposerHistory } from "@/lib/use-composer-history";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
 import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
@@ -854,635 +853,6 @@ function settleProgressEventById(
   );
 }
 
-function fmtDuration(ms?: number): string | null {
-  if (ms == null || ms < 0) return null;
-  const s = Math.round(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}m ${rem}s`;
-}
-
-function DurationText({ durationMs }: { durationMs?: number }) {
-  const duration = fmtDuration(durationMs);
-  return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
-}
-
-/** The tone of a call's outcome chip (.cave-tool-status). Live states and
- *  failures carry a tint; a finished, successful call reads as muted text;
- *  rejected, cancelled and unknown outcomes take a neutral fill. The label
- *  beside it is always the exact state word, so colour never stands alone. */
-function toolStatusTone(status: ToolStatus): "active" | "error" | "ok" | "neutral" {
-  return status === "error" ? "error" : isToolActive(status) ? "active" : status === "ok" ? "ok" : "neutral";
-}
-
-type ErrorStripTool = { id: string; name: string; input?: string; output?: string; status: ToolStatus; durationMs?: number };
-type ErrorStripStep = { id: string; label: string; detail?: string; status: "running" | "done" | "notice" | "error" };
-type ErrorStripTurn = { tools?: ErrorStripTool[]; progress?: ErrorStripStep[]; lifecycle?: string };
-
-/** Only display fixed server output or a strictly validated redacted launch
- * record. Progress detail normally can contain project output. */
-function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
-  if (!step.detail) return null;
-  if (step.id === "runtime-process") {
-    const match = /^Exit code (\d+); (runtime diagnostic output was withheld to protect local data|the runtime did not emit an error message)\.$/.exec(step.detail);
-    return match ? `Exit code ${match[1]}. ${match[2]}.` : null;
-  }
-  if (step.id !== "runtime-launch-diagnostics") return null;
-  try {
-    const value = JSON.parse(step.detail) as {
-      schemaVersion?: unknown; runner?: unknown; privacy?: unknown; failure?: { kind?: unknown; exitCode?: unknown; emittedDiagnostic?: unknown };
-      launcher?: { command?: unknown; availability?: unknown; source?: unknown; pathEntryIndex?: unknown; installKind?: unknown };
-      adapter?: { command?: unknown; availability?: unknown; source?: unknown; pathEntryIndex?: unknown; installKind?: unknown };
-    };
-    const command = (entry: typeof value.launcher): string | null => {
-      if (!entry || !["coven", "codex"].includes(String(entry.command))) return null;
-      if (!["ready", "missing", "unlaunchable", "probe_failed", "unsupported_runtime"].includes(String(entry.availability))) return null;
-      if (!["absolute-command", "PATH", "coven-adapter", "unresolved"].includes(String(entry.source))) return null;
-      if (entry.pathEntryIndex !== undefined && (!Number.isInteger(entry.pathEntryIndex) || Number(entry.pathEntryIndex) < 0 || Number(entry.pathEntryIndex) >= 512)) return null;
-      if (entry.pathEntryIndex !== undefined && entry.source !== "PATH") return null;
-      if (entry.installKind !== undefined && !["managed", "node-package", "system", "user-local", "custom"].includes(String(entry.installKind))) return null;
-      const index = entry.pathEntryIndex === undefined ? "" : `, PATH entry ${entry.pathEntryIndex}`;
-      const install = entry.installKind === undefined ? "" : `, ${entry.installKind}`;
-      return `${entry.command}: ${entry.availability} via ${entry.source}${index}${install}`;
-    };
-    if (
-      value.schemaVersion !== 1 ||
-      value.privacy !== "paths-and-environment-values-redacted" ||
-      !["coven", "codex", "claude"].includes(String(value.runner)) ||
-      !value.failure ||
-      value.failure.kind !== "process-exit" ||
-      (value.failure.exitCode !== null && !Number.isInteger(value.failure.exitCode)) ||
-      typeof value.failure.emittedDiagnostic !== "boolean"
-    ) return null;
-    const exit = value.failure.exitCode === null ? "exit code unavailable" : `exit code ${value.failure.exitCode}`;
-    const entries = [command(value.launcher), command(value.adapter)].filter((entry): entry is string => Boolean(entry));
-    return entries.length ? `${exit}; ${entries.join("; ")}.` : exit;
-  } catch {
-    return null;
-  }
-}
-
-/** Inline error/debug strip between the transcript and the composer. Shows the
- *  latest chat error message + code plus metadata-only failure diagnostics.
- *  Tool input/output and step detail can contain project content, paths, or
- *  credentials, so they are deliberately never rendered or copied here.
- *  Auto-expands on every new error (keyed on `errorSeq`). */
-function ChatErrorStrip({
-  message,
-  code,
-  errorSeq,
-  failingTurn,
-  canRetry,
-  busy,
-  onRetry,
-  onOpenDebug,
-  onOpenSetup,
-  authFamiliarId,
-  onDismiss,
-  addProjectLabel,
-  addingProject,
-  onAddProject,
-  onOpenProjects,
-  onConfirmFolder,
-  confirmingFolder,
-  onUseHarness,
-  harnessId,
-  pickProjectOptions,
-  onPickProject,
-  onRegisterProject,
-  onStopEarlierRun,
-  usageLimitModel,
-  modelOptions,
-  modelInventory,
-  onRetryWithModel,
-  onManageUsage,
-  localRefusal,
-  accessFix,
-}: {
-  message: string;
-  /** Access refusal fix row (#6445): actions that can clear it, never one that can't. */
-  accessFix?: {
-    actions: AccessFixAction[];
-    familiarName: string;
-    projectName: string | null;
-    /** The actions cover every way out, so the plain Retry (which can only fail again) is hidden. */
-    replacesRetry: boolean;
-    busy: boolean;
-    onGrantWriteAndRetry: () => void;
-    onRetryExplore: () => void;
-    onRetryBuild: () => void;
-    onOpenProjectAccess: () => void;
-  };
-  code?: string;
-  errorSeq: number;
-  failingTurn: ErrorStripTurn | null;
-  canRetry: boolean;
-  busy: boolean;
-  onRetry: () => void;
-  onOpenDebug: () => void;
-  onDismiss: () => void;
-  /** When set, this failure was a 403 project-access denial: render a primary
-   *  action that registers the chat's cwd as a project and retries. */
-  addProjectLabel?: string;
-  addingProject?: boolean;
-  onAddProject?: () => void;
-  /** When set, the chat's project folder is gone (project_root_unavailable):
-   *  render a primary action that opens the Projects tab to re-point it (cave-ivcc). */
-  onOpenProjects?: () => void;
-  /** When set, the server refused an unconfirmed project folder and named the
-   *  project: render a primary action that confirms that folder in place
-   *  (the settings Touch ID ceremony) and retries (#6560). */
-  onConfirmFolder?: () => void;
-  confirmingFolder?: boolean;
-  /** Switch the familiar to this harness and retry (harness-failure fix row). */
-  onUseHarness?: (harnessId: string) => void | Promise<void>;
-  /** Open the Setup wizard overlay (soft, not a route change) when the coven
-   *  CLI is unresolvable — the composer message is preserved for retry (#2618). */
-  onOpenSetup?: () => void;
-  authFamiliarId?: string;
-  /** The runtime the failing send used — lets the auth-failure fix row name
-   *  it and offer its exact login command (cave-f6ol). */
-  harnessId?: string | null;
-  /** When set, this failure was a 400 project_root_required: the chat has no
-   *  root anywhere. Render an inline registered-project picker; choosing one
-   *  adopts it for the chat and retries the failed send there (cave-yjnr). */
-  pickProjectOptions?: { id: string; name: string }[];
-  onPickProject?: (projectId: string) => void;
-  /** Zero registered projects: the inline resolve is registering a folder —
-   *  opens the shared add-project flow (native picker + web fallback). */
-  onRegisterProject?: () => void;
-  /** When set, the send was refused with 409 chat_run_active: render an
-   *  action that stops the earlier run this view no longer tracks. */
-  onStopEarlierRun?: () => void;
-  /** Usage-limit recovery (#5938): the Cave model id the failed send asked
-   *  for (null = runtime default), the runtime's inventory to pick another
-   *  from, and the one-turn retry. The strip never re-sends the same model. */
-  usageLimitModel?: string | null;
-  modelOptions?: RuntimeModelOption[];
-  modelInventory?: ComposerModelInventory;
-  onRetryWithModel?: (modelId: string) => void;
-  /** Opens the runtime vendor's usage page through the host's URL path. */
-  onManageUsage?: () => void;
-  /** The send was refused for a local session before anything ran (#6095). */
-  localRefusal?: LocalCodexRefusalCode;
-}) {
-  const { copied, copy } = useCopy();
-  const usageLimit = code === "harness_usage_limit";
-  const erroredTools = (failingTurn?.tools ?? []).filter((t) => t.status === "error");
-  const erroredSteps = (failingTurn?.progress ?? []).filter((p) => p.status === "error");
-  // The refused `connect` step only repeats the message above, so it says
-  // that instead of claiming detail is withheld. It applies only while the
-  // message still names the refusal; every other step keeps the fallback.
-  const refusalShown = Boolean(localRefusal && message.includes(localRefusal));
-  const hasDetail = Boolean(code) || erroredTools.length > 0 || erroredSteps.length > 0;
-  const [open, setOpen] = useState(true);
-  // Re-expand whenever a *new* error fires so the latest detail is front-and-centre.
-  useEffect(() => {
-    setOpen(true);
-  }, [errorSeq]);
-
-  // Keep the unredacted failure context in-memory solely for established
-  // recovery classification (adapter switch and sign-in remediation). It must
-  // never be rendered, copied, or included in telemetry/diagnostics.
-  const recoveryText = useMemo(() => {
-    const lines: string[] = [message];
-    if (code) lines.push(`code: ${code}`);
-    for (const t of erroredTools) {
-      const dur = fmtDuration(t.durationMs);
-      lines.push(`\ntool: ${t.name} ✗ error${dur ? ` (${dur})` : ""}`);
-      if (t.input) lines.push(t.input);
-      if (t.output) lines.push(t.output);
-    }
-    for (const p of erroredSteps) {
-      lines.push(`\nstep: ${p.label} ✗ error`);
-      if (p.detail) lines.push(p.detail);
-    }
-    return lines.join("\n");
-  }, [message, code, erroredTools, erroredSteps]);
-
-  // This is the only diagnostic text that leaves the component. Keep it
-  // deliberately structural: no dynamic tool names, input, output, labels,
-  // or error detail can cross this boundary.
-  const detailText = useMemo(() => {
-    const lines: string[] = ["Chat request did not complete."];
-    if (code && /^[a-z0-9_]{1,80}$/i.test(code)) lines.push(`code: ${code}`);
-    if (erroredTools.length) lines.push(`failed tools: ${erroredTools.length}`);
-    if (erroredSteps.length) lines.push(`failed steps: ${erroredSteps.length}`);
-    return lines.join("\n");
-  }, [code, erroredTools.length, erroredSteps.length]);
-
-  // Harness/runtime failures get an inline fix row (switch adapter / copy the
-  // quoted `coven adapter …` commands) instead of ending at the message.
-  const harnessFailure = useMemo(
-    () => code === "harness_auth_required" || usageLimit ? null : parseHarnessFailure(recoveryText),
-    [code, recoveryText, usageLimit],
-  );
-  // Sign-in failures land here at the FIRST message (the wizard greens on
-  // install, never auth) — surface the runtime's login command instead of
-  // ending at raw stderr (cave-f6ol).
-  const authFailure = useMemo(
-    () => usageLimit ? null : parseHarnessAuthFailure(
-      code === "harness_auth_required" || code === "runtime_signed_out" ? "authentication required"
-        : code === "harness_auth_configuration_required" ? "api key missing" : recoveryText,
-      harnessId,
-    ),
-    [code, recoveryText, harnessId, usageLimit],
-  );
-  // A preflight-confirmed missing runtime (or the legacy Coven ENOENT path)
-  // gets a soft Setup recovery instead of a bare error + generic Retry. The
-  // message stays in the composer for retry (#2618, #3862).
-  const runtimeMissing = useMemo(
-    () =>
-      code === "runtime_missing"
-      || /Coven CLI (?:not found on PATH|was found as a Windows launcher shim|is installed as a Windows command shim)/i.test(message)
-      || /Windows PowerShell was not found at its system location, so Coven CLI cannot be launched/i.test(message)
-      || code === "ENOENT",
-    [message, code],
-  );
-
-  const btn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--color-warning)] transition-colors hover:bg-[var(--bg-raised)] disabled:opacity-40";
-  // The one primary action a fix row may carry (same accent as "Add project").
-  const primaryBtn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40";
-  const pre =
-    "max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-r border-l-2 border-[color-mix(in_oklch,var(--color-warning)_45%,transparent)] bg-[var(--bg-base)]/45 px-2.5 py-1.5 font-mono text-[length:var(--text-xs)] leading-relaxed text-[var(--text-secondary)]";
-  // Small mono kicker naming which tool/step produced the quoted reason below.
-  const kicker =
-    "mb-1 font-mono text-[length:var(--text-2xs)] font-medium tracking-wide text-[color-mix(in_oklch,var(--color-warning)_72%,var(--text-secondary))]";
-
-  return (
-    <div
-      role="alert"
-      className="cave-chat-error-strip shrink-0 border-t border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_14%,transparent)] text-[var(--color-warning)]"
-    >
-      <div className="mx-auto w-full max-w-[var(--cave-chat-measure)]">
-      {/* The row wraps so the code badge and buttons never squeeze the
-          reason to zero width in a phone composer (#6445). */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
-        <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
-        {code && code !== "runtime_signed_out" && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
-          <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
-            {code}
-          </span>
-        ) : null}
-        {/* Six buttons are wider than a phone: they wrap, so Dismiss stays reachable. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {hasDetail ? (
-            <button data-disclosure-trigger="" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-
-              {open ? "Hide" : "Details"}
-            </button>
-          ) : null}
-          <button type="button" onClick={() => copy(detailText)} className={btn}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
-            {copied ? "Copied" : "Copy"}
-          </button>
-          <button type="button" onClick={onOpenDebug} className={btn}>
-            <Icon name="ph:bug-bold" width={11} aria-hidden />
-            Debug
-          </button>
-          {onAddProject ? (
-            <button
-              type="button"
-              onClick={onAddProject}
-              disabled={addingProject}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40"
-            >
-              <Icon name={addingProject ? "ph:arrows-clockwise" : "ph:folders-bold"} width={11} className={addingProject ? "animate-spin" : undefined} aria-hidden />
-              {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
-            </button>
-          ) : null}
-          {onConfirmFolder ? (
-            <button
-              type="button"
-              onClick={onConfirmFolder}
-              disabled={confirmingFolder || busy}
-              className={primaryBtn}
-            >
-              <Icon name={confirmingFolder ? "ph:arrows-clockwise" : "ph:seal-check"} width={11} className={confirmingFolder ? "animate-spin" : undefined} aria-hidden />
-              {confirmingFolder ? "Confirming…" : "Confirm folder"}
-            </button>
-          ) : null}
-          {onOpenProjects ? (
-            <button
-              type="button"
-              onClick={onOpenProjects}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)]"
-            >
-              <Icon name="ph:folders-bold" width={11} aria-hidden />
-              Open projects
-            </button>
-          ) : null}
-          {onStopEarlierRun ? (
-            <button type="button" onClick={onStopEarlierRun} className={btn}>
-              <Icon name="ph:stop-fill" width={11} aria-hidden />
-              Stop earlier turn
-            </button>
-          ) : null}
-          {canRetry && !usageLimit && !(accessFix?.replacesRetry && accessFix.actions.length) ? (
-            <button type="button" onClick={onRetry} disabled={busy} className={btn}>
-              <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              Retry
-            </button>
-          ) : null}
-          <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
-            <Icon name="ph:x-bold" width={11} aria-hidden />
-          </button>
-        </div>
-      </div>
-      {accessFix?.actions.length ? (
-        <AccessFixActions
-          actions={accessFix.actions}
-          familiarName={accessFix.familiarName}
-          projectName={accessFix.projectName}
-          busy={accessFix.busy}
-          onGrantWriteAndRetry={accessFix.onGrantWriteAndRetry}
-          onRetryExplore={accessFix.onRetryExplore}
-          onRetryBuild={accessFix.onRetryBuild}
-          onOpenProjectAccess={accessFix.onOpenProjectAccess}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
-        />
-      ) : null}
-      {code === "harness_empty_response" && onOpenSetup ? (
-        <div className="px-5 pb-2">
-          <button type="button" className={primaryBtn} onClick={onOpenSetup}>Open Setup</button>
-        </div>
-      ) : null}
-      {usageLimit && onRetryWithModel ? (
-        <UsageLimitFixRow
-          model={usageLimitModel ?? null}
-          harnessId={harnessId ?? null}
-          modelOptions={modelOptions ?? []}
-          modelInventory={modelInventory}
-          busy={busy}
-          onPickModel={onRetryWithModel}
-          onManageUsage={onManageUsage}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
-        />
-      ) : null}
-      {harnessFailure ? (
-        <HarnessFixActions
-          failure={harnessFailure}
-          busy={busy}
-          onUseHarness={onUseHarness}
-          buttonClassName={btn}
-          className="px-5 pb-2"
-        />
-      ) : null}
-      {!harnessFailure && authFailure ? (
-        <AuthFixRow
-          failure={authFailure}
-          canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
-          authFamiliarId={authFamiliarId}
-          buttonClassName={btn}
-        />
-      ) : null}
-      {!harnessFailure && !authFailure && runtimeMissing ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-          <span className="min-w-0">
-            This runtime isn&apos;t resolvable from the app&apos;s environment. Open Setup to install or repair
-            it, then retry — your message is kept.
-          </span>
-          <button type="button" onClick={onOpenSetup} className={btn}>
-            <Icon name="ph:wrench" width={11} aria-hidden />
-            Open Setup
-          </button>
-        </div>
-      ) : null}
-      {!harnessFailure && !authFailure && !runtimeMissing && onPickProject && pickProjectOptions ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-          {pickProjectOptions.length ? (
-            <>
-              <span className="min-w-0">Run this chat in one of your projects:</span>
-              <select
-                className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
-                defaultValue=""
-                disabled={busy}
-                aria-label="Pick a project to run this chat in"
-                onChange={(event) => {
-                  if (event.target.value) onPickProject(event.target.value);
-                }}
-              >
-                <option value="" disabled>
-                  Pick a project…
-                </option>
-                {pickProjectOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <>
-              <span className="min-w-0">
-                No projects are available to this familiar. Register a folder or request access to a project.
-              </span>
-              {onRegisterProject ? (
-                <button type="button" onClick={onRegisterProject} className={btn}>
-                  <Icon name="ph:folders-bold" width={11} aria-hidden />
-                  Register a folder…
-                </button>
-              ) : null}
-            </>
-          )}
-        </div>
-      ) : null}
-      {hasDetail && open ? (
-        <div className="border-t border-[color-mix(in_oklch,var(--color-warning)_22%,transparent)] px-5 pb-2.5 pt-2">
-          <div className="mb-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[color-mix(in_oklch,var(--color-warning)_70%,var(--text-secondary))]">
-            Why it failed
-          </div>
-          <div className="max-h-48 space-y-2.5 overflow-auto">
-            {erroredTools.map((t) => (
-              <div key={t.id}>
-                <div className={kicker}>
-                  tool failure
-                  {t.durationMs != null ? ` · ${fmtDuration(t.durationMs)}` : ""}
-                </div>
-                <pre className={pre}>A tool failed. Its input and output are withheld to protect project data.</pre>
-              </div>
-            ))}
-            {erroredSteps.map((p) => refusalShown && p.id === "connect" ? (
-              <div key={p.id}>
-                <div className={kicker}>request refused</div>
-                <pre className={pre}>Nothing ran. The reason is shown above.</pre>
-              </div>
-            ) : (
-              <div key={p.id}>
-                <div className={kicker}>step failure</div>
-                <pre className={pre}>{safeRuntimeProcessDetail(p) ?? "A runtime step failed. Its detail is withheld to protect project data."}</pre>
-              </div>
-            ))}
-            {erroredTools.length === 0 && erroredSteps.length === 0 ? (
-              <div className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-                No tool output captured for this turn. Open Debug for the full session events.
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      </div>
-    </div>
-  );
-}
-
-/** Fixed vendor page for Claude's plan usage. Never taken from provider text:
- *  the runtime's own notice can carry a tracking URL (#5938). */
-const CLAUDE_USAGE_SETTINGS_URL = "https://claude.ai/settings/usage";
-
-/** Usage-limit fix row (#5938): the plan allowance for the selected model is
- *  spent, so a plain Retry would re-send the exhausted model. Offer a one-turn
- *  switch to another model from the runtime's inventory (the exhausted id is
- *  left out) or to the runtime default. Renders only Cave's own copy and
- *  model ids; the provider's notice never reaches this row. */
-function UsageLimitFixRow({
-  model,
-  harnessId,
-  modelOptions,
-  modelInventory,
-  busy,
-  onPickModel,
-  onManageUsage,
-  buttonClassName,
-  primaryClassName,
-}: {
-  model: string | null;
-  harnessId: string | null;
-  modelOptions: RuntimeModelOption[];
-  modelInventory?: ComposerModelInventory;
-  busy: boolean;
-  /** Retries the failed send with this model for the next message only;
-   *  an empty id means the runtime default. */
-  onPickModel: (modelId: string) => void;
-  onManageUsage?: () => void;
-  buttonClassName: string;
-  primaryClassName: string;
-}) {
-  const { announce } = useAnnouncer();
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the Harness default model";
-  const otherModels = useMemo(
-    () => modelOptions.filter((option) => option.id !== model),
-    [modelOptions, model],
-  );
-  const pick = (next: string | null) => {
-    const id = next ?? "";
-    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the Harness default model";
-    announce(`Retrying with ${label} for this message.`);
-    onPickModel(id);
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        You&apos;ve used up the quota for {exhaustedModel}. Pick another model for this message, or try
-        again after the limit resets.
-      </span>
-      <button
-        ref={anchorRef}
-        type="button"
-        disabled={busy}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className={primaryClassName}
-      >
-        <Icon name="ph:arrows-left-right" width={11} aria-hidden />
-        Use another model…
-      </button>
-      <ComposerModelPopover
-        open={open}
-        onOpenChange={setOpen}
-        anchorRef={anchorRef}
-        placement="top-start"
-        runtime={harnessId ?? ""}
-        modelValue=""
-        modelOptions={otherModels}
-        modelInventory={modelInventory}
-        onPickModel={(id) => { if (id) pick(id); }}
-      />
-      {!localCodexBackendInfo(harnessId ?? "") && <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
-        <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use Harness default
-      </button>}
-      {harnessId === "claude" && onManageUsage ? (
-        <button type="button" onClick={onManageUsage} className={buttonClassName}>
-          <Icon name="ph:arrow-square-out" width={11} aria-hidden />
-          Manage usage
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** Runtime sign-in fix row: start the CLI's interactive login in a dedicated
- *  terminal, then let the user retry the unchanged message. */
-function AuthFixRow({
-  failure,
-  canConnect,
-  authFamiliarId,
-  buttonClassName,
-}: {
-  failure: HarnessAuthFailure;
-  canConnect: boolean;
-  authFamiliarId?: string;
-  buttonClassName: string;
-}) {
-  const { copied, copy } = useCopy();
-  const { announce } = useAnnouncer();
-  const [connecting, setConnecting] = useState(false);
-  const runtime = failure.harnessLabel ?? "The runtime";
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        {failure.kind === "configuration" ? (
-          <>{runtime} needs its API key or credentials repaired in this familiar&apos;s Vault. Retry after saving.</>
-        ) : <>{runtime} isn&apos;t signed in.</>}
-        {failure.kind === "login" && failure.loginCommand ? (
-          <>
-            {" "}Run{" "}
-            <code className="rounded bg-[var(--bg-base)]/40 px-1 py-0.5 font-mono text-[length:var(--text-2xs)]">
-              {failure.loginCommand}
-            </code>{" "}
-            to sign in, then retry.
-          </>
-        ) : failure.kind === "login" ? (
-          " Sign in from a terminal, then retry."
-        ) : null}
-      </span>
-      {failure.kind === "configuration" && authFamiliarId ? (
-        <HarnessAuthVaultButton familiarId={authFamiliarId} className={buttonClassName} />
-      ) : null}
-      {failure.loginCommand ? (
-        <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot", "agy"].includes(failure.harness ?? "") ? (
-            <button type="button" onClick={(event) => {
-              // WebKit does not focus buttons on every pointer activation.
-              event.currentTarget.focus({ preventScroll: true });
-              setConnecting(true);
-              announce(`Opening ${runtime} sign-in terminal.`);
-            }} className={buttonClassName}>
-              <Icon name="ph:plug" width={11} aria-hidden />
-              Sign in to {runtime}
-            </button>
-          ) : null}
-          <button type="button" onClick={() => copy(failure.loginCommand!)} className={buttonClassName}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
-            {copied ? "Copied" : "Copy command"}
-          </button>
-          {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
-        </>
-      ) : null}
-    </div>
-  );
-}
-
 /** CHAT-D12-02: compact per-turn token/cost readout ("12.4k tok · $0.08")
  *  with the full breakdown in the tooltip. Renders nothing when the harness
  *  emitted no usage (e.g. the OpenClaw bridge). */
@@ -1653,13 +1023,6 @@ function FlowSessionTranscriptFallback({
   );
 }
 
-/** Configured selections for compose/launch UI; never a served-model report. */
-function visibleModelId(model: string | null | undefined, harness: string | null | undefined): string | null {
-  const trimmed = model?.trim();
-  if (!trimmed || isSyntheticLocalModel(trimmed, harness)) return null;
-  return trimmed;
-}
-
 /** Exact IDs distinguish providers, deployments, versions, and aliases. */
 function responseModelLabel(model: string): string {
   return model;
@@ -1778,14 +1141,14 @@ function MetaLineStartDaemon() {
 }
 
 function MetaLineElapsed({ since }: { since: string }) {
-  const [elapsed, setElapsed] = useState(0);
+  const start = new Date(since).getTime();
+  const [elapsed, setElapsed] = useState(() => Math.max(0, Math.floor((Date.now() - start) / 1000)));
   useEffect(() => {
-    const start = new Date(since).getTime();
-    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [since]);
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, [start]);
+  useVisibleInterval(() => {
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, 1000, true);
   return (
     <span aria-hidden="true" className="cave-chat-meta-line__elapsed">{` · ${elapsed}s`}</span>
   );
@@ -2039,210 +1402,6 @@ function MetaLine({
         {state === "offline" ? <MetaLineStartDaemon /> : null}
         {children}
       </div>
-    </div>
-  );
-}
-
-// Compact, always-visible linked-task chip for the mobile chat header. The
-// task tied to this chat used to live only inside the kebab context menu; on
-// mobile it now rides directly in the info header so the affiliation is
-// visible without opening a menu. Tapping opens the task on the board.
-function MobileHeaderTask({
-  task,
-  onOpenTask,
-}: {
-  task: NonNullable<ChatLinkedContext["task"]>;
-  onOpenTask?: (cardId: string) => void;
-}) {
-  const inner = (
-    <>
-      <Icon name="ph:kanban" width={12} className="cave-mobile-header-task__icon" aria-hidden />
-      <span className="cave-mobile-header-task__title">{task.title}</span>
-      <span className="cave-mobile-header-task__status">{task.status}</span>
-      {onOpenTask ? (
-        <Icon name="ph:arrow-square-out" width={11} className="cave-mobile-header-task__open" aria-hidden />
-      ) : null}
-    </>
-  );
-  return onOpenTask ? (
-    <button
-      type="button"
-      className="cave-mobile-header-task"
-      onClick={() => onOpenTask(task.id)}
-      aria-label={`Open linked task: ${task.title}`}
-    >
-      {inner}
-    </button>
-  ) : (
-    <div className="cave-mobile-header-task" role="note" aria-label={`Linked task: ${task.title}`}>
-      {inner}
-    </div>
-  );
-}
-
-function MobileChatContextMenu({
-  familiar,
-  session,
-  linkedContext,
-  historyState,
-  daemonRunning,
-  projectRoot,
-  onOpenDebug,
-}: {
-  familiar: Familiar;
-  session: SessionRow | null;
-  linkedContext: ChatLinkedContext | null;
-  historyState: ChatHistoryState;
-  daemonRunning?: boolean;
-  projectRoot?: string;
-  onOpenDebug?: () => void;
-}) {
-  const [showThinking, setShowThinking, preferenceReady] = useShowThinking();
-  const { announce } = useAnnouncer();
-  const github = linkedContext?.github ?? [];
-  const repo = repoName(session?.project_root ?? projectRoot);
-  const runtime = [
-    familiar.harness,
-    visibleModelId(familiar.model ?? undefined, familiar.harness ?? undefined),
-    repo,
-  ].filter(Boolean).join(" · ");
-
-  return (
-    <DisclosurePanel className="cave-mobile-context" summary="Context"
-      triggerProps={{ className: "cave-mobile-context-trigger", "aria-label": "Open chat context" }}>
-      <div className="cave-mobile-context-panel">
-        <div className="cave-mobile-context-card">
-          <div className="cave-mobile-context-kicker">Familiar</div>
-          <div className="cave-mobile-context-title">{familiar.display_name}</div>
-          <div className="cave-mobile-context-copy">{runtime || familiar.role}</div>
-        </div>
-        <div className="cave-mobile-context-grid">
-          <span className="cave-mobile-context-chip">
-            <Icon name={daemonRunning === false ? "ph:warning-circle" : "ph:check-circle"} width={13} aria-hidden />
-            {daemonRunning === false ? "Daemon offline" : "Daemon ready"}
-          </span>
-          <span className="cave-mobile-context-chip">
-            <Icon name="ph:clock" width={13} aria-hidden />
-            {session?.status ?? historyState}
-          </span>
-        </div>
-        {session && preferenceReady ? (
-          <Switch
-            checked={showThinking}
-            onCheckedChange={(checked) => {
-              setShowThinking(checked);
-              announce(checked ? "Thinking expanded" : "Thinking collapsed");
-            }}
-            className="w-full justify-start"
-          >
-            Show thinking
-          </Switch>
-        ) : null}
-        {onOpenDebug ? (
-          <button type="button" className="cave-mobile-context-link" onClick={onOpenDebug}>
-            <Icon name="ph:bug-bold" width={13} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">Debug session</span>
-          </button>
-        ) : null}
-        {/* The linked task now rides in the mobile header (MobileHeaderTask),
-            so it's intentionally not duplicated here. */}
-        {github.length ? (
-          <div className="cave-mobile-context-links">
-            {github.slice(0, 3).map((item) => (
-              <a
-                key={item.id}
-                href={item.url}
-                className="cave-mobile-context-link"
-                onClick={(event) => {
-                  event.preventDefault();
-                  openExternalUrl(item.url);
-                }}
-              >
-                <Icon name={githubIcon(item.kind)} width={13} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{githubLabel(item.kind)} · {item.repo}{item.number ? ` #${item.number}` : ""}</span>
-                <Icon name="ph:arrow-square-out" width={12} aria-hidden />
-              </a>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </DisclosurePanel>
-  );
-}
-
-/** Visual-viewport shrink beyond which the on-screen keyboard is up (#5529).
- *  Mobile browser toolbars move it by far less than a keyboard's height. */
-const KEYBOARD_OPEN_THRESHOLD_PX = 120;
-
-function MobileChatActionStrip({
-  autoSelected,
-  autoRunning,
-  busy,
-  canStop,
-  canRetry,
-  canAttach,
-  hasSession,
-  onAuto,
-  onRetry,
-  onStop,
-  onSummarize,
-  onAttach,
-  onVoice,
-}: {
-  autoSelected: boolean;
-  autoRunning: boolean;
-  busy: boolean;
-  canStop: boolean;
-  canRetry: boolean;
-  canAttach: boolean;
-  hasSession: boolean;
-  onAuto: () => void;
-  onRetry: () => void;
-  onStop: () => void;
-  onSummarize: () => void;
-  onAttach: () => void;
-  onVoice: () => void;
-}) {
-  return (
-    <div className="cave-mobile-action-strip" aria-label="Chat actions">
-      <button
-        type="button"
-        onClick={onAuto}
-        disabled={busy && !autoRunning}
-        className="cave-mobile-action-chip cave-mobile-action-chip--auto focus-ring"
-        aria-label={autoRunning ? "Check Auto mission status" : autoSelected ? "Leave Auto mode" : "Select Auto mode"}
-        aria-pressed={autoSelected}
-        data-auto-mode={autoSelected ? "true" : undefined}
-        data-auto-running={autoRunning ? "true" : undefined}
-      >
-        <Icon name="ph:magic-wand-fill" width={13} aria-hidden />
-        Auto
-      </button>
-      <button type="button" onClick={onRetry} disabled={!canRetry || busy} className="cave-mobile-action-chip">
-        <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
-        Retry
-      </button>
-      <button type="button" onClick={onStop} disabled={!canStop} className="cave-mobile-action-chip">
-        <Icon name="ph:x-bold" width={13} aria-hidden />
-        Stop
-      </button>
-      <button type="button" onClick={onSummarize} disabled={busy} className="cave-mobile-action-chip">
-        <Icon name="ph:magnifying-glass" width={13} aria-hidden />
-        Summarize
-      </button>
-      <button
-        type="button"
-        onClick={onAttach}
-        disabled={!canAttach || busy}
-        className="cave-mobile-action-chip"
-        title="Attach images, videos, or files"
-      >
-        <Icon name="ph:paperclip" width={13} aria-hidden />
-        Attach
-      </button>
-      <button type="button" onClick={onVoice} disabled={!hasSession} className="cave-mobile-action-chip cave-mobile-action-chip--icon" aria-label="Start voice call">
-        <Icon name="ph:phone" width={13} aria-hidden />
-      </button>
     </div>
   );
 }
@@ -2634,6 +1793,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [modelState, setModelState] = useState<ChatModelState | null>(null);
   const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
+  // Picks made before a model or harness switch, re-applied (to the nearest
+  // offered level) once the new model's capability report arrives.
+  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
+  const latestModelControlsRef = useRef<ModelControlValues>({});
+  useEffect(() => {
+    latestModelControlsRef.current = modelControls;
+  }, [modelControls]);
   // Send paths need the model selection synchronously. React state alone can
   // still expose the previous render between a picker action and its PATCH.
   const modelStateRef = useRef<ChatModelState | null>(null);
@@ -3411,18 +2577,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }, [refreshModelState]);
 
-  // A model switch can change the available families or values. Keep only
-  // explicit selections that remain valid; do not silently substitute a
-  // prompt value or a provider default.
+  // A model switch can change the available families or values. A pick the
+  // new report still offers stays; a Thinking level the new model lacks moves
+  // to its nearest level (never a costlier one on a tie) and says so; any
+  // other value is dropped. Nothing is substituted for a family left on Auto.
   useEffect(() => {
-    setModelControls((current) => Object.fromEntries(
-      Object.entries(current).filter(([family, value]) =>
-        modelCapabilities.some((capability) =>
-          capability.family === family && capability.values.some((option) => option.value === value),
-        ),
-      ),
-    ) as ModelControlValues);
-  }, [modelCapabilities]);
+    const carried = carriedModelControlsRef.current;
+    if (carried && modelCapabilities.length > 0) {
+      carriedModelControlsRef.current = null;
+      const { values, moved } = carryModelControlValues(modelCapabilities, carried);
+      setModelControls(values);
+      const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
+      if (moved.reasoning && thinking) {
+        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
+        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
+      }
+      return;
+    }
+    setModelControls((current) => carryModelControlValues(modelCapabilities, current).values);
+  }, [announce, modelCapabilities]);
 
   // The Thinking · Speed chips and the Tools → Response options sections edit
   // the same selection: an explicit value per family, or nothing (Auto), which
@@ -3465,6 +2638,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : sessionId ? "runtime-default" : "next-message";
       // A staged model switch invalidates every prior model's controls until
       // the scoped capability response arrives; never render/send stale native values.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       const current = modelStateRef.current;
@@ -3581,7 +2757,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       pendingModelOverrideRef.current = nextModel;
       pendingModelScopeRef.current = "next-message";
       // A runtime switch invalidates the previous runtime's controls before
-      // the async scoped capability refresh returns.
+      // the async scoped capability refresh returns. The Thinking level is
+      // carried: every harness shares one scale of level names.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       // Optimistic: the chip flips immediately; the refetch reconciles.
@@ -7361,7 +6541,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     }, 0);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId, firstUse.payload?.state.step]);
 
   // "Start a task" tail end: the first send's "session" event hands over the
@@ -8047,7 +7226,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setPendingBranchParent(undefined);
       promptEnhance.reset();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
   // Re-read the per-session dismiss flag whenever the active chat changes, so
@@ -8212,7 +7390,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         inputRef.current?.focus();
       },
     }),
-    [], // eslint-disable-line react-hooks/exhaustive-deps
+    [],
   );
 
   // The linked-context strip (task/GitHub chips + link/create affordances)
@@ -8263,6 +7441,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const uiBlockHost = useMemo<UiBlockHost>(
     () => ({ prefill: offlineReadOnly ? null : prefillComposerFromUiBlock, announce }),
     [offlineReadOnly, prefillComposerFromUiBlock, announce],
+  );
+  // Handoff cards send their document to another familiar through the
+  // workspace's verified new-chat launch; they need the roster and this chat.
+  const handoffDelivery = useMemo<HandoffDeliveryContextValue>(
+    () => ({
+      sourceSessionId: sessionId ?? null,
+      sourceFamiliar: { id: familiar.id, name: familiar.display_name || familiar.id },
+      familiars,
+      projectRoot: activeProjectRoot || null,
+      canSend: !offlineReadOnly,
+    }),
+    [sessionId, familiar.id, familiar.display_name, familiars, activeProjectRoot, offlineReadOnly],
   );
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
   const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
@@ -8985,6 +8175,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   return (
     <UiBlockHostContext.Provider value={uiBlockHost}>
+    <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
@@ -9736,6 +8927,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       </Modal>
     </section>
+    </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
   );
 });
@@ -11069,517 +10261,6 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
         </DisclosurePanel>
       ) : <div className={rowClass}>{row}</div>}
     </li>
-  );
-}
-
-/** The outer disclosure's accessible name: the same compact summary sighted
- *  readers get, plus the running/error counts that otherwise live only in a
- *  tinted (color-only) chip — so a screen reader hears "3 running" and
- *  "1 error" exactly like the eye sees them. */
-function toolGroupAriaLabel(summary: string, running: number, errors: number, requested = 0, unknown = 0, rejected = 0, cancelled = 0): string {
-  return [
-    summary ? `Tool activity: ${summary}` : "",
-    requested ? `${requested} requested` : "",
-    unknown ? `${unknown} outcome unknown` : "",
-    rejected ? `${rejected} rejected` : "",
-    cancelled ? `${cancelled} cancelled` : "",
-    running ? `${running} running` : "",
-    errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-function ToolGroup({ tools }: { tools: ToolEvent[] }) {
-  // Chat-revamp 1b, compacted: agent work collapses to ONE quiet bordered
-  // line — a call count plus the categories it touched ("6 calls · read,
-  // shell") — expandable to the full per-tool detail. aria-expanded mirrors
-  // the group disclosure state for assistive technology that reads button
-  // semantics.
-  // The per-tool rows mount on the group's first open (#5572): a collapsed
-  // group otherwise builds every tool card of the turn up front.
-  const [open, setOpen] = useState(false);
-  const [runsMounted, setRunsMounted] = useState(false);
-  const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
-  // The turn's own compact activity summary — count + distinct categories,
-  // e.g. "6 calls · read, shell". Running/error calls keep their own tinted
-  // counters beside it, so trouble never reads as neutral mono.
-  const summary = toolActivitySummary(tools);
-  // The capabilities this turn actually reached for, as the design's SKILLS
-  // eyebrow above the card. Absent when the turn used none — this surface
-  // never shows a label with nothing under it.
-  const skills = useMemo(() => turnSkills(tools), [tools]);
-
-  return (
-    <>
-      {skills.length > 0 ? (
-        <div className="cave-tool-skills" role="group" aria-label="Skills and capabilities used">
-          <span className="cave-tool-skills__label">Skills</span>
-          {skills.map((skill) => (
-            <span
-              key={skill.id}
-              className="cave-tool-skills__chip"
-              data-source={skill.source}
-              title={
-                skill.source === "mcp"
-                  ? `${skill.name} — MCP server, ${skill.calls} ${skill.calls === 1 ? "call" : "calls"} this turn`
-                  : `${skill.name} — skill, ${skill.calls} ${skill.calls === 1 ? "call" : "calls"} this turn`
-              }
-            >
-              <Icon
-                name={skill.source === "mcp" ? "ph:plug" : "ph:flask"}
-                width={11}
-                className="cave-tool-skills__icon"
-                aria-hidden
-              />
-              {skill.name}
-              <span className="cave-tool-skills__count">
-                {skill.calls} {skill.calls === 1 ? "call" : "calls"}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <DisclosurePanel className="cave-tool-group cave-work-line mt-3" data-default-collapsed="true"
-        open={open} onOpenChange={next => { setOpen(next); if (next) setRunsMounted(true); }}
-        triggerProps={{ className: "cave-tool-summary", "aria-label": toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled) }}
-        summary={<>
-          <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
-          <span className="cave-work-line__label">{summary}</span>
-          <span className="cave-tool-summary__meta cave-work-line__status">
-            {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
-            {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
-            {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
-            {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
-            {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
-          </span>
-        </>}>
-        {runsMounted ? (
-          <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
-            <ToolRuns tools={tools} />
-          </div>
-        ) : null}
-      </DisclosurePanel>
-    </>
-  );
-}
-
-function ToolRuns({ tools }: { tools: ToolEvent[] }) {
-  // Chat.dc.html 2a ④: a real agent fires a block of calls, writes some prose,
-  // then fires again. Each block gets its own tinted band so a 30-step turn
-  // reads as four moves instead of one wall. Bands earn their place only when
-  // they chunk something: one block (including every transcript persisted
-  // before textOffset existed) needs no header, and a turn whose every call
-  // stands alone already reads one-move-per-row — a band over each would
-  // repeat the row beneath it.
-  const batches = toolBatches(tools);
-  const bandedBatches =
-    batches.length > 1 && batches.some((batch) => batch.toolIds.length > 1) ? batches : [];
-  const headerByToolId = new Map(bandedBatches.map((batch) => [batch.headToolId, batch]));
-  return groupConsecutiveTools(tools).map((run) => {
-    // Stable for the run's lifetime: the first tool ID is unique and does not
-    // change as adjacent repeats append further calls to the same run.
-    const key = run.tools[0]!.id;
-    const header = headerByToolId.get(run.tools[0]!.id);
-    // File-mutation cards carry review/undo affordances. Keeping each one
-    // standalone means a repeated edit never hides an actionable change.
-    const containsEdit = run.tools.some((tool) => toolInputAsDiff(tool.name, tool.input) != null);
-    const body = containsEdit
-      ? run.tools.map((tool) => <ToolBlock key={tool.id} tool={tool} />)
-      : <ToolRunGroup name={run.name} tools={run.tools} />;
-    return (
-      <Fragment key={key}>
-        {header ? <ToolBatchHeader batch={header} /> : null}
-        {body}
-      </Fragment>
-    );
-  });
-}
-
-/** The band above a batch of calls (Chat.dc.html 2a ④): which move this is,
- *  what ran, how it ran, and how long it took — tinted by the block's dominant
- *  tool category, the same palette the rows beneath it use. */
-function ToolBatchHeader({ batch }: { batch: ToolBatch }) {
-  const duration = formatBatchDuration(batch.durationMs);
-  return (
-    <div className="cave-tool-batch" data-tool-category={batch.category}>
-      <span className="cave-tool-batch__dot" aria-hidden />
-      <span className="cave-tool-batch__index">batch {batch.index}</span>
-      <span className="cave-tool-batch__label" title={batch.label}>
-        {batch.label}
-      </span>
-      <span className="cave-tool-batch__mode">{batch.mode}</span>
-      <span className="cave-tool-batch__duration">{duration}</span>
-    </div>
-  );
-}
-
-function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[] }) {
-  // The shell exists for the first call, but is visually inert until a second
-  // adjacent call arrives. That stable parent/list keeps the first ToolBlock's
-  // DOM, focus, and local disclosure state intact across the one→two transition.
-  const repeated = tools.length > 1;
-  const visual = toolVisual(name);
-  const displayName = name.trim() || "Tool";
-  const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
-
-  return (
-    <ChatToolRunDisclosure
-      repeated={repeated}
-      statuses={tools.map((tool) => tool.status)}
-      category={visual.category}
-      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} outcome unknown` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
-      summary={
-        <>
-          <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-          <span className="cave-tool-run__name">{displayName}</span>
-          <span className="cave-tool-count">×{tools.length}</span>
-          <span className="cave-tool-summary__meta cave-tool-run__status">
-            {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
-            {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
-            {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
-            {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
-            {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
-          </span>
-        </>
-      }
-    >
-      {tools.map((tool) => <ToolBlock key={tool.id} tool={tool} />)}
-    </ChatToolRunDisclosure>
-  );
-}
-
-// The active session's project root, provided by ChatView so the inline edit
-// card can convert an absolute target path into the repo-relative path that the
-// `/api/changes` revert endpoint requires — without prop-threading through the
-// five ToolBlock/ToolGroup render sites.
-const ToolProjectRootContext = createContext<string | null>(null);
-
-// Review + Undo actions for the Codex-style inline edit card. Review adapts to
-// where the edit can actually be reviewed: a file under the session's project
-// root jumps to its diff in the code rail's Changes panel (cumulative diff +
-// checkpoint/undo tools); anything else — familiar-workspace docs, repo-less
-// sessions, relative paths — opens an in-chat modal with this edit's diff, so
-// the button never lands on an empty Changes list or silently does nothing.
-// Undo reverts the edited file to its last committed state via `/api/changes`
-// (which auto-snapshots the tree to a checkpoint first, so the revert is
-// itself recoverable). Undo requires a two-step arm→confirm to avoid an
-// accidental one-click revert, and is only offered when the target resolves to
-// a repo-relative path under the project root.
-function EditCardActions({
-  targetFile,
-  diff,
-  displayPath,
-}: {
-  targetFile: string | null;
-  diff: string;
-  displayPath: string;
-}) {
-  const projectRoot = useContext(ToolProjectRootContext);
-  const relPath =
-    projectRoot && targetFile && targetFile.startsWith(projectRoot)
-      ? targetFile.slice(projectRoot.length).replace(/^\/+/, "")
-      : null;
-  const [state, setState] = useState<"idle" | "armed" | "reverting" | "reverted" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const base = displayPath.split("/").pop() || displayPath;
-
-  const review = () => {
-    if (relPath && targetFile) {
-      window.dispatchEvent(new CustomEvent("cave:open-file-diff", { detail: { path: targetFile } }));
-    } else {
-      setReviewOpen(true);
-    }
-  };
-
-  const doUndo = async () => {
-    if (!projectRoot || !relPath) return;
-    setState("reverting");
-    setErr(null);
-    try {
-      const res = await fetch("/api/changes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectRoot, path: relPath, confirmUntracked: true }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) throw new Error(json?.error || `revert failed (${res.status})`);
-      setState("reverted");
-      window.dispatchEvent(new CustomEvent("cave:changes-refresh"));
-    } catch (e) {
-      setErr((e as Error)?.message ?? "revert failed");
-      setState("error");
-    }
-  };
-
-  return (
-    <span className="cave-edit-card__actions" onClick={(e) => e.stopPropagation()}>
-      {err ? <span className="cave-edit-card__error" title={err}>{err}</span> : null}
-      <button
-        type="button"
-        className="cave-edit-card__review focus-ring"
-        onClick={review}
-        title={
-          relPath
-            ? "Review this file's pending diff in the Changes panel"
-            : "Review this edit's diff"
-        }
-      >
-        Review
-      </button>
-      <Modal
-        open={reviewOpen}
-        onClose={() => setReviewOpen(false)}
-        breadcrumb={["Review", base]}
-        wide
-      >
-        <div className="cave-review-modal">
-          <p className="cave-review-modal__path" title={displayPath}>
-            {displayPath}
-          </p>
-          <SyntaxBlock text={diff} lang="diff" />
-        </div>
-      </Modal>
-      {relPath ? (
-        state === "reverted" ? (
-          <span className="cave-edit-card__reverted">Reverted</span>
-        ) : state === "reverting" ? (
-          <button type="button" className="cave-edit-card__undo focus-ring" disabled>
-            Undoing…
-          </button>
-        ) : state === "armed" ? (
-          <>
-            <button type="button" className="cave-edit-card__undo focus-ring" onClick={() => setState("idle")}>
-              Cancel
-            </button>
-            <button type="button" className="cave-edit-card__undo cave-edit-card__undo--confirm focus-ring" onClick={doUndo}>
-              Confirm undo
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="cave-edit-card__undo focus-ring"
-            onClick={() => setState("armed")}
-            title="Revert this file to its last committed state (a checkpoint is saved first)"
-          >
-            Undo
-          </button>
-        )
-      ) : null}
-    </span>
-  );
-}
-
-function ToolBlock({ tool }: { tool: ToolEvent }) {
-  // The file chip's click opens the code rail, which needs a project root —
-  // without one the rail never shows, so the chip renders as plain text
-  // instead of a dead button (the edit card's Review has its own modal
-  // fallback and stays clickable regardless).
-  const railRoot = useContext(ToolProjectRootContext);
-  const argSummary = toolArgSummary(tool.name, tool.input);
-  // CHAT-D8-02: Edit/Write/MultiEdit/NotebookEdit inputs render as a
-  // structured before/after diff instead of the raw JSON payload; null for
-  // every other tool (or unparseable input) falls back to the plain block.
-  const inputDiff = toolInputAsDiff(tool.name, tool.input);
-  const targetPath = toolTargetPath(tool.name, tool.input);
-  // Click-to-open: a file tool's target opens in the Code workspace preview.
-  // Dispatched as an event; the comux pane (Code/Terminal) handles it, and the
-  // workspace switches to Code mode first when neither is showing.
-  const targetFile = toolTargetFile(tool.name, tool.input);
-  // An edit tool (Edit/Write/MultiEdit/NotebookEdit — the ones with a structured
-  // input diff) jumps to its file's DIFF in the Changes review; other file tools
-  // open the file preview. The comux pane handles both events.
-  const isEditTool = inputDiff != null;
-  const openTargetFile = (e: ReactMouseEvent) => {
-    if (!targetFile) return;
-    e.preventDefault();
-    e.stopPropagation();
-    window.dispatchEvent(
-      new CustomEvent(isEditTool ? "cave:open-file-diff" : "cave:open-project-file", {
-        detail: { path: targetFile },
-      }),
-    );
-  };
-  const visual = toolVisual(tool.name);
-  // A card's body (highlighted input, output and diff) mounts on first open,
-  // not with the transcript (#5572): every SyntaxBlock detects a language and
-  // highlights on mount, and a long thread holds thousands of collapsed tool
-  // cards. The native toggle event also fires for programmatic opens, and the
-  // body stays mounted once opened so a re-open doesn't highlight again.
-  const [bodyMounted, setBodyMounted] = useState(false);
-  const [outputOpen, setOutputOpen] = useState(false);
-  const mountBodyOnOpen = (open: boolean) => {
-    setOutputOpen(open);
-    if (open) setBodyMounted(true);
-  };
-  const outputOmitted = tool.output === undefined && (tool.outputChars ?? 0) > 0;
-  const fetchedOutput = useToolOutput(tool, outputOpen && outputOmitted);
-  const output = tool.output ?? (fetchedOutput.status === "ready" ? fetchedOutput.text : undefined);
-  const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
-  const provenance = (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Observation</div>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        {activity ? `${activity.source === "hook-report" ? "Hook report" : activity.source === "application" ? "Cave observation" : "Runtime report"} · ${activity.producer.harness}${activity.producer.version ? ` ${activity.producer.version}` : " · version unavailable"}` : "Source unavailable for this observation."}
-      </p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Approval and change confirmation unavailable.</p>
-    </div>
-  );
-  const omittedOutputState = outputOpen && output === undefined && outputOmitted ? (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Output</div>
-      {fetchedOutput.status === "error" ? (
-        <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <CovenButton variant="link" density="compact" onClick={fetchedOutput.retry}>
-              Retry
-            </CovenButton>
-          </> : "Reload this chat to load its saved output."}
-        </p>
-      ) : (
-        <p role="status" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Loading output…</p>
-      )}
-    </div>
-  ) : null;
-  // Codex-style inline edit card: a mutation tool (Edit/Write/MultiEdit/
-  // NotebookEdit, i.e. `isEditTool`) stays visible in the transcript as a
-  // compact details summary, and expands to the structured code diff. Review
-  // opens the comux diff when the input carries an absolute target path.
-  if (isEditTool) {
-    const stat = diffStat(inputDiff ?? "");
-    const displayPath = targetPath ?? (argSummary || tool.name);
-    const base = displayPath.split("/").pop() || displayPath;
-    return (
-      <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-        actions={<EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />}
-        triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
-          <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
-          <span className="cave-edit-card__body">
-            <span className="cave-edit-card__title">Edit {base}</span>
-            <span className="cave-edit-card__stat">
-              <span className="cave-edit-card__ins">+{stat.insertions}</span>{" "}
-              <span className="cave-edit-card__del">−{stat.deletions}</span>
-            </span>
-          </span>
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
-          <DurationText durationMs={tool.durationMs} />
-        </>}>
-        {bodyMounted ? (
-          <>
-            {provenance}
-            <div className="cave-tool-io mt-2">
-              <div className="cave-tool-io-label">Code changes</div>
-              <SyntaxBlock text={inputDiff} lang="diff" />
-            </div>
-            {output !== undefined ? (
-              <div className="cave-tool-io mt-2">
-                <div className="cave-tool-io-label">Output</div>
-                {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-              </div>
-            ) : omittedOutputState}
-          </>
-        ) : null}
-      </DisclosurePanel>
-    );
-  }
-  return (
-    <DisclosurePanel className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-      actions={argSummary && targetFile && railRoot ? (
-        <button
-              type="button"
-              onClick={openTargetFile}
-              title={isEditTool ? `View diff for ${targetFile}` : `Open ${targetFile} in the Code workspace`}
-              className="group/openfile inline-flex min-w-0 max-w-[18rem] items-center gap-1 truncate font-mono text-[var(--text-muted)] hover:text-[var(--accent-presence,var(--text-secondary))] hover:underline"
-            >
-              <span className="truncate">· {argSummary}</span>
-              <Icon name={isEditTool ? "ph:git-diff" : "ph:arrow-square-out"} width={10} className="shrink-0 opacity-0 transition-opacity group-hover/openfile:opacity-100" aria-hidden />
-            </button>
-      ) : null}
-      triggerProps={{ className: "cave-tool-summary cave-tool-block__summary" }} summary={<>
-        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
-        {argSummary && !(targetFile && railRoot) ? <span className="min-w-0 truncate">· {argSummary}</span> : null}
-        <span className="cave-tool-summary__meta">
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
-          <DurationText durationMs={tool.durationMs} />
-        </span>
-      </>}>
-      {bodyMounted ? provenance : null}
-      {bodyMounted && tool.input ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Input</div>
-          {inputDiff ? (
-            <SyntaxBlock text={inputDiff} lang="diff" />
-          ) : (
-            <ToolInputView input={tool.input} />
-          )}
-        </div>
-      ) : null}
-      {bodyMounted && output !== undefined ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Output</div>
-          {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-        </div>
-      ) : bodyMounted ? omittedOutputState : null}
-    </DisclosurePanel>
-  );
-}
-
-/**
- * Readable tool input: a labelled field list (`File: …`, `Find: …`) derived
- * from the JSON payload, with the raw JSON one toggle away for auditing. Falls
- * back to the raw SyntaxBlock when the payload is not a JSON object (bare
- * command lines, arrays, truncated blobs).
- */
-function ToolInputView({ input }: { input: string }) {
-  const fields = useMemo(() => toolReadableFields(input), [input]);
-  const [showRaw, setShowRaw] = useState(false);
-  if (!fields) return <SyntaxBlock text={input} />;
-  return (
-    <div className="cave-tool-input">
-      {showRaw ? <SyntaxBlock text={input} /> : <ToolFieldList fields={fields} />}
-      <button
-        type="button"
-        className="cave-tool-raw-toggle focus-ring"
-        aria-pressed={showRaw}
-        onClick={() => setShowRaw((v) => !v)}
-      >
-        <Icon name={showRaw ? "ph:list-bullets" : "ph:code"} width={11} aria-hidden />
-        {showRaw ? "Readable" : "Raw JSON"}
-      </button>
-    </div>
-  );
-}
-
-function ToolFieldList({ fields }: { fields: ReadableField[] }) {
-  return (
-    <dl className="cave-tool-fields">
-      {fields.map((field) => (
-        <div
-          key={field.key}
-          className="cave-tool-field"
-          data-kind={field.kind}
-          data-multiline={field.multiline ? "true" : undefined}
-        >
-          <dt className="cave-tool-field-label">{field.label}</dt>
-          <dd className="cave-tool-field-value">
-            {field.multiline ? (
-              <SyntaxBlock text={field.value} lang={field.kind === "json" ? "json" : undefined} />
-            ) : (
-              <span className="cave-tool-field-inline">{field.value}</span>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

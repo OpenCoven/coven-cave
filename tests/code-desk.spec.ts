@@ -3624,6 +3624,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const tabs = page.getByTestId("code-open-file-tabs");
     await tree.getByText("flux.ts", { exact: true }).click();
     await desk.getByRole("button", { name: "Edit" }).click();
+    await expect(desk.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
     await page.keyboard.press("Escape");
@@ -4011,6 +4012,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     const viewer = desk.locator(".code-room__viewer");
     await expect(viewer).toContainText("export const flux = 1;");
     await viewer.getByRole("button", { name: "Edit" }).click();
+    await expect(viewer.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("// SAVED");
     // The agent touches the file: the viewer reads it again, and that read is slow.
@@ -4055,6 +4057,7 @@ test.describe("Coding Desk overhaul (#5705)", () => {
     await page.getByTestId("code-workbench-tree").getByText("flux.ts", { exact: true }).click();
     const viewer = page.locator(".code-room__viewer");
     await viewer.getByRole("button", { name: "Edit" }).click();
+    await expect(viewer.locator(".cm-content")).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("\n// EDITED");
     await steps.getByRole("tab", { name: "Changes" }).click();
@@ -4652,7 +4655,7 @@ test.describe("Coding Desk edges (#6914)", () => {
     }
   });
 
-  test("80. with the Connection button showing, the shell bar keeps the desk tabs and actions on one row", async ({ page }) => {
+  test("80. with the Connection button showing, the desk header keeps its tabs and actions on one row", async ({ page }) => {
     await base(page);
     await page.route("**/api/daemon/connection**", (route) =>
       route.fulfill({ status: 503, json: { ok: false, error: "status service unavailable" } }),
@@ -4660,10 +4663,8 @@ test.describe("Coding Desk edges (#6914)", () => {
     await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("navigation", { name: "Coding sessions" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: /^Connection status/ })).toBeVisible({ timeout: 30_000 });
-    const top = (await page.locator(".shell-top").boundingBox())!;
-    const bar = (await page.locator(".shell-top__bar").boundingBox())!;
-    expect(bar.y, "the bar starts inside the shell row").toBeGreaterThanOrEqual(top.y);
-    expect(bar.y + bar.height, "the bar ends inside the shell row").toBeLessThanOrEqual(top.y + top.height);
+    await expect(page.locator(".shell-top")).toBeHidden();
+    const top = (await page.locator(".role-surface-header").boundingBox())!;
     const nav = page.locator(".code-desk-nav");
     const tabs = nav.getByRole("tablist", { name: "Code surface" });
     const tabsBox = (await tabs.boundingBox())!;
@@ -4683,8 +4684,7 @@ test.describe("Coding Desk edges (#6914)", () => {
     }
     // Each tab keeps its whole label: the tabs don't scroll to make room.
     expect(await tabs.evaluate((list) => list.scrollWidth <= list.clientWidth + 1)).toBe(true);
-    // So does the session picker. The shell's search pill took the room
-    // first: it kept 240px with its field hidden, and the picker read "S".
+    // So does the session picker.
     const pickerTitle = nav.locator(".code-picker__trigger-title");
     expect(await pickerTitle.evaluate((title) => title.scrollWidth <= title.clientWidth + 1), "the picker keeps its whole label").toBe(true);
   });

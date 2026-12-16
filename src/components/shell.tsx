@@ -2,6 +2,7 @@
 
 import { DisclosureButton, DisclosureSection } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, usePopoverEscapeLayer, usePopoverInitialFocus } from "@/components/ui/popover";
 import "@/styles/desktop-titlebar.css";
 
@@ -321,6 +322,7 @@ function ShellInner({
   listPolicy = "collapsible",
   panelShortcutOverrides,
   historyNavigation,
+  onOpenSearch,
   familiarColumn,
 }: {
   nav: ReactNode;
@@ -345,6 +347,9 @@ function ShellInner({
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
   historyNavigation?: WorkspaceHistoryNavigation;
+  /** Opens search from the sidebar's top row. Omitted where a page has no
+   *  palette, which leaves the button out. */
+  onOpenSearch?: () => void;
   /**
    * The global familiar selection, as a column of avatars at the window's
    * left edge (desktop). The title bar keeps the sidebar toggle, history and
@@ -397,14 +402,6 @@ function ShellInner({
   useLayoutEffect(() => setMounted(true), []);
   const layoutStorage = mounted ? shellStorage : hydrationShellStorage;
   const isMobile = useIsMobile();
-  const [navPinned, setNavPinned] = useState(false);
-  const changeNavPin = useCallback((pinned: boolean) => {
-    setNavPinned(pinned);
-    try { localStorage.setItem("cave:shell:nav-pinned", String(pinned)); } catch { /* session-only preference */ }
-  }, []);
-  useLayoutEffect(() => {
-    try { setNavPinned(localStorage.getItem("cave:shell:nav-pinned") === "true"); } catch { /* storage unavailable */ }
-  }, []);
   const navOpenWidth = preferredNavWidth;
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerSlot>(null);
   const twoPane = !list;
@@ -476,7 +473,6 @@ function ShellInner({
       },
       closeNav: () => {
         if (isMobile) { setMobileDrawer((c) => (c === "nav" ? null : c)); return; }
-        changeNavPin(false);
         navRef.current?.collapse();
       },
       dismissNavMobile: () => {
@@ -488,7 +484,7 @@ function ShellInner({
         if (!panel) return;
         markNavMotion(panel.isCollapsed() ? "open" : "close");
         if (panel.isCollapsed()) panel.expand();
-        else { changeNavPin(false); panel.collapse(); }
+        else panel.collapse();
       },
       openList: () => {
         if (isMobile) { setMobileDrawer("list"); return; }
@@ -508,7 +504,7 @@ function ShellInner({
         togglePanel(listRef.current);
       },
     };
-  }, [changeNavPin, isMobile, listPolicy]);
+  }, [isMobile, listPolicy]);
 
   const panelIds: string[] = ["nav"];
   if (!twoPane) panelIds.push("list");
@@ -542,7 +538,9 @@ function ShellInner({
   // taking navOpen as a dependency (the policy handoff must fire on the policy
   // change, not on every sidebar toggle).
   const navOpenRef = useRef(navOpen);
-  navOpenRef.current = navOpen;
+  useLayoutEffect(() => {
+    navOpenRef.current = navOpen;
+  }, [navOpen]);
   // The native macOS traffic lights float inside the connected rail's title
   // strip, so they follow the rail rather than the window: visible while the
   // navigation is expanded, and on mobile where the rail IS the navigation;
@@ -752,7 +750,7 @@ function ShellInner({
         // Keep the nav collapsed while it is yielding to the chat list.
         applyPanelOpenState(
           navRef.current,
-          navPinned || (rememberedNavOpen && !chatRailNavRef.current.autoCollapsed),
+          rememberedNavOpen && !chatRailNavRef.current.autoCollapsed,
         );
         minimizedGroupsRef.current.add(groupId);
         markShellMinimizeApplied(groupId);
@@ -783,7 +781,6 @@ function ShellInner({
     navPolicy,
     preferredNavWidth,
     navOpenWidth,
-    navPinned,
   ]);
 
   const previousNavPolicyRef = useRef<ShellNavPolicy>("remembered");
@@ -819,14 +816,10 @@ function ShellInner({
     ) {
       navPrefArmedGroupRef.current = null;
       visitCollapsedGroupRef.current = groupId;
-      if (!navPinned) navRef.current?.collapse();
+      navRef.current?.collapse();
     }
     previousNavPolicyRef.current = navPolicy;
-  }, [mounted, groupId, isMobile, navPolicy, navPinned]);
-
-  useEffect(() => {
-    if (settled && navPinned && !isMobile) applyPanelOpenState(navRef.current, true);
-  }, [settled, groupId, navPinned, isMobile]);
+  }, [mounted, groupId, isMobile, navPolicy]);
 
   // Apply the remembered sidebar state on boot and after the destination layout
   // is restored. Non-remembered policies neither consult nor overwrite the
@@ -837,7 +830,7 @@ function ShellInner({
       return;
     }
     if (!settled || isMobile) return;
-    const pref = navPinned || seedNavOpenPref(false);
+    const pref = seedNavOpenPref(false);
     const panel = navRef.current;
     if (panel && !railAutoCollapsedNavRef.current && !chatRailNavRef.current.autoCollapsed) {
       if (pref && panel.isCollapsed()) {
@@ -847,11 +840,21 @@ function ShellInner({
       }
     }
     navPrefArmedGroupRef.current = groupId;
-  }, [settled, isMobile, groupId, navPolicy, navPinned]);
+  }, [settled, isMobile, groupId, navPolicy]);
 
   useEffect(() => {
     onNavOpenChange?.(navOpen);
   }, [navOpen, onNavOpenChange]);
+
+  // The open sidebar and the collapsed strip each draw the toggle, so pressing
+  // it replaces the pressed button. Hand keyboard focus to its successor.
+  const refocusNavToggleRef = useRef(false);
+  const shellFrameRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!refocusNavToggleRef.current) return;
+    refocusNavToggleRef.current = false;
+    shellFrameRef.current?.querySelector<HTMLElement>(".shell-nav-head .shell-top-toggle--nav")?.focus();
+  }, [navOpen]);
 
   useEffect(() => {
     const toggleDrawerSlot = (slot: NonNullable<MobileDrawerSlot>) => {
@@ -867,7 +870,6 @@ function ShellInner({
       if (panel.isCollapsed()) {
         panel.expand();
       } else {
-        changeNavPin(false);
         panel.collapse();
       }
     };
@@ -913,7 +915,7 @@ function ShellInner({
       window.removeEventListener("keydown", bottomToggle);
       window.removeEventListener("cave:toggle-left-panel", onToggleLeft);
     };
-  }, [changeNavPin, twoPane, hasBottom, isMobile, listPolicy, panelShortcuts, groupId, navPolicy]);
+  }, [twoPane, hasBottom, isMobile, listPolicy, panelShortcuts, groupId, navPolicy]);
 
   // Couple the left nav to the code rail (desktop only — mobile nav is a
   // drawer, so this must never touch it). When the rail opens we collapse the
@@ -922,7 +924,7 @@ function ShellInner({
   useEffect(() => {
     const onRailVisibility = (e: Event) => {
       const open = (e as CustomEvent<{ open?: boolean }>).detail?.open ?? false;
-      if (isMobile || navPinned) return;
+      if (isMobile) return;
       if (open) {
         // Rail became visible: collapse the nav only if it's currently open,
         // and remember we did it so we can restore later. The flag is raised
@@ -947,7 +949,7 @@ function ShellInner({
     };
     window.addEventListener("cave:code-rail-visibility", onRailVisibility);
     return () => window.removeEventListener("cave:code-rail-visibility", onRailVisibility);
-  }, [isMobile, navOpen, navPinned]);
+  }, [isMobile, navOpen]);
 
   // User-override detection: if the nav becomes open WHILE the rail had
   // auto-collapsed it, that's the user deliberately re-expanding (via the
@@ -988,7 +990,6 @@ function ShellInner({
     if (!mounted) return;
     const panel = navRef.current;
     if (!panel) return;
-    if (navPinned) return;
     const navIsOpen = !panel.isCollapsed();
     const railWidth =
       detailElRef.current?.querySelector<HTMLElement>(".chat-inner-rail")?.offsetWidth ?? 0;
@@ -1013,7 +1014,7 @@ function ShellInner({
     } else if (step.action === "restore") {
       panel.expand();
     }
-  }, [mounted, chatRail, isMobile, navOpenWidth, navPinned]);
+  }, [mounted, chatRail, isMobile, navOpenWidth]);
 
   // Clear coupling bookkeeping when the viewport crosses into mobile: the nav
   // becomes a drawer and the rail-close handler early-returns on mobile, so a
@@ -1091,6 +1092,82 @@ function ShellInner({
     [],
   );
 
+  // Nav toggle, at the start of the sidebar's top row, open or collapsed.
+  // Desktop-only — below 1024px the mobile `.top-bar` carries its own toggle.
+  const toggleNavPanel = () => {
+    const panel = navRef.current;
+    if (!panel) return;
+    // An early user toggle outranks the delayed startup minimize/restore.
+    // Resize-based persistence is still disarmed during that startup window.
+    markShellMinimizeApplied(groupId);
+    if (navPolicy === "remembered") writeNavOpenPref(panel.isCollapsed(), "user");
+    // No optimistic setNavOpen here: navOpen is derived from the panel's
+    // measured width by the Panel onResize callback, so the toggle drives
+    // the Panel and the callback converges the aria state (cave-az3ha).
+    refocusNavToggleRef.current = Boolean(
+      document.activeElement?.closest(".shell-nav-head .shell-top-toggle--nav"),
+    );
+    markNavMotion(panel.isCollapsed() ? "open" : "close");
+    if (panel.isCollapsed()) panel.expand();
+    else panel.collapse();
+  };
+  const navToggle = (
+    <CovenButton
+      type="button"
+      variant="ghost"
+      size="icon"
+      density="compact"
+      disabled={!mounted}
+      className={`shell-top-toggle shell-top-toggle--nav focus-ring${navOpen ? " shell-top-toggle--active" : ""}`}
+      aria-label={chatContextual
+        ? navOpen
+          ? "Collapse Chat sidebar"
+          : "Expand Chat sidebar"
+        : navOpen
+          ? "Close navigation"
+          : "Expand navigation"}
+      aria-expanded={navOpen}
+      title={chatContextual
+        ? navOpen
+          ? `Collapse Chat sidebar (${leftPanelShortcutLabel})`
+          : `Expand Chat sidebar (${leftPanelShortcutLabel})`
+        : navOpen
+          ? `Collapse navigation (${leftPanelShortcutLabel})`
+          : `Expand navigation (${leftPanelShortcutLabel})`}
+      onClick={toggleNavPanel}
+    >
+      <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
+    </CovenButton>
+  );
+  // The desktop window has no title row: the sidebar's own top row holds the
+  // toggle, history and search, and drags the window on macOS. Collapsed, the
+  // strip stacks the toggle over Back and Forward: many pages open with the
+  // sidebar closed, and they still need one-click history. While the strip
+  // folds away (navOpen already true) it holds an empty row, so no control is
+  // ever drawn twice.
+  const navHead = (expanded: boolean) => (
+    <div className="shell-nav-head" data-tauri-drag-region="deep">
+      {expanded || !navOpen ? (
+        <>
+          {navToggle}
+          <DesktopHistoryNav navigation={historyNavigation} />
+        </>
+      ) : null}
+      {expanded ? (
+        <>
+          {onOpenSearch ? (
+            <IconButton
+              icon="ph:magnifying-glass"
+              className="shell-top-toggle shell-nav-head__search focus-ring"
+              aria-label="Search Cave"
+              title={`Search Cave (${platformizeHint("⌘K", keys)})`}
+              onClick={onOpenSearch}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
   const horizontalGroup = (
     <Group
       className="shell-root flex-1 min-h-0"
@@ -1122,7 +1199,6 @@ function ShellInner({
         // Unlike Panel.onResize, Group.onLayoutChanged identifies a completed
         // direct separator interaction. This excludes observer, window-resize,
         // mount, and imperative-layout notifications.
-        if (meta.isUserInteraction && navCollapsed && navPinned) changeNavPin(false);
         const pixelWidth = navRef.current?.getSize().inPixels;
         if (
           !isMobile &&
@@ -1190,10 +1266,9 @@ function ShellInner({
           aria-hidden={isMobile ? mobileDrawer !== "nav" : !navOpen}
           inert={isMobile ? mobileDrawer !== "nav" : !navOpen}
         >
+          {!isMobile && navOpen ? navHead(true) : null}
           {(isMobile || navOpen) && nav}
-          {!isMobile && navOpen && <Button className="shell-nav-pin" variant="ghost" size="xs"
-            leadingIcon={navPinned ? "ph:push-pin-fill" : "ph:push-pin"} aria-label="Pin navigation open"
-            aria-pressed={navPinned} onClick={() => changeNavPin(!navPinned)}>{navPinned ? "Unpin sidebar" : "Pin sidebar"}</Button>}
+          {!isMobile && navOpen ? <ConnectionStatusMenu /> : null}
         </aside>
       </Panel>
       <Separator
@@ -1261,53 +1336,9 @@ function ShellInner({
     "--shell-right-gap-px": `${detailGaps.right}px`,
     "--shell-home-center-shift-px": `${homeCenterShift}px`,
   };
-  // Nav toggle, hoisted into the top menu bar. It anchors the bar's left edge so
-  // a single persistent control owns the nav panel regardless of its open state.
-  // Desktop-only — below 1024px the mobile `.top-bar` carries its own toggle.
-  const toggleNavPanel = () => {
-    const panel = navRef.current;
-    if (!panel) return;
-    // An early user toggle outranks the delayed startup minimize/restore.
-    // Resize-based persistence is still disarmed during that startup window.
-    markShellMinimizeApplied(groupId);
-    if (navPolicy === "remembered") writeNavOpenPref(panel.isCollapsed(), "user");
-    // No optimistic setNavOpen here: navOpen is derived from the panel's
-    // measured width by the Panel onResize callback, so the toggle drives
-    // the Panel and the callback converges the aria state (cave-az3ha).
-    markNavMotion(panel.isCollapsed() ? "open" : "close");
-    if (panel.isCollapsed()) panel.expand();
-    else { changeNavPin(false); panel.collapse(); }
-  };
-  const navToggle = (
-    <CovenButton
-      type="button"
-      variant="ghost"
-      size="icon"
-      density="compact"
-      disabled={!mounted}
-      className={`shell-top-toggle shell-top-toggle--nav focus-ring${navOpen ? " shell-top-toggle--active" : ""}`}
-      aria-label={chatContextual
-        ? navOpen
-          ? "Collapse Chat sidebar"
-          : "Expand Chat sidebar"
-        : navOpen
-          ? "Close navigation"
-          : "Expand navigation"}
-      aria-expanded={navOpen}
-      title={chatContextual
-        ? navOpen
-          ? `Collapse Chat sidebar (${leftPanelShortcutLabel})`
-          : `Expand Chat sidebar (${leftPanelShortcutLabel})`
-        : navOpen
-          ? `Collapse navigation (${leftPanelShortcutLabel})`
-          : `Expand navigation (${leftPanelShortcutLabel})`}
-      onClick={toggleNavPanel}
-    >
-      <Icon name={navOpen ? "ph:sidebar-simple-fill" : "ph:sidebar-simple"} width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} />
-    </CovenButton>
-  );
   return (
     <div
+      ref={shellFrameRef}
       className="shell-frame flex h-full w-full flex-col"
       style={shellFrameStyle}
       data-settled={settled ? "" : undefined}
@@ -1326,7 +1357,7 @@ function ShellInner({
       </div>
       {/* `deep` (not the bare attribute) matters: drag.js's bare value only
           drags on DIRECT presses on the attributed element, so empty chrome
-          inside .menu-bar / .top-bar wrappers would short-circuit the walk and
+          inside .top-bar wrappers would short-circuit the walk and
           never drag. `deep` makes the whole subtree a drag region while
           clickable descendants still opt out. */}
       <div className={showFamiliarColumn ? "shell-frame__row shell-frame__row--column" : "shell-frame__row"}>
@@ -1336,12 +1367,10 @@ function ShellInner({
         </aside>
       ) : null}
       <div className="shell-frame__main">
+      {/* Phones only: from 1024px the sidebar's top row replaces this bar. */}
       <div className="shell-top" data-tauri-drag-region="deep">
-        <div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" />
-        {navToggle}
-        <DesktopHistoryNav navigation={historyNavigation} />
         <div className="shell-top__bar" data-tauri-drag-region="deep">{renderedTopBar}</div>
-        <ConnectionStatusMenu />
+        {isMobile ? <ConnectionStatusMenu /> : null}
       </div>
       {/* During a swing the icon strip stays mounted (one element, so its
           animation survives navOpen flipping mid-swing): it folds away as
@@ -1355,7 +1384,9 @@ function ShellInner({
             aria-hidden={navOpen || undefined}
             inert={navOpen || undefined}
           >
+            {navHead(false)}
             {nav}
+            {navOpen ? null : <ConnectionStatusMenu />}
           </aside>
         ) : null}
         {hasBottom ? (
@@ -1423,10 +1454,10 @@ function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; o
         aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="ph:plugs" width={16} aria-hidden /><span className="shell-connection-trigger__label">Connection</span>
       </CovenButton>
-      <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} placement="bottom-end"
+      <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} placement="bottom-start"
         className="shell-connection-popover" ariaLabel="Connection status">
         <ShellBannerRow banner={displayed} onDismiss={() => {
-          trigger.current?.closest(".shell-top")?.querySelector<HTMLElement>(".shell-top__bar input, .shell-top__bar button")?.focus();
+          trigger.current?.closest(".shell-top, .shell-nav, .shell-compact-nav")?.querySelector<HTMLElement>("input, button")?.focus();
           onDismiss();
         }} />
       </Popover>

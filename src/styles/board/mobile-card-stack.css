@@ -97,6 +97,8 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 .board-card-stack__row::before {
   content: "";

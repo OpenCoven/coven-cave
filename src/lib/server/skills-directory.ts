@@ -10,6 +10,7 @@ import {
   scanSkillsDir,
   type LocalSkillEntry,
 } from "@/lib/server/skill-scan";
+import { BoundedLruCache } from "@/lib/server/bounded-lru-cache";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 
 export type SkillDirectoryTrust = {
@@ -125,8 +126,16 @@ const FALLBACK_AGENTS = new Set([
   "sonnet",
 ]);
 let skillsShCache: { expiresAt: number; entries: SkillDirectoryEntry[] } | null = null;
-const skillsShSearchCache = new Map<string, { expiresAt: number; entries: SkillDirectoryEntry[] }>();
-const remoteMarkdownCache = new Map<string, { expiresAt: number; preview: SkillDirectoryPreview }>();
+const skillsShSearchCache = new BoundedLruCache<string, SkillDirectoryEntry[]>({
+  maxEntries: 128,
+  ttlMs: SKILLS_SH_CACHE_MS,
+});
+const remoteMarkdownCache = new BoundedLruCache<string, SkillDirectoryPreview>({
+  maxEntries: 64,
+  maxBytes: 4 * 1024 * 1024,
+  ttlMs: SKILLS_SH_CACHE_MS,
+  sizeOf: (preview) => preview.text.length * 2 + 256,
+});
 
 function norm(value: string | undefined | null): string {
   return (value ?? "").trim().toLowerCase();
@@ -477,8 +486,8 @@ async function readSkillsShSearchEntries(query: string): Promise<SkillDirectoryE
   if (!q) return readSkillsShEntries();
   const key = q.toLowerCase();
   const now = Date.now();
-  const cached = skillsShSearchCache.get(key);
-  if (cached && cached.expiresAt > now) return cached.entries;
+  const cached = skillsShSearchCache.getCached(key, now);
+  if (cached) return cached;
   try {
     const url = new URL(SKILLS_SH_SEARCH_URL);
     url.searchParams.set("q", q);
@@ -488,7 +497,7 @@ async function readSkillsShSearchEntries(query: string): Promise<SkillDirectoryE
     });
     if (!response.ok) return [];
     const entries = parseSkillsShSearchResponse(await response.json());
-    if (entries.length > 0) skillsShSearchCache.set(key, { expiresAt: now + SKILLS_SH_CACHE_MS, entries });
+    if (entries.length > 0) skillsShSearchCache.setCached(key, entries, now);
     return entries;
   } catch {
     return [];
@@ -661,9 +670,9 @@ export async function readRemoteSkillMarkdown(entry: SkillDirectoryEntry): Promi
   if (urls.length === 0) return null;
   const now = Date.now();
   for (const url of urls) {
-    const cached = remoteMarkdownCache.get(url);
-    if (cached && cached.expiresAt > now) {
-      return cached.preview;
+    const cached = remoteMarkdownCache.getCached(url, now);
+    if (cached) {
+      return cached;
     }
     try {
       const response = await upstreamFetch("github-raw", url, {
@@ -683,7 +692,7 @@ export async function readRemoteSkillMarkdown(entry: SkillDirectoryEntry): Promi
         url,
         fetchedAt: new Date().toISOString(),
       };
-      remoteMarkdownCache.set(url, { expiresAt: now + SKILLS_SH_CACHE_MS, preview });
+      remoteMarkdownCache.setCached(url, preview, now);
       return preview;
     } catch {
       // A failed preview remains retryable on the next request.

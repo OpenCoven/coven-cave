@@ -13,7 +13,13 @@ assert.match(reader, /useFocusTrap\(true, dialogRef/);
 assert.match(reader, /role="dialog"/);
 assert.match(reader, /aria-modal="true"/);
 assert.match(reader, /aria-live="polite"/);
-assert.match(reader, /parseMdDocument\(markdown \?\? ""\)/);
+assert.match(reader, /const shown = displayMarkdown \?\? markdown;/);
+assert.match(reader, /parseMdDocument\(shown \?\? ""\)/);
+// Copy and download always use the exact document, even when a handoff
+// renders its leading facts in the lead panel instead of the body.
+assert.match(reader, /\{lead\}\s*\{metadata \? \(/, "the lead renders above the document");
+assert.match(reader, /copied === "copied" \? "Copied"/, "Copy confirms visibly, not only to screen readers");
+assert.match(reader, /Download \.md/, "the download control names what it saves");
 assert.match(reader, /readerOutline\(parsedDocument\.body\)/);
 assert.match(reader, /<MarkdownBlock[\s\S]*?text=\{parsedDocument\.body\}/);
 assert.match(reader, /<MarkdownBlock[\s\S]*?onOpenUrl=\{onOpenUrl\}/);

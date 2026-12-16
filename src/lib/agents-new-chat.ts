@@ -165,3 +165,19 @@ export function consumePendingAgentsNewChat(): AgentsNewChatRequest | null {
   if (pending) clearPendingAgentsNewChat();
   return pending;
 }
+
+/** Settles a request that carried a `requestId`: the chat started, or why not. */
+export const AGENTS_NEW_CHAT_RESULT_EVENT = "cave:agents-new-chat-result";
+
+export type AgentsNewChatResult =
+  | { requestId: string; ok: true }
+  | { requestId: string; ok: false; error: string };
+
+export function announceAgentsNewChatResult(
+  request: Pick<AgentsNewChatRequest, "requestId">,
+  outcome: { ok: true } | { ok: false; error: string },
+): void {
+  if (typeof window === "undefined" || !request.requestId) return;
+  const detail: AgentsNewChatResult = { requestId: request.requestId, ...outcome };
+  window.dispatchEvent(new CustomEvent(AGENTS_NEW_CHAT_RESULT_EVENT, { detail }));
+}
