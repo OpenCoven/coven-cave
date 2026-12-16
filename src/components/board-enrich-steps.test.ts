@@ -14,8 +14,13 @@ assert.doesNotMatch(
 
 assert.match(
   workspace,
-  /const handleEnrichTasks = useCallback\(async \(\) => \{[\s\S]*if \(enrichingTasks\) return;[\s\S]*fetch\("\/api\/board\/enrich-steps", \{[\s\S]*body: JSON\.stringify\(\{ intent: "board-enrich-steps", scope: "all" \}\)/,
+  /fetch\("\/api\/board\/enrich-steps", \{[\s\S]*body: JSON\.stringify\(\{ intent: "board-enrich-steps", scope: "all" \}\)/,
   "Workspace should own the long-running enrich request and sweep every open task (#5629)",
+);
+assert.match(
+  workspace,
+  /const handleEnrichTasks = useCallback\(async \(\) => \{[\s\S]*if \(enrichingTasks\) return;[\s\S]*(?:fetch\("\/api\/board\/enrich-steps"|runEnrichTasksStream\()/,
+  "Workspace handleEnrichTasks guards concurrent runs and delegates to the enrich-steps stream (#5629)",
 );
 
 assert.match(

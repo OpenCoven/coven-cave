@@ -226,6 +226,29 @@ function strictSingleLine(output, label) {
   return lines[0];
 }
 
+function sameCanonicalWorktree(registeredPath, target) {
+  if (registeredPath === target) return true;
+  // On case-insensitive filesystems (e.g. macOS APFS), git may record a
+  // worktree path with different ASCII casing than realpathSync(target).
+  // Require identical case-folded path, non-symlink directories, matching
+  // kernel canonical path (realpathSync.native), and identical device/inode.
+  if (registeredPath.toLowerCase() !== target.toLowerCase()) return false;
+  try {
+    const regLstat = lstatSync(registeredPath);
+    const targetLstat = lstatSync(target);
+    if (regLstat.isSymbolicLink() || targetLstat.isSymbolicLink()) return false;
+    if (!regLstat.isDirectory() || !targetLstat.isDirectory()) return false;
+    const nativeRealpath = realpathSync.native ?? realpathSync;
+    return (
+      nativeRealpath(registeredPath) === nativeRealpath(target) &&
+      regLstat.dev === targetLstat.dev &&
+      regLstat.ino === targetLstat.ino
+    );
+  } catch {
+    return false;
+  }
+}
+
 function strictRegisteredWorktree(target) {
   const output = strictGit(["-C", target, "worktree", "list", "--porcelain", "-z"]);
   if (!output.endsWith("\0\0")) throw new Error("worktree registry returned malformed output");
@@ -240,7 +263,7 @@ function strictRegisteredWorktree(target) {
     if (!path.isAbsolute(registeredPath) || fields.slice(1).some((field) => !field)) {
       throw new Error("worktree registry returned malformed fields");
     }
-    if (registeredPath === target) found = true;
+    if (sameCanonicalWorktree(registeredPath, target)) found = true;
   }
   if (!found) throw new Error("target is not an exactly registered worktree");
 }
@@ -892,7 +915,7 @@ function runStrictWorktreeRemove(args) {
 
   let target;
   try {
-    target = realpathSync(requestedPath);
+    target = (realpathSync.native ?? realpathSync)(requestedPath);
   } catch (error) {
     throw new Error(`target cannot be resolved: ${error.message}`);
   }

@@ -82,6 +82,24 @@
        a gutter below the lip. */
     padding-block-start: calc(var(--shell-lip) + var(--space-2));
   }
+  /* A backdrop image is fixed above this row's paint, so the lip and the
+     floor's corner notches would show it. This overlay has the floor's shape
+     and paints only outside it, in the column's tone. */
+  html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column {
+    position: relative;
+  }
+  html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: var(--shell-lip) 0 0 calc(var(--space-12) + var(--space-3));
+    border-start-start-radius: var(--radius-panel);
+    border-start-end-radius: var(--radius-panel);
+    border-end-start-radius: var(--radius-panel);
+    box-shadow: 0 0 0 var(--space-4) var(--familiar-column-bg);
+    clip-path: inset(calc(var(--shell-lip) * -1) 0 0 0);
+    pointer-events: none;
+  }
   /* The floor paints the frame tone once; the layers inside it stay clear so
      its rounded corners show. */
   :root:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main :is(.shell-body, .shell-root) {
@@ -209,6 +227,14 @@
     border-end-end-radius: var(--radius-panel);
     margin-block: var(--space-2);
   }
+  /* Solid over a backdrop image, with the gutter above and below it and the
+     notches at its rounded corners, as the open sidebar already is. */
+  html[data-backdrop-on] .shell-compact-nav {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 0 0 var(--space-2) var(--shell-floor);
+    clip-path: inset(calc(var(--space-2) * -1) 0);
+  }
   /* Light surfaces need less push to read as recessed. */
   :root[data-mode="light"] .shell-compact-nav {
     background: color-mix(in oklch, var(--bg-panel) 96%, black);
@@ -232,6 +258,13 @@
   }
   :root:not([data-tauri-titlebar])[data-mode="light"] .shell-nav-panel > .shell-nav {
     background: color-mix(in oklch, var(--bg-panel) 96%, black);
+  }
+  /* One gutter between the sidebar and the content, the same width as every
+     other edge of the frame. The sidebar's own margin is that gutter, so the
+     content gives up its leading inset while the sidebar is open. */
+  :root:not([data-tauri-titlebar]) [data-panel]:has(> .shell-nav-panel--open) + .shell-separator + [data-panel] > .shell-detail-panel {
+    --shell-detail-lead: 0px;
+    padding-inline-start: 0;
   }
   /* The window has no title row, so the sidebar carries its controls: the
      toggle, back and forward, and search at the far end. The toggle sits on
