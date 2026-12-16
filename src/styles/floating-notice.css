@@ -128,12 +128,15 @@
   background: color-mix(in oklch, var(--bg-base) 50%, transparent);
   color: var(--text-secondary);
 }
-.floating-notice__facts code {
+.floating-notice__facts code,
+.floating-notice__fact-text {
   overflow: hidden;
   font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A familiar's face in a chip, at the chip's icon size. */
+.floating-notice__facts li > :first-child:not(svg) { flex: none; }
 .floating-notice__quote {
   display: -webkit-box;
   -webkit-box-orient: vertical;
