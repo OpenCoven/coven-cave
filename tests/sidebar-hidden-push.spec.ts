@@ -125,3 +125,31 @@ test("touch edge swipe opens and sidebar swipe closes without taking content swi
   await dispatchTouchSwipe(page, ".shell-nav-panel", { x: 250, y: 320 }, { x: 150, y: 324 });
   await expect(page.locator(".shell-root")).not.toHaveAttribute("data-mobile-drawer", "nav");
 });
+
+test("the settled sidebar respects its minimum and can still be resized and collapsed", async ({ page }) => {
+  await page.setViewportSize({ width: 2260, height: 900 });
+  await seedClosedSidebar(page);
+  await page.goto("/?demo=1");
+  const toggle = page.locator(".shell-top-toggle--nav");
+  const panel = page.locator(".shell-nav-panel");
+  const body = page.locator(".shell-body");
+  await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  // Sample after the icon rail has finished folding. A rounded offsetWidth
+  // can report 188 even when the rendered box is only 187.84375px wide.
+  await expect(body).not.toHaveAttribute("data-nav-motion", "open");
+  const initial = (await panel.boundingBox())!;
+  expect(initial.width).toBeGreaterThanOrEqual(SHELL_NAV_MIN_PX);
+
+  const edge = initial.x + initial.width;
+  const middle = initial.y + initial.height / 2;
+  await page.mouse.move(edge, middle);
+  await page.mouse.down();
+  await page.mouse.move(edge + 24, middle, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(initial.width);
+  await toggle.press("Enter");
+  await expectNavSettled(toggle, panel, "closed");
+});
