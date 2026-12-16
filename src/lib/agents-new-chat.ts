@@ -90,6 +90,9 @@ export type AgentsNewChatDispatchResult =
   | { ok: true; destination: "workspace" }
   | { ok: false; error: string };
 
+/** The source thread was looked up and isn't there, so no retry will find it. */
+export class SourceChatProjectMissingError extends Error {}
+
 export async function resolveSourceChatProjectRoot(request: AgentsNewChatRequest): Promise<string> {
   if (request.projectRoot) return request.projectRoot;
   if (!request.sourceSessionId || !request.familiarId) throw new Error("Choose a project for this fix thread.");
@@ -105,7 +108,7 @@ export async function resolveSourceChatProjectRoot(request: AgentsNewChatRequest
     || (source.familiarId && source.familiarId !== request.familiarId)
     || typeof source.project_root !== "string"
     || !source.project_root.trim()
-  ) throw new Error("The source thread's project is unavailable. Choose a project and try again.");
+  ) throw new SourceChatProjectMissingError("The source thread's project is unavailable. Choose a project and try again.");
   return source.project_root;
 }
 
@@ -164,4 +167,20 @@ export function consumePendingAgentsNewChat(): AgentsNewChatRequest | null {
   const pending = readPendingAgentsNewChat();
   if (pending) clearPendingAgentsNewChat();
   return pending;
+}
+
+/** Settles a request that carried a `requestId`: the chat started, or why not. */
+export const AGENTS_NEW_CHAT_RESULT_EVENT = "cave:agents-new-chat-result";
+
+export type AgentsNewChatResult =
+  | { requestId: string; ok: true }
+  | { requestId: string; ok: false; error: string };
+
+export function announceAgentsNewChatResult(
+  request: Pick<AgentsNewChatRequest, "requestId">,
+  outcome: { ok: true } | { ok: false; error: string },
+): void {
+  if (typeof window === "undefined" || !request.requestId) return;
+  const detail: AgentsNewChatResult = { requestId: request.requestId, ...outcome };
+  window.dispatchEvent(new CustomEvent(AGENTS_NEW_CHAT_RESULT_EVENT, { detail }));
 }

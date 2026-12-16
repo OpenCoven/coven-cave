@@ -107,7 +107,28 @@ const CLAUDE_CONTROLS = [
   },
 ];
 
+// A local Claude binding whose Claude Code reports per-model levels: Thinking
+// is applied by the runtime (CLAUDE_CODE_EFFORT_LEVEL) and Speed is gone.
+const CLAUDE_LEVELS: Record<string, string[]> = {
+  "claude-sonnet-5": ["low", "medium", "high", "xhigh", "max"],
+  "claude-sonnet-4-6": ["low", "medium", "high", "max"],
+};
+const LEVEL_LABELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
+function claudeNativeControls(model: string) {
+  const levels = CLAUDE_LEVELS[model] ?? [];
+  return levels.length === 0 ? [] : [{
+    family: "reasoning",
+    label: "Reasoning",
+    delivery: "runtime-cli",
+    parameter: "CLAUDE_CODE_EFFORT_LEVEL",
+    values: levels.map((value) => ({ value, label: LEVEL_LABELS[value] })),
+    validation: {},
+  }];
+}
+
 type Mutable = {
+  /** Serve Claude's per-model native levels instead of guidance + Speed. */
+  claudeNative?: boolean;
   harness: string;
   /** Opt the Codex fixture into reporting its Thinking control (#5905). */
   codexControls?: boolean;
@@ -193,7 +214,8 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
         // the runtime Speed flag; Codex reports its native reasoning level only
         // when the test opts in (the real route gates it on the direct
         // transport), so the default Codex fixture shows no chips.
-        controls: state.harness === "claude" ? CLAUDE_CONTROLS
+        controls: state.harness === "claude" && state.claudeNative ? claudeNativeControls(state.effectiveModel)
+          : state.harness === "claude" ? CLAUDE_CONTROLS
           : state.harness === "codex" && state.codexControls ? CODEX_CONTROLS
           : state.harness === "agy" ? agyControls(state.effectiveModel)
           : [],
@@ -532,13 +554,17 @@ test.describe("composer runtime picker (context chips)", () => {
     // AGY has no Speed control.
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
     await thinkingChip.click();
-    const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-    for (const name of ["Low", "Medium", "High", "Extra high"]) {
-      await expect(menu.getByRole("menuitemradio", { name, exact: true })).toBeVisible();
-    }
-    await expect(menu.getByRole("menuitemradio", { name: "Max", exact: true })).toHaveCount(0);
-    await menu.getByRole("menuitemradio", { name: "Extra high", exact: true }).click();
+    // The slider's stops are Auto plus only this family's efforts: End lands
+    // on Extra high, never a Max the family does not list.
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toBeFocused();
+    await expect(slider).toHaveAttribute("aria-valuemax", "4");
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
     await expect(thinkingChip).toContainText("Thinking · Extra high");
+    await slider.press("Enter");
+    await expect(slider).toHaveCount(0);
+    await expect(thinkingChip).toBeFocused();
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Plan the release");
@@ -572,6 +598,52 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(efforts.getByRole("radio", { name: "Extra high", exact: true })).toHaveCount(0);
   });
 
+  test("Claude's Thinking slider offers the model's own levels, applies them, and carries a pick to the next model's nearest level", async ({ page }) => {
+    const state = await seed(page, true, "claude");
+    state.claudeNative = true;
+    state.effectiveModel = "claude-sonnet-5";
+    await page.route("**/api/runtime-models/claude**", (route) => route.fulfill({
+      json: {
+        ok: true, runtime: "claude", models: [CLAUDE_MODEL, { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" }],
+        provenance: "live", freshness: runtimeModelInventoryFreshness("live"), refreshState: runtimeModelInventoryRefreshState("live"),
+        availability: runtimeModelInventoryAvailability("live"), defaultOwner: "runtime", allowCustom: false,
+        scope: runtimeModelInventoryScope("claude", "nova"),
+      },
+    }));
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    await main.getByRole("button", { name: "More composer options", exact: true }).click();
+    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
+    await expect(thinkingChip).toBeVisible({ timeout: 45_000 });
+    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
+
+    await thinkingChip.click();
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toHaveAttribute("aria-valuemax", "5");
+    // A pointer drag across the bars picks the stop under the pointer.
+    const box = (await slider.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
+    await expect(page.getByText("Deeper reasoning, slower replies")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(thinkingChip).toContainText("Thinking · Extra high");
+
+    // Sonnet 4.6 has no Extra high: the pick moves to High, never up to Max.
+    await main.getByRole("button", { name: /change model/ }).click();
+    await page.getByRole("menuitemradio", { name: /Claude Sonnet 4\.6/ }).click();
+    await expect(thinkingChip).toContainText("Thinking · High", { timeout: 10_000 });
+
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Think hard");
+    await composer.press("Enter");
+    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+    expect((state.sendBodies.at(-1) as { modelControls?: Record<string, string> }).modelControls).toEqual({ reasoning: "high" });
+  });
+
   test("Codex gets a Thinking chip when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
     const state = await seed(page);
     state.codexControls = true;
@@ -586,10 +658,14 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
 
     await thinkingChip.click();
-    const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-    await expect(menu.getByRole("menuitemradio", { name: "Extra high", exact: true })).toBeVisible();
-    await menu.getByRole("menuitemradio", { name: "High", exact: true }).click();
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Auto/);
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
+    await slider.press("ArrowLeft");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^High/);
     await expect(thinkingChip).toContainText("Thinking · High");
+    await page.keyboard.press("Escape");
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Think it through");

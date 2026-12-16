@@ -32,6 +32,9 @@ type FirstUseContextValue = {
   suppressed: boolean;
   conversationUsed: boolean;
   refresh: () => Promise<FirstUsePayload | null>;
+  /** Like `refresh`, but asks again when a newer read (a window focus, say)
+   *  overtook this one. Null means the check really failed (#7065). */
+  verify: () => Promise<FirstUsePayload | null>;
   mutate: (action: FirstUseAction, expectedRevision?: number) => Promise<boolean>;
   ensureIntroduction: () => boolean;
 };
@@ -115,6 +118,8 @@ function readSavedConversationUsed(key: string): boolean {
   }
 }
 
+/** A check is overtaken once per window focus, so a few tries are plenty. */
+const VERIFY_ATTEMPTS = 4;
 const FirstUseContext = createContext<FirstUseContextValue | null>(null);
 
 export function FirstUseProvider({ children }: { children: ReactNode }) {
@@ -169,6 +174,16 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     firstLoad.current = false;
     return next;
   }, []);
+
+  const verify = useCallback(async () => {
+    let fresh: FirstUsePayload | null = null;
+    for (let attempt = 0; attempt < VERIFY_ATTEMPTS; attempt++) {
+      const generation = requestId.current + 1;
+      fresh = await refresh();
+      if (fresh || requestId.current === generation) break;
+    }
+    return fresh;
+  }, [refresh]);
 
   useEffect(() => {
     suppressionRef.current = readSuppressedPref();
@@ -239,7 +254,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     return false;
   }, [announce]);
 
-  return <FirstUseContext.Provider value={{ payload, loaded, error, busy, open, openGuide, closeGuide, suppressGuide, suppressed, conversationUsed, refresh, mutate, ensureIntroduction }}>{children}</FirstUseContext.Provider>;
+  return <FirstUseContext.Provider value={{ payload, loaded, error, busy, open, openGuide, closeGuide, suppressGuide, suppressed, conversationUsed, refresh, verify, mutate, ensureIntroduction }}>{children}</FirstUseContext.Provider>;
 }
 
 export function useFirstUse(): FirstUseContextValue {

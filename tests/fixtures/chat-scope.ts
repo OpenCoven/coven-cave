@@ -16,6 +16,7 @@ const completedBootstrap: OnboardingBootstrapState = {
 };
 const cody = { id: "cody", display_name: "Cody", role: "Code Familiar", status: "active", icon: "ph:code" };
 const sage = { id: "sage", display_name: "Sage", role: "Research Familiar", status: "active", icon: "ph:book-open" };
+const nova = { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" };
 const projects = ["alpha", "beta"].map((id) => ({
   id, name: `Scope ${id}`, root: `/scope/${id}`, access: "write", createdAt: now, updatedAt: now,
 }));
@@ -31,6 +32,14 @@ type ChatScopeFixtureOptions = {
   scopedProjects?: ScopedProjects;
   release?: Promise<void>;
   includeSage?: boolean;
+  /** A third familiar with no chats, for several-selected cases. */
+  includeNova?: boolean;
+  /** Familiars already selected when the app starts. */
+  savedFamiliars?: string[];
+  /** Holds the introduction's answer, which the saved selection waits for. */
+  introductionDelayMs?: number;
+  /** Where the app starts. */
+  path?: string;
 };
 
 /** Seed a wide Chat shell with the acting familiar and every project available. */
@@ -46,23 +55,23 @@ export function seedChatAcrossProjects(page: Page, familiarId: string) {
 }
 
 export async function setupChatScope(page: Page, options: ChatScopeFixtureOptions = {}) {
-  const familiars = options.includeSage ? [cody, sage] : [cody];
+  const familiars = [cody, ...(options.includeSage ? [sage] : []), ...(options.includeNova ? [nova] : [])];
   const sessions = sessionSeeds.map((session) => ({
     ...session, familiarId: options.includeSage && session.id === "scope-b" ? "sage" : "cody",
     status: "completed", origin: "chat", harness: "codex", exit_code: null,
     archived_at: null, created_at: now, updated_at: now, attention: { state: "none", since: null, reason: null },
   }));
   await page.context().routeWebSocket((url) => url.pathname !== "/_next/hmr", (socket) => socket.close());
-  await page.addInitScript(({ project, includeSage }) => {
+  await page.addInitScript(({ project, includeSage, savedFamiliars }) => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
     localStorage.setItem("cave:familiar:cody:last-surface", "chat");
     localStorage.setItem("cave:shell:nav-open", "1");
-    const filter = includeSage ? [] : ["cody"];
+    const filter = savedFamiliars ?? (includeSage ? [] : ["cody"]);
     localStorage.setItem("cave:workspace:familiar-scope-by-project:v1",
       JSON.stringify({ "__all-projects__": filter, alpha: filter, beta: filter }));
     if (project) localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify(project));
-  }, { project: options.project ?? null, includeSage: options.includeSage ?? false });
+  }, { project: options.project ?? null, includeSage: options.includeSage ?? false, savedFamiliars: options.savedFamiliars ?? null });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -71,6 +80,9 @@ export async function setupChatScope(page: Page, options: ChatScopeFixtureOption
       return;
     }
     let payload: object = { ok: true };
+    if (url.pathname === "/api/onboarding/journey" && options.introductionDelayMs) {
+      await new Promise((resolve) => setTimeout(resolve, options.introductionDelayMs));
+    }
     if (url.pathname === "/api/onboarding/bootstrap") {
       payload = { ok: true, ...completedBootstrap, boundaries: ONBOARDING_BOOTSTRAP_BOUNDARIES };
     }
@@ -104,7 +116,7 @@ export async function setupChatScope(page: Page, options: ChatScopeFixtureOption
     await route.fulfill({ json: payload });
   });
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
-  await page.goto("/?mode=chat");
+  await page.goto(options.path ?? "/?mode=chat");
   await page.waitForFunction(() => {
     window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
     return document.querySelector(".chat-surface") !== null;

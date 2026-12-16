@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Retain the handoff's visual, accessibility, and truthful-state contracts.
 // The current chat-only direction supersedes its operational destinations.
@@ -23,7 +24,7 @@ const nextPaths = await read("apps/ios/CovenCave/CovenCave/Models/NextPaths.swif
 const models = await read("apps/ios/CovenCave/CovenCave/Models/Models.swift");
 const messageBubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");
 const caveClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
-const appModel = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const appModel = readIosAppModelSource();
 const caveApp = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
 const tasks = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
 const settings = await read("apps/ios/CovenCave/CovenCave/Views/SettingsView.swift");

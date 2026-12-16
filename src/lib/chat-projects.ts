@@ -1,6 +1,6 @@
 import type { SessionRow } from "./types.ts";
 import type { CaveProject } from "./cave-projects.ts";
-import { defaultFamiliarProject, compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
+import { defaultFamiliarProject, compareProjectLabels, compareProjectsAlphabetically, normalizeProjectRoot } from "./cave-projects-types.ts";
 import { parseConversationRuntime } from "./chat-hosts.ts";
 import {
   NO_PROJECT_ORGANIZATION,
@@ -464,7 +464,7 @@ export function deriveChatProjectGroups(
       if (aProject && bProject) return compareProjectsAlphabetically(aProject, bProject);
       const aLabel = a.projectName ?? chatProjectName(a.projectRoot, projects, projectIndex);
       const bLabel = b.projectName ?? chatProjectName(b.projectRoot, projects, projectIndex);
-      const byLabel = aLabel.localeCompare(bLabel, undefined, { sensitivity: "base", numeric: true });
+      const byLabel = compareProjectLabels(aLabel, bLabel);
       if (byLabel !== 0) return byLabel;
       return chatProjectIdentityKey(a.projectRoot, a.runtimeHost).localeCompare(
         chatProjectIdentityKey(b.projectRoot, b.runtimeHost),
