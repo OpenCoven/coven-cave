@@ -83,6 +83,15 @@ export function taskTileBadge(card: { status: string; priority: string }): strin
 
 /** "coven-cave · review" — where the work lives, then its state. Segments with
  *  nothing to say are dropped rather than rendered empty. */
+/** A project folder's own name for a tile's quiet second line: where the
+ *  work lives. Null for an empty or home-only root. */
+export function startFromProjectLabel(root: string | null | undefined): string | null {
+  const trimmed = root?.trim().replace(/[\\/]+$/, "");
+  if (!trimmed) return null;
+  const name = trimmed.split(/[\\/]/).pop();
+  return name && name !== "~" ? name : null;
+}
+
 export function startFromSub(parts: (string | null | undefined)[]): string {
   return parts
     .map((part) => part?.trim())

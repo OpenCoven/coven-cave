@@ -391,6 +391,19 @@ function ShellInner({
     navMotionTimerRef.current = window.setTimeout(() => {
       navMotionTimerRef.current = null;
       setNavMotion(null);
+      // The rail folds while the group resizes. Its rounded offsetWidth can
+      // hide a fractional shortfall even when the panel reports the minimum.
+      const panel = navRef.current;
+      if (direction !== "open" || !panel || panel.isCollapsed()) return;
+      const { asPercentage, inPixels } = panel.getSize();
+      if (inPixels !== SHELL_NAV_MIN_PX) return;
+      const width = navAsideRef.current?.parentElement?.getBoundingClientRect().width;
+      if (width && width < SHELL_NAV_MIN_PX) {
+        // react-resizable-panels stores thousandths of a percent. Round up
+        // so a pixel request cannot round back to the same undersized share.
+        const minimum = Math.ceil(asPercentage * SHELL_NAV_MIN_PX * 1000 / width) / 1000;
+        panel.resize(`${minimum}%`);
+      }
     }, NAV_MOTION_MS);
   };
   useEffect(() => () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { columnFamiliar } from "./fixtures/chat-filter";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
 // #6451: a folder that holds Cave's private state can't get Write. Projects
@@ -36,6 +37,8 @@ async function setup(page: Page, options: {
   pane?: "groups" | "activity";
   /** Supreme asked for Write on the private-state folder before the rule. */
   requests?: boolean;
+  /** A second familiar, so the selection can differ from the chat's. */
+  includeSage?: boolean;
 } = {}) {
   const grants: Grant[] = [{ familiarId: "nova", projectId: "home", access: "write" }];
   const groups: Group[] = [{
@@ -67,7 +70,8 @@ async function setup(page: Page, options: {
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
-    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
+    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
+      ...(options.includeSage ? [{ id: "sage", display_name: "Sage", role: "Researcher", status: "active", harness: "claude", icon: "ph:book-fill" }] : [])],
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
@@ -169,7 +173,9 @@ test("Projects flags an existing Write grant on Cave's private state and never o
   const statePill = card(page, "Cave state").locator(".projects-access-pill");
   await expect(statePill).toHaveText(/No access/);
   await statePill.click();
-  await expect(statePill).toHaveText(/^Read$/);
+  await expect(statePill).toHaveText(/^Read only$/);
+  await expect(statePill.locator(".projects-access-lock")).toBeVisible();
+  await expect(card(page, "Cave state").locator(".projects-access-lock-note")).toHaveText("Cave’s private folder: Read is the most it allows.");
   await expect(statePill).toHaveAttribute("aria-label", /Click to remove access\./);
   await statePill.click();
   await expect(statePill).toHaveText(/No access/);
@@ -204,7 +210,7 @@ test("A bulk change and the tree view say why a private-state folder stays below
   const notice = page.locator(".projects-access-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(/Cave state can’t get Full, because (it holds|they hold) Cave’s private state\./);
-  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read$/);
+  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read only$/);
   expect(writes.filter((write) => PRIVATE_STATE.includes(String(write.body?.projectId))).map((write) => write.body?.access)).toEqual(["read"]);
   // Asked again there is nothing left to change, and the reason still shows.
   await setAllFull.click();
@@ -281,7 +287,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await chat.getByRole("button", { name: "Send message" }).click();
 
   // The server's own sentence, without a status prefix the person can't use.
-  const strip = chat.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   await expect(strip).not.toContainText("request failed");
   // The whole sentence is readable: it wraps instead of being cut off, so
@@ -404,6 +410,26 @@ test("A refused first send keeps Retry when returning from Projects, but a new c
   await expect(chat.getByRole("button", { name: "Remove first.txt", exact: true })).toHaveCount(0);
 });
 
+test("Retry survives when the familiar selection catches up with the refused chat (#7057)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The familiar column is the desktop selection.");
+  await setup(page, { includeSage: true });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("keep my retry");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("button", { name: "Open projects" }).click();
+  await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+  await columnFamiliar(page, "Sage").click();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  // The refused chat reopens, so its familiar is selected again.
+  await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(chat.locator(".cave-composer-input")).toHaveValue("keep my retry");
+});
+
 test("Opening another chat discards the Projects retry before returning to the original", async ({ page }) => {
   await setup(page);
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
@@ -505,7 +531,7 @@ test("Open projects preserves an unsent edit and retry data in main Chat", async
   await expect(panel.getByRole("button", { name: "Remove side.txt", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Send message" }).click();
 
-  const strip = panel.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = panel.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECTS[2].root, permissionMode: "full" });
   await panel.getByRole("textbox", { name: "Message" }).fill("newer draft while fixing access");

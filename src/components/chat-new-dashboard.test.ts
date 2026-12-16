@@ -81,8 +81,23 @@ assert.match(
 );
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: 56rem;[\s\S]{0,100}?margin: 0 auto;/,
+  /\.home-dash__board-inner \{[\s\S]{0,180}?width: 100%;[\s\S]{0,140}?max-width: 56rem;[\s\S]{0,400}?margin: auto;/,
   "the new-session heading, composer, and launcher share one readable measure",
+);
+assert.match(
+  css,
+  /\.home-dash__board \{[\s\S]{0,120}?display: flex;[\s\S]{0,40}?flex-direction: column;/,
+  "the board is a column so the stack can centre in a tall pane and still scroll from the top",
+);
+assert.match(
+  css,
+  /\.cave-chat-linear \.home-dash--embed \.home-dash__composer > \.cave-composer-dock\.cave-composer-dock \{[\s\S]{0,200}?background: none;[\s\S]{0,120}?backdrop-filter: none;/,
+  "the inline composer's dock paints nothing: no square glass band behind the rounded panel",
+);
+assert.match(
+  css,
+  /\.home-dash__composer:has\(\.cave-composer-edge-actions:not\(:empty\)\) \{[\s\S]{0,80}?padding-top: calc\(var\(--touch-target\) \/ 2/,
+  "a floating Tools tab keeps headroom above the inline composer instead of covering the heading",
 );
 assert.doesNotMatch(css, /home-dash__chrome/, "the retired chrome styles are gone");
 assert.doesNotMatch(css, /home-dash__dock/, "the retired dock styles are gone");
@@ -143,7 +158,7 @@ assert.match(dash, /note=""/);
 assert.doesNotMatch(dash, /No open work — start something below/, "empty-state direction must match composer placement");
 assert.match(
   css,
-  /\.home-dash__board-inner \{[\s\S]{0,220}?padding: clamp\(var\(--space-5\), 6cqh, var\(--space-12\)\) 0/,
+  /\.home-dash__board-inner \{[\s\S]{0,600}?padding: clamp\(var\(--space-5\), 6cqh, var\(--space-12\)\) 0/,
   "vertical board padding lives on the inner wrapper so tiers can shrink it",
 );
 

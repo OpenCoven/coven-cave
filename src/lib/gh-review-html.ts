@@ -1,3 +1,4 @@
+import { escapeHtml } from "./string-literals.ts";
 // Pure builder: turn a GitHub PR review (detail + comments + inline threads, and
 // optionally a familiar's generated review) into a self-contained HTML document.
 //
@@ -43,14 +44,7 @@ export type ReviewHtmlInput = {
 };
 
 /** Escape text for safe interpolation into HTML. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml };
 
 /** Render a unified-diff hunk to colorized HTML rows (additions/deletions/etc). */
 export function renderDiffHtml(hunk: string): string {

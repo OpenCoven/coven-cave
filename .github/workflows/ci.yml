@@ -112,6 +112,8 @@ jobs:
 
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # Compare the synthetic PR merge to its actual first parent in lint.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
@@ -132,6 +134,8 @@ jobs:
       - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+        env:
+          CAVE_POLICY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
       - run: pnpm typecheck
       - run: pnpm check:tests-wired
       # Each suite must report its own result even when an earlier step failed:
@@ -862,12 +866,9 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: pnpm
 
       - name: Refuse carried-forward upstream evidence
         env:
