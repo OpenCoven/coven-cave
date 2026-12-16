@@ -283,7 +283,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await chat.getByRole("button", { name: "Send message" }).click();
 
   // The server's own sentence, without a status prefix the person can't use.
-  const strip = chat.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   await expect(strip).not.toContainText("request failed");
   // The whole sentence is readable: it wraps instead of being cut off, so
@@ -507,7 +507,7 @@ test("Open projects preserves an unsent edit and retry data in main Chat", async
   await expect(panel.getByRole("button", { name: "Remove side.txt", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Send message" }).click();
 
-  const strip = panel.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = panel.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECTS[2].root, permissionMode: "full" });
   await panel.getByRole("textbox", { name: "Message" }).fill("newer draft while fixing access");
