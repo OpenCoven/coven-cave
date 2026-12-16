@@ -274,6 +274,7 @@ import {
   hermesChatSupportsModel,
   covenRunSupportsPermission,
   covenRunSupportsWriteScope,
+  covenRunSupportsReplyRetention,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
@@ -1401,6 +1402,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "model_runtime_mismatch",
+        harness: binding.harness,
         error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel: requestedModel }),
         requestedModel,
         modelApplicationState: "rejected",
@@ -1414,6 +1416,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected model is not allowed by this runtime.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1441,6 +1444,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected runtime cannot accept a model override.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1584,6 +1588,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "invalid_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not safe for launch.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1632,6 +1637,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "model_runtime_mismatch",
+      harness: binding.harness,
       error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel }),
       desiredModel,
       modelApplicationState: "rejected",
@@ -1642,6 +1648,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not allowed by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1667,6 +1674,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection cannot be applied by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1686,6 +1694,7 @@ async function postAdmittedChat(
       return NextResponse.json({
         ok: false,
         code: "unroutable_opus5_selection",
+        harness: binding.harness,
         error: "This Claude Code install can no longer route Claude Opus 5, so the turn was not run.",
         desiredModel,
         modelApplicationState: "rejected",
@@ -2184,6 +2193,10 @@ async function postAdmittedChat(
           : "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
     }
   }
+  const consent = existingConversation?.replyRetention;
+  const retainReply = !sshRuntime && !metaRun && localRuntimePlan?.runner === "coven" &&
+    !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
+    await probeCovenCapability(covenRunSupportsReplyRetention);
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -2408,6 +2421,7 @@ async function postAdmittedChat(
       });
     }
     const a = ["run", binding.harness, "--stream-json"];
+    if (retainReply) a.push("--retain-final-reply");
     if (resumeSessionId) a.push("--continue", resumeSessionId);
     if (forwardModel) a.push("--model", forwardModel);
     // Enforce Read-only by mapping to the harness's native sandbox flag via
@@ -2719,6 +2733,9 @@ async function postAdmittedChat(
       // Track the native attempt independently of body.sessionId, which stays
       // Cave's stable identity. In particular, a seeded discussion must accept
       // the first native announcement rather than persisting its Cave UUID.
+      // A resumed chat can already have a display or harness session ID.
+      // Only this launch's Coven init frame identifies its ledger record.
+      let replyLaunchId: string | null | undefined;
       let sessionId: string | null = freshNativeSessionRequired ? null : resumeTarget;
       // Grok's end frame still carries the native session id, which
       // may change when an access-mode switch starts a fresh native session.
@@ -3991,6 +4008,10 @@ async function postAdmittedChat(
             // Coven may synthesize system.init with the forwarded model before
             // launching the downstream harness. Only the validated native
             // assistant envelope below establishes its reported model.
+            if (!sshRuntime && localRuntimePlan?.runner === "coven" && ev.type === "system" && ev.subtype === "init") {
+              replyLaunchId = typeof ev.session_id === "string" && (replyLaunchId === undefined || replyLaunchId === ev.session_id)
+                ? ev.session_id : null;
+            }
             if (ev.session_id && !sessionId) {
               // Same contract as announceSession (stable-id announce, default
               // title, first-turn stub) for the stream-json protocol path.
@@ -5278,6 +5299,7 @@ async function postAdmittedChat(
           "running",
         );
         sessionId = null;
+        replyLaunchId = undefined;
         // A failed Hermes resume may have printed a stale session id before
         // exiting. The fresh retry must not announce or persist that token.
         pendingHermesSessionId = null;
@@ -5479,7 +5501,7 @@ async function postAdmittedChat(
           "error",
           JSON.stringify(diagnostics),
         );
-        push({ kind: "error", code: failure.code, message: failure.message });
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // AGY failures map to fixed copy. A stop is not a failure, and a missing
@@ -5845,6 +5867,7 @@ async function postAdmittedChat(
           ).slice(0, 64);
           const assistantTurn: ChatTurn = {
             id: assistantTurnId,
+            ...(replyLaunchId && !result.is_error && !cancelledByUser ? { replyLaunchId } : {}),
             role: "assistant",
             text: covenAttention.text,
             ...(agentAttachments.length ? { attachments: agentAttachments } : {}),

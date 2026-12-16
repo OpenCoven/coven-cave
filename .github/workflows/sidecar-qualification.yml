@@ -80,6 +80,15 @@ jobs:
         with:
           node-version: 24
 
+      - name: Enforce trusted ref
+        id: trusted_ref
+        shell: bash
+        run: |
+          if [[ "${{ inputs.ref }}" != "main" ]]; then
+            echo "Untrusted ref '${{ inputs.ref }}' is not allowed in this privileged workflow."
+            exit 1
+          fi
+
       - name: Check platform archive extraction
         id: fixtures
         shell: bash
