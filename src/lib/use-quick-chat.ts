@@ -16,10 +16,11 @@ import {
 } from "@/lib/chat-attachments";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import type { ChatTurnLifecycle } from "@/lib/chat-turn-state";
-import type {
-  ModelControlCapability,
-  ModelControlFamily,
-  ModelControlValues,
+import {
+  carryModelControlValues,
+  type ModelControlCapability,
+  type ModelControlFamily,
+  type ModelControlValues,
 } from "@/lib/model-control-capabilities";
 import { resolveQuickChatTarget, type QuickChatTarget } from "@/lib/quick-chat";
 import { streamFamiliarText } from "@/lib/familiar-stream";
@@ -338,8 +339,14 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   const [modelControlsLoading, setModelControlsLoading] = useState(false);
   const modelControlsRef = useRef<ModelControlValues>({});
   const lastUserIntentRef = useRef<QuickChatSendIntent>({ modelOverride: null, modelControls: {} });
+  // Picks made before a model switch, carried onto the new model's levels once
+  // its capability report arrives (the nearest level when its exact one is gone).
+  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
   const setModelOverride = useCallback((id: string | null) => {
     modelOverrideRef.current = id;
+    if (Object.keys(modelControlsRef.current).length > 0) {
+      carriedModelControlsRef.current = { ...modelControlsRef.current };
+    }
     // A model mutation is synchronous from the composer's point of view. Do
     // not let a first send race a late capability response for the previous
     // model and forward controls that the new model cannot accept.
@@ -686,6 +693,12 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
           : [];
         setModelCapabilities(controls);
         setModelControlsLoading(false);
+        const carried = carriedModelControlsRef.current;
+        carriedModelControlsRef.current = null;
+        if (carried && controls.length > 0) {
+          modelControlsRef.current = carryModelControlValues(controls, carried).values;
+          setModelControls(modelControlsRef.current);
+        }
       })
       .catch(() => {
         if (controller.signal.aborted) return;

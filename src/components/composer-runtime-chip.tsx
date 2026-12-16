@@ -37,6 +37,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useAnnouncer } from "@/components/ui/live-region";
 import "@/styles/composer-runtime-chip.css";
+import { ThinkingLevelControl, ThinkingMeter } from "@/components/thinking-level-control";
 
 const HarnessAuthTerminal = dynamic(
   () => import("./harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
@@ -364,6 +365,33 @@ export function ComposerModelControlPopover({
   onChange: (value: string | null) => void;
 }) {
   const label = controlChipLabel(capability);
+  // Thinking is a scale, so it gets the motion slider: Auto plus exactly the
+  // levels this model reports, applied as they are picked.
+  if (capability.family === "reasoning") {
+    return (
+      <Popover
+        open={open}
+        onOpenChange={onOpenChange}
+        anchorRef={anchorRef}
+        placement={placement}
+        minWidth={260}
+        ariaLabel={label}
+      >
+        <ThinkingLevelControl
+          capability={capability}
+          value={value}
+          onChange={onChange}
+          deliveryNote={controlDeliveryNote(capability)}
+          label={label}
+          autoFocus
+          onCommit={() => {
+            onOpenChange(false);
+            anchorRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      </Popover>
+    );
+  }
   return (
     <Popover
       open={open}
@@ -403,6 +431,7 @@ export function ComposerModelControlPopover({
 }
 
 /** Shared chip leading mark for a control chip. */
-export function ControlChipIcon({ capability }: { capability: ModelControlCapability }) {
+export function ControlChipIcon({ capability, value }: { capability: ModelControlCapability; value?: string }) {
+  if (capability.family === "reasoning") return <ThinkingMeter capability={capability} value={value} />;
   return <Icon name={controlChipIcon(capability)} width={13} aria-hidden />;
 }

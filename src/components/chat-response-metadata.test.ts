@@ -23,7 +23,11 @@ assert.deepEqual(
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: null }), ["Model not reported"]);
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: "claude-opus-5-5" }), []);
 
-const chatRoute = await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8");
+const chatRoute = [
+  await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[id]/route.ts", import.meta.url), "utf8");
 const chatModels = await readFile(new URL("../app/api/chat/send/chat-send-models.ts", import.meta.url), "utf8");
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
