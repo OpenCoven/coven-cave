@@ -37,6 +37,8 @@ const conversationTransaction = createKeyedTransactionLock();
 const VALID_ATTENTION_REASON_SET = new Set<string>(CHAT_ATTENTION_REASONS);
 
 export type ChatTurn = {
+  /** Local Coven launch recorded by the server, never a client assertion. */
+  replyLaunchId?: string;
   id: string;
   /** Branching: the turn this one follows. null/undefined = conversation root.
    *  Legacy turns lack it and are linearized by createdAt on load. */

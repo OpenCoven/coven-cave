@@ -1339,6 +1339,7 @@ struct ChatView: View {
                               streamScroll.request { scrollToLatest(proxy) }
                           },
                           toolOutputScope: outputScope,
+                          attributionClient: outputClient,
                           onShowToolOutput: { step in
                               toolOutputTarget = ToolOutputTarget(
                                   messageId: message.id, reference: outputReference,

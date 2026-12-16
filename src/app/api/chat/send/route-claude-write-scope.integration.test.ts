@@ -35,7 +35,7 @@ if (process.env.CAVE_6393_STALE_RESUME && args.includes('--continue')) {
   process.stderr.write('No conversation found with session ID 64c936fa-736e-4218-b279-e72dd318b2da\\n');
   process.exit(1);
 }
-console.log(JSON.stringify({type:'system',subtype:'init',session_id:'64c936fa-736e-4218-b279-e72dd318b2da'}));
+console.log(JSON.stringify({type:'system',subtype:'init',session_id:process.env.CAVE_TEST_LAUNCH_ID || '64c936fa-736e-4218-b279-e72dd318b2da'}));
 console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic route reply'}]}}));
 console.log(JSON.stringify({type:'result',is_error:false,permission_denials:process.env.CAVE_6356_DENY ? [{tool_name:'Write',tool_input:{file_path:'PRIVATE_DENIAL_SENTINEL'}}] : []}));
 console.log(JSON.stringify({type:'result',is_error:false}));
@@ -125,7 +125,13 @@ if (noPermission) {
   assert.ok(!launches[0].argv.includes("--permission"));
   assert.ok(!launches[0].argv.includes("--add-dir"));
   assert.ok(first.done?.sessionId,first.body);
+  const nextLaunch = "eefd5f98-3813-4c02-8a59-d1fb9676714b";
+  process.env.CAVE_TEST_LAUNCH_ID = nextLaunch;
   const resumed = await send({sessionId:first.done.sessionId});
+  delete process.env.CAVE_TEST_LAUNCH_ID;
+  const reopened = await loadConversation(first.done.sessionId);
+  assert.deepEqual(reopened?.turns.filter(turn => turn.role === "assistant").map(turn => turn.replyLaunchId),
+    ["64c936fa-736e-4218-b279-e72dd318b2da", nextLaunch], "each reply points to its own launch after resume");
   assert.equal(resumed.status,200,resumed.body);
   launches = await calls();
   assert.ok(launches.at(-1).argv.includes("--continue"),"unchanged authority can resume");
@@ -142,6 +148,7 @@ if (noPermission) {
   assert.doesNotMatch(denied.body,/PRIVATE_DENIAL_SENTINEL/);
   assert.equal(denied.done?.isError,true,"Coven's final success wrapper must not erase the native denial");
   const saved = await loadConversation(first.done.sessionId);
+  assert.ok(saved?.turns.every(turn => !turn.isError || !turn.replyLaunchId));
   assert.ok(saved?.turns.some(turn=>turn.isError && turn.progress?.some(p=>p.id==="runtime-write-denied")), "denial survives reload in the saved turn");
   delete process.env.CAVE_6356_DENY;
   process.env.CAVE_6356_PREINIT="1";
