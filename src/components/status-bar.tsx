@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChatTerminalFooter } from "@/components/chat-terminal-footer";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon, type IconName } from "@/lib/icon";
 import type { SessionPrStatus } from "@/lib/session-pr-status";
 import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
@@ -10,13 +11,13 @@ import { formatCovenDuration, type CovenRunPill } from "@/lib/coven-run";
  * StatusBar — the quiet bottom strip of the Home/Chat detail column
  * (chat-revamp phase D). Left: display-only context chips for the active
  * session (project · model · git branch · cwd). Right: the session's PR
- * status (accent dot + "PR #N · state", only when a PR is attached) and an
- * always-available Tasks chip with the live open-task count.
+ * status (accent dot + "PR #N · state", only when a PR is attached). Open
+ * tasks are counted on the sidebar's Tasks row, not here.
  *
  * Left chips are deliberately NON-interactive for now (no chevron, no
  * pointer — per the design rule that display-only chips must not pretend to
- * be pickers); the PR and Tasks chips are real buttons. Data flows in from
- * workspace.tsx (active session row + boardTaskCount); surfaces without a
+ * be pickers); the PR chip is a real button. Data flows in from
+ * workspace.tsx (active session row); surfaces without a
  * session simply omit the session chips.
  */
 
@@ -31,8 +32,6 @@ export type StatusBarProps = {
   cwd?: string | null;
   /** Derived PR badge (lib/session-pr-status) — omitted → no PR chip. */
   pr?: SessionPrStatus | null;
-  taskCount: number;
-  onViewTasks: () => void;
   onOpenPr?: (url: string) => void;
   /** Active coven run, if any — see {@link CovenRunPillChip}. */
   run?: CovenRunPill | null;
@@ -74,11 +73,7 @@ function CovenRunPillChip({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const ticking = run.live && run.startedAtMs !== null;
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [ticking]);
+  useVisibleInterval(() => setNow(Date.now()), 1000, ticking);
 
   const elapsed =
     run.startedAtMs !== null
@@ -124,13 +119,10 @@ export function StatusBar({
   branch,
   cwd,
   pr,
-  taskCount,
-  onViewTasks,
   onOpenPr,
   run,
   onJumpToRun,
 }: StatusBarProps) {
-  const tasksLabel = taskCount > 0 ? `Open tasks — ${taskCount} open` : "Open tasks";
   const prBody = (
     <>
       <span className="status-bar__dot" aria-hidden />
@@ -164,20 +156,6 @@ export function StatusBar({
             </span>
           )
         ) : null}
-        <button
-          type="button"
-          className="status-bar__chip status-bar__chip--action status-bar__chip--tasks focus-ring"
-          onClick={onViewTasks}
-          aria-label={tasksLabel}
-          title={tasksLabel}
-        >
-          Tasks
-          {taskCount > 0 ? (
-            <span className="status-bar__count" aria-hidden>
-              {taskCount > 99 ? "99+" : taskCount}
-            </span>
-          ) : null}
-        </button>
       </div>
     </footer>
   );

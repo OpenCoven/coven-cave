@@ -16,7 +16,6 @@ const SECONDARY_MAIN_WINDOW_PERMISSIONS: &[&str] = &[
     "allow-browser-navigate",
     "allow-browser-set-bounds",
     "allow-browser-hide",
-    "allow-browser-hide-all-except",
     "allow-browser-close",
     "allow-browser-deactivate-all",
     "allow-browser-close-all",

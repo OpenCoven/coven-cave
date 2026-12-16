@@ -190,6 +190,7 @@ export function SessionOverflowMenu({
                 {section.map(renderItem)}
               </Fragment>
             ))}
+            {open && sessionId && <ReplyRetentionItem key={sessionId} sessionId={sessionId} />}
             {onOpenGuidance ? <><PopoverSeparator /><PopoverItem onSelect={() => { close(); onOpenGuidance(); }}>{guidanceLabel}</PopoverItem></> : null}
             {promotableFamiliars.length > 0 ? (
               <>
@@ -661,5 +662,41 @@ function CovenSubmenu({ familiars, onPick }: { familiars: Familiar[]; onPick: (i
         ) : null}
       </div>
     </PopoverSubmenu>
+  );
+}
+
+function ReplyRetentionItem({ sessionId }: { sessionId: string }) {
+  const url = "/api/chat/conversation/" + encodeURIComponent(sessionId) + "/attribution";
+  const [enabled, setEnabled] = useState<boolean>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(url, { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(value => {
+        if (!controller.signal.aborted && typeof value?.enabled === "boolean") setEnabled(value.enabled);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [url]);
+  if (enabled === undefined) return null;
+  async function toggle() {
+    if (busy || failed) return;
+    setBusy(true);
+    try {
+      const response = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !enabled }) });
+      if (!response.ok || (await response.json()).enabled !== !enabled) setFailed(true);
+      else setEnabled(!enabled);
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  return (
+    <PopoverItem checked={enabled} checkedRole="checkbox" disabled={busy || failed} onSelect={() => void toggle()}
+      title="For this chat only. Supported local Coven runs store the final redacted assistant reply for verification. Turning this off affects future runs.">
+      <span className="inline-block max-w-36 whitespace-normal text-left">
+        {failed ? "Reopen to check saving status" : "Save redacted replies in Coven"}
+      </span>
+    </PopoverItem>
   );
 }

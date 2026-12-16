@@ -56,6 +56,9 @@ export function readNeedsYouSeen(): Set<string> {
   }
 }
 
+/** Fired after a dismissal, so the sidebar's Chat count and the inbox agree. */
+export const NEEDS_YOU_SEEN_EVENT = "cave:needs-you:seen";
+
 export function writeNeedsYouSeen(keys: Iterable<string>): Set<string> {
   const bounded = normalize([...keys]);
   if (typeof window !== "undefined") {
@@ -65,6 +68,7 @@ export function writeNeedsYouSeen(keys: Iterable<string>): Set<string> {
       // Quota or private mode. The set stays in component state for this
       // session; the dismissal simply does not survive a reload.
     }
+    window.dispatchEvent(new CustomEvent(NEEDS_YOU_SEEN_EVENT, { detail: bounded }));
   }
   return new Set(bounded);
 }

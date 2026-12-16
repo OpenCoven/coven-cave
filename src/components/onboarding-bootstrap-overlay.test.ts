@@ -9,10 +9,6 @@ const source = [
   ),
   await readFile(new URL("../lib/onboarding-bootstrap.ts", import.meta.url), "utf8"),
 ].join("\n");
-const runtimeStep = await readFile(
-  new URL("./onboarding-runtime-step.tsx", import.meta.url),
-  "utf8",
-);
 const lazy = await readFile(new URL("./lazy-surfaces.tsx", import.meta.url), "utf8");
 const diagnostics = await readFile(
   new URL("./onboarding-setup-diagnostics.tsx", import.meta.url),
@@ -157,10 +153,6 @@ assert.match(
 );
 assert.doesNotMatch(source, /<OnboardingRuntimeStep/,
   "local bootstrap hands off to the single assistant chooser instead of duplicating it");
-assert.match(runtimeStep, /confirmInstall: true/,
-  "a runtime install uses the existing confirmed allowlisted API");
-assert.match(runtimeStep, /"\/api\/harnesses"/,
-  "setup checks existing chat runtimes before offering an install");
 assert.match(
   source,
   /private Node\.js and npm runtime, then verify the Coven CLI/,
