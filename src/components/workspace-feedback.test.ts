@@ -45,8 +45,11 @@ assert.match(
 // A serialized poll must settle even when the server stops responding, or a
 // hung background request can suppress every later timer/focus refresh.
 for (const name of ["loadFamiliars", "loadGitHubTasks", "loadSessions", "refreshEscalations"]) {
-  const callback = source.slice(source.indexOf(`const ${name} = useCallback`)).split("}, []);")[0];
-  assert.match(callback, /signal: (?:force \? undefined : )?AbortSignal\.timeout\(15_000\)/,
+  const callback = source.slice(source.indexOf(`const ${name} = useCallback`)).split("}, [")[0];
+  const helper = name === "loadFamiliars"
+    ? source.slice(source.indexOf("async function fetchFamiliarsRoster"), source.indexOf("export function Workspace"))
+    : "";
+  assert.match(`${callback}\n${helper}`, /signal: (?:force \? undefined : )?AbortSignal\.timeout\(15_000\)/,
     `${name} bounds its background fetch so polling can recover`);
 }
 

@@ -907,9 +907,9 @@ try {
 
   // Exercise the actual private send-route helper against the real state and
   // transcript stores, without importing unrelated provider/daemon transports.
-  const sendSource = await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8");
+  const sendSource = await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8");
   const checkpointStart = sendSource.indexOf("async function maybeAutoRenameFromContext");
-  const checkpointEnd = sendSource.indexOf("\nasync function ", checkpointStart + 1);
+  const checkpointEnd = sendSource.indexOf("\nexport async function ", checkpointStart + 1);
   assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
   const naming = await import("./chat-auto-rename.ts");
   const titles = await import("./cave-chat-titles.ts");
@@ -996,7 +996,7 @@ try {
     "inactive branch turns cannot supply the cadence or title basis",
   );
   const firstExchangeStart = sendSource.indexOf("async function autoNameSessionFromFirstExchange");
-  const firstExchangeEnd = sendSource.indexOf("\nasync function ", firstExchangeStart + 1);
+  const firstExchangeEnd = sendSource.indexOf("\nexport async function ", firstExchangeStart + 1);
   assert.ok(firstExchangeStart >= 0 && firstExchangeEnd > firstExchangeStart);
   const firstExchange = runInNewContext(
     stripTypeScriptTypes(`(${sendSource.slice(firstExchangeStart, firstExchangeEnd)})`),

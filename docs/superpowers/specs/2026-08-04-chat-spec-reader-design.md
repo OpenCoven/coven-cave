@@ -107,6 +107,50 @@ asks for relevant decisions, changed paths, verification, blockers, and concrete
 next actions, and reserves the fence for work whose continuity benefits from a
 durable handoff.
 
+### Standard outline and sending to a familiar (13 December 2026)
+
+Handoffs now follow one standard outline (`src/lib/handoff-document.ts`), which
+the marker directive teaches word for word:
+
+- Optional `Label: value` facts right after the title (Owner, Repository,
+  Scope, Branch). Two or more consecutive lines become a key-facts panel; a
+  lone sentence with a colon stays prose.
+- Sections, in order: Goal, Current state, Decisions, Changed paths,
+  Verification, Blockers, Next action. Common phrasings count (Status, Next
+  steps, Tests, Open questions and so on). Current state and Next action are
+  required, Goal and Verification recommended.
+
+The reader shows the facts and an advisory outline check above the document.
+The check never blocks anything; a handoff missing a required section reads as
+"Missing …" on its card and in the reader.
+
+**Send to familiar.** A handoff card inside a live chat offers Send, as does
+the reader's header. The send dialog:
+
+1. Lists every other familiar on the roster, then reads that familiar's own
+   project grants afresh and offers only projects it can use, preferring the
+   source chat's project.
+2. Shows the exact message the familiar will receive: a fixed preamble (from
+   whom, which project, start with the Next action, reply first with a
+   one-line receipt) and then the reviewed document verbatim, inside a
+   `handoff` fence longer than any backtick run in it. The message is capped
+   at the chat prompt limit (64 KiB).
+3. Launches through `requestAgentsNewChat`, the same verified path as every
+   other new chat: Workspace re-checks the familiar and its project grant,
+   opens a new chat and sends the message as its first turn, so the familiar
+   starts work at once. The dialog waits for Workspace's
+   `cave:agents-new-chat-result` for its request id and reports a refusal in
+   place; nothing is recorded as sent unless the chat started.
+4. Records the delivery on this device (`src/lib/handoff-deliveries.ts`),
+   keyed by the document's content digest. The source card then shows "Sent
+   to Echo · time", and a second send of the same document to the same
+   familiar and project is called out before it happens.
+
+The receiving chat is the durable record of what was delivered. The device
+record is only a status and duplicate guard; it does not travel between
+devices. Server-side, idempotent delivery for a familiar-initiated handoff
+remains tracked in #6630.
+
 ## Data flow
 
 1. The familiar marker directive teaches the `spec` fence contract.

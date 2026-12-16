@@ -20,12 +20,12 @@ const ZERO_BAILOUT_FILES = [
   "src/components/board-inspector.tsx",
   "src/components/github-view.tsx",
   "src/components/group-chat-view.tsx",
+  "src/components/workspace.tsx",
 ];
 
 const NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES = [
   ...ZERO_BAILOUT_FILES,
   "src/components/chat-view.tsx",
-  "src/components/workspace.tsx",
 ];
 
 for (const rel of ZERO_BAILOUT_FILES) {
