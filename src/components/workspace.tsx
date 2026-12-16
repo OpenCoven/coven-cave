@@ -101,7 +101,7 @@ import {
   getFamiliarScope,
   setFamiliarScope,
 } from "@/lib/familiar-memory";
-import { toggleFamiliarSelection } from "@/lib/familiar-multiselect";
+import { selectionForOpenedChat, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import {
   browserWorkspaceStorage,
   readWorkspaceContext,
@@ -265,6 +265,7 @@ import {
   resolvePendingFirstProjectAccessSnapshot,
   type PendingFirstProjectAccessSnapshot,
 } from "@/lib/first-project-gate-retry";
+import { BACKGROUND_CHAT_SETTLED_EVENT, type BackgroundChatSettled } from "@/lib/background-chat";
 import type { PendingChatAction } from "@/lib/pending-chat-action";
 import {
   AGENTS_NEW_CHAT_EVENT,
@@ -524,6 +525,9 @@ export function Workspace() {
   // opening a session) or clear to All: writes the multiselect set accordingly.
   const setActiveId = useCallback((id: string | null) => {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
+  }, []);
+  const matchSelectionToOpenedChat = useCallback((familiarId: string) => {
+    setScopeIds((current) => selectionForOpenedChat(current, familiarId));
   }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
@@ -2720,6 +2724,25 @@ export function Workspace() {
     setToasts((prev) => [...prev, { id, title }]);
   }, []);
 
+  // A fix started behind this page says when it ends; Open goes to its chat.
+  useEffect(() => {
+    const onSettled = (event: Event) => {
+      const { sessionId, familiarId, ok } = (event as CustomEvent<BackgroundChatSettled>).detail;
+      loadSessions();
+      setToasts((prev) => [...prev, {
+        id: `eph:background-chat-${sessionId}`,
+        title: ok ? "The fix finished" : "The fix stopped before finishing",
+        body: ok ? "Open its chat to review what changed." : "Open its chat to see why and try again.",
+        sessionId,
+        familiarId,
+        iconName: ok ? "ph:check-circle" : "ph:warning-circle",
+        kind: ok ? "milestone" : "reminder",
+      }]);
+    };
+    window.addEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+    return () => window.removeEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+  }, [loadSessions]);
+
   const handleEnrichTasks = useCallback(async () => {
     if (enrichingTasks) return;
     if (!firstUse.ensureIntroduction()) return;
@@ -4200,6 +4223,7 @@ export function Workspace() {
         onSetActiveFamiliar={setActiveId}
         onPendingChatActionHandled={() => setPendingChatAction(null)}
         onActiveSessionChange={setActiveChatSessionId}
+        onChatFamiliarOpened={workspaceContextHydrated ? matchSelectionToOpenedChat : undefined}
         onSlashFromChat={handleSlashIntent}
         onOpenOnboarding={openOnboarding}
         onSessionStarted={loadSessions}
