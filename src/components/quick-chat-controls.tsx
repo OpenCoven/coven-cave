@@ -52,6 +52,7 @@ import {
   type PromptOption,
 } from "@/lib/slash-prompt";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
+import { ThinkingLevelControl } from "@/components/thinking-level-control";
 import {
   FamiliarMark,
   QuickChatSelect,
@@ -759,7 +760,19 @@ export function QuickChatComposer({
             <span className="min-w-0 truncate text-xs text-[var(--fg-muted)]" role="status">
               Loading model controls…
             </span>
-          ) : modelCapabilities.map((capability) => (
+          ) : modelCapabilities.map((capability) => capability.family === "reasoning" ? (
+            <div key={capability.family} className="min-w-0 flex-1">
+              <ThinkingLevelControl
+                compact
+                capability={capability}
+                value={modelControls[capability.family]}
+                disabled={sending || !onModelControlChange}
+                onChange={(value) => onModelControlChange?.(capability.family, value ?? "")}
+                deliveryNote={capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}
+                label={`Thinking · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}
+              />
+            </div>
+          ) : (
             <QuickChatSelect
               key={capability.family}
               label={`${capability.label} · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}

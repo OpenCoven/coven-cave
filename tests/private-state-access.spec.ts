@@ -169,7 +169,9 @@ test("Projects flags an existing Write grant on Cave's private state and never o
   const statePill = card(page, "Cave state").locator(".projects-access-pill");
   await expect(statePill).toHaveText(/No access/);
   await statePill.click();
-  await expect(statePill).toHaveText(/^Read$/);
+  await expect(statePill).toHaveText(/^Read only$/);
+  await expect(statePill.locator(".projects-access-lock")).toBeVisible();
+  await expect(card(page, "Cave state").locator(".projects-access-lock-note")).toHaveText("Cave’s private folder: Read is the most it allows.");
   await expect(statePill).toHaveAttribute("aria-label", /Click to remove access\./);
   await statePill.click();
   await expect(statePill).toHaveText(/No access/);
@@ -204,7 +206,7 @@ test("A bulk change and the tree view say why a private-state folder stays below
   const notice = page.locator(".projects-access-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(/Cave state can’t get Full, because (it holds|they hold) Cave’s private state\./);
-  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read$/);
+  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read only$/);
   expect(writes.filter((write) => PRIVATE_STATE.includes(String(write.body?.projectId))).map((write) => write.body?.access)).toEqual(["read"]);
   // Asked again there is nothing left to change, and the reason still shows.
   await setAllFull.click();

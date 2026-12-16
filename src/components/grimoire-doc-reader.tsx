@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/document-reader.css";
+
 /**
  * GrimoireDocReader — the Memories Library's default way to open a document.
  *

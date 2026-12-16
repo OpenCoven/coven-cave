@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 // that live in the markup, where a regression would be silent: the rules a
 // future edit is most likely to undo without noticing.
 
-// The surface is split in two on purpose: the trigger is always-mounted menu
-// bar chrome, the panel loads on first open. Each half is asserted against its
+// The surface is split in two on purpose: the trigger mounts
+// with Chat, the panel loads on first open. Each half is asserted against its
 // own file so a rule cannot quietly migrate into the eager half.
 const source = readFileSync(new URL("./needs-you-popover.tsx", import.meta.url), "utf8");
 const panel = readFileSync(new URL("./needs-you-panel.tsx", import.meta.url), "utf8");
@@ -214,8 +214,8 @@ assert.match(
   );
   assert.match(
     workspace,
-    /e\.shiftKey && !alt && e\.key\.toLowerCase\(\) === "a"[\s\S]{0,200}?NEEDS_YOU_OPEN_EVENT/,
-    "the workspace binds ⇧⌘A and dispatches the open request",
+    /e\.shiftKey && !alt && e\.key\.toLowerCase\(\) === "a"[\s\S]{0,240}?setMode\("chat"\);\s*requestNeedsYouOpen\(\)/,
+    "the workspace binds ⇧⌘A, goes to Chat and asks the inbox to open",
   );
   assert.match(
     catalog,
