@@ -118,6 +118,8 @@ type Props = {
   /** Forwarded to ChatRouter: reports the session its chat view is showing so
    *  the Workspace can keep the sidebar highlight in sync as state. */
   onActiveSessionChange?: (sessionId: string | null) => void;
+  /** See ChatRouter: the familiar of a chat the person just opened. */
+  onChatFamiliarOpened?: (familiarId: string) => void;
   /** Drop the in-surface project/thread rail. Set when the outer contextual
    *  Shell nav/sidebar already owns the project-grouped chat list, so the
    *  in-surface rail would duplicate it. */
@@ -160,6 +162,7 @@ export function ChatSurface({
   onOpenUrl,
   onOpenPreview,
   onActiveSessionChange,
+  onChatFamiliarOpened,
   hideThreadRail = false,
   initialScope = "conversation",
   scopeHistoryId = "chat:scope",
@@ -720,6 +723,7 @@ export function ChatSurface({
                   onOpenUrl={onOpenUrl}
                   onOpenPreview={onOpenPreview}
                   onActiveSessionChange={handleActiveSessionChange}
+                  onChatFamiliarOpened={onChatFamiliarOpened}
                   syncUrlHash
                   enableSplitPanes
                 />

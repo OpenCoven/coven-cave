@@ -92,7 +92,7 @@ For a new Group Chat on desktop, choose a project all members can access. Other 
 - [`agy.md`](agy.md) — the Antigravity CLI as a familiar runtime: install, update and sign-in from Settings, access, models and quota, where it runs, and every limit that remains
 - [`auto-mission-mode.md`](auto-mission-mode.md) — `/auto`, its status blocks, and the closing questionnaire
 - [`orchestration-ready-tasks.md`](orchestration-ready-tasks.md) — the shared task contract every familiar and orchestrator reads and writes
-- [`psyche-oversight-boundary.md`](psyche-oversight-boundary.md) — what Cave may do with Psyche orchestration state before and after a producer is pinned (#6703): no producer is pinned today, the Cave records that overlap Psyche's, the five session-creation sites, and what each later slice needs first; pinned by `psyche-oversight-boundary-contract.test.mjs`
+- [`psyche-oversight-boundary.md`](psyche-oversight-boundary.md) — what Cave may do with the pinned read-only Psyche observation profile (#6703): the inert reader and opaque Board association, the Cave records that overlap Psyche's, the five session-creation sites, and the separate gates for a live transport and approval interaction; pinned by `psyche-oversight-boundary-contract.test.mjs`
 - [`role-surfaces.md`](role-surfaces.md) — role-aware rooms, and why the Cave is not role-hardcoded
 - [GitHub OAuth](github-oauth.md) — connect a GitHub account to the Coding Desk with device sign-in
 - [`chat-github-integration.md`](chat-github-integration.md) — the shipped GitHub integration and its turn-marker protocol
