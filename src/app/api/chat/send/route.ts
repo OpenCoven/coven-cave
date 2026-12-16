@@ -1404,6 +1404,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "model_runtime_mismatch",
+        harness: binding.harness,
         error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel: requestedModel }),
         requestedModel,
         modelApplicationState: "rejected",
@@ -1417,6 +1418,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected model is not allowed by this runtime.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1444,6 +1446,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected runtime cannot accept a model override.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1587,6 +1590,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "invalid_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not safe for launch.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1635,6 +1639,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "model_runtime_mismatch",
+      harness: binding.harness,
       error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel }),
       desiredModel,
       modelApplicationState: "rejected",
@@ -1645,6 +1650,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not allowed by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1670,6 +1676,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection cannot be applied by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1689,6 +1696,7 @@ async function postAdmittedChat(
       return NextResponse.json({
         ok: false,
         code: "unroutable_opus5_selection",
+        harness: binding.harness,
         error: "This Claude Code install can no longer route Claude Opus 5, so the turn was not run.",
         desiredModel,
         modelApplicationState: "rejected",
@@ -5516,7 +5524,7 @@ async function postAdmittedChat(
           "error",
           JSON.stringify(diagnostics),
         );
-        push({ kind: "error", code: failure.code, message: failure.message });
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // AGY failures map to fixed copy. A stop is not a failure, and a missing
