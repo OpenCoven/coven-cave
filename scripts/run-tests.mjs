@@ -29,6 +29,7 @@ export const SUITES = {
     "src/components/reply-attribution.behavior.test.tsx",
     "src/lib/signal-sweep-identity.test.ts",
     "src/lib/signal-sweep-launch.test.ts",
+    "src/lib/background-chat.test.ts",
     "src/lib/first-use-execution.test.ts",
     "src/components/first-use-guide.behavior.test.tsx",
     "src/components/first-familiar-boundary.behavior.test.tsx",
@@ -2952,6 +2953,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/lib/background-chat.test.ts",
   "src/components/reply-attribution.behavior.test.tsx",
   "src/lib/server/reply-attribution.test.ts",
   "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
