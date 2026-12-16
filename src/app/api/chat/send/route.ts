@@ -156,6 +156,8 @@ import { buildPromptWithCovenIdentityCanon } from "@/lib/coven-identity-canon";
 import { buildPromptWithDeliveryEvidenceContract } from "@/lib/delivery-evidence-contract";
 import { buildFamiliarContractContext, buildPromptWithFamiliarContract, familiarContractNotice } from "@/lib/server/familiar-contract-context";
 import { buildPromptWithKnowledgeVault, listCollections, readKnowledgeVaultForPrompt } from "@/lib/server/knowledge-vault";
+import { buildPromptWithProjectSources, canUseProjectSources } from "@/lib/project-sources";
+import { listProjectSources } from "@/lib/server/project-sources-store";
 import { parseAgentAttachments } from "@/lib/server/agent-attachments";
 import {
   tryRegisterChatRun,
@@ -1985,6 +1987,20 @@ async function postAdmittedChat(
     ? []
     : await readKnowledgeVaultForPrompt(body.familiarId);
   const knowledgeVaultCollections = skipKnowledgeVault ? [] : await listCollections();
+  // Project sources — the project's shared familiar knowledge base. Only a
+  // familiar holding Full (write) access to this chat's project receives
+  // them; Read access or no grant gets nothing, matching the API route's
+  // "project-sources" surface. Skipped for `enhance` like the vault.
+  const projectSourcesProject = authorizedProjectId
+    ? projects.find((project) => project.id === authorizedProjectId)
+    : undefined;
+  const projectSourcesForPrompt =
+    skipKnowledgeVault || !projectSourcesProject || !canUseProjectSources(primaryProjectAccess)
+      ? []
+      : await listProjectSources(projectSourcesProject.id).catch((error) => {
+          console.warn("[chat/send] could not read project sources:", error instanceof Error ? error.message : error);
+          return [];
+        });
 
   // Familiar Contract — SOUL.md / IDENTITY.md from the familiar's own workspace.
   // The identity canon injected on every turn asserts these files define the
@@ -2022,24 +2038,31 @@ async function postAdmittedChat(
         // applied outermost and therefore still leads the assembled prompt.
         buildPromptWithFamiliarContract(
           buildTaskAwarePrompt(
-            buildPromptWithKnowledgeVault(
-              buildPromptWithFamiliarStartupContext(
-                appendMentionedFilesBlock(
-                  buildPromptWithResponseControls(
-                    buildPromptWithAttachments(promptText, attachments, {
-                      imagesSupported,
-                      filesSupported: imagesSupported,
-                      attachmentFilePaths,
-                    }),
-                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
-                    { origin: generationOrigin },
+            buildPromptWithProjectSources(
+              buildPromptWithKnowledgeVault(
+                buildPromptWithFamiliarStartupContext(
+                  appendMentionedFilesBlock(
+                    buildPromptWithResponseControls(
+                      buildPromptWithAttachments(promptText, attachments, {
+                        imagesSupported,
+                        filesSupported: imagesSupported,
+                        attachmentFilePaths,
+                      }),
+                      { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
+                      { origin: generationOrigin },
+                    ),
+                    mentionedFiles,
                   ),
-                  mentionedFiles,
+                  [operatorProfileContext, dailyMemoryContext],
                 ),
-                [operatorProfileContext, dailyMemoryContext],
+                knowledgeVaultEntries,
+                knowledgeVaultCollections,
               ),
-              knowledgeVaultEntries,
-              knowledgeVaultCollections,
+              {
+                projectName: projectSourcesProject?.name ?? "",
+                access: primaryProjectAccess,
+                sources: projectSourcesForPrompt,
+              },
             ),
             taskContext,
           ),

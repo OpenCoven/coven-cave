@@ -61,7 +61,8 @@ export type PermissionSurface =
   | "file-write"
   | "project-api"
   | "mobile"
-  | "project-picker";
+  | "project-picker"
+  | "project-sources";
 export type ConsoleAuditEntry = {
   id: string;
   at: string;
@@ -271,7 +272,7 @@ export function proposalStatusMeta(status: ProposalStatus): {
   }
 }
 
-/** Human-readable labels for the eight protocol surfaces. */
+/** Human-readable labels for the protocol surfaces. */
 export const SURFACE_LABEL: Record<PermissionSurface, string> = {
   chat: "Chat",
   "session-launch": "Session launch",
@@ -282,6 +283,7 @@ export const SURFACE_LABEL: Record<PermissionSurface, string> = {
   "project-api": "Project API",
   mobile: "Mobile",
   "project-picker": "Project picker",
+  "project-sources": "Project sources",
 };
 
 export function surfaceLabel(surface: PermissionSurface): string {

@@ -12,6 +12,7 @@ import {
   revokeAllGrantsForProject,
 } from "@/lib/project-permissions";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
+import { removeAllProjectSources } from "@/lib/server/project-sources-store";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
   PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE,
@@ -203,6 +204,13 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   // residue existed — so a repeat delete is idempotent and residue is cleanable.
   const deleted = await deleteProject(id);
   const cleaned = await revokeAllGrantsForProject(id);
+  // A removed project's shared sources go with it, so a later project that
+  // reuses nothing of it can never inherit them. Best-effort.
+  if (deleted) {
+    await removeAllProjectSources(id).catch((error) => {
+      console.warn(`[projects] could not remove sources for ${id}:`, error instanceof Error ? error.message : error);
+    });
+  }
   // A removed project can never be confirmed, so its tasks stop waiting on it.
   if (deleted) await resolveFolderBlockers(id, `The project was removed at ${new Date().toISOString()}`);
   if (

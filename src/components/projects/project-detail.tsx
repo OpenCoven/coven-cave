@@ -41,6 +41,7 @@ import {
   TaskStrip,
   TitleButton,
 } from "./project-bits";
+import { ProjectSourcesTab } from "./project-sources-tab";
 import { ProjectAccessTab, ProjectSettingsTab, ProjectTasksTab, TaskAction, type TaskTransition } from "./project-tabs";
 import type { IndexRow } from "./projects-index-views";
 
@@ -275,6 +276,18 @@ export function ProjectDetail(props: ProjectDetailProps) {
             onOpenTask={props.onOpenTask}
             onOpenTasksPage={props.onOpenTasksPage}
             onRetry={props.onRetryTasks}
+          />
+        ) : tab === "sources" ? (
+          <ProjectSourcesTab
+            key={project.id}
+            projectId={project.id}
+            projectName={project.name}
+            familiars={familiars}
+            cells={cells}
+            accessUnavailable={props.accessUnavailable}
+            writeBlocked={props.writeBlocked}
+            now={now}
+            onOpenAccess={() => goTab("access")}
           />
         ) : tab === "access" ? (
           <ProjectAccessTab
