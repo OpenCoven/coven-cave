@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { isSafeConversationSessionId, loadConversation } from "@/lib/cave-conversations";
+import { isSafeConversationSessionId, loadConversation, saveConversation, withConversationLock } from "@/lib/cave-conversations";
 import { loadConfig, loadState } from "@/lib/cave-config";
 import { callDaemonTarget, daemonTargetForConfig, type DaemonRequest } from "@/lib/coven-daemon";
 import { isMobileAccessRequest, readJsonBody, rejectNonLocalRequest, rejectNonLocalOrMobileRequest } from "@/lib/server/api-security";
@@ -24,7 +24,40 @@ type TurnRequest = { citation: string; prompt?: string; decision?: "approve" | "
 export async function GET(req: Request, context: Context) {
   const denied = rejectNonLocalOrMobileRequest(req);
   if (denied) return denied;
+  if (!new URL(req.url).searchParams.has("turnId")) {
+    return rejectNonLocalRequest(req) ?? retention(context);
+  }
   return inspect(req, context);
+}
+
+// Only the local desktop can change retention. The ordinary chat writer
+// and a paired device cannot supply consent. A fork needs its own opt-in.
+export async function PUT(req: Request, context: Context) {
+  const denied = rejectNonLocalRequest(req);
+  if (denied) return denied;
+  const parsed = await readJsonBody<{ enabled: boolean }>(req, 1024);
+  if (!parsed.ok) return parsed.response;
+  if (typeof parsed.body?.enabled !== "boolean") return NextResponse.json({}, { status: 400 });
+  return retention(context, parsed.body.enabled);
+}
+
+async function retention({ params }: Context, enabled?: boolean) {
+  const { id } = await params;
+  const missing = () => NextResponse.json({}, { status: 404 });
+  if (!isSafeConversationSessionId(id)) return missing();
+  return withConversationLock(id, async () => {
+    const owner = (await loadState()).sessionFamiliar[id];
+    const chat = owner && await loadConversation(id);
+    if (!chat || chat.sessionId !== id || chat.familiarId !== owner) return missing();
+    if (enabled !== undefined) {
+      if (enabled) chat.replyRetention = { sessionId: id, familiarId: owner };
+      else delete chat.replyRetention;
+      await saveConversation(chat);
+    }
+    return NextResponse.json({
+      enabled: chat.replyRetention?.sessionId === id && chat.replyRetention.familiarId === owner,
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  });
 }
 
 // A proposal uses a separate HTTP method. A server that only supports

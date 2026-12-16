@@ -1,13 +1,16 @@
 import { expect, it, vi } from "vitest";
 import { MOBILE_ACCESS_HEADER } from "@/proxy-helpers";
-import { GET, PATCH, POST } from "./route";
+import { GET, PATCH, POST, PUT } from "./route";
 
 const mocks = vi.hoisted(() => ({
+  save: vi.fn(),
   send: vi.fn(async () => "delivered"),
   state: vi.fn(async () => ({ sessionFamiliar: { chat: "nova" } })),
 }));
 vi.mock("@/lib/cave-config", () => ({ loadState: mocks.state, loadConfig: async () => ({}) }));
 vi.mock("@/lib/cave-conversations", () => ({
+  saveConversation: mocks.save,
+  withConversationLock: (_id: string, operation: () => unknown) => operation(),
   isSafeConversationSessionId: (id: string) => id === "chat",
   loadConversation: async () => ({ sessionId: "chat", familiarId: "nova",
     turns: [{ id: "reply", role: "assistant", text: "nine", replyLaunchId: "session" }] }),
@@ -49,4 +52,26 @@ it("requires a fresh local decision for each mobile prompt and consumes it once"
   const decline = { ...approval, requestId: next.pending.id, decision: "decline" };
   expect(await (await POST(request(false, decline), context)).json()).toEqual({ delivery: "declined" });
   expect(mocks.send).toHaveBeenCalledTimes(1);
+});
+
+it("only accepts a desktop retention choice for an owned chat", async () => {
+  const context = { params: Promise.resolve({ id: "chat" }) };
+  const url = "http://localhost/api/chat/conversation/chat/attribution";
+  function write(enabled: unknown, mobile = false) {
+    const headers = new Headers({ host: "localhost", "content-type": "application/json" });
+    if (mobile) headers.set(MOBILE_ACCESS_HEADER, "1");
+    return PUT(new Request(url, { method: "PUT", headers, body: JSON.stringify({ enabled }) }), context);
+  }
+  expect(await (await GET(new Request(url, { headers: { host: "localhost" } }), context)).json()).toEqual({ enabled: false });
+  expect((await write(true, true)).status).toBe(403);
+  expect((await write("true")).status).toBe(400);
+  mocks.state.mockResolvedValueOnce({ sessionFamiliar: { chat: "" } });
+  expect((await write(true)).status).toBe(404);
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(await (await write(true)).json()).toEqual({ enabled: true });
+  expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({
+    replyRetention: { sessionId: "chat", familiarId: "nova" },
+  }));
+  expect(await (await write(false)).json()).toEqual({ enabled: false });
+  expect(mocks.save.mock.calls.at(-1)?.[0]).not.toHaveProperty("replyRetention");
 });

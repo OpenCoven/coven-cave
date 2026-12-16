@@ -501,6 +501,8 @@ function buildConversation(args: {
       : {}),
     familiarId,
     harness,
+    ...(args.existing?.replyRetention?.sessionId === args.id && args.existing.replyRetention.familiarId === familiarId
+      ? { replyRetention: args.existing.replyRetention } : {}),
     ...(args.existing?.model ? { model: args.existing.model } : {}),
     ...(args.existing?.modelIntent ? { modelIntent: args.existing.modelIntent } : {}),
     ...(args.existing?.runtime ? { runtime: args.existing.runtime } : {}),

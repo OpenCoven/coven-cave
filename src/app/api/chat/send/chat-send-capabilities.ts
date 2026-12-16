@@ -697,6 +697,10 @@ function cachedCovenRunHelpProbe(matches: (help: string) => boolean): () => Prom
   };
 }
 
+export const covenRunSupportsReplyRetention = cachedCovenRunHelpProbe(
+  help => /(^|\s)--retain-final-reply(?![\w-])/m.test(help),
+);
+
 export const covenRunSupportsPermission = cachedCovenRunHelpProbe(covenRunSupportsPermissionFlag);
 
 export function covenRunSupportsWriteScope(): Promise<boolean> {

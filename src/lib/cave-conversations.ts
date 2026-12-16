@@ -141,6 +141,8 @@ export type ConversationFile = {
   inferenceRouteFingerprint?: string;
   model?: string;
   modelIntent?: ConversationModelIntent;
+  /** Local desktop consent for future launches in this exact chat only. */
+  replyRetention?: { sessionId: string; familiarId: string };
   runtime?: string;
   title?: string;
   /** Provenance — defaults to "chat". */

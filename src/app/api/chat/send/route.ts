@@ -274,6 +274,7 @@ import {
   hermesChatSupportsModel,
   covenRunSupportsPermission,
   covenRunSupportsWriteScope,
+  covenRunSupportsReplyRetention,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
@@ -2184,6 +2185,10 @@ async function postAdmittedChat(
           : "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
     }
   }
+  const consent = existingConversation?.replyRetention;
+  const retainReply = !sshRuntime && !metaRun && localRuntimePlan?.runner === "coven" &&
+    !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
+    await probeCovenCapability(covenRunSupportsReplyRetention);
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -2408,6 +2413,7 @@ async function postAdmittedChat(
       });
     }
     const a = ["run", binding.harness, "--stream-json"];
+    if (retainReply) a.push("--retain-final-reply");
     if (resumeSessionId) a.push("--continue", resumeSessionId);
     if (forwardModel) a.push("--model", forwardModel);
     // Enforce Read-only by mapping to the harness's native sandbox flag via

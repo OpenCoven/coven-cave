@@ -22,7 +22,7 @@ const legacy = noPermission || process.argv.includes("legacy");
 const script = `const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('2.1.318 (Claude Code)'); process.exit(0); }
-if (args.includes('--help')) { console.log('--model ${noPermission ? "" : "--permission"} --add-dir ${legacy ? "" : "--write-scope <FILE>"} --output-format stream-json'); process.exit(0); }
+if (args.includes('--help')) { console.log('--model ${noPermission ? "" : "--permission"} --add-dir ${legacy ? "" : "--write-scope <FILE>"} --retain-final-reply --output-format stream-json'); process.exit(0); }
 if (args[0] === 'adapter') { console.log('[]'); process.exit(0); }
 if (args[0] !== 'run') process.exit(0);
 const index = args.indexOf('--write-scope');
@@ -51,7 +51,7 @@ const { saveConfig } = await import("@/lib/cave-config");
 const { createProject } = await import("@/lib/cave-projects");
 const { grantProjectToFamiliar, revokeProjectFromFamiliar } = await import("@/lib/project-permissions");
 const { POST } = await import("./route.ts");
-const { loadConversation } = await import("@/lib/cave-conversations");
+const { loadConversation, saveConversation } = await import("@/lib/cave-conversations");
 await saveConfig({ familiars: { sage: { harness: "claude" } } });
 const project = await createProject({ name: "Write scope", root: primary });
 const reader = await createProject({ name: "Read parent", root: read });
@@ -125,6 +125,10 @@ if (noPermission) {
   assert.ok(!launches[0].argv.includes("--permission"));
   assert.ok(!launches[0].argv.includes("--add-dir"));
   assert.ok(first.done?.sessionId,first.body);
+  assert.ok(!launches[0].argv.includes("--retain-final-reply"));
+  const optedIn = await loadConversation(first.done.sessionId);
+  optedIn.replyRetention = { sessionId: first.done.sessionId, familiarId: "sage" };
+  await saveConversation(optedIn);
   const nextLaunch = "eefd5f98-3813-4c02-8a59-d1fb9676714b";
   process.env.CAVE_TEST_LAUNCH_ID = nextLaunch;
   const resumed = await send({sessionId:first.done.sessionId});
@@ -134,11 +138,15 @@ if (noPermission) {
     ["64c936fa-736e-4218-b279-e72dd318b2da", nextLaunch], "each reply points to its own launch after resume");
   assert.equal(resumed.status,200,resumed.body);
   launches = await calls();
+  assert.ok(launches.at(-1).argv.includes("--retain-final-reply"), "the opted-in chat requests final reply retention");
+  delete reopened.replyRetention;
+  await saveConversation(reopened);
   assert.ok(launches.at(-1).argv.includes("--continue"),"unchanged authority can resume");
   await revokeProjectFromFamiliar({familiarId:"sage",projectId:writer.id,source:"human"});
   const revoked = await send({sessionId:first.done.sessionId});
   assert.equal(revoked.status,200,revoked.body);
   launches = await calls();
+  assert.ok(!launches.at(-1).argv.includes("--retain-final-reply"), "turning retention off takes effect on the next launch");
   assert.ok(!launches.at(-1).argv.includes("--continue"),"revocation starts a fresh native authority boundary");
   assert.equal(launches.at(-1).scope.writableRoots.length,1);
   process.env.CAVE_6356_DENY="1";
