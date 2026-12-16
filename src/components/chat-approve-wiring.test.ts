@@ -16,7 +16,8 @@ test("approval answers use the real send boundary with their own parent and no d
 });
 
 test("memoized cards read the latest send callback and compare availability", () => {
-  assert.match(source, /handlersRef\.current\.sendApprovalAnswers\(turn\.id, text\)/);
+  assert.match(source, /(?:handlersRef\.current\.sendApprovalAnswers|onSendApprovalAnswers)\(turn\.id, text\)/);
+  assert.match(source, /transcriptHandlersRef\.current\.sendApprovalAnswers\(turnId, text\)/);
   assert.match(source, /prev\.approvalDisabledReason === next\.approvalDisabledReason/);
   assert.match(source, /currentSessionRef\.current === originSessionId/);
   assert.match(source, /!transcriptHandlersRef\.current\.approvalUnavailableReason\(turnId\)/);
