@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { columnFamiliar } from "./fixtures/chat-filter";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
 // #6451: a folder that holds Cave's private state can't get Write. Projects
@@ -36,6 +37,8 @@ async function setup(page: Page, options: {
   pane?: "groups" | "activity";
   /** Supreme asked for Write on the private-state folder before the rule. */
   requests?: boolean;
+  /** A second familiar, so the selection can differ from the chat's. */
+  includeSage?: boolean;
 } = {}) {
   const grants: Grant[] = [{ familiarId: "nova", projectId: "home", access: "write" }];
   const groups: Group[] = [{
@@ -67,7 +70,8 @@ async function setup(page: Page, options: {
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
-    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
+    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
+      ...(options.includeSage ? [{ id: "sage", display_name: "Sage", role: "Researcher", status: "active", harness: "claude", icon: "ph:book-fill" }] : [])],
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
@@ -404,6 +408,26 @@ test("A refused first send keeps Retry when returning from Projects, but a new c
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Remove first.txt", exact: true })).toHaveCount(0);
+});
+
+test("Retry survives when the familiar selection catches up with the refused chat (#7057)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The familiar column is the desktop selection.");
+  await setup(page, { includeSage: true });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("keep my retry");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("button", { name: "Open projects" }).click();
+  await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+  await columnFamiliar(page, "Sage").click();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  // The refused chat reopens, so its familiar is selected again.
+  await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(chat.locator(".cave-composer-input")).toHaveValue("keep my retry");
 });
 
 test("Opening another chat discards the Projects retry before returning to the original", async ({ page }) => {
