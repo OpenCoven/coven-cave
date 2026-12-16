@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
 import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
+import { isModalDialogOpen } from "@/lib/code-shortcuts";
 import { Button } from "@/components/ui/button";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
@@ -374,6 +375,14 @@ function requestedWorkspaceProjectId(
 
 /** Familiar scopes whose last list is kept for instant switching. */
 const SESSIONS_SCOPE_SNAPSHOTS = 8;
+/** A launch still checking after this long says so, and can be canceled. */
+const PENDING_CHAT_SLOW_MS = 600;
+/** Whether ⌘N is the workspace's to answer: not when something already took it,
+ *  not behind a dialog, and not a terminal's own Ctrl+N. */
+function newChatKeyIsFree(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || isModalDialogOpen()) return false;
+  return event.metaKey || !(event.target instanceof Element && event.target.closest(".xterm"));
+}
 
 /**
  * Familiar settings asked for by the detached Chat window, which cannot show
@@ -532,6 +541,7 @@ export function Workspace() {
     useState<AgentsNewChatRequest | null | undefined>(undefined);
   const [pendingAgentsNewChatRetryEpoch, setPendingAgentsNewChatRetryEpoch] = useState(0);
   const [pendingChatProblem, setPendingChatProblem] = useState<string | null>(null);
+  const [pendingChatSlow, setPendingChatSlow] = useState(false);
   // The one request the pending-chat effect may launch; undefined until the
   // first launch. State can't decide this: an effect from an earlier render can
   // run just after a launch settles and still see the request as pending, which
@@ -3042,6 +3052,10 @@ export function Workspace() {
     }
     const generation = ++workspaceChatRequestGenerationRef.current;
     workspaceChatLaunchOwnerRef.current = { generation };
+    setPendingChatSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (workspaceChatLaunchOwnerRef.current?.generation === generation) setPendingChatSlow(true);
+    }, PENDING_CHAT_SLOW_MS);
     const reportProblem = (message: string) => {
       if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
       launchablePendingChatRef.current = null;
@@ -3057,9 +3071,13 @@ export function Workspace() {
       pendingActorRequest.resolve({ familiarId: null, outcome: "superseded" });
     }
     void runWithCatch(async () => {
-      const defaults = await firstUse.refresh();
+        // Only a launch that sends by itself needs the saved setup read again.
+        // A blank chat sends nothing: setup is already known to be complete, and
+        // Send and the server check access when there is a message (#7065).
+        const sendsByItself = Boolean(request.initialPrompt || request.sourceSessionId);
+        const verified = !sendsByItself || await firstUse.verify() !== null;
         if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
-        if (!defaults) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
+        if (!verified) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
         if (request.sourceSessionId || (request.projectRoot && request.initialPrompt && request.familiarId)) {
           if (await startSourceProjectChat(request, generation)) {
             clearPendingAgentsNewChat();
@@ -3153,8 +3171,10 @@ export function Workspace() {
       }, () => {
         reportProblem("Couldn't open the chat. Try again.");
       }).finally(() => {
+      window.clearTimeout(slowTimer);
       if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
         workspaceChatLaunchOwnerRef.current = null;
+        setPendingChatSlow(false);
         setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
       }
     });
@@ -3167,10 +3187,22 @@ export function Workspace() {
     setPendingAgentsNewChat,
     setPendingAgentsNewChatRetryEpoch,
     setPendingChatProblem,
+    setPendingChatSlow,
     startFamiliarChat,
     startSourceProjectChat,
     waitForActingFamiliarContextChange,
   ]);
+
+  const cancelPendingChat = useCallback(() => {
+    workspaceChatRequestGenerationRef.current += 1;
+    workspaceChatLaunchOwnerRef.current = null;
+    launchablePendingChatRef.current = null;
+    clearPendingAgentsNewChat();
+    setPendingChatSlow(false);
+    if (pendingAgentsNewChat) announceAgentsNewChatResult(pendingAgentsNewChat, { ok: false, error: "The new chat was canceled." });
+    setPendingAgentsNewChat(null);
+    announce("New chat canceled.", "polite");
+  }, [announce, pendingAgentsNewChat, setPendingAgentsNewChat, setPendingChatSlow]);
 
   // Keep legacy navigation events working through the main Chat launch gate.
   useEffect(() => {
@@ -3360,8 +3392,9 @@ export function Workspace() {
         return;
       }
 
-      // ⌘N → new chat (only on Chat surface)
-      if (meta && !alt && e.key.toLowerCase() === "n" && mode === "chat") {
+      // ⌘N → new chat, from every page: the rail shows the hint on all of them
+      // (#7065). A dialog keeps its keys, and so does a terminal's Ctrl+N.
+      if (meta && !alt && !e.shiftKey && newChatKeyIsFree(e) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         startWorkspaceChat();
         return;
@@ -4488,6 +4521,15 @@ export function Workspace() {
                 ) : null}
                 {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
                 <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
+              </FloatingNotice>
+            ) : null}
+            {pendingAgentsNewChat && pendingChatSlow && !pendingChatProblem && actingFamiliarRequestLabel === null ? (
+              <FloatingNotice
+                label="Opening a new chat"
+                title="Opening your new chat…"
+                actions={<Button variant="secondary" size="sm" onClick={cancelPendingChat}>Cancel</Button>}
+              >
+                <p role="status">Checking the project and familiar first.</p>
               </FloatingNotice>
             ) : null}
             {detailContent}

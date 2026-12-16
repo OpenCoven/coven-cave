@@ -751,13 +751,13 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
 
   const validateDefaultContext = useCallback(async () => {
     if (sessionIdRef.current || !defaultDerived) return true;
-    const latest = await firstUse.refresh();
+    const latest = await firstUse.verify();
     if (!latest || latest.resolution.kind !== "ready" || JSON.stringify(latest.state.defaults) !== hydratedDefaultsKeyRef.current) {
       setError("Couldn't verify the saved default context. Review it in Cave; your draft is kept.");
       return false;
     }
     return true;
-  }, [defaultDerived, firstUse.refresh]);
+  }, [defaultDerived, firstUse.verify]);
 
   // Stream one reply for a resolved target, appending a pending assistant turn
   // and filling it as tokens arrive. `resume` continues the current daemon
