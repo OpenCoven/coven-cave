@@ -244,8 +244,11 @@ test("source-project handoff sends exactly once in main Chat @canonical-chat-han
 test("source-project denial stays unsent and can be retried in main Chat @canonical-chat-handoff", async ({ page }) => {
   const fixture = await bootFixThread(page, { selectedProjectId: null });
   let rejectSource = true;
+  let sourceLookups = 0;
   await page.route("**/api/sessions/list**", (route) => {
-    if (rejectSource && new URL(route.request().url()).searchParams.get("includeArchived") === "1") {
+    const sourceLookup = new URL(route.request().url()).searchParams.get("includeArchived") === "1";
+    if (sourceLookup) sourceLookups += 1;
+    if (rejectSource && sourceLookup) {
       return route.fulfill({ status: 503, json: { ok: false } });
     }
     return route.fallback();
@@ -258,9 +261,15 @@ test("source-project denial stays unsent and can be retried in main Chat @canoni
   await expect(retry).toBeVisible();
   expect(fixture.sends).toHaveLength(0);
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
+  // A failed launch waits for Retry instead of relaunching itself, and Retry
+  // launches once (#7055). Give a stray relaunch time to reach the network.
+  await page.waitForTimeout(500);
+  expect(sourceLookups).toBe(1);
   rejectSource = false;
   await retry.click();
   await expect(fixture.main.getByText(fixture.fixtureReply, { exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(sourceLookups).toBe(2);
   expect(fixture.sends).toHaveLength(1);
 });
 
