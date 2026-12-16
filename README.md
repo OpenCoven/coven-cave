@@ -2,6 +2,10 @@
 
 # 🕯️ Coven Cave
 
+<img src="https://raw.githubusercontent.com/OpenCoven/.github/93d44fab673718401cf8374d1a579813c163db1b/profile/assets/readme-kit/workspace.svg" width="100%" alt="" />
+
+[Install Cave](#install) · [Browse releases](https://github.com/OpenCoven/coven-cave/releases)
+
 **The desktop control room for your OpenCoven familiars.**
 
 Chat with familiars, orchestrate local agent sessions, triage GitHub, track
