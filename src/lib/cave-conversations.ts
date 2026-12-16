@@ -37,6 +37,8 @@ const conversationTransaction = createKeyedTransactionLock();
 const VALID_ATTENTION_REASON_SET = new Set<string>(CHAT_ATTENTION_REASONS);
 
 export type ChatTurn = {
+  /** Local Coven launch recorded by the server, never a client assertion. */
+  replyLaunchId?: string;
   id: string;
   /** Branching: the turn this one follows. null/undefined = conversation root.
    *  Legacy turns lack it and are linearized by createdAt on load. */
@@ -139,6 +141,8 @@ export type ConversationFile = {
   inferenceRouteFingerprint?: string;
   model?: string;
   modelIntent?: ConversationModelIntent;
+  /** Local desktop consent for future launches in this exact chat only. */
+  replyRetention?: { sessionId: string; familiarId: string };
   runtime?: string;
   title?: string;
   /** Provenance — defaults to "chat". */

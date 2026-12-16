@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 /** Suite name -> ordered list of repo-relative test file paths. */
 export const SUITES = {
   app: [
+    "src/components/reply-attribution.behavior.test.tsx",
     "src/lib/signal-sweep-identity.test.ts",
     "src/lib/signal-sweep-launch.test.ts",
     "src/lib/first-use-execution.test.ts",
@@ -83,6 +84,7 @@ export const SUITES = {
     "src/lib/use-code-rail.test.ts",
     "src/lib/initial-prompt-handoff.test.ts",
     "src/lib/cave-board-retention.test.ts",
+    "src/lib/server/psyche-observation-reader.test.ts",
     "src/lib/cave-board-backfill-idempotence.test.ts",
     "src/components/board-retention.test.ts",
     "src/lib/workspace-tiles.test.ts",
@@ -1603,6 +1605,8 @@ export const SUITES = {
     "src/components/settings-multihost.test.ts",
   ],
   api: [
+    "src/lib/server/reply-attribution.test.ts",
+    "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
     "src/app/api/chat/signal-sweeps/route.integration.test.ts",
     "src/lib/server/signal-sweep-store.test.ts",
     "src/app/api/chat/send/coven-write-scope-refresh.test.ts",
@@ -2948,6 +2952,9 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/reply-attribution.behavior.test.tsx",
+  "src/lib/server/reply-attribution.test.ts",
+  "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
   "src/components/new-chat-launch.behavior.test.tsx",
   "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
   "src/lib/server/github-device-login.test.ts",
