@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyFlow, setNodeParam } from "./flow-doc.ts";
+import { disconnect, emptyFlow, setNodeParam } from "./flow-doc.ts";
 import { parseFlowOpsPayload, type FlowOpsPayload } from "./flow-ops.ts";
 import {
   canUndoBatch,
@@ -92,6 +92,28 @@ test("a person's edit after the familiar read the draft is protected", () => {
   assert.equal(state.doc.nodes.find((node) => node.id === "familiar")?.params.prompt, "Theirs");
 });
 
+test("disconnected outputs stay protected across undo, redo and a reopened draft", () => {
+  let state = flowBuilderReducer(start(), { type: "apply-batch", key: "initial", payload: BATCH_ONE });
+  const edge = state.doc.edges[0];
+  state = flowBuilderReducer(state, {
+    type: "edit", next: disconnect(state.doc, edge.id), label: "Disconnect", nodeIds: [edge.source, edge.target],
+  });
+  state = flowBuilderReducer(state, { type: "undo" });
+  const beforeRedo = state.revision;
+  state = flowBuilderReducer(state, { type: "redo" });
+  const saved = persistBuilderDraft(state, { familiarId: "nova", sessionId: null, now: NOW });
+  const restored = restoreBuilderDraft(saved)!.state;
+  const stale = payload([
+    { op: "add_node", type: "http", name: "Fetch", after: "manual", ref: "fetch" },
+    { op: "connect", from: "manual", to: "Summarize" },
+    { op: "add_node", type: "data.output", after: "Summarize" },
+  ], { base_revision: beforeRedo });
+  const applied = flowBuilderReducer(restored, { type: "apply-batch", key: "stale", payload: stale });
+  assert.deepEqual(applied.batches.stale.results.map((item) => item.status), ["rejected", "rejected", "applied"]);
+  assert.equal(applied.doc.edges.some((item) => item.source === edge.source), false);
+  assert.equal(applied.doc.nodes.some((item) => item.name === "Fetch"), false);
+});
+
 test("status moves draft → saved → changed", () => {
   let state = flowBuilderReducer(start(), { type: "apply-batch", key: "k1", payload: BATCH_ONE });
   assert.equal(draftStatus(state), "draft");
@@ -116,4 +138,25 @@ test("persisted drafts restore without undo history; malformed ones are refused"
   assert.equal(restoreBuilderDraft({ ...persisted, version: 99 }), null);
   assert.equal(restoreBuilderDraft({ ...persisted, doc: { id: 1 } }), null);
   assert.equal(restoreBuilderDraft("nope"), null);
+});
+
+test("a stale proposal cannot rename a workflow after a manual rename, undo, redo and reload", () => {
+  let state = start();
+  state = flowBuilderReducer(state, { type: "edit", next: { ...state.doc, name: "My title" }, label: "Rename", nodeIds: [] });
+  state = flowBuilderReducer(state, { type: "undo" });
+  const base_revision = state.revision;
+  state = flowBuilderReducer(state, { type: "redo" });
+  const restored = restoreBuilderDraft(persistBuilderDraft(state, { familiarId: null, sessionId: null, now: NOW }))!;
+  const result = flowBuilderReducer(restored.state, { type: "apply-batch", key: "late", payload: payload([
+    { op: "set_name", name: "Old title" }, { op: "set_trigger", type: "trigger.manual" },
+  ], { base_revision }) });
+  assert.equal(result.doc.name, "My title");
+  assert.equal(result.doc.nodes.length, 1);
+});
+
+test("malformed nodes and mismatched saved ids cannot restore a broken draft", () => {
+  const state = flowBuilderReducer(start(), { type: "apply-batch", key: "initial", payload: BATCH_ONE });
+  const draft = persistBuilderDraft(state, { familiarId: null, sessionId: null, now: NOW });
+  assert.equal(restoreBuilderDraft({ ...draft, doc: { ...draft.doc, nodes: [{ ...state.doc.nodes[0], params: null }] } }), null);
+  assert.equal(restoreBuilderDraft({ ...draft, saved: { ...draft.doc, id: "other" } }), null);
 });

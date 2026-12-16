@@ -1405,7 +1405,7 @@ assert.match(
 // the PTY terminal keeps its own copy of the list. Pin the two equal so a key
 // added to one surface cannot silently leave the other one leaking.
 {
-  const serverSource = await readFile(new URL("../../server.ts", import.meta.url), "utf8");
+  const serverSource = await readFile(new URL("./server/server-pty-manager.ts", import.meta.url), "utf8");
   const listed = (text: string, pattern: RegExp): string[] => {
     const body = text.match(pattern)?.[1];
     assert.ok(body !== undefined, `expected ${pattern} in source`);

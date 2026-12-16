@@ -405,8 +405,16 @@ test("refuses to publish or remove a discovery record a foreign Windows principa
   });
 });
 
+async function readStandaloneServerSource(): Promise<string> {
+  const [discoverySrc, serverSrc] = await Promise.all([
+    readFile(resolve(process.cwd(), "src/lib/server/standalone-client-v1-discovery.ts"), "utf8"),
+    readFile(resolve(process.cwd(), "server.ts"), "utf8"),
+  ]);
+  return `${discoverySrc}\n${serverSrc}`;
+}
+
 test("server lifecycle publishes only from listener readiness and performs nonce-safe shutdown cleanup", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   const listen = source.indexOf("server.listen(port, hostname");
   const publish = source.indexOf("publishStandaloneClientV1DiscoveryRecord", listen);
 
@@ -453,7 +461,7 @@ test("server lifecycle publishes only from listener readiness and performs nonce
 });
 
 test("server refuses to replace a live foreign discovery record and records its publication outcome (#5517)", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   assert.match(source, /\| "target-owned-by-live-instance";/u, "the refusal has its own failure category");
   const publish = source.indexOf("function publishStandaloneClientV1DiscoveryRecord(");
   const occupantCheck = source.indexOf("readLiveForeignDiscoveryOccupant(path)", publish);
@@ -484,7 +492,7 @@ test("server refuses to replace a live foreign discovery record and records its 
 });
 
 test("standalone authority boot is default-off, one-key, public-only, and fail-closed", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   const prepare = source.indexOf("await app.prepare()");
   const parse = source.indexOf("parseStandaloneClientV1AuthorityMode(");
   const generate = source.indexOf("suite.kem.generateKeyPair()");
@@ -562,7 +570,7 @@ test("standalone authority boot is default-off, one-key, public-only, and fail-c
 });
 
 test("the standalone server enforces ownership on Windows with this module's script", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
 
   assert.doesNotMatch(
     source,
@@ -589,7 +597,7 @@ test("the standalone server enforces ownership on Windows with this module's scr
     assert.ok(match, `${what} must define ${pattern.source.slice(0, 40)}…`);
     return (match![1] ?? match![0])!;
   };
-  assert.match(source, /import \{[\s\S]*?WINDOWS_ACL_SCRIPT,[\s\S]*?\} from "\.\/src\/lib\/server\/client-v1\/path-ownership\.ts"/);
+  assert.match(source, /import \{[\s\S]*?WINDOWS_ACL_SCRIPT,[\s\S]*?\} from "\.\/client-v1\/path-ownership\.ts"/);
   assert.match(source, /const findings = exclusivityFindings\(report\)/);
   assert.doesNotMatch(source, /const WINDOWS_ACL_SCRIPT =/);
   const windowsAclScript = region(
@@ -653,7 +661,7 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
   // is the only surface the record serves, and the request-side guard refuses
   // every client v1 call on such a host anyway, so withholding the record
   // costs exactly the surface that cannot be secured and nothing else.
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
 
   const listenBlock = /server\.listen\(port, hostname, \(\) => \{[\s\S]*?\n\}\);/.exec(source);
   assert.ok(listenBlock, "server.ts must define the listener-readiness callback");
@@ -700,7 +708,10 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
 });
 
 async function standalonePublisher(overrides: Record<string, unknown> = {}) {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readFile(
+    resolve(process.cwd(), "src/lib/server/standalone-client-v1-discovery.ts"),
+    "utf8",
+  );
   const start = source.indexOf("const standaloneVerifiedWindowsPaths");
   const end = source.indexOf("function removeStandaloneClientV1DiscoveryRecord");
   const reporter = /function reportClientV1DiscoveryUnavailable\([\s\S]*?\n\}/.exec(source);

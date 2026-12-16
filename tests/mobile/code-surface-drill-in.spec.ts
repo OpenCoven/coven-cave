@@ -140,7 +140,10 @@ test.describe("code surface mobile drill-in", () => {
     test.skip(!isMobile, "mobile-only (the desktop header sits in the shell bar)");
     // The iPhone 13's portrait screen. Before the desk's 44px targets
     // (#6915) a step's content had 32% of it (273px, with a PR and an
-    // attached file in the header and dock); the targets alone left 23%.
+    // attached file in the header and dock); the targets alone left 23%,
+    // and the terminal as a step 33%. Half of it (decision 16 on #6910)
+    // takes the session row's chips and actions in the session menu and a
+    // follow-up field that rests on one line.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await base(page);
@@ -188,7 +191,7 @@ test.describe("code surface mobile drill-in", () => {
         const content = document.querySelector(terminal ? "[data-testid='code-terminal-drawer']" : ".code-room__body")!;
         return content.getBoundingClientRect().height / window.innerHeight;
       }, name === "Terminal");
-      expect.soft(share, `the ${name} step's share of the screen`).toBeGreaterThanOrEqual(0.32);
+      expect.soft(share, `the ${name} step's share of the screen`).toBeGreaterThanOrEqual(0.5);
     }
   });
 

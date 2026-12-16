@@ -5,6 +5,23 @@ import {
   type InferenceRoute,
 } from "../inference-routes.ts";
 
+const firstPartyKeyRoutes = {
+  codex: { provider: "openai", protocol: "openai-responses", endpoint: "https://api.openai.com/v1" },
+  claude: { provider: "anthropic", protocol: "anthropic-messages", endpoint: "https://api.anthropic.com" },
+} as const;
+
+function firstPartyKeyRouteError(route: InferenceRoute): string | null {
+  if (route.supportTier !== "native-byok") return null;
+  const spec = route.harness === "codex" || route.harness === "claude" ? firstPartyKeyRoutes[route.harness] : undefined;
+  if (!spec || route.provider !== spec.provider || route.protocol !== spec.protocol) {
+    return "API-key Chat requires a supported provider and harness combination.";
+  }
+  if (route.runtimeProfile || route.gatewayKind || (route.endpoint && route.endpoint !== spec.endpoint)) {
+    return "Select the first-party provider endpoint for API-key Chat.";
+  }
+  return route.credentialRef ? null : "Select a Vault credential for this Chat.";
+}
+
 export type InferenceModelRef = {
   routeId: string;
   id: string;
@@ -53,11 +70,14 @@ export function resolveInferenceLaunchPlan(input: {
   | { ok: true; plan: InferenceLaunchPlan }
   | {
       ok: false;
-      code: "route-not-found" | "route-disabled" | "harness-mismatch";
+      code: "route-not-found" | "route-disabled" | "harness-mismatch" | "invalid-key-route";
       message: string;
     } {
   const resolved = resolveInferenceRoute(input.routes, input.binding);
   if (!resolved.ok) return resolved;
+
+  const credentialError = firstPartyKeyRouteError(resolved.route);
+  if (credentialError) return { ok: false, code: "invalid-key-route", message: credentialError };
 
   const translationMode = input.translationMode ?? "identity";
   const fingerprint = launchFingerprint(resolved.route, translationMode);

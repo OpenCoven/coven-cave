@@ -32,7 +32,7 @@ import type { InboxItem } from "@/lib/cave-inbox";
 import { groupInboxFeed } from "@/lib/inbox-feed";
 import { relativeAge } from "@/lib/rss";
 import { filterVisibleChatSessions } from "@/lib/chat-projects";
-import { startFromGroup, startFromSub, taskTileBadge } from "@/lib/chat-start-from";
+import { startFromGroup, startFromProjectLabel, startFromSub, taskTileBadge } from "@/lib/chat-start-from";
 import {
   ChatStartFromBands,
   type StartFromBand,
@@ -256,7 +256,9 @@ export function ChatNewDashboard({
       tiles: recentThreads.map<StartFromTile>((s) => ({
         id: s.id,
         title: s.title ?? "Untitled thread",
-        sub: startFromSub([relativeAge(s.updated_at, nowMs)]),
+        // Where the thread lives, then how fresh it is: a bare age gave three
+        // identical-looking tiles no way to tell projects apart.
+        sub: startFromSub([startFromProjectLabel(s.project_root), relativeAge(s.updated_at, nowMs)]),
         ariaLabel: `Resume '${s.title}'`,
         onPick: () => openSession(s.id, s.familiarId ?? null),
       })),
@@ -335,7 +337,13 @@ export function ChatNewDashboard({
           <div className="home-dash__board-head">
             <div className="home-dash__head-text">
               <h1 className="home-dash__headline">Chat with {familiar.display_name}</h1>
-              {firstUse && <p className="home-dash__lede">Write your first message or choose a prompt below.</p>}
+              {firstUse ? (
+                <p className="home-dash__lede">Write your first message or choose a prompt below.</p>
+              ) : familiar.role?.trim() ? (
+                // Who you are talking to, in the familiar's own words — the
+                // name alone says nothing about what it is for.
+                <p className="home-dash__lede home-dash__lede--role">{familiar.role.trim()}</p>
+              ) : null}
             </div>
           </div>
 

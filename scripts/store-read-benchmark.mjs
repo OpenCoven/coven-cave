@@ -21,6 +21,7 @@
  * above that is the reconciliation machinery.
  */
 
+import "./test-alias-register.mjs";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -59,9 +60,20 @@ delete process.env.COVEN_SOCKET;
 await writeFile(path.join(caveHome, "config.json"), JSON.stringify({ addons: { github: false } }));
 await writeFile(path.join(caveHome, "state.json"), JSON.stringify({ sessionFamiliar: {} }));
 await writeFile(path.join(caveHome, "projects.json"), JSON.stringify({ projects: [] }));
+await writeFile(path.join(caveHome, "board.json"), JSON.stringify({ version: 2, cards: [] }));
+await writeFile(
+  path.join(caveHome, "project-permissions.json"),
+  JSON.stringify({ version: 2, projectGrants: [], accessGroups: [], grantProposals: [], permissionAudit: [], grantAudit: [], repairAudit: [] }),
+);
+await writeFile(
+  path.join(caveHome, "permission-config.json"),
+  JSON.stringify({ version: 1, supremeFamiliarId: "hermes" }),
+);
 
-const { loadConfig, loadState } = await import(path.join(projectRoot, "src/lib/cave-config.ts"));
+const { loadConfig, loadDaemonStatusSnapshot, loadState } = await import(path.join(projectRoot, "src/lib/cave-config.ts"));
 const { loadProjects } = await import(path.join(projectRoot, "src/lib/cave-projects.ts"));
+const { loadBoard } = await import(path.join(projectRoot, "src/lib/cave-board.ts"));
+const { loadHumanPermissionConfig, loadProjectPermissions } = await import(path.join(projectRoot, "src/lib/project-permissions.ts"));
 
 function percentile(samples, fraction) {
   const sorted = samples.slice().sort((a, b) => a - b);
@@ -89,6 +101,10 @@ const results = [];
 results.push(await measure("store-read.config.p50-ms", () => loadConfig(), N));
 results.push(await measure("store-read.state.p50-ms", () => loadState(), N));
 results.push(await measure("store-read.projects.p50-ms", () => loadProjects(), N));
+results.push(await measure("store-read.board.p50-ms", () => loadBoard(), N));
+results.push(await measure("store-read.daemon-snapshot.p50-ms", () => loadDaemonStatusSnapshot(), N));
+results.push(await measure("store-read.project-permissions.p50-ms", () => loadProjectPermissions(), N));
+results.push(await measure("store-read.human-perm-config.p50-ms", () => loadHumanPermissionConfig(), N));
 results.push(
   await measure(
     "store-read.parallel-three.p50-ms",
