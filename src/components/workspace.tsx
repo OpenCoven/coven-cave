@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
 import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
+import { isModalDialogOpen } from "@/lib/code-shortcuts";
 import { Button } from "@/components/ui/button";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
@@ -100,7 +101,7 @@ import {
   getFamiliarScope,
   setFamiliarScope,
 } from "@/lib/familiar-memory";
-import { toggleFamiliarSelection } from "@/lib/familiar-multiselect";
+import { selectionForOpenedChat, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import {
   browserWorkspaceStorage,
   readWorkspaceContext,
@@ -264,10 +265,12 @@ import {
   resolvePendingFirstProjectAccessSnapshot,
   type PendingFirstProjectAccessSnapshot,
 } from "@/lib/first-project-gate-retry";
+import { BACKGROUND_CHAT_SETTLED_EVENT, type BackgroundChatSettled } from "@/lib/background-chat";
 import type { PendingChatAction } from "@/lib/pending-chat-action";
 import {
   AGENTS_NEW_CHAT_EVENT,
   PENDING_AGENTS_NEW_CHAT_KEY,
+  announceAgentsNewChatResult,
   clearPendingAgentsNewChat,
   readPendingAgentsNewChat,
   resolveSourceChatProjectRoot,
@@ -373,6 +376,14 @@ function requestedWorkspaceProjectId(
 
 /** Familiar scopes whose last list is kept for instant switching. */
 const SESSIONS_SCOPE_SNAPSHOTS = 8;
+/** A launch still checking after this long says so, and can be canceled. */
+const PENDING_CHAT_SLOW_MS = 600;
+/** Whether ⌘N is the workspace's to answer: not when something already took it,
+ *  not behind a dialog, and not a terminal's own Ctrl+N. */
+function newChatKeyIsFree(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || isModalDialogOpen()) return false;
+  return event.metaKey || !(event.target instanceof Element && event.target.closest(".xterm"));
+}
 
 /**
  * Familiar settings asked for by the detached Chat window, which cannot show
@@ -515,6 +526,9 @@ export function Workspace() {
   const setActiveId = useCallback((id: string | null) => {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
   }, []);
+  const matchSelectionToOpenedChat = useCallback((familiarId: string) => {
+    setScopeIds((current) => selectionForOpenedChat(current, familiarId));
+  }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
   const [actingFamiliarRequestLabel, setActingFamiliarRequestLabel] =
@@ -531,6 +545,12 @@ export function Workspace() {
     useState<AgentsNewChatRequest | null | undefined>(undefined);
   const [pendingAgentsNewChatRetryEpoch, setPendingAgentsNewChatRetryEpoch] = useState(0);
   const [pendingChatProblem, setPendingChatProblem] = useState<string | null>(null);
+  const [pendingChatSlow, setPendingChatSlow] = useState(false);
+  // The one request the pending-chat effect may launch; undefined until the
+  // first launch. State can't decide this: an effect from an earlier render can
+  // run just after a launch settles and still see the request as pending, which
+  // opened the chat and sent its prompt again (#7055).
+  const launchablePendingChatRef = useRef<AgentsNewChatRequest | null | undefined>(undefined);
   // Blocks writeWorkspaceContext after any storage read or write failure so
   // unknown fallback state is never persisted over real saved data.
   const [workspaceContextPersistenceBlocked, setWorkspaceContextPersistenceBlocked] = useState(false);
@@ -2704,6 +2724,25 @@ export function Workspace() {
     setToasts((prev) => [...prev, { id, title }]);
   }, []);
 
+  // A fix started behind this page says when it ends; Open goes to its chat.
+  useEffect(() => {
+    const onSettled = (event: Event) => {
+      const { sessionId, familiarId, ok } = (event as CustomEvent<BackgroundChatSettled>).detail;
+      loadSessions();
+      setToasts((prev) => [...prev, {
+        id: `eph:background-chat-${sessionId}`,
+        title: ok ? "The fix finished" : "The fix stopped before finishing",
+        body: ok ? "Open its chat to review what changed." : "Open its chat to see why and try again.",
+        sessionId,
+        familiarId,
+        iconName: ok ? "ph:check-circle" : "ph:warning-circle",
+        kind: ok ? "milestone" : "reminder",
+      }]);
+    };
+    window.addEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+    return () => window.removeEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+  }, [loadSessions]);
+
   const handleEnrichTasks = useCallback(async () => {
     if (enrichingTasks) return;
     if (!firstUse.ensureIntroduction()) return;
@@ -2971,6 +3010,8 @@ export function Workspace() {
   ): Promise<boolean> => {
     const reportLaunchError = (message: string): false => {
       if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
+        announceAgentsNewChatResult(request, { ok: false, error: message });
+        launchablePendingChatRef.current = null;
         setPendingChatProblem(message);
         announce(message, "assertive");
         pushToast(message);
@@ -3022,6 +3063,7 @@ export function Workspace() {
 
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
+    launchablePendingChatRef.current = request;
     setPendingChatProblem(null);
     try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request)); } catch { /* Keep the in-window handoff when storage is unavailable. */ }
     setPendingAgentsNewChat(request);
@@ -3033,11 +3075,17 @@ export function Workspace() {
     }
     const generation = ++workspaceChatRequestGenerationRef.current;
     workspaceChatLaunchOwnerRef.current = { generation };
+    setPendingChatSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (workspaceChatLaunchOwnerRef.current?.generation === generation) setPendingChatSlow(true);
+    }, PENDING_CHAT_SLOW_MS);
     const reportProblem = (message: string) => {
       if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+      launchablePendingChatRef.current = null;
       setPendingChatProblem(message);
       announce(message, "assertive");
       if (request.initialPrompt || request.requestId) pushToast(message);
+      announceAgentsNewChatResult(request, { ok: false, error: message });
     };
     const pendingActorRequest = actingFamiliarRequestRef.current;
     if (pendingActorRequest) {
@@ -3046,13 +3094,19 @@ export function Workspace() {
       pendingActorRequest.resolve({ familiarId: null, outcome: "superseded" });
     }
     void runWithCatch(async () => {
-      const defaults = await firstUse.refresh();
+        // Only a launch that sends by itself needs the saved setup read again.
+        // A blank chat sends nothing: setup is already known to be complete, and
+        // Send and the server check access when there is a message (#7065).
+        const sendsByItself = Boolean(request.initialPrompt || request.sourceSessionId);
+        const verified = !sendsByItself || await firstUse.verify() !== null;
         if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
-        if (!defaults) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
+        if (!verified) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
         if (request.sourceSessionId || (request.projectRoot && request.initialPrompt && request.familiarId)) {
           if (await startSourceProjectChat(request, generation)) {
             clearPendingAgentsNewChat();
             setPendingAgentsNewChat(null);
+            announceAgentsNewChatResult(request, { ok: true });
+            launchablePendingChatRef.current = null;
           }
           return;
         }
@@ -3133,15 +3187,17 @@ export function Workspace() {
           actorHasProjectAccess,
           request.initialDraft,
         );
-        if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
+        if (launched) { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
         else reportProblem("Review the requested actor and project before continuing this pending chat.");
         return;
         }
       }, () => {
         reportProblem("Couldn't open the chat. Try again.");
       }).finally(() => {
+      window.clearTimeout(slowTimer);
       if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
         workspaceChatLaunchOwnerRef.current = null;
+        setPendingChatSlow(false);
         setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
       }
     });
@@ -3154,10 +3210,22 @@ export function Workspace() {
     setPendingAgentsNewChat,
     setPendingAgentsNewChatRetryEpoch,
     setPendingChatProblem,
+    setPendingChatSlow,
     startFamiliarChat,
     startSourceProjectChat,
     waitForActingFamiliarContextChange,
   ]);
+
+  const cancelPendingChat = useCallback(() => {
+    workspaceChatRequestGenerationRef.current += 1;
+    workspaceChatLaunchOwnerRef.current = null;
+    launchablePendingChatRef.current = null;
+    clearPendingAgentsNewChat();
+    setPendingChatSlow(false);
+    if (pendingAgentsNewChat) announceAgentsNewChatResult(pendingAgentsNewChat, { ok: false, error: "The new chat was canceled." });
+    setPendingAgentsNewChat(null);
+    announce("New chat canceled.", "polite");
+  }, [announce, pendingAgentsNewChat, setPendingAgentsNewChat, setPendingChatSlow]);
 
   // Keep legacy navigation events working through the main Chat launch gate.
   useEffect(() => {
@@ -3258,6 +3326,7 @@ export function Workspace() {
     if (
       !pending
       || pendingChatProblem
+      || (launchablePendingChatRef.current !== undefined && launchablePendingChatRef.current !== pending)
       || workspaceChatLaunchOwnerRef.current !== null
     ) return;
     if (!firstUse.loaded) return;
@@ -3346,8 +3415,9 @@ export function Workspace() {
         return;
       }
 
-      // ⌘N → new chat (only on Chat surface)
-      if (meta && !alt && e.key.toLowerCase() === "n" && mode === "chat") {
+      // ⌘N → new chat, from every page: the rail shows the hint on all of them
+      // (#7065). A dialog keeps its keys, and so does a terminal's Ctrl+N.
+      if (meta && !alt && !e.shiftKey && newChatKeyIsFree(e) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         startWorkspaceChat();
         return;
@@ -4153,6 +4223,7 @@ export function Workspace() {
         onSetActiveFamiliar={setActiveId}
         onPendingChatActionHandled={() => setPendingChatAction(null)}
         onActiveSessionChange={setActiveChatSessionId}
+        onChatFamiliarOpened={workspaceContextHydrated ? matchSelectionToOpenedChat : undefined}
         onSlashFromChat={handleSlashIntent}
         onOpenOnboarding={openOnboarding}
         onSessionStarted={loadSessions}
@@ -4450,17 +4521,18 @@ export function Workspace() {
                 title={splitNoticeHeadline(pendingChatProblem).headline}
                 actions={
                   <>
-                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
+                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { launchablePendingChatRef.current = pendingAgentsNewChat; setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
                     <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
               const payload = firstUse.payload;
               if (payload?.resolution.kind !== "ready" || !payload.project) return;
               const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
               try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
+              launchablePendingChatRef.current = revised;
               setPendingAgentsNewChat(revised);
               setPendingChatProblem(null);
             }}>Use saved default context for this brief</Button>
                     <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
-                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
+                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
                   </>
                 }
               >
@@ -4473,6 +4545,15 @@ export function Workspace() {
                 ) : null}
                 {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
                 <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
+              </FloatingNotice>
+            ) : null}
+            {pendingAgentsNewChat && pendingChatSlow && !pendingChatProblem && actingFamiliarRequestLabel === null ? (
+              <FloatingNotice
+                label="Opening a new chat"
+                title="Opening your new chat…"
+                actions={<Button variant="secondary" size="sm" onClick={cancelPendingChat}>Cancel</Button>}
+              >
+                <p role="status">Checking the project and familiar first.</p>
               </FloatingNotice>
             ) : null}
             {detailContent}

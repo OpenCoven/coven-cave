@@ -47,7 +47,7 @@ assert.match(
 );
 assert.match(
   backdropCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?html\[data-backdrop-on\] \.shell-detail-panel::before\s*\{[\s\S]*?background-size:\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%,\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%;/,
+  /@media \(min-width: 1024px\)\s*\{[\s\S]*?html\[data-backdrop-on\] \.shell-detail-panel::before\s*\{[\s\S]*?background-size:\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%,\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--shell-detail-lead, var\(--space-2\)\) 100%;/,
   "the repaint must be four strips the width of the gutter, never a fill over the content box",
 );
 assert.match(
@@ -164,4 +164,24 @@ console.log("shell-inset-layout.test.ts: ok");
     /\.shell-nav-head \.shell-top-toggle svg \{\s*width: var\(--icon-sm\);\s*height: var\(--icon-sm\);/,
     "the sidebar's top row draws one glyph size",
   );
+}
+
+// One gutter between the open sidebar and the content, and a frame that stays
+// solid over a backdrop image: the familiar column, the top lip and the
+// collapsed strip all paint above the fixed z-0 layer.
+{
+  const titlebar = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+  const column = readFileSync(new URL("../styles/familiar-column.css", import.meta.url), "utf8");
+  assert.match(
+    titlebar,
+    /\[data-panel\]:has\(> \.shell-nav-panel--open\) \+ \.shell-separator \+ \[data-panel\] > \.shell-detail-panel \{\s*--shell-detail-lead: 0px;\s*padding-inline-start: 0;/,
+    "the open sidebar's margin is the whole gutter",
+  );
+  assert.match(
+    column,
+    /html\[data-backdrop-on\] \.shell-familiar-column \{[^}]*z-index: 1;[^}]*background: var\(--familiar-column-bg\);/,
+    "the familiar column is solid over a backdrop image",
+  );
+  assert.match(titlebar, /html\[data-backdrop-on\] \.shell-compact-nav \{[^}]*z-index: 1;/, "so is the collapsed strip");
+  assert.match(titlebar, /html\[data-backdrop-on\][^{]*\.shell-frame__row--column::after \{[^}]*box-shadow: 0 0 0 var\(--space-4\) var\(--familiar-column-bg\);/, "and the lip above the floor");
 }

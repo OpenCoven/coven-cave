@@ -83,6 +83,7 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
+import { lastReportedRuntimeModels, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -273,6 +274,7 @@ import {
   hermesChatSupportsModel,
   covenRunSupportsPermission,
   covenRunSupportsWriteScope,
+  covenRunSupportsReplyRetention,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
@@ -292,6 +294,7 @@ import {
 import { claudeOpus5Routability } from "@/lib/server/claude-models";
 import {
   appliedModelControls,
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -1399,6 +1402,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "model_runtime_mismatch",
+        harness: binding.harness,
         error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel: requestedModel }),
         requestedModel,
         modelApplicationState: "rejected",
@@ -1412,6 +1416,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected model is not allowed by this runtime.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1439,6 +1444,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected runtime cannot accept a model override.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1505,7 +1511,13 @@ async function postAdmittedChat(
     codexReasoningForwardable(codexDirectCapabilities, Boolean(codexResumeTarget));
   const copilotReasoningForwardingEnabled =
     Boolean(copilotStream) && copilotSupportsReasoningEffort(copilotCapability?.version ?? null);
+  // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+  // `coven run` launch, which passes its environment through to Claude Code.
+  // The SSH builder starts a remote process with its own environment.
+  const claudeEffortForwardingEnabled =
+    !sshRuntime && binding.harness === "claude" && localRuntimePlan?.runner === "coven";
   const forwardableControlParameters = new Set<string>([
+    ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
@@ -1576,6 +1588,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "invalid_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not safe for launch.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1624,6 +1637,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "model_runtime_mismatch",
+      harness: binding.harness,
       error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel }),
       desiredModel,
       modelApplicationState: "rejected",
@@ -1634,6 +1648,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not allowed by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1659,6 +1674,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection cannot be applied by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1678,6 +1694,7 @@ async function postAdmittedChat(
       return NextResponse.json({
         ok: false,
         code: "unroutable_opus5_selection",
+        harness: binding.harness,
         error: "This Claude Code install can no longer route Claude Opus 5, so the turn was not run.",
         desiredModel,
         modelApplicationState: "rejected",
@@ -1707,12 +1724,29 @@ async function postAdmittedChat(
   const agyInventoryModels = agySelectedModel
     ? (await listAgyModelInventory(body.familiarId, { staleOk: true }).catch(() => null))?.models
     : undefined;
+  // Claude Code, Codex and Copilot report each model's own reasoning levels.
+  // A turn validates against the list the composer was offered (the model
+  // state route records it); only a turn that asks for a level before any list
+  // exists runs discovery here, and a failure leaves the fixed fallbacks.
+  const effortReportingHarness = !sshRuntime &&
+    (binding.harness === "claude" || binding.harness === "codex" || binding.harness === "copilot");
+  const requestsReasoningLevel = Boolean(
+    typeof body.reasoningEffort === "string" ||
+    (body.modelControls && typeof body.modelControls === "object" &&
+      ("reasoning" in body.modelControls || "performance" in body.modelControls)),
+  );
+  const effortInventoryModels = effortReportingHarness
+    ? lastReportedRuntimeModels(binding.harness, body.familiarId) ??
+      (requestsReasoningLevel
+        ? (await listRuntimeModelInventory(binding.harness, body.familiarId).catch(() => null))?.models
+        : undefined)
+    : undefined;
   // Controls are negotiated after model resolution and before any prompt or
   // argv is built. A native Hermes control is available only for its verified
   // Responses API transport; the CLI path must fail closed rather than quietly
   // turning a provider setting into prompt prose.
   const controlCapabilities = withForwardableRuntimeCliControls(
-    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels })
+    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels ?? effortInventoryModels })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     forwardableControlParameters,
   );
@@ -1741,6 +1775,14 @@ async function postAdmittedChat(
     codexReasoningForwardingEnabled || copilotReasoningForwardingEnabled
       ? controlValidation.values.reasoning ?? null
       : null;
+  const forwardClaudeEffort = controlCapabilities.some(
+    (capability) => capability.parameter === CLAUDE_EFFORT_CONTROL_PARAMETER,
+  ) ? controlValidation.values.reasoning ?? null : null;
+  // Set on the launch environment only for an explicit, validated pick; Auto
+  // leaves Claude Code on its own setting (including one the person exported).
+  if (forwardClaudeEffort && claudeEffortForwardingEnabled && localRuntimePlan) {
+    localRuntimePlan.env[CLAUDE_EFFORT_CONTROL_PARAMETER] = forwardClaudeEffort;
+  }
   const promptModelControls = promptOnlyModelControls(controlCapabilities, controlValidation.values);
   const appliedModelControlValues = appliedModelControls(controlCapabilities, controlValidation.values);
   const hermesReasoningEffort = controlCapabilities.some(
@@ -2151,6 +2193,10 @@ async function postAdmittedChat(
           : "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
     }
   }
+  const consent = existingConversation?.replyRetention;
+  const retainReply = !sshRuntime && !metaRun && localRuntimePlan?.runner === "coven" &&
+    !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
+    await probeCovenCapability(covenRunSupportsReplyRetention);
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -2375,6 +2421,7 @@ async function postAdmittedChat(
       });
     }
     const a = ["run", binding.harness, "--stream-json"];
+    if (retainReply) a.push("--retain-final-reply");
     if (resumeSessionId) a.push("--continue", resumeSessionId);
     if (forwardModel) a.push("--model", forwardModel);
     // Enforce Read-only by mapping to the harness's native sandbox flag via
@@ -2686,6 +2733,9 @@ async function postAdmittedChat(
       // Track the native attempt independently of body.sessionId, which stays
       // Cave's stable identity. In particular, a seeded discussion must accept
       // the first native announcement rather than persisting its Cave UUID.
+      // A resumed chat can already have a display or harness session ID.
+      // Only this launch's Coven init frame identifies its ledger record.
+      let replyLaunchId: string | null | undefined;
       let sessionId: string | null = freshNativeSessionRequired ? null : resumeTarget;
       // Grok's end frame still carries the native session id, which
       // may change when an access-mode switch starts a fresh native session.
@@ -3958,6 +4008,10 @@ async function postAdmittedChat(
             // Coven may synthesize system.init with the forwarded model before
             // launching the downstream harness. Only the validated native
             // assistant envelope below establishes its reported model.
+            if (!sshRuntime && localRuntimePlan?.runner === "coven" && ev.type === "system" && ev.subtype === "init") {
+              replyLaunchId = typeof ev.session_id === "string" && (replyLaunchId === undefined || replyLaunchId === ev.session_id)
+                ? ev.session_id : null;
+            }
             if (ev.session_id && !sessionId) {
               // Same contract as announceSession (stable-id announce, default
               // title, first-turn stub) for the stream-json protocol path.
@@ -5245,6 +5299,7 @@ async function postAdmittedChat(
           "running",
         );
         sessionId = null;
+        replyLaunchId = undefined;
         // A failed Hermes resume may have printed a stale session id before
         // exiting. The fresh retry must not announce or persist that token.
         pendingHermesSessionId = null;
@@ -5446,7 +5501,7 @@ async function postAdmittedChat(
           "error",
           JSON.stringify(diagnostics),
         );
-        push({ kind: "error", code: failure.code, message: failure.message });
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // AGY failures map to fixed copy. A stop is not a failure, and a missing
@@ -5812,6 +5867,7 @@ async function postAdmittedChat(
           ).slice(0, 64);
           const assistantTurn: ChatTurn = {
             id: assistantTurnId,
+            ...(replyLaunchId && !result.is_error && !cancelledByUser ? { replyLaunchId } : {}),
             role: "assistant",
             text: covenAttention.text,
             ...(agentAttachments.length ? { attachments: agentAttachments } : {}),

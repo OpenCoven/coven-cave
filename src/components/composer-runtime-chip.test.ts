@@ -155,7 +155,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /if \(res\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
+  /if \(res\?\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
   "a chat runtime switch fires the roster refresh (only on a successful PATCH)",
 );
 
@@ -179,7 +179,7 @@ assert.match(
 // ── Runtime switching is real: familiar-level config, optimistic + refetch ──
 assert.match(
   chatView,
-  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
+  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string(?:, options\?: \{ keepFamiliar\?: boolean \})?\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
   "a runtime pick uses the runtime-switch policy instead of carrying a foreign model id",
 );
 assert.match(

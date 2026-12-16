@@ -26,6 +26,7 @@ import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
 
 import { mergeReasoningBlock, normalizeReasoningBlock, normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
+import { ReplyAttribution } from "@/components/reply-attribution";
 import { ResponseRunDetails } from "@/components/response-run-details";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel } from "@/lib/chat-tool-state";
@@ -146,6 +147,7 @@ import {
   type ToolEvent,
   type Turn,
 } from "@/lib/chat-turn-state";
+import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
 import { groupTranscriptTurns, type TranscriptGroup } from "@/lib/chat-transcript-groups";
 import { startChatHistoryLoad, type ChatHistoryState } from "@/lib/chat/history-load";
 import { chatHistorySources } from "@/lib/chat/history-sources";
@@ -359,6 +361,7 @@ import {
 import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
+import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
 import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
 import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
@@ -388,6 +391,7 @@ import {
   type InitialCommandControls,
 } from "@/lib/command-controls";
 import {
+  carryModelControlValues,
   cleanModelControlValues,
   type ModelControlCapability,
   type ModelControlFamily,
@@ -1614,6 +1618,12 @@ function conciseStreamError(error: unknown, fallback: string): string {
 
 /** How long an access action waits for its pressed control to unmount before it stops returning focus. */
 const ACCESS_FOCUS_RETURN_MS = 5000;
+/** How long a pressed Retry waits for the failed turn to finish saving. */
+const RETRY_SETTLE_LIMIT_MS = 8_000;
+/** A model id from a refusal, or undefined when it isn't shaped like one. */
+const cleanRefusedModel = (value: unknown) =>
+  typeof value === "string" && /^[\w./:@+-]{1,160}$/.test(value) ? value : undefined;
+const SWITCH_RUNTIME_FAILED = "Your message is still here. Pick the runtime below the message box to try again.";
 
 function renderSkillOptionContent(skill: SkillOption) {
   return (
@@ -1970,6 +1980,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [modelState, setModelState] = useState<ChatModelState | null>(null);
   const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
+  // Picks made before a model or harness switch, re-applied (to the nearest
+  // offered level) once the new model's capability report arrives.
+  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
+  const latestModelControlsRef = useRef<ModelControlValues>({});
+  useEffect(() => {
+    latestModelControlsRef.current = modelControls;
+  }, [modelControls]);
   // Send paths need the model selection synchronously. React state alone can
   // still expose the previous render between a picker action and its PATCH.
   const modelStateRef = useRef<ChatModelState | null>(null);
@@ -2195,6 +2212,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // re-expands its detail every time a *new* error fires (not just the first).
   const [debugError, setDebugError] = useState<{ seq: number; turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode } | null>(null);
   const debugErrorSeqRef = useRef(0);
+  // The refused-model choice in progress on the error card (#7062).
+  const [modelFixState, setModelFixState] = useState<"idle" | "saving" | "failed">("idle");
   const raiseDebugError = useCallback((ctx: { turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode }) => {
     debugErrorSeqRef.current += 1;
     const seq = debugErrorSeqRef.current;
@@ -2343,7 +2362,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }, () => {
       setVoiceCallPending(false);
     });
-  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError]);
+  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError, setVoiceCallOpen, setVoiceCallPending, setError, setProjectRootRequired]);
   // Composer dictation (voice new-chat): finals append to the draft for
   // review — never auto-sent. The mic hides when no ears engine exists.
   const dictation = useDictation(
@@ -2800,18 +2819,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }, [refreshModelState]);
 
-  // A model switch can change the available families or values. Keep only
-  // explicit selections that remain valid; do not silently substitute a
-  // prompt value or a provider default.
+  // A model switch can change the available families or values. A pick the
+  // new report still offers stays; a Thinking level the new model lacks moves
+  // to its nearest level (never a costlier one on a tie) and says so; any
+  // other value is dropped. Nothing is substituted for a family left on Auto.
   useEffect(() => {
-    setModelControls((current) => Object.fromEntries(
-      Object.entries(current).filter(([family, value]) =>
-        modelCapabilities.some((capability) =>
-          capability.family === family && capability.values.some((option) => option.value === value),
-        ),
-      ),
-    ) as ModelControlValues);
-  }, [modelCapabilities]);
+    const carried = carriedModelControlsRef.current;
+    if (carried && modelCapabilities.length > 0) {
+      carriedModelControlsRef.current = null;
+      const { values, moved } = carryModelControlValues(modelCapabilities, carried);
+      setModelControls(values);
+      const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
+      if (moved.reasoning && thinking) {
+        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
+        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
+      }
+      return;
+    }
+    setModelControls((current) => carryModelControlValues(modelCapabilities, current).values);
+  }, [announce, modelCapabilities]);
 
   // The Thinking · Speed chips and the Tools → Response options sections edit
   // the same selection: an explicit value per family, or nothing (Auto), which
@@ -2854,6 +2880,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : sessionId ? "runtime-default" : "next-message";
       // A staged model switch invalidates every prior model's controls until
       // the scoped capability response arrives; never render/send stale native values.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       const current = modelStateRef.current;
@@ -2961,8 +2990,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     });
   }, [familiar.id, promotableModel, refreshModelState]);
 
+  // `keepFamiliar` moves only this chat: the familiar already uses `runtime`,
+  // and writing it again would clear the familiar's default model.
   const handleSelectRuntime = useCallback(
-    (runtime: string) => {
+    (runtime: string, options?: { keepFamiliar?: boolean }) => {
       const selectionRevision = ++modelSelectionRevisionRef.current;
       // The saved failure belongs to the old runtime, as in handleUseHarnessFix.
       setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
@@ -2970,7 +3001,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setPendingModelOverride(nextModel);
       pendingModelScopeRef.current = "next-message";
       // A runtime switch invalidates the previous runtime's controls before
-      // the async scoped capability refresh returns.
+      // the async scoped capability refresh returns. The Thinking level is
+      // carried: every harness shares one scale of level names.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       // Optimistic: the chip flips immediately; the refetch reconciles.
@@ -2990,7 +3025,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelStateRef.current = optimistic;
       setModelState(optimistic);
       const runtimeMutation = modelMutationQueueRef.current.enqueue(async () => {
-        const res = await fetch("/api/config", {
+        const res = options?.keepFamiliar ? null : await fetch("/api/config", {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -3002,7 +3037,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             },
           }),
         });
-        if (!res.ok) return false;
+        if (res && !res.ok) return false;
         if (sessionId) {
           const handoff = await fetch("/api/chat/model-state", {
             method: "PATCH",
@@ -3019,7 +3054,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // The roster's familiar.harness feeds the empty-state identity line
         // (and anything else reading the familiars list) — refresh it now
         // rather than waiting out the next natural reload.
-        if (res.ok) window.dispatchEvent(new Event("cave:familiars-refresh"));
+        if (res?.ok) window.dispatchEvent(new Event("cave:familiars-refresh"));
         return true;
       }).finally(async () => {
         if (selectionRevision === modelSelectionRevisionRef.current) {
@@ -3079,7 +3114,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     focusTextareaAfterEdit(inputRef);
     announce("Draft added to the composer. Nothing was sent.");
   }, [announce, setInput]);
-  const toggleMobileAutoMode = useCallback(() => {
+  const toggleMobileAutoMode = () => {
     if (autoMissionActive) {
       const statusDraft = autoMissionStatusDraft(input);
       if (statusDraft) {
@@ -3098,7 +3133,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     }
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [announce, autoMissionActive, input, setInput]);
+  };
   // Attachments staged in the composer (50 total, at most 10 non-images) with drag-and-drop
   // (CHAT-D1-03: enter/leave-counted so child transitions don't flicker the
   // overlay; only file drags arm it) and paste-to-attach (CHAT-D1-02).
@@ -3897,7 +3932,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Thumbs votes are stamped with what produced the response (user-requested)
   // so the familiar analytics can aggregate per-model / per-runtime quality —
   // see /api/feedback/message GET + message-feedback-rollup.ts.
-  const feedbackContext = useMemo<FeedbackContext>(() => {
+  const feedbackContext: FeedbackContext = (() => {
     const effective = modelState?.effectiveModel;
     const rawModel = session?.model ?? familiar.model ?? undefined;
     const fallbackModel = visibleModelId(rawModel, familiar.harness ?? undefined) ?? undefined;
@@ -3908,7 +3943,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       runtime: modelHarness,
       ...(sessionId ? { sessionId } : {}),
     };
-  }, [familiar.harness, familiar.id, familiar.model, modelHarness, modelState?.effectiveModel, session?.model, sessionId]);
+  })();
 
   // @-file mentions (CHAT-D1-04). Typing `@` opens a workspace-file picker
   // for the selected predetermined project. The file index is fetched once
@@ -5081,7 +5116,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return;
       }
       if (!runtimeSaved) {
-        setError("Harness selection could not be saved. Your message was not sent.");
+        setError("Your runtime choice wasn’t saved, so nothing was sent. Pick the runtime again, then send.");
+        raiseDebugError({ code: "runtime_switch_failed" });
         return;
       }
     }
@@ -5275,6 +5311,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setBusy(true);
     setError(null);
     setDebugError(null);
+    setModelFixState("idle");
     setLastFailedSend(null);
     setAccessRefusal(null);
     setProjectAccessRoot(null);
@@ -5569,8 +5606,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       if (accessGuard.revoked()) return;
       if (!res.ok) {
+        // Read once, before the message below consumes the body.
+        const refusalBody = res.status === 409 || res.status === 400
+          ? await res.clone().json().catch(() => null) as Record<string, unknown> | null
+          : null;
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
+          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
@@ -5585,7 +5626,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }
         // Resending a model the server refused can only be refused again, so
         // Retry follows the composer and the composer catches up (#6419).
-        const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
+        const modelRefused = /model_runtime_mismatch|unsupported_model_override|unsupported_saved_model|invalid_saved_model|unroutable_opus5_selection/.test(message);
+        const refusedModel = modelRefused
+          ? refusalBody as { harness?: unknown; requestedModel?: unknown; desiredModel?: unknown } | null
+          : null;
         setLastFailedSend(modelRefused ? forgetFailedSendModel(request) : request);
         if (modelRefused) void refreshModelState();
         // A 403 here is the project-access gate: the chat's cwd belongs to no
@@ -5696,6 +5740,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           // code, so the strip offers the sign-in terminal, not only Retry.
           code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
+          // The runtime and model the server named, so the card can offer a
+          // pair that fits instead of a Retry that is refused again (#7062).
+          ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
+          ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
         });
         publishStreamHealth({
           type: "degrade",
@@ -6065,6 +6113,69 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }
 
+  // The server sends a failure before it has finished saving the turn, and
+  // refuses a new one until then. The reply is over for the reader, so the
+  // composer stops saying it streams, and a Retry pressed now waits (#7062).
+  const replySettling = busy && !followingRun && error !== null && lastFailedSend !== null;
+  const [retryWaiting, setRetryWaiting] = useState(false);
+  const retryWhenSettledRef = useRef({ retry: () => {}, stop: () => {} });
+  const retryPending = retryWaiting && error !== null && lastFailedSend !== null;
+  function retryFromErrorCard() {
+    keepFocusInChat();
+    if (busy) setRetryWaiting(true);
+    else retryLastSend();
+  }
+
+  // A refused model (#7062). Both choices send an explicit runtime and model:
+  // leaving either to what is saved can repeat the refusal.
+  const modelFix = lastFailedSend && error
+    ? modelRefusalFix({
+        code: chatErrorCode(error, debugError?.code),
+        failedHarness: debugError?.harness,
+        failedModel: debugError?.model,
+        currentHarness: modelHarness,
+        currentModel: modelState?.effectiveModel,
+      })
+    : null;
+  function refusedModelOptions(model: string): Partial<ChatSendOptions> {
+    return {
+      modelOverride: model,
+      modelOverrideScope: !sessionId ? "next-message" : model ? "session" : "runtime-default",
+    };
+  }
+  async function sendWithFittingRuntime(target: { runtime: string; model: string }) {
+    if (!lastFailedSend || busy || switchingHarnessRef.current) return;
+    const pressed = focusedAccessControl();
+    const generation = sendGenerationRef.current;
+    const chatSession = currentSessionRef.current;
+    switchingHarnessRef.current = true;
+    setModelFixState("saving");
+    await runWithFinally(async () => {
+      handleSelectRuntime(target.runtime, {
+        keepFamiliar: canonicalHarnessId(familiar.harness ?? "") === canonicalHarnessId(target.runtime),
+      });
+      const saved = await runtimeMutationRef.current;
+      if (!viewMountedRef.current || currentSessionRef.current !== chatSession) return;
+      if (!saved) {
+        // Keep the card and both choices: the message is still unsent.
+        runtimeMutationRef.current = null;
+        setModelFixState("failed");
+        return;
+      }
+      setModelFixState("idle");
+      if (sendGenerationRef.current !== generation || !lastFailedSendRef.current) return;
+      keepFocusInChat(pressed);
+      retryFailedSend(refusedModelOptions(target.model));
+    }, () => {
+      switchingHarnessRef.current = false;
+    });
+  }
+  function sendWithFittingModel(model: string) {
+    keepFocusInChat();
+    setModelFixState("idle");
+    retryFailedSend(refusedModelOptions(model));
+  }
+
   function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
     if (!lastFailedSend || busy) return;
     setError(null);
@@ -6102,6 +6213,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (!pressed) return;
     focusReturnRef.current = { from: pressed, until: Date.now() + ACCESS_FOCUS_RETURN_MS };
   }
+
+  useEffect(() => { retryWhenSettledRef.current = { retry: () => { keepFocusInChat(); retryFailedSend(); }, stop: cancelSend }; });
+  useEffect(() => {
+    if (!retryWaiting) return;
+    if (!retryPending) { setRetryWaiting(false); return; }
+    if (!busy) {
+      setRetryWaiting(false);
+      retryWhenSettledRef.current.retry();
+      return;
+    }
+    if (!replySettling) return;
+    // A server that never finishes must not strand the Retry.
+    const timer = setTimeout(() => retryWhenSettledRef.current.stop(), RETRY_SETTLE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [busy, replySettling, retryPending, retryWaiting]);
 
   function retryWithAccess(mode: CommandPermissionMode) {
     if (!lastFailedSend || busy) return;
@@ -6269,7 +6395,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         runtimeMutationRef.current = runtimeMutation.then((response) => response.ok, () => false);
         const res = await runtimeMutation;
         if (!res.ok) {
-          setError(`Could not switch harness (${res.status}). Try again from the composer's runtime picker.`);
+          setError(SWITCH_RUNTIME_FAILED);
+          raiseDebugError({ code: "runtime_switch_failed" });
           return;
         }
         if (selectionRevision !== modelSelectionRevisionRef.current) return;
@@ -6282,7 +6409,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // the newly selected runtime instead of forwarding a stale model id.
         retryFailedSend({ modelOverride: null, modelOverrideScope: undefined });
       }, () => {
-        setError("Could not switch harness. Try again from the composer's runtime picker.");
+        setError(SWITCH_RUNTIME_FAILED);
+        raiseDebugError({ code: "runtime_switch_failed" });
       }),
       () => {
         switchingHarnessRef.current = false;
@@ -6312,7 +6440,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setError(null);
         retryLastSend();
       } else {
-        setError(`Could not add project: ${result.error}`);
+        setError(result.error);
+        raiseDebugError({ code: "project_add_failed" });
       }
     }, () => {
       setAddingProject(false);
@@ -7522,7 +7651,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         });
         const json = await res.json().catch(() => ({ ok: false }));
         if (!res.ok || !json.ok) {
-          setError(json.error ?? (archived ? "archive failed" : "unarchive failed"));
+          setError(json.error ?? "Nothing changed. Try again in a moment.");
+          raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
           return;
         }
         announce(archived ? "Chat archived — it won't appear in the rail." : "Chat restored to the rail.");
@@ -7533,13 +7663,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onBack?.(sessionId);
         }
       }, (err) => {
-        setError(err instanceof Error ? err.message : archived ? "archive failed" : "unarchive failed");
+        setError(err instanceof Error ? err.message : "Nothing changed. Try again in a moment.");
+        raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
       }),
       () => {
         setArchiving(false);
       },
     );
-  }, [announce, archiving, onBack, onSessionRemoved, onSessionsChanged, sessionId, setError]);
+  }, [announce, archiving, onBack, onSessionRemoved, onSessionsChanged, raiseDebugError, sessionId, setError]);
 
   const deleteChat = async () => {
     if (!sessionId || deleting) return;
@@ -7550,14 +7681,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
         const json = await res.json().catch(() => ({ ok: false }));
         if (!res.ok || !json.ok) {
-          setError(json.error ?? "delete failed");
+          setError(json.error ?? "Nothing was deleted. Try again in a moment.");
+          raiseDebugError({ code: "chat_delete_failed" });
           return;
         }
         onSessionsDeleted([sessionId]);
         onSessionRemoved?.(sessionId, "deleted");
         onBack?.(sessionId);
       }, (err) => {
-        setError(err instanceof Error ? err.message : "delete failed");
+        setError(err instanceof Error ? err.message : "Nothing was deleted. Try again in a moment.");
+        raiseDebugError({ code: "chat_delete_failed" });
       }),
       () => {
         setDeleting(false);
@@ -7714,6 +7847,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const uiBlockHost = useMemo<UiBlockHost>(
     () => ({ prefill: offlineReadOnly ? null : prefillComposerFromUiBlock, announce }),
     [offlineReadOnly, prefillComposerFromUiBlock, announce],
+  );
+  // Handoff cards send their document to another familiar through the
+  // workspace's verified new-chat launch; they need the roster and this chat.
+  const handoffDelivery = useMemo<HandoffDeliveryContextValue>(
+    () => ({
+      sourceSessionId: sessionId ?? null,
+      sourceFamiliar: { id: familiar.id, name: familiar.display_name || familiar.id },
+      familiars,
+      projectRoot: activeProjectRoot || null,
+      canSend: !offlineReadOnly,
+    }),
+    [sessionId, familiar.id, familiar.display_name, familiars, activeProjectRoot, offlineReadOnly],
   );
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
   const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
@@ -8281,7 +8426,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 onSelect={syncComposerCaret}
                 onPaste={handlePaste}
                 placeholder={
-                  busy
+                  replySettling
+                    ? "Saving the failed reply…"
+                    : busy
                     ? "Streaming… (send to queue · esc to cancel)"
                     : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
                     : recommendedNextPath
@@ -8413,7 +8560,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                         aria-label="Queue message"
                       />
                     ) : null}
-                    {busy ? (
+                    {busy && !replySettling ? (
                       <CovenButton
                         type="button"
                         variant="destructive"
@@ -8487,6 +8634,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   return (
     <UiBlockHostContext.Provider value={uiBlockHost}>
+    <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
@@ -9046,7 +9194,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           canRetry={!!lastFailedSend && !projectRootRequired}
           busy={busy}
-          onRetry={retryLastSend}
+          retryPending={retryPending}
+          failedHarness={debugError?.harness}
+          currentHarness={modelHarness}
+          modelFix={modelFix ? {
+            ...modelFix,
+            state: modelFixState,
+            // Moving also changes what this familiar's new chats use.
+            changesFamiliar: modelFix.move && canonicalHarnessId(familiar.harness ?? "") !== canonicalHarnessId(modelFix.move.runtime)
+              ? familiar.display_name : null,
+            onMove: () => { if (modelFix.move) void sendWithFittingRuntime(modelFix.move); },
+            onStay: () => { if (modelFix.stay) sendWithFittingModel(modelFix.stay.model); },
+          } : undefined}
+          draftWaiting={Boolean(input.trim())}
+          onRetry={retryFromErrorCard}
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
@@ -9127,6 +9288,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               : undefined
           }
           onDismiss={() => {
+            keepFocusInChat();
             projectsRetryCarry.drop();
             setLastFailedSend(null);
             setError(null);
@@ -9240,6 +9402,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       </Modal>
     </section>
+    </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
   );
 });
@@ -10229,6 +10392,9 @@ function TurnRowImpl({
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
+      {!pending && !turn.error && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
+        <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+      )}
       {streamingFlowOpsActive && streamingFlowOps
         ? streamingFlowOps.pieces.map((piece) =>
             piece.kind === "flow-ops" ? (

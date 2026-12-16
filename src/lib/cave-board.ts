@@ -54,6 +54,7 @@ import {
 } from "@/lib/board-agentic-enhance";
 import { isAutoApplyAllowed } from "@/lib/agentic-recommendations";
 import { canonicalHarnessId } from "@/lib/harness-adapters";
+import { normalizePsycheObservationReference } from "@/lib/psyche-observation";
 import {
   assertValidOrchestration,
   dependenciesOf,
@@ -296,7 +297,8 @@ function backfillCard(c: Card | LegacyCard): Card {
   // Both link derivations feed back into `links` so a card's URL list stays the
   // union of everything attached, regardless of which source added it.
   const links = mergeLinksWithAsana(mergeLinksWithGitHub(normalizeLinks(c.links), github), asana);
-  return {
+  const psycheObservation = normalizePsycheObservationReference(c.psycheObservation);
+  const card: Card = {
     ...c,
     status: statusForLifecycle(lifecycle, c.status),
     cwd: normalizeCwd(c.cwd),
@@ -322,6 +324,9 @@ function backfillCard(c: Card | LegacyCard): Card {
     orchestrationAudit: Array.isArray(c.orchestrationAudit) ? c.orchestrationAudit : [],
     agenticEnhance: normalizeAgenticEnhance(c.agenticEnhance),
   } as Card;
+  if (psycheObservation) card.psycheObservation = psycheObservation;
+  else delete card.psycheObservation;
+  return card;
 }
 
 function migrateProjectId(card: Card, projects: Awaited<ReturnType<typeof loadProjects>>): Card {
@@ -1574,6 +1579,11 @@ async function updateCardLocked(
     nextStep: "nextStep" in patch ? patch.nextStep ?? null : current.nextStep ?? null,
     orchestrationAudit: current.orchestrationAudit ?? [],
   };
+  const psycheObservation = normalizePsycheObservationReference(
+    "psycheObservation" in patch ? patch.psycheObservation : current.psycheObservation,
+  );
+  if (psycheObservation) next.psycheObservation = psycheObservation;
+  else delete next.psycheObservation;
   // Only loading a version 1 board sets the legacy marker. No patch can set
   // it, and a write that names the task's dependencies settles it (#6258).
   if (current.predatesDependencies === true && !("dependencies" in patch)) {
