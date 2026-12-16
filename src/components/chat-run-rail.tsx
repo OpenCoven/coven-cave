@@ -8,7 +8,8 @@
  * The plan can appear before any tool calls have been made.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import {
   runRailCommandPreview,
   runRailDuration,
@@ -47,11 +48,7 @@ const ACTIVITY_MAP_MIN_ROW_WIDTH = 1280;
  */
 function useNow(active: boolean, intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [active, intervalMs]);
+  useVisibleInterval(() => setNow(Date.now()), intervalMs, active);
   return now;
 }
 

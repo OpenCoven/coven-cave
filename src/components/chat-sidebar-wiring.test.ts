@@ -560,7 +560,7 @@ assert.match(
 );
 assert.match(
   workspaceSidebar,
-  /<ul aria-label=\{name\}>/,
+  /<ul id=\{listId\} aria-label=\{name\}>/,
   "each nested conversation list has an accessible project name",
 );
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "ChatSidebar should not render the user plan footer");

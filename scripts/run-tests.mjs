@@ -17,15 +17,16 @@
 // `*.test.ts` / `*.test.tsx` / `*.test.mjs` on disk is not listed (or
 // allowlisted there).
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Suite name -> ordered list of repo-relative test file paths. */
 export const SUITES = {
   app: [
+    "src/components/reply-attribution.behavior.test.tsx",
     "src/lib/signal-sweep-identity.test.ts",
     "src/lib/signal-sweep-launch.test.ts",
     "src/lib/first-use-execution.test.ts",
@@ -83,6 +84,7 @@ export const SUITES = {
     "src/lib/use-code-rail.test.ts",
     "src/lib/initial-prompt-handoff.test.ts",
     "src/lib/cave-board-retention.test.ts",
+    "src/lib/server/psyche-observation-reader.test.ts",
     "src/lib/cave-board-backfill-idempotence.test.ts",
     "src/components/board-retention.test.ts",
     "src/lib/workspace-tiles.test.ts",
@@ -187,6 +189,9 @@ export const SUITES = {
     "src/lib/streaming-turn-view-model.test.ts",
     "src/lib/use-stick-to-bottom.test.ts",
     "src/lib/model-control-capabilities.test.ts",
+    "src/lib/thinking-levels.test.ts",
+    "src/lib/handoff-document.test.ts",
+    "src/lib/handoff-deliveries.test.ts",
     "src/lib/chat-transcript-groups.test.ts",
     "src/components/chat-view-chunk-coalescing.test.ts",
     "src/lib/child-spawn-window.test.ts",
@@ -201,10 +206,11 @@ export const SUITES = {
     "src/lib/x-articles.test.ts",
     "src/lib/tweet-thread-protocol.test.ts",
     "src/lib/tweet-thread-validation.test.ts",
-    "src/lib/tweet-thread-scoring.test.ts",
     "src/lib/tweet-thread-blinding.test.ts",
     "scripts/tweet-thread-protocol-drift.test.mjs",
     "scripts/tweet-thread-validator.test.mjs",
+    "src/lib/server/bounded-lru-cache.test.ts",
+    "scripts/react-compiler-bailouts.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",
@@ -296,6 +302,7 @@ export const SUITES = {
     "scripts/enforce-branch-cap.test.mjs",
     "scripts/branch-cap-workflow.test.mjs",
     "scripts/codeql-workflow.test.mjs",
+    "scripts/security-policy.test.mjs",
     "scripts/signed-registry-config.test.mjs",
     "scripts/check-x-app-release.test.mjs",
     "src/components/open-coven-tools-update.test.ts",
@@ -412,7 +419,6 @@ export const SUITES = {
     "src/lib/chat-queue-followups.test.ts",
     "src/lib/chat-review-requests.test.ts",
     "src/lib/own-pr-review.test.ts",
-    "src/lib/own-pr-auto-review.test.ts",
     "src/components/own-pr-review-wiring.test.ts",
     "src/components/settings-reviews.test.ts",
     "src/lib/chat-starter-suggestions.test.ts",
@@ -509,6 +515,7 @@ export const SUITES = {
     "src/lib/flow/flow-builder-state.test.ts",
     "src/lib/flow/flow-builder-context.test.ts",
     "src/lib/flow/flow-builder-store.test.ts",
+    "src/lib/flow/workflow-activation.test.ts",
     "src/lib/flow/flow-builder-layout.test.ts",
     "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
     "src/components/workflow-builder/workflow-builder-wiring.test.ts",
@@ -928,6 +935,7 @@ export const SUITES = {
     "src/lib/shared-json-fetch.test.ts",
     "src/lib/shared-requests.test.ts",
     "src/lib/use-pausable-poll.behavior.test.tsx",
+    "src/lib/use-visible-interval.test.tsx",
   "src/components/automations/ritual-finished-group.behavior.test.tsx",
     // event plane client manager and React hook (#5833)
     "src/lib/cave-event-plane-client.test.ts",
@@ -1136,7 +1144,6 @@ export const SUITES = {
     "src/lib/automations/automation-entry.test.ts",
     "src/lib/automations/cron-health.test.ts",
     "src/lib/automations/cron-detail-state.test.ts",
-    "src/lib/automations/daemon-projection.test.ts",
     "src/lib/automations/live-run.test.ts",
     "src/lib/automations/list-input.test.ts",
     "src/lib/automations/run-status.test.ts",
@@ -1484,6 +1491,8 @@ export const SUITES = {
     "scripts/plan-doc-checkbox-hygiene.test.mjs",
     "src/components/ui/select.test.ts",
     "src/components/ui/select.behavior.test.tsx",
+    "src/components/handoff-send-dialog.behavior.test.tsx",
+    "src/components/thinking-level-control.behavior.test.tsx",
     "src/components/new-chat-launch.behavior.test.tsx",
     "src/components/ui/context-menu.test.ts",
     "src/components/ui/undo-toast.test.ts",
@@ -1527,7 +1536,7 @@ export const SUITES = {
     "src/components/ui/chart.test.tsx",
     "src/components/security/sidecar-auth-bridge.test.ts",
     "src/components/familiar-switcher.test.ts",
-    "src/components/familiar-menu-bar.test.ts",
+    "src/components/page-owned-chrome.test.ts",
     "src/components/needs-you-popover.test.ts",
     "src/components/top-bar-polish.test.ts",
     "src/components/menu-bar-icon-size.test.ts",
@@ -1596,6 +1605,8 @@ export const SUITES = {
     "src/components/settings-multihost.test.ts",
   ],
   api: [
+    "src/lib/server/reply-attribution.test.ts",
+    "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
     "src/app/api/chat/signal-sweeps/route.integration.test.ts",
     "src/lib/server/signal-sweep-store.test.ts",
     "src/app/api/chat/send/coven-write-scope-refresh.test.ts",
@@ -1621,6 +1632,7 @@ export const SUITES = {
     "scripts/heap-limits.test.mjs",
     "scripts/sync-runtimes.test.mjs",
     "scripts/surface-claim-guard.test.mjs",
+    "scripts/bounded-log.test.mjs",
     "scripts/worktree-guard.test.mjs",
     "scripts/worktree-autolock.test.mjs",
     "scripts/worktree-retention-push.test.mjs",
@@ -1923,6 +1935,7 @@ export const SUITES = {
     "src/app/api/chat/send/route-project-mentions.integration.test.ts",
     "src/app/api/chat/send/route-claude-availability.integration.test.ts",
     "src/app/api/chat/send/route-claude-write-scope.integration.test.ts",
+    "src/app/api/chat/send/route-claude-thinking-levels.integration.test.ts",
     "src/app/api/chat/send/route-claude-write-scope-legacy.integration.test.ts",
     "src/app/api/chat/send/route-claude-write-scope-no-permission.integration.test.ts",
     "src/app/api/chat/send/route-revoked-project-admission.integration.test.ts",
@@ -2665,6 +2678,7 @@ const ALIAS_LOADER = new Set([
   "src/app/api/local-models/route.test.ts",
   "src/app/api/chat/send/route-claude-availability.integration.test.ts",
   "src/app/api/chat/send/route-claude-write-scope.integration.test.ts",
+  "src/app/api/chat/send/route-claude-thinking-levels.integration.test.ts",
   "src/app/api/chat/send/route-claude-write-scope-legacy.integration.test.ts",
   "src/app/api/chat/send/route-claude-write-scope-no-permission.integration.test.ts",
   "src/app/api/chat/send/route-revoked-project-admission.integration.test.ts",
@@ -2938,6 +2952,9 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 // Rendered TSX interaction tests run through Vitest's Vite transform rather
 // than Node's type stripper, which intentionally does not transform JSX.
 const VITEST_TESTS = new Set([
+  "src/components/reply-attribution.behavior.test.tsx",
+  "src/lib/server/reply-attribution.test.ts",
+  "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
   "src/components/new-chat-launch.behavior.test.tsx",
   "src/components/workflow-builder/flow-ops-card.behavior.test.tsx",
   "src/lib/server/github-device-login.test.ts",
@@ -2990,6 +3007,7 @@ const VITEST_TESTS = new Set([
   "src/server-startup-worker-shutdown.behavior.test.ts",
   "src/server-packaged-parent-lease.behavior.test.ts",
   "src/lib/use-pausable-poll.behavior.test.tsx",
+  "src/lib/use-visible-interval.test.tsx",
   "src/lib/use-cave-event-plane.test.tsx",
   "src/lib/use-reply-recommendation.behavior.test.tsx",
   "src/app/wikis/wiki-page.test.tsx",
@@ -3047,6 +3065,8 @@ const VITEST_TESTS = new Set([
   // Topic Discovery (Unit 2): rendered JSX + hook through react-test-renderer.
   // drives the Studio config + review dialogs through react-test-renderer
   "src/components/ui/select.behavior.test.tsx",
+  "src/components/handoff-send-dialog.behavior.test.tsx",
+  "src/components/thinking-level-control.behavior.test.tsx",
   "src/components/role-surfaces/researcher-surface-loader.test.tsx",
   "src/components/voice-provider-settings.test.tsx",
   "src/components/vault-panel.behavior.test.tsx",
@@ -3110,7 +3130,56 @@ function runSuitePreflights(names, root) {
   }
 }
 
-function main(argv) {
+/**
+ * Node tests that touch shared repo-relative output paths or require exclusive
+ * execution run serially after the batched Vitest pass and before the worker
+ * pool. Keep this list minimal and documented.
+ */
+const SERIAL_NODE_TESTS = new Set([
+  // Writes public/sandbox/{react-runtime,tailwind}.js in place.
+  "scripts/build-sandbox-runtime.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/contract-fixture.* in place.
+  "scripts/export-client-v1-contract.test.mjs",
+  // Temporarily mutates tracked src/lib/server/client-v1/hpke-bound-v1-vectors.* in place.
+  "scripts/export-client-v1-hpke-vectors.test.mjs",
+]);
+
+function makeSecretEnv(secretRoot) {
+  return {
+    ...process.env,
+    COVEN_VAULT_FILE: path.join(secretRoot, "vault.yaml"),
+    COVEN_CAVE_ENV_FILE: path.join(secretRoot, ".env.local"),
+    COVEN_CAVE_LOCAL_VAULT_FILE: path.join(secretRoot, "local-vault.enc.json"),
+    COVEN_CAVE_LOCAL_VAULT_KEY_FILE: path.join(secretRoot, "local-vault.key"),
+  };
+}
+
+function runNodeTestAsync(file, root, env) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, nodeArgsFor(file), {
+      cwd: root,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", (err) => {
+      resolve({ file, status: 1, stdout, stderr: `${stderr}\n${err.message}` });
+    });
+    child.on("close", (code, signal) => {
+      resolve({
+        file,
+        status: code ?? (signal ? 1 : 0),
+        stdout,
+        stderr,
+      });
+    });
+  });
+}
+
+async function main(argv) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   let names = argv.length ? argv : ["all"];
   if (names.includes("all")) names = Object.keys(SUITES);
@@ -3121,40 +3190,139 @@ function main(argv) {
   }
   runSuitePreflights(names, root);
   const list = names.flatMap((n) => SUITES[n]);
-  console.log(`running ${list.length} test file(s) [${names.join(", ")}]`);
-  const secretRoot = mkdtempSync(path.join(tmpdir(), "coven-test-secrets-"));
-  const testEnv = {
-    ...process.env,
-    COVEN_VAULT_FILE: path.join(secretRoot, "vault.yaml"),
-    COVEN_CAVE_ENV_FILE: path.join(secretRoot, ".env.local"),
-    COVEN_CAVE_LOCAL_VAULT_FILE: path.join(secretRoot, "local-vault.enc.json"),
-    COVEN_CAVE_LOCAL_VAULT_KEY_FILE: path.join(secretRoot, "local-vault.key"),
+  const defaultConcurrency = Math.max(1, Math.min(availableParallelism(), 6));
+  const requestedConcurrency = Number(process.env.COVEN_TEST_CONCURRENCY);
+  const concurrency = Number.isInteger(requestedConcurrency) && requestedConcurrency >= 1
+    ? requestedConcurrency
+    : defaultConcurrency;
+  const batchVitest = process.env.COVEN_TEST_BATCH_VITEST !== "0";
+
+  const vitestFiles = list.filter((f) => VITEST_TESTS.has(f));
+  const serialNodeFiles = list.filter((f) => !VITEST_TESTS.has(f) && SERIAL_NODE_TESTS.has(f));
+  const parallelNodeFiles = list.filter((f) => !VITEST_TESTS.has(f) && !SERIAL_NODE_TESTS.has(f));
+
+  console.log(
+    `running ${list.length} test file(s) [${names.join(", ")}] `
+    + `(vitest: ${vitestFiles.length}${batchVitest ? " batched" : " serial"}, `
+    + `node: ${parallelNodeFiles.length + serialNodeFiles.length} @ concurrency ${concurrency})`,
+  );
+
+  const secretRoots = [];
+  const allocateSecretEnv = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "coven-test-secrets-"));
+    secretRoots.push(dir);
+    return makeSecretEnv(dir);
   };
+
   let passed = 0;
   try {
-    for (const file of list) {
-      const args = VITEST_TESTS.has(file)
-        ? ["./node_modules/vitest/vitest.mjs", "run", file]
-        : nodeArgsFor(file);
-      const res = spawnSync(process.execPath, args, {
-        stdio: "inherit",
-        cwd: root,
-        env: testEnv,
-      });
-      if (res.status !== 0) {
-        console.error(`\n✗ FAILED: ${file}  (${passed} passed before it)`);
-        process.exitCode = res.status ?? 1;
-        return;
+    // 1. Run Vitest files in a single batched invocation to amortize cold Vite/Vitest boot.
+    if (vitestFiles.length > 0) {
+      const vitestEnv = allocateSecretEnv();
+      if (batchVitest) {
+        const res = spawnSync(
+          process.execPath,
+          ["./node_modules/vitest/vitest.mjs", "run", `--maxWorkers=${concurrency}`, ...vitestFiles],
+          { stdio: "inherit", cwd: root, env: vitestEnv },
+        );
+        if (res.status !== 0) {
+          console.error(`\n✗ FAILED: batched vitest suite (${vitestFiles.length} file(s))`);
+          process.exitCode = res.status ?? 1;
+          return;
+        }
+        passed += vitestFiles.length;
+      } else {
+        for (const file of vitestFiles) {
+          const res = spawnSync(
+            process.execPath,
+            ["./node_modules/vitest/vitest.mjs", "run", file],
+            { stdio: "inherit", cwd: root, env: vitestEnv },
+          );
+          if (res.status !== 0) {
+            console.error(`\n✗ FAILED: ${file}  (${passed} passed before it)`);
+            process.exitCode = res.status ?? 1;
+            return;
+          }
+          passed++;
+        }
       }
-      passed++;
+    }
+
+    // 2. Run serial allowlisted node tests sequentially.
+    if (serialNodeFiles.length > 0) {
+      const serialEnv = allocateSecretEnv();
+      for (const file of serialNodeFiles) {
+        const res = spawnSync(process.execPath, nodeArgsFor(file), {
+          stdio: "inherit",
+          cwd: root,
+          env: serialEnv,
+        });
+        if (res.status !== 0) {
+          console.error(`\n✗ FAILED: ${file}  (${passed} passed before it)`);
+          process.exitCode = res.status ?? 1;
+          return;
+        }
+        passed++;
+      }
+    }
+
+    // 3. Run remaining node tests in a bounded worker pool (or serially when concurrency === 1).
+    if (parallelNodeFiles.length > 0) {
+      if (concurrency === 1) {
+        const serialEnv = allocateSecretEnv();
+        for (const file of parallelNodeFiles) {
+          const res = spawnSync(process.execPath, nodeArgsFor(file), {
+            stdio: "inherit",
+            cwd: root,
+            env: serialEnv,
+          });
+          if (res.status !== 0) {
+            console.error(`\n✗ FAILED: ${file}  (${passed} passed before it)`);
+            process.exitCode = res.status ?? 1;
+            return;
+          }
+          passed++;
+        }
+      } else {
+        let nextIndex = 0;
+        let failedResult = null;
+        const workerCount = Math.min(concurrency, parallelNodeFiles.length);
+        const workers = Array.from({ length: workerCount }, async () => {
+          const workerEnv = allocateSecretEnv();
+          while (!failedResult) {
+            const idx = nextIndex++;
+            if (idx >= parallelNodeFiles.length) break;
+            const file = parallelNodeFiles[idx];
+            const res = await runNodeTestAsync(file, root, workerEnv);
+            if (res.status !== 0) {
+              if (!failedResult) failedResult = res;
+              break;
+            }
+            passed++;
+            if (passed % 100 === 0) {
+              console.log(`  ... ${passed}/${list.length} test file(s) passed`);
+            }
+          }
+        });
+        await Promise.all(workers);
+        if (failedResult) {
+          if (failedResult.stdout) process.stdout.write(failedResult.stdout);
+          if (failedResult.stderr) process.stderr.write(failedResult.stderr);
+          console.error(`\n✗ FAILED: ${failedResult.file}  (${passed} passed before it)`);
+          process.exitCode = failedResult.status ?? 1;
+          return;
+        }
+      }
     }
   } finally {
-    rmSync(secretRoot, { recursive: true, force: true });
+    for (const dir of secretRoots) {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
   console.log(`\n✓ ${passed} test file(s) passed [${names.join(", ")}]`);
 }
 
 // Run only when invoked directly, so check-tests-wired.mjs can import SUITES.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 }

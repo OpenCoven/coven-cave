@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/settings-controls";
 import { TextInput } from "@/components/ui/text-input";
 import type { AccessState } from "@/lib/projects/access-page";
+import { detectRemote } from "@/lib/projects/detect-remote";
 import {
   folderLeaf,
   hasFieldErrors,
@@ -27,17 +28,6 @@ const EMPTY: NewProjectDraft = { folder: "", name: "", repo: "" };
 
 type Touched = { folder: boolean; name: boolean; repo: boolean };
 const UNTOUCHED: Touched = { folder: false, name: false, repo: false };
-
-/** The folder's GitHub `origin` as `owner/repo`, or null. Read-only on the server. */
-async function detectRemote(folder: string, signal: AbortSignal): Promise<string | null> {
-  try {
-    const res = await fetch(`/api/fs-browse?remote=1&dir=${encodeURIComponent(folder)}`, { signal });
-    const json = (await res.json()) as { ok?: boolean; remote?: string | null };
-    return res.ok && json.ok && typeof json.remote === "string" ? json.remote : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Register a folder as a project: infer, then ask (#6845). Choosing a folder

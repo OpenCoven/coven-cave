@@ -494,3 +494,218 @@
 .chat-inner-rail__spine-stack > .chat-header-group-btn {
   margin-block: var(--space-2);
 }
+
+/* ── Session list card polish ──────────────────────────────────────────────
+   Each row reads as a tappable card: a faint leading-edge accent on hover and
+   a refined model pill. Purely additive over the row's inline Tailwind
+   background/active states. (The "live" half of this block — a pulsing status
+   dot and an accent-tinted "Active now…" preview — retired in cave-n3jg2 when
+   the dot became the familiar's avatar with a breathing ring and the preview
+   stopped restating the status.) */
+.chat-list-row {
+  transition:
+    background var(--duration-fast, 120ms) var(--ease-standard, ease),
+    box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+.chat-list-row:hover {
+  box-shadow: inset 2px 0 0 0 color-mix(in oklch, var(--accent-presence) 45%, transparent);
+}
+/* Active rows already show the solid absolute accent bar — no hover hairline. */
+.chat-list-row[data-active="true"]:hover {
+  box-shadow: none;
+}
+
+/* Model chip → a clean, consistent pill. */
+.chat-list-row-model {
+  border: 1px solid color-mix(in oklch, var(--border-hairline) 80%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
+}
+
+/* The running row's live signal moved onto the familiar avatar as a breathing
+   ring (cave-n3jg2, chat-list.css). The halo that used to pulse the status dot
+   would now pulse the avatar behind that ring — two animations saying the same
+   thing — and the preview line no longer restates the status, so its live tint
+   had nothing left to tint. */
+
+/* PR-status badge — replaces the status dot when a thread's work reached a
+   pull request. GitHub's own state colors: open green, merged the presence
+   accent (matching the composer chip), closed red, draft muted. An unverified
+   state (a task lifecycle word, not a GitHub PR state) reads muted too —
+   the badge claims the link without asserting a state. */
+.chat-list-pr-badge {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 -2px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-success);
+}
+.chat-list-pr-badge:hover {
+  background: color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.chat-list-pr-badge[data-pr-state="merged"] {
+  color: var(--accent-presence);
+}
+.chat-list-pr-badge[data-pr-state="closed"] {
+  color: var(--color-danger);
+}
+.chat-list-pr-badge[data-pr-state="draft"] {
+  color: var(--text-muted);
+}
+.chat-list-pr-badge[data-pr-state="unknown"] {
+  color: var(--text-muted);
+}
+
+
+@media (max-width: 767px) {
+  .chat-list-surface {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .chat-list-dossier {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    background: color-mix(in oklch, var(--bg-base) 96%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .chat-list-dossier > * {
+    min-width: 0;
+  }
+
+  .chat-list-scroll {
+    padding-bottom: calc(96px + var(--sai-bottom));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chat-list-search-control,
+  .chat-list-filter-button,
+  .chat-list-new-button {
+    min-height: var(--touch-target);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-list-search-control input {
+    min-height: var(--touch-target);
+  }
+
+  .chat-list-filter-button {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+
+  .chat-list-new-button {
+    padding-inline: 14px;
+  }
+
+  .chat-list-group-new {
+    right: 6px;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin-top: -12px;
+  }
+
+  .chat-list-footer {
+    display: none;
+  }
+
+  .chat-list-row {
+    display: grid;
+    grid-template-columns: 24px 14px minmax(0, 1fr);
+    grid-template-areas:
+      "handle dot content"
+      ". . actions";
+    gap: 6px 10px;
+    padding: 14px var(--space-3);
+  }
+
+  .chat-list-drag-handle {
+    position: static;
+    grid-area: handle;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin: -10px 0 0 -10px;
+    opacity: 1;
+  }
+
+  .chat-list-status-dot {
+    grid-area: dot;
+  }
+
+  .chat-list-row-content {
+    grid-area: content;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  .chat-list-row-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .chat-list-row-tags {
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-1);
+  }
+
+  .chat-list-row-time {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-list-row-title {
+    max-width: 100%;
+  }
+
+  .chat-list-row-actions,
+  .chat-list-row-confirm {
+    grid-area: actions;
+    justify-content: flex-end;
+    align-self: start;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* Coarse pointers consolidate the row actions into one ⋯ menu — a single
+     trigger doesn't earn its own grid row, so it sits inline top-right and
+     the row tightens by a full band. */
+  .chat-list-row:has(.chat-list-row-actions--compact) {
+    grid-template-columns: 24px 14px minmax(0, 1fr) auto;
+    grid-template-areas: "handle dot content actions";
+  }
+
+  .chat-list-row-actions > button {
+    display: grid;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    place-items: center;
+    border-radius: 10px;
+    padding: 0;
+    opacity: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-list-row-confirm > button {
+    min-height: 36px;
+    padding-inline: var(--space-3);
+  }
+}

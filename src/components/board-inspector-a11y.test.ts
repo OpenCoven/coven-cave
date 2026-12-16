@@ -129,7 +129,7 @@ assert.match(
 );
 assert.match(
   src,
-  /onCardReplaced\(body\.card as Card\)/,
+  /onCardReplaced\(result\.card\)/,
   "the persisted route response replaces the local card instead of applying a client patch",
 );
 assert.match(
@@ -194,7 +194,7 @@ assert.match(
 );
 assert.match(
   src,
-  /sequence !== mutationSequenceRef\.current/,
+  /sequence === mutationSequenceRef\.current/,
   "an older mutation response is ignored after a newer request supersedes it",
 );
 assert.match(

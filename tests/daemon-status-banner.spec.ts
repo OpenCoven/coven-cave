@@ -109,7 +109,16 @@ test.describe("daemon status banner", () => {
     const detail = banner.locator(".shell-banner__detail code");
     await expect(detail).toBeVisible();
     await expect(detail).toHaveText(RAW);
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
     await page.setViewportSize({ width: 320, height: 720 });
+    // Desktop keeps the button at the sidebar's foot, phones in the top bar, so
+    // crossing between them closes the notice; it opens again from the top bar.
+    if (wide) {
+      await expect(tray).toHaveCount(0);
+      await status.click();
+      await banner.getByRole("button", { name: "Details" }).click();
+      await expect(detail).toBeVisible();
+    }
     expect(await banner.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const title = await banner.locator(".shell-banner__title").boundingBox();
     const retry = await banner.getByRole("button", { name: "Retry" }).boundingBox();

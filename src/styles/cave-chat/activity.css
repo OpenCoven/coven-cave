@@ -1583,3 +1583,142 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   margin-block: 0;
   margin-inline: auto;
 }
+
+/* Codex inline file-edit card: a mutation tool call rendered visibly in the
+   chat transcript. The summary stays compact; expanding shows the diff body
+   using the same details pattern as other tool calls. */
+/* The inline edit card shares .cave-tool-block's framing (cave-chat/activity.css):
+   a hairline card standing alone, a flat row inside the work line. This sheet
+   owns only its summary grid and actions. */
+.cave-edit-card {
+  display: block;
+  font-size: var(--text-sm);
+}
+.cave-edit-card > .ui-disclosure__header {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cave-edit-card .cave-edit-card__summary {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.cave-edit-card .ui-disclosure__label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.cave-edit-card__icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.cave-edit-card__body {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cave-edit-card > .cave-tool-io {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+  padding-top: var(--space-2);
+}
+.cave-edit-card__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.cave-edit-card__stat {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+}
+.cave-edit-card__ins {
+  color: var(--color-success);
+}
+.cave-edit-card__del {
+  color: var(--color-danger);
+}
+.cave-edit-card__review {
+  flex: none;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.cave-edit-card__review:hover {
+  background: color-mix(in oklch, var(--text-primary) 8%, transparent);
+  color: var(--text-primary);
+}
+.cave-edit-card__actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.cave-edit-card__undo {
+  flex: none;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.cave-edit-card__undo:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--text-primary) 8%, transparent);
+  color: var(--text-primary);
+}
+.cave-edit-card__undo:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cave-edit-card__undo--confirm {
+  color: var(--color-danger);
+  border-color: color-mix(in oklch, var(--color-danger) 45%, transparent);
+}
+.cave-edit-card__undo--confirm:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
+}
+.cave-edit-card__reverted {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.cave-edit-card__error {
+  flex: 0 1 auto;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+}
+/* Review modal for edits the Changes panel can't show (file outside the
+   project root, or no repo-linked session): this edit's diff, full-size. */
+.cave-review-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cave-review-modal__path {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

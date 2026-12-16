@@ -55,6 +55,9 @@ if (soakPerformance && (!Number.isInteger(soakMinutes)
 }
 const fixtureTmpRoot = browserPerformance ? performanceStateRoot! : tmpdir();
 const productionE2E = !!process.env.CI || browserPerformance;
+// Multi-shard CI workflows build `.next/standalone` once and pass
+// `CAVE_E2E_SKIP_BUILD=1` to shards that already extracted that artifact.
+const reusePrebuiltE2E = productionE2E && process.env.CAVE_E2E_SKIP_BUILD === "1";
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const E2E_RUN_ID = randomUUID();
 const E2E_PROJECTS_PATH = join(fixtureTmpRoot, `cave-e2e-projects-${E2E_RUN_ID}.json`);
@@ -384,7 +387,9 @@ export default defineConfig({
   ),
   webServer: {
     command: productionE2E
-      ? `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`
+      ? reusePrebuiltE2E
+        ? `node scripts/start-playwright-production.mjs ${PORT}`
+        : `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`
       : `pnpm exec next dev -H 127.0.0.1 -p ${PORT}`,
     url: BASE_URL,
     stdout: productionE2E ? "pipe" : "ignore",

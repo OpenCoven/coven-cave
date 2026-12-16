@@ -243,7 +243,7 @@ test("access controls retain semantic headings and visible keyboard focus", () =
   );
   assert.match(
     view,
-    /className=\{`projects-access-pill is-\$\{row\.state\}\$\{pending \? " is-pending" : ""\}\$\{risky \? " is-private-state" : ""\} focus-ring`\}/,
+    /className=\{`projects-access-pill is-\$\{row\.state\}\$\{pending \? " is-pending" : ""\}\$\{risky \? " is-private-state" : ""\}\$\{lock \? " is-locked" : ""\} focus-ring`\}/,
     "row access pills use the shared visible focus ring",
   );
   assert.match(
@@ -253,9 +253,23 @@ test("access controls retain semantic headings and visible keyboard focus", () =
   );
   assert.match(
     view,
-    /aria-label=\{risky \? label : undefined\}[\s\S]{0,200}?<Icon name="ph:warning-fill" width=\{12\} className="projects-access-warning" aria-hidden \/>/,
+    /aria-label=\{risky \|\| lock \? label : undefined\}[\s\S]{0,200}?<Icon name="ph:warning-fill" width=\{12\} className="projects-access-warning" aria-hidden \/>/,
     "a tree chip with Write on Cave's private state shows a warning and says why (#6451)",
   );
+});
+
+test("a level that can't be changed says so without relying on colour", () => {
+  assert.match(view, /<Icon name="ph:lock-simple" width=\{11\} className="projects-access-lock" aria-hidden \/>/, "the pill wears a lock");
+  assert.match(view, /\{lock \? <p className="projects-access-lock-note">\{lock\.note\}<\/p> : null\}/, "the card gives the reason in words");
+  assert.match(view, /aria-disabled=\{lock\?\.kind === "group" \|\| undefined\}/, "a click that could change nothing is announced as unavailable");
+  assert.match(css, /\.projects-access-pill\.is-locked:not\(\.is-private-state\) \{[^}]*border: 1px dashed/, "the locked face drops the accent for a dashed edge");
+});
+
+test("the card's hover actions fit their own labels", () => {
+  // The shared disclosure trigger draws a Show/Hide word; a fixed 18px box
+  // made it spill over the gear.
+  assert.match(css, /:is\(\.projects-access-card-foot, \.projects-access-tr-main\) \.projects-access-disclose \{[^}]*width: auto/, "the disclosure is as wide as its word");
+  assert.match(css, /\.projects-access-card:hover \.projects-access-card-meta,[\s\S]{0,260}opacity: 0/, "the meta steps aside for the actions");
 });
 
 test("pills and states are token-driven for both themes", () => {
