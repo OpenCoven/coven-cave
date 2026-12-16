@@ -100,7 +100,7 @@ import {
   getFamiliarScope,
   setFamiliarScope,
 } from "@/lib/familiar-memory";
-import { toggleFamiliarSelection } from "@/lib/familiar-multiselect";
+import { selectionForOpenedChat, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import {
   browserWorkspaceStorage,
   readWorkspaceContext,
@@ -515,6 +515,9 @@ export function Workspace() {
   // opening a session) or clear to All: writes the multiselect set accordingly.
   const setActiveId = useCallback((id: string | null) => {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
+  }, []);
+  const matchSelectionToOpenedChat = useCallback((familiarId: string) => {
+    setScopeIds((current) => selectionForOpenedChat(current, familiarId));
   }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
@@ -4167,6 +4170,7 @@ export function Workspace() {
         onSetActiveFamiliar={setActiveId}
         onPendingChatActionHandled={() => setPendingChatAction(null)}
         onActiveSessionChange={setActiveChatSessionId}
+        onChatFamiliarOpened={workspaceContextHydrated ? matchSelectionToOpenedChat : undefined}
         onSlashFromChat={handleSlashIntent}
         onOpenOnboarding={openOnboarding}
         onSessionStarted={loadSessions}
