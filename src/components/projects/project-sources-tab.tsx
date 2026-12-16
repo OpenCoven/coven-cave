@@ -223,7 +223,7 @@ function SourceRow({
   };
 
   return (
-    <li className="project-sources__item" data-off={source.enabled ? undefined : true} aria-labelledby={titleId}>
+    <li className="project-sources__item reveal-scope" data-off={source.enabled ? undefined : true} aria-labelledby={titleId}>
       <span className="project-sources__icon" aria-hidden>
         <Icon name={source.kind === "link" ? "ph:link-simple" : "ph:note"} width={16} />
       </span>
