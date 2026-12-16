@@ -43,14 +43,19 @@ assert.match(
 // ── 4. Stream end recovers first, then flushes the tail ──────────────────────
 assert.match(
   src,
-  /if \(!sawDone && !controller\.signal\.aborted\) \{[\s\S]{0,1000}?\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}[\s\S]{0,1200}?\}\s*\n\s*flushStreamUpdates\(\);/,
+  /if \(!sawDone && !controller\.signal\.aborted\) \{[\s\S]{0,1000}?(?:\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}|fetchRecoverySseCatchingNonAbort\()[\s\S]{0,1200}?\}\s*\n\s*flushStreamUpdates\(\);/,
   "a stream that ends before done must try recovery first, then flush the tail of the buffer",
+);
+assert.match(
+  src,
+  /\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}/,
+  "recovery stream endpoint must stay wired to runId and cursor",
 );
 
 // ── 5. The error/abort path flushes before reading t.text ───────────────────
 assert.match(
   src,
-  /\} catch \(err\) \{[\s\S]{0,300}?flushStreamUpdates\(\);[\s\S]{0,300}?AbortError/,
+  /(?:\} catch \(err\) \{|\}, \(err\) => \{)[\s\S]{0,300}?flushStreamUpdates\(\);[\s\S]{0,300}?AbortError/,
   "abort/error handling must flush first — the cancelled fallback reads t.text and must see all streamed text",
 );
 
