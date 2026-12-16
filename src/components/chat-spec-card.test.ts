@@ -27,6 +27,26 @@ assert.match(
   "spec/handoff wording travels into the shared reader",
 );
 
+// Handoffs: key facts, the advisory outline check, and Send to familiar.
+assert.match(component, /extractHandoffFacts\(spec\.markdown\)/);
+assert.match(component, /handoffReadiness\(spec\.markdown\)/);
+assert.match(component, /displayMarkdown=\{handoff \? handoff\.body : undefined\}/);
+assert.match(component, /<HandoffLead facts=\{handoff\.facts\} readiness=\{handoff\.readiness\} \/>/);
+assert.match(component, /const canOfferSend = Boolean\(isHandoff && delivery && delivery\.canSend\)/,
+  "only handoffs inside a live chat offer Send");
+assert.match(component, /Send to familiar/);
+assert.match(component, /aria-label=\{`Send \$\{spec\.title\} to a familiar`\}/);
+assert.match(component, /Sent to \{lastDelivery\.familiarName\}/, "the source card shows where it went");
+assert.match(component, /useSyncExternalStore\(subscribeHandoffDeliveries/);
+// The card is a container: its open control and Send are sibling buttons.
+assert.match(component, /<div className="chat-spec-card" data-kind=\{spec\.kind\}>\s*<button/);
+assert.doesNotMatch(component, /<button[^>]*className="chat-spec-card focus-ring"/);
+
+// Reader fixes: contents entries never shrink, paragraphs keep their gap.
+assert.match(css, /\.chat-spec-reader__contents-link \{[^}]*flex: none;/);
+assert.match(css, /\.chat-spec-reader__measure \.cave-md--reader > \* \+ \* \{\s*margin-top: 0\.95em;/);
+assert.match(css, /\.chat-handoff-readiness\[data-ready="false"\]/);
+
 assert.match(css, /prefers-reduced-motion:\s*reduce/);
 assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
 assert.doesNotMatch(css, /rgba?\(/i);

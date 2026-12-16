@@ -48,9 +48,11 @@
   scrollbar-color: color-mix(in oklch, var(--accent-presence) 22%, transparent) transparent;
 }
 
-/* Reserve writing space through the first draft. */
+/* Reserve writing space through the first draft: two lines and a bit, so the
+   brief invites writing without pushing the work launcher below the fold.
+   It still grows with the draft. */
 .cave-chat-linear[data-new-chat] .cave-composer-input {
-  min-height: clamp(calc(var(--touch-target) * 2), 14dvh, calc(var(--touch-target) * 3));
+  min-height: clamp(calc(var(--touch-target) * 2), 10dvh, calc(var(--touch-target) * 2.5));
 }
 
 /* The textarea's 44px floor is exactly one line — 24px line-height plus its
