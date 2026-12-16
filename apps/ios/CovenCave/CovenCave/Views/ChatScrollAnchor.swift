@@ -76,8 +76,14 @@ final class ChatScrollAnchorCoordinator {
             guard scrollView !== oldValue else { return }
             contentSizeObservation = nil
             if oldValue != nil { reset() }
-            contentSizeObservation = scrollView?.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.scheduleFlush() }
+            contentSizeObservation = scrollView?.observe(\.contentSize, options: [.old, .new]) { [weak self] _, change in
+                MainActor.assumeIsolated {
+                    if let before = change.oldValue?.height, let after = change.newValue?.height,
+                       before > 0, after > before, self?.preserving?() == false {
+                        self?.followAfterGrowth = true
+                    }
+                    self?.scheduleFlush()
+                }
             }
             // A row can report before the probe finds its UIScrollView.
             scheduleFlush()
@@ -86,6 +92,7 @@ final class ChatScrollAnchorCoordinator {
     private var contentSizeObservation: NSKeyValueObservation?
     private var anchor = ChatScrollAnchor()
     private var preserving: (@MainActor () -> Bool)?
+    private var followAfterGrowth = false
     private var flushScheduled = false
     /// SwiftUI can report a row's new position before UIKit publishes the
     /// matching scrollable extent. Keep any bounded-out movement until that
@@ -134,6 +141,7 @@ final class ChatScrollAnchorCoordinator {
     }
 
     func reset() {
+        followAfterGrowth = false
         latestReportedGeometry = nil
         anchor = ChatScrollAnchor()
         cancelPendingCorrection()
@@ -150,6 +158,7 @@ final class ChatScrollAnchorCoordinator {
         let insets = scrollView.adjustedContentInset
         let offset = scrollView.contentOffset.y
         let shouldPreserve = preserving?() ?? false
+        defer { followAfterGrowth = false }
         let delta = anchor.takeCorrection(
             // The row baseline already includes earlier layout displacement;
             // the native offset may still be waiting for room to apply it.
@@ -159,6 +168,15 @@ final class ChatScrollAnchorCoordinator {
         )
         guard shouldPreserve else {
             unappliedCorrection = 0
+            // Historical WebViews can add several screens of height in one
+            // layout pass. The newest row's SwiftUI frame can still describe
+            // its old position when UIKit publishes that new extent.
+            let bottom = scrollView.contentSize.height + insets.bottom - scrollView.bounds.height
+            if followAfterGrowth, scrollView.bounds.height > 0,
+               !scrollView.isTracking, !scrollView.isDragging, !scrollView.isDecelerating,
+               bottom - offset > scrollView.bounds.height {
+                scrollView.contentOffset.y = bottom
+            }
             return
         }
         unappliedCorrection += delta
