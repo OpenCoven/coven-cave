@@ -303,17 +303,55 @@ test("primed main Chat requests keep their actor and enforce the target project 
   expect(fixture.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: "/repo/alpha", prompt: "Repair Alpha." });
 });
 
-test("Thread Signal Fix in Build sends only its accepted request in main Chat", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
-  const fixture = await bootFixThread(page);
-  await fixture.main.getByRole("button", { name: "Session options", exact: true }).click();
+async function openBrokenLookupSignal(page: Page, main: Awaited<ReturnType<typeof bootFixThread>>["main"]) {
+  await main.getByRole("button", { name: "Session options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Reflect on this thread", exact: true }).click();
   const card = page.getByRole("article", { name: "Thread Signal" });
   await card.getByRole("button", { name: /Broken lookup/ }).click();
+  return card;
+}
+
+test("Thread Signal Fix in Build runs in its own chat and leaves this one open (#7061)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Reflect opens from the desktop options menu.");
+  const fixture = await bootFixThread(page);
+  const card = await openBrokenLookupSignal(page, fixture.main);
   await card.getByRole("button", { name: "Fix in Build", exact: true }).click();
-  await expect(fixture.main.getByText(fixture.fixtureReply, { exact: true })).toBeVisible();
+  await expect(card.getByText("The fix started in its own chat.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The fix finished", { exact: true })).toBeVisible();
+  // One status row: the started message replaces the explanation.
+  await expect(card.getByText("Fixes start in Build", { exact: false })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("background-fix-started.png"), animations: "disabled" });
+  // Nothing on this page moved: same chat, same draft.
+  expect(new URL(page.url()).hash).toBe("#chat-cody-new");
+  await expect(fixture.main.getByText("Main conversation stays here.", { exact: true })).toBeVisible();
+  await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
   expect(fixture.sends).toHaveLength(1);
   expect(fixture.sends[0]).toMatchObject({ familiarId: "cody", projectRoot: "/repo", permissionMode: "full" });
+
+  await card.getByRole("button", { name: "Open chat", exact: true }).click();
+  await expect(fixture.main.getByText(fixture.fixtureReply, { exact: true })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(`#chat-${fixture.fixtureSessionId}`);
+  expect(fixture.sends).toHaveLength(1);
+});
+
+test("a refused background fix says why and can be tried again (#7061)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Reflect opens from the desktop options menu.");
+  const fixture = await bootFixThread(page);
+  let refuse = true;
+  await page.route("**/api/chat/send", (route) => refuse
+    ? route.fulfill({ status: 403, json: { ok: false, error: "Cody can't write to Fix project." } })
+    : route.fallback());
+  const card = await openBrokenLookupSignal(page, fixture.main);
+  const fix = card.getByRole("button", { name: "Fix in Build", exact: true });
+  await fix.click();
+  await expect(card.getByRole("alert").getByText("Cody can't write to Fix project.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Open chat", exact: true })).toHaveCount(0);
+  await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
+  refuse = false;
+  await fix.click();
+  await expect(card.getByText("The fix started in its own chat.", { exact: false })).toBeVisible();
+  await expect(card.getByText("Cody can't write to Fix project.")).toHaveCount(0);
+  expect(fixture.sends).toHaveLength(1);
 });
 
 test("a superseded source lookup cannot send or surface a stale failure", async ({ page }, testInfo) => {
