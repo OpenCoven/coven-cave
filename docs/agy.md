@@ -92,18 +92,38 @@ When AGY itself refuses an action, chat shows "Antigravity CLI refused …:
 | Board tasks | Yes. The task opens in Chat. Over SSH, refused with "The Antigravity CLI runs on this Cave host." |
 | Settings → Antigravity CLI | Yes |
 | First-use setup | Yes. If AGY isn't ready, setup links to Settings → Antigravity CLI |
-| Workflows and flows | Not yet. Refused before anything starts |
-| Research missions | Not yet. Refused before anything starts |
-| Enhance (board) | Not yet. Refused, with the reason in the inspector |
-| Step suggestions (board) | Not yet. An AGY familiar's tasks are skipped |
-| Rewrite (reader) | Not yet. The control is hidden |
+| Workflows and flows | With a Coven that runs AGY. Refused before anything starts otherwise |
+| Research missions | With a Coven that runs AGY. Refused before anything starts otherwise |
+| Enhance (board) | With a Coven that runs AGY. Refused otherwise, with the reason in the inspector |
+| Step suggestions (board) | With a Coven that runs AGY. An AGY familiar's tasks are skipped otherwise |
+| Rewrite (reader) | With a Coven that runs AGY. The control is hidden otherwise |
 | Routines | Not offered. A routine runs on the runtime it names, Coven Code by default |
 
-The surfaces marked "not yet" start their work through the Coven daemon or
-`coven run`. Coven gains an `agy` runtime with the registry entry tracked on
-#6860, and a Coven release that contains it. Each refusal reads "<Surface>
-can't use the Antigravity CLI yet. It runs in Chat and board tasks only.
-Choose a familiar on another runtime."
+Workflows, flows, research missions, Enhance, step suggestions and Rewrite
+start their work through the Coven daemon or `coven run`. Coven runs AGY from
+the release after 0.5.2, which carries the `agy` recipe. Cave writes AGY's
+adapter manifest from its entry in the runtime registry (#6860), byte for byte
+the recipe Coven trusts. Before each run,
+Cave reads `coven adapter --help` and `coven adapter list --json`, at most
+once a minute:
+
+- **`coven adapter models` exists and `agy` is listed as available.** The
+  surface runs on AGY.
+- **No `coven adapter models`** (Coven 0.5.2 or earlier). Coven 0.5.2 lists
+  AGY from Cave's manifest and runs a daemon session, but sends a streamed
+  run's prompt in a form AGY rejects, so Cave doesn't use it. The refusal
+  reads "<Surface> needs a newer Coven to use the Antigravity CLI. Update
+  Coven, then try again. Chat and board tasks already run on it."
+- **`coven adapter models` exists, but `agy` isn't listed as available**
+  (for example, Coven can't find `agy`). The refusal reads "<Surface> can't
+  reach the Antigravity CLI through Coven. Check Settings → Antigravity CLI,
+  then try again."
+
+These surfaces run AGY with Coven's recipe, not Cave's direct runner. Coven
+maps access the same way: Full access is `--mode accept-edits` with no shell
+commands, and read only denies file writes and commands. Chat's permission
+notices and quota chip do not appear there, and each run starts a new AGY
+session.
 
 ## Limitations
 
@@ -113,13 +133,17 @@ Choose a familiar on another runtime."
   approves it itself, so it is not containment. Leaving shell commands out is
   the only setting that keeps AGY's commands inside the granted folders.
 - **A refused action ends the turn.** When AGY refuses a tool call headlessly,
-  it ends the turn. The reply can be empty, and chat then shows "No assistant
-  text returned" after the permission notice. Calls AGY made in parallel with
-  the refused one report done, but never ran.
+  it ends the turn, often with no reply. Chat then shows the permission
+  notice, and in place of a reply: "Antigravity CLI stopped after Cave refused
+  one of its actions, so it sent no reply. The notice above names the action.
+  Grant the folder, or ask for something else." Calls AGY made in parallel
+  with the refused one report done, but never ran.
 - **The context meter is an estimate.** AGY does not report a model's context
   window.
 - **This host only.** Familiars on an SSH host cannot use AGY, and the usage
   chip shows AGY's quota only for a local familiar.
-- **The surfaces above that are marked "not yet"** wait for #6860.
+- **Daemon surfaces need a newer Coven.** With Coven 0.5.2 or earlier,
+  workflows, flows, research missions, Enhance, step suggestions and Rewrite
+  refuse AGY, as above.
 - **Windows.** Cave finds an `install.ps1` install and gives instructions, but
   it has not been qualified on Windows.

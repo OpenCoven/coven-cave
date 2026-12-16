@@ -23,6 +23,8 @@ const files = [
   // stylesheet split — keep scanning them in their new homes.
   ["cave-composer.css", new URL("../styles/cave-composer.css", import.meta.url)],
   ["cave-md.css", new URL("../styles/cave-md.css", import.meta.url)],
+  // The Coding Desk's fields (#6914): compact on desktop, 16px on touch.
+  ["surface-code-room.css", new URL("../styles/globals/surface-code-room.css", import.meta.url)],
 ];
 
 const INPUT_SELECTORS = [
@@ -36,6 +38,8 @@ const INPUT_SELECTORS = [
   ".vault-add-input",
   ".cave-composer-input",
   ".hc-textarea",
+  ".code-composer__input",
+  ".code-picker__search-input",
 ];
 
 // The global 16px rule is the anchor — verify it exists in globals.css.
@@ -63,13 +67,13 @@ const TOKEN_PX = { "--text-2xs": 10, "--text-xs": 11, "--text-sm": 12, "--text-b
 // Strip those blocks (brace-balanced) before scanning so legitimate desktop
 // sizing doesn't false-positive. Every other context — including mobile
 // `@media (max-width: …)` — is still scanned and enforced.
+const DESKTOP_ONLY_MEDIA = ["@media (pointer: fine)", "@media (hover: hover) and (pointer: fine)"];
 function stripDesktopOnlyMedia(css) {
-  const marker = "@media (pointer: fine)";
   let out = "";
   let i = 0;
   while (i < css.length) {
-    const idx = css.indexOf(marker, i);
-    if (idx === -1) { out += css.slice(i); break; }
+    const idx = Math.min(...DESKTOP_ONLY_MEDIA.map((marker) => css.indexOf(marker, i)).map((at) => (at === -1 ? Infinity : at)));
+    if (idx === Infinity) { out += css.slice(i); break; }
     out += css.slice(i, idx);
     let j = css.indexOf("{", idx);
     if (j === -1) { out += css.slice(idx); break; }

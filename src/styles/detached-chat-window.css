@@ -354,19 +354,10 @@
 /* ── The Chat panel inside the window ──────────── */
 
 .chat-window__chat {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-/* The panel's own control rail (identity, thread switcher, New chat, Close)
-   is the docked panel's chrome. Here the window's title bar, familiar rail
-   and chat list do those jobs, so the rail steps aside and the chat takes the
-   full pane. */
-.chat-window__chat .right-chat__rail {
-  display: none;
-}
-
-.chat-window__chat .right-chat {
   background: var(--bg-base);
 }
 

@@ -30,4 +30,14 @@ assert.match(
   "pending turns use chronological tool segments while settled turns add spec cards",
 );
 
+assert.match(
+  chatView,
+  /const handoffDelivery = useMemo<HandoffDeliveryContextValue>\([\s\S]*?familiars,[\s\S]*?canSend: !offlineReadOnly,/,
+  "handoff cards get the roster and this chat, and an offline chat cannot send",
+);
+assert.match(
+  chatView,
+  /<HandoffDeliveryContext\.Provider value=\{handoffDelivery\}>[\s\S]*<\/HandoffDeliveryContext\.Provider>\s*<\/UiBlockHostContext\.Provider>/,
+);
+
 console.log("chat-spec-card wiring: all assertions passed");

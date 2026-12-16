@@ -28,6 +28,7 @@ import { resolveGitHubToken } from "@/lib/github-token";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import { isRecord, positiveInteger } from "@/lib/server/upstream-answer";
 import { isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 import {
   appendEnrichmentProposal,
   assessEnrichmentGates,
@@ -611,9 +612,13 @@ export async function POST(req: Request) {
         // Only bundled, reviewed Coven harnesses may run headlessly through
         // `coven run <harness> --stream-json`. OpenClaw and external adapter
         // manifests use their own bridges instead of this privileged runner.
-        // #6856: `coven run` has no AGY runtime until #6860, so an AGY
-        // familiar's tasks are skipped rather than failing twice each.
-        if (!isTrustedChatHarness(binding.harness) || isAgyHarness(binding.harness)) {
+        // #6856: `coven run` runs AGY only when the installed Coven has the
+        // runtime, so otherwise an AGY familiar's tasks are skipped rather
+        // than failing twice each.
+        if (
+          !isTrustedChatHarness(binding.harness)
+          || (isAgyHarness(binding.harness) && (await readCovenAgySupport()) !== "ready")
+        ) {
           push({
             kind: "skip",
             cardId: card.id,

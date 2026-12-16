@@ -328,6 +328,10 @@ export function parseAgyStreamEvent(raw: unknown): AgyStreamEvent {
 /** User-facing note for a turn in which AGY refused an action. In a parallel
  * batch the other calls can report DONE without having run (see the
  * parallel-tools-denied capture), so the note says so. */
+/** The reply Cave shows when AGY ended a turn after a refusal, with no text of its own. */
+export const AGY_REFUSAL_ENDED_TURN_TEXT =
+  "_Antigravity CLI stopped after Cave refused one of its actions, so it sent no reply. The notice above names the action. Grant the folder, or ask for something else._";
+
 export function agyDeniedActionsNotice(
   denied: readonly AgyDeniedAction[],
   permissionMode: "full" | "read",

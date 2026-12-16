@@ -520,7 +520,7 @@
 .settings-about-podcast-art {
   position: absolute;
   inset: 0;
-  background-image: url("../../assets/brand/coven-discord-banner.png");
+  background-image: url("../../assets/brand/coven-discord-banner.webp");
   background-position: center;
   background-size: cover;
 }
@@ -656,7 +656,7 @@
 }
 
 .settings-about-link-card--discord .settings-about-link-card__art {
-  background-image: url("../../assets/brand/coven-discord-banner-wordmark.png");
+  background-image: url("../../assets/brand/coven-discord-banner-wordmark.webp");
   background-position: center;
 }
 

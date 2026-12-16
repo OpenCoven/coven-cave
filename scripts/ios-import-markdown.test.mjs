@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
 
 const importContext = await read(`${iosRoot}/Models/NewChatImportLaunchContext.swift`);
 const parser = await read(`${iosRoot}/Views/ThreadImport.swift`);
-const model = await read(`${iosRoot}/State/AppModel.swift`);
+const model = readIosAppModelSource();
 const newChat = await read(`${iosRoot}/Views/NewChatView.swift`);
 
 // New Chat captures a project-scoped launch context before opening the picker

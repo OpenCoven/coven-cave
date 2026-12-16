@@ -78,6 +78,55 @@ export function ChangesSkeleton() {
 
 // ── File row ──────────────────────────────────────────────────────────────────
 
+/**
+ * A changed file's diff, or why there isn't one. The rail's expanded row and
+ * the desk's viewer render it alike (#6912). `fill` is for a host that owns
+ * the height and scroll (the viewer) and already offers its own actions, so
+ * the block drops its 20rem box and its header.
+ */
+export function FileDiffBody({
+  diffState,
+  label,
+  fill = false,
+}: {
+  diffState: DiffState | undefined;
+  label: string;
+  fill?: boolean;
+}) {
+  if (!diffState || diffState.loading) {
+    return <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Loading diff…</div>;
+  }
+  if (diffState.error) {
+    return <div className="py-1 text-[length:var(--text-2xs)] text-[var(--color-danger)]">diff: {diffState.error}</div>;
+  }
+  if (!diffState.diff) {
+    return (
+      <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+        No textual diff (binary file or staged-only state).
+      </div>
+    );
+  }
+  const block = (
+    <SyntaxBlock text={diffState.diff} lang="diff" className={fill ? "leading-relaxed" : "text-[length:var(--text-xs)]"} label={label} bare={fill} />
+  );
+  const truncated = diffState.truncated ? (
+    <div className={`${fill ? "px-2 py-1" : "pt-1"} text-[length:var(--text-2xs)] text-[var(--text-muted)]`}>
+      Diff truncated at 200KB.
+    </div>
+  ) : null;
+  return fill ? (
+    <>
+      {block}
+      {truncated}
+    </>
+  ) : (
+    <>
+      <div className="max-h-80 overflow-auto">{block}</div>
+      {truncated}
+    </>
+  );
+}
+
 /** The grid row key of a file's revert confirmation (#5753 review). */
 export function confirmRowKey(path: string): string {
   return `${path}\u0000confirm`;
@@ -191,7 +240,7 @@ export const FileRow = memo(function FileRow({
             </span>
           </button>
         </td>
-        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums">{diffCounts}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums @max-xs:hidden">{diffCounts}</td>
         {reviewable ? (
           <td className="px-1 py-1.5 text-right">
             {/* "Viewed" is per-VERSION: the rail clears the tick when the file
@@ -271,26 +320,7 @@ export const FileRow = memo(function FileRow({
       {expanded ? (
         <tr>
           <td colSpan={columns} className="border-t border-[var(--border-hairline)] p-2">
-          {!diffState || diffState.loading ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Loading diff…</div>
-          ) : diffState.error ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--color-danger)]">diff: {diffState.error}</div>
-          ) : !diffState.diff ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-              No textual diff (binary file or staged-only state).
-            </div>
-          ) : (
-            <>
-              <div className="max-h-80 overflow-auto">
-                <SyntaxBlock text={diffState.diff} lang="diff" className="text-[length:var(--text-xs)]" label={file.path} />
-              </div>
-              {diffState.truncated ? (
-                <div className="pt-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  Diff truncated at 200KB.
-                </div>
-              ) : null}
-            </>
-          )}
+            <FileDiffBody diffState={diffState} label={file.path} />
           </td>
         </tr>
       ) : null}

@@ -36,8 +36,8 @@ type Props = {
   onSelectFamiliar?: (id: string | null) => void;
   /** Mobile quick actions folded in from the desktop menu bar: enrich tasks
    *  and jump to the task board. The top bar is the
-   *  one mobile bar (it's `display:none` on desktop, where the dedicated
-   *  `FamiliarMenuBar` carries these), so these render only on mobile. Omit
+   *  one mobile bar (it's `display:none` on desktop, where the
+   *  pages themselves carry these), so these render only on mobile. Omit
    *  either handler to hide that button. */
   onEnrichTasks?: () => void;
   /** Reveal the in-app quick-chat popover (anchored under the top bar). When
