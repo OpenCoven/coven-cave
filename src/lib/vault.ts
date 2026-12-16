@@ -27,6 +27,7 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -258,11 +259,13 @@ function vaultYamlPath(): string {
 // ── Vault loader ──────────────────────────────────────────────────────────────
 
 let _vaultMap: VaultMap | null = null;
+let _vaultMapMeta: { path: string; mtimeMs: number; size: number; ino: number } | null = null;
 
-function readVaultMap(strict: boolean): VaultMap {
+function readVaultMap(strict: boolean): { map: VaultMap; meta: typeof _vaultMapMeta } {
   const vaultYaml = vaultYamlPath();
-  if (!existsSync(/* turbopackIgnore: true */ vaultYaml)) return {};
+  if (!existsSync(/* turbopackIgnore: true */ vaultYaml)) return { map: {}, meta: null };
   try {
+    const info = statSync(/* turbopackIgnore: true */ vaultYaml);
     const raw = readFileSync(/* turbopackIgnore: true */ vaultYaml, "utf8");
     const parsed = parseYaml(raw) as unknown;
     if (
@@ -275,23 +278,51 @@ function readVaultMap(strict: boolean): VaultMap {
     ) {
       throw new Error("invalid Vault metadata shape");
     }
-    return parsed as VaultMap;
+    return {
+      map: parsed as VaultMap,
+      meta: { path: vaultYaml, mtimeMs: info.mtimeMs, size: info.size, ino: info.ino },
+    };
   } catch {
     if (strict) {
       throw new Error("Vault metadata is invalid; repair vault.yaml before saving changes");
     }
-    return {};
+    return { map: {}, meta: null };
   }
 }
 
 export function loadVaultMap(force = false): VaultMap {
   if (_vaultMap && !force) return _vaultMap;
-  _vaultMap = readVaultMap(false);
+  // When force=true (used by harness spawn env scrubbers to notice external
+  // edits), skip re-reading and re-parsing vault.yaml when stat metadata is
+  // unchanged and quiescent (>2s old, avoiding same-tick test/WSL write races).
+  if (_vaultMap && _vaultMapMeta) {
+    const vaultYaml = vaultYamlPath();
+    if (vaultYaml === _vaultMapMeta.path) {
+      try {
+        const info = statSync(/* turbopackIgnore: true */ vaultYaml);
+        if (
+          info.mtimeMs === _vaultMapMeta.mtimeMs
+          && info.size === _vaultMapMeta.size
+          && info.ino === _vaultMapMeta.ino
+          && Date.now() - info.mtimeMs > 2_000
+        ) {
+          return _vaultMap;
+        }
+      } catch {
+        // File vanished or unreadable; fall through to refresh.
+      }
+    }
+  }
+  const loaded = readVaultMap(false);
+  _vaultMap = loaded.map;
+  _vaultMapMeta = loaded.meta;
   return _vaultMap;
 }
 
 export function loadVaultMapForMutation(): VaultMap {
-  _vaultMap = readVaultMap(true);
+  const loaded = readVaultMap(true);
+  _vaultMap = loaded.map;
+  _vaultMapMeta = loaded.meta;
   return _vaultMap;
 }
 
@@ -358,6 +389,7 @@ export function saveVaultMap(map: VaultMap): void {
     }
   }
   _vaultMap = map; // bust cache
+  _vaultMapMeta = null;
 }
 
 // ── op resolver ───────────────────────────────────────────────────────────────

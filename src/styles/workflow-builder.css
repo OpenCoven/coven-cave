@@ -817,3 +817,31 @@
     transition: none;
   }
 }
+
+.wfb-activation,
+.wfb-activation section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.wfb-activation section {
+  padding: var(--space-3);
+  gap: var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+}
+
+.wfb-activation p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.wfb-activation__prompt {
+  white-space: pre-wrap;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--border-hairline);
+}

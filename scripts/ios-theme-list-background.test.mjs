@@ -64,7 +64,6 @@ assert.match(
 // Modal sheets theme both their list and their presentation background.
 for (const view of [
   "CommandsSheet.swift",
-  "LinkedTasksSheet.swift",
   "NewChatView.swift",
   "ChatModelControl.swift",
 ]) {

@@ -214,6 +214,7 @@ const contracts: RouteContract[] = [
   { route: "/github/subscriptions", methods: ["GET", "PATCH"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/github/user", methods: ["GET"], kind: "json" },
   { route: "/flows", methods: ["GET", "POST", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
+  { route: "/flows/automation", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/flows/discussion", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/flows/run", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/flows/runs", methods: ["GET", "POST", "PATCH", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
@@ -1205,10 +1206,11 @@ for (const contract of contracts) {
 // turn persists for resync. All three runtime paths (OpenClaw Gateway,
 // OpenClaw CLI bridge, and the shared direct-runtime route) carry the guard.
 {
-  const sendSource = readFileSync(
-    path.join(apiRoot, "chat", "send", "route.ts"),
-    "utf8",
-  );
+  const sendSource = [
+    readFileSync(path.join(apiRoot, "chat", "send", "chat-send-helpers.ts"), "utf8"),
+    readFileSync(path.join(apiRoot, "chat", "send", "openclaw-chat-response.ts"), "utf8"),
+    readFileSync(path.join(apiRoot, "chat", "send", "route.ts"), "utf8"),
+  ].join("\n");
   const sseSource = readFileSync(
     path.join(apiRoot, "chat", "send", "chat-send-sse.ts"),
     "utf8",

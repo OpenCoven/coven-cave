@@ -18,15 +18,31 @@ function base64Url(bytes: Uint8Array) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-async function hmac(secret: string, message: string) {
-  const key = await crypto.subtle.importKey(
+const textEncoder = new TextEncoder();
+const MAX_CACHED_HMAC_KEYS = 8;
+const hmacKeyCache = new Map<string, Promise<CryptoKey>>();
+
+function getHmacKey(secret: string): Promise<CryptoKey> {
+  const cached = hmacKeyCache.get(secret);
+  if (cached) return cached;
+  const keyPromise = crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    textEncoder.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  return base64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))));
+  if (hmacKeyCache.size >= MAX_CACHED_HMAC_KEYS) {
+    const oldest = hmacKeyCache.keys().next().value;
+    if (oldest !== undefined) hmacKeyCache.delete(oldest);
+  }
+  hmacKeyCache.set(secret, keyPromise);
+  return keyPromise;
+}
+
+async function hmac(secret: string, message: string) {
+  const key = await getHmacKey(secret);
+  return base64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, textEncoder.encode(message))));
 }
 
 function payload(expiresAt: number, familiarId: string, generationId: string, nonce: string) {

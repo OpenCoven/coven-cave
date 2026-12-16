@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { pendingIntentSession } from "@/lib/automations/pending-intent-store";
@@ -28,6 +30,7 @@ import type { AutomationRunRecord } from "@/lib/automation-runs";
 import { Icon } from "@/lib/icon";
 import { useDaemonShellBannerVisible } from "@/lib/shell-banners";
 import { formatTimestamp, readDateTimePrefs, useDateTimePrefs } from "@/lib/datetime-format";
+import { SavedWorkflows } from "./workflow-builder/saved-workflows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -89,7 +92,7 @@ type Props = {
   familiars: Familiar[];
   onNewReminder?: () => void;
   /** Opens the workflow builder studio (#6821); listed only while its preference is on. */
-  onBuildWorkflow?: () => void;
+  onBuildWorkflow?: (flow?: import("@/lib/flow/flow-doc").FlowDoc) => void;
   onEdit?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   routineTarget?: { id?: string } | null;
@@ -100,6 +103,8 @@ type Props = {
   focusItem?: { id: string; nonce: number } | null;
   /** Called once focusItem has been opened, or found not to exist. */
   onFocusItemConsumed?: () => void;
+  /** The notification bell, at the end of the header (desktop). */
+  notifications?: React.ReactNode;
 };
 
 // The active Routines surface: Inbox (the full feed, mostly reminders) plus
@@ -121,7 +126,7 @@ function navigateToMode(mode: string) {
 // ── Routine overview ──────────────────────────────────────────────────────────
 
 // ── Root ──────────────────────────────────────────────────────────────────────
-export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed }: Props) {
+export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed, notifications }: Props) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const ritualNow = useRitualNow();
   const confirm = useConfirm(); // still used by "Run now" (a non-delete action)
@@ -1194,6 +1199,7 @@ export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onE
                 New job
               </Button>
             ) : null}
+            {notifications}
             <SurfaceFocusButton />
           </div>
         </div>
@@ -1231,6 +1237,7 @@ export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onE
           aria-labelledby={`automations-tab-${activeTab}`}
           aria-label={activeTab === "overview" ? "Routines overview" : "Routines crons"}
           className={activeTab === "overview" ? "@container flex-1 overflow-y-auto rituals-overview" : "@container rituals-crons-panel flex-1 overflow-y-auto"}>
+          {activeTab === "overview" && workflowBuilderEnabled && onBuildWorkflow ? <SavedWorkflows onOpen={onBuildWorkflow} familiars={familiars} /> : null}
           {!initialLoadDone ? (
             <div className="space-y-2 pt-2">
               {Array.from({ length: 5 }).map((_, index) => (
