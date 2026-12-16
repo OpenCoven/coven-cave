@@ -173,9 +173,9 @@ test("a message waiting for its familiar asks who should take it, and Choose fam
   await expect(chooser).toBeVisible();
   await chooser.getByRole("button", { name: "Nova", exact: true }).click();
   await expect(problem(page)).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Chat with Nova", exact: true })).toBeVisible();
   await expect.poll(() => sends.length).toBe(1);
   expect(sends[0]).toMatchObject({ familiarId: "nova", prompt: "Summarise the release notes" });
+  await expect(page.getByText("Done.", { exact: true })).toBeVisible();
 });
 
 test("a chat whose project is gone names it and offers the saved defaults by name", async ({ page }) => {
