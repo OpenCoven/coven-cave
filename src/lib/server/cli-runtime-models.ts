@@ -5,6 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import { codexLaunchCommand } from "../codex-bin.ts";
 import { harnessSpawnEnv, warmHarnessSpawnPath } from "../harness-spawn-env.ts";
 import { isSafeRuntimeModelId, type RuntimeModelOption } from "../runtime-models.ts";
+import { cleanThinkingLevels, isThinkingLevel } from "../thinking-levels.ts";
 
 type Runtime = "codex" | "claude";
 type RecordValue = Record<string, unknown>;
@@ -17,6 +18,7 @@ type Dependencies = {
   launch?: (runtime: Runtime) => Launch;
   timeoutMs?: number;
   maxBytes?: number;
+  forceRefresh?: boolean;
   now?: () => number;
 };
 const cache = new Map<string, { expiresAt: number; models: RuntimeModelOption[] }>();
@@ -30,9 +32,28 @@ function record(value: unknown): RecordValue | null {
 
 /** Use resolved launch IDs, never display aliases. Retired, hidden, and
  * migration-only choices are not advertised as current models. */
+/** The reasoning levels one model row reports. Claude Code lists
+ * `supportedEffortLevels` beside `supportsEffort`; Codex lists
+ * `supportedReasoningEfforts` as words or `{ reasoningEffort }` entries.
+ * Undefined when this CLI's list carries no levels at all (an older release),
+ * so an unreporting CLI is never read as "this model takes no level". */
+function modelEfforts(runtime: Runtime, model: RecordValue, listReportsEfforts: boolean): string[] | undefined {
+  if (!listReportsEfforts) return undefined;
+  if (runtime === "claude") {
+    return model.supportsEffort === true ? cleanThinkingLevels(model.supportedEffortLevels) ?? [] : [];
+  }
+  const raw = Array.isArray(model.supportedReasoningEfforts)
+    ? model.supportedReasoningEfforts.map((entry) => record(entry)?.reasoningEffort ?? entry)
+    : [];
+  return cleanThinkingLevels(raw) ?? [];
+}
+
 export function normalizeCliRuntimeModels(runtime: Runtime, values: unknown[]): RuntimeModelOption[] {
   const models = new Map<string, RuntimeModelOption>();
   const defaultRows = new Set<string>();
+  const runtimeDefaultIds = new Set<string>();
+  const effortsField = runtime === "claude" ? "supportedEffortLevels" : "supportedReasoningEfforts";
+  const listReportsEfforts = values.some((value) => Array.isArray(record(value)?.[effortsField]));
   for (const value of values) {
     const model = record(value);
     if (!model || model.hidden === true || model.deprecated === true || model.upgrade ||
@@ -43,12 +64,20 @@ export function normalizeCliRuntimeModels(runtime: Runtime, values: unknown[]): 
     const label = typeof model.displayName === "string" && model.displayName.trim() &&
       model.displayName.length <= 200 && !/[\u0000-\u001f\u007f]/.test(model.displayName)
       ? model.displayName.trim() : nativeId;
+    const efforts = modelEfforts(runtime, model, listReportsEfforts);
+    const defaultEffort = isThinkingLevel(model.defaultReasoningEffort) && efforts?.includes(model.defaultReasoningEffort)
+      ? model.defaultReasoningEffort : undefined;
+    if (runtime === "claude" ? model.value === "default" : model.isDefault === true) runtimeDefaultIds.add(id);
     // Claude's default row can resolve to the same ID as a named family row.
     if (!models.has(id) || (defaultRows.has(id) && model.value !== "default")) {
-      models.set(id, { id, label });
+      models.set(id, { id, label, ...(efforts ? { efforts } : {}), ...(defaultEffort ? { defaultEffort } : {}) });
       if (model.value === "default") defaultRows.add(id);
       else defaultRows.delete(id);
     }
+  }
+  for (const id of runtimeDefaultIds) {
+    const option = models.get(id);
+    if (option) option.runtimeDefault = true;
   }
   return newestRuntimeModelFamilies([...models.values()]);
 }
@@ -166,11 +195,12 @@ export async function listCliRuntimeModels(runtime: Runtime, familiarId?: string
   ])).digest("hex");
   const key = `${runtime}\0${familiarId ?? ""}\0${fingerprint}`;
   const cached = cache.get(key);
-  if (cached) return { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
+  if (cached && !dependencies.forceRefresh) return { models: cached.models.map((m) => ({ ...m })), provenance: "cached" };
   let pending = inFlight.get(key);
   if (!pending) {
     if (inFlight.size >= 4) return unavailable();
     pending = query(runtime, launch, env, dependencies).then((models) => {
+      if (models && models.length === 0) cache.delete(key);
       if (models?.length) {
         cache.set(key, { models, expiresAt: (dependencies.now ?? Date.now)() + 60_000 });
         while (cache.size > 64) cache.delete(cache.keys().next().value!);

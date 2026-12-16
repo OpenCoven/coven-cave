@@ -96,19 +96,22 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
     Object.assign(window.visualViewport!, { height: nextHeight });
     window.visualViewport!.dispatchEvent(new Event("resize"));
   }, height);
-  // iOS may also pan the visual viewport after opening the keyboard.
-  await page.evaluate(() => {
-    Object.assign(window.visualViewport!, { offsetTop: 200 });
+  // iOS may also pan the visual viewport after opening the keyboard. The pan
+  // stays above the picker's resting position (it sits 187px down with the
+  // panel scrolled to its top, #6704): nothing can scroll it lower than that.
+  const pan = 160;
+  await page.evaluate(offsetTop => {
+    Object.assign(window.visualViewport!, { offsetTop });
     window.visualViewport!.dispatchEvent(new Event("scroll"));
-  });
+  }, pan);
   await section.focus();
-  await expect.poll(async () => (await section.boundingBox())!.y).toBeGreaterThanOrEqual(200);
+  await expect.poll(async () => (await section.boundingBox())!.y).toBeGreaterThanOrEqual(pan);
   const pannedBounds = await section.boundingBox();
-  expect(pannedBounds!.y + pannedBounds!.height).toBeLessThanOrEqual(470);
+  expect(pannedBounds!.y + pannedBounds!.height).toBeLessThanOrEqual(pan + 270);
   await name.focus();
   const pannedInput = await name.boundingBox();
-  expect(pannedInput!.y).toBeGreaterThanOrEqual(200);
-  expect(pannedInput!.y + pannedInput!.height).toBeLessThanOrEqual(470);
+  expect(pannedInput!.y).toBeGreaterThanOrEqual(pan);
+  expect(pannedInput!.y + pannedInput!.height).toBeLessThanOrEqual(pan + 270);
   await page.evaluate(() => { Object.assign(window.visualViewport!, { offsetTop: 0 }); });
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");

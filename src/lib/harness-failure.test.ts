@@ -124,6 +124,9 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   assert.ok(codex);
   assert.equal(codex.kind, "configuration", "key-specific failures take priority over generic login advice");
   assert.equal(codex.loginCommand, null, "a shell login cannot repair a scoped API key");
+  for (const message of ["Incorrect API key provided", "invalid_api_key"]) {
+    assert.equal(parseHarnessAuthFailure(message, "codex")?.kind, "configuration");
+  }
   assert.equal(parseHarnessAuthFailure("api key missing", "copilot")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("invalid x-api-key", "claude")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("credentials expired", "claude")?.kind, "login", "expired CLI credentials still need sign-in");
@@ -176,6 +179,23 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   assert.ok(opencodeAlias);
   assert.equal(opencodeAlias.harness, "opencode", "npm package alias canonicalizes");
   assert.equal(opencodeAlias.loginCommand, "opencode auth login");
+
+  // The Antigravity CLI (#6857): Cave's own preflight copy, and a turn that
+  // timed out waiting for sign-in, both offer `agy`, which prints the sign-in
+  // address and reads the authorization code from the terminal.
+  for (const text of [
+    "HTTP 409: runtime_signed_out: Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.",
+    "authentication failed or timed out",
+  ]) {
+    const agy = parseHarnessAuthFailure(text, "agy");
+    assert.ok(agy, `agy sign-in failure detected: ${text}`);
+    assert.equal(agy.harness, "agy");
+    assert.equal(agy.harnessLabel, "Antigravity CLI");
+    assert.equal(agy.kind, "login");
+    assert.equal(agy.loginCommand, "agy");
+  }
+  assert.equal(parseHarnessAuthFailure("The daemon signed out of the broker", "agy"), null,
+    "only the \"is signed out\" shape counts");
 
   const unknownRuntime = parseHarnessAuthFailure("authentication required", "mystery-harness");
   assert.ok(unknownRuntime, "auth failure still detected without a known runtime");

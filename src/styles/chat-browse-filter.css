@@ -3,6 +3,14 @@
   min-width: 0;
 }
 
+/* The inline trigger in the Chat header row is a small ghost button; on touch
+   it takes the same height as the sheet's copy below (#6776). */
+@media (hover: none) and (pointer: coarse) {
+  .chat-browse-filter__trigger {
+    min-height: var(--touch-target);
+  }
+}
+
 .chat-browse-filter__trigger > span:not(.ui-btn-spinner) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -35,7 +43,9 @@
 
 .chat-browse-filter__sheet {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-hairline);
 }

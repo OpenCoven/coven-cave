@@ -173,7 +173,7 @@ Codex is the only harness Cave runs on a local server today.
 | Codex | Yes: Codex · Ollama and Codex · LM Studio. |
 | Claude Code | Not yet. Ollama and LM Studio both serve Anthropic's Messages API, and Claude Code can use it through `ANTHROPIC_BASE_URL`, but Cave doesn't launch Claude Code that way. Inference routes (#4710) are the planned seam. |
 | Hermes, OpenClaw | Their own configuration chooses the provider. Cave runs them as configured and doesn't check where inference happens. |
-| Copilot, Grok Build | No. They use their own services. |
+| Copilot, Grok Build, Antigravity CLI | No. They use their own services. See [agy.md](agy.md) for the Antigravity CLI. |
 
 ## Limitations
 

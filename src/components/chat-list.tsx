@@ -2,6 +2,7 @@
 
 import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/chat-list.css";
+import { ChatGroupChatButton } from "@/components/chat-phone-header-controls";
 
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef, useCallback } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -10,6 +11,7 @@ import { Icon } from "@/lib/icon";
 import { modelIcon, modelLabel } from "@/lib/model-label";
 import { useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useIsCoarsePointer } from "@/lib/use-viewport";
+import { useOwnPageHeading } from "@/components/page-heading";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { truncateBranch } from "@/lib/truncate-middle";
@@ -211,11 +213,48 @@ type ContentSearchHit = {
 
 const NO_ARCHIVED_ROWS: SessionRow[] = [];
 
+async function deleteConversationRequest(sessionId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({ ok: false }));
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.error ?? "delete failed" };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "delete failed" };
+  }
+}
+
+async function patchSessionArchiveRequest(
+  sessionId: string,
+  patch: Record<string, unknown>,
+  fallbackError: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const json = await res.json().catch(() => ({ ok: false }));
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.error ?? fallbackError };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : fallbackError };
+  }
+}
+
 export function ChatList({ familiar, familiars = [], sessions, browseScope, selection, onSelectionChange, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
   // Keeps the "Xm ago" labels current without a data refresh — and, since the
   // activity bands are computed from the same clock, keeps a session that ages
   // out of "Today" from sitting under the wrong header until the list reloads.
   const minuteTick = useMinuteTick();
+  // The list draws its own "Chats" h1 outside the compact layout; while it
+  // does, the workspace shell drops its hidden "Chat" h1 (#6781).
+  useOwnPageHeading(!compact);
   // Scope the project rail to what the active familiar is granted; with no
   // active familiar (all-familiars view) this loads every project as before.
   const { projects } = useProjects({ familiarId: familiar?.id ?? null });
@@ -450,15 +489,18 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
       return;
     }
     let cancelled = false;
+    const familiarId = familiar?.id ?? null;
+    const scope = familiarId ? `&familiarId=${encodeURIComponent(familiarId)}` : "";
     (async () => {
       try {
         // Scope archived rows to the active familiar's projects, same as the
         // live list — keeps forbidden-project sessions out of the archive view.
-        const scope = familiar?.id ? `&familiarId=${encodeURIComponent(familiar.id)}` : "";
         const res = await fetch(`/api/sessions/list?includeArchived=1${scope}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
         const json = await res.json().catch(() => ({ ok: false }));
-        if (cancelled || !json.ok || !Array.isArray(json.sessions)) return;
-        setArchived({ familiarId: familiar?.id ?? null, rows: (json.sessions as SessionRow[]).filter((s) => s.archived_at) });
+        if (cancelled) return;
+        if (!json.ok) return;
+        if (!Array.isArray(json.sessions)) return;
+        setArchived({ familiarId, rows: (json.sessions as SessionRow[]).filter((s) => s.archived_at) });
       } catch {
         // keep whatever archived rows we already have
       }
@@ -479,6 +521,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     setContentHits([]);
     setContentLoading(true);
     const timer = window.setTimeout(async () => {
+      let nextHits: ContentSearchHit[] = [];
       try {
         const res = await fetch(`/api/chat/search?q=${encodeURIComponent(q)}`, {
           cache: "no-store",
@@ -486,7 +529,10 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         });
         const json = await res.json().catch(() => ({ ok: false }));
         if (controller.signal.aborted) return;
-        setContentHits(json.ok && Array.isArray(json.hits) ? json.hits : []);
+        if (json.ok) {
+          if (Array.isArray(json.hits)) nextHits = json.hits;
+        }
+        setContentHits(nextHits);
         setContentLoading(false);
       } catch {
         // aborted retype or network hiccup — a newer effect owns the state
@@ -689,21 +735,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     e.stopPropagation();
     setDeletingId(sessionId);
     setError(null);
-    try {
-      const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
-      const json = await res.json().catch(() => ({ ok: false }));
-      if (!res.ok || !json.ok) {
-        setError(json.error ?? "delete failed");
-        return;
-      }
+    const result = await deleteConversationRequest(sessionId);
+    if (!result.ok) {
+      setError(result.error);
+    } else {
       setConfirmDeleteId(null);
       setActiveId((current) => (current === sessionId ? null : current));
       onSessionsDeleted([sessionId]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "delete failed");
-    } finally {
-      setDeletingId(null);
     }
+    setDeletingId(null);
   };
 
   // ── Pin (Cave-local) + archive (sessions PATCH) ──────────────────────────
@@ -721,26 +761,16 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     ): Promise<boolean> => {
       setArchivingId(sessionId);
       setError(null);
-      try {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        const json = await res.json().catch(() => ({ ok: false }));
-        if (!res.ok || !json.ok) {
-          setError(json.error ?? fallbackError);
-          return false;
-        }
-        setArchiveNonce((n) => n + 1);
-        onSessionsChanged?.();
-        return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : fallbackError);
-        return false;
-      } finally {
+      const result = await patchSessionArchiveRequest(sessionId, patch, fallbackError);
+      if (!result.ok) {
+        setError(result.error);
         setArchivingId(null);
+        return false;
       }
+      setArchiveNonce((n) => n + 1);
+      onSessionsChanged?.();
+      setArchivingId(null);
+      return true;
     },
     [onSessionsChanged],
   );
@@ -890,6 +920,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               );
             })}
           </div>
+          <ChatGroupChatButton />
           <Button
             variant="primary"
             size="sm"
@@ -953,7 +984,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
           {!compact && (
             <>
-              <span role="group" aria-label="Filter sessions by status" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+              <span role="group" aria-label="Filter sessions by status" className="chat-sessions-status flex min-w-0 items-center gap-0.5 overflow-x-auto">
                 <Button
                   variant="ghost"
                   size="sm"

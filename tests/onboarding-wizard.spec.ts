@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 const BOUNDARIES = {
   credentials:
@@ -181,7 +182,7 @@ async function gotoApp(
   // overlay through the Workspace's supported manual-open bridge; the server
   // startup/hydration contract is covered by the focused app test.
   if (options?.openOnboarding !== false) {
-    await page.getByRole("searchbox").first().waitFor({
+    await shellSearchEntry(page).waitFor({
       state: "visible",
       timeout: 30_000,
     });
@@ -629,7 +630,7 @@ test.describe("onboarding bootstrap", () => {
       route.fulfill({ json: payload(complete) }),
       { openOnboarding: false },
     );
-    await page.getByRole("searchbox").first().waitFor({
+    await shellSearchEntry(page).waitFor({
       state: "visible",
       timeout: 30_000,
     });

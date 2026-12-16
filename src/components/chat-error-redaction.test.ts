@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(source, /const recoveryText = useMemo/, "raw context is isolated for recovery classification");
 assert.match(source, /const detailText = useMemo[\s\S]{0,700}Chat request did not complete/, "copied detail uses a fixed safe summary");
@@ -16,8 +19,7 @@ assert.match(source, /raiseDebugError\(\{ turnId: assistantId, code: ev\.code, h
 assert.match(source, /authFamiliarId=\{familiar\.id\}/, "key recovery targets the failing familiar");
 assert.match(source, /<HarnessAuthVaultButton familiarId=\{authFamiliarId\}/, "key recovery keeps the mounted Chat retry request");
 assert.doesNotMatch(source, /openFamiliarStudioSettingsTab/, "auth recovery must not hard-navigate away from Chat");
-assert.match(source, /input and output are withheld to protect project data/, "tool I/O is explicitly withheld in the UI");
-assert.match(source, /detail is withheld to protect project data/, "step detail is explicitly withheld in the UI");
+assert.match(source, /Cave hides what failed steps read and wrote because it can contain project files or keys\./, "hidden tool I/O and step detail are explained in the UI");
 assert.match(
   source,
   /function safeRuntimeProcessDetail[\s\S]*?runtime diagnostic output was withheld to protect local data/,
@@ -35,8 +37,8 @@ assert.match(source, /Number\(entry\.pathEntryIndex\) >= 512/, "PATH indexes are
 assert.match(source, /"coven-adapter"/, "the actual Coven adapter preflight provenance is rendered safely");
 assert.match(
   source,
-  /safeRuntimeProcessDetail\(p\) \?\? "A runtime step failed\. Its detail is withheld to protect project data\."/,
-  "the diagnostics view falls back to withholding every unrecognized step detail",
+  /const safeSteps = erroredSteps\.flatMap\(\(p\) => safeRuntimeProcessDetail\(p\) \?\? \[\]\);/,
+  "only a validated launch record is shown; every unrecognized step detail is counted, not rendered",
 );
 
 const errorStrip = source.slice(source.indexOf("function ChatErrorStrip"), source.indexOf("function AuthFixRow"));
@@ -47,19 +49,28 @@ assert.doesNotMatch(errorStrip, /<pre className=\{pre\}>\{p\.(?:detail|label)\}<
 // instead of claiming withheld detail. Only that one step changes.
 assert.match(
   source,
-  /const refusal = res\.status === 409[\s\S]{0,300}?\{ blockingRunId\?: unknown; code\?: unknown(?:; projectId\?: unknown)? \}[\s\S]*?\.\.\.\(isLocalCodexRefusalCode\(refusal\?\.code\) \? \{ localRefusal: refusal\.code \} : \{\}\)/,
+  /const refusal = res\.status === 409[\s\S]{0,300}?\{ blockingRunId\?: unknown; code\?: unknown(?:; projectId\?: unknown)?(?:; error\?: unknown)? \}[\s\S]*?\.\.\.\(isLocalCodexRefusalCode\(refusal\?\.code\) \? \{ localRefusal: refusal\.code \} : \{\}\)/,
   "the refusal code comes from the 409 body and only a listed local code is passed on",
+);
+// #6857: only a runtime preflight refusal (AGY signed out or below its floor)
+// replaces the bridge message, with the route's own fixed copy.
+assert.match(
+  source,
+  /if \(\(refusal\?\.code === "runtime_signed_out" \|\| refusal\?\.code === "runtime_outdated"\)\s*&& typeof refusal\.error === "string" && refusal\.error\.trim\(\)\) \{\s*surfacedMessage = refusal\.error\.trim\(\);/,
+  "only the runtime preflight codes show the route's own copy",
 );
 assert.match(
   errorStrip,
   /const refusalShown = Boolean\(localRefusal && message\.includes\(localRefusal\)\);/,
   "the step defers to the message only while the message still names the refusal",
 );
-const refusedStep = errorStrip.match(/\{erroredSteps\.map\(\(p\) => refusalShown && p\.id === "connect" \? \(([\s\S]*?)\) : \(/)?.[1] ?? "";
-assert.match(refusedStep, /Nothing ran\. The reason is shown above\./, "the refused connect step points at the message");
-assert.doesNotMatch(refusedStep, /\{(?:p\.(?!id\})|message|recoveryText|detailText)/, "the refused step renders no dynamic text");
+assert.match(errorStrip, /\{refusalShown \? <li>Nothing ran\. The reason is shown above\.<\/li> : null\}/, "the refused step points at the message and renders no dynamic text");
 assert.match(
   errorStrip,
-  /\) : \(\s*<div key=\{p\.id\}>\s*<div className=\{kicker\}>step failure<\/div>\s*<pre className=\{pre\}>\{safeRuntimeProcessDetail\(p\) \?\? "A runtime step failed\. Its detail is withheld to protect project data\."\}<\/pre>/,
-  "every other step, and every other refusal, keeps the withheld fallback",
+  /const hiddenFailures = erroredTools\.length \+ erroredSteps\.length - safeSteps\.length - \(refusalShown \? 1 : 0\);/,
+  "every other step, and every other refusal, is still reported as hidden",
 );
+// The details list renders counts, validated lines, the code and fixed tips.
+const details = errorStrip.slice(errorStrip.indexOf("<div id={detailsId}"), errorStrip.indexOf(">View activity<"));
+assert.ok(details.length > 500, "the details block is found");
+assert.doesNotMatch(details, /\{[^}]*\b(?:recoveryText|message|failingTurn|erroredTools|erroredSteps|input|output)\b[^}]*\}/, "details render nothing from the failed turn itself");

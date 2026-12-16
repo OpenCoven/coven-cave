@@ -116,7 +116,7 @@ for (const ctx of [
   const thinkingOn = sessionMenuSections({ ...baseCtx, showThinking: true })
     .flat()
     .find((i) => i.id === "thinking");
-  assert.equal(thinkingOn?.label, "Hide thinking");
+  assert.equal(thinkingOn?.label, "Show thinking", "one label: the checkbox carries the state (#6927)");
   assert.equal(thinkingOn?.checked, true);
   assert.equal(thinkingOn?.icon, "ph:brain-bold");
 }
@@ -161,6 +161,15 @@ for (const ctx of [
   const inCall = voiceAction({ voiceConfigured: true, voiceActive: true, familiarName: "Nova" });
   assert.equal(inCall.disabled, true);
   assert.match(inCall.label, /call in progress/);
+}
+
+// The detached window action needs an open session and a supported host.
+{
+  const items = (ctx: Parameters<typeof sessionMenuSections>[0]) =>
+    sessionMenuSections(ctx).flat().map((item) => item.id);
+  assert.ok(items({ ...baseCtx, openInNewWindowAvailable: true }).includes("open-in-new-window"));
+  assert.ok(!items({ ...baseCtx, openInNewWindowAvailable: true, sessionId: null }).includes("open-in-new-window"));
+  assert.ok(!items(baseCtx).includes("open-in-new-window"));
 }
 
 console.log("chat-session-menu-model.test.ts: ok");

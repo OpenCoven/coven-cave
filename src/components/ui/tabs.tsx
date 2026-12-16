@@ -2,7 +2,7 @@
 
 import "@/styles/page-tabs.css";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Tabs as CovenTabs, TabsList, TabsTrigger } from "@opencoven/ui/components/ui/tabs";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -68,6 +68,12 @@ type TabsProps<T extends string> = {
   bordered?: boolean;
   /** "underline" (default) or "segment" (rounded pill container, raised active bg). */
   variant?: "underline" | "segment";
+  /**
+   * Horizontal underline only. "slide" draws one underline that glides to the
+   * selected tab instead of each tab drawing its own; reduced motion moves it
+   * without the glide. Default "static".
+   */
+  indicator?: "static" | "slide";
 };
 
 export function Tabs<T extends string>({
@@ -83,10 +89,42 @@ export function Tabs<T extends string>({
   idPrefix,
   bordered = true,
   variant = "underline",
+  indicator = "static",
 }: TabsProps<T>) {
   const vertical = orientation === "vertical";
   const sm = size === "sm";
   const segment = variant === "segment";
+  const slide = indicator === "slide" && !segment && !vertical;
+  const sliderRef = useRef<HTMLSpanElement>(null);
+  const labelKey = items.map((item) => `${item.id}:${item.label}:${item.count ?? ""}`).join("|");
+
+  // The sliding underline follows the selected tab's box. It is measured, so
+  // it lives in a layout effect and a resize observer; until the first
+  // measure the selected tab keeps its own underline.
+  useLayoutEffect(() => {
+    const slider = sliderRef.current;
+    const list = slider?.parentElement;
+    if (!slider || !list) return;
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!tab) {
+        delete list.dataset.sliderReady;
+        return;
+      }
+      slider.style.setProperty("--cv-slider-x", `${tab.offsetLeft + 12}px`);
+      slider.style.setProperty("--cv-slider-w", `${Math.max(0, tab.offsetWidth - 24)}px`);
+      if (!list.dataset.sliderReady) {
+        // Show it in place first; the glide starts from the next change.
+        list.dataset.sliderReady = "";
+        requestAnimationFrame(() => slider.setAttribute("data-glide", ""));
+      }
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [slide, value, labelKey]);
 
   const listClass = [
     "flex justify-start",
@@ -97,6 +135,7 @@ export function Tabs<T extends string>({
         : bordered
           ? "items-end gap-1 border-b border-[var(--border-hairline)]"
           : "items-end gap-1",
+    slide ? "cv-tabs--slide relative" : "",
     className ?? "",
   ].join(" ");
 
@@ -143,6 +182,7 @@ export function Tabs<T extends string>({
           </TabsTrigger>
         );
       })}
+      {slide ? <span ref={sliderRef} className="cv-tab-slider" aria-hidden /> : null}
       </TabsList>
     </CovenTabs>
   );

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { columnFamiliar, familiarColumnShown } from "./fixtures/chat-filter";
 
 // The Familiar → Projects section is the "Project access" page: one familiar's
 // access map over every registered project, grouped by derived organization,
@@ -221,7 +222,7 @@ test("a collapsed section keeps reporting what is granted inside it", async ({ p
   await expect(opencoven.locator(".projects-access-peek")).toContainText("Coven Cave");
 });
 
-test("the top-bar familiar switcher is this console's familiar picker (#6731)", async ({ page }) => {
+test("the global familiar selection is this console's familiar picker (#6731)", async ({ page }) => {
   await openProjectAccess(page, [
     { familiarId: "nova", projectId: "repo-docs", access: "read" },
     { familiarId: "echo", projectId: "repo-cave", access: "write" },
@@ -237,17 +238,24 @@ test("the top-bar familiar switcher is this console's familiar picker (#6731)", 
   await expect(page.locator(".projects-access-card", { hasText: "Coven Docs" }).locator(".projects-access-pill")).toHaveText(/Read/);
 
   // Switching familiar keeps Projects open and shows the next familiar's map.
-  await page.locator("[aria-haspopup='dialog']").filter({ hasText: "Nova" }).first().click();
-  await page.getByRole("listbox", { name: "Switch familiar" }).getByRole("option", { name: /Echo/ }).click();
+  // Desktop chooses in the familiar column; phones keep the top bar's dropdown.
+  const choose = async (current: string, name: string) => {
+    if (familiarColumnShown(page)) {
+      await columnFamiliar(page, name).click();
+      return;
+    }
+    await page.locator("[aria-haspopup='dialog']").filter({ hasText: current }).first().click();
+    await page.getByRole("listbox", { name: "Switch familiar" }).getByRole("option", { name: new RegExp(name) }).click();
+  };
+  await choose("Nova", "Echo");
   await expect(page.getByRole("heading", { name: "Echo", exact: true })).toBeVisible();
   await expect(sections.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".projects-access-card", { hasText: "Coven Cave" }).locator(".projects-access-pill")).toHaveText(/Full/);
   await expect(page.locator(".projects-access-card", { hasText: "Coven Docs" }).locator(".projects-access-pill")).toHaveText(/No access/);
 
   // With every familiar in scope the console brings its own picker back.
-  await page.keyboard.press("Escape");
-  await page.locator("[aria-haspopup='dialog']").filter({ hasText: "Echo" }).first().click();
-  await page.getByRole("listbox", { name: "Switch familiar" }).getByRole("option", { name: /All familiars/ }).click();
+  if (!familiarColumnShown(page)) await page.keyboard.press("Escape");
+  await choose("Echo", "All familiars");
   await expect(sections.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(sections.getByRole("tab", { name: "Familiars", exact: true })).toBeVisible();
   await expect(access).not.toHaveAttribute("data-familiar-locked", "true");

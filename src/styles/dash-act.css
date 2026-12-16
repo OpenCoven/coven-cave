@@ -100,6 +100,11 @@
     min-inline-size: var(--touch-target);
     min-block-size: var(--touch-target);
   }
+  /* Snooze and Open were 27 to 28px tall beside a 44px dismiss button. */
+  .inbox-toast__action {
+    min-block-size: var(--touch-target);
+    min-inline-size: var(--touch-target);
+  }
 }
 
 .inbox-toast-stack {
@@ -107,7 +112,9 @@
   /* --inbox-toast-clearance is measured by the stack: the bottom of any
      surface header band in its column plus a gap (#5531). Without one, the
      stack sits under the shell band as before. */
-  top: max(calc(34px + var(--space-2)), var(--inbox-toast-clearance, 0px));
+  /* --shell-top-band: the shell band's bottom edge, published by the
+     browser layout (desktop-titlebar.css) when its title row is taller. */
+  top: max(calc(var(--shell-top-band, 34px) + var(--space-2)), var(--inbox-toast-clearance, 0px));
   right: var(--space-4);
   z-index: 50;
   display: flex;

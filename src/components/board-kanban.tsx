@@ -311,7 +311,6 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   const resolvedFamiliars = useResolvedFamiliars(familiars, { includeArchived: true });
   const familiarById = useMemo(() => new Map(resolvedFamiliars.map((f) => [f.id, f])), [resolvedFamiliars]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
-  const showSwimlanes = true;
 
   const grouped = (gc: Card[]) => {
     const m = new Map<CardStatus, Card[]>();
@@ -490,7 +489,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
     setCollapsedGroups((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
   return (
-    <div ref={rootRef} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: showSwimlanes ? "auto" : "hidden" }}>
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       {groups.map(({ key, label, cards: gc }) => {
         const isCollapsed = collapsedGroups.has(key);
         const grpGrouped = grouped(gc);
@@ -501,10 +500,11 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
             ? projects.find((p) => p.id === key)
             : undefined;
         const isStatusGroup = groupBy === "status"; // single-group, full-height
-        const isMultiSwimlane = showSwimlanes && !isStatusGroup;
+        const isMultiSwimlane = !isStatusGroup;
         return (
           <div key={key} className={isMultiSwimlane ? "board-swimlane" : ""} style={isMultiSwimlane ? {} : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-            {showSwimlanes && (
+            {/* Status grouping is the whole board, so it has nothing to fold. */}
+            {isMultiSwimlane && (
               <div className="board-swimlane-header">
                 <button data-disclosure-trigger="verb"
                   type="button"
@@ -524,26 +524,24 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
                   {label}
                   <span className="board-swimlane-badge">{gc.length}</span>
                 </button>
-                {isMultiSwimlane && (
-                  <div className="board-swimlane-scroll-group">
-                    <button
-                      type="button"
-                      className="board-swimlane-scroll-btn"
-                      aria-label="Scroll lane left"
-                      onClick={(e) => { e.stopPropagation(); scroll(key, -1); }}
-                    >
-                      <Icon name="ph:arrow-left-bold" width={10} />
-                    </button>
-                    <button
-                      type="button"
-                      className="board-swimlane-scroll-btn"
-                      aria-label="Scroll lane right"
-                      onClick={(e) => { e.stopPropagation(); scroll(key, 1); }}
-                    >
-                      <Icon name="ph:arrow-right-bold" width={10} />
-                    </button>
-                  </div>
-                )}
+                <div className="board-swimlane-scroll-group">
+                  <button
+                    type="button"
+                    className="board-swimlane-scroll-btn"
+                    aria-label="Scroll lane left"
+                    onClick={(e) => { e.stopPropagation(); scroll(key, -1); }}
+                  >
+                    <Icon name="ph:arrow-left-bold" width={10} />
+                  </button>
+                  <button
+                    type="button"
+                    className="board-swimlane-scroll-btn"
+                    aria-label="Scroll lane right"
+                    onClick={(e) => { e.stopPropagation(); scroll(key, 1); }}
+                  >
+                    <Icon name="ph:arrow-right-bold" width={10} />
+                  </button>
+                </div>
               </div>
             )}
             {!isCollapsed && (

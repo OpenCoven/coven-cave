@@ -206,7 +206,7 @@ test("the room inherits the shared accent, glow and drawer rather than restating
   assert.match(surface, /accentHue=\{105\}/);
   assert.match(surface, /className="role-surface-room--chart"/);
   assert.match(css, /\.role-surface-room--chart \.role-surface-columns/);
-  assert.doesNotMatch(css, /--room-accent:\s*oklch/, "the accent is defined once, in surface-role-workspaces");
+  assert.doesNotMatch(css, /--room-accent:\s*oklch/, "the accent is defined once, in surface-role-rooms");
 });
 
 test("anything that moves has a reduced-motion story", () => {

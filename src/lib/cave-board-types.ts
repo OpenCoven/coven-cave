@@ -1,4 +1,5 @@
 import type { ChatAttachment } from "@/lib/chat-attachments";
+import type { PsycheObservationReference } from "@/lib/psyche-observation";
 import type {
   AgenticRecommendation,
   AgenticVerificationCheck,
@@ -308,6 +309,8 @@ export type TaskClaim = {
 export type Card = {
   claims?: TaskClaim[];
   handoff?: PreparedTaskHandoff;
+  /** Opaque association only. Psyche remains the canonical owner of this record. */
+  psycheObservation?: PsycheObservationReference;
   id: string;
   title: string;
   notes: string;

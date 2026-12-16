@@ -71,15 +71,12 @@ test("overview is one accessible responsive list with one aggregate capability l
   assert.match(css, /\.familiar-scope-overview__row \{[\s\S]*?min-height: 72px/, "row targets remain touch-sized");
 });
 
-test("the mobile tab strip scrolls independently without clipping trailing actions", () => {
+test("the Chat header row keeps its trailing actions at the end, inside the viewport", () => {
+  // The strip that used to own the row's overflow is gone (#6731): the actions
+  // are pushed to the end with an auto margin and never shrink.
   assert.match(
     surface,
-    /className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden[^\"]*"/,
-    "scope tabs own horizontal overflow instead of shifting the whole chat surface",
-  );
-  assert.match(
-    surface,
-    /<div className="flex shrink-0 items-center gap-1\.5">/,
-    "group and code-rail actions stay inside the viewport",
+    /<div className="ml-auto flex shrink-0 items-center gap-1\.5">/,
+    "filter, group and code-rail actions stay inside the viewport",
   );
 });

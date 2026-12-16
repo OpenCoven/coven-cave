@@ -285,8 +285,15 @@ assert.match(
 );
 assert.match(
   source,
-  /case "\/model":\s*\{[\s\S]{0,700}isRuntimeDefaultModelArg\(args\)[\s\S]{0,180}onModelOverrideChange\?\.\(""\)/,
+  /case "\/model":\s*\{[\s\S]{0,700}isRuntimeDefaultModelArg\(args\)[\s\S]{0,400}onModelOverrideChange\?\.\(""\)/,
   "quick chat can clear a prior explicit model through the shared Runtime-default sentinel",
+);
+// #6772: local Codex backends have no harness default, matching the composer
+// chip. `/model default` explains that a model must be chosen and clears nothing.
+assert.match(
+  source,
+  /isRuntimeDefaultModelArg\(args\)\) \{\s*const noDefault = runtimeDefaultModelUnavailableNote\(modelHarness\);\s*if \(noDefault\) \{\s*onLocalNote\?\.\(noDefault\);\s*return;\s*\}\s*onModelOverrideChange\?\.\(""\);/,
+  "quick chat refuses `/model default` on a local Codex backend before clearing the model",
 );
 assert.match(
   source,

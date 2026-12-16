@@ -166,7 +166,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
           <div className="flex items-center justify-end gap-1.5">
             <SnoozeMenu
               onSnooze={(untilIso) => onSnooze(t, untilIso)}
-              triggerClassName="focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              triggerClassName="inbox-toast__action focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             />
             {onOpen ? (
               <Button
@@ -174,7 +174,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
                 variant="outline"
                 density="compact"
                 onClick={() => onOpen(t)}
-                className="rounded-full border border-[color-mix(in_oklch,var(--toast-accent)_35%,transparent)] bg-[color-mix(in_oklch,var(--toast-accent)_12%,transparent)] text-[var(--toast-accent)] hover:bg-[color-mix(in_oklch,var(--toast-accent)_18%,transparent)]"
+                className="inbox-toast__action rounded-full border border-[color-mix(in_oklch,var(--toast-accent)_35%,transparent)] bg-[color-mix(in_oklch,var(--toast-accent)_12%,transparent)] text-[var(--toast-accent)] hover:bg-[color-mix(in_oklch,var(--toast-accent)_18%,transparent)]"
               >
                 Open
               </Button>

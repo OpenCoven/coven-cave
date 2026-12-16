@@ -330,4 +330,16 @@ assert.match(
   "moveCardToStatus returns the patch promise so bulkMove's busy state waits for the batch",
 );
 
+// ───────── Touch sizing on the phone board (#6779) ─────────
+assert.match(
+  styles,
+  /\.board-card-stack__row-footer > \.ui-btn\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Start and Open on a phone card take the touch target",
+);
+assert.match(
+  styles,
+  /@media \(max-width: 767px\), \(pointer: coarse\) \{[^@]*\.board-token-input\s*\{[^}]*height:\s*var\(--touch-target\)/,
+  "on touch the search input fills its 44px field, so a tap anywhere in the field lands on it",
+);
+
 console.log("board-ux-polish.test.ts: ok");

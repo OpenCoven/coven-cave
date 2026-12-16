@@ -37,7 +37,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { HomeSlashMenu } from "@/components/home/home-slash-menu";
 import { SLASH_COMMANDS, canonicalize, splitSlashCommandPrompt } from "@/lib/slash-commands";
-import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
+import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   buildComposerSkillPrompt,
   formatSkillList,
@@ -52,6 +52,7 @@ import {
   type PromptOption,
 } from "@/lib/slash-prompt";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
+import { ThinkingLevelControl } from "@/components/thinking-level-control";
 import {
   FamiliarMark,
   QuickChatSelect,
@@ -467,8 +468,13 @@ export function QuickChatComposer({
             return;
           }
           if (isRuntimeDefaultModelArg(args)) {
+            const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+            if (noDefault) {
+              onLocalNote?.(noDefault);
+              return;
+            }
             onModelOverrideChange?.("");
-            onLocalNote?.("Model reset to the Runtime default for this thread.");
+            onLocalNote?.("Model reset to the Harness default for this thread.");
             return;
           }
           const id = resolveModelArg(
@@ -754,7 +760,19 @@ export function QuickChatComposer({
             <span className="min-w-0 truncate text-xs text-[var(--fg-muted)]" role="status">
               Loading model controls…
             </span>
-          ) : modelCapabilities.map((capability) => (
+          ) : modelCapabilities.map((capability) => capability.family === "reasoning" ? (
+            <div key={capability.family} className="min-w-0 flex-1">
+              <ThinkingLevelControl
+                compact
+                capability={capability}
+                value={modelControls[capability.family]}
+                disabled={sending || !onModelControlChange}
+                onChange={(value) => onModelControlChange?.(capability.family, value ?? "")}
+                deliveryNote={capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}
+                label={`Thinking · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}
+              />
+            </div>
+          ) : (
             <QuickChatSelect
               key={capability.family}
               label={`${capability.label} · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}

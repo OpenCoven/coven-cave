@@ -153,7 +153,7 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
           getLabel={(o) => `${TAB_LABEL[o]}\u00A0${counts[o]}`}
           ariaLabel="Skill source"
         />
-        <span className="familiar-skills__note">{resultNote}</span>
+        {resultNote && <span className="familiar-skills__note" role="status">{resultNote}</span>}
         <div className="familiar-skills__search">
           <SearchInput
             value={query}
@@ -174,7 +174,8 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
               compact
               icon="ph:magnifying-glass"
               headline="No matching skills"
-              subtitle="Try a different search — skills match on name, description, and tags."
+              subtitle="Search by name, description, or tag."
+              actions={<Button size="sm" onClick={() => setQuery("")}>Clear search</Button>}
             />
           ) : (
             <p className="familiar-skills__quiet-empty">No skills from this source yet.</p>
@@ -269,11 +270,10 @@ function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
         </span>
         <div className="familiar-skills__teach-copy">
           <span className="familiar-skills__teach-headline">
-            Nothing installed on {familiarName} yet
+            No skills installed on {familiarName}
           </span>
           <span className="familiar-skills__teach-sub">
-            Skills installed directly on the familiar appear here. Start from a recommendation, or
-            browse the full marketplace.
+            Choose a recommended skill or browse the marketplace.
           </span>
         </div>
         <div className="familiar-skills__teach-actions">
@@ -286,9 +286,7 @@ function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
             Browse marketplace
           </Button>
         </div>
-        <span className="familiar-skills__teach-footnote">
-          Recommendations come from the coven marketplace directory.
-        </span>
+
       </div>
 
       <div className="familiar-skills__recs">

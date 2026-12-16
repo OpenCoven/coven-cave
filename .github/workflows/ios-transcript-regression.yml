@@ -8,9 +8,12 @@ on:
       - scripts/build-ios-markdown.mjs
       - scripts/ios-native-command.py
       - scripts/ios-native-command.test.mjs
-      - package.json
-      - pnpm-lock.yaml
       - .github/workflows/ios-transcript-regression.yml
+  # package.json and the lockfile are deliberately absent: a web dependency
+  # change started this 40-minute macOS lane on unrelated pull requests
+  # (#6771). It runs for native changes and daily on main (#6807).
+  schedule:
+    - cron: "11 9 * * *"
   workflow_dispatch:
 
 permissions:

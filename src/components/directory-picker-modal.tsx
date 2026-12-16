@@ -177,6 +177,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
   const [newFolderName, setNewFolderName] = useState("");
   const [newFolderError, setNewFolderError] = useState<string | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
+  const folderFilterRef = useRef<HTMLInputElement>(null);
   const newFolderInputRef = useRef<HTMLInputElement | null>(null);
   const newFolderTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -322,7 +323,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
   // close on Escape, and restore focus to the trigger on close — the hook does
   // all three, replacing the old window-level Escape listener (which left focus
   // free to Tab out to the page behind the scrim).
-  useFocusTrap(open, dialogRef, { onEscape: onClose });
+  useFocusTrap(open, dialogRef, { onEscape: onClose, initialFocusRef: folderFilterRef });
 
   const beginCreatingFolder = () => {
     setCreatingFolder(true);
@@ -688,6 +689,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
                 <Icon name="ph:magnifying-glass" width={15} height={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
                 <input
                   className="h-full w-full min-w-0 bg-transparent text-[length:var(--text-sm)] text-[var(--foreground)] outline-none placeholder:text-[var(--text-muted)]"
+                  ref={folderFilterRef}
                   placeholder="Filter folders…"
                   value={filter}
                   onChange={(event) => {

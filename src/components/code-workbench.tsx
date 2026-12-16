@@ -10,6 +10,7 @@
  *   [source-context]  the handoff card, when you arrived from a chat block
  *   tree | viewer | review rail
  *   terminal bar      always present, expands into a drawer over the room
+ *                     (on a narrow desk, the last step instead: #6915)
  *   composer
  *
  * What changed from the previous three-zone room, and why. The terminal used to
@@ -34,6 +35,8 @@
  *   - the per-file *viewed* state lives here, not in the rail, so the header
  *     can print progress while the rail is a spine and "Next unviewed" can open
  *     the file in the viewer while focusing its diff in the rail;
+ *   - a changed file opens in the viewer as its diff, with Source a press
+ *     away, and a wide desk opens on the first unviewed change (#6912);
  *   - the terminal drawer is resizable and remembers its height;
  *   - the composer knows the open file and the session's state.
  */
@@ -42,6 +45,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import "@/styles/globals/surface-code-room.css";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover } from "@/components/ui/popover";
 import { relativeTime } from "@/lib/relative-time";
@@ -60,7 +64,7 @@ import dynamic from "next/dynamic";
 import { CodeInspector } from "@/components/code-inspector";
 import { RailFilePreview } from "@/components/rail-file-preview";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useIsMobile } from "@/lib/use-viewport";
+import { useIsMobile, useMediaQuery } from "@/lib/use-viewport";
 import { useMeasuredHeight, useMeasuredWidth } from "@/lib/use-measured-width";
 import {
   CODE_STEP_ANNOUNCEMENT,
@@ -69,6 +73,7 @@ import {
   codeSessionActivity,
   codeSessionWorkRoot,
   codeWorkbenchFitsSplit,
+  codeWorkbenchPhoneChrome,
   resolveCodeWorkbenchPanels,
   type CodeWorkbenchStep,
   type CodeWorkbenchTab,
@@ -94,7 +99,8 @@ import {
   withDraftTabs,
   type CodeOpenFiles,
 } from "@/lib/code-open-files";
-import type { ChangedFile } from "@/lib/session-changes-api";
+import { fetchSessionFileDiff, type ChangedFile, type DiffState } from "@/lib/session-changes-api";
+import type { RailFileViewMode } from "@/components/rail-file-preview";
 import { codeDeskMemory } from "@/lib/code-desk-memory";
 import {
   CODE_SHORTCUT_STORAGE_KEY,
@@ -123,7 +129,10 @@ const LazyPrReader = dynamic(
 const STEP_LABEL: Record<CodeWorkbenchStep, string> = {
   files: "Files",
   source: "Source",
-  review: "Review",
+  // The step that shows the review rail: "Changes", so the phone's steps
+  // don't hold a second "Review" beside the surface's own tab (#6916).
+  review: "Changes",
+  terminal: "Terminal",
 };
 
 export function CodeWorkbench({
@@ -142,6 +151,7 @@ export function CodeWorkbench({
   onJumpToSession,
   onRefresh,
   onInitialTabHandled,
+  onBack,
 }: {
   row: SessionRow;
   /** The shared precomputed queue, for the header picker. */
@@ -164,6 +174,8 @@ export function CodeWorkbench({
   /** Re-poll the enriched session list (branch/worktree chips) after inspector mutations. */
   onRefresh?: () => void;
   onInitialTabHandled?: () => void;
+  /** Back to the review list, from the session row's leading button. */
+  onBack?: () => void;
 }) {
   const workRoot = codeSessionWorkRoot(row);
   const pr = row.pullRequest;
@@ -200,11 +212,17 @@ export function CodeWorkbench({
   // (a failed revalidation) used to leave every column and the reader null,
   // a blank desk with no way back.
   const [prFull, setPrFull] = useState<{ repo: string; number: number } | null>(null);
+  // The PR merged from the rail's Pull request tab, `repo#number` (#6913).
+  // Held here, not in the tab, so the header chip says merged in the same
+  // render as the tab does, before the sessions poll catches up.
+  const [mergedPrKey, setMergedPrKey] = useState<string | null>(null);
   // Bumped when the inspector changes the session's git state: the open file
   // is read again even if it is not in the changes list (#5745).
   const [viewerRefresh, setViewerRefresh] = useState(0);
   const [keysOpen, setKeysOpen] = useState(false);
   const inspectorAnchor = useRef<HTMLButtonElement | null>(null);
+  // On a phone the inspector opens from the session menu, under its trigger.
+  const pickerTrigger = useRef<HTMLButtonElement | null>(null);
 
   // The inspector's actions change the session's branch or worktree: re-poll
   // the session list (the host's onRefresh) and read the open file again
@@ -258,7 +276,13 @@ export function CodeWorkbench({
   // split, so viewport width systematically overstates what it actually got.
   // Three crushed columns is the failure this prevents.
   const fitsSplit = codeWorkbenchFitsSplit(measuredWidth, isMobile);
-  const initialTabNeedsMeasuredLayout = initialTab === "files" && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
+  // On a phone held upright (#6915, decision 16 on #6910) the session row's
+  // chips and actions live in the session menu and the follow-up field rests
+  // on one line: each step keeps half the screen. The viewport stands in only
+  // until the room is measured.
+  const phoneViewport = useMediaQuery("(max-width: 768px)");
+  const phoneChrome = codeWorkbenchPhoneChrome(measuredWidth, phoneViewport);
+  const initialTabNeedsMeasuredLayout = (initialTab === "files" || initialTab === "terminal") && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;
   const [step, setStep] = useState<CodeWorkbenchStep>("source");
   const { announce } = useAnnouncer();
   // Tab ↔ panel wiring (#5729): the steps, the open files and the viewer each
@@ -308,6 +332,9 @@ export function CodeWorkbench({
         element =
           room?.querySelector<HTMLElement>('[data-testid="code-open-file-tabs"] [role="tab"][aria-selected="true"]') ??
           room?.querySelector<HTMLElement>(".code-room__viewer .workspace-rail__preview-head");
+      } else if (target === "terminal") {
+        // The shell takes focus itself once it starts; until then, its bar.
+        element = deskRef.current?.querySelector<HTMLElement>(".code-term__bar");
       } else {
         element = room?.querySelector<HTMLElement>('[data-testid="code-review-rail"] [role="tab"][aria-selected="true"]');
       }
@@ -348,6 +375,9 @@ export function CodeWorkbench({
   const [rangeLabel, setRangeLabel] = useState<string | null>(null);
   // Open-file tabs (#5705): per session, bounded, the viewer's own history.
   const [openFiles, setOpenFiles] = useState<CodeOpenFiles>(initialOpenFiles);
+  // The file shown as its source rather than its diff (#6912). A changed file
+  // opens on its diff each time it is opened; Source holds until then.
+  const [sourceView, setSourceView] = useState<string | null>(null);
   // Review state is per session: carrying one session's ticks into another
   // would certify files nobody looked at. Restoring a session's OWN ticks is
   // safe — each is recorded against the file's diffstat, so a file that
@@ -389,7 +419,9 @@ export function CodeWorkbench({
       setSelectedPath(absolute);
       setFocusLine(null);
       setRangeLabel(null);
+      setSourceView(null);
       setOpenFiles((current) => openCodeFile(current, absolute));
+      return absolute;
     },
     [workRoot],
   );
@@ -401,6 +433,7 @@ export function CodeWorkbench({
     setSelectedPath(path);
     setFocusLine(null);
     setRangeLabel(null);
+    setSourceView(null);
   }, []);
   const closeTab = useCallback((path: string) => {
     // Closing keeps an unsaved edit (#5745); say so, since the tab that showed
@@ -415,6 +448,7 @@ export function CodeWorkbench({
         setSelectedPath(next.active);
         setFocusLine(null);
         setRangeLabel(null);
+        setSourceView(null);
       }
       return next;
     });
@@ -426,6 +460,7 @@ export function CodeWorkbench({
         setSelectedPath(next.active);
         setFocusLine(null);
         setRangeLabel(null);
+        setSourceView(null);
       }
       return next;
     });
@@ -441,7 +476,11 @@ export function CodeWorkbench({
     if (handledInitialTabRef.current === initialTab) return;
     handledInitialTabRef.current = initialTab;
     const nextRailTab = codeRailTabForWorkbenchTab(initialTab);
-    if (initialTab === "terminal") onTerminalOpenChange(true);
+    if (initialTab === "terminal") {
+      onTerminalOpenChange(true);
+      // On a narrow desk the terminal is a step (#6915).
+      if (!fitsSplit) setStep("terminal");
+    }
     if (initialTab === "files" && !fitsSplit) setStep("files");
     if (nextRailTab) {
       setRailTab(nextRailTab);
@@ -469,8 +508,10 @@ export function CodeWorkbench({
       const focusPath = openTarget.path;
       if (focusPath) setReviewFocus((current) => ({ path: focusPath, nonce: (current?.nonce ?? 0) + 1 }));
     } else if (openTarget.path) {
-      openPath(openTarget.path);
+      const opened = openPath(openTarget.path);
       setFocusLine(openTarget.line ?? null);
+      // A handed-over line or range is a place in the source (#6912).
+      if (openTarget.line != null || openTarget.origin?.selectionLabel) setSourceView(opened);
       setStep("source");
     }
     setRangeLabel(openTarget.origin?.selectionLabel ?? null);
@@ -495,6 +536,32 @@ export function CodeWorkbench({
           retry: true,
         }
       : null;
+
+  // ── The terminal as a step (#6915) ─────────────────────────────────────────
+  // On a desk too narrow for the split the terminal is the last step, not a
+  // drawer stacked over the step you are reading: on a phone that left the
+  // step about 60px. The step shows the desk's one drawer, filling the work
+  // area, so the shell still never unmounts. Not over the full PR view or the
+  // folder notice, which hide the steps: there, as on a wide desk, the drawer
+  // keeps its own open state.
+  const terminalAsStep = !fitsSplit && !prFull && !rootNotice;
+  const terminalShown = terminalAsStep ? step === "terminal" : panels.terminalOpen;
+  // The step the terminal goes back to when it is closed.
+  const readingStepRef = useRef<CodeWorkbenchStep>("source");
+  useEffect(() => {
+    if (step !== "terminal") readingStepRef.current = step;
+  }, [step]);
+  // Everything that opens or closes the terminal — its bar, the terminal key
+  // — selects the Terminal step on a narrow desk, and leaves it for the step
+  // it came from.
+  const setTerminalOpen = useCallback(
+    (open: boolean) => {
+      if (!terminalAsStep) onTerminalOpenChange(open);
+      else setStep(open ? "terminal" : readingStepRef.current);
+    },
+    [onTerminalOpenChange, terminalAsStep],
+  );
+
   // The tree and the tabs resolve change paths against the same base.
   const changesBase = changes.repoRoot || workRoot;
   // Keyed by each tab's own spelling, matched in one Unicode form (#5795): a
@@ -514,13 +581,14 @@ export function CodeWorkbench({
   const activeTabIndex = openFiles.active ? openFiles.paths.indexOf(openFiles.active) : -1;
   // The open file's version in the live changes list. When the agent rewrites
   // it (or a revert restores it), the viewer reads it again (#5745).
-  const selectedChangeVersion = useMemo(() => {
+  // It is also what makes the open file a changed one, shown as its diff (#6912).
+  const selectedChange = useMemo(() => {
     if (!selectedPath) return null;
     // Either spelling (#5795): a file opened by its decomposed name never read
     // the agent's rewrite again.
-    const hit = changes.files.find((file) => sameCodePath(absolutePath(changesBase, file.path), selectedPath));
-    return hit?.changeVersion ?? null;
+    return changes.files.find((file) => sameCodePath(absolutePath(changesBase, file.path), selectedPath)) ?? null;
   }, [changes.files, changesBase, selectedPath]);
+  const selectedChangeVersion = selectedChange?.changeVersion ?? null;
   // Files with unsaved edits, for the tab marker: the tabs' own spellings
   // of the drafts' files (#5795).
   const draftPaths = useSyncExternalStore(fileEditDrafts.subscribe, fileEditDrafts.dirtyPaths, fileEditDrafts.dirtyPaths);
@@ -630,6 +698,70 @@ export function CodeWorkbench({
     announce(`Opened ${nextUnviewed.path}.`);
   }, [announce, changesBase, fitsSplit, nextUnviewed, onReviewOpenChange, openPath]);
 
+  // ── The open file's diff (#6912) ───────────────────────────────────────────
+  // A changed file opens in the viewer as its diff, rendered as the rail's
+  // expanded row renders it; Source shows the file itself. The diff is read
+  // only while it is what the viewer shows, and again when the file changes.
+  // The same file read again keeps its diff on screen until the new one lands.
+  const viewerShown = !rootNotice && !prFull && (fitsSplit || step === "source");
+  const viewMode: RailFileViewMode = selectedChange && sourceView !== selectedPath ? "diff" : "source";
+  const diffPath = selectedChange?.path ?? null;
+  const diffSig = selectedChange
+    ? `${selectedChange.status}:${selectedChange.insertions ?? 0}:${selectedChange.deletions ?? 0}:${selectedChange.changeVersion ?? ""}`
+    : null;
+  const wantDiff = viewerShown && viewMode === "diff";
+  const [viewerDiff, setViewerDiff] = useState<{ path: string; sig: string; state: DiffState } | null>(null);
+  const viewerDiffRef = useRef(viewerDiff);
+  viewerDiffRef.current = viewerDiff;
+  useEffect(() => {
+    if (!wantDiff || diffPath === null || diffSig === null || !workRoot.trim()) return;
+    const held = viewerDiffRef.current;
+    if (held && held.path === diffPath && held.sig === diffSig && !held.state.loading && !held.state.error) return;
+    let cancelled = false;
+    if (!held || held.path !== diffPath) setViewerDiff({ path: diffPath, sig: diffSig, state: { loading: true } });
+    void fetchSessionFileDiff(fetch, workRoot, diffPath)
+      .then((json) => {
+        if (cancelled) return;
+        setViewerDiff({ path: diffPath, sig: diffSig, state: { loading: false, sig: diffSig, diff: json.diff, truncated: json.truncated } });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        // A failed re-read keeps the diff already on screen.
+        setViewerDiff((current) =>
+          current && current.path === diffPath && current.state.diff !== undefined
+            ? current
+            : { path: diffPath, sig: diffSig, state: { loading: false, error: err instanceof Error ? err.message : String(err) } },
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [diffPath, diffSig, wantDiff, workRoot]);
+  const onViewModeChange = useCallback(
+    (mode: RailFileViewMode) => setSourceView(mode === "source" ? selectedPath : null),
+    [selectedPath],
+  );
+  const viewerDiffState = viewerDiff && viewerDiff.path === diffPath ? viewerDiff.state : undefined;
+  const fileDiff = useMemo(
+    () => (diffPath ? { mode: viewMode, onModeChange: onViewModeChange, state: viewerDiffState, label: diffPath } : null),
+    [diffPath, onViewModeChange, viewMode, viewerDiffState],
+  );
+
+  // A desk wide enough for the split opens a session with unviewed changes on
+  // the first one (#6912), not on an empty viewer. Once per visit, and only
+  // into an empty viewer: a file already open, or a routed open, is left
+  // alone. Not on the narrow desk (a phone), whose steps choose what shows.
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || measuredWidth === null || !changes.loaded) return;
+    autoOpenedRef.current = true;
+    if (!fitsSplit || rootNotice || selectedPath || openTarget || !changes.ok) return;
+    // A deleted file has no source to fall back to; the launchpad skips them too.
+    const candidates = changes.files.filter((file) => file.status !== "deleted").map(codeRailShapeOf);
+    const first = nextUnviewedCodeFile(candidates, viewed, null);
+    if (first) openPath(absolutePath(changesBase, first.path));
+  }, [changes.files, changes.loaded, changes.ok, changesBase, fitsSplit, measuredWidth, openPath, openTarget, rootNotice, selectedPath, viewed]);
+
   // ── Shortcuts ──────────────────────────────────────────────────────────────
   const [keymap, setKeymap] = useState<Record<CodeShortcutId, string>>(defaultCodeKeymap);
   useEffect(() => {
@@ -687,10 +819,10 @@ export function CodeWorkbench({
       if (action === "help") setKeysOpen((open) => !open);
       else if (action === "terminal") {
         const leavingTerminal =
-          panels.terminalOpen &&
+          terminalShown &&
           event.target instanceof Element &&
           Boolean(event.target.closest(".code-term__drawer"));
-        onTerminalOpenChange(!panels.terminalOpen);
+        setTerminalOpen(!terminalShown);
         // Closing hides the drawer (inert), which would drop focus on the
         // page; land it on the bar that reopens the drawer instead.
         if (leavingTerminal) {
@@ -724,7 +856,7 @@ export function CodeWorkbench({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, onTerminalOpenChange, panels.terminalOpen]);
+  }, [cycleTab, fitsSplit, keymap, keysOpen, landStepFocus, onReviewOpenChange, setTerminalOpen, terminalShown]);
 
   // ⌘S with the viewer away (#5781): the narrow Files and Review steps and
   // the full PR view unmount it, and ⌘S opened the browser's Save page even
@@ -747,18 +879,133 @@ export function CodeWorkbench({
   }, [announce]);
 
   const changedFiles = useMemo(() => changes.files, [changes.files]);
-  const identity = codeDeskIdentity(row, changes);
+  const identity = codeDeskIdentity(row, changes, mergedPrKey);
   // Nothing of the old changes while the notice shows (#5795): with the
   // folder gone, the header still read "+17 −3 · 0 of 2 viewed", and the dock
   // offered to review changes that were no longer anywhere. The session
   // list's figure is no better a witness then.
   const diffChip = rootNotice ? null : identity.diff;
+  // The session's identity chips: on the session row, or on a phone in the
+  // session menu with the row's actions (#6915, decision 16 on #6910), so the
+  // steps get the height. Each keeps its words and its action there.
+  const identityChips = (
+    <>
+      {identity.branch ? (
+        // The whole name in its tooltip (#5795): a long one is cut
+        // short with an ellipsis rather than running over the actions.
+        <span
+          className="code-room__chip"
+          title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
+          data-testid="code-desk-branch"
+        >
+          <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
+          <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
+          {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
+        </span>
+      ) : null}
+      {identity.pr ? (
+        identity.pr.url ? (
+          <a
+            className="focus-ring code-room__chip code-room__chip--link"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+            href={identity.pr.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </a>
+        ) : (
+          <span
+            className="code-room__chip"
+            data-tone={identity.pr.tone}
+            data-state={identity.pr.state}
+            data-testid="code-desk-pr"
+          >
+            <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
+            <span className="code-room__chip-value">{identity.pr.label}</span>
+            <span className="code-room__chip-state">{identity.pr.state}</span>
+          </span>
+        )
+      ) : null}
+      {diffChip ? (
+        <span
+          className="code-room__chip"
+          data-testid="code-desk-diffstat"
+          // The tooltip reads the same figure the chip prints (#5720 review).
+          title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
+        >
+          <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
+          <span className="code-rail__add">+{diffChip.additions}</span>
+          <span className="code-rail__del">&minus;{diffChip.deletions}</span>
+        </span>
+      ) : null}
+      {reviewProgress && !rootNotice ? (
+        <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
+          <Icon name="ph:eye" width={11} height={11} aria-hidden />
+          {reviewProgress}
+        </span>
+      ) : null}
+      <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
+        {relativeTime(row.updated_at)}
+      </span>
+    </>
+  );
+  const sessionMenu = phoneChrome
+    ? (close: () => void) => (
+        <>
+          <div className="code-room__chips code-picker__session-chips">{identityChips}</div>
+          <div className="code-picker__session-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:sliders-bold"
+              aria-label="Session inspector — branch, worktree, environment"
+              onClick={() => {
+                close();
+                setInspectorOpen(true);
+              }}
+            >
+              Session inspector
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              onClick={() => {
+                close();
+                setKeysOpen(true);
+              }}
+            >
+              Keyboard shortcuts
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                close();
+                onJumpToSession(row.id, row.familiarId);
+              }}
+            >
+              Open in Chat
+            </Button>
+          </div>
+        </>
+      )
+    : undefined;
 
   return (
     <div className="code-room" data-testid="code-workbench" ref={deskRef}>
-      <div className="code-room__header" data-testid="code-workbench-header">
+      <div className="code-room__header" data-testid="code-workbench-header" data-split={fitsSplit ? "true" : undefined}>
         <div className="code-room__identity">
           <div className="code-room__identity-row">
+            {onBack ? (
+              <IconButton icon="ph:arrow-left" size="sm" aria-label="Back to review" title="Back to review" onClick={onBack} />
+            ) : null}
             <CodeSessionPicker
               queue={queue}
               mode={queueMode}
@@ -766,6 +1013,8 @@ export function CodeWorkbench({
               onModeChange={onQueueModeChange}
               onSelect={(id) => onSelectSession?.(id)}
               onCreate={onNewSession}
+              triggerRef={pickerTrigger}
+              session={sessionMenu}
             />
             {/* Activity is a WORD beside the dot, never the dot alone. */}
             <span
@@ -778,104 +1027,48 @@ export function CodeWorkbench({
               {identity.activity.word}
             </span>
           </div>
-          <div className="code-room__chips" data-testid="code-desk-chips">
-            {identity.branch ? (
-              // The whole name in its tooltip (#5795): a long one is cut
-              // short with an ellipsis rather than running over the actions.
-              <span
-                className="code-room__chip"
-                title={`${describeHiddenUnicode(identity.branch.name)}\n${workRoot}`}
-                data-testid="code-desk-branch"
-              >
-                <Icon name="ph:git-branch" width={11} height={11} aria-hidden />
-                <span className="code-room__chip-value"><HiddenUnicodeText text={identity.branch.name} /></span>
-                {identity.branch.worktree ? <span className="code-room__chip-note">worktree</span> : null}
-              </span>
-            ) : null}
-            {identity.pr ? (
-              identity.pr.url ? (
-                <a
-                  className="focus-ring code-room__chip code-room__chip--link"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                  href={identity.pr.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Icon name={identity.pr.state === "merged" ? "ph:git-merge" : "ph:git-pull-request"} width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </a>
-              ) : (
-                <span
-                  className="code-room__chip"
-                  data-tone={identity.pr.tone}
-                  data-state={identity.pr.state}
-                  data-testid="code-desk-pr"
-                >
-                  <Icon name="ph:git-pull-request" width={11} height={11} aria-hidden />
-                  <span className="code-room__chip-value">{identity.pr.label}</span>
-                  <span className="code-room__chip-state">{identity.pr.state}</span>
-                </span>
-              )
-            ) : null}
-            {diffChip ? (
-              <span
-                className="code-room__chip"
-                data-testid="code-desk-diffstat"
-                // The tooltip reads the same figure the chip prints (#5720 review).
-                title={`${diffChip.additions} added, ${diffChip.deletions} removed`}
-              >
-                <Icon name="ph:git-diff" width={11} height={11} aria-hidden />
-                <span className="code-rail__add">+{diffChip.additions}</span>
-                <span className="code-rail__del">&minus;{diffChip.deletions}</span>
-              </span>
-            ) : null}
-            {reviewProgress && !rootNotice ? (
-              <span className="code-room__chip" data-testid="code-desk-progress" data-complete={viewedCount === changes.files.length ? "true" : undefined}>
-                <Icon name="ph:eye" width={11} height={11} aria-hidden />
-                {reviewProgress}
-              </span>
-            ) : null}
-            <span className="code-room__chip code-room__chip--muted" title={row.updated_at}>
-              {relativeTime(row.updated_at)}
-            </span>
+          {/* On a phone they are in the session menu instead (#6915). */}
+          {phoneChrome ? null : (
+            <div className="code-room__chips" data-testid="code-desk-chips">
+              {identityChips}
+            </div>
+          )}
+        </div>
+        {phoneChrome ? null : (
+          <div className="code-room__header-actions" role="group" aria-label="Session controls">
+            <Button
+              ref={inspectorAnchor}
+              type="button"
+              size="xs"
+              variant={inspectorOpen ? "secondary" : "ghost"}
+              leadingIcon="ph:sliders-bold"
+              aria-expanded={inspectorOpen}
+              aria-label="Session inspector — branch, worktree, environment"
+              title="Session inspector — branch, worktree, environment"
+              onClick={() => setInspectorOpen((open) => !open)}
+            >
+              Session
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:key-bold"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts"
+              onClick={() => setKeysOpen(true)}
+            >
+              Shortcuts
+            </Button>
+            <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
+              Open in Chat
+            </Button>
           </div>
-        </div>
-        <div className="code-room__header-actions" role="group" aria-label="Session controls">
-          <Button
-            ref={inspectorAnchor}
-            type="button"
-            size="xs"
-            variant={inspectorOpen ? "secondary" : "ghost"}
-            leadingIcon="ph:sliders-bold"
-            aria-expanded={inspectorOpen}
-            aria-label="Session inspector — branch, worktree, environment"
-            title="Session inspector — branch, worktree, environment"
-            onClick={() => setInspectorOpen((open) => !open)}
-          >
-            Session
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            leadingIcon="ph:key-bold"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts"
-            onClick={() => setKeysOpen(true)}
-          >
-            Shortcuts
-          </Button>
-          <Button size="sm" onClick={() => onJumpToSession(row.id, row.familiarId)}>
-            Open in Chat
-          </Button>
-        </div>
+        )}
         <Popover
           open={inspectorOpen}
           onOpenChange={setInspectorOpen}
-          anchorRef={inspectorAnchor}
+          anchorRef={phoneChrome ? pickerTrigger : inspectorAnchor}
           placement="bottom-end"
           minWidth={320}
           scrollStrategy="content"
@@ -905,8 +1098,8 @@ export function CodeWorkbench({
               type="button"
               role="tab"
               id={stepTabId(id)}
-              // "Review pane", not "Review": the code surface's own tabs
-              // already have a Review, and two same-named tabs on one
+              // "Changes pane", not "Changes": the review rail's own tabs
+              // already have a Changes, and two same-named tabs on one
               // screen are indistinguishable by name (#5729).
               aria-label={`${STEP_LABEL[id]} pane`}
               aria-selected={step === id}
@@ -936,6 +1129,8 @@ export function CodeWorkbench({
           className="code-room__body"
           ref={roomRef}
           data-split={fitsSplit ? "true" : undefined}
+          // The Terminal step shows no column: the body gives it the room.
+          data-terminal-step={terminalAsStep && step === "terminal" ? "true" : undefined}
           onFocus={(event) => { lastBodyFocusRef.current = event.target; }}
         >
           {rootNotice ? (
@@ -1041,6 +1236,7 @@ export function CodeWorkbench({
                   rangeLabel={rangeLabel}
                   initialLine={focusLine}
                   changeVersion={`${selectedChangeVersion ?? ""}|${viewerRefresh}`}
+                  diff={fileDiff}
                 />
               </div>
             </div>
@@ -1074,6 +1270,8 @@ export function CodeWorkbench({
               nextUnviewed={nextUnviewed}
               onOpenNextUnviewed={openNextUnviewed}
               onPanelFilesChange={setPanelFiles}
+              mergedPrKey={mergedPrKey}
+              onPrMerged={setMergedPrKey}
             />
           ) : null}
           </>
@@ -1086,9 +1284,12 @@ export function CodeWorkbench({
           sessionId={row.id}
           projectRoot={workRoot}
           running={running}
-          open={panels.terminalOpen}
-          onOpenChange={onTerminalOpenChange}
+          open={terminalShown}
+          onOpenChange={setTerminalOpen}
           workAreaHeightPx={workAreaHeight}
+          toolsInBar={fitsSplit}
+          asStep={terminalAsStep}
+          stepPanel={terminalAsStep && step === "terminal" ? { id: stepPanelId("terminal"), labelledBy: stepTabId("terminal") } : undefined}
         />
       </div>
 
@@ -1104,6 +1305,7 @@ export function CodeWorkbench({
         hasChanges={!rootNotice && changedFiles.length > 0}
         hasPr={Boolean(pr)}
         hasProject={!rootNotice}
+        compact={phoneChrome}
       />
 
       <CodeShortcutsDialog

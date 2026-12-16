@@ -211,7 +211,7 @@ export function GrimoireLauncher({
                 <p className="gl-stage__index">02</p>
                 <h3 id="memories-recall">Recall</h3>
                 <p>
-                  Search stitches and {scopeLabel ? `${scopeLabel}'s familiar memory` : "familiar memory"}.
+                  Search stitches and {scopeLabel ? `familiar memory for ${scopeLabel}` : "familiar memory"}.
                 </p>
               </div>
             </div>

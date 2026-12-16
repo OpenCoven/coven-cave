@@ -1,0 +1,57 @@
+name: CodeQL
+
+# Advanced setup in place of CodeQL default setup (#6808). Default setup
+# scanned all five languages on every pull-request push and every push to
+# main, about 54 runs a day of five jobs each, against a shared pool of about
+# 20 runners. This workflow scans all five languages on each push to main and
+# weekly, and runs nothing on pull requests (Val, 9 Dec 2026): a finding
+# surfaces on main after merge, not on the pull request. Advisory, not a
+# required check.
+#
+# GitHub refuses this workflow's uploads while default setup is still enabled:
+# Val switches it off in Settings → Code security → Code scanning.
+#
+# CodeQL must not become a required gate while pull requests are not scanned:
+# a required check that never reports blocks every pull request, and a
+# `code_scanning` ruleset rule expects every category main uploads
+# (docs/codeql.md).
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "29 5 * * 1"
+
+# A newer push to main supersedes an older scan of main.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions, rust, c-cpp, python]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}

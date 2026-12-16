@@ -346,7 +346,10 @@
   border-radius: var(--radius-panel);
   border-color: var(--border-hairline);
   background: color-mix(in oklch, var(--bg-raised) 88%, var(--bg-base));
-  backdrop-filter: blur(18px) saturate(115%);
+  /* No backdrop-filter: this fill mixes two opaque surfaces, so a blur behind
+     it is never seen, yet it was composited on every streamed frame. Without
+     GPU compositing it added about 24 ms to each keystroke (#6873). */
+  backdrop-filter: none;
   box-shadow:
     0 12px 32px color-mix(in oklch, var(--bg-panel) 52%, transparent),
     inset 0 1px 0 color-mix(in oklch, var(--foreground) 8%, transparent);

@@ -37,7 +37,9 @@ export function HarnessAuthTerminal({
             their current account. API keys or Vault credentials can override CLI sign-in.
             Check the account printed here after sign-in, then close the terminal and send your next message.</>
         ) : <>Complete sign-in here. {failure.harness === "claude" || failure.harness === "copilot"
-          ? "If the CLI does not prompt, enter /login. " : ""}
+          ? "If the CLI does not prompt, enter /login. "
+          : failure.harness === "agy"
+            ? "Open the sign-in address the Antigravity CLI prints, then paste the authorization code here. " : ""}
         Close this terminal and retry the message when connected.</>}
       </p>
       {intent === "connect" && failure.harness === "codex" && !deviceLogin ? (

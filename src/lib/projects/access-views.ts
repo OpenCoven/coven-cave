@@ -1,6 +1,6 @@
 /**
  * access-views.ts — pure derivations for the Projects.dc.html refresh of the
- * Chat → Projects "Project access" page.
+ * Familiar → Projects "Project access" page.
  *
  * The page grew three ways of looking at the same access map (cards, a dense
  * table, a by-level audit), a proportional ledger instead of three loose

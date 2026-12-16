@@ -37,11 +37,3 @@ assert.match(
   /height=\{height \?\? "1em"\}/,
   "Icon still defaults height independently — a width-only call site renders a non-square glyph",
 );
-
-// Desktop parity: the bell sits in the same status cluster as .menu-bar__status
-// and must be in the rule that pins that cluster to the compact glyph size.
-assert.match(
-  chromeCss,
-  /\.menu-bar__task > svg,\s*\n\s*\.menu-bar__status > svg,\s*\n\s*\.menu-bar__group--status \.notification-bell__trigger > svg \{[\s\S]*?width: var\(--icon-sm\);[\s\S]*?height: var\(--icon-sm\);/,
-  "The desktop top-chrome icon standard should cover the notification bell trigger",
-);

@@ -1,0 +1,123 @@
+/* Chat card for a familiar's workflow changes (#6821). Imported by the lazy
+   FlowOpsCard only, so chats without workflow changes never load it. */
+
+.flow-ops-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklch, var(--bg-raised) 78%, transparent);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.flow-ops-card[data-state="error"],
+.flow-ops-card[data-state="not-applied"] {
+  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+}
+
+.flow-ops-card[data-state="inert"] {
+  border-style: dashed;
+}
+
+.flow-ops-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+}
+
+.flow-ops-card__head > svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--accent-presence);
+}
+
+.flow-ops-card[data-state="error"] .flow-ops-card__head > svg,
+.flow-ops-card[data-state="not-applied"] .flow-ops-card__head > svg {
+  color: var(--color-warning);
+}
+
+.flow-ops-card__title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.flow-ops-card__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-ops-card__item {
+  display: grid;
+  grid-template-columns: var(--icon-sm) minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: baseline;
+}
+
+.flow-ops-card__item[data-status="proposed"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.flow-ops-card__status {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  align-self: center;
+}
+
+.flow-ops-card__item[data-status="applied"] .flow-ops-card__status {
+  color: var(--color-success);
+}
+
+.flow-ops-card__item[data-status="skipped"] .flow-ops-card__status {
+  color: var(--text-muted);
+}
+
+.flow-ops-card__item[data-status="rejected"] .flow-ops-card__status {
+  color: var(--color-danger);
+}
+
+.flow-ops-card__item[data-status="rejected"] .flow-ops-card__label,
+.flow-ops-card__item[data-status="skipped"] .flow-ops-card__label {
+  color: var(--text-muted);
+}
+
+.flow-ops-card__label {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.flow-ops-card[data-state="undone"] .flow-ops-card__label {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.flow-ops-card__reason {
+  grid-column: 2;
+  color: var(--text-muted);
+}
+
+.flow-ops-card__note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.flow-ops-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.flow-ops-card__hint {
+  color: var(--text-muted);
+}

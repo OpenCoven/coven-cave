@@ -161,5 +161,7 @@ test("saved Home split remains separate from the Group Chat pane", async ({ page
   const split = page.locator(".split-host__group");
   await expect(split.locator(":scope > [data-panel]")).toHaveCount(2);
   await expect(split.getByRole("button", { name: /^Group chat/, pressed: true })).toBeVisible();
-  await expect(split.getByRole("tab", { name: "Chats", exact: true, selected: true })).toBeVisible();
+  // The Home pane is a chat surface of its own, still on its conversations.
+  await expect(split.getByRole("button", { name: /^Group chat/, pressed: false })).toBeVisible();
+  await expect(split.getByRole("tablist", { name: "Chat sections" })).toHaveCount(0);
 });

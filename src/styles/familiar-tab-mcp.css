@@ -380,3 +380,8 @@ button.familiar-mcp__server-trigger {
   color: var(--text-muted);
   text-wrap: pretty;
 }
+
+.familiar-mcp__catalog-rows { display: grid; gap: var(--space-1); padding-block: var(--space-2); }
+.familiar-mcp__server { padding-inline: var(--space-2); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); }
+.familiar-mcp__server:has([aria-expanded="true"]) { background: var(--bg-raised); }
+.familiar-mcp__server-details { padding: var(--space-2) 0 var(--space-3); }

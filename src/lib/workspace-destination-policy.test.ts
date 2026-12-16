@@ -24,7 +24,7 @@ test("palette destinations expose only visible canonical destinations", () => {
   const destinations = paletteDestinations();
   assert.deepEqual(
     destinations.map(({ id }) => id),
-    ["browser", "calendar", "chat", "familiar", "inbox", "board", "canvas", "marketplace", "grimoire"],
+    ["browser", "calendar", "chat", "familiar", "projects", "inbox", "board", "canvas", "marketplace", "grimoire"],
   );
   assert.ok(destinations.every(({ id, canonicalId, palette }) => id === canonicalId && palette !== "hidden"));
   assert.equal(new Set(destinations.map(({ id }) => id)).size, destinations.length);
@@ -124,8 +124,8 @@ test("status context policy stays explicit for canonical pages and hides unknown
 
   assert.equal(statusContextPolicy("home"), "persistent");
   assert.equal(statusContextPolicy("chat"), "persistent");
-  assert.equal(statusContextPolicy("board"), "persistent");
-  assert.equal(statusContextPolicy("inbox"), "persistent");
+  assert.equal(statusContextPolicy("board"), "contextual");
+  assert.equal(statusContextPolicy("inbox"), "contextual");
   assert.equal(statusContextPolicy("browser"), "contextual");
   assert.equal(statusContextPolicy("settings"), "contextual");
   assert.equal(statusContextPolicy("memory"), "hidden");

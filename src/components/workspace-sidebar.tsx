@@ -3,7 +3,7 @@
 import { Button as CaveAction } from "@/components/ui/button";
 import "@/styles/workspace-sidebar.css";
 
-import { useEffect, useId, useMemo, useState, type Ref } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode, type Ref } from "react";
 import { cancelHoverPrefetch, hoverPrefetchConversation, prefetchConversation } from "@/lib/conversation-cache";
 import { chatBrowseEmptyMessage, effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 import { useMinuteTick } from "@/lib/use-minute-tick";
@@ -15,6 +15,8 @@ import { attentionLifecycle } from "@/lib/session-lifecycle";
 import { relativeTime } from "@/lib/relative-time";
 import { sessionPrStatus, type SessionPrStatus } from "@/lib/session-pr-status";
 import type { SessionRow } from "@/lib/types";
+import { useSurfacePreference } from "@/lib/surface-preferences";
+import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import { useProjects } from "@/lib/use-projects";
 import { useProjectOverrides } from "@/lib/use-project-overrides";
 import { applyProjectOverrides } from "@/lib/chat-project-overrides";
@@ -84,6 +86,8 @@ type Props = {
    *  effect of dismissing a sheet. */
   onCollapse?: () => void;
   headerRef?: Ref<HTMLButtonElement>;
+  /** A control placed after the title row, in the same header line. */
+  headerAction?: ReactNode;
   /** Overrides the collapse control's label for hosts where "collapse" is the
    *  wrong verb (the mobile sheet closes). */
   collapseLabel?: string;
@@ -462,6 +466,7 @@ export function SidebarChatsSection({
   onOpenUrl,
   onCollapse,
   headerRef,
+  headerAction,
   collapseLabel = "Collapse chat list",
 }: Props) {
   const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
@@ -476,6 +481,9 @@ export function SidebarChatsSection({
   // Pins come from the shared cross-surface store (chat list + thread rail +
   // this sidebar all read and write the same subscribable list).
   const pinnedIds = usePinnedSessions();
+  const [foldedChats, setFoldedChats] = useSurfacePreference(surfacePreferenceSpecs.chatRail.foldedChats);
+  const foldedIds = useMemo(() => new Set(foldedChats), [foldedChats]);
+  const projectListId = useId();
   const [confirmingSessionId, setConfirmingSessionId] = useState<string | null>(null);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -646,24 +654,41 @@ export function SidebarChatsSection({
   }
 
   function renderProjectRows(rows: SessionRow[], allowPin = true) {
-    // Preserve the order of first appearance and each project's existing thread order.
-    const buckets = new Map<string, { project: ChatProjectGroup; threads: SessionRow[] }>();
+    // Rows keep their order; each unbroken run of one project's chats is a group,
+    // so a project heads a new group whenever another project's chat interrupts it.
+    const runs: { key: string; project: ChatProjectGroup; threads: SessionRow[] }[] = [];
     for (const session of rows) {
       const project = sessionProjectById.get(session.id) ?? deriveChatProjectGroups([session], projects)[0];
       if (!project) continue;
       const key = chatProjectIdentityKey(project.projectRoot, project.runtimeHost);
-      if (!buckets.has(key)) buckets.set(key, { project, threads: [] });
-      buckets.get(key)!.threads.push(session);
+      const last = runs.at(-1);
+      if (last?.key === key) last.threads.push(session);
+      else runs.push({ key, project, threads: [session] });
     }
-    return [...buckets].map(([key, { project, threads }]) => {
+    return runs.map(({ key, project, threads }, index) => {
       const name = folderLabel(project);
-      return <li className="cnav__project-group" key={key}>
+      const ids = threads.map(session => session.id);
+      // A chat that is new to the run opens it, so nothing arrives unseen.
+      const folded = ids.every(id => foldedIds.has(id));
+      const listId = `${projectListId}-${ids[0]}`;
+      const holdsActive = ids.some(id => id === activeSessionId || id === outOfScopeActiveSession?.id);
+      return <li className="cnav__project-group" data-holds-active={holdsActive || undefined}
+        key={`${key}:${runs.slice(0, index).filter(run => run.key === key).length}`}>
         <h3 className="cnav__project-heading" title={project.projectRoot ?? name}>
-          {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
-            : <Icon name="ph:folder" width={14} aria-hidden />}
-          <span>{name}</span>
+          <button type="button" className="cnav__project-toggle focus-ring-inset" aria-expanded={!folded}
+            aria-controls={folded ? undefined : listId}
+            onClick={() => setFoldedChats(current => {
+              const others = current.filter(id => !ids.includes(id));
+              return folded ? others : [...others, ...ids];
+            })}>
+            {project.projectRoot ? <ProjectAvatar name={name} root={project.projectRoot} color={project.projectColor} size="sm" />
+              : <Icon name="ph:folder" width={14} aria-hidden />}
+            <span className="cnav__project-name">{name}</span>
+            {folded ? <span className="cnav__project-count">{threads.length}<span className="sr-only"> {threads.length === 1 ? "chat" : "chats"}</span></span> : null}
+            <Icon name={folded ? "ph:caret-right" : "ph:caret-down"} width={10} className="cnav__project-caret" aria-hidden />
+          </button>
         </h3>
-        <ul aria-label={name}>
+        {folded ? null : <ul id={listId} aria-label={name}>
           {threads.map(session => <li key={session.id}>
             <ThreadRow session={session} active={session.id === activeSessionId || session.id === outOfScopeActiveSession?.id}
               pinned={allowPin && isSessionPinned(pinnedIds, session.id)} now={now}
@@ -676,7 +701,7 @@ export function SidebarChatsSection({
               onRequestDelete={() => setConfirmingSessionId(session.id)} onCancelDelete={() => setConfirmingSessionId(null)}
               onConfirmDelete={() => void handleDeleteSession(session)} />
           </li>)}
-        </ul>
+        </ul>}
       </li>;
     });
   }
@@ -702,6 +727,7 @@ export function SidebarChatsSection({
             <Icon name="ph:sidebar-simple-fill" width={15} aria-hidden />
           </span>
         </button>
+        {headerAction}
         </div>
         {deleteError ? (
           <div role="alert" className="cnav__error">

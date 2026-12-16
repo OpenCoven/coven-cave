@@ -11,8 +11,10 @@ import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
@@ -242,17 +244,29 @@ export async function GET(req: Request) {
     : [true, true];
   const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
   const controls = withForwardableRuntimeCliControls(
-    modelControlCapabilities(state.harness, state.effectiveModel)
+    modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
+      // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+      // `coven run` launch (the send route sets it); SSH cannot carry it.
+      ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+      // AGY chats launch directly on this host (#6852), which forwards --effort.
+      ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
     ]),
   );
   return NextResponse.json({
     ok: true,
-    state,
+    state: conversation && sessionId ? {
+      ...state,
+      authentication: {
+        sessionId,
+        mode: conversation.inferenceRouteId === `chat-key:${state.harness}` ? "api-key"
+          : conversation.inferenceRouteId === `native:pinned:${state.harness}` ? "runtime" : "default",
+      },
+    } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
     controls,
     options: inventory.models,

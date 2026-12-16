@@ -89,6 +89,15 @@ test.describe("Routines · Needs you · Finished group (#5873)", () => {
     expect(rows.at(-1)).toContain("Finished · 25");
   });
 
+  test("Routines is the page's one h1 (#6781)", async ({ page }) => {
+    // The surface draws its own title, so the workspace shell drops its hidden copy.
+    await openRituals(page);
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Routines");
+    await expect(h1).toBeVisible();
+  });
+
   test("opening lists them a page at a time, and one can be dismissed", async ({ page }) => {
     const { needs, dismissals, singleWrites } = await openRituals(page);
     await needs.getByRole("button", { name: /Finished · 25/ }).click();

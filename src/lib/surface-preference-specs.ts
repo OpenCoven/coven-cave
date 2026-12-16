@@ -52,6 +52,9 @@ function codeRailFileSelectionSpec(key: string): SurfacePreferenceSpec<CodeRailF
   };
 }
 
+/** Deleted chats are never pruned by id, so the list is capped instead. */
+const MAX_FOLDED_CHATS = 500;
+
 export const surfacePreferenceSpecs = {
   github: {
     filter: enumSpec("github.filter", "all", ["all", "pr", "review_request", "issue"] as const),
@@ -119,6 +122,17 @@ export const surfacePreferenceSpecs = {
   browser: {
     activeTabId: stringSpec("browser.activeTabId", "browser-start"),
     address: stringSpec("browser.address", ""),
+  },
+  chatRail: {
+    // Chats folded away under their project heading. Keyed by chat, not by
+    // position, so a fold survives the list reordering around it. Newest last.
+    foldedChats: {
+      key: "chatRail.foldedChats",
+      defaultValue: [] as readonly string[],
+      parse: (value: unknown) => Array.isArray(value) && value.every((id) => typeof id === "string")
+        ? value.length > MAX_FOLDED_CHATS ? value.slice(-MAX_FOLDED_CHATS) : value
+        : undefined,
+    } satisfies SurfacePreferenceSpec<readonly string[]>,
   },
   codeRail: {
     // The code rail unmounts between edit batches (use-code-rail dismissal),

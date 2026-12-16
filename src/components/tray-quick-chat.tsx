@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/quick-chat.css";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import "@/styles/quick-chat-glass.css";
 import "@/styles/first-use-guide.css";
@@ -339,7 +341,7 @@ function QuickChatTabPane({
   }, []);
   const needsIntroduction = firstUse.payload?.state.step !== "complete";
   const needsRepair = firstUse.error || firstUse.payload?.resolution.kind === "repair";
-  const modelLabel = modelOverride === "" ? "Runtime default" : modelOverride ?? "Auto";
+  const modelLabel = modelOverride === "" ? "Harness default" : modelOverride ?? "Auto";
   const inputId = `quick-chat-draft-${tabId}`;
   // A message (text or staged files, not a local /command) is waiting on the
   // project gate: the picker is the next step, described by the composer's

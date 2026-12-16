@@ -312,14 +312,14 @@ and `CodeQL` green.
   `use-surface-history.test.ts` covering push-vs-replace, coalescing windows,
   and restore-without-re-push.
 - **Per-surface.** Each conversion adds coverage alongside the existing
-  convention (`chat-surface-projects-tab.test.ts`,
+  convention (`familiar-projects-section.test.ts`,
   `settings-section-tabs.test.ts`, `research-desk-tabs.test.ts`,
   `workspace-sessions-navigation.test.ts`, `familiar-analytics-navigation.test.ts`).
 - **E2E.** `E2E (Playwright)` runs daemon-less (`COVEN_CAVE_E2E=1`), so specs
   must be self-contained: dismiss onboarding with `cave:onboarding:dismissed=1`
   and drive surfaces via `page.route(...)` API mocks rather than a live daemon.
   Cover at minimum:
-  - Chat → Projects → Canvas → Back → Projects → Back → Sessions → Back → exits Chat; Forward retraces the whole path.
+  - Familiar → Projects → MCP → Back → Projects → Back → Identity; Forward retraces the whole path. (Chat has no section strip since #6731; leaving Group chat with the Group button is its one tracked step.)
   - Settings → Appearance → a sub-tab → Back twice returns to the section list.
   - Deep link to `?mode=calendar` → Back does **not** land on a synthesized entry and does not leave the app.
   - Open a modal → Back closes it and leaves the underlying location untouched.

@@ -29,6 +29,10 @@ letting it drift.**
   semantic aliases.
 - **State tints derive from semantic colors** using oklch mixing:
   `color-mix(in oklch, <token> N%, transparent)` (see §3).
+  `color-mix()` needs Chrome 111 or Safari 16.2. The build targets Chrome 111
+  and Safari 16.4 (Next's default browser list), so each mix ships once, with
+  no fallback: `scripts/postcss-drop-color-mix-fallback.cjs` removes the pair
+  Tailwind would otherwise write.
 - **The accent is presence first, call-to-action sparingly.**
   `--accent-presence` (`#9386d0` dark / `#6859ac` light — "OpenCoven
   lavender") marks familiar presence — presence dots, the health strip — and

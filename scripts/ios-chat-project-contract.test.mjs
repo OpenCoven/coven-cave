@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
@@ -34,7 +35,7 @@ const [
   read(`${iosRoot}/Networking/CaveClient.swift`),
   read(`${iosRoot}/Networking/CaveConnection.swift`),
   read(`${iosRoot}/State/ChatThread.swift`),
-  read(`${iosRoot}/State/AppModel.swift`),
+  Promise.resolve(readIosAppModelSource()),
   read(`${iosRoot}/Networking/CaveClient+Dev.swift`),
   read(`${iosRoot}/Views/NewChatView.swift`),
   read(`${iosRoot}/Views/ChatView.swift`),
@@ -352,7 +353,7 @@ assert.match(
 );
 assert.match(
   appModel,
-  /private func repairTaskChatScopeAfterProjectMove\(cardId: String\) async -> String\?[\s\S]*requestTaskSession\(cardId: card\.id, sessionId: nil\)[\s\S]*clearLocalTaskThreadLink/,
+  /(?:private )?func repairTaskChatScopeAfterProjectMove\(cardId: String\) async -> String\?[\s\S]*requestTaskSession\(cardId: card\.id, sessionId: nil\)[\s\S]*clearLocalTaskThreadLink/,
   "moving a task to a registered project must repair or clear incompatible task-chat links",
 );
 assert.match(
@@ -457,11 +458,11 @@ assert.match(
 );
 assert.match(
   appModel,
-  /private func completeProjectNavigation\([\s\S]*selectedTab = intent\.resolvedDestination[\s\S]*if let thread \{[\s\S]*threadToOpen = thread/,
+  /(?:private )?func completeProjectNavigation\([\s\S]*selectedTab = intent\.resolvedDestination[\s\S]*if let thread \{[\s\S]*threadToOpen = thread/,
   "the shared resolver must publish the chosen chat object",
 );
 assert.doesNotMatch(
-  appModel.split("private func completeProjectNavigation(")[1].split("private func announceProjectNavigationSwitch")[0],
+  appModel.split("func completeProjectNavigation(")[1].split("private func announceProjectNavigationSwitch")[0],
   /switchProject|projectContext\s*=/,
   "opening an object must not rescope the shell",
 );

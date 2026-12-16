@@ -12,6 +12,7 @@
 
 export type CanonicalWorkspaceMode =
   | "familiar"
+  | "projects"
   | "agents"
   | "chat"
   | "board"
@@ -43,6 +44,7 @@ type RoleSurfaceModeString = `surface:${string}`;
 
 export const CANONICAL_WORKSPACE_MODES: readonly CanonicalWorkspaceMode[] = [
   "familiar",
+  "projects",
   "agents",
   "chat",
   "board",

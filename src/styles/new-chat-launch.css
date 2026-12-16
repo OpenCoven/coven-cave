@@ -10,6 +10,7 @@
 }
 
 .cave-launch__shell {
+  container-type: inline-size;
   width: min(calc(var(--space-10) * 18), 100%);
   display: grid;
   gap: var(--space-6);
@@ -59,8 +60,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-10) * 5)), 1fr));
 }
 
-.cave-launch__card,
-.cave-launch__recent {
+.cave-launch__card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -76,14 +76,12 @@
     background var(--duration-fast) var(--ease-standard);
 }
 
-.cave-launch__card:hover,
-.cave-launch__recent:hover {
+.cave-launch__card:hover {
   border-color: var(--border-strong);
   background: var(--bg-hover);
 }
 
-.cave-launch__card-copy,
-.cave-launch__recent-copy {
+.cave-launch__card-copy {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -122,14 +120,138 @@
 .cave-launch__card { min-height: calc(var(--touch-target) * 2); }
 .cave-launch__card-meta { font-family: var(--font-sans); white-space: normal; }
 
-.cave-launch__recents { display: grid; padding: var(--space-1); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); background: var(--bg-raised); }
-.cave-launch__recent { background: transparent; border-color: transparent; }
-.cave-launch__recent + .cave-launch__recent { border-top-color: var(--border-hairline); }
-.cave-launch__card-go,
-.cave-launch__recent-go,
-.cave-launch__recent-icon { color: var(--text-muted); flex: none; }
+.cave-launch__card-go { color: var(--text-muted); flex: none; }
+
+/* One row of two compact choices (#6846). */
+.cave-launch__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.cave-launch__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--space-10);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+
+.cave-launch__choice:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.cave-launch__choice-icon { flex: none; color: var(--accent-presence); }
+.cave-launch__choice-name { flex: none; font-weight: 600; white-space: nowrap; }
+
+.cave-launch__choice-hint {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Resume list: a face, a two-line row, and Open / Archive on hover or focus. */
+.cave-launch__recents {
+  display: grid;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  list-style: none;
+}
+
+.cave-launch__recent {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-control);
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+
+/* A straight hairline between rows, inset from the rounded hover shape. */
+.cave-launch__recent + .cave-launch__recent::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--space-2) auto;
+  height: 1px;
+  background: var(--border-hairline);
+}
+.cave-launch__recent:hover { background: var(--bg-hover); }
+
+.cave-launch__recent-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cave-launch__recent-face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.cave-launch__recent-face img,
+.cave-launch__recent-face > * {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.cave-launch__recent-face--none { background: var(--bg-elevated); color: var(--text-muted); }
+.cave-launch__recent-face--none > * { width: 14px; height: 14px; }
+
+.cave-launch__recent-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cave-launch__recent-title { font-size: var(--text-sm); }
+
+.cave-launch__recent-actions {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+@container (max-width: 420px) {
+  .cave-launch__choice-hint { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cave-launch__card,
+  .cave-launch__choice,
   .cave-launch__recent { transition: none; }
 }

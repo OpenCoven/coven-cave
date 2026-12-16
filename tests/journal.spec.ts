@@ -12,6 +12,7 @@ const longReflection = Array.from(
 ).join("\n\n");
 
 type JournalScenario = {
+  schedulerOffline?: boolean;
   reflection?: string;
   reflectedBy?: string;
   dayStatus?: number;
@@ -160,7 +161,7 @@ async function gotoJournal(page: Page, scenario: JournalScenario = {}) {
   // reserved for the list race, regardless of effect/request ordering.
   await page.route(/\/api\/journal(?:\?|$)/, (route) => fulfillJournal(route, state));
   await page.route("**/api/journal/automation**", (route) =>
-    route.fulfill({ json: { ok: true, available: true, routine: null } }),
+    route.fulfill(scenario.schedulerOffline ? { status: 503, json: { available: false, error: "Scheduler offline" } } : { json: { ok: true, available: true, routine: null } }),
   );
   await page.route("**/api/chat/generate/journal", (route) =>
     route.fulfill({
@@ -274,4 +275,20 @@ test.describe("Journal tab", () => {
     await expect(page.getByText("Obsolete list failure.")).toHaveCount(0);
     await expect(page.locator(".journal-entry__reflection")).toContainText("Generated reflection from Sage.");
   });
+});
+
+test("unavailable schedules keep retry in view and reveal full-width diagnostics", async ({ page }) => {
+  await gotoJournal(page, { schedulerOffline: true });
+  const schedule = page.locator(".journal-auto");
+  const disclosure = schedule.getByRole("button", { name: "Technical details" });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await disclosure.click();
+  await expect(schedule.locator("code")).toContainText("Scheduler offline");
+  for (const width of [1450, 740, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const reveal = await schedule.locator(".journal-details").boundingBox();
+    const row = await schedule.locator(".journal-auto__degraded").boundingBox();
+    expect(reveal && row && Math.abs(reveal.width - row.width) < 2).toBeTruthy();
+    await expect(schedule.getByRole("button", { name: "Retry" })).toBeVisible();
+  }
 });

@@ -58,6 +58,9 @@
   transition: color 0.14s ease;
 }
 .dr-back:hover { color: var(--text-primary); }
+@media (hover: none) and (pointer: coarse) {
+  .dr-back { min-height: var(--touch-target); }
+}
 .dr-topbar__crumbs { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .dr-crumb-sep { color: var(--text-muted); font-size: 12px; }
 .dr-crumb-current { font-size: 13px; color: var(--text-primary); font-weight: 560; }
@@ -519,6 +522,12 @@
   text-decoration: none;
 }
 .growth-section__link:hover { color: var(--text-primary); }
+/* The 14-day activity chart is the shared bar chart. The next step in its
+   empty state is a link, underlined so it reads as one. */
+.growth-activity-chart .cave-chart-state__hint a {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
 .growth-track-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

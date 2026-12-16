@@ -51,7 +51,10 @@ test("the modal navigates via the fs-browse API with up/select controls", () => 
   assert.doesNotMatch(src, /<button\b/, "modal should not hand-roll button controls");
   // cave-psp8: a true modal must trap focus + restore it on close, not just listen
   // for Escape at the window (which let Tab escape to the page behind the scrim).
-  assert.match(src, /useFocusTrap\(open, dialogRef, \{ onEscape: onClose \}\)/, "modal traps focus, closes on Escape, and returns focus on close");
+  // The trap also places first focus on the folder filter, so typing narrows
+  // the list at once (#6704).
+  assert.match(src, /useFocusTrap\(open, dialogRef, \{ onEscape: onClose, initialFocusRef: folderFilterRef \}\)/, "modal traps focus, closes on Escape, returns focus on close, and starts on the folder filter");
+  assert.match(src, /ref=\{folderFilterRef\}\s+placeholder="Filter folders…"/, "the first-focus ref is the folder filter");
   assert.doesNotMatch(src, /addEventListener\("keydown"/, "the hand-rolled window Escape listener is gone (useFocusTrap owns it)");
   assert.doesNotMatch(
     src,

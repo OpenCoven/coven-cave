@@ -18,7 +18,7 @@ import { RECENT_SESSION_DAYS } from "@/lib/familiar-counts";
 import { Icon } from "@/lib/icon";
 import type { ProfileHeatmap, ProfileKind, ProfileSeriesPoint } from "@/lib/profile-card";
 import { formatHeatTip } from "@/lib/heat-tip";
-import { humanHandle } from "@/lib/profile-card";
+import { humanHandle, sessionsLabel, weekOfLabel } from "@/lib/profile-card";
 import { relativeTime } from "@/lib/relative-time";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { useUserProfile } from "@/lib/user-profile";
@@ -26,7 +26,9 @@ import { userDisplayName } from "@/lib/user-profile-shared";
 import type { Familiar } from "@/lib/types";
 import "@/styles/profile-card.css";
 
-const SPARK_COLOR = "var(--pfc-text)";
+// The card's data ink: the sparkline draws in the heatmap's brightest mint,
+// so the card's two charts read as one palette and text stays the only white.
+const SPARK_COLOR = "var(--pfc-mint-4)";
 
 export function ProfileCardView({ kind, familiarId }: { kind: ProfileKind; familiarId?: string }) {
   const [data, setData] = useState<ProfileCardData | null>(null);
@@ -371,7 +373,7 @@ function MetricPanel(props: {
   const { series } = props;
   const trend = series && series.filter((point) => point.value > 0).length >= 2 &&
     series.some((point) => point.value !== series[0].value)
-    ? series
+    ? series.map((point) => ({ label: weekOfLabel(point.label), value: point.value }))
     : null;
 
   return (
@@ -388,7 +390,7 @@ function MetricPanel(props: {
               {trend.map(({ label, value }) => `${label}: ${value}`).join(", ")}
             </span>
             <div aria-hidden>
-              <Sparkline points={trend} color={SPARK_COLOR} height={44} />
+              <Sparkline points={trend} color={SPARK_COLOR} height={44} formatValue={sessionsLabel} />
             </div>
           </div>
         ) : null}

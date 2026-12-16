@@ -190,6 +190,12 @@ try {
   assert.deepEqual(migrated.accessGroups, [], "v1 file gains an empty accessGroups list");
   assert.equal(migrated.projectGrants[0]?.access, "write", "v1 grants are stamped write on load");
   await assertProjectAccess({ familiarId: "old" }, "cave", "file-write");
+  for (const invalid of ["{", JSON.stringify({ projectGrants: null })]) {
+    await writeRaw(v1Path, invalid);
+    await assert.rejects(loadProjectPermissions);
+    await assert.rejects(grantProjectToFamiliar({ familiarId: "old", projectId: "cave", source: "human" }));
+    assert.equal(await (await import("node:fs/promises")).readFile(v1Path, "utf8"), invalid);
+  }
   process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = path.join(tmp, "permissions.json");
 
   await grantProjectToFamiliar({ familiarId: "quill", projectId: "docs", source: "human", access: "read" });

@@ -95,7 +95,7 @@ test("plugin rows mirror the capabilities idiom: disabled dims + marker, mono co
   assert.match(src, /p\.enabled \? "" : " familiar-mcp__row--disabled"/, "disabled rows dim");
   assert.match(src, /\{p\.enabled \? null : <span className="familiar-mcp__disabled-marker">disabled<\/span>\}/, "only the disabled exception gets a marker");
   assert.match(src, /familiar-mcp__row-cmd" title=\{cmd\}/, "command line truncates with a tooltip");
-  assert.match(src, /No plugins or MCP servers yet — connect a well-known server below, or bring your own\./, "design empty copy verbatim");
+  assert.match(src, /Choose a server below or connect a custom server\./, "the empty catalog explains both connection paths");
 });
 
 test("health check is real and on-demand: GET /api/mcp/health, verdict pills, no invented states", () => {

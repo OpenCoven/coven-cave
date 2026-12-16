@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
 import { SurfaceFocusButton } from "@/components/ui/surface-focus";
 
 import { pendingIntentSession } from "@/lib/automations/pending-intent-store";
@@ -28,6 +30,7 @@ import type { AutomationRunRecord } from "@/lib/automation-runs";
 import { Icon } from "@/lib/icon";
 import { useDaemonShellBannerVisible } from "@/lib/shell-banners";
 import { formatTimestamp, readDateTimePrefs, useDateTimePrefs } from "@/lib/datetime-format";
+import { SavedWorkflows } from "./workflow-builder/saved-workflows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -69,6 +72,9 @@ import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { invalidateSurfaceResources, readSurfaceResource } from "@/lib/surface-warmup-registry";
+import { useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
+import { useMediaQuery } from "@/lib/use-viewport";
+import { useOwnPageHeading } from "@/components/page-heading";
 // Component-imported, not added to the globals.css facade: this sheet then
 // ships with the dynamically-imported AutomationsView chunk instead of the
 // root bundle every route downloads (#3264 pattern). On the facade it put the
@@ -85,6 +91,8 @@ import "@/styles/rituals-crons.css";
 type Props = {
   familiars: Familiar[];
   onNewReminder?: () => void;
+  /** Opens the workflow builder studio (#6821); listed only while its preference is on. */
+  onBuildWorkflow?: (flow?: import("@/lib/flow/flow-doc").FlowDoc) => void;
   onEdit?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
   routineTarget?: { id?: string } | null;
@@ -95,6 +103,8 @@ type Props = {
   focusItem?: { id: string; nonce: number } | null;
   /** Called once focusItem has been opened, or found not to exist. */
   onFocusItemConsumed?: () => void;
+  /** The notification bell, at the end of the header (desktop). */
+  notifications?: React.ReactNode;
 };
 
 // The active Routines surface: Inbox (the full feed, mostly reminders) plus
@@ -116,7 +126,7 @@ function navigateToMode(mode: string) {
 // ── Routine overview ──────────────────────────────────────────────────────────
 
 // ── Root ──────────────────────────────────────────────────────────────────────
-export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed }: Props) {
+export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed, notifications }: Props) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const ritualNow = useRitualNow();
   const confirm = useConfirm(); // still used by "Run now" (a non-delete action)
@@ -161,6 +171,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     setStoredActiveTab(tab);
   }, [setStoredActiveTab]);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const [manageMenuOpen, setManageMenuOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(true);
   const [overviewPane, setOverviewPane] = useState<RitualOverviewPane>("log");
@@ -925,6 +936,11 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   // hides the list until collapsed again. Reminder details keep the rail.
   const [detailExpanded, setDetailExpanded] = useState(false);
   const cronDetailExpanded = detailExpanded && Boolean(selectedCodex);
+  // The "Routines" h1 sits in the list column. An open detail hides that
+  // column below md and whenever a cron detail is expanded; otherwise the
+  // title is on screen and the workspace shell drops its hidden h1 (#6781).
+  const listColumnBesideDetail = useMediaQuery("(min-width: 48rem)");
+  useOwnPageHeading(!detailOpen || (!cronDetailExpanded && listColumnBesideDetail));
 
   // At-a-glance operational summary for the header: how many automations are
   // live vs paused. Crons fire server-side, so they don't contribute a next-fire
@@ -1131,6 +1147,11 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                     <PopoverItem icon="ph:clock-countdown" onSelect={() => { setNewMenuOpen(false); setCreateOpen(true); }}>
                       New scheduled job
                     </PopoverItem>
+                    {workflowBuilderEnabled && onBuildWorkflow ? (
+                      <PopoverItem icon="ph:tree-structure" onSelect={() => { setNewMenuOpen(false); onBuildWorkflow(); }}>
+                        Build a workflow with a familiar
+                      </PopoverItem>
+                    ) : null}
                   </PopoverBody>
                 </Popover>
                 <Button
@@ -1178,6 +1199,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 New job
               </Button>
             ) : null}
+            {notifications}
             <SurfaceFocusButton />
           </div>
         </div>
@@ -1215,6 +1237,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
           aria-labelledby={`automations-tab-${activeTab}`}
           aria-label={activeTab === "overview" ? "Routines overview" : "Routines crons"}
           className={activeTab === "overview" ? "@container flex-1 overflow-y-auto rituals-overview" : "@container rituals-crons-panel flex-1 overflow-y-auto"}>
+          {activeTab === "overview" && workflowBuilderEnabled && onBuildWorkflow ? <SavedWorkflows onOpen={onBuildWorkflow} familiars={familiars} /> : null}
           {!initialLoadDone ? (
             <div className="space-y-2 pt-2">
               {Array.from({ length: 5 }).map((_, index) => (

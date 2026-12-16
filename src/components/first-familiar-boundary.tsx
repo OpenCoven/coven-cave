@@ -1,13 +1,19 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import "@/styles/first-use-guide.css";
-import { SetupSummoningCircle } from "./first-use-assistant-picker";
+import dynamic from "next/dynamic";
+import "@/styles/first-familiar-gate.css";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FirstFamiliarJustCreated } from "./first-familiar-context";
 import type { Familiar } from "@/lib/types";
+
+// The root layout mounts this gate for every route, so whatever it imports
+// statically is in every route's first load. The circle only opens in a
+// workspace with no familiar: it loads on demand, and the gate's two rules
+// live in their own sheet, not the first-use guide's (#6797).
+const SetupSummoningCircle = dynamic(() => import("./familiar-summoning-circle").then(module => module.FamiliarSummoningCircle));
 
 type Admission = "unchecked" | "verified" | "dismissed";
 const Introduced = createContext(false);

@@ -111,6 +111,7 @@ import {
   type GrimoireSelection,
 } from "./grimoire-nav-state";
 import { useSurfacePreference } from "@/lib/surface-preferences";
+import { useOwnPageHeading } from "@/components/page-heading";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 
 export { MAX_OPEN_TABS } from "./grimoire-nav-state";
@@ -780,6 +781,9 @@ export function GrimoireView({
    *  rule documented in `@/lib/memory-file-scope`. */
   scopeFamiliarIds?: ReadonlySet<string>;
 } = {}) {
+  // Memories always draws its own h1 (the title, or the document's title in
+  // focus reading), so the workspace shell drops its hidden one (#6781).
+  useOwnPageHeading();
   const [knowledge, setKnowledge] = useState<KnowledgeEntry[] | null>(null);
   const [collections, setCollections] = useState<KnowledgeCollectionSummary[] | null>(null);
   const [memory, setMemory] = useState<MemoryEntry[] | null>(null);

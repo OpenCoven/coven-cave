@@ -4,8 +4,11 @@ import "@/styles/cave-chat.css";
 import "@/styles/new-chat-launch.css";
 import "@/styles/empty-workspace.css";
 
+import { useState } from "react";
+
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { IconButton } from "@/components/ui/icon-button";
 import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
@@ -25,6 +28,7 @@ export function NewChatLaunch({
   onPick,
   onRequestActor,
   onResume,
+  onArchive,
   pendingProjectRoot,
 }: {
   familiars: Familiar[];
@@ -32,14 +36,29 @@ export function NewChatLaunch({
   onPick: (familiarId: string) => void;
   onRequestActor?: (request?: AgentsNewChatRequest) => void;
   onResume: (sessionId: string) => void;
+  /** Archives a recent chat; resolves false when the desktop refused. Without
+   *  it the rows offer Open only. */
+  onArchive?: (session: SessionRow) => Promise<boolean>;
   pendingProjectRoot?: string | null;
 }) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   // Resolve glyphs/avatars/order the same way the rest of the app does so the
   // cards match the switcher (and FamiliarAvatar gets a ResolvedFamiliar).
   const resolved = useResolvedFamiliars(familiars);
+  // Archived from here but not yet gone from the poll.
+  const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const archive = async (session: SessionRow) => {
+    if (!onArchive) return;
+    setArchivedIds((ids) => new Set(ids).add(session.id));
+    if (await onArchive(session)) return;
+    setArchivedIds((ids) => {
+      const next = new Set(ids);
+      next.delete(session.id);
+      return next;
+    });
+  };
   const recents = [...sessions]
-    .filter((s) => !s.archived_at)
+    .filter((s) => !s.archived_at && !archivedIds.has(s.id))
     .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))
     .slice(0, 5);
   const famName = (id?: string | null) =>
@@ -60,16 +79,31 @@ export function NewChatLaunch({
 
         <div className="cave-launch__section" aria-label="Familiars">
           {onRequestActor && resolved.length ? (
-            <div className="cave-launch__grid">
-              <button type="button" aria-label="Choose familiar" className="cave-launch__card focus-ring" onClick={() => onRequestActor(pendingProjectRoot ? { projectRoot: pendingProjectRoot } : undefined)}>
-                <span className="cave-launch__glyph"><Icon name="ph:chat-circle-dots" width={20} aria-hidden /></span>
-                <span className="cave-launch__card-copy"><strong className="cave-launch__card-name">Choose familiar</strong><span className="cave-launch__card-meta">Start a conversation.</span></span>
-                <Icon name="ph:arrow-right" width={16} className="cave-launch__card-go" aria-hidden />
+            // One row of two compact choices (#6846): the label says what it
+            // does, the hint says how, and the hint folds away when the row is
+            // too narrow for both.
+            <div className="cave-launch__choices">
+              <button
+                type="button"
+                aria-label="Choose familiar"
+                title="Start a conversation."
+                className="cave-launch__choice focus-ring"
+                onClick={() => onRequestActor(pendingProjectRoot ? { projectRoot: pendingProjectRoot } : undefined)}
+              >
+                <Icon name="ph:chat-circle-dots" width={16} className="cave-launch__choice-icon" aria-hidden />
+                <span className="cave-launch__choice-name">Choose familiar</span>
+                <span className="cave-launch__choice-hint">Start a conversation</span>
               </button>
-              <button type="button" aria-label="Start a read-only chat" className="cave-launch__card focus-ring" onClick={() => onRequestActor({ projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } })}>
-                <span className="cave-launch__glyph"><Icon name="ph:book-open" width={20} aria-hidden /></span>
-                <span className="cave-launch__card-copy"><strong className="cave-launch__card-name">Read-only chat</strong><span className="cave-launch__card-meta">Explore or review work with a familiar.</span></span>
-                <Icon name="ph:arrow-right" width={16} className="cave-launch__card-go" aria-hidden />
+              <button
+                type="button"
+                aria-label="Start a read-only chat"
+                title="Explore or review work with a familiar."
+                className="cave-launch__choice focus-ring"
+                onClick={() => onRequestActor({ projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } })}
+              >
+                <Icon name="ph:book-open" width={16} className="cave-launch__choice-icon" aria-hidden />
+                <span className="cave-launch__choice-name">Read-only chat</span>
+                <span className="cave-launch__choice-hint">Explore or review work</span>
               </button>
             </div>
           ) : resolved.length === 0 ? (
@@ -107,37 +141,48 @@ export function NewChatLaunch({
         {recents.length > 0 ? (
           <div className="cave-launch__section" aria-label="Recent chats">
             <p className="cave-launch__label">Pick up where you left off</p>
-            <div className="cave-launch__recents">
+            <ul className="cave-launch__recents">
               {recents.map((s) => {
                 const fam = s.familiarId ? resolved.find((f) => f.id === s.familiarId) : undefined;
+                const title = s.title || "New chat";
                 return (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="cave-launch__recent focus-ring reveal-scope"
-                  aria-label={`Resume ${s.title || "New chat"}`}
-                  onClick={() => onResume(s.id)}
-                >
-                  {fam ? (
-                    <FamiliarAvatar familiar={fam} size="sm" className="cave-launch__recent-icon" />
-                  ) : (
-                    <Icon name="ph:chat-circle-dots" width={15} className="cave-launch__recent-icon" aria-hidden />
-                  )}
-                  <span className="cave-launch__recent-copy">
-                    <span className="cave-launch__recent-title">{s.title || "New chat"}</span>
-                    <span
-                      className="cave-launch__recent-meta"
-                      title={s.updated_at ? formatTimestamp(s.updated_at, readDateTimePrefs()) : undefined}
+                  <li key={s.id} className="cave-launch__recent reveal-scope">
+                    <button
+                      type="button"
+                      className="cave-launch__recent-open focus-ring"
+                      aria-label={`Resume ${title}`}
+                      onClick={() => onResume(s.id)}
                     >
-                      {famName(s.familiarId) ? `${famName(s.familiarId)} · ` : ""}
-                      {relativeTime(s.updated_at)}
+                      {fam ? (
+                        <span className="cave-launch__recent-face" aria-hidden>
+                          <FamiliarAvatar familiar={fam} size="md" />
+                        </span>
+                      ) : (
+                        <span className="cave-launch__recent-face cave-launch__recent-face--none" aria-hidden>
+                          <Icon name="ph:chat-circle-dots" width={14} />
+                        </span>
+                      )}
+                      <span className="cave-launch__recent-copy">
+                        <span className="cave-launch__recent-title">{title}</span>
+                        <span
+                          className="cave-launch__recent-meta"
+                          title={s.updated_at ? formatTimestamp(s.updated_at, readDateTimePrefs()) : undefined}
+                        >
+                          {famName(s.familiarId) ? `${famName(s.familiarId)} · ` : ""}
+                          {relativeTime(s.updated_at)}
+                        </span>
+                      </span>
+                    </button>
+                    <span className="cave-launch__recent-actions reveal-on-hover">
+                      <IconButton icon="ph:arrow-up-right" size="sm" aria-label={`Open “${title}”`} title="Open" onClick={() => onResume(s.id)} />
+                      {onArchive ? (
+                        <IconButton icon="ph:archive" size="sm" aria-label={`Archive “${title}”`} title="Archive" onClick={() => void archive(s)} />
+                      ) : null}
                     </span>
-                  </span>
-                  <Icon name="ph:arrow-right-bold" width={12} className="cave-launch__recent-go reveal-on-hover" aria-hidden />
-                </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         ) : null}
       </div>
