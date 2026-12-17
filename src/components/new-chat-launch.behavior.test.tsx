@@ -31,13 +31,47 @@ const sessions = [
 const byLabel = (label) => renderer.root.find((node) => node.type === "button" && node.props["aria-label"] === label);
 const hasLabel = (label) => renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === label).length > 0;
 
-test("the two ways to start sit in one compact row", () => {
+test("each familiar card starts a chat with that familiar, and Read-only carries read access (#7075)", () => {
+  const onRequestActor = vi.fn();
+  const roster = [...familiars, { id: "cody", display_name: "Cody", role: "Implementer" }];
   act(() => {
-    renderer = create(<NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+    renderer = create(<NewChatLaunch familiars={roster} sessions={sessions} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} />);
   });
-  const row = renderer.root.find((node) => node.props.className === "cave-launch__choices");
-  const choices = row.findAll((node) => node.type === "button");
-  expect(choices.map((b) => b.props["aria-label"])).toEqual(["Choose familiar", "Start a read-only chat"]);
+  act(() => byLabel("Start a chat with Cody").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "cody" });
+
+  const toggle = renderer.root.find((node) => node.type === "button" && node.props.className === "cave-launch__readonly focus-ring");
+  expect(toggle.props["aria-pressed"]).toBe(false);
+  act(() => toggle.props.onClick());
+  expect(toggle.props["aria-pressed"]).toBe(true);
+  act(() => byLabel("Start a read-only chat with Nova").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova", projectRoot: undefined, initialControls: { permissionMode: "read" } });
+});
+
+test("a pending project rides along with the familiar the card names", () => {
+  const onRequestActor = vi.fn();
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} pendingProjectRoot="/repo/cave" />);
+  });
+  act(() => byLabel("Start a chat with Nova").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova", projectRoot: "/repo/cave" });
+});
+
+test("the latest chat's familiar is marked, and a large roster ends with a search card", () => {
+  const onRequestActor = vi.fn();
+  const roster = Array.from({ length: 7 }, (_, i) => ({ id: i === 0 ? "nova" : `f${i}`, display_name: i === 0 ? "Nova" : `Familiar ${i}` }));
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={roster} sessions={sessions} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} />);
+  });
+  const latest = renderer.root.findAll((node) => node.type === "button" && node.props["data-latest"]);
+  expect(latest.map((node) => node.props["aria-label"])).toEqual(["Start a chat with Nova"]);
+  // One tab stop for the whole strip.
+  const cards = renderer.root.findAll((node) => node.type === "button" && node.props["data-fam-card"]);
+  expect(cards.map((node) => node.props.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1, -1]);
+  const find = cards.at(-1);
+  expect(find.findAll((node) => node.children?.includes?.("Find a familiar")).length).toBeGreaterThan(0);
+  act(() => find.props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith(undefined);
 });
 
 test("each recent chat resumes, opens, and archives from its row", async () => {
