@@ -1,6 +1,7 @@
 import type { CaveState } from "./cave-config.ts";
 import {
   defaultChatTitleForSession,
+  expandedChatTitle,
   sanitizeSessionTitle,
 } from "./cave-chat-titles.ts";
 import {
@@ -29,6 +30,8 @@ export type LocalConversationSummary = {
   model?: string;
   runtime?: string;
   title?: string;
+  /** Longer opening line from the transcript (#7091); see longTitleFields. */
+  opening?: string;
   status?: string;
   exitCode?: number | null;
   createdAt?: string;
@@ -104,6 +107,16 @@ function attentionOperationLineageFields(
   return lineage.length > 0 ? { attentionOperationLineage: lineage } : {};
 }
 
+/** The longer line a list may show for a title cut short from the chat's
+ *  opening message (#7091). Absent for any other title. */
+function longTitleFields(
+  title: string,
+  opening: string | undefined,
+): { longTitle: string } | Record<string, never> {
+  const longTitle = expandedChatTitle(title, opening);
+  return longTitle ? { longTitle } : {};
+}
+
 function isDaemonAuthoritativeActiveStatus(status: string): boolean {
   return ACTIVE_SESSION_STATUSES.has(status);
 }
@@ -144,6 +157,7 @@ function localConversationToSession(
     ...(conv.model ? { model: conv.model } : {}),
     ...(conv.runtime ? { runtime: conv.runtime } : {}),
     title,
+    ...longTitleFields(title, conv.opening),
     titleRevision: state.sessionTitleRevision?.[conv.sessionId] ?? 0,
     status,
     exit_code: conv.exitCode ?? (status === "failed" || status === "error" ? 1 : 0),
@@ -345,6 +359,13 @@ export function mergeSessionRows({
             archivedAt: archived_at,
             now,
           });
+    // Daemon titles derive from the harness prompt, which the chat route
+    // prefixes with the identity canon — sanitize so the preamble never
+    // surfaces as a session title.
+    const title =
+      titleOverride ??
+      sanitizeSessionTitle(session.title) ??
+      defaultChatTitleForSession(session.id);
     const row: SessionRow = {
       ...session,
       ...(local && local.sessionId !== session.id ? { id: local.sessionId } : {}),
@@ -359,13 +380,8 @@ export function mergeSessionRows({
       // streaming) must contribute neither status nor exit_code — the daemon's
       // live "running" row stays untouched.
       ...(localIsNewer && !daemonStatusIsAuthoritative && local?.status ? { exit_code: local.exitCode ?? 0 } : {}),
-      // Daemon titles derive from the harness prompt, which the chat route
-      // prefixes with the identity canon — sanitize so the preamble never
-      // surfaces as a session title.
-      title:
-        titleOverride ??
-        sanitizeSessionTitle(session.title) ??
-        defaultChatTitleForSession(session.id),
+      title,
+      ...longTitleFields(title, local?.opening),
       titleRevision: state.sessionTitleRevision?.[stateSessionId] ?? 0,
       archived_at,
       attention,

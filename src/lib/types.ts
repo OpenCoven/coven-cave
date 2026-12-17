@@ -85,6 +85,9 @@ export type SessionRow = {
   model?: string | null;
   runtime?: string | null;
   title: string;
+  /** A longer line from the chat's opening message, present only when `title`
+   *  is an automatic shortening of it (#7091). Display only; never saved. */
+  longTitle?: string;
   /** Cave title ownership revision observed alongside title. */
   titleRevision?: number;
   status: string;

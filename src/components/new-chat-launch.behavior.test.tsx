@@ -216,6 +216,21 @@ test("a row names the state of a chat that is live or needs you, and stays quiet
   expect(byLabel("Resume Live").props["aria-describedby"]).toBe(metas[0].props.id);
 });
 
+test("a title cut short from the opening message shows more of it, and a renamed chat keeps its name (#7091)", () => {
+  const opening = "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved";
+  const rows = [
+    { id: "cut", title: "Close issue #99 if #153 fully covers…", longTitle: opening, familiarId: "nova", updated_at: at(1_000) },
+    // Renamed since the list loaded: the stale longer line no longer extends the name.
+    { id: "renamed", title: "Issue cleanup", longTitle: opening, familiarId: "nova", updated_at: at(2_000) },
+  ];
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+  });
+  expect(titles()).toEqual([opening, "Issue cleanup"]);
+  expect(byLabel(`Resume ${opening}`).props.title).toBe(opening);
+  expect(hasLabel("Resume Issue cleanup")).toBe(true);
+});
+
 test("See all chats appears only when there are more than the page shows (#7087)", () => {
   const onSeeAll = vi.fn();
   const many = Array.from({ length: 7 }, (_, i) => ({ id: `c${i}`, title: `Chat ${i}`, familiarId: "nova", updated_at: at(1_000 * (i + 1)) }));
