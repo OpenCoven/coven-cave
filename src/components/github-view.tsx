@@ -1627,14 +1627,11 @@ function useGitHubChecks(item: GitHubItem | null, enabled: boolean): ChecksState
     }
     const key = `${repo}#${number}`;
     const cached = getGitHubCached(itemChecksCache, key);
-    const silent = keyRef.current === key || Boolean(cached);
+    const silent = keyRef.current === key;
     keyRef.current = key;
+    if (cached) setState({ status: "ready", data: cached });
+    else if (!silent) setState({ status: "loading" });
     const ctl = new AbortController();
-    if (cached) {
-      setState({ status: "ready", data: cached });
-    } else if (!silent) {
-      setState({ status: "loading" });
-    }
     fetch(`/api/github/checks?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((data) => {
@@ -1643,11 +1640,11 @@ function useGitHubChecks(item: GitHubItem | null, enabled: boolean): ChecksState
           const result = data as ChecksResult;
           setGitHubCached(itemChecksCache, key, result);
           setState({ status: "ready", data: result });
-        } else if (!silent) {
-          setState({ status: "error" }); // a failed refresh keeps the last good list
-        }
+        } else if (cached) {
+          /* keep cached checks snapshot */
+        } else if (!silent) setState({ status: "error" }); // a failed refresh keeps the last good list
       })
-      .catch(() => { if (!ctl.signal.aborted && !silent) setState({ status: "error" }); });
+      .catch(() => { if (!ctl.signal.aborted && !silent && !cached) setState({ status: "error" }); });
     return () => ctl.abort();
   }, [enabled, repo, number, tick]);
 

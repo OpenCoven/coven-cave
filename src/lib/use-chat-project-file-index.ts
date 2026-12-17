@@ -40,20 +40,23 @@ function fetchProjectFileIndex(root: string, familiarId: string): Promise<Projec
   const key = cacheKey(root, familiarId);
   const existing = fileIndexInFlight.get(key);
   if (existing) return existing;
-  const params = new URLSearchParams({ root, familiarId });
-  const pending = fetch(`/api/project/files?${params}`, { cache: "no-store" })
-    .then((response) => response.json())
-    .then((json: { ok?: boolean; repo?: boolean; files?: string[] } | null): ProjectFileIndex => {
-      const repo = json?.ok === true && json.repo === true;
-      const files = repo && Array.isArray(json.files) ? json.files : [];
-      const next: ProjectFileIndex = { root, familiarId, repo, files };
-      writeCachedFileIndex(next);
-      return next;
-    })
-    .catch((): ProjectFileIndex => ({ root, familiarId, repo: false, files: [] }))
-    .finally(() => {
-      if (fileIndexInFlight.get(key) === pending) fileIndexInFlight.delete(key);
-    });
+  const pending = new Promise<ProjectFileIndex>((resolve) => {
+    const params = new URLSearchParams({ root, familiarId });
+    void fetch(`/api/project/files?${params}`, { cache: "no-store" })
+      .then((response) => response.json())
+      .then((json: { ok?: boolean; repo?: boolean; files?: string[] } | null): ProjectFileIndex => {
+        const repo = json?.ok === true && json.repo === true;
+        const files = repo && Array.isArray(json.files) ? json.files : [];
+        const next: ProjectFileIndex = { root, familiarId, repo, files };
+        writeCachedFileIndex(next);
+        return next;
+      })
+      .catch((): ProjectFileIndex => ({ root, familiarId, repo: false, files: [] }))
+      .finally(() => {
+        if (fileIndexInFlight.get(key) === pending) fileIndexInFlight.delete(key);
+      })
+      .then(resolve);
+  });
   fileIndexInFlight.set(key, pending);
   return pending;
 }
