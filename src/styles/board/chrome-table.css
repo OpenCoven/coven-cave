@@ -111,9 +111,6 @@
 .board-view-toggle-btn:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:-1px; z-index:1; position:relative; }
 .board-view-toggle-btn--active { background:var(--bg-elevated); color:var(--accent-presence); }
 
-.board-new-card-btn { display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 15px; border-radius:6px; border:0; background:var(--primary); color:var(--primary-foreground); font-size:13px; font-weight:600; cursor:pointer; transition:filter .12s,transform .1s; white-space:nowrap; }
-.board-new-card-btn:hover { filter:brightness(1.08); }
-.board-new-card-btn:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:2px; }
 
 @container board (max-width: 767px) {
   .board-header {
@@ -301,14 +298,6 @@
   }
 }
 
-.board-header .ui-icon-btn--primary {
-  background-color: color-mix(in oklch, var(--accent-presence) 20%, transparent);
-  color: var(--text-primary);
-}
-.board-header .ui-icon-btn--primary:hover {
-  background-color: color-mix(in oklch, var(--accent-presence) 10%, transparent);
-  color: var(--text-primary);
-}
 .board-header .ui-surface-toolbar__visible-actions .ui-icon-btn,
 .board-header [data-surface-focus-toggle],
 .board-header [aria-label^="Filter tasks"] {

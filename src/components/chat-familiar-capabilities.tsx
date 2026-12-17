@@ -890,7 +890,7 @@ export function ChatFamiliarCapabilities({
           <span className="sr-only">{state.message}</span>
         </div>
         {onRetryFamiliars ? (
-          <button type="button" onClick={onRetryFamiliars} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+          <button type="button" onClick={onRetryFamiliars} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
             <Icon name="ph:arrow-clockwise" width={13} aria-hidden /> Retry
           </button>
         ) : null}
@@ -911,7 +911,7 @@ export function ChatFamiliarCapabilities({
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {onCreateFamiliar ? (
-            <button type="button" onClick={onCreateFamiliar} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+            <button type="button" onClick={onCreateFamiliar} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
               <Icon name="ph:magic-wand-fill" width={13} aria-hidden /> Summon familiar
             </button>
           ) : null}
@@ -936,7 +936,7 @@ export function ChatFamiliarCapabilities({
             The saved scope references {state.selectedIds.length === 1 ? "a familiar that is" : "familiars that are"} no longer in the active roster.
           </p>
         </div>
-        <button type="button" onClick={() => onFamiliarScopeChange(null, { preserveSurface: true })} className="focus-ring inline-flex min-h-9 items-center rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+        <button type="button" onClick={() => onFamiliarScopeChange(null, { preserveSurface: true })} className="focus-ring inline-flex min-h-9 items-center rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
           View all familiars
         </button>
       </section>

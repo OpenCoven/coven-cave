@@ -1651,7 +1651,7 @@ export function BoardView({
               <button
                 type="button"
                 onClick={() => { setModalDefaultStatus("backlog"); setModalOpen(true); }}
-                className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-sm)] font-medium text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-85"
+                className="cave-action-primary mt-4 inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[length:var(--text-sm)] font-medium"
               >
                 <Icon name="ph:list-plus" width={12} />
                 New task
