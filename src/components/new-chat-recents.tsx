@@ -5,6 +5,7 @@ import { useId } from "react";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { expandedChatTitle } from "@/lib/cave-chat-titles";
 import { formatTimestamp, readDateTimePrefs } from "@/lib/datetime-format";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import { requestGlobalSearch } from "@/lib/global-search-request";
@@ -66,7 +67,9 @@ export function NewChatRecents({
       <ul className="cave-launch__recents">
         {recents.map(({ session, earlier }) => {
           const familiar = session.familiarId ? familiars.find((f) => f.id === session.familiarId) : undefined;
-          const title = session.title || "New chat";
+          // A name cut short from the opening message shows more of it (#7091).
+          // Checked again here so a rename since the list loaded wins at once.
+          const title = expandedChatTitle(session.title, session.longTitle) ?? (session.title || "New chat");
           const state = liveState(session);
           const metaId = `${idBase}-${session.id}`;
           const facts = [

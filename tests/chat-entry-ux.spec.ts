@@ -306,7 +306,7 @@ test("the start page keeps a half-written message when you leave and come back (
   await expect(message).toHaveValue("Half a thought", { timeout: 45_000 });
 });
 
-test("recent chats show their state, wrap long titles, and lead to every chat (#7087)", async ({ page, isMobile }, testInfo) => {
+test("recent chats show their state, show more of a cut-off title, and lead to every chat (#7087, #7091)", async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, "phones open Chat on the thread list");
   await seed(page, false);
   const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -317,7 +317,8 @@ test("recent chats show their state, wrap long titles, and lead to every chat (#
   });
   const rows = [
     row("r-journal", "Reflect on the day", 0, { origin: "journal", familiarId: "cody" }),
-    row("r-live", long, 1, { status: "running" }),
+    // Saved cut short when it was named; the row carries the longer line (#7091).
+    row("r-live", "Compare both release checklists, write…", 1, { status: "running", longTitle: long }),
     row("r-ask", "Pick a name for the tool", 2, { familiarId: "cody", attention: { state: "awaiting-human", since: at(2), reason: "input" } }),
     row("r-fail", "Sync the fork", 3, { status: "failed" }),
     ...Array.from({ length: 4 }, (_, i) => row(`r-done-${i}`, `Finished chat ${i}`, 10 + i)),
