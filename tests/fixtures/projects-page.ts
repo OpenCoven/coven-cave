@@ -265,7 +265,14 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
         projectLoadFailures -= 1;
         return route.fulfill({ status: 500, json: { ok: false, error: "registry unavailable" } });
       }
-      return route.fulfill({ json: { ok: true, projects: store.projects } });
+      // Asked for one familiar, the server lists what it can reach, with its
+      // level. Starting a chat checks exactly this.
+      const familiarId = new URL(request.url()).searchParams.get("familiarId");
+      const projects = !familiarId ? store.projects : store.projects.flatMap((project) => {
+        const grant = store.grants.find((g) => g.familiarId === familiarId && g.projectId === project.id);
+        return grant ? [{ ...project, access: grant.access }] : [];
+      });
+      return route.fulfill({ json: { ok: true, projects } });
     }
     const payload = body(route);
     store.requests.push({ method: request.method(), path, body: payload });
