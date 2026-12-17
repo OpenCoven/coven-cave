@@ -14,6 +14,9 @@ function compactRowPath(path: string): string {
 
 type MemoryRowItemProps = {
   age: string;
+  /** On the timeline (#7095) a row is a point on the day's line: it shows its
+   *  time of day instead of an age, and leaves the folder to the reader. */
+  timeline?: { time: string; stamp: string };
   selected: boolean;
   onSelect: () => void;
   onExpand: () => void;
@@ -24,6 +27,7 @@ type MemoryRowItemProps = {
 export function MemoryRowItem({
   row,
   age,
+  timeline,
   selected,
   onSelect,
   onExpand,
@@ -32,6 +36,7 @@ export function MemoryRowItem({
   const size = formatBytes(row.size);
   return (
     <ListRow selected={selected}
+      data-timeline={timeline ? "true" : undefined}
       className={`fm-memory-row group/row relative flex min-w-0 items-stretch gap-1 transition-colors ${
         selected
           ? "is-selected"
@@ -44,23 +49,33 @@ export function MemoryRowItem({
         aria-current={selected ? "true" : undefined}
         className="fm-memory-row__main focus-ring-inset flex min-w-0 flex-1 items-start gap-3 text-left"
       >
-        <span className="fm-memory-row__provenance" data-kind={row.kind}>
-          <Icon
-            name="ph:file-text"
-            width={13}
-            aria-hidden
-          />
-        </span>
+        {timeline ? (
+          <span className="fm-memory-row__node" aria-hidden />
+        ) : (
+          <span className="fm-memory-row__provenance" data-kind={row.kind}>
+            <Icon
+              name="ph:file-text"
+              width={13}
+              aria-hidden
+            />
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="fm-memory-row__title block min-w-0 flex-1 truncate" title={row.title}>
               {row.title}
             </span>
-            <span className="fm-memory-row__age shrink-0">{age}</span>
+            {timeline ? (
+              <time className="fm-memory-row__age shrink-0" dateTime={row.sortTime} title={timeline.stamp}>{timeline.time}</time>
+            ) : (
+              <span className="fm-memory-row__age shrink-0">{age}</span>
+            )}
           </span>
-          <span className="mt-0.5 block truncate text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-            {compactRowPath(row.path)}
-          </span>
+          {timeline ? null : (
+            <span className="mt-0.5 block truncate text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+              {compactRowPath(row.path)}
+            </span>
+          )}
           <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
             <span className="truncate">{row.sourceLabel}</span>
             {size ? <><span aria-hidden>·</span><span>{size}</span></> : null}

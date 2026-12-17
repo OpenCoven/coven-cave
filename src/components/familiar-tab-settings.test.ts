@@ -52,7 +52,7 @@ assert.match(settings, /identityVisited \|\| displayedTab === "identity"/,
 assert.doesNotMatch(settings, /<Activity/,
   "hiding Identity must not run undoable lifecycle transaction cleanup");
 assert.match(settings, /orientation="vertical"/);
-assert.match(settings, /Settings section/);
+assert.match(settings, /Studio section/);
 for (const editor of ["FamiliarStudioIdentityTab", "FamiliarStudioBrainTab", "FamiliarStudioMemoryTab", "VaultPanel", "ChatSettingsView"]) {
   assert.match(settings, new RegExp(`const ${editor} = dynamic\\(`), `${editor} loads on demand`);
 }
