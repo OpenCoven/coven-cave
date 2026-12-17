@@ -9,7 +9,7 @@ const styles = readFileSync(new URL("../styles/familiar-settings-navigation.css"
 
 assert.match(surface, /import \{ FamiliarSettingsSection \} from "@\/components\/familiar-tab-settings"/);
 assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "projects" \| "settings"/);
-assert.match(surface, /\{ id: "settings", label: "Settings" \}/);
+assert.match(surface, /\{ id: "settings", label: "Studio" \}/);
 assert.match(surface, /section === "settings" \? \([\s\S]{0,120}?<FamiliarSettingsSection/);
 assert.match(surface, /<FamiliarSettingsSection[\s\S]{0,500}?familiar=\{familiar\}/);
 assert.match(surface, /consumeFamiliarSettingsPending/);
