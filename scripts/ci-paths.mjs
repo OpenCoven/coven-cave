@@ -28,7 +28,7 @@ const E2E_PATH =
 // here, editing the gate's own machinery ran everything except the job that
 // would have exercised it.
 const IOS_PATH =
-  /^(?:apps\/ios\/|fixtures\/coven-automations-release\/package(?:-lock)?\.json$|scripts\/(?:ios-xcodegen\.sh|build-ios-(?:markdown|terminal)\.mjs|ios-(?:select-simulator|xctest-summary)(?:\.test)?\.mjs|ios-build-ci\.test\.mjs|runtime-activity-native-transport\.mjs|native-harness-(?:teardown(?:\.test)?\.mjs|command(?:\.test)?\.mjs|command\.py)|client-v1-conformance\.mjs|coven-automations-release-canary\.ts|ci-paths(?:\.test)?\.mjs)$|package\.json$|pnpm-lock\.yaml$|\.github\/workflows\/ci\.yml$)/;
+  /^(?:apps\/ios\/|fixtures\/coven-automations-release\/package(?:-lock)?\.json$|scripts\/(?:ios-xcodegen\.sh|build-ios-(?:markdown|terminal)\.mjs|ios-(?:select-simulator|xctest-summary)(?:\.test)?\.mjs|ios-build-ci\.test\.mjs|runtime-activity-native-transport\.mjs|native-harness-(?:teardown(?:\.test)?\.mjs|command(?:\.test)?\.mjs|command\.py)|client-v1-conformance\.mjs|coven-automations-release-canary\.ts|ci-paths\.mjs)$|package\.json$|pnpm-lock\.yaml$|\.github\/workflows\/ci\.yml$)/;
 const CLIENT_V1_PATH =
   /^(?:src\/lib\/server\/client-v1\/|src\/app\/api\/client\/v1\/|src\/app\/api\/api-contracts\.test\.ts$|scripts\/(?:export-client-v1-(?:contract|hpke-vectors)|client-v1-(?:release-smoke|conformance|authority-takeover))(?:\.test)?\.mjs$|docs\/api\/client-v1(?:[./-]|$)|docs\/client-v1(?:[./-]|$)|docs\/workflows\/client-v1-conformance\.md$|\.gitattributes$)/;
 // docs/ is deliberately absent from FRONTEND_PATH — a documentation change
@@ -64,14 +64,45 @@ export const LANE_ENTRIES = {
   canary: ["scripts/coven-automations-release-canary.ts"],
 };
 // Inputs every lane shares: dependencies, the workflow, the shared Node setup
-// and the selector itself.
+// and the selector itself. `scripts/run-tests.mjs` only drives `conformance`
+// (windows and canary execute their own entry points directly), so adding a
+// new app/api test to `scripts/run-tests.mjs` does not fire Windows or canary.
 const SHARED_LANE_PATH =
-  /^(?:package\.json$|pnpm-lock\.yaml$|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/|scripts\/ci-paths\.mjs$|scripts\/run-tests\.mjs$)/;
+  /^(?:package\.json$|pnpm-lock\.yaml$|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/|scripts\/ci-paths\.mjs$)/;
 const LANE_PATH = {
-  conformance: /^schemas\/research\//,
+  conformance: /^(?:schemas\/research\/|scripts\/run-tests\.mjs$)/,
   windows: /^\.github\/actions\/validate-windows-native\//,
   canary: /^(?:fixtures\/coven-automations-release\/|scripts\/test-alias-register\.mjs$)/,
 };
+
+// Build/bundle script entry points invoked during `pnpm build` (prebuild,
+// build, postbuild, postinstall, and CI build retry). Any file reachable from
+// these scripts forces `frontend_bundle` on.
+export const BUNDLE_SCRIPT_ENTRIES = [
+  "scripts/build-folder-confirmation.mjs",
+  "scripts/generate-icon-subset.mjs",
+  "scripts/generate-marketplace-logos.mjs",
+  "scripts/generate-pwa-icons.mjs",
+  "scripts/build-sandbox-runtime.mjs",
+  "scripts/copy-pdf-worker.mjs",
+  "scripts/next-build.mjs",
+  "scripts/build-server.mjs",
+  "scripts/build-with-retry.mjs",
+  "scripts/bundle-budget.mjs",
+  "scripts/standalone-budget.mjs",
+  "scripts/fix-node-pty-spawn-helper.mjs",
+];
+
+const API_SHARED_PATH =
+  /^(?:src\/app\/api\/|src\/lib\/server\/|server\.(?:ts|mjs)$|package\.json$|pnpm-lock\.yaml$|next\.config|tsconfig|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/|scripts\/(?:ci-paths|run-tests)\.mjs$)/;
+const MOBILE_SHARED_PATH =
+  /^(?:apps\/ios\/|packages\/ios-markdown\/|scripts\/(?:ios-|build-ios-|run-tests\.mjs$|ci-paths\.mjs$)|package\.json$|pnpm-lock\.yaml$|tsconfig|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/)/;
+const BUNDLE_REQUIRED_PATH =
+  /^(?:scripts\/sidecar-runtime-budget\.json$|scripts\/ci-paths\.mjs$|\.github\/workflows\/ci\.yml$|\.github\/actions\/setup-cave-node\/)/;
+// Explicit allowlist of paths that cannot affect `pnpm build` outputs. Any
+// path outside this allowlist fails closed and requires `frontend_bundle`.
+const BUNDLE_SKIPPABLE_PATH =
+  /^(?:docs\/|AGENTS\.md$|CLAUDE\.md$|README\.md$|\.agents\/|apps\/ios\/|src-tauri\/|tests\/|\.github\/workflows\/(?!ci\.yml$).+\.yml$|scripts\/.+\.(?:[cm]?[jt]s|py|sh|json)$)|(?:\.(?:test|spec)\.[cm]?[jt]sx?$)/;
 
 const SPECIFIER_PATTERNS = [
   /\b(?:import|export)\s[^"'`;]*?\bfrom\s*["']([^"']+)["']/g,
@@ -115,14 +146,22 @@ export function importClosure(entries, { read, exists }) {
 }
 
 function treeIo(root) {
+  const fileCache = new Map();
+  const existsCache = new Map();
   return {
-    read: (file) => readFileSync(path.join(root, file), "utf8"),
+    read: (file) => {
+      if (!fileCache.has(file)) fileCache.set(file, readFileSync(path.join(root, file), "utf8"));
+      return fileCache.get(file);
+    },
     exists: (file) => {
-      try {
-        return statSync(path.join(root, file)).isFile();
-      } catch {
-        return false;
+      if (!existsCache.has(file)) {
+        try {
+          existsCache.set(file, statSync(path.join(root, file)).isFile());
+        } catch {
+          existsCache.set(file, false);
+        }
       }
+      return existsCache.get(file);
     },
   };
 }
@@ -132,6 +171,38 @@ export function laneClosures(root = REPOSITORY_ROOT) {
   return Object.fromEntries(
     Object.entries(LANE_ENTRIES).map(([lane, entries]) => [lane, importClosure(entries, io)]),
   );
+}
+
+export function frontendSubClosures(root = REPOSITORY_ROOT) {
+  const io = treeIo(root);
+  return {
+    api: importClosure(SUITES.api, io),
+    mobile: importClosure(SUITES.mobile, io),
+    bundleScripts: importClosure(BUNDLE_SCRIPT_ENTRIES, io),
+  };
+}
+
+/**
+ * Granular frontend sub-lanes (`api_tests`, `mobile_tests`, `frontend_bundle`)
+ * backed by static import closures and fail-closed shared-config allowlists.
+ * `full` (`ci:full` or missing base) enables every sub-lane unconditionally.
+ */
+export function selectFrontendSubLanes(
+  paths,
+  { frontend, full = false, subClosures = frontendSubClosures() } = {},
+) {
+  if (full) return { api_tests: true, mobile_tests: true, frontend_bundle: true };
+  if (!frontend) return { api_tests: false, mobile_tests: false, frontend_bundle: false };
+  const normalized = paths.map((value) => value.trim()).filter(Boolean);
+  if (normalized.length === 0) return { api_tests: true, mobile_tests: true, frontend_bundle: true };
+  const clientV1 = normalized.some((file) => CLIENT_V1_PATH.test(file));
+  return {
+    api_tests: clientV1 || normalized.some((file) => subClosures.api.has(file) || API_SHARED_PATH.test(file)),
+    mobile_tests: normalized.some((file) => subClosures.mobile.has(file) || MOBILE_SHARED_PATH.test(file)),
+    frontend_bundle: normalized.some(
+      (file) => subClosures.bundleScripts.has(file) || BUNDLE_REQUIRED_PATH.test(file) || !BUNDLE_SKIPPABLE_PATH.test(file),
+    ),
+  };
 }
 
 /**
@@ -237,11 +308,16 @@ export const VALIDATION_MATRIX = [
  * `changedSpecs` is set for a pull request, which runs only the specs it
  * changes; without it the browser suite is selected by path, as on a push.
  */
-export function selectionOutputs(paths, { full = false, closures, changedSpecs = false, e2e, log } = {}) {
+export function selectionOutputs(paths, { full = false, closures, subClosures, changedSpecs = false, e2e, log } = {}) {
   const everything = full || paths === null;
   const classes = everything
     ? { frontend: true, rust: true, e2e: true, ios: true, docs: true }
     : classifyCiPaths(paths);
+  const frontendSubLanes = selectFrontendSubLanes(paths ?? [], {
+    frontend: classes.frontend,
+    full: everything,
+    ...(subClosures ? { subClosures } : {}),
+  });
   const lanes = selectValidationLanes(paths ?? [], { closures, full: everything });
   const validationLanes = VALIDATION_MATRIX
     .filter((entry) => lanes[entry.lane])
@@ -266,6 +342,7 @@ export function selectionOutputs(paths, { full = false, closures, changedSpecs =
   const shardTotal = mode === "full" ? 6 : mode === "specs" ? 1 : 4;
   return {
     ...classes,
+    ...frontendSubLanes,
     ...lanes,
     full: everything,
     phones,

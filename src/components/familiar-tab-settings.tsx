@@ -23,7 +23,7 @@ const SETTINGS_TABS = [
 type VisibleTab = typeof SETTINGS_TABS[number]["id"];
 
 function SettingsLoading() {
-  return <div role="status" aria-label="Loading settings"><SkeletonRows count={4} /></div>;
+  return <div role="status" aria-label="Loading Studio"><SkeletonRows count={4} /></div>;
 }
 const FamiliarStudioIdentityTab = dynamic(() => import("@/components/familiar-studio-identity-tab").then(module => module.FamiliarStudioIdentityTab), { loading: SettingsLoading, ssr: false });
 const FamiliarStudioBrainTab = dynamic(() => import("@/components/familiar-studio-brain-tab").then(module => module.FamiliarStudioBrainTab), { loading: SettingsLoading, ssr: false });
@@ -76,15 +76,15 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
   const raw = useMemo(() => familiars.find(item => item.id === familiar.id), [familiars, familiar.id]);
 
   return (
-    <section className="familiar-tab__settings" aria-label={`Settings for ${familiar.display_name}`}>
+    <section className="familiar-tab__settings" aria-label={`Studio for ${familiar.display_name}`}>
       <div className="familiar-settings-nav">
-        <span className="familiar-settings-nav__label" aria-hidden>Settings sections</span>
+        <span className="familiar-settings-nav__label" aria-hidden>Studio sections</span>
         <div className="familiar-settings-nav__wide">
           <Tabs<FamiliarSettingsTab> orientation="vertical" size="sm" idPrefix={idPrefix}
-            ariaLabel="Familiar settings" className="familiar-settings-nav__tabs" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
+            ariaLabel="Studio sections" className="familiar-settings-nav__tabs" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
         </div>
         <label className="familiar-settings-nav__compact">
-          <span className="sr-only">Settings section</span>
+          <span className="sr-only">Studio section</span>
           <select className="focus-ring" value={displayedTab} onChange={event => select(event.target.value as VisibleTab)}>
             {SETTINGS_TABS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>

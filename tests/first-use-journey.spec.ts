@@ -674,12 +674,12 @@ test(`${destination} keeps an unavailable explicit launch for review and explici
   const request = { familiarId: "nova", projectRoot: "/synthetic/deleted", initialPrompt: "Retain this exact brief", destination };
   await page.addInitScript((request) => sessionStorage.setItem("cave:pending-agents-new-chat", JSON.stringify(request)), request);
   await page.goto("/?mode=home");
-  const repair = page.getByRole("region", { name: "Pending chat needs review", exact: true });
+  const repair = page.getByRole("region", { name: "Chat waiting to start", exact: true });
   await expect(repair).toContainText("no longer available");
   await expect(repair).toContainText(request.initialPrompt);
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat") ?? "null"))).toMatchObject(request);
   expect(f.sends).toEqual([]);
-  await repair.getByRole("button", { name: "Use saved default context for this brief", exact: true }).click();
+  await repair.getByRole("button", { name: /^Use Nova in / }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, prompt: request.initialPrompt });
 });
