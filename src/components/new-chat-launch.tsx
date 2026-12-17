@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { NewChatFamiliarCarousel } from "@/components/new-chat-familiar-carousel";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,10 +18,9 @@ import { formatTimestamp, readDateTimePrefs, useDateTimePrefs } from "@/lib/date
 import type { Familiar, SessionRow } from "@/lib/types";
 
 /**
- * The new-chat launch surface. Replaces the old dead-end ("pick a familiar from
- * the sidebar selector") with an actionable hub: choose who handles the chat
- * from an inline familiar grid, or resume a recent thread — one click into the
- * composer either way.
+ * The new-chat launch surface: a carousel of familiar cards (one press starts
+ * a chat with that familiar), or a recent thread to resume. One click into the
+ * composer either way, and nobody is chosen until you choose.
  */
 export function NewChatLaunch({
   familiars,
@@ -46,6 +46,7 @@ export function NewChatLaunch({
   // cards match the switcher (and FamiliarAvatar gets a ResolvedFamiliar).
   const resolved = useResolvedFamiliars(familiars);
   // Archived from here but not yet gone from the poll.
+  const [readOnly, setReadOnly] = useState(false);
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(() => new Set());
   const archive = async (session: SessionRow) => {
     if (!onArchive) return;
@@ -79,33 +80,35 @@ export function NewChatLaunch({
 
         <div className="cave-launch__section" aria-label="Familiars">
           {onRequestActor && resolved.length ? (
-            // One row of two compact choices (#6846): the label says what it
-            // does, the hint says how, and the hint folds away when the row is
-            // too narrow for both.
-            <div className="cave-launch__choices">
-              <button
-                type="button"
-                aria-label="Choose familiar"
-                title="Start a conversation."
-                className="cave-launch__choice focus-ring"
-                onClick={() => onRequestActor(pendingProjectRoot ? { projectRoot: pendingProjectRoot } : undefined)}
-              >
-                <Icon name="ph:chat-circle-dots" width={16} className="cave-launch__choice-icon" aria-hidden />
-                <span className="cave-launch__choice-name">Choose familiar</span>
-                <span className="cave-launch__choice-hint">Start a conversation</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Start a read-only chat"
-                title="Explore or review work with a familiar."
-                className="cave-launch__choice focus-ring"
-                onClick={() => onRequestActor({ projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } })}
-              >
-                <Icon name="ph:book-open" width={16} className="cave-launch__choice-icon" aria-hidden />
-                <span className="cave-launch__choice-name">Read-only chat</span>
-                <span className="cave-launch__choice-hint">Explore or review work</span>
-              </button>
-            </div>
+            // The familiars themselves are the way in (#7075): one press on a
+            // card starts a chat with that familiar through the same gated
+            // path the chooser used. The switch makes the next chat read-only.
+            <>
+              <div className="cave-launch__section-head">
+                <p className="cave-launch__label" id="cave-launch-familiars">Who is this chat with?</p>
+                <button
+                  type="button"
+                  aria-pressed={readOnly}
+                  title="Read-only chats explore and review work without changing it."
+                  className="cave-launch__readonly focus-ring"
+                  onClick={() => setReadOnly((value) => !value)}
+                >
+                  <Icon name={readOnly ? "ph:check" : "ph:book-open"} width={14} aria-hidden />
+                  Read-only
+                </button>
+              </div>
+              <NewChatFamiliarCarousel
+                familiars={resolved}
+                sessions={sessions}
+                readOnly={readOnly}
+                onStart={(familiarId) => onRequestActor(readOnly
+                  ? { familiarId, projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } }
+                  : { familiarId, ...(pendingProjectRoot ? { projectRoot: pendingProjectRoot } : {}) })}
+                onFind={() => onRequestActor(readOnly
+                  ? { projectRoot: pendingProjectRoot, initialControls: { permissionMode: "read" } }
+                  : pendingProjectRoot ? { projectRoot: pendingProjectRoot } : undefined)}
+              />
+            </>
           ) : resolved.length === 0 ? (
             <EmptyState
               compact
