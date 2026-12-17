@@ -1,7 +1,9 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runRefreshSafely, shouldRefresh, safeUnlisten, subscribeFocusHub } from "./use-refresh-on-focus.ts";
+import { createElement } from "react";
+import { act, create } from "react-test-renderer";
+import { runRefreshSafely, shouldRefresh, safeUnlisten, useRefreshOnFocus } from "./use-refresh-on-focus.ts";
 
 // ── shouldRefresh: throttle gate ──
 assert.equal(shouldRefresh(0, 1500, 1500), true, "fires once the interval has elapsed");
@@ -63,40 +65,47 @@ assert.doesNotThrow(
   assert.equal(unhandled, undefined, "swallows the async rejection from Tauri v2's async unlisten fn");
 }
 
-// ── The shared listener runs after the event's own listeners (issue 7148) ──
-// A surface that reads on visibilitychange itself, and also refreshes on focus
-// through this hook, needs its own handler first: the refresh then joins the
-// read the handler started instead of queueing it behind a second one.
+// ── Each caller's web listeners keep their place (issue 7148) ──
+// A surface that reads in its own visibilitychange handler, then joins that
+// read from its focus refresh, needs its handler to run first. One shared
+// listener, added by an earlier caller, ran every refresh ahead of it.
 {
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
+  const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
   globalThis.window = win;
   globalThis.document = doc;
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const order: string[] = [];
+  function Caller({ name }: { name: string }) {
+    useRefreshOnFocus(() => { order.push(name); });
+    return null;
+  }
+  let earlier;
+  let later;
   try {
-    const order: string[] = [];
-    const unsubscribe = subscribeFocusHub(() => order.push("refresh"));
-    // Added after the shared listener, as a surface mounted later adds it.
+    await act(async () => { earlier = create(createElement(Caller, { name: "earlier refresh" })); });
+    // The later surface adds its own handler, then mounts its focus refresh.
     doc.addEventListener("visibilitychange", () => order.push("own handler"));
+    await act(async () => { later = create(createElement(Caller, { name: "later refresh" })); });
     doc.dispatchEvent(new Event("visibilitychange"));
-    win.dispatchEvent(new Event("focus"));
-    await settle();
     assert.deepEqual(
       order,
-      ["own handler", "refresh"],
-      "the surface's own handler runs first, and a focus with a visibility change refreshes once",
+      ["earlier refresh", "own handler", "later refresh"],
+      "each caller's refresh runs in the place its listener was added",
     );
 
     order.length = 0;
+    await act(async () => { later.unmount(); earlier.unmount(); });
+    doc.dispatchEvent(new Event("visibilitychange"));
     win.dispatchEvent(new Event("focus"));
-    unsubscribe();
-    await settle();
-    assert.deepEqual(order, [], "leaving drops a refresh that hasn't been delivered yet");
+    assert.deepEqual(order, ["own handler"], "unmounted callers leave no listener behind");
   } finally {
     globalThis.window = previousWindow;
     globalThis.document = previousDocument;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   }
 }
 
