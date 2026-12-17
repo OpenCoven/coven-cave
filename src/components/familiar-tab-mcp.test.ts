@@ -34,6 +34,13 @@ test("well-known servers render registry facts only — no invented descriptions
   assert.match(src, /<section aria-label="Installed capabilities">/, "installed capabilities have a separate group");
 });
 
+test("searching for a withdrawn server explains its absence", () => {
+  assert.match(src, /const withdrawnMatches = query\s*\?/, "withdrawn servers appear only in search results");
+  assert.match(src, /\{server\.displayName\} was withdrawn\.<\/strong> \{server\.reason\}/, "the result carries the Marketplace's reason");
+  const route = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8");
+  assert.match(route, /withdrawn: await withdrawnServers\(\)/, "the registry route supplies the reasons");
+});
+
 test("modal primary action is honest: Copy config, not a dead Connect that pretends to persist", () => {
   assert.match(src, /buildMcpConfigSnippet\(draft\.name, draft\.command, draft\.env\), "config"/, "primary copies the built snippet");
   assert.match(src, />\s*Copy config\s*</, "primary label says what it does");

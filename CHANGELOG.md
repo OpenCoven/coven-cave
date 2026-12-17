@@ -15,6 +15,20 @@ breaking config changes; patch releases stay additive.
   Enhance, step suggestions and Rewrite run on AGY once the installed Coven
   carries the `agy` recipe.
 
+### Security
+
+- **Marketplace tool servers launch an exact version** (#7082). 34 servers
+  launched whatever release was newest each time they started. Each now
+  launches one reviewed version. A command you copied into a runtime's MCP
+  config before this release is unchanged, and Cave doesn't flag it: copy it
+  again from the Familiar **MCP** tab to get the exact version.
+- **The Slack and PostgreSQL tool servers are withdrawn** (#7082). Their
+  publisher archived both with flaws that have no fixed release: Slack can
+  leak private data through link previews (CVE-2025-34072), and a crafted
+  query can escape PostgreSQL's read-only mode. Cave refuses new installs
+  and says why. Removing one in Cave clears Cave's record only, so delete
+  its entry from your runtime's MCP config too. DBHub replaces PostgreSQL.
+
 ## [0.5.25] - 2026-12-11
 
 > Familiars can run on the Antigravity CLI, Chat becomes the workspace's home, and Projects gets a page of its own.

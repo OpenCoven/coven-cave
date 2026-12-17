@@ -6,7 +6,18 @@ import { computeInputFingerprint, isPrebuildStepCurrent, markPrebuildStepCurrent
 
 // Packaged macOS builds carry the helper; no runtime compiler or PATH lookup.
 // Other platforms refuse folder confirmation until a native verifier exists.
-if (process.platform === "darwin") {
+// --if-available (pnpm dev) carries on without the helper: folder confirmation
+// then reports Touch ID as unavailable, as it does on any Mac without it.
+const ifAvailable = process.argv.includes("--if-available");
+// `xcode-select -p` never opens the installer; the xcrun shim would.
+const hasTools = !ifAvailable || process.platform !== "darwin"
+  || spawnSync("/usr/bin/xcode-select", ["-p"], { stdio: "ignore" }).status === 0;
+const informDevelopment = () => console.warn(
+  "[dev] Touch ID prompts are off in this development server: the folder-confirmation helper could not be built. Install Xcode’s command line tools to use them.",
+);
+if (process.platform === "darwin" && !hasTools) {
+  informDevelopment();
+} else if (process.platform === "darwin") {
   const force = process.argv.includes("--force");
   const scriptPath = fileURLToPath(import.meta.url);
   const root = fileURLToPath(new URL("../", import.meta.url));
@@ -31,11 +42,16 @@ if (process.platform === "darwin") {
     // Never let a newer build host silently raise the helper's deployment floor.
     try {
       const result = spawnSync("/usr/bin/xcrun", ["swiftc", "-O", "-target", `${arch}-apple-macosx${minimum}`, "-o", staging,
-        source], { stdio: "inherit" });
-      if (result.status !== 0) throw new Error("Could not build native folder authentication");
-      chmodSync(staging, 0o755);
-      renameSync(staging, target);
-      markPrebuildStepCurrent("folder-confirmation", fingerprint);
+        source], { stdio: ifAvailable ? "ignore" : "inherit" });
+      if (result.status === 0) {
+        chmodSync(staging, 0o755);
+        renameSync(staging, target);
+        markPrebuildStepCurrent("folder-confirmation", fingerprint);
+      } else if (ifAvailable) {
+        informDevelopment();
+      } else {
+        throw new Error("Could not build native folder authentication");
+      }
     } finally {
       rmSync(staging, { force: true });
     }
