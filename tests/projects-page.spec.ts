@@ -615,3 +615,52 @@ test("activity reads each day by keyboard, and a chat archives from its row", as
     body: { archived: true },
   });
 });
+
+// Issue 7128: an empty project invites its first chat, and a blocked one offers the fix.
+const firstChat = (page: Page) => page.getByRole("region", { name: "First chat" });
+
+test("a project with no chats names who will work there and starts with them", async ({ page }) => {
+  await openProjectsPage(page, {
+    grants: [{ familiarId: "echo", projectId: "repo-atlas", access: "read" }, { familiarId: "nova", projectId: "repo-atlas", access: "write" }],
+  });
+  await openProject(page, "Atlas");
+  await expect(firstChat(page).getByRole("button", { name: /^Chat with / })).toHaveCount(2);
+
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  const card = firstChat(page);
+  await expect(card).toContainText("Start the first chat");
+  await expect(card).toContainText(/can read( and change)? this project’s files\./);
+  await expect(card).toHaveCSS("border-top-width", "0px");
+  const inner = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(inner).toBeLessThanOrEqual(0);
+  if (isPhone(page)) {
+    const box = (await card.getByRole("button", { name: / instead/ }).boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  // The familiar you press is the one the chat opens with.
+  await card.getByRole("button", { name: "Chat with Echo instead, read only" }).click();
+  await expect(page.getByRole("heading", { name: "Chat with Echo" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("a project nobody can open sends you to Access, and an unconfirmed one confirms in place", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Atlas");
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  await expect(firstChat(page)).toContainText("Grant a familiar access first.");
+  // The card's glyph is drawn at its full size, not at the text's.
+  const glyph = (await firstChat(page).locator(".cave-first-chat__face svg").boundingBox())!;
+  expect(Math.min(glyph.width, glyph.height)).toBeGreaterThanOrEqual(20);
+  await firstChat(page).getByRole("button", { name: "Choose who can work here" }).click();
+  await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button").click();
+  await openProject(page, "Coven UI");
+  // The Overview already has a banner for this, so its row only points to it.
+  await expect(firstChat(page)).toContainText("Confirm the folder above to start chatting.");
+  await expect(firstChat(page).getByRole("button")).toHaveCount(0);
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  const before = store.requests.length;
+  await firstChat(page).getByRole("button", { name: "Confirm folder" }).click();
+  await expect.poll(() => store.requests.length).toBeGreaterThan(before);
+  await expect(firstChat(page).getByRole("button", { name: "Confirm folder" })).toHaveCount(0);
+});
