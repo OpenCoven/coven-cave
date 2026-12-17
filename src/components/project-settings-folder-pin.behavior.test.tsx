@@ -75,13 +75,20 @@ function button(root, label) {
   return root.root.find((node) => node.type === "button" && node.children.join("") === label);
 }
 
+let folder;
 beforeEach(() => {
   announcements.length = 0;
+  folder = { state: "unconfirmed", realpath: null };
+  vi.stubGlobal("fetch", async (url) => ({
+    ok: true, status: 200,
+    json: async () => (String(url).endsWith("/api/projects/proj-1") ? { ok: true, folder } : { ok: false }),
+  }));
 });
 
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+  vi.unstubAllGlobals();
 });
 
 test("an unconfirmed project explains the block and confirms its folder", async () => {
@@ -98,14 +105,24 @@ test("an unconfirmed project explains the block and confirms its folder", async 
   expect(announcements).toEqual([["Folder confirmed.", undefined]]);
 });
 
-test("a pinned project names the folder chats start in and offers a deliberate re-confirm", async () => {
+// #7130: re-confirming a folder that hasn't moved asked for Touch ID to approve
+// no change. The window checks instead; see project-folder-status.behavior.test.
+test("a pinned project in its place offers nothing to confirm; a moved one offers its new place", async () => {
+  folder = { state: "same", realpath: "/Volumes/Work/cave" };
+  const pinned = { ...legacy, rootRealpath: "/Volumes/Work/cave" };
   const onConfirmRoot = vi.fn(async () => ({ ok: true }));
-  const root = render({ ...legacy, rootRealpath: "/Volumes/Work/cave" }, onConfirmRoot);
+  const root = render(pinned, onConfirmRoot);
+  await act(async () => {});
   expect(text(root)).toContain("Folder confirmed");
-  expect(text(root)).toContain("/Volumes/Work/cave");
+  expect(root.root.findAll((node) => node.type === "button" && /^Confirm/.test(node.children.join("")))).toHaveLength(0);
 
+  act(() => renderer?.unmount());
+  folder = { state: "moved", realpath: "/Volumes/New/cave" };
+  const moved = render(pinned, onConfirmRoot);
+  await act(async () => {});
+  expect(text(moved)).toContain("/Volumes/New/cave");
   await act(async () => {
-    button(root, "Confirm again").props.onClick();
+    button(moved, "Confirm new place").props.onClick();
   });
   expect(onConfirmRoot).toHaveBeenCalledWith("proj-1");
 });
@@ -117,7 +134,8 @@ test("a folder that no longer exists fails with a repair, announced assertively"
     button(root, "Confirm folder").props.onClick();
   });
 
-  const message = "Couldn’t confirm the folder: it no longer exists. Choose the project’s folder again.";
+  // This window can't choose a folder, so the repair is one it can do.
+  const message = "There’s no folder at this path now. Put it back, or remove this project and add it from its new place.";
   expect(root.root.find((node) => node.props.role === "alert").children.join("")).toBe(message);
   expect(announcements).toEqual([[message, "assertive"]]);
 });

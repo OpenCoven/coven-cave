@@ -16,6 +16,11 @@ struct MarketplaceLogoIdentity: Codable, Hashable {
     let assetPath: String?
 }
 
+/// Why the Marketplace stopped offering an entry.
+struct MarketplaceWithdrawal: Codable, Hashable {
+    let reason: String
+}
+
 struct MarketplacePlugin: Codable, Hashable, Identifiable {
     let id: String
     let displayName: String
@@ -32,6 +37,10 @@ struct MarketplacePlugin: Codable, Hashable, Identifiable {
     let requiredConfig: [MarketplaceConfigField]
     let configured: Bool
     let logo: MarketplaceLogoIdentity?
+    var withdrawn: MarketplaceWithdrawal? = nil
+
+    /// An installed entry stays removable after the Marketplace stops offering it.
+    var canChangeInstallation: Bool { installed || available }
 }
 
 struct MarketplaceResponse: Codable {

@@ -31,7 +31,7 @@ import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { CapabilitiesResponse, HarnessCapabilityManifest, HarnessPlugin } from "@/app/api/capabilities/route";
-import type { McpServerInfo } from "@/app/api/mcp/route";
+import type { McpServerInfo, WithdrawnMcpServer } from "@/app/api/mcp/route";
 import type { McpHealthResponse, McpServerHealth } from "@/app/api/mcp/health/route";
 import "@/styles/familiar-tab-mcp.css";
 
@@ -196,6 +196,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
   const [serverLimit, setServerLimit] = useState(8);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalog, setCatalog] = useState<McpServerInfo[] | null>(null);
+  const [withdrawn, setWithdrawn] = useState<WithdrawnMcpServer[]>([]);
   const [health, setHealth] = useState<Record<string, McpServerHealth> | null>(null);
   const [checking, setChecking] = useState(false);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -218,8 +219,10 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     let cancelled = false;
     fetch("/api/mcp")
       .then((res) => res.json())
-      .then((body: { ok?: boolean; servers?: McpServerInfo[] }) => {
-        if (!cancelled) setCatalog(Array.isArray(body?.servers) ? body.servers : []);
+      .then((body: { ok?: boolean; servers?: McpServerInfo[]; withdrawn?: WithdrawnMcpServer[] }) => {
+        if (cancelled) return;
+        setCatalog(Array.isArray(body?.servers) ? body.servers : []);
+        setWithdrawn(Array.isArray(body?.withdrawn) ? body.withdrawn : []);
       })
       .catch(() => {
         if (!cancelled) setCatalog([]);
@@ -327,6 +330,12 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     [server.id, server.transport].some((value) => value.toLowerCase().includes(query)),
   ) ?? [];
 
+  // Only a search names withdrawn servers: they explain an absence, and the
+  // directory itself stays a list of what can be connected.
+  const withdrawnMatches = query
+    ? withdrawn.filter((server) => [server.id, server.displayName].some((value) => value.toLowerCase().includes(query)))
+    : [];
+
   const scannedNote = manifest?.scanned_at ? `scanned ${relativeTime(manifest.scanned_at) || "just now"}` : "not scanned yet";
 
   const copyWrapClass = (field: "name" | "command") =>
@@ -419,8 +428,15 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
               onValueChange={value => { setCatalogQuery(value); setServerLimit(8); }}
               clearable
             />
+            {withdrawnMatches.map((server) => (
+              <p key={server.id} className="familiar-mcp__catalog-note" role="status">
+                <strong>{server.displayName} was withdrawn.</strong> {server.reason}
+              </p>
+            ))}
             {visibleServers.length === 0 ? (
-              <p className="familiar-mcp__catalog-note" role="status">No servers match “{catalogQuery.trim()}”.</p>
+              withdrawnMatches.length === 0 ? (
+                <p className="familiar-mcp__catalog-note" role="status">No servers match “{catalogQuery.trim()}”.</p>
+              ) : null
             ) : (
               <>
               <ul className="familiar-mcp__catalog-rows">
