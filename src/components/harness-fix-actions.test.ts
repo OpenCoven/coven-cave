@@ -75,7 +75,7 @@ import { readFile } from "node:fs/promises";
   );
   assert.match(
     source,
-    /handleUseHarnessFix[\s\S]{0,600}method: "PATCH"[\s\S]{0,300}familiars: \{[\s\S]*?\[familiar\.id\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: nextModel/,
+    /handleUseHarnessFix[\s\S]{0,700}method: "PATCH"[\s\S]{0,300}familiars: \{[\s\S]*?\[familiar\.id\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: nextModel/,
     "the fix handler should rebind the familiar via /api/config PATCH",
   );
   assert.match(

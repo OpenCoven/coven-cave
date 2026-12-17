@@ -34,31 +34,32 @@ assert.match(
   "ChatView renders TranscriptRows and hands it the latest-ref for row actions",
 );
 
-// ── 3. Latest-ref pattern: reassigned every render, all typed actions ───────
+// ── 3. Latest-ref pattern: reassigned every commit via useLayoutEffect ───────
+// Syncing in useLayoutEffect (synchronous after commit, before paint or any
+// user event) satisfies React Compiler / React 19 ref rules while keeping
+// call-time handlers fresh without defeating TranscriptRows memoization.
 assert.match(
   src,
-  /transcriptHandlersRef\.current = \{\s*siblingsFor,\s*switchBranch,\s*editTurnInComposer,\s*regenerateFor,\s*replyFor,\s*askAboutFor,\s*readerPromptFor,\s*rerunWithFor,\s*send,\s*approveAutoMission,\s*denyAutoMission,\s*sendApprovalAnswers,\s*approvalUnavailableReason,\s*\};/,
-  "the handlers ref must be reassigned in the render body so closures never go stale",
+  /useLayoutEffect\(\(\) => \{\s*transcriptHandlersRef\.current = \{\s*siblingsFor,\s*switchBranch,\s*editTurnInComposer,\s*regenerateFor,\s*replyFor,\s*askAboutFor,\s*readerPromptFor,\s*rerunWithFor,\s*send,\s*approveAutoMission,\s*denyAutoMission,\s*sendApprovalAnswers,\s*approvalUnavailableReason,\s*\};/,
+  "the handlers ref must be reassigned every commit in useLayoutEffect so closures never go stale",
 );
 
-// The reassignment must NOT be wrapped in a hook (an effect would lag a
-// render behind and reintroduce the stale-closure hazard the ref exists to
-// prevent).
+// Must not be deferred to passive useEffect or gated behind a memo/callback.
 const refAssign = src.indexOf("transcriptHandlersRef.current = {");
 const before = src.slice(Math.max(0, refAssign - 250), refAssign);
 assert.ok(
-  !/useEffect\(|useLayoutEffect\(|useMemo\(|useCallback\(/.test(before),
-  "the handlers-ref reassignment must run directly in the render body, not inside a hook",
+  !/useEffect\(|useMemo\(|useCallback\(/.test(before),
+  "the handlers-ref reassignment must not be deferred into passive useEffect or memoized",
 );
 
 // ── 4. Handlers are read at call time inside the rows ───────────────────────
 for (const pattern of [
-  /handlers\(\)\.regenerateFor\(t\)/,
-  /handlers\(\)\.replyFor\(t\)/,
-  /handlers\(\)\.editTurnInComposer\(t\)/,
-  /handlers\(\)\.send\(prompt\)/,
-  /handlers\(\)\.switchBranch\(t\.id, -1\)/,
-  /handlers\(\)\.siblingsFor\(t\.id\)/,
+  /handlersRef\.current\.regenerateFor\(t\)/,
+  /handlersRef\.current\.replyFor\(t\)/,
+  /handlersRef\.current\.editTurnInComposer\(t\)/,
+  /handlersRef\.current\.send\(prompt\)/,
+  /handlersRef\.current\.switchBranch\(t\.id, -1\)/,
+  /siblingIndex\.get\(t\.id\)/,
 ]) {
   assert.match(
     src,

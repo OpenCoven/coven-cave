@@ -145,7 +145,7 @@ assert.match(
 );
 assert.match(
   source,
-  /pendingModelOverrideRef\.current = stagedModel[\s\S]*?const optimistic: ChatModelState[\s\S]*?modelStateRef\.current = optimistic/,
+  /(?:pendingModelOverrideRef\.current = stagedModel|setPendingModelOverride\(stagedModel\))[\s\S]*?const optimistic: ChatModelState[\s\S]*?modelStateRef\.current = optimistic/,
   "a model selected before the initial model-state read is staged synchronously for the first send",
 );
 assert.match(

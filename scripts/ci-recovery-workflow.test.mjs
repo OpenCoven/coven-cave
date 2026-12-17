@@ -152,6 +152,17 @@ assert.deepEqual(sharedNodeSetup.runs.steps, [
   { uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1" },
   { uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", with: { "node-version": 24, cache: "pnpm" } },
 ]);
+const apiSteps = ciWorkflow.jobs["api-tests"].steps;
+const apiInstallIndex = apiSteps.findIndex((step) => step.run === "pnpm install --frozen-lockfile");
+assert.ok(apiInstallIndex >= 2, "API tests install dependencies after setting up the toolchain");
+assert.deepEqual(
+  apiSteps.slice(apiInstallIndex - 2, apiInstallIndex),
+  [
+    { uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1" },
+    { uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", with: { "node-version": 24 } },
+  ],
+  "API tests use the pinned toolchain without a local action or shared cache",
+);
 assert.deepEqual(windowsConformance.steps.filter((step) => step.run?.startsWith("pnpm ")).map((step) => step.run),
   ["pnpm install --frozen-lockfile"]);
 assert.equal(
