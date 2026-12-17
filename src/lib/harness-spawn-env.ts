@@ -32,7 +32,9 @@ import {
   isVaultKeyGrantedTo,
   loadVaultMap,
   resolveCachedVaultManagedSecret,
+  resolveCachedVaultManagedSecretAsync,
   resolveVaultManagedSecret,
+  resolveVaultManagedSecretAsync,
   type VaultMap,
   type VaultResolutionOptions,
 } from "./vault.ts";
@@ -200,4 +202,40 @@ export function harnessSpawnEnv(
   restoreGrantedVaultEnv(env, map, familiarId, resolution);
   restoreGrantedVaultGitHubTokenEnv(env, map, familiarId, resolution);
   return restoreAllowedGitHubTokenEnv(env, undefined, new Set(Object.keys(map)));
+}
+
+/**
+ * Non-blocking async pre-warmer for Vault CLI refs (`op://`, `dl://`) granted
+ * to `familiarId`. Calling this before `harnessSpawnEnv(familiarId)` on async
+ * request hot paths resolves all granted CLI references concurrently via
+ * non-blocking `execFile` into Vault's TTL ref cache so the synchronous
+ * `harnessSpawnEnv` call completes in microseconds without stalling the Node
+ * event loop.
+ */
+export async function warmGrantedVaultRefsAsync(
+  familiarId?: string | null,
+): Promise<void> {
+  const map = loadVaultMap(true);
+  const configuredBudget = Number(process.env.COVEN_CAVE_HARNESS_VAULT_TIMEOUT_MS);
+  const budgetMs = Number.isFinite(configuredBudget) && configuredBudget >= 0
+    ? configuredBudget
+    : 15_000;
+  const resolution = { deadlineMs: Date.now() + budgetMs };
+  const tasks: Promise<unknown>[] = [];
+  for (const [key, entry] of Object.entries(map)) {
+    if (!entry || entry.storage === "environment" || entry.storage === "encrypted" || !entry.ref) continue;
+    if (!isVaultKeyGrantedTo(entry, familiarId)) continue;
+    if (
+      GITHUB_HARNESS_TOKEN_ENV_KEYS.includes(
+        key as (typeof GITHUB_HARNESS_TOKEN_ENV_KEYS)[number],
+      )
+    ) {
+      tasks.push(resolveVaultManagedSecretAsync(key, entry, resolution));
+    } else if (!isForbiddenSpawnEnvKey(key) && canMirrorVaultKeyToProcessEnv(key)) {
+      tasks.push(resolveCachedVaultManagedSecretAsync(key, entry, resolution));
+    }
+  }
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 }
