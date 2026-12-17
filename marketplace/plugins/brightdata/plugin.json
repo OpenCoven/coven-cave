@@ -1,6 +1,6 @@
 {
   "name": "brightdata",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Search, extract, and navigate the public web at scale through Bright Data's Web MCP.",
   "author": {
     "name": "OpenCoven"
@@ -42,7 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@brightdata/mcp"
+        "@brightdata/mcp@4.10.0"
       ],
       "type": "stdio",
       "env": {

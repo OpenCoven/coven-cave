@@ -14,7 +14,7 @@ import { parseGitHubItemUrl } from "@/lib/github-item-url";
 import { filterDeletedSessions, recordDeletedSessionIds } from "@/lib/session-list-deletes";
 import { sameSessionList } from "@/lib/session-list-equal";
 import { invalidateChatAccess } from "@/lib/chat-access-invalidation";
-import { invalidateConversation, loadConversation } from "@/lib/conversation-cache";
+import { invalidateConversation, loadConversation, prefetchConversation } from "@/lib/conversation-cache";
 import {
   mergeDegradedSessionList,
   resolveChatDeepLink,
@@ -1332,7 +1332,12 @@ export function Workspace() {
   // Home flash.
   const [chatDeepLinkPending, setChatDeepLinkPending] = useState(false);
   useLayoutEffect(() => {
-    if (pendingChatDeepLinkRef.current !== null) setChatDeepLinkPending(true);
+    const sid = pendingChatDeepLinkRef.current;
+    if (sid === null) return;
+    setChatDeepLinkPending(true);
+    // The person is waiting for this chat's text, so ask for it before the
+    // requests the page's other effects start. The chat view shares it.
+    void prefetchConversation(sid);
   }, []);
   // (sessionsRef hoisted above effects right after sessions state)
   // Daily-summary refresh state: the day key whose cycle we're in, the input
@@ -3556,12 +3561,15 @@ export function Workspace() {
     markInboxItemRead(toast.itemId);
     if (toast.link) {
       openReminderLink(toast.link);
+    } else if (toast.surface) {
+      setMode(toast.surface.mode as WorkspaceMode);
+      if (toast.surface.familiarId) selectFamiliarScope(toast.surface.familiarId, { preserveSurface: true });
     } else if (toast.sessionId) {
       openFamiliarSession(toast.sessionId, toast.familiarId);
     } else {
       setMode("inbox");
     }
-  }, [openFamiliarSession, openReminderLink, markInboxItemRead, setMode]);
+  }, [openFamiliarSession, openReminderLink, markInboxItemRead, selectFamiliarScope, setMode]);
 
   // Open a page in the split beside the current surface (drag-to-split drop).
   const openSplitPage = useCallback(
@@ -3697,6 +3705,19 @@ export function Workspace() {
     }
     if (intent.kind === "slash") {
       handleSlashIntent(intent.command, intent.args);
+      return;
+    }
+    if (intent.kind === "links-saved") {
+      // ⌘K saved links to the Research Desk (#7110). Open goes to the desk
+      // when this scope has one; otherwise the toast only reports.
+      setToasts((prev) => [...prev, {
+        id: `eph:links-saved-${Date.now()}`,
+        title: intent.title,
+        ...(intent.body ? { body: intent.body } : {}),
+        iconName: "ph:bookmark-simple",
+        kind: "milestone",
+        ...(intent.surface ? { surface: intent.surface } : { openable: false }),
+      }]);
       return;
     }
   };

@@ -193,6 +193,11 @@
   color: var(--text-muted);
 }
 
+/* Search outcomes sit under the field; clear its focus ring. */
+.familiar-mcp__catalog-note[role="status"] {
+  padding-top: var(--space-3);
+}
+
 .familiar-mcp__catalog-rows {
   margin: 0;
   padding: 0;

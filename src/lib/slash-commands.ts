@@ -140,6 +140,8 @@ export function inlineSlashInvocation(
         return { start, caret: boundedCaret, tokenEnd, input, commandToken };
       }
     }
+    // lastIndexOf reads -1 as 0, so searching on from 0 would never end.
+    if (start === 0) return null;
     start = beforeCaret.lastIndexOf("/", start - 1);
   }
 
