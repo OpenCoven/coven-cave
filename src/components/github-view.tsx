@@ -717,6 +717,29 @@ type DetailState =
  * Re-fetches whenever the selected repo/number changes; in-flight responses for
  * a since-changed selection are dropped.
  */
+const GITHUB_ITEM_CACHE_TTL_MS = 60_000;
+const GITHUB_ITEM_CACHE_MAX = 64;
+const itemDetailCache = new Map<string, { at: number; value: ItemDetail }>();
+const itemCommentsCache = new Map<string, { at: number; value: CommentsResult }>();
+const itemChecksCache = new Map<string, { at: number; value: ChecksResult }>();
+
+function getGitHubCached<T>(map: Map<string, { at: number; value: T }>, key: string): T | null {
+  const hit = map.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= GITHUB_ITEM_CACHE_TTL_MS) return null;
+  return hit.value;
+}
+
+function setGitHubCached<T>(map: Map<string, { at: number; value: T }>, key: string, value: T): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, { at: Date.now(), value });
+  while (map.size > GITHUB_ITEM_CACHE_MAX) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
 function useGitHubItemDetail(item: GitHubItem | null): DetailState {
   const [state, setState] = useState<DetailState>({ status: "idle" });
   const repo = item?.repo ?? null;
@@ -727,22 +750,33 @@ function useGitHubItemDetail(item: GitHubItem | null): DetailState {
       setState({ status: "idle" });
       return;
     }
+    const key = `${repo}#${number}`;
+    const cached = getGitHubCached(itemDetailCache, key);
+    if (cached) {
+      setState({ status: "ready", detail: cached });
+    } else {
+      setState({ status: "loading" });
+    }
     // AbortController (not a cancelled flag): arrowing through the list must
     // actually cancel the left-behind request, not just ignore its response —
     // uncancelled fetches burn the 60/hr unauthenticated rate limit (cave-b8ba).
     const ctl = new AbortController();
-    setState({ status: "loading" });
     // `pull=1` adds mergeability, the review tally and the diff size — the
     // three things the landing gates report. Issues ignore the flag.
     fetch(`/api/github/item?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}&pull=1`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((data) => {
         if (ctl.signal.aborted) return;
-        if (data?.ok) setState({ status: "ready", detail: data as ItemDetail });
-        else setState({ status: "error" });
+        if (data?.ok) {
+          const detail = data as ItemDetail;
+          setGitHubCached(itemDetailCache, key, detail);
+          setState({ status: "ready", detail });
+        } else if (!cached) {
+          setState({ status: "error" });
+        }
       })
       .catch(() => {
-        if (!ctl.signal.aborted) setState({ status: "error" });
+        if (!ctl.signal.aborted && !cached) setState({ status: "error" });
       });
     return () => ctl.abort();
   }, [repo, number]);
@@ -1251,8 +1285,14 @@ function GitHubComments({
       setState({ status: "idle" });
       return;
     }
+    const key = `${repo}#${number}:${isPull ? "pr" : "issue"}`;
+    const cached = getGitHubCached(itemCommentsCache, key);
+    if (cached) {
+      setState({ status: "ready", data: cached });
+    } else {
+      setState({ status: "loading" });
+    }
     const ctl = new AbortController();
-    setState({ status: "loading" });
     fetch(
       `/api/github/comments?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}${isPull ? "&isPull=1" : ""}`,
       { signal: ctl.signal },
@@ -1274,11 +1314,14 @@ function GitHubComments({
               return { ...t, isResolved: want };
             });
           }
+          setGitHubCached(itemCommentsCache, key, result);
           setState({ status: "ready", data: result });
-        } else setState({ status: "error" });
+        } else if (!cached) {
+          setState({ status: "error" });
+        }
       })
       .catch(() => {
-        if (!ctl.signal.aborted) setState({ status: "error" });
+        if (!ctl.signal.aborted && !cached) setState({ status: "error" });
       });
     return () => ctl.abort();
   }, [repo, number, isPull, tick]);
@@ -1583,16 +1626,26 @@ function useGitHubChecks(item: GitHubItem | null, enabled: boolean): ChecksState
       return;
     }
     const key = `${repo}#${number}`;
-    const silent = keyRef.current === key;
+    const cached = getGitHubCached(itemChecksCache, key);
+    const silent = keyRef.current === key || Boolean(cached);
     keyRef.current = key;
     const ctl = new AbortController();
-    if (!silent) setState({ status: "loading" });
+    if (cached) {
+      setState({ status: "ready", data: cached });
+    } else if (!silent) {
+      setState({ status: "loading" });
+    }
     fetch(`/api/github/checks?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((data) => {
         if (ctl.signal.aborted) return;
-        if (data?.ok) setState({ status: "ready", data: data as ChecksResult });
-        else if (!silent) setState({ status: "error" }); // a failed refresh keeps the last good list
+        if (data?.ok) {
+          const result = data as ChecksResult;
+          setGitHubCached(itemChecksCache, key, result);
+          setState({ status: "ready", data: result });
+        } else if (!silent) {
+          setState({ status: "error" }); // a failed refresh keeps the last good list
+        }
       })
       .catch(() => { if (!ctl.signal.aborted && !silent) setState({ status: "error" }); });
     return () => ctl.abort();
