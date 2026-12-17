@@ -5,6 +5,27 @@ import { pathToFileURL } from "node:url";
 
 const SHA_RE = /^[0-9a-f]{40}$/i;
 
+function buildSafeWatchRegex(input) {
+  if (input == null || input === "") {
+    return /./;
+  }
+  if (typeof input !== "string") {
+    throw new Error("invalid --watch-regex: expected string");
+  }
+  if (input.length > 256) {
+    throw new Error("invalid --watch-regex: pattern too long");
+  }
+  // Reject common catastrophic-backtracking forms (nested quantifiers / repeated groups).
+  if (/(?:\([^)]+[+*][^)]*\)[+*])|(?:\([^)]*\|[^)]*\)[+*])/.test(input)) {
+    throw new Error("invalid --watch-regex: potentially unsafe pattern");
+  }
+  try {
+    return new RegExp(input);
+  } catch {
+    throw new Error("invalid --watch-regex: failed to compile");
+  }
+}
+
 // Explicit allowlist of paths provably outside the iOS chat transcript
 // scroll/reflow/accessibility regression surface. Any unknown, new, or shared
 // iOS file fails closed and runs the full macOS transcript suite.
@@ -232,7 +253,7 @@ function main() {
     const headSha = args.head || "";
     const repo = process.env.GITHUB_REPOSITORY || "";
     const workflowFile = args["workflow-file"] || "";
-    const watchRegex = new RegExp(args["watch-regex"] || ".");
+    const watchRegex = buildSafeWatchRegex(args["watch-regex"]);
     const nowUtc = new Date();
     if (nowUtc.getUTCDay() === 1) {
       decision = { run: true, reason: "weekly environment drift check (Monday UTC)" };
