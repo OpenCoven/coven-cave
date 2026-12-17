@@ -35,11 +35,11 @@ async function gotoFamiliarSettings(page: Page) {
   await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
-  const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });
+  const settingsTab = familiarSections.getByRole("tab", { name: "Studio", exact: true });
   await expect(settingsTab).toBeVisible({ timeout: 60_000 });
   await settingsTab.click();
   await expect(
-    page.getByRole("region", { name: "Settings for Familiar 01" }),
+    page.getByRole("region", { name: "Studio for Familiar 01" }),
   ).toBeVisible({ timeout: 30_000 });
 }
 
@@ -69,10 +69,10 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await emulateVisualViewport(page, 390, 270);
   await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   const panel = page.locator(".familiar-tab__main");
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
-  const section = settings.getByRole("combobox", { name: "Settings section" });
+  const section = settings.getByRole("combobox", { name: "Studio section" });
   await expect(section).toBeVisible();
   await section.focus();
   await expect(section).toBeFocused();
@@ -139,7 +139,7 @@ test("the migrated Familiar Settings surface keeps its nested controls", async (
   await page.setViewportSize({ width: 1280, height: 720 });
   await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   await expect(settings.getByRole("tab", { name: "Chat", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Brain", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Memory", exact: true })).toBeVisible();

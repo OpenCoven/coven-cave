@@ -115,7 +115,10 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
   assert.match(nightly.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/, "once a day");
   assert.deepEqual(nightly.permissions, { actions: "read", contents: "read" });
   assert.deepEqual(nightly.concurrency, { group: "nightly-validation", "cancel-in-progress": false });
-  assert.deepEqual(Object.keys(nightly.jobs), ["validate"]);
+  assert.deepEqual(Object.keys(nightly.jobs), ["gate", "validate"]);
+  assert.equal(nightly.jobs.gate["runs-on"], "ubuntu-latest");
+  assert.equal(nightly.jobs.validate.needs, "gate");
+  assert.equal(nightly.jobs.validate.if, "needs.gate.outputs.run == 'true'");
   assert.equal(nightly.jobs.validate.uses, "./.github/workflows/full-validation.yml");
   assert.deepEqual(nightly.jobs.validate.with, { ref: "${{ github.sha }}" });
 
