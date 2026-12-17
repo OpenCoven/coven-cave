@@ -465,6 +465,7 @@ export const SUITES = {
     "src/lib/role-craft-composition.test.ts",
     "src/lib/server/craft-catalog.test.ts",
     "src/lib/server/craft-draft-plan.test.ts",
+    "src/lib/server/marketplace-launch-change.test.ts",
     "src/lib/server/craft-drafts.test.ts",
     "src/lib/server/craft-install.test.ts",
     "src/lib/server/marketplace-payload.test.ts",

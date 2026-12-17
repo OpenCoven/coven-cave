@@ -151,6 +151,11 @@ function CatalogServerRow({
           <span className="familiar-mcp__server-identity">
             <span className="familiar-mcp__server-name">{server.id}</span>
             <span className="familiar-mcp__server-transport">{server.transport}</span>
+            {server.launchChange ? (
+              <span className="familiar-mcp__server-change">
+                {server.launchChange.known ? "New command" : "May have changed"}
+              </span>
+            ) : null}
             {verdict ? <HealthPill h={verdict} /> : null}
           </span>
         </span>
@@ -175,6 +180,9 @@ function CatalogServerRow({
                 ? <code className="familiar-mcp__server-target">{server.target}</code>
                 : "Unavailable",
             },
+            ...(server.launchChange
+              ? [{ label: "Installed", value: `${server.launchChange.from}, now ${server.launchChange.to}` }]
+              : []),
             ...(verdict ? [{ label: "Health", value: verdict.detail }] : []),
             ...(verdict?.requires.length
               ? [{ label: "Requires", value: verdict.requires.join(", ") }]
@@ -203,6 +211,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [draftChange, setDraftChange] = useState<McpServerInfo["launchChange"]>(undefined);
   const [copied, setCopied] = useState<CopiedState>(null);
   const copyTimer = useRef<number | null>(null);
   // Bumped on harness change and on each rescan start so a slow response for
@@ -316,6 +325,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
   const openConnect = useCallback((server?: McpServerInfo) => {
     setDraft(server ? { name: server.id, command: server.target ?? "", env: "" } : EMPTY_DRAFT);
+    setDraftChange(server?.launchChange);
     setCopied(null);
     setModalOpen(true);
   }, []);
@@ -325,10 +335,16 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     setCopied(null);
   }, []);
 
+  // Installed servers whose command changed since it was copied (#7149). Shown
+  // first, because the command in a runtime's config keeps running as it was.
+  const changedServers = catalog?.filter((server) => server.launchChange) ?? [];
+
   const query = catalogQuery.trim().toLowerCase();
-  const visibleServers = catalog?.filter((server) =>
+  const visibleServers = (catalog?.filter((server) =>
     [server.id, server.transport].some((value) => value.toLowerCase().includes(query)),
-  ) ?? [];
+  ) ?? [])
+    // Changed servers lead the directory, so their rows sit under the notice.
+    .sort((a, b) => Number(Boolean(b.launchChange)) - Number(Boolean(a.launchChange)));
 
   // Only a search names withdrawn servers: they explain an absence, and the
   // directory itself stays a list of what can be connected.
@@ -421,6 +437,28 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
           <p className="familiar-mcp__catalog-note">No servers in the marketplace registry yet.</p>
         ) : (
           <>
+            {changedServers.length > 0 ? (
+              <div className="familiar-mcp__launch-changes" role="status">
+                <p className="familiar-mcp__launch-changes-copy">
+                  <strong>Copy these commands again.</strong> Cave updated {changedServers.length === 1 ? "a server" : "servers"} you
+                  added, and a command you copied before keeps running as it was.
+                </p>
+                <div className="familiar-mcp__launch-changes-actions">
+                  {changedServers.map((server) => (
+                    <Button
+                      key={server.id}
+                      variant="secondary"
+                      size="xs"
+                      leadingIcon="ph:copy"
+                      onClick={() => openConnect(server)}
+                      aria-label={`Copy ${server.id} again`}
+                    >
+                      {server.id}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <SearchInput
               aria-label="Search well-known servers"
               placeholder="Search servers…"
@@ -547,6 +585,12 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
             />
           </Field>
 
+          {draftChange ? (
+            <p className="familiar-mcp__hint familiar-mcp__hint--change">
+              This replaces the command you copied for {draftChange.from}: paste it over that entry. Then update{" "}
+              {draftChange.plugin} to {draftChange.to} in the Marketplace to clear its notice.
+            </p>
+          ) : null}
           <p className="familiar-mcp__hint">
             Nothing is saved here — Copy config puts a ready-to-paste mcpServers block on your clipboard. Paste it into
             your runtime&apos;s MCP config, then Rescan to pick it up.
