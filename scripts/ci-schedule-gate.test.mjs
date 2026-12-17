@@ -128,10 +128,12 @@ test("scheduled gate runs on weekly drift day, on watched changes, and on missin
   );
 });
 
-test("both iOS macOS workflows gate execution behind the lightweight Ubuntu gate job", async () => {
-  for (const [file, targetJob] of [
-    ["../.github/workflows/ios-transcript-regression.yml", "transcript"],
-    ["../.github/workflows/ios-release-toolchain.yml", "compile"],
+test("scheduled heavy workflows gate execution behind the lightweight Ubuntu gate job", async () => {
+  for (const [file, targetJobs] of [
+    ["../.github/workflows/ios-transcript-regression.yml", ["transcript"]],
+    ["../.github/workflows/ios-release-toolchain.yml", ["compile"]],
+    ["../.github/workflows/nightly-validation.yml", ["validate"]],
+    ["../.github/workflows/cave-performance.yml", ["stream", "shell", "journeys", "doctor", "report"]],
   ]) {
     const wf = parse(await readFile(new URL(file, import.meta.url), "utf8"));
     assert.ok(wf.jobs.gate, `${file} defines a lightweight gate job`);
@@ -139,7 +141,9 @@ test("both iOS macOS workflows gate execution behind the lightweight Ubuntu gate
     assert.equal(wf.jobs.gate["timeout-minutes"], 5);
     assert.deepEqual(wf.jobs.gate.permissions, { actions: "read", contents: "read" });
     assert.equal(wf.jobs.gate.outputs.run, "${{ steps.gate.outputs.run }}");
-    assert.equal(wf.jobs[targetJob].needs, "gate");
-    assert.equal(wf.jobs[targetJob].if, "needs.gate.outputs.run == 'true'");
+    for (const targetJob of targetJobs) {
+      assert.equal(wf.jobs[targetJob].needs, "gate", `${file} job.${targetJob} needs gate`);
+      assert.equal(wf.jobs[targetJob].if, "needs.gate.outputs.run == 'true'", `${file} job.${targetJob} checks gate output`);
+    }
   }
 });
