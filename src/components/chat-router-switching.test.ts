@@ -212,8 +212,8 @@ assert.match(
 // before first paint, so the takeover still appears without a Home flash.
 assert.match(
   workspaceSource,
-  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*if \(pendingChatDeepLinkRef\.current !== null\) setChatDeepLinkPending\(true\);\s*\}, \[\]\);/,
-  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect",
+  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*const sid = pendingChatDeepLinkRef\.current;\s*if \(sid === null\) return;\s*setChatDeepLinkPending\(true\);[^}]*?void prefetchConversation\(sid\);\s*\}, \[\]\);/,
+  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect, which also asks for the chat first",
 );
 assert.doesNotMatch(
   workspaceSource,

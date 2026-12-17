@@ -14,7 +14,7 @@ import { parseGitHubItemUrl } from "@/lib/github-item-url";
 import { filterDeletedSessions, recordDeletedSessionIds } from "@/lib/session-list-deletes";
 import { sameSessionList } from "@/lib/session-list-equal";
 import { invalidateChatAccess } from "@/lib/chat-access-invalidation";
-import { invalidateConversation, loadConversation } from "@/lib/conversation-cache";
+import { invalidateConversation, loadConversation, prefetchConversation } from "@/lib/conversation-cache";
 import {
   mergeDegradedSessionList,
   resolveChatDeepLink,
@@ -1332,7 +1332,12 @@ export function Workspace() {
   // Home flash.
   const [chatDeepLinkPending, setChatDeepLinkPending] = useState(false);
   useLayoutEffect(() => {
-    if (pendingChatDeepLinkRef.current !== null) setChatDeepLinkPending(true);
+    const sid = pendingChatDeepLinkRef.current;
+    if (sid === null) return;
+    setChatDeepLinkPending(true);
+    // The person is waiting for this chat's text, so ask for it before the
+    // requests the page's other effects start. The chat view shares it.
+    void prefetchConversation(sid);
   }, []);
   // (sessionsRef hoisted above effects right after sessions state)
   // Daily-summary refresh state: the day key whose cycle we're in, the input
