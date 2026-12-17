@@ -464,6 +464,49 @@ test("the New project dialog infers, then asks, and validates politely", async (
   expect(store.projects.some((p) => p.name === "Grimoire")).toBe(false);
 });
 
+test("Choose folder opens the folder window on top of New project, and Escape closes only that window", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.route("**/api/fs-browse**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("remote")) return route.fulfill({ json: { ok: true, remote: null } });
+    if (url.searchParams.has("places")) return route.fulfill({ json: { ok: true, home: "/home/cave", groups: [] } });
+    const cwd = url.searchParams.get("dir") || "/home/cave";
+    return route.fulfill({ json: {
+      ok: true, home: "/home/cave", cwd, parent: "/home",
+      entries: cwd === "/home/cave" ? [{ name: "grimoire", path: "/home/cave/grimoire" }] : [],
+    } });
+  });
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  const choose = dialog.getByRole("button", { name: "Choose folder…" });
+  await choose.click();
+
+  // Visible is not enough: the window was in view, but behind the dialog.
+  const picker = page.getByRole("dialog", { name: "Choose a project folder" });
+  await expect(picker).toBeVisible();
+  const onTop = () => picker.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [[0.5, 0.5], [0.5, 0.1], [0.2, 0.5], [0.8, 0.9]].every(([x, y]) =>
+      element.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)));
+  });
+  await expect.poll(onTop).toBe(true);
+
+  // Escape leaves the half-filled form alone and returns to the button.
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(choose).toBeFocused();
+
+  // A real click reaches the folder, and the form takes it.
+  await choose.click();
+  await picker.getByRole("button", { name: /^grimoire/ }).first().click();
+  await picker.getByRole("button", { name: "Select grimoire" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(dialog.getByRole("textbox", { name: "Folder" })).toHaveValue("/home/cave/grimoire");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
+  await expect(dialog.getByRole("button", { name: "Add project" })).toBeEnabled();
+});
+
 test("More options reveals the repository field and moves focus into it", async ({ page }) => {
   await openProjectsPage(page);
   await page.route("**/api/fs-browse?remote=1**", (route) => route.fulfill({ json: { ok: true, remote: null } }));
