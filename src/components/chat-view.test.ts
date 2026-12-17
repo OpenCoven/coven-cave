@@ -402,7 +402,7 @@ function stopFixture(fetchResponse: Promise<Response>) {
   const earlierRunErrorVersionRef = { current: 0 };
   const stop = new Function(
     "fetch", "earlierRunSessionId", "currentSessionRef", "setEarlierRunSessionId", "setError", "announce",
-    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef",
+    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef", "runWithCatch",
     `${stripTypeScriptTypes(stopHandlerSource)}; return stopEarlierRun;`,
   )(
     async (_url: string, init: RequestInit) => {
@@ -413,6 +413,13 @@ function stopFixture(fetchResponse: Promise<Response>) {
     (value: string) => { state.error = value; },
     (value: string) => { state.announcements.push(value); },
     state.runId, (value: string | null) => { state.runId = value; }, earlierRunErrorVersionRef,
+    async (fn: () => Promise<unknown>, onError: (err: unknown) => unknown) => {
+      try {
+        return await fn();
+      } catch (err) {
+        return onError(err);
+      }
+    },
   );
   return { state, currentSessionRef, earlierRunErrorVersionRef, stop };
 }

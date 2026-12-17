@@ -271,7 +271,7 @@ test("3a — Ask about this stages the SELECTION, not the whole turn", () => {
   );
   assert.match(
     chatView,
-    /onAskAbout=\{readOnly \? undefined : handlers\(\)\.askAboutFor\(t\)\}/,
+    /onAskAbout=\{(?:readOnly \? undefined : handlers\(\)\.askAboutFor\(t\)|replyable \? \(quote\) => handlersRef\.current\.askAboutFor\(t\)\?\.\(quote\) : undefined)\}/,
     "writable rows supply it",
   );
 });

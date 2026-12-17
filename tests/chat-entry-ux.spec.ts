@@ -212,27 +212,59 @@ test("new chat keeps the composer, project default and existing work reachable i
   await testInfo.attach("narrow-new-chat", { body: await page.screenshot(), contentType: "image/png" });
 });
 
-test("no-familiar launch asks rather than silently selecting an actor", async ({ page, isMobile }, testInfo) => {
+test("no-familiar launch offers each familiar as a card and starts only the one you pick (#7075)", async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
   await seed(page, false);
   await page.goto("/?mode=chat");
-  const choose = page.getByRole("button", { name: isMobile ? "New session" : "Choose familiar", exact: true });
-  await expect(choose).toBeVisible();
-  if (!isMobile) await expect(page.getByRole("button", { name: "Start a read-only chat" })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("choose-familiar.png") });
-  await choose.focus();
-  await expect(choose).toBeFocused();
+  const strip = page.getByRole("list", { name: "Familiars" });
+  const cody = strip.getByRole("button", { name: "Start a chat with Cody", exact: true });
+  await expect(cody).toBeVisible({ timeout: 45_000 });
+  await expect(cody).toHaveAccessibleDescription(/Code familiar/);
+  await expect(strip.getByRole("button", { name: "Start a chat with Nova", exact: true })).toHaveAccessibleDescription(/Your latest chat/);
+  // Nobody is chosen until a card is pressed.
+  await expect(page.getByTestId("chat-new-dashboard")).toHaveCount(0);
+  // Two cards fit, so the strip shows no scroll arrows.
+  await expect(page.getByRole("button", { name: "Scroll familiars right" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Scroll familiars left" })).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("familiar-carousel.png") });
+
+  // One tab stop for the strip; arrow keys walk it.
+  const nova = strip.getByRole("button", { name: "Start a chat with Nova", exact: true });
+  await nova.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(cody).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(nova).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(cody).toBeFocused();
+  await expect(strip.locator('button[tabindex="0"]')).toHaveCount(1);
   await page.keyboard.press("Enter");
-  const gate = page.getByRole("dialog", { name: "Choose a familiar", exact: true });
-  await expect(gate).toBeVisible();
-  await expect(gate.getByRole("heading", { name: "Choose a familiar" })).toBeVisible();
-  await expect(gate.getByRole("button", { name: "Cody", exact: true })).toHaveAccessibleDescription("Code familiar");
-  await expect(gate.getByRole("searchbox")).toHaveCount(0);
-  await gate.getByRole("button", { name: "Cancel" }).press("Escape");
-  await expect(choose).toBeFocused();
-  await choose.press("Enter");
-  await gate.screenshot({ path: testInfo.outputPath("familiar-chooser.png"), animations: "disabled" });
-  await gate.getByRole("button", { name: "Cody", exact: true }).click();
   await expect(page.getByTestId("chat-main").getByRole("heading", { name: "Chat with Cody", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Choose a familiar" })).toHaveCount(0);
+});
+
+test("the familiar strip scrolls with arrows only when it overflows (#7075)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
+  await seed(page, false);
+  const roster = Array.from({ length: 6 }, (_, i) => ({ ...FAMILIARS[0], id: `member-${i}`, display_name: `Familiar ${i}`, role: "Planning" }));
+  await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: roster } }));
+  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.goto("/?mode=chat");
+  const strip = page.getByRole("list", { name: "Familiars" });
+  await expect(strip.getByRole("button", { name: /^Start a chat with / })).toHaveCount(6, { timeout: 45_000 });
+  const next = page.getByRole("button", { name: "Scroll familiars right" });
+  const prev = page.getByRole("button", { name: "Scroll familiars left" });
+  await expect(next).toBeVisible();
+  await expect(prev).toBeHidden();
+  const last = strip.getByRole("button", { name: "Start a chat with Familiar 5" });
+  await expect(last).not.toBeInViewport({ ratio: 1 });
+  await next.click();
+  await expect(prev).toBeVisible();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(next).toBeHidden();
+  await prev.click();
+  await expect(prev).toBeHidden();
+  await expect(strip.getByRole("button", { name: "Start a chat with Familiar 0" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the familiar chooser searches a larger roster and distinguishes matching names", async ({ page, isMobile }) => {
@@ -243,7 +275,8 @@ test("the familiar chooser searches a larger roster and distinguishes matching n
   }));
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: roster } }));
   await page.goto("/?mode=chat");
-  const choose = page.getByRole("button", { name: isMobile ? "New session" : "Choose familiar", exact: true });
+  // Past six familiars the strip ends with a card that opens the searchable chooser.
+  const choose = isMobile ? page.getByRole("button", { name: "New session", exact: true }) : page.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Find a familiar/ });
   await choose.click();
   const gate = page.getByRole("dialog", { name: "Choose a familiar" });
   const search = gate.getByRole("searchbox", { name: "Find a familiar" });
@@ -270,9 +303,15 @@ test("the familiar chooser searches a larger roster and distinguishes matching n
 test("read-only chat carries the selected access into the unsent composer", async ({ page, isMobile }) => {
   await seed(page, false);
   await page.goto("/?mode=chat");
-  await page.getByRole("button", { name: isMobile ? "New session" : "Start a read-only chat", exact: true }).click();
-  const gate = page.getByRole("dialog", { name: "Choose a familiar", exact: true });
-  await gate.getByRole("button", { name: "Cody", exact: true }).click();
+  if (isMobile) {
+    await page.getByRole("button", { name: "New session", exact: true }).click();
+    await page.getByRole("dialog", { name: "Choose a familiar", exact: true }).getByRole("button", { name: "Cody", exact: true }).click();
+  } else {
+    const readOnly = page.getByRole("button", { name: "Read-only", exact: true });
+    await readOnly.click();
+    await expect(readOnly).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Start a read-only chat with Cody", exact: true }).click();
+  }
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
   if (isMobile) {
     await composer.getByRole("textbox", { name: "Message" }).tap();

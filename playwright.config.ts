@@ -97,6 +97,8 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // must work in the phone composer as well as on desktop.
 // project-folder-confirm joins too (#6560): Chat's Confirm folder action must
 // stay reachable in the wrapped error strip at phone width.
+// chat-error-card joins too (#7062): the failure card must line up with the
+// phone composer and keep full-size touch targets.
 // chart-gallery joins too (#6733): every chart variant has to fit a 390px
 // viewport without sideways scrolling, and the phone projects are the only
 // ones that measure it.
@@ -106,7 +108,7 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // projects-page joins too (#6811): the Projects page folds its columns by
 // its own width, which only a phone-width run can measure.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 

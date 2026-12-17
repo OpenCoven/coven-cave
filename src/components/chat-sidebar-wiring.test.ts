@@ -260,7 +260,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatView,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;/,
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)/,
   "chat-view should keep the latest onSessionsChanged callback in a ref for background settlements",
 );
 assert.match(
