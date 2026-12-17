@@ -68,21 +68,30 @@ export function safeUnlisten(un: (() => void) | undefined): void {
  * mount load is the caller's job — this hook only fires on RE-focus.
  */
 type FocusListener = () => void;
-const focusHubListeners = new Set<FocusListener>();
-let detachFocusHub: (() => void) | null = null;
+type FocusHub = {
+  listeners: Set<FocusListener>;
+  detach: () => void;
+};
+const focusHubsByWindow = new WeakMap<object, FocusHub>();
 
 function subscribeFocusHub(listener: FocusListener): () => void {
-  focusHubListeners.add(listener);
-  if (focusHubListeners.size === 1 && typeof window !== "undefined") {
+  if (typeof window === "undefined") return () => {};
+  const win = window;
+  const doc = typeof document !== "undefined" ? document : null;
+  let hub = focusHubsByWindow.get(win);
+  if (!hub) {
     let disposed = false;
+    const listeners = new Set<FocusListener>();
     const run = () => {
-      for (const fn of [...focusHubListeners]) fn();
+      for (const fn of [...listeners]) fn();
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible") run();
+      if (doc && doc.visibilityState === "visible") run();
     };
     window.addEventListener("focus", run);
-    document.addEventListener("visibilitychange", onVisible);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisible);
+    }
 
     let unlisten: (() => void) | undefined;
     if (isTauri()) {
@@ -98,19 +107,26 @@ function subscribeFocusHub(listener: FocusListener): () => void {
       })();
     }
 
-    detachFocusHub = () => {
-      disposed = true;
-      window.removeEventListener("focus", run);
-      document.removeEventListener("visibilitychange", onVisible);
-      safeUnlisten(unlisten);
+    hub = {
+      listeners,
+      detach: () => {
+        disposed = true;
+        win.removeEventListener("focus", run);
+        doc?.removeEventListener("visibilitychange", onVisible);
+        safeUnlisten(unlisten);
+      },
     };
+    focusHubsByWindow.set(win, hub);
   }
+  hub.listeners.add(listener);
+  const currentHub = hub;
   return () => {
-    focusHubListeners.delete(listener);
-    if (focusHubListeners.size === 0 && detachFocusHub) {
-      const detach = detachFocusHub;
-      detachFocusHub = null;
-      detach();
+    currentHub.listeners.delete(listener);
+    if (currentHub.listeners.size === 0) {
+      if (focusHubsByWindow.get(win) === currentHub) {
+        focusHubsByWindow.delete(win);
+      }
+      currentHub.detach();
     }
   };
 }

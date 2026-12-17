@@ -167,7 +167,7 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     const unchanged = prev !== null
       && prev.state.revision === next.state.revision
       && prev.starterRoot === next.starterRoot
-      && JSON.stringify(prev.state) === JSON.stringify(next.state);
+      && JSON.stringify(prev) === JSON.stringify(next);
     if (!unchanged) {
       payloadRef.current = next;
       publishFirstUseExecutionState(next.state);

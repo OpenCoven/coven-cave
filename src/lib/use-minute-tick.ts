@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 let tickCount = 0;
 let lastTickAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+let attachedDocument: Document | null = null;
 const listeners = new Set<() => void>();
 
 function emitTick() {
@@ -42,22 +43,31 @@ function onVisibilityChange() {
   startTimer();
 }
 
+function attachVisibilityListener() {
+  const currentDoc = typeof document !== "undefined" ? document : null;
+  if (attachedDocument === currentDoc) return;
+  attachedDocument?.removeEventListener("visibilitychange", onVisibilityChange);
+  attachedDocument = currentDoc;
+  attachedDocument?.addEventListener("visibilitychange", onVisibilityChange);
+}
+
+function detachVisibilityListener() {
+  attachedDocument?.removeEventListener("visibilitychange", onVisibilityChange);
+  attachedDocument = null;
+}
+
 function subscribe(fn: () => void): () => void {
   listeners.add(fn);
   if (listeners.size === 1) {
     lastTickAt = Date.now();
     startTimer();
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisibilityChange);
-    }
   }
+  attachVisibilityListener();
   return () => {
     listeners.delete(fn);
     if (listeners.size === 0) {
       stopTimer();
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", onVisibilityChange);
-      }
+      detachVisibilityListener();
     }
   };
 }
