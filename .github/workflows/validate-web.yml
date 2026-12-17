@@ -30,6 +30,14 @@ jobs:
     env:
       NEXT_PUBLIC_CAVE_CRAFTS: ${{ inputs.candidate && '1' || '' }}
     steps:
+      - name: Validate immutable ref input
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          if ! printf '%s' "$INPUT_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Invalid inputs.ref: expected a 40-character lowercase hex commit SHA" >&2
+            exit 1
+          fi
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.ref }}
