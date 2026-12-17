@@ -47,8 +47,9 @@ export async function GET(req: NextRequest) {
   const denied = rejectNonLocalRequest(req);
   if (denied) return denied;
 
+  const wantPlaces = req.nextUrl.searchParams.get("places") === "1";
+  if (wantPlaces) await warmWindowsBrowseProbesAsync();
   if (req.nextUrl.searchParams.get("places") === "1") {
-    await warmWindowsBrowseProbesAsync();
     return NextResponse.json({ ok: true, home: homeRoot(), groups: listPlaceGroups() });
   }
 
