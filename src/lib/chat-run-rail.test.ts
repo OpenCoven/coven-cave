@@ -1,6 +1,14 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { runRailModel, runRailCommand, runRailDuration, runRailTicks } from "./chat-run-rail.ts";
+import {
+  runRailModel,
+  runRailCommand,
+  runRailCommandPreview,
+  runRailDuration,
+  runRailSegmentLabel,
+  runRailTickLabel,
+  runRailTicks,
+} from "./chat-run-rail.ts";
 
 const NOW = Date.parse("2026-08-09T12:00:00.000Z");
 
@@ -195,6 +203,40 @@ assert.equal(runRailDuration(-1), null, "a negative duration is not rendered as 
 // ── ticks ───────────────────────────────────────────────────────────────────
 assert.deepEqual(runRailTicks(56000), [0, 14000, 28000, 42000, 56000], "five evenly spaced axis ticks");
 assert.deepEqual(runRailTicks(0), [], "no ticks for a run with no measured time");
+
+// ── #6927 item 9: the axis starts at 0s, and each segment names itself ─────
+assert.equal(runRailTickLabel(0), "0s", "the axis origin reads 0s, not 0ms");
+assert.equal(runRailTickLabel(14000), "14s", "later ticks use the rail's duration format");
+assert.equal(
+  runRailSegmentLabel({ id: "a", category: "shell", ratio: 1, durationMs: 10_000, status: "ok" }),
+  "shell · 10s · Succeeded",
+  "a segment's label names its tool, duration and outcome",
+);
+assert.equal(
+  runRailSegmentLabel({ id: "b", category: "edit", ratio: 0.01, durationMs: Number.NaN, status: "unknown" }),
+  "edit · no measured time · Outcome unknown",
+  "an unmeasured segment says so instead of printing a dash",
+);
+
+// ── #6927 item 10: the last step previews its first line ────────────────────
+assert.deepEqual(
+  runRailCommandPreview("cat <<'EOF' > notes.md\nline one\nline two\nEOF"),
+  { preview: "cat <<'EOF' > notes.md", truncated: true },
+  "a multi-line command previews its first line and offers the rest",
+);
+assert.deepEqual(
+  runRailCommandPreview("\n\n  pnpm test  \n"),
+  { preview: "pnpm test", truncated: false },
+  "blank lines around a one-line command are not more to show",
+);
+assert.deepEqual(runRailCommandPreview("pnpm test"), { preview: "pnpm test", truncated: false });
+{
+  const long = "x".repeat(200);
+  const { preview, truncated } = runRailCommandPreview(long);
+  assert.equal(truncated, true, "an over-long single line is truncated");
+  assert.equal(preview.length, 121, "120 characters plus an ellipsis");
+  assert.ok(preview.endsWith("…"));
+}
 
 console.log("chat-run-rail.test.ts: ok");
 

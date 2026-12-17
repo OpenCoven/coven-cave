@@ -1,4 +1,4 @@
-import { toolStatusCounts, type ToolStatus } from "./chat-tool-state.ts";
+import { toolStatusCounts, toolStatusLabel, type ToolStatus } from "./chat-tool-state.ts";
 // Pure model for the chat run rail — the right-hand instrument column from
 // `Coven Cave - Chat Session.html` (cave-w716g).
 //
@@ -236,4 +236,34 @@ export function runRailDuration(ms: number | null | undefined): string | null {
 export function runRailTicks(totalMs: number, count = 5): number[] {
   if (!Number.isFinite(totalMs) || totalMs <= 0 || count < 2) return [];
   return Array.from({ length: count }, (_, i) => Math.round((totalMs * i) / (count - 1)));
+}
+
+/** Axis label for a tick. The origin reads "0s": "0ms" names a unit the rest
+ *  of the axis never uses (#6927 item 9). */
+export function runRailTickLabel(ms: number): string | null {
+  return ms === 0 ? "0s" : runRailDuration(ms);
+}
+
+/** Hover label for one timeline segment: tool, duration and outcome, so a
+ *  segment is identifiable without counting bars (#6927 item 9). */
+export function runRailSegmentLabel(segment: RunRailSegment): string {
+  return `${segment.category} · ${runRailDuration(segment.durationMs) ?? "no measured time"} · ${toolStatusLabel(segment.status)}`;
+}
+
+/** Longest first line the rail prints before truncating. */
+const COMMAND_PREVIEW_CHARS = 120;
+
+/** The last step's command as one readable line. A heredoc or script would
+ *  otherwise print a dozen mono lines in a 300px rail (#6927 item 10). The
+ *  full text stays available behind Show full command and Copy. */
+export function runRailCommandPreview(command: string): { preview: string; truncated: boolean } {
+  const lines = command.split(/\r?\n/);
+  const first = lines.findIndex((line) => line.trim());
+  if (first === -1) return { preview: "", truncated: false };
+  const line = lines[first].trim();
+  const more = lines.slice(first + 1).some((rest) => rest.trim());
+  if (line.length > COMMAND_PREVIEW_CHARS) {
+    return { preview: `${line.slice(0, COMMAND_PREVIEW_CHARS)}…`, truncated: true };
+  }
+  return { preview: line, truncated: more };
 }
