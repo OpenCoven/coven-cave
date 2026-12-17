@@ -56,7 +56,7 @@ test("every GitHub Actions workflow declares top-level permissions and SHA-pins 
   }
 });
 
-test("every non-release workflow job has an explicit timeout-minutes and PR workflows declare concurrency", () => {
+test("every workflow job has an explicit timeout-minutes and PR workflows declare concurrency", () => {
   for (const { file, doc } of loadWorkflows()) {
     const triggers = doc.on && typeof doc.on === "object" ? Object.keys(doc.on) : [];
     if (triggers.includes("pull_request")) {
@@ -65,9 +65,6 @@ test("every non-release workflow job has an explicit timeout-minutes and PR work
         `${file} triggers on pull_request and must declare concurrency.group`,
       );
     }
-
-    // release.yml is governed by separate release contract suites and approval gates.
-    if (file === "release.yml") continue;
 
     for (const [jobId, job] of Object.entries(doc.jobs ?? {})) {
       if (job.uses) continue;
