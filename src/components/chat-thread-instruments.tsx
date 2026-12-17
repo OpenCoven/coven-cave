@@ -75,7 +75,11 @@ function jumpToTurn(scroller: HTMLDivElement | null, turnId: string) {
 /** Measured y-offset (content coordinates) for each rendered turn. Re-measured
  *  when the turn list changes and whenever the thread resizes (streaming
  *  growth, images loading, pane resize). */
-function useTurnOffsets(scrollRef: ScrollerRef, turns: Turn[]): Map<string, number> {
+function useTurnOffsets(
+  scrollRef: ScrollerRef,
+  turnIdsKey: string,
+  enabled: boolean,
+): Map<string, number> {
   const [offsets, setOffsets] = useState<Map<string, number>>(() => new Map());
   const frameRef = useRef<number | null>(null);
 
@@ -111,6 +115,7 @@ function useTurnOffsets(scrollRef: ScrollerRef, turns: Turn[]): Map<string, numb
   }, [scrollRef]);
 
   useEffect(() => {
+    if (!enabled) return;
     measure();
     const scroller = scrollRef.current;
     if (!scroller) return;
@@ -125,7 +130,14 @@ function useTurnOffsets(scrollRef: ScrollerRef, turns: Turn[]): Map<string, numb
         frameRef.current = null;
       }
     };
-  }, [measure, scrollRef, turns]);
+  }, [enabled, measure, scrollRef]);
+
+  // Re-measure when turns are added/removed without tearing down ResizeObserver
+  // on every 40ms streaming chunk inside an existing turn.
+  useEffect(() => {
+    if (!enabled) return;
+    measure();
+  }, [enabled, measure, turnIdsKey]);
 
   return offsets;
 }
@@ -203,12 +215,17 @@ export function ChatThreadSpine({
 }) {
   const operatorName = userDisplayName(useUserProfile()?.profile);
   const width = useScrollerWidth(scrollRef);
+  const wideEnough = width != null && width >= THREAD_INSTRUMENTS_MIN_WIDTH;
   const nodes = useMemo(
-    () => spineNodes(turns, { operatorName, familiarName }),
-    [turns, operatorName, familiarName],
+    () => (wideEnough ? spineNodes(turns, { operatorName, familiarName }) : []),
+    [wideEnough, turns, operatorName, familiarName],
   );
-  const offsets = useTurnOffsets(scrollRef, turns);
-  if (width == null || width < THREAD_INSTRUMENTS_MIN_WIDTH) return null;
+  const turnIdsKey = useMemo(
+    () => (wideEnough ? turns.map((t) => t.id).join("\0") : ""),
+    [wideEnough, turns],
+  );
+  const offsets = useTurnOffsets(scrollRef, turnIdsKey, wideEnough && nodes.length >= SPINE_MIN_TURNS);
+  if (!wideEnough) return null;
   if (nodes.length < SPINE_MIN_TURNS) return null;
   const placed = nodes.filter((n) => offsets.has(n.turnId));
   if (placed.length < SPINE_MIN_TURNS) return null;

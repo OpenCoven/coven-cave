@@ -2779,15 +2779,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return result;
   }, [familiar.id, sessionId]);
 
+  const resolvedUsageModel =
+    modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
+      ? modelState.effectiveModel
+      : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined);
+
   const refreshUsagePlan = useCallback(
     async (modelOverride?: string | null, shouldApply: () => boolean = () => true): Promise<ChatUsagePlanSnapshot | null> => {
       const params = new URLSearchParams({ familiarId: familiar.id });
       if (sessionId) params.set("sessionId", sessionId);
-      const model =
-        modelOverride ??
-        (modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-          ? modelState.effectiveModel
-          : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined));
+      const model = modelOverride ?? resolvedUsageModel;
       if (model) params.set("model", model);
       let result: ChatUsagePlanSnapshot | null = null;
       await runWithCatch(async () => {
@@ -2809,7 +2810,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       });
       return result;
     },
-    [familiar.harness, familiar.id, familiar.model, modelState, session?.model, sessionId],
+    [familiar.id, resolvedUsageModel, sessionId],
   );
 
   useEffect(() => {

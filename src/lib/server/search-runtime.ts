@@ -118,18 +118,36 @@ function compatibilityRows(): CompatibilityRow[] {
  * which is not an error: a file result cannot exist without a project to
  * search.
  */
+function memoizePerRequest<T>(loader: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (!pending) {
+      pending = loader().catch((err) => {
+        pending = null;
+        throw err;
+      });
+    }
+    return pending;
+  };
+}
+
 export async function createServerSearchSetup(
   query: SearchQueryState,
   input: { familiarId?: string | null; familiarIds?: string[] | null } = {},
   loaders: SearchRuntimeLoaders = {},
 ): Promise<ServerSearchSetup> {
-  const loadProjectList = loaders.loadProjects ?? loadProjects;
-  const loadCardList = loaders.loadCards ?? (async () => (await loadBoard()).cards);
-  const loadConversations = loaders.listConversations ?? listConversations;
-  const loadRoster = loaders.listFamiliars ?? (async () => {
-    const result = await loadVisibleFamiliarRoster();
-    return result.ok ? result.roster : [];
-  });
+  // Memoize each source loader per search request so fingerprint() and
+  // collect() (plus project/scope resolution) never reload the same store 2-3x.
+  const loadProjectList = memoizePerRequest(loaders.loadProjects ?? loadProjects);
+  const loadCardList = memoizePerRequest(loaders.loadCards ?? (async () => (await loadBoard()).cards));
+  const loadConversations = memoizePerRequest(loaders.listConversations ?? listConversations);
+  const loadRoster = memoizePerRequest(
+    loaders.listFamiliars ??
+      (async () => {
+        const result = await loadVisibleFamiliarRoster();
+        return result.ok ? result.roster : [];
+      }),
+  );
   const readSessionRoots = loaders.sessionRoots ?? daemonSessionRoots;
 
   const projects = await loadProjectList();
@@ -141,14 +159,13 @@ export async function createServerSearchSetup(
     ...(input.familiarIds !== undefined ? { familiarIds: input.familiarIds } : {}),
   };
 
-  // The file provider needs the roots resolved BEFORE the coordinator asks,
-  // because its closures are fixed at creation. Resolving them once per
-  // request is the same cost the project-search route already pays.
-  const sessionRoots = await readSessionRoots();
+  // Only resolve daemon session roots when a project scope is active (the file
+  // search provider skips cleanly when scopedProject is null).
   const scopedProjectId = scopeIds(query, "project")[0];
   const scopedProject = scopedProjectId
     ? projects.find((project) => project.id === scopedProjectId)
     : null;
+  const sessionRoots = scopedProject ? await readSessionRoots() : [];
 
   const providers: SearchProvider[] = [
     createProjectsProvider({ loadProjects: loadProjectList }),
@@ -171,12 +188,15 @@ export async function createServerSearchSetup(
   ): Promise<{ rows: RankableResult[]; stale: boolean }> => {
     const index = await getServerSearchIndex();
     const fingerprint = await provider.fingerprint();
-    // The provider's collect is async; the store's refresh takes a sync
-    // iterable. Await the corpus first, then hand it over — passing the
-    // promise itself would make refreshProvider throw "not iterable" and
-    // every provider would come back stale.
-    const documents = provider.collect ? await provider.collect(requesterContext) : [];
-    const refresh = index.refreshProvider(provider.id, fingerprint, () => documents);
+    // Check the stored provider fingerprint BEFORE calling provider.collect()
+    // so unchanged corpora skip collection and document construction entirely.
+    const previous = index.providerState(provider.id);
+    let stale = Boolean(previous?.stale);
+    if (!previous || previous.stale || previous.fingerprint !== fingerprint) {
+      const documents = provider.collect ? await provider.collect(requesterContext) : [];
+      const refresh = index.refreshProvider(provider.id, fingerprint, () => documents);
+      stale = refresh.stale;
+    }
     const storeQuery: SearchIndexQuery = {
       text: currentQuery.text,
       phrases: currentQuery.phrases,
@@ -193,7 +213,7 @@ export async function createServerSearchSetup(
       providerId: provider.id,
       stale: row.stale,
     }));
-    return { rows, stale: refresh.stale };
+    return { rows, stale };
   };
 
   return { providers, requesterContext, readIndexed };

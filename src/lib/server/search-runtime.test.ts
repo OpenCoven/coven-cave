@@ -234,4 +234,75 @@ await withTempIndex(async () => {
   );
 });
 
+/* ---------------------------------------------------------------------- */
+/* Warm search skips provider.collect(), memoizes loaders, skips roots    */
+/* ---------------------------------------------------------------------- */
+
+await withTempIndex(async () => {
+  const counts = { projects: 0, cards: 0, convs: 0, familiars: 0, roots: 0 };
+  const countedLoaders = {
+    loadProjects: async () => { counts.projects += 1; return PROJECTS; },
+    loadCards: async () => { counts.cards += 1; return CARDS; },
+    listConversations: async () => { counts.convs += 1; return CONVERSATIONS; },
+    listFamiliars: async () => { counts.familiars += 1; return FAMILIARS; },
+    sessionRoots: async () => { counts.roots += 1; return ["/work/psyche"]; },
+    runFileSearch: async () => ({ stdout: FILE_MATCH, code: 0 }),
+  };
+
+  const state = parseSearchQuery("composer", { scopes: [] });
+  const setup1 = await createServerSearchSetup(
+    state.state,
+    { familiarId: "cody", familiarIds: ["cody", "val"] },
+    countedLoaders,
+  );
+  let collectCalls = 0;
+  const wrappedProviders = setup1.providers.map((p) =>
+    p.collect
+      ? {
+          ...p,
+          collect: async (ctx) => {
+            collectCalls += 1;
+            return p.collect(ctx);
+          },
+        }
+      : p,
+  );
+
+  await runSearch(
+    { query: state.state, context: setup1.requesterContext, now: NOW },
+    { providers: wrappedProviders, readIndexed: setup1.readIndexed },
+  );
+  assert.equal(counts.projects, 1, "projects loaded once per search request");
+  assert.equal(counts.cards, 1, "cards loaded once per search request");
+  assert.equal(counts.convs, 1, "conversations loaded once per search request");
+  assert.equal(counts.familiars, 1, "familiars loaded once per search request");
+  assert.equal(counts.roots, 0, "global search without project scope skips daemon sessionRoots");
+  assert.ok(collectCalls > 0, "cold search populates indexed providers");
+
+  // Second search with identical fingerprints must skip provider.collect() entirely.
+  collectCalls = 0;
+  const setup2 = await createServerSearchSetup(
+    state.state,
+    { familiarId: "cody", familiarIds: ["cody", "val"] },
+    countedLoaders,
+  );
+  const wrappedProviders2 = setup2.providers.map((p) =>
+    p.collect
+      ? {
+          ...p,
+          collect: async (ctx) => {
+            collectCalls += 1;
+            return p.collect(ctx);
+          },
+        }
+      : p,
+  );
+  const outcome2 = await runSearch(
+    { query: state.state, context: setup2.requesterContext, now: NOW },
+    { providers: wrappedProviders2, readIndexed: setup2.readIndexed },
+  );
+  assert.equal(outcome2.ok, true);
+  assert.equal(collectCalls, 0, "warm search with unchanged fingerprints must never call provider.collect()");
+});
+
 console.log("search-runtime.test.ts: ok");

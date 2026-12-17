@@ -170,36 +170,81 @@ function sameAuthority(left: ResearchSemanticAuthority, right: ResearchSemanticA
 
 function encodeVector(vector: readonly number[], dimensions: number): Buffer {
   if (vector.length !== dimensions) failInput("vector dimensions do not match");
-  if (vector.some((value) => typeof value !== "number" || !Number.isFinite(value))) {
-    failInput("vector contains a non-finite value");
+  const encoded = Buffer.allocUnsafe(dimensions * 4);
+  const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+  let hasNonZero = false;
+  let hasNonZeroFloat32 = false;
+  for (let index = 0; index < dimensions; index += 1) {
+    const value = vector[index];
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      failInput("vector contains a non-finite value");
+    }
+    if (value !== 0) hasNonZero = true;
+    const f32 = Math.fround(value);
+    if (!Number.isFinite(f32)) {
+      failInput("vector is not representable as a finite non-zero float32 vector");
+    }
+    if (f32 !== 0) hasNonZeroFloat32 = true;
+    view.setFloat32(index * 4, f32, true);
   }
-  if (!vector.some((value) => value !== 0)) failInput("zero vectors are not usable");
-  const encoded = Buffer.alloc(dimensions * 4);
-  vector.forEach((value, index) => encoded.writeFloatLE(value, index * 4));
-  const roundTripped = Array.from({ length: dimensions }, (_, index) => encoded.readFloatLE(index * 4));
-  if (roundTripped.some((value) => !Number.isFinite(value))
-      || !roundTripped.some((value) => value !== 0)) {
+  if (!hasNonZero) failInput("zero vectors are not usable");
+  if (!hasNonZeroFloat32) {
     failInput("vector is not representable as a finite non-zero float32 vector");
   }
   return encoded;
 }
 
-function decodeVector(value: unknown, dimensions: number): number[] {
+function validateEncodedVector(value: unknown, dimensions: number): DataView {
   if (!(value instanceof Uint8Array) || value.byteLength !== dimensions * 4) {
     throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector encoding is invalid");
   }
-  const buffer = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-  const vector = Array.from({ length: dimensions }, (_, index) => buffer.readFloatLE(index * 4));
-  if (vector.some((item) => !Number.isFinite(item)) || !vector.some((item) => item !== 0)) {
+  const view = new DataView(value.buffer, value.byteOffset, value.byteLength);
+  let hasNonZero = false;
+  for (let index = 0; index < dimensions; index += 1) {
+    const item = view.getFloat32(index * 4, true);
+    if (!Number.isFinite(item)) {
+      throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+    }
+    if (item !== 0) hasNonZero = true;
+  }
+  if (!hasNonZero) {
     throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
   }
-  return vector;
+  return view;
 }
 
-function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: number): void {
+function cosineWithEncoded(
+  query: readonly number[],
+  queryNorm: number,
+  encoded: unknown,
+  dimensions: number,
+): number {
+  if (!(encoded instanceof Uint8Array) || encoded.byteLength !== dimensions * 4) {
+    throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector encoding is invalid");
+  }
+  const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+  let dot = 0;
+  let rightNorm = 0;
+  for (let index = 0; index < dimensions; index += 1) {
+    const rightVal = view.getFloat32(index * 4, true);
+    if (!Number.isFinite(rightVal)) {
+      throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+    }
+    dot += query[index] * rightVal;
+    rightNorm += rightVal * rightVal;
+  }
+  if (rightNorm === 0) {
+    throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+  }
+  return dot / (queryNorm * Math.sqrt(rightNorm));
+}
+
+function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: number): Buffer[] {
   const ids = new Set<string>();
+  const encoded: Buffer[] = new Array(vectors.length);
   let previousEnd = 0;
-  vectors.forEach((item, index) => {
+  for (let index = 0; index < vectors.length; index += 1) {
+    const item = vectors[index];
     if (!SHA256.test(item.id) || ids.has(item.id)) failInput("chunk id is invalid or duplicated");
     ids.add(item.id);
     if (item.ordinal !== index) failInput("chunk ordinals must be consecutive");
@@ -208,8 +253,9 @@ function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: n
       failInput("chunk byte boundaries are invalid");
     }
     previousEnd = item.byteEnd;
-    encodeVector(item.vector, dimensions);
-  });
+    encoded[index] = encodeVector(item.vector, dimensions);
+  }
+  return encoded;
 }
 
 function semanticIndexPath(): string {
@@ -547,17 +593,13 @@ async function loadSqlite(): Promise<{ DatabaseSync: new (file: string) => Datab
   return (await import("node:sqlite")) as unknown as { DatabaseSync: new (file: string) => Database };
 }
 
-function cosine(left: readonly number[], right: readonly number[]): number {
-  let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    dot += left[index] * right[index];
-    leftNorm += left[index] * left[index];
-    rightNorm += right[index] * right[index];
+function vectorNorm(vector: readonly number[]): number {
+  let sum = 0;
+  for (let index = 0; index < vector.length; index += 1) {
+    sum += vector[index] * vector[index];
   }
-  if (leftNorm === 0 || rightNorm === 0) failInput("zero vectors are not usable");
-  return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm));
+  if (sum === 0) failInput("zero vectors are not usable");
+  return Math.sqrt(sum);
 }
 
 export async function openResearchResourceSemanticIndex(
@@ -686,7 +728,7 @@ export async function openResearchResourceSemanticIndex(
     replace(authority, vectors) {
       assertCurrentFile();
       assertAuthority(authority);
-      assertVectors(vectors, authority.dimensions);
+      const encodedVectors = assertVectors(vectors, authority.dimensions);
       checkedSqlite("semantic vector publication failed", () => {
         database!.exec("BEGIN IMMEDIATE");
         try {
@@ -732,9 +774,12 @@ export async function openResearchResourceSemanticIndex(
                resource_id, snapshot_id, chunk_id, ordinal, byte_start, byte_end, vector
              ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           );
-          for (const item of vectors) insert.run(authority.resourceId, authority.snapshotId,
-            item.id, item.ordinal, item.byteStart, item.byteEnd,
-            encodeVector(item.vector, authority.dimensions));
+          for (let index = 0; index < vectors.length; index += 1) {
+            const item = vectors[index];
+            insert.run(authority.resourceId, authority.snapshotId,
+              item.id, item.ordinal, item.byteStart, item.byteEnd,
+              encodedVectors[index]);
+          }
           database!.exec("COMMIT");
         } catch (error) {
           try { database!.exec("ROLLBACK"); } catch { /* original error wins */ }
@@ -809,7 +854,7 @@ export async function openResearchResourceSemanticIndex(
             || Number(row.byte_end) !== expected.byteEnd) {
           throw new ResearchResourceSemanticIndexError("corrupt", "semantic chunk authority is inconsistent");
         }
-        decodeVector(row.vector, authority.dimensions);
+        validateEncodedVector(row.vector, authority.dimensions);
       });
       assertCurrentFile();
       return true;
@@ -820,6 +865,7 @@ export async function openResearchResourceSemanticIndex(
       assertAuthority(authority);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) failInput("probe limit is invalid");
       encodeVector(queryVector, authority.dimensions);
+      const queryNorm = vectorNorm(queryVector);
       const current = currentPublication(authority.resourceId);
       if (!current || !sameAuthority(current, authority)) {
         assertCurrentFile();
@@ -834,7 +880,7 @@ export async function openResearchResourceSemanticIndex(
         ordinal: Number(row.ordinal),
         byteStart: Number(row.byte_start),
         byteEnd: Number(row.byte_end),
-        score: cosine(queryVector, decodeVector(row.vector, authority.dimensions)),
+        score: cosineWithEncoded(queryVector, queryNorm, row.vector, authority.dimensions),
       })).sort((left, right) => right.score - left.score || left.ordinal - right.ordinal)
         .slice(0, limit)
         .map((row, index) => ({ ...row, rank: index + 1 }));
