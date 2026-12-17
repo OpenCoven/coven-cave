@@ -245,6 +245,7 @@ import { Modal } from "@/components/ui/modal";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { FloatingNotice } from "@/components/ui/floating-notice";
+import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
@@ -3257,6 +3258,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   };
   const initialPromptSentRef = useRef(false);
   const initialDraftConsumedRef = useRef(false);
+  const [initialDraftSettled, setInitialDraftSettled] = useState(false);
+  // Its words are held until a project is chosen, so say so (#7087).
+  const waitingDraft = !sessionId && !initialDraftSettled && !projectLaunchReady && !projectsLoading && (projectsLoadedSuccessfully || projectsError)
+    ? initialDraft?.trim() ?? ""
+    : "";
   const [starterDraftConflict, setStarterDraftConflict] = useState<{ key: string; text: string } | null>(null);
   const currentStarterConflict = starterDraftConflict?.key === scopedDraftKey ? starterDraftConflict : null;
   useEffect(() => {
@@ -3264,6 +3270,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const decision = initialComposerDraftDecision({ incoming: initialDraft, current: input, sessionId, expectedProject: projectRoot, project: activeProjectRoot, ready: projectLaunchReady });
     if (decision === "wait") return;
     initialDraftConsumedRef.current = true;
+    setInitialDraftSettled(true);
     if (decision === "apply") setInput(initialDraft);
     else if (decision === "review") setStarterDraftConflict({ key: scopedDraftKey, text: initialDraft });
   }, [initialDraft, input, sessionId, projectRoot, activeProjectRoot, projectLaunchReady, scopedDraftKey, setInput]);
@@ -8854,6 +8861,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
+      {waitingDraft ? (
+        <WaitingDraftNotice
+          text={waitingDraft}
+          familiarName={familiar.display_name}
+          projects={projects.filter((project) => project.access)}
+          problem={projectsError ? projectLaunchMessage : null}
+          onPickProject={(projectId) => { setProjectIdDraft(projectId); inputRef.current?.focus(); }}
+          onAddProject={overflowAddProject.beginAddProject}
+        />
+      ) : null}
       {currentStarterConflict ? (
         <FloatingNotice
           label="Starter request needs review"
