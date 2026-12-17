@@ -243,6 +243,107 @@ test("no-familiar launch offers each familiar as a card and starts only the one 
   await expect(page.getByRole("dialog", { name: "Choose a familiar" })).toHaveCount(0);
 });
 
+test("the start page takes the message first and hands it to the familiar you pick, unsent (#7087)", async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
+  await seed(page, false);
+  // Cody has a saved project, as anyone who has chatted before does.
+  await page.addInitScript(() => localStorage.setItem("cave:chat:new-session-defaults:v1:cody", JSON.stringify({ projectId: "p1" })));
+  const sends: unknown[] = [];
+  await page.route("**/api/chat/send", (route) => { sends.push(route.request().postDataJSON()); return route.fulfill({ status: 500 }); });
+  await page.goto("/?mode=chat");
+  const message = page.getByRole("textbox", { name: "What do you need?" });
+  // Ready to type at once, with nobody chosen.
+  await expect(message).toBeFocused({ timeout: 45_000 });
+  await page.keyboard.type("Check the release notes");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("and the changelog");
+  await expect(message).toHaveValue("Check the release notes\nand the changelog");
+  await expect(page.getByTestId("chat-new-dashboard")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("start-page-message.png") });
+
+  // Enter moves to the cards and starts nothing.
+  await page.keyboard.press("Enter");
+  const strip = page.getByRole("list", { name: "Familiars" });
+  await expect(strip.getByRole("button", { name: "Start a chat with Nova", exact: true })).toBeFocused();
+  await expect(page.locator(".cave-launch")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const main = page.getByTestId("chat-main");
+  await expect(main.getByRole("heading", { name: "Chat with Cody", exact: true })).toBeVisible();
+  const composer = main.locator(".cave-composer-panel:visible").getByRole("textbox", { name: "Message", exact: true });
+  await expect(composer).toHaveValue("Check the release notes\nand the changelog");
+  await expect(composer).toBeFocused();
+  expect(sends).toEqual([]);
+});
+
+test("a message for a familiar with no project says it is waiting, and lands once you choose one (#7087)", async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
+  await seed(page, false);
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT, { id: "p2", name: "Docs", root: "/repo/docs", access: "write" }] } }));
+  await page.goto("/?mode=chat");
+  await page.getByRole("textbox", { name: "What do you need?" }).fill("Check the release notes");
+  await page.getByRole("button", { name: "Start a chat with Cody", exact: true }).click();
+  const main = page.getByTestId("chat-main");
+  const waiting = main.getByRole("region", { name: "Message waiting for a project" });
+  await expect(waiting).toContainText("Check the release notes");
+  await expect(waiting.getByRole("button")).toHaveText(["Use Cave", "Use Docs"]);
+  await page.screenshot({ path: testInfo.outputPath("start-page-waiting.png") });
+  await waiting.getByRole("button", { name: "Use Docs" }).click();
+  await expect(waiting).toHaveCount(0);
+  const composer = main.locator(".cave-composer-panel:visible").getByRole("textbox", { name: "Message", exact: true });
+  await expect(composer).toHaveValue("Check the release notes");
+  await expect(composer).toBeFocused();
+});
+
+test("the start page keeps a half-written message when you leave and come back (#7087)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
+  await seed(page, false);
+  await page.goto("/?mode=chat");
+  const message = page.getByRole("textbox", { name: "What do you need?" });
+  await expect(message).toBeVisible({ timeout: 45_000 });
+  await message.fill("Half a thought");
+  await page.reload();
+  await expect(message).toHaveValue("Half a thought", { timeout: 45_000 });
+});
+
+test("recent chats show their state, show more of a cut-off title, and lead to every chat (#7087, #7091)", async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, "phones open Chat on the thread list");
+  await seed(page, false);
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const long = "Compare both release checklists, write down every step that only one of them asks for, then say which to keep and why";
+  const row = (id: string, title: string, minutes: number, extra: Record<string, unknown> = {}) => ({
+    ...SESSIONS[0], id, title, status: "completed", origin: "chat", created_at: at(minutes), updated_at: at(minutes),
+    attention: { state: "none", since: null, reason: null }, ...extra,
+  });
+  const rows = [
+    row("r-journal", "Reflect on the day", 0, { origin: "journal", familiarId: "cody" }),
+    // Saved cut short when it was named; the row carries the longer line (#7091).
+    row("r-live", "Compare both release checklists, write…", 1, { status: "running", longTitle: long }),
+    row("r-ask", "Pick a name for the tool", 2, { familiarId: "cody", attention: { state: "awaiting-human", since: at(2), reason: "input" } }),
+    row("r-fail", "Sync the fork", 3, { status: "failed" }),
+    ...Array.from({ length: 4 }, (_, i) => row(`r-done-${i}`, `Finished chat ${i}`, 10 + i)),
+  ];
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: rows } }));
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.goto("/?mode=chat");
+  const launch = page.locator(".cave-launch");
+  const recents = launch.getByRole("region", { name: "Pick up where you left off" });
+  await expect(recents.getByRole("button", { name: /^Resume / })).toHaveCount(5, { timeout: 45_000 });
+  await expect(recents.getByText("Reflect on the day")).toHaveCount(0);
+  await expect(recents.getByRole("button", { name: `Resume ${long}` })).toHaveAccessibleDescription(/^Running · Nova/);
+  await expect(recents.getByRole("button", { name: "Resume Pick a name for the tool" })).toHaveAccessibleDescription(/^Awaiting you · Cody/);
+  await expect(recents.getByRole("button", { name: "Resume Sync the fork" })).toHaveAccessibleDescription(/^Failed · Nova/);
+  // The whole long title is on screen, over more than one line.
+  const title = recents.locator(".cave-launch__recent-title").first();
+  const fit = await title.evaluate((el) => ({ cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)) }));
+  expect(fit).toEqual({ cut: false, lines: 2 });
+  await page.screenshot({ path: testInfo.outputPath("start-page-recents.png") });
+
+  await recents.getByRole("button", { name: "See all 7 chats" }).click();
+  await expect(launch).toHaveCount(0);
+  await expect(page.getByTestId("chat-main").getByText("Finished chat 3")).toBeVisible();
+});
+
 test("the familiar strip scrolls with arrows only when it overflows (#7075)", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones open Chat on the thread list");
   await seed(page, false);

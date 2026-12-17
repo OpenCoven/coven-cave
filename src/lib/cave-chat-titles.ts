@@ -171,6 +171,18 @@ export function chatTitleFromPrompt(prompt: string | null | undefined): string |
 export const MAX_SUMMARY_TITLE_LENGTH = 40;
 export const MAX_SUMMARY_TITLE_WORDS = 7;
 
+/** Caps for the longer opening line a list may show when the summary title
+ *  above was cut short (see chatOpeningTitle). Roughly two lines of a row. */
+export const MAX_OPENING_TITLE_LENGTH = 120;
+export const MAX_OPENING_TITLE_WORDS = 24;
+const OPENING_SOURCE_CHARS = 1_000;
+
+type TitleLimits = { maxLength: number; maxWords: number };
+const SUMMARY_TITLE_LIMITS: TitleLimits = {
+  maxLength: MAX_SUMMARY_TITLE_LENGTH,
+  maxWords: MAX_SUMMARY_TITLE_WORDS,
+};
+
 // Question/request lead-ins that frame a topic without being part of it.
 // Stripped once from the front of an already filler-cleaned prompt so
 // "What's the best way to cache sessions" → "Best way to cache sessions".
@@ -679,7 +691,10 @@ function cleanGeneratedTitleText(text: string): string {
  * then cap at seven words / 40 UTF-16 units on whole grapheme/word boundaries.
  * Explicit prompt subjects bypass this policy, but not source safety.
  */
-function formatGeneratedTitle(text: string): string | null {
+function formatGeneratedTitle(
+  text: string,
+  limits: TitleLimits = SUMMARY_TITLE_LIMITS,
+): string | null {
   let s = cleanGeneratedTitleText(text);
   // Cleanup loop: trailing punctuation → edge emoji → leading separators exposed by
   // emoji removal → trailing punctuation again, so "🎉: Fix parser." → "Fix parser"
@@ -714,16 +729,16 @@ function formatGeneratedTitle(text: string): string | null {
   // Cap at the word limit and make the omission visible. The ellipsis remains
   // attached to the final retained word, so it does not increase word count.
   const words = s.split(/\s+/);
-  if (words.length > MAX_SUMMARY_TITLE_WORDS) {
+  if (words.length > limits.maxWords) {
     s = appendTruncationEllipsis(
       words
-        .slice(0, MAX_SUMMARY_TITLE_WORDS)
+        .slice(0, limits.maxWords)
         .join(" "),
     );
   }
   // Clamp at character limit; null when no word boundary exists (prevents
   // mid-word fragments from single over-length tokens).
-  const clamped = clampAtWordBoundary(s, MAX_SUMMARY_TITLE_LENGTH);
+  const clamped = clampAtWordBoundary(s, limits.maxLength);
   if (clamped === null) return null;
   // Remove an unmatched leading opening delimiter when truncation left its
   // closer outside the retained stem (e.g. '"Implement...' → 'Implement...').
@@ -784,6 +799,55 @@ export function chatSummaryTitle(input: {
   // capped at word/char limits).
   if (!cleaned) return null;
   return formatGeneratedTitle(cleaned);
+}
+
+/** A longer line from a chat's opening message, for lists that have room for
+ *  more than the summary title. Same cleaning as chatSummaryTitle's prompt path
+ *  (preambles, secrets, filler, question lead-ins), with the longer caps, so a
+ *  summary title cut from the same message is a prefix of this line. Null when
+ *  nothing meaningful can be derived. */
+export function chatOpeningTitle(userText: string | null | undefined): string | null {
+  // Every chat list scan that misses the summary index runs this, and a first
+  // message can be a 400 KB paste. The line keeps 120 characters, so the
+  // start of the message decides it: on one real profile, a 1,000-character
+  // window changed 3 of 6,300 lines (all pasted JSON) and cut the cold cost
+  // from 7.0 s to 1.8 s. A line the window got wrong cannot surface, because
+  // expandedChatTitle shows it only when the saved title is its prefix.
+  const head = typeof userText === "string" ? userText.slice(0, OPENING_SOURCE_CHARS) : userText;
+  const normalized = normalizeGeneratedTitleSource(head);
+  const prepared = normalized ? cleanGeneratedTitleText(normalized) : null;
+  const cleaned = prepared ? cleanPromptForTitle(prepared) : null;
+  if (!cleaned) return null;
+  return formatGeneratedTitle(cleaned, {
+    maxLength: MAX_OPENING_TITLE_LENGTH,
+    maxWords: MAX_OPENING_TITLE_WORDS,
+  });
+}
+
+function comparableTitle(text: string): string {
+  return text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** The opening line to show in place of a cut-off title, or null to keep the
+ *  title. Only a title that ends in "…" and whose words begin the opening line
+ *  (ignoring case and spacing, ending on a word boundary) is replaced, so a
+ *  name the user chose, or one taken from the reply, is never overridden. */
+export function expandedChatTitle(
+  title: string | null | undefined,
+  opening: string | null | undefined,
+): string | null {
+  if (!title || !opening) return null;
+  const trimmed = title.trim();
+  if (!trimmed.endsWith("\u2026")) return null;
+  const stem = comparableTitle(trimmed.slice(0, -1));
+  if (stem.length < 2) return null;
+  const line = comparableTitle(opening);
+  if (!line.startsWith(stem)) return null;
+  const rest = line.slice(stem.length).replace(/\u2026$/, "");
+  // Ends mid-word in the opening, or nothing more to show.
+  if (!rest || /^[\p{L}\p{N}]/u.test(rest)) return null;
+  if (!/[\p{L}\p{N}]/u.test(rest)) return null;
+  return opening;
 }
 
 // Matches the current header ("Coven identity canon:") and legacy variants

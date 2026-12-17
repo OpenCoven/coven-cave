@@ -47,7 +47,9 @@ async function pressNewChat(page: Page) {
   await page.getByRole("button", { name: /^New chat/ }).locator("visible=true").first().click();
 }
 const blankComposer = (page: Page) => page.locator('.cave-chat-linear[data-new-chat="true"] .cave-composer-input');
-const problem = (page: Page) => page.getByRole("region", { name: "Pending chat needs review" });
+const problem = (page: Page) => page.getByRole("region", { name: "Chat waiting to start" });
+const requestChat = (page: Page, detail: Record<string, unknown>) =>
+  page.evaluate((detail) => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail })), detail);
 
 test("New Chat opens while the setup check is still unanswered", async ({ page }) => {
   const { sends } = await boot(page);
@@ -132,4 +134,65 @@ test("⌘N starts a chat from another page, but not from behind a dialog", async
   await page.evaluate(() => document.getElementById("probe-dialog")!.remove());
   await page.keyboard.press("ControlOrMeta+n");
   await expect(blankComposer(page)).toBeVisible();
+});
+
+// #7078: the notice for a chat that could not start yet speaks plainly, asks
+// rather than warns when it only needs a familiar, and names what it holds.
+test("closing the familiar chooser on a bare new chat closes it, with no warning", async ({ page }) => {
+  const { sends } = await boot(page);
+  await requestChat(page, { familiarId: "ghost" });
+  const chooser = page.getByRole("dialog", { name: "Choose a familiar" });
+  await expect(chooser).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chooser).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(problem(page)).toHaveCount(0);
+  await expect(page.getByText("The chat that was open.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("cave:pending-agents-new-chat"))).toBeNull();
+  expect(sends).toEqual([]);
+});
+
+test("a message waiting for its familiar asks who should take it, and Choose familiar answers", async ({ page }) => {
+  // Nova's saved project lets the chat send as soon as she is chosen.
+  await page.addInitScript(() => localStorage.setItem("cave:chat:new-session-defaults:v1:nova", JSON.stringify({ projectId: "p1" })));
+  const { sends } = await boot(page);
+  await requestChat(page, { familiarId: "ghost", initialPrompt: "Summarise the release notes" });
+  const chooser = page.getByRole("dialog", { name: "Choose a familiar" });
+  await expect(chooser).toBeVisible();
+  await page.keyboard.press("Escape");
+  const notice = problem(page);
+  await expect(notice).toContainText("Who should take this chat?");
+  await expect(notice).toContainText("Choose a familiar and the chat starts with your message.");
+  await expect(notice).toContainText("Summarise the release notes");
+  await expect(notice).toHaveAttribute("data-tone", "info");
+  await expect(notice).not.toContainText(/acting|pending|context|brief/i);
+  const facts = notice.getByRole("list", { name: "This chat" });
+  await expect(facts).toContainText("ghost");
+  expect(sends).toEqual([]);
+  await notice.getByRole("button", { name: "Choose familiar", exact: true }).click();
+  await expect(chooser).toBeVisible();
+  await chooser.getByRole("button", { name: "Nova", exact: true }).click();
+  await expect(problem(page)).toHaveCount(0);
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0]).toMatchObject({ familiarId: "nova", prompt: "Summarise the release notes" });
+  await expect(page.getByText("Done.", { exact: true })).toBeVisible();
+});
+
+test("a chat whose project is gone names it and offers the saved defaults by name", async ({ page }) => {
+  const { sends } = await boot(page);
+  await requestChat(page, { familiarId: "nova", projectRoot: "/tmp/retired-project", initialPrompt: "Tidy the docs" });
+  const notice = problem(page);
+  await expect(notice).toContainText("That project is no longer available");
+  await expect(notice).toHaveAttribute("data-tone", "warning");
+  const facts = notice.getByRole("list", { name: "This chat" });
+  await expect(facts).toContainText("Nova");
+  await expect(facts.getByText("retired-project", { exact: true })).toBeVisible();
+  await expect(facts.locator('[title="/tmp/retired-project"]')).toHaveCount(1);
+  await expect(notice.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  await expect(notice.getByRole("button", { name: "Edit defaults", exact: true })).toBeVisible();
+  await expect(notice).not.toContainText(/acting|pending|context|brief/i);
+  await notice.getByRole("button", { name: "Use Nova in Coven Cave", exact: true }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: project.root, prompt: "Tidy the docs" });
+  await expect(problem(page)).toHaveCount(0);
 });

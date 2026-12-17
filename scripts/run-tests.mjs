@@ -1651,6 +1651,8 @@ export const SUITES = {
     "scripts/desktop-reachability.test.mjs",
     "scripts/runtime-activity-effect-counter.test.mjs",
     "scripts/ci-paths.test.mjs",
+    "scripts/ci-schedule-gate.test.mjs",
+    "scripts/workflow-hygiene.test.mjs",
     "scripts/rust-doctest-ci.test.mjs",
     "scripts/check-merge-tree-freshness.test.mjs",
     "scripts/export-client-v1-contract.test.mjs",

@@ -344,4 +344,8 @@ assert.match(workspace, /if \(await startSourceProjectChat\(request, generation\
 assert.match(workspace, /setPendingAgentsNewChat\(null\);\s*announceAgentsNewChatResult\(request, \{ ok: true \}\);/, "a started source-project chat confirms its request");
 assert.match(workspace, /const reportLaunchError = \(message: string\): false => \{\s*if \(workspaceMountedRef\.current && workspaceChatLaunchOwnerRef\.current\?\.generation === generation\) \{\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every refused source-project launch reports why");
 assert.match(workspace, /\(error\) => reportLaunchError\(error instanceof Error \? error\.message : "Couldn't open the chat\. Try again\."\)/, "a thrown source-project launch goes through the same report");
-assert.match(workspace, /if \(request\.initialPrompt \|\| request\.requestId\) pushToast\(message\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");
+assert.match(workspace, /announce\(message, "assertive"\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");
+// The notice on screen carries the words; a toast repeating them stacked over
+// the notice's own actions (#7078).
+assert.doesNotMatch(workspace, /const reportProblem = \(message: string\) => \{[^}]*pushToast/, "a refused launch reports through its notice, not a second toast");
+assert.doesNotMatch(workspace, /const reportLaunchError = \(message: string\): false => \{[\s\S]{0,500}pushToast\(message\)/, "a refused source-project launch reports through its notice, not a second toast");
