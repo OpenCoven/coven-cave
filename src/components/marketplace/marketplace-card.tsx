@@ -6,6 +6,7 @@ import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { pluginBadgeState, pluginKindPresentation, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { MarketplaceEntryButton } from "@/components/marketplace/marketplace-entry-button";
+import { LaunchChangeNote } from "@/components/marketplace/launch-change-note";
 
 const TRUST_LABEL: Record<string, string> = {
   "official-remote": "Official",
@@ -171,6 +172,7 @@ export const MarketplaceCard = memo(function MarketplaceCard({
       ) : (
         <p className="line-clamp-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
       )}
+      {plugin.launchChange ? <LaunchChangeNote change={plugin.launchChange} /> : null}
       <div
         className="marketplace-card__decision"
         aria-label={`Decision notes: ${setup.label}; ${capability.full}; ${roleFit.full}`}
