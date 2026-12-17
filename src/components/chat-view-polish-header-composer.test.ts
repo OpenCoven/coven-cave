@@ -465,12 +465,19 @@ assert.doesNotMatch(
   "The bespoke cluster hide rule is gone — its :not() chain outranked every reveal rule",
 );
 assert.doesNotMatch(sessionHeader, /reveal-on-hover/, "session controls never depend on pointer hover");
-// "No plan limits" is suppressed — the plan chip only shows a real limit.
-assert.match(
-  source,
-  /availability === "unconfigured"\) return null;/,
-  "UsagePlanChip suppresses the uninformative 'No plan limits' chip",
-);
+// "No plan limits" is never a chip. Without limits the chip states the
+// month's real usage, and with nothing used there is no chip (#6734 C1).
+{
+  const plan = readFileSync(new URL("../lib/chat-usage-plan.ts", import.meta.url), "utf8");
+  const chip = readFileSync(new URL("./chat-usage-chip.tsx", import.meta.url), "utf8");
+  const label = plan.match(/export function usagePlanChipLabel[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(
+    label,
+    /availability === "unconfigured"\) \{[\s\S]*?tok this month[\s\S]*?return null;\s*\}/,
+    "Without limits the chip shows only real usage, never 'No plan limits'",
+  );
+  assert.match(chip, /const label = usagePlanChipLabel\(usagePlan\);\s*if \(!usagePlan \|\| !label\) return null;/, "UsagePlanChip renders nothing when there is no label");
+}
 assert.match(
   source,
   /function responseModelLabel\(model: string\): string \{\s*return model;/,
