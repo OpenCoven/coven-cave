@@ -290,6 +290,92 @@ test.describe("composer live markdown", () => {
     expect(focused).toBe(true);
   });
 
+  // Issue 7121: a fenced block used to be painted as one chip per line.
+  test("a fenced block is one full-width container at every stage of typing it", async ({ page }) => {
+    await setup(page);
+    await page.goto("/?mode=chat#chat-s-md-composer", { waitUntil: "domcontentloaded" });
+    const input = composer(page);
+    await expect(input).toBeVisible({ timeout: 45_000 });
+    const fences = layer(page).locator(".cave-md-fence");
+
+    /** Painted geometry: where the container sits and whether lines still match. */
+    const measure = () =>
+      page.evaluate(() => {
+        const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap")!;
+        const textarea = wrap.querySelector<HTMLTextAreaElement>(".cave-composer-input")!;
+        const painted = wrap.querySelector<HTMLElement>(".cave-composer-md-layer")!;
+        const style = getComputedStyle(textarea);
+        const lineHeight = Number.parseFloat(style.lineHeight);
+        const contentWidth = textarea.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        return {
+          drift: Math.abs(textarea.scrollHeight - painted.scrollHeight),
+          text: painted.textContent,
+          contentWidth,
+          fences: [...painted.querySelectorAll<HTMLElement>(".cave-md-fence")].map((el) => ({
+            lines: Math.round(el.getBoundingClientRect().height / lineHeight),
+            width: el.getBoundingClientRect().width,
+            panel: getComputedStyle(el, "::before").borderTopWidth,
+          })),
+        };
+      });
+
+    // Every state on the way to a finished block, and what follows one.
+    for (const [draft, lines] of [
+      ["```", [1]],
+      ["```sh", [1]],
+      ["```sh\n", [2]],
+      ["```sh\ncode", [2]],
+      ["```sh\ncode\n```", [3]],
+      ["```sh\ncode\n```\n", [3]],
+      ["Run this:\n```sh\npnpm install\npnpm dev\n```\nthen tell me.", [4]],
+      ["```ts\na\n```\n```sh\nb\n```", [3, 3]],
+    ] as [string, number[]][]) {
+      await input.fill(draft);
+      await expect(layer(page), draft).toHaveAttribute("data-active", "true");
+      const seen = await measure();
+      expect(seen.drift, `lines still match for ${JSON.stringify(draft)}`).toBeLessThanOrEqual(1);
+      expect(seen.text).toBe(`${draft}\n`);
+      expect(seen.fences.map((fence) => fence.lines), JSON.stringify(draft)).toEqual(lines);
+      for (const fence of seen.fences) {
+        expect(Math.abs(fence.width - seen.contentWidth), "the container spans the message box").toBeLessThanOrEqual(1);
+        expect(fence.panel).toBe("1px");
+      }
+    }
+
+    await input.fill("```sh\ncode\n```");
+    await expect(fences).toHaveAttribute("data-label", "Shell");
+    // One surface: the words inside no longer carry a chip of their own.
+    await expect(layer(page).locator(".cave-md-tok--code")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(input).toHaveValue("```sh\ncode\n```");
+
+    // A code span written with three backticks on one line is not a block.
+    await input.fill("```pnpm build``` then more");
+    await expect(layer(page)).toHaveAttribute("data-active", "true");
+    await expect(fences).toHaveCount(0);
+  });
+
+  test("a long pasted block scrolls inside the message box with its lines in step", async ({ page }) => {
+    await setup(page);
+    await page.goto("/?mode=chat#chat-s-md-composer", { waitUntil: "domcontentloaded" });
+    const input = composer(page);
+    await expect(input).toBeVisible({ timeout: 45_000 });
+    const body = Array.from({ length: 40 }, (_, i) => `const value${i} = await load("item-${i}", { retries: ${i}, label: "a line long enough to wrap on a phone" });`).join("\n");
+    await input.fill(`\`\`\`ts\n${body}\n\`\`\``);
+    await expect(layer(page)).toHaveAttribute("data-active", "true");
+    const followed = await page.evaluate(async () => {
+      const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap")!;
+      const textarea = wrap.querySelector<HTMLTextAreaElement>(".cave-composer-input")!;
+      const painted = wrap.querySelector<HTMLElement>(".cave-composer-md-layer")!;
+      textarea.scrollTop = textarea.scrollHeight;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { scrolled: textarea.scrollTop, drift: Math.abs(textarea.scrollTop - painted.scrollTop), height: Math.abs(textarea.scrollHeight - painted.scrollHeight) };
+    });
+    expect(followed.scrolled).toBeGreaterThan(0);
+    expect(followed.drift).toBeLessThanOrEqual(1);
+    // Rounding may add up over many lines; a wrap difference is a whole line.
+    expect(followed.height).toBeLessThan(5);
+  });
+
   test("a sent user turn renders markdown in its bubble", async ({ page }) => {
     await setup(page);
     await page.goto("/?mode=chat#chat-s-md-composer", { waitUntil: "domcontentloaded" });
