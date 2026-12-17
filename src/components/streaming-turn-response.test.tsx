@@ -11,7 +11,7 @@ import type { StreamingTurnViewModel } from "@/lib/streaming-turn-view-model";
 import { OverflowMenu } from "./ui/overflow-menu";
 import { MessageBubble, ProgressiveMarkdownBlock } from "./message-bubble";
 import { QuickChatThread } from "./quick-chat-thread";
-import { StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
+import { SettlingMarkdownBlock, StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
 import { StreamingTurnResponse } from "./streaming-turn-response";
 
 const markdownRenderer = vi.hoisted(() => ({
@@ -277,6 +277,7 @@ describe("StreamingTurnResponse", () => {
   it("keeps committed block identity when the active block changes and renders one live caret", async () => {
     const renderer = await render(response());
     const before = renderer.root.findByProps({ "data-stream-block-id": "t:0-5" });
+    const activeBefore = renderer.root.findByProps({ "data-stream-block-id": "t:6-10" });
 
     await act(async () => {
       renderer.update(
@@ -294,6 +295,7 @@ describe("StreamingTurnResponse", () => {
     });
 
     expect(renderer.root.findByProps({ "data-stream-block-id": "t:0-5" })).toBe(before);
+    expect(renderer.root.findByProps({ "data-stream-block-id": "t:6-14" })).toBe(activeBefore);
     expect(renderer.root.findAllByProps({ "data-stream-caret": true })).toHaveLength(1);
   });
 
@@ -540,6 +542,29 @@ describe("StreamingTurnResponse", () => {
     expect(textContent(unchecked)).toBe("todo");
     expect(checked.findAllByType("ul")).toHaveLength(0);
     expect(unchecked.findAllByType("ul")).toHaveLength(0);
+  });
+
+  it("keeps streamed paragraphs readable until the complete document renders", async () => {
+    const text = "First streamed paragraph.\n\nSecond streamed paragraph.";
+    const stream = <SettlingMarkdownBlock text={text} turnId="settling" />;
+    const renderer = await render(stream);
+    await flushMarkdown();
+    const streamedHtml = renderedMarkdown(renderer.root);
+    expect(streamedHtml).toContain("First streamed paragraph.");
+    expect(streamedHtml).toContain("Second streamed paragraph.");
+
+    let finish: (html: string) => void;
+    markdownRenderer.renderAsync.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+    await act(async () => {
+      renderer.update(<ProgressiveMarkdownBlock text={text} renderingFallback={stream} />);
+    });
+    expect(renderedMarkdown(renderer.root)).toBe(streamedHtml);
+    expect(renderer.root.findAllByType(StreamingMarkdownBlocks)).toHaveLength(1);
+
+    await act(async () => { finish('<div class="cm-preview"><p>First streamed paragraph.</p><p>Second streamed paragraph.</p></div>'); });
+    await flushMarkdown();
+    expect(renderer.root.findAllByType(StreamingMarkdownBlocks)).toHaveLength(0);
+    expect(renderedMarkdown(renderer.root)).toContain("Second streamed paragraph.");
   });
 
   it("uses the real progressive Markdown path to gate fallback and rendered cursors", async () => {

@@ -91,7 +91,7 @@ assert.match(
 );
 assert.match(
   main,
-  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?text=\{segment\.text\}[\s\S]*?<div key=\{segment\.key\} className="my-2">\{segment\.node\}<\/div>[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} \/>/,
+  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?text=\{segment\.text\}[\s\S]*?<div key=\{segment\.key\} className="my-2">\{segment\.node\}<\/div>[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} renderingFallback=\{settlingFallback\(visible\)\} \/>/,
   "settled rich turns preserve ordered cards while plain responses keep one decorated Markdown block",
 );
 const supplementary = main.match(
