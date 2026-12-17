@@ -298,6 +298,17 @@
   }
 }
 
+/* New task keeps its own flat tint, which fades on hover, inside the shared
+   quiet-primary edge (issue 7116). Doubled class so it wins over the shared
+   rule's weight wherever the sheets land in the cascade. */
+.board-header .ui-icon-btn.ui-icon-btn--primary {
+  background: color-mix(in oklch, var(--accent-presence) 20%, transparent);
+  color: var(--text-primary);
+}
+.board-header .ui-icon-btn.ui-icon-btn--primary:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+  color: var(--text-primary);
+}
 .board-header .ui-surface-toolbar__visible-actions .ui-icon-btn,
 .board-header [data-surface-focus-toggle],
 .board-header [aria-label^="Filter tasks"] {
