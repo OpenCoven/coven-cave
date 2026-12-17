@@ -1,6 +1,6 @@
 import { codexKeyBaseUrl, codexKeyConfigArgs, createCodexKeyLauncher } from "@/lib/server/codex-key-launcher";
 import { claudeApiKeyEnvironment } from "@/lib/server/claude-api-key-environment";
-import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecretAsync } from "@/lib/vault";
+import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecret } from "@/lib/vault";
 import { assertCurrentPinnedLaunchRootIn, pinnedProjectRoot } from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectTextOffsets } from "@/lib/project-text-offsets";
@@ -4752,7 +4752,7 @@ async function postAdmittedChat(
                     const vaultKey = localCodexKey ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
                     const entry = loadVaultMap(true)[vaultKey];
                     const key = entry && isVaultKeyGrantedTo(entry, body.familiarId)
-                      ? (await resolveVaultManagedSecretAsync(vaultKey, entry))?.trim()
+                      ? resolveVaultManagedSecret(vaultKey, entry)?.trim()
                       : undefined;
                     if (!key) {
                       launchFailure = {

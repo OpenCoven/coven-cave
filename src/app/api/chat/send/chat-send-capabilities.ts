@@ -27,6 +27,7 @@ import {
 import type { OpenCodeRunCapabilities } from "@/lib/opencode-compatibility";
 import { evaluateRuntimeAvailability } from "@/lib/runtime-availability";
 
+let modelFlagProbe: Promise<HelpProbeOutcome> | null = null;
 let openCodeModelFlagProbe: Promise<boolean> | null = null;
 const MAX_STAT_KEYED_HELP_PROBES = 32;
 const covenRunHelpOutputCache = new Map<string, Promise<ProbeOutput>>();
@@ -745,15 +746,19 @@ export function covenRunModelFlagOutcome(): Promise<HelpProbeOutcome> {
   } catch {
     return Promise.resolve({ ok: false, reason: COVEN_WINDOWS_NOT_FOUND_DIAGNOSTIC });
   }
-  return probeCovenRunHelpCached(launch).then((outcome) => {
-    if (!outcome.complete) {
-      return {
-        ok: false,
-        reason: outcome.reason ?? "The capability probe did not complete.",
-      };
-    }
-    return { ok: true, matched: covenRunSupportsModelFlag(outcome.output) };
-  });
+  return cachedHelpOutcome(
+    () => modelFlagProbe,
+    (probe) => { modelFlagProbe = probe; },
+    () => probeCovenRunHelpCached(launch).then((outcome) => {
+      if (!outcome.complete) {
+        return {
+          ok: false,
+          reason: "The capability probe did not complete.",
+        };
+      }
+      return { ok: true, matched: covenRunSupportsModelFlag(outcome.output) };
+    }),
+  );
 }
 
 export function covenRunSupportsModel(): Promise<boolean> {

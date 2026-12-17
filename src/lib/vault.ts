@@ -493,7 +493,7 @@ function setCachedResolvedRef(ref: string, value: string): void {
 
 function isTimeoutError(e: unknown): boolean {
   if (!e || typeof e !== "object") return false;
-  const err = e as NodeJS.ErrnoException & { killed?: boolean };
+  const err = e as NodeJS.ErrnoException & { killed?: boolean; signal?: NodeJS.Signals | null };
   return err.code === "ETIMEDOUT" || Boolean(err.killed && err.signal === "SIGTERM");
 }
 
