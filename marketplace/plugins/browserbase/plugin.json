@@ -1,6 +1,6 @@
 {
   "name": "browserbase",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drive cloud headless browsers for automation, scraping, and end-to-end checks.",
   "author": {
     "name": "OpenCoven"
@@ -43,7 +43,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@browserbasehq/mcp-server-browserbase"
+        "@browserbasehq/mcp-server-browserbase@2.4.3"
       ],
       "type": "stdio",
       "env": {
