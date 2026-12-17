@@ -163,6 +163,7 @@ await test('transcript workflow owns deadlines and uploads logs separately from 
     assert.notEqual(s['continue-on-error'], true);
   }
   const strict = native.find((s) => s.name.includes('three full runs'));
+  assert.match(strict.run, /--timeout-seconds 5400\b/, 'allow the third accessibility audit to finish on a slow hosted runner');
   assert.match(strict.run, /-test-iterations 3/);
   assert.doesNotMatch(strict.run, /-retry-tests-on-failure/);
   assert.match(strict.run, /-only-testing:CovenCaveUITests\/TranscriptAccessibilityUITests/);
@@ -176,5 +177,5 @@ await test('transcript workflow owns deadlines and uploads logs separately from 
   const nonNative = steps.filter((s) => !native.includes(s) && !uploads.includes(s)).reduce((n, s) => n + (s['timeout-minutes'] ?? 0), 0);
   const uploadsMinutes = uploads.reduce((n, s) => n + s['timeout-minutes'], 0);
   assert.ok(nativeSeconds / 60 + nonNative + uploadsMinutes <= job['timeout-minutes'] - 1, 'retain at least one minute inside the bounded job budget');
-  assert.equal(job['timeout-minutes'], 125, 'allow the complete measured native matrix plus independent failure collection');
+  assert.equal(job['timeout-minutes'], 145, 'allow the complete measured native matrix plus independent failure collection');
 });
