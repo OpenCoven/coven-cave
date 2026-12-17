@@ -147,6 +147,7 @@ jobs:
   authorize-release-promotion:
     name: Authorize release promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
@@ -222,6 +223,7 @@ jobs:
     name: Verify available Coven daemon package
     needs: authorize-release-promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Validate Windows diagnostics mode
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.windows_diagnostics_only }}
@@ -264,6 +266,7 @@ jobs:
     name: Verify tag matches stamped source
     needs: authorize-release-promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -529,6 +532,7 @@ jobs:
       - release-e2e
       - release-e2e-agentic
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Require every web validation job
         env:
@@ -1168,6 +1172,7 @@ jobs:
             arch_suffix: ""
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 120
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -2279,6 +2284,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # cave-ef6f: `if: success()` skipped this job whenever ANY platform leg
     # flaked (3 of 4 cuts on 2026-07-08), publishing a release with NO
     # latest.json — the in-app updater then 404s for every install until
@@ -2396,6 +2402,7 @@ jobs:
     name: Notify Homebrew tap
     needs: checksums
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     # Belt for the in-script swallow below: even an unforeseen step failure
     # must not fail the release run — the tap's 6-hourly schedule recovers.
     continue-on-error: true
