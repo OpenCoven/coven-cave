@@ -128,7 +128,28 @@ async function resolveGrokStatKey(
     const resolved = await fs.realpath(/* turbopackIgnore: true */ candidate);
     const info = await fs.stat(/* turbopackIgnore: true */ resolved);
     if (!info.isFile()) return null;
-    return `${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}\0${launch.fixedArgs.join("\0")}`;
+    // Skip caching freshly written binaries/scripts (<2s old) or env-switched
+    // test fixtures so upgrades and fixture toggles always re-probe cleanly.
+    const now = Date.now();
+    if (now - info.mtimeMs < 2_000 || env.GROK_TEST_MODE) return null;
+    const argParts: string[] = [];
+    for (const arg of launch.fixedArgs) {
+      if (arg.includes("/") || arg.includes("\\")) {
+        try {
+          const argReal = await fs.realpath(/* turbopackIgnore: true */ arg);
+          const argStat = await fs.stat(/* turbopackIgnore: true */ argReal);
+          if (argStat.isFile()) {
+            if (now - argStat.mtimeMs < 2_000) return null;
+            argParts.push(`${argReal}\0${argStat.size}\0${argStat.mtimeMs}\0${argStat.ctimeMs}\0${argStat.ino}`);
+            continue;
+          }
+        } catch {
+          /* non-file arg */
+        }
+      }
+      argParts.push(arg);
+    }
+    return `${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}\0${argParts.join("\0")}`;
   } catch {
     return null;
   }

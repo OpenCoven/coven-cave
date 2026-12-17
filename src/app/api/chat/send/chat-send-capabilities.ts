@@ -36,6 +36,7 @@ const hermesModelSupportCache = new Map<string, Promise<boolean>>();
 async function resolveExecutableStatIdentity(
   command: string,
   env: NodeJS.ProcessEnv,
+  fixedArgs: readonly string[] = [],
 ): Promise<string | null> {
   try {
     const hasSep = command.includes("/") || command.includes("\\");
@@ -62,7 +63,26 @@ async function resolveExecutableStatIdentity(
     const resolved = await realpath(/* turbopackIgnore: true */ candidate);
     const info = await stat(/* turbopackIgnore: true */ resolved);
     if (!info.isFile()) return null;
-    return `${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}`;
+    const now = Date.now();
+    if (now - info.mtimeMs < 2_000) return null;
+    const parts = [`${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}`];
+    for (const arg of fixedArgs) {
+      if (arg.includes("/") || arg.includes("\\")) {
+        try {
+          const argReal = await realpath(/* turbopackIgnore: true */ arg);
+          const argStat = await stat(/* turbopackIgnore: true */ argReal);
+          if (argStat.isFile()) {
+            if (now - argStat.mtimeMs < 2_000) return null;
+            parts.push(`${argReal}\0${argStat.size}\0${argStat.mtimeMs}\0${argStat.ctimeMs}\0${argStat.ino}`);
+            continue;
+          }
+        } catch {
+          /* non-file arg */
+        }
+      }
+      parts.push(arg);
+    }
+    return parts.join("\0");
   } catch {
     return null;
   }
@@ -73,9 +93,7 @@ async function probeCovenRunHelpCached(
   requireFreshWhenNegative = false,
 ): Promise<ProbeOutput> {
   const probeEnv = covenWrapperSpawnEnv(canonicalProbeSpawnEnv());
-  const statId = await resolveExecutableStatIdentity(launch.command, probeEnv);
-  const argsKey = launch.fixedArgs.join("\0");
-  const cacheKey = statId ? `${statId}\0${argsKey}` : null;
+  const cacheKey = await resolveExecutableStatIdentity(launch.command, probeEnv, launch.fixedArgs);
   if (cacheKey) {
     const existing = covenRunHelpOutputCache.get(cacheKey);
     if (existing) {
