@@ -46,11 +46,11 @@ permissions:
   actions: read
 
 jobs:
-  # App and API checks run concurrently whenever frontend validation is selected.
+  # App and API checks run concurrently whenever API-relevant frontend paths change.
   api-tests:
     name: Frontend API tests
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -152,7 +152,7 @@ jobs:
         run: pnpm test:app
       - id: mobile-suite
         name: Mobile tests
-        if: success() || failure()
+        if: (success() || failure()) && needs.paths.outputs.mobile_tests == 'true'
         run: pnpm test:mobile
 
       - name: Summarize PR check duration
@@ -179,6 +179,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       frontend: ${{ steps.paths.outputs.frontend }}
+      api_tests: ${{ steps.paths.outputs.api_tests }}
+      mobile_tests: ${{ steps.paths.outputs.mobile_tests }}
+      frontend_bundle: ${{ steps.paths.outputs.frontend_bundle }}
       rust: ${{ steps.paths.outputs.rust }}
       e2e: ${{ steps.paths.outputs.e2e }}
       ios: ${{ steps.paths.outputs.ios }}
@@ -530,7 +533,7 @@ jobs:
   frontend-bundle:
     name: Frontend bundle
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.frontend_bundle == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -808,10 +811,12 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          API_ENABLED: ${{ needs.paths.outputs.api_tests }}
           API_RESULT: ${{ needs.api-tests.result }}
           PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
           VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
+          FRONTEND_BUNDLE_ENABLED: ${{ needs.paths.outputs.frontend_bundle }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
           WINDOWS_ENABLED: ${{ needs.paths.outputs.windows }}
           WINDOWS_CONFORMANCE_RESULT: ${{ needs.windows-conformance.result }}
@@ -825,8 +830,15 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
-            test "$API_RESULT" = "success"
             test "$PR_CHECKS_RESULT" = "success"
+            # Missing or malformed sub-lane outputs fail closed.
+            test "$API_ENABLED" = "true" -o "$API_ENABLED" = "false"
+            test "$FRONTEND_BUNDLE_ENABLED" = "true" -o "$FRONTEND_BUNDLE_ENABLED" = "false"
+          fi
+          if [ "$API_ENABLED" = "true" ]; then
+            test "$API_RESULT" = "success"
+          fi
+          if [ "$FRONTEND_BUNDLE_ENABLED" = "true" ]; then
             test "$FRONTEND_BUNDLE_RESULT" = "success"
           fi
           # Any value but an empty lane list requires the matrix to succeed,
@@ -950,7 +962,7 @@ jobs:
       - name: Report skipped suites
         if: needs.paths.outputs.full != 'true'
         run: |
-          echo "frontend=${{ needs.paths.outputs.frontend }}"
+          echo "frontend=${{ needs.paths.outputs.frontend }} (api_tests=${{ needs.paths.outputs.api_tests }}, mobile_tests=${{ needs.paths.outputs.mobile_tests }}, frontend_bundle=${{ needs.paths.outputs.frontend_bundle }})"
           echo "rust=${{ needs.paths.outputs.rust }}"
           echo "e2e=${{ needs.paths.outputs.e2e }} (browser mode: ${{ needs.paths.outputs.e2e_mode }})"
           echo "ios=${{ needs.paths.outputs.ios }} (${{ needs.ios.result }})"
