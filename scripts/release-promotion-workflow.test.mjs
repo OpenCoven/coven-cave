@@ -433,6 +433,19 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   }
 });
 
+test("web validation rejects mutable refs before checking out the requested revision", async () => {
+  const { jobs } = await workflow("validate-web.yml");
+  const [guard, checkout] = jobs.web.steps;
+  assert.equal(guard.env?.INPUT_REF, "${{ inputs.ref }}");
+  assert.equal(guard.if, undefined, "validation must run on every invocation");
+  assert.equal(guard["continue-on-error"], undefined, "a rejected ref must stop the job");
+  // Inspect the workflow as data. Never run shell code from a candidate in this test.
+  const lines = guard.run.trim().split("\n").map((line) => line.trim());
+  assert.equal(lines[0], 'if [[ ! "$INPUT_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then');
+  assert.deepEqual(lines.slice(-2), ["exit 1", "fi"]);
+  assert.match(checkout.uses, /^actions\/checkout@[0-9a-f]{40}$/);
+});
+
 test("release and candidate validation run the Client v1 gates after the web build and before any installer", async () => {
   const [release, full, shared] = await Promise.all([
     workflow("release.yml"),
