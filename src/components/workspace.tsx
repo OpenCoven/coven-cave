@@ -3556,12 +3556,15 @@ export function Workspace() {
     markInboxItemRead(toast.itemId);
     if (toast.link) {
       openReminderLink(toast.link);
+    } else if (toast.surface) {
+      setMode(toast.surface.mode as WorkspaceMode);
+      if (toast.surface.familiarId) selectFamiliarScope(toast.surface.familiarId, { preserveSurface: true });
     } else if (toast.sessionId) {
       openFamiliarSession(toast.sessionId, toast.familiarId);
     } else {
       setMode("inbox");
     }
-  }, [openFamiliarSession, openReminderLink, markInboxItemRead, setMode]);
+  }, [openFamiliarSession, openReminderLink, markInboxItemRead, selectFamiliarScope, setMode]);
 
   // Open a page in the split beside the current surface (drag-to-split drop).
   const openSplitPage = useCallback(
@@ -3697,6 +3700,19 @@ export function Workspace() {
     }
     if (intent.kind === "slash") {
       handleSlashIntent(intent.command, intent.args);
+      return;
+    }
+    if (intent.kind === "links-saved") {
+      // ⌘K saved links to the Research Desk (#7110). Open goes to the desk
+      // when this scope has one; otherwise the toast only reports.
+      setToasts((prev) => [...prev, {
+        id: `eph:links-saved-${Date.now()}`,
+        title: intent.title,
+        ...(intent.body ? { body: intent.body } : {}),
+        iconName: "ph:bookmark-simple",
+        kind: "milestone",
+        ...(intent.surface ? { surface: intent.surface } : { openable: false }),
+      }]);
       return;
     }
   };

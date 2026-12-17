@@ -1331,6 +1331,7 @@ export const SUITES = {
     "src/lib/github-readme-layout-html.test.ts",
     "src/lib/link-extractor.test.ts",
     "src/lib/link-organizer.test.ts",
+    "src/lib/palette-save-links.test.ts",
     "src/lib/hf-papers.test.ts",
     "src/lib/memory-inspector.test.ts",
     "src/lib/memory-source-context.test.ts",
