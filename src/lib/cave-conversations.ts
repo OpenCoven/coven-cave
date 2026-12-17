@@ -6,6 +6,11 @@ import { unlinkSync } from "node:fs";
 import { mkdir, readFile, appendFile, readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import {
+  chatOpeningTitle,
+  MAX_SUMMARY_TITLE_LENGTH,
+  MAX_SUMMARY_TITLE_WORDS,
+} from "./cave-chat-titles.ts";
 import { caveHome } from "./coven-paths.ts";
 import { writeFileAtomic, writeJsonAtomic } from "./server/atomic-write.ts";
 import { createKeyedTransactionLock } from "./server/keyed-transaction-lock.ts";
@@ -212,6 +217,10 @@ export type ConversationSummary = {
   model?: string;
   runtime?: string;
   title?: string;
+  /** A longer line from the first user message on the selected path, present
+   *  only when that message is too long for a summary title (#7091). Lists use
+   *  it in place of a title that was cut short from the same message. */
+  opening?: string;
   origin?: SessionOrigin;
   /** The user chose to run this conversation in the familiar workspace. */
   noProject?: true;
@@ -319,7 +328,7 @@ export function clearConversationListMetadataCache(): void {
 // summaryDerivationSourceDigest() and fails until the version is bumped.
 
 const SUMMARY_INDEX_PATH = path.join(/* turbopackIgnore: true */ caveHome(), "conversation-summary-index.json");
-export const SUMMARY_INDEX_VERSION = 3;
+export const SUMMARY_INDEX_VERSION = 4;
 const SUMMARY_INDEX_WRITE_DELAY_MS = 2_000;
 
 let summaryIndexHydration: Promise<void> | null = null;
@@ -346,6 +355,8 @@ export function summaryDerivationSourceDigest(): string {
     readConversationSummary,
     fallbackConversationSummary,
     deriveConversationSignals,
+    conversationOpeningLine,
+    chatOpeningTitle,
     activeConversationTurns,
     hasDuplicateTurnIds,
     isLegacyLinearHistory,
@@ -515,6 +526,18 @@ function activeConversationTurns(conv: Pick<ConversationFile, "turns" | "activeL
   return hasResolvableAncestorChain(structuralTurns, conv.activeLeafId)
     ? resolveActivePath(conv.turns, conv.activeLeafId)
     : [];
+}
+
+/** The longer opening line a summary carries (#7091), or null when the first
+ *  user message on the selected path already fits a summary title. */
+function conversationOpeningLine(conv: ConversationFile): string | null {
+  const firstUser = activeConversationTurns(conv).find((turn) => turn.role === "user");
+  const opening = chatOpeningTitle(firstUser?.text);
+  if (!opening) return null;
+  const fits =
+    opening.length <= MAX_SUMMARY_TITLE_LENGTH &&
+    opening.split(/\s+/).length <= MAX_SUMMARY_TITLE_WORDS;
+  return fits ? null : opening;
 }
 
 function deriveConversationSignals(conv: ConversationFile): {
@@ -1271,6 +1294,7 @@ async function readConversationSummary(
     // truly-linear transcripts still project a synthetic path, while corrupt or
     // ambiguous branch state fails quiet instead of picking a branch implicitly.
     const signals = deriveConversationSignals(conv);
+    const opening = conversationOpeningLine(conv);
     // Remember it for the scans that cannot read this file. Recorded only from a
     // read that actually parsed, and only for a value the record really carries,
     // so a fallback row never serves a `createdAt` no transcript ever had.
@@ -1291,6 +1315,7 @@ async function readConversationSummary(
         ...(conv.model !== undefined ? { model: conv.model } : {}),
         ...(conv.runtime !== undefined ? { runtime: conv.runtime } : {}),
         ...(conv.title !== undefined ? { title: conv.title } : {}),
+        ...(opening ? { opening } : {}),
         ...(conv.noProject ? { noProject: true as const } : {}),
         ...(conv.origin !== undefined ? { origin: conv.origin } : {}),
         ...(conv.flowOutcome ? { flowOutcome: conv.flowOutcome } : {}),
