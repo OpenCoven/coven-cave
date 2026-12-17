@@ -207,6 +207,16 @@ if (options.callLog) {
 if (isFetch && options.fetchLog) {
   appendFileSync(options.fetchLog, JSON.stringify(args) + "\\n");
 }
+if (isFetch && options.interruptFetch) {
+  const { join } = require("node:path");
+  const objects = process.env.GIT_OBJECT_DIRECTORY || options.sharedObjects;
+  const partial = join(objects, "pack", "tmp_pack_probe");
+  require("node:fs").mkdirSync(join(objects, "pack"), { recursive: true });
+  writeFileSync(partial, "partial pack");
+  writeFileSync(options.interruptFetch, partial);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+  process.exit(1);
+}
 if (options.remoteUrl && args.includes("remote") && args.includes("get-url")) {
   process.stdout.write(options.remoteUrl + "\\n");
   process.exit(0);
@@ -778,6 +788,33 @@ if (!isWin) {
     assert.equal(res.status, 0, `exits 0 on input ${JSON.stringify(input)}`);
   }
 }
+
+await test("strict fetch timeout discards only the probe pack", () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const sharedObjects = path.join(fixture.dir, ".git", "objects");
+  const control = path.join(sharedObjects, "pack", "tmp_pack_writer");
+  const interruptFetch = path.join(fixture.dir, "interrupted-fetch");
+  writeFileSync(control, "other writer");
+  const before = gitMetadataSnapshot(fixture.dir);
+  const result = runStrict(
+    strictRemoteBranchArgs(fixture.wt, head, "refs/heads/feature-x", head),
+    fixture.dir,
+    {
+      ...strictEnv(),
+      WT_GUARD_TEST_RETENTION_TIMEOUT_MS: "5000",
+      PATH: gitWrapper({ sharedObjects, interruptFetch }),
+    },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /ETIMEDOUT/);
+  const partial = readFileSync(interruptFetch, "utf8");
+  assert.equal(existsSync(partial), false, "the interrupted fetch left a partial pack");
+  assert.equal(existsSync(path.dirname(path.dirname(partial))), false, "probe directory leaked");
+  assert.equal(readFileSync(control, "utf8"), "other writer");
+  assert.deepEqual(gitMetadataSnapshot(fixture.dir), before);
+});
 
 await test("strict exact branch tips fetch only the exact advertised source", () => {
   const exact = repoWithWorktree({ push: true });
