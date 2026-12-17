@@ -1,6 +1,6 @@
 {
   "name": "markitdown",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Convert PDF, Office, image, and audio files to Markdown for agent ingestion.",
   "author": {
     "name": "OpenCoven"
@@ -41,6 +41,12 @@
     "markitdown": {
       "command": "uvx",
       "args": [
+        "--from",
+        "markitdown-mcp==0.0.1a8",
+        "--with",
+        "markitdown==0.1.9",
+        "--with",
+        "azure-ai-contentunderstanding==1.2.0b3",
         "markitdown-mcp"
       ],
       "type": "stdio"

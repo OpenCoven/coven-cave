@@ -3,7 +3,8 @@
  *
  * Validates the plugin id against the generated catalog, then records a
  * track-only install in cave-config via installMarketplacePlugin. Does not
- * collect secrets or perform runtime wiring (v0).
+ * collect secrets or perform runtime wiring (v0). Entries the Marketplace no
+ * longer offers are refused with the reason.
  */
 
 import { NextResponse } from "next/server";
@@ -11,6 +12,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ensureMarketplacePlugin } from "@/lib/server/marketplace-payload";
 import { installMarketplacePlugin } from "@/lib/cave-config";
+import { marketplaceInstallRefusal } from "@/lib/marketplace-catalog";
 import { resolveCatalogPlugin } from "@/lib/server/marketplace-catalog-resolve";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,8 @@ export async function POST(req: Request) {
   if (!catalogPlugin) {
     return NextResponse.json({ ok: false, error: `unknown plugin "${id}"` }, { status: 400 });
   }
+  const refusal = marketplaceInstallRefusal(catalogPlugin);
+  if (refusal) return NextResponse.json({ ok: false, ...refusal }, { status: 409 });
   if (catalogPlugin.kind === "craft") {
     return NextResponse.json(
       { ok: false, error: "Crafts require a verified Codex installation", code: "craft_transaction_required" },
