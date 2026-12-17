@@ -32,20 +32,20 @@ async function cachedManifests(cacheRoot: string): Promise<Map<string, PluginMan
   const found = new Map<string, PluginManifest>();
   let digests: string[];
   try {
-    digests = await readdir(cacheRoot);
+    digests = await readdir(/* turbopackIgnore: true */ cacheRoot);
   } catch {
     return found;
   }
   await Promise.all(digests.map(async (digest) => {
     let ids: string[];
     try {
-      ids = await readdir(path.join(cacheRoot, digest));
+      ids = await readdir(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest));
     } catch {
       return;
     }
     await Promise.all(ids.map(async (id) => {
       try {
-        const manifest = JSON.parse(await readFile(path.join(cacheRoot, digest, id, "plugin.json"), "utf8")) as PluginManifest & { name?: unknown };
+        const manifest = JSON.parse(await readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest, id, "plugin.json"), "utf8")) as PluginManifest & { name?: unknown };
         const name = typeof manifest.name === "string" ? manifest.name : id;
         if (typeof manifest.version === "string") found.set(`${name}@${manifest.version}`, manifest);
       } catch {

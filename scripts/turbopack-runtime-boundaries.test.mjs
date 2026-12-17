@@ -66,6 +66,12 @@ const expectedBoundaries = new Map([
   ["../src/lib/server/issue-worktree-provision.ts", [
     ['path.join(/* turbopackIgnore: true */ repoRoot, ".worktrees")', 1],
   ]],
+  // Unmarked, reading the payload cache made the probed CI build walk the checkout root (#7149).
+  ["../src/lib/server/marketplace-launch-change.ts", [
+    ["readdir(/* turbopackIgnore: true */ cacheRoot)", 1],
+    ["readdir(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest))", 1],
+    ['readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest, id, "plugin.json"), "utf8")', 1],
+  ]],
   ["../src/lib/server/research-context-pack-store.ts", [
     ["readdir(/* turbopackIgnore: true */ layout.manifestsDir)", 2],
   ]],
