@@ -65,7 +65,11 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
   const prChecks = ci.jobs["pr-checks"];
   const build = ci.jobs.build;
   const api = ci.jobs["api-tests"];
-  assert.equal(api.if, prChecks.if);
+  assert.equal(
+    api.if,
+    "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "API tests run when API-relevant paths are selected, and never for a moved recovery head",
+  );
   assert.equal(api.needs, "paths");
   assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
   const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
