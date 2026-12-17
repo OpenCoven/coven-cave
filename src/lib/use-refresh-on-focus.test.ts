@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runRefreshSafely, shouldRefresh, safeUnlisten } from "./use-refresh-on-focus.ts";
+import { runRefreshSafely, shouldRefresh, safeUnlisten, subscribeFocusHub } from "./use-refresh-on-focus.ts";
 
 // ── shouldRefresh: throttle gate ──
 assert.equal(shouldRefresh(0, 1500, 1500), true, "fires once the interval has elapsed");
@@ -61,6 +61,43 @@ assert.doesNotThrow(
   await new Promise((resolve) => setImmediate(resolve));
   process.off("unhandledRejection", onUnhandled);
   assert.equal(unhandled, undefined, "swallows the async rejection from Tauri v2's async unlisten fn");
+}
+
+// ── The shared listener runs after the event's own listeners (issue 7148) ──
+// A surface that reads on visibilitychange itself, and also refreshes on focus
+// through this hook, needs its own handler first: the refresh then joins the
+// read the handler started instead of queueing it behind a second one.
+{
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  globalThis.window = win;
+  globalThis.document = doc;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  try {
+    const order: string[] = [];
+    const unsubscribe = subscribeFocusHub(() => order.push("refresh"));
+    // Added after the shared listener, as a surface mounted later adds it.
+    doc.addEventListener("visibilitychange", () => order.push("own handler"));
+    doc.dispatchEvent(new Event("visibilitychange"));
+    win.dispatchEvent(new Event("focus"));
+    await settle();
+    assert.deepEqual(
+      order,
+      ["own handler", "refresh"],
+      "the surface's own handler runs first, and a focus with a visibility change refreshes once",
+    );
+
+    order.length = 0;
+    win.dispatchEvent(new Event("focus"));
+    unsubscribe();
+    await settle();
+    assert.deepEqual(order, [], "leaving drops a refresh that hasn't been delivered yet");
+  } finally {
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+  }
 }
 
 // ── source wiring: all three foreground signals + Tauri focus ──

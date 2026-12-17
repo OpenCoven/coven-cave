@@ -74,7 +74,8 @@ type FocusHub = {
 };
 const focusHubsByWindow = new WeakMap<object, FocusHub>();
 
-function subscribeFocusHub(listener: FocusListener): () => void {
+/** Exported for testing; callers use {@link useRefreshOnFocus}. */
+export function subscribeFocusHub(listener: FocusListener): () => void {
   if (typeof window === "undefined") return () => {};
   const win = window;
   const doc = typeof document !== "undefined" ? document : null;
@@ -82,8 +83,19 @@ function subscribeFocusHub(listener: FocusListener): () => void {
   if (!hub) {
     let disposed = false;
     const listeners = new Set<FocusListener>();
+    // Deliver on the next task, after the event's own listeners (issue 7148).
+    // This one listener is added when the first caller mounts, so it would
+    // otherwise run before the visibilitychange handler of a surface mounted
+    // later. The Coding Desk forces a read in that handler and joins it from
+    // its poll; going first, the poll's read queued the forced one behind it.
+    // A focus and a visibility change in the same moment deliver once.
+    let pending: ReturnType<typeof setTimeout> | null = null;
     const run = () => {
-      for (const fn of [...listeners]) fn();
+      if (pending !== null) return;
+      pending = setTimeout(() => {
+        pending = null;
+        for (const fn of [...listeners]) fn();
+      }, 0);
     };
     const onVisible = () => {
       if (doc && doc.visibilityState === "visible") run();
@@ -111,6 +123,8 @@ function subscribeFocusHub(listener: FocusListener): () => void {
       listeners,
       detach: () => {
         disposed = true;
+        if (pending !== null) clearTimeout(pending);
+        pending = null;
         win.removeEventListener("focus", run);
         doc?.removeEventListener("visibilitychange", onVisible);
         safeUnlisten(unlisten);
