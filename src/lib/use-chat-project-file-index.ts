@@ -7,30 +7,77 @@ type ProjectFileIndex = {
   files: string[];
 };
 
-/** Keep a reader's last completed project index while ignoring superseded reads. */
-export function useChatProjectFileIndex(root: string | null, familiarId: string) {
-  const [index, setIndex] = useState<ProjectFileIndex | null>(null);
-  const current = index?.root === root && index.familiarId === familiarId ? index : null;
+const FILE_INDEX_TTL_MS = 60_000;
+const FILE_INDEX_MAX_ENTRIES = 24;
+const fileIndexCache = new Map<string, { at: number; value: ProjectFileIndex }>();
+const fileIndexInFlight = new Map<string, Promise<ProjectFileIndex>>();
 
-  useEffect(() => {
-    if (!root || current) return;
-    let cancelled = false;
+function cacheKey(root: string, familiarId: string): string {
+  return `${root}\0${familiarId}`;
+}
+
+function readCachedFileIndex(root: string | null, familiarId: string): ProjectFileIndex | null {
+  if (!root) return null;
+  const key = cacheKey(root, familiarId);
+  const hit = fileIndexCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= FILE_INDEX_TTL_MS) return null;
+  return hit.value;
+}
+
+function writeCachedFileIndex(value: ProjectFileIndex): void {
+  const key = cacheKey(value.root, value.familiarId);
+  if (fileIndexCache.has(key)) fileIndexCache.delete(key);
+  fileIndexCache.set(key, { at: Date.now(), value });
+  while (fileIndexCache.size > FILE_INDEX_MAX_ENTRIES) {
+    const oldest = fileIndexCache.keys().next().value;
+    if (oldest === undefined) break;
+    fileIndexCache.delete(oldest);
+  }
+}
+
+function fetchProjectFileIndex(root: string, familiarId: string): Promise<ProjectFileIndex> {
+  const key = cacheKey(root, familiarId);
+  const existing = fileIndexInFlight.get(key);
+  if (existing) return existing;
+  const pending = new Promise<ProjectFileIndex>((resolve) => {
     const params = new URLSearchParams({ root, familiarId });
     void fetch(`/api/project/files?${params}`, { cache: "no-store" })
       .then((response) => response.json())
-      .then((json: { ok?: boolean; repo?: boolean; files?: string[] } | null) => {
-        if (cancelled) return;
+      .then((json: { ok?: boolean; repo?: boolean; files?: string[] } | null): ProjectFileIndex => {
         const repo = json?.ok === true && json.repo === true;
         const files = repo && Array.isArray(json.files) ? json.files : [];
-        setIndex({ root, familiarId, repo, files });
+        const next: ProjectFileIndex = { root, familiarId, repo, files };
+        writeCachedFileIndex(next);
+        return next;
       })
-      .catch(() => {
-        if (!cancelled) setIndex({ root, familiarId, repo: false, files: [] });
-      });
+      .catch((): ProjectFileIndex => ({ root, familiarId, repo: false, files: [] }))
+      .finally(() => {
+        if (fileIndexInFlight.get(key) === pending) fileIndexInFlight.delete(key);
+      })
+      .then(resolve);
+  });
+  fileIndexInFlight.set(key, pending);
+  return pending;
+}
+
+/** Keep a reader's last completed project index across thread switches with 60s SWR caching. */
+export function useChatProjectFileIndex(root: string | null, familiarId: string) {
+  const cached = readCachedFileIndex(root, familiarId);
+  const [index, setIndex] = useState<ProjectFileIndex | null>(() => cached);
+  const current =
+    cached ?? (index?.root === root && index.familiarId === familiarId ? index : null);
+
+  useEffect(() => {
+    if (!root || cached) return;
+    let cancelled = false;
+    void fetchProjectFileIndex(root, familiarId).then((next) => {
+      if (!cancelled) setIndex(next);
+    });
     return () => {
       cancelled = true;
     };
-  }, [root, familiarId, current]);
+  }, [root, familiarId, cached]);
 
   return current;
 }
