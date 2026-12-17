@@ -182,7 +182,9 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true }).click();
   const settings = page.getByRole("region", { name: "Studio for Nova" });
-  const section = settings.getByRole("combobox", { name: "Studio section" });
+  // #7112: the section bar replaces the narrow-pane picker.
+  const bar = settings.getByRole("tablist", { name: "Studio sections" });
+  const section = bar.getByRole("tab", { selected: true });
   await expect(section).toBeVisible();
   await expect(settings.getByRole("textbox", { name: "Display name", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit Nova in the Familiar Studio" })).toHaveCount(0);
@@ -199,9 +201,9 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
   await name.fill("Draft text");
   await name.press("Meta+Backspace");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:glyph-overrides:v1") || "{}").nova)).toBe("ph:moon");
-  await section.selectOption("chat");
+  await bar.getByRole("tab", { name: "Chat", exact: true }).click();
   await expect(settings.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
-  await section.selectOption("identity");
+  await bar.getByRole("tab", { name: "Identity", exact: true }).click();
   const bounds = await settings.boundingBox();
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(761);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -213,10 +215,13 @@ test("narrow settings keeps section selection and disclosure keyboard access vis
       document.documentElement.dataset.mode = mode;
     }, { theme, mode });
     await expect(settings.getByRole("textbox", { name: "Display name", exact: true })).toBeVisible();
-    expect((await section.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const tab of await bar.getByRole("tab").all()) {
+      await expect(tab).toBeInViewport({ ratio: 0.99 });
+      expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
     // Fractional tab widths can leave a subpixel edge at WebKit's scroll limit.
     await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true })).toBeInViewport({ ratio: 0.99 });
-    expect(await section.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+    await expect(section).toHaveText("Identity");
     const narrow = await settings.boundingBox();
     expect(narrow!.x + narrow!.width).toBeLessThanOrEqual(391);
     await page.screenshot({ path: test.info().outputPath(`settings-phone-${theme}-${mode}.png`), animations: "disabled" });
@@ -276,11 +281,9 @@ test("Vault stages the required flag and preserves it on a failed save", { tag: 
   await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true }).click();
   const settings = page.getByRole("region", { name: "Studio for Nova" });
-  const compact = settings.getByRole("combobox", { name: "Studio section" });
-  if (await compact.isVisible()) await compact.selectOption("vault");
-  else await settings.getByRole("tab", { name: "Vault", exact: true }).click();
+  await settings.getByRole("tab", { name: "Vault", exact: true }).click();
   const vault = settings.getByRole("tabpanel", { name: "Vault" });
-  await vault.getByRole("button", { name: "Add environment variable", exact: true }).first().click();
+  await vault.getByRole("button", { name: "Add key", exact: true }).first().click();
   await vault.getByText("Storage and other options (optional)", { exact: true }).click();
   await vault.getByRole("button", { name: "Environment", exact: true }).click();
   await vault.getByRole("textbox", { name: "Variable name" }).fill("CAVE_FIXTURE_REQUIRED");
@@ -321,12 +324,7 @@ test("familiar memory preserves the selected file through pagination, display ch
   await openPrimaryDestination(page, "Familiar");
   await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true }).click();
   const settings = page.getByRole("region", { name: "Studio for Nova" });
-  const section = settings.getByRole("combobox", { name: "Studio section" });
-  if (await section.isVisible()) {
-    await section.selectOption("memory");
-  } else {
-    await settings.getByRole("tab", { name: "Memory", exact: true }).click();
-  }
+  await settings.getByRole("tab", { name: "Memory", exact: true }).click();
   const more = settings.getByRole("button", { name: /Show more.*80 of 81/ });
   await more.click();
   await expect(more).toHaveCount(0);
@@ -374,22 +372,21 @@ test.describe("familiar memory timeline", () => {
     await openPrimaryDestination(page, "Familiar");
     await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true }).click();
     const studio = page.getByRole("region", { name: "Studio for Nova" });
-    const section = studio.getByRole("combobox", { name: "Studio section" });
-    if (await section.isVisible()) await section.selectOption("memory");
-    else await studio.getByRole("tab", { name: "Memory", exact: true }).click();
+    await studio.getByRole("tab", { name: "Memory", exact: true }).click();
 
     const timeline = studio.getByRole("list", { name: "Memory timeline" });
     await expect(timeline).toBeVisible();
     await expect(timeline.getByRole("heading", { level: 4 })).toHaveText([
       /^Today/, /^Yesterday/, /^Monday/, /^Wednesday, Dec 31, 2025/,
     ]);
-    // Newest first within a day, each with its time of day.
+    // Newest first within a day, each with its time of day. A dated file is
+    // named for what it is, since its heading already says the day (#7112).
     const today = timeline.getByRole("list", { name: /^Today/ });
-    await expect(today.getByRole("button", { name: /^\S+\.md/ })).toHaveText([/^2026-12-17\.md.*9:30 AM/, /^early\.md.*1:00 AM/]);
+    await expect(today.getByRole("button", { name: /^(Daily note|\S+\.md)/ })).toHaveText([/^Daily note.*9:30 AM/, /^early\.md.*1:00 AM/]);
     await page.screenshot({ path: testInfo.outputPath("memory-timeline.png") });
 
     // Opening one still reads it.
-    await today.getByRole("button", { name: /^2026-12-17\.md/ }).click();
+    await today.getByRole("button", { name: /^Daily note/ }).click();
     await expect(studio.getByRole("heading", { name: "2026-12-17.md", level: 3 })).toBeVisible();
     const back = studio.getByRole("button", { name: "Back to list", exact: true });
     if (await back.isVisible()) await back.click();

@@ -467,6 +467,21 @@ test("project rosters report configured effective access without hiding read-onl
   assert.deepEqual(batch.familiarsByProject.beta, []);
 });
 
+test("an overridden identity reports what it replaced, and an untouched one reports nothing extra (#7112)", async () => {
+  const toml = ["renamed", "plain"].map((id) => `[[familiar]]\nid = "${id}"\ndisplay_name = "${id}"\nrole = "Orchestrator"\nharness = "codex"\n`).join("\n");
+  await writeBehaviorFixture(
+    { renamed: { harness: "codex", display_name: "Nova Prime", role: "Conductor" } },
+    { defaultProvider: "", defaultModel: "", defaultVoice: "" },
+    toml,
+  );
+  const { familiars } = await (await GET(new Request("http://test/api/familiars"))).json();
+  const renamed = familiars.find((f) => f.id === "renamed");
+  assert.equal(renamed.display_name, "Nova Prime");
+  assert.equal(renamed.original.display_name, "renamed");
+  assert.equal(renamed.original.role, "Orchestrator");
+  assert.equal("original" in familiars.find((f) => f.id === "plain"), false);
+});
+
 test("GET distinguishes a missing local socket from a hub failure", async () => {
   const request = () => GET(new Request("http://test/api/familiars"));
   await writeBehaviorFixture({}, { defaultProvider: "", defaultModel: "", defaultVoice: "" });

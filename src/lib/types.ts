@@ -9,6 +9,9 @@ export type Familiar = {
   role: string;
   description?: string;
   pronouns?: string;
+  /** The identity beneath Cave's overrides. Sent only when one is set, so an
+   *  editor can offer the way back and say what it is. */
+  original?: { display_name?: string; role?: string; pronouns?: string; description?: string };
   color?: string;
   status?: string;
   last_seen?: string;
