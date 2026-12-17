@@ -1,6 +1,6 @@
 import { codexKeyBaseUrl, codexKeyConfigArgs, createCodexKeyLauncher } from "@/lib/server/codex-key-launcher";
 import { claudeApiKeyEnvironment } from "@/lib/server/claude-api-key-environment";
-import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecret } from "@/lib/vault";
+import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecretAsync } from "@/lib/vault";
 import { assertCurrentPinnedLaunchRootIn, pinnedProjectRoot } from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectTextOffsets } from "@/lib/project-text-offsets";
@@ -43,7 +43,7 @@ import {
   covenWrapperSpawnEnv,
   type CovenLaunchCommand,
 } from "@/lib/coven-bin";
-import { harnessSpawnEnv } from "@/lib/harness-spawn-env";
+import { harnessSpawnEnv, warmGrantedVaultRefsAsync } from "@/lib/harness-spawn-env";
 import { parseHarnessAuthFailure, parseHarnessUsageLimit } from "@/lib/harness-failure";
 import { sweepStuckCreatedSessions } from "@/lib/server/stuck-created-sweep";
 import { detectBuiltinAdapterConflict, healBuiltinShadowedManifest, type BuiltinAdapterConflict } from "@/lib/server/adapter-conflict-heal";
@@ -772,6 +772,12 @@ async function postAdmittedChat(
       }),
       { status: 501, headers: { "content-type": "application/json" } },
     );
+  }
+
+  // Pre-warm any granted Vault CLI refs (`op://`, `dl://`) asynchronously before
+  // synchronous `harnessSpawnEnv` calls so CLI waits never freeze the event loop.
+  if (!sshRuntime) {
+    await warmGrantedVaultRefsAsync(body.familiarId);
   }
 
   // Tool activity from Hermes is only reliable over its documented structured
@@ -1966,55 +1972,27 @@ async function postAdmittedChat(
         body.mentionedFilesRoot,
       )
     : [];
-  const dailyMemoryContext = metaRun
-    ? null
-    : await readFamiliarDailyMemoryStartupContext(
-        resolvedFamiliarWorkspace,
-      );
+  const skipKnowledgeVault = body.origin === "enhance";
+  const [
+    dailyMemoryContext,
+    knowledgeVaultEntries,
+    knowledgeVaultCollections,
+    familiarContract,
+  ] = await Promise.all([
+    metaRun
+      ? Promise.resolve(null)
+      : readFamiliarDailyMemoryStartupContext(resolvedFamiliarWorkspace),
+    skipKnowledgeVault ? Promise.resolve([]) : readKnowledgeVaultForPrompt(body.familiarId),
+    skipKnowledgeVault ? Promise.resolve([]) : listCollections(),
+    body.sessionId || body.origin === "enhance"
+      ? Promise.resolve({ block: null, loaded: [], clamped: [] })
+      : buildFamiliarContractContext(body.familiarId),
+  ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
   const operatorProfileContext = body.sessionId
     ? null
     : buildOperatorProfileContext(config.profile);
-  // Knowledge Vault — curated, cross-harness reference knowledge, separate from
-  // memory. Injected here so every harness (claude/codex/hermes/openclaw) that
-  // consumes `harnessPrompt` below receives the same authoritative context.
-  //
-  // Except for `enhance`: that origin is the one-shot utility lane (prompt
-  // enhance, reply recommendation, gh review draft, thread reflection). Those
-  // runs are self-contained — their whole input is in the prompt — so curated
-  // repo reference material is pure ballast. It actively corrupted the thread
-  // self-report signal: reflection runs inherited the vault and then rated
-  // their OWN view as `critical` context pressure ("the actual exchange is
-  // truncated while a very large knowledge vault dominates the context"),
-  // reporting pressure that the thread being judged never had.
-  const skipKnowledgeVault = body.origin === "enhance";
-  const knowledgeVaultEntries = skipKnowledgeVault
-    ? []
-    : await readKnowledgeVaultForPrompt(body.familiarId);
-  const knowledgeVaultCollections = skipKnowledgeVault ? [] : await listCollections();
-
-  // Familiar Contract — SOUL.md / IDENTITY.md from the familiar's own workspace.
-  // The identity canon injected on every turn asserts these files define the
-  // familiar; until cave-gw3iq chat never actually loaded them, so the claim was
-  // unbacked in the one surface users spend most of their time in.
-  //
-  // New sessions only, matching the operator profile: a resumed conversation
-  // already carries the block in its transcript, and re-sending several KB of
-  // identity prose on every turn is exactly the imbalance this fix is meant to
-  // correct — not to invert.
-  //
-  // `enhance` is skipped for the same reason it skips the Knowledge Vault: that
-  // origin is the one-shot utility lane (prompt enhance, reply recommendation,
-  // gh review draft, thread reflection), whose entire input is already in the
-  // prompt. Persona prose there is pure ballast.
-  //
-  // MEMORY.md is deliberately excluded — see FamiliarContractBlockOptions. Chat
-  // already injects today's daily memory as its own startup-context block.
-  const familiarContract =
-    body.sessionId || body.origin === "enhance"
-      ? { block: null, loaded: [], clamped: [] }
-      : await buildFamiliarContractContext(body.familiarId);
   const familiarContractBlock = familiarContract.block;
 
   // Reuse the task card already loaded to authorize this reserved handoff.
@@ -4774,7 +4752,7 @@ async function postAdmittedChat(
                     const vaultKey = localCodexKey ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
                     const entry = loadVaultMap(true)[vaultKey];
                     const key = entry && isVaultKeyGrantedTo(entry, body.familiarId)
-                      ? resolveVaultManagedSecret(vaultKey, entry)?.trim()
+                      ? (await resolveVaultManagedSecretAsync(vaultKey, entry))?.trim()
                       : undefined;
                     if (!key) {
                       launchFailure = {

@@ -20,7 +20,7 @@
  * memory.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
@@ -390,6 +390,7 @@ export function saveVaultMap(map: VaultMap): void {
   }
   _vaultMap = map; // bust cache
   _vaultMapMeta = null;
+  clearVaultRefCache();
 }
 
 // ── op resolver ───────────────────────────────────────────────────────────────
@@ -456,14 +457,92 @@ function refFailureCacheMs(): number {
   return Number.isFinite(raw) && raw >= 0 ? raw : 5_000;
 }
 
+function refSuccessCacheMs(): number {
+  const raw = Number(process.env.COVEN_CAVE_REF_SUCCESS_CACHE_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 60_000;
+}
+
 export type VaultResolutionOptions = {
   deadlineMs?: number;
 };
 
 const failedRefUntil = new Map<string, number>();
+const resolvedRefCache = new Map<string, { value: string; expiresAt: number }>();
+
+/** Clear in-memory CLI ref caches (called on vault mutations and in tests). */
+export function clearVaultRefCache(): void {
+  failedRefUntil.clear();
+  resolvedRefCache.clear();
+}
+
+function getCachedResolvedRef(ref: string): string | null {
+  const hit = resolvedRefCache.get(ref);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    resolvedRefCache.delete(ref);
+    return null;
+  }
+  return hit.value;
+}
+
+function setCachedResolvedRef(ref: string, value: string): void {
+  const ttl = refSuccessCacheMs();
+  if (ttl <= 0) return;
+  resolvedRefCache.set(ref, { value, expiresAt: Date.now() + ttl });
+}
 
 function isTimeoutError(e: unknown): boolean {
-  return !!e && typeof e === "object" && (e as NodeJS.ErrnoException).code === "ETIMEDOUT";
+  if (!e || typeof e !== "object") return false;
+  const err = e as NodeJS.ErrnoException & { killed?: boolean };
+  return err.code === "ETIMEDOUT" || Boolean(err.killed && err.signal === "SIGTERM");
+}
+
+function execFileAsync(
+  cli: "op" | "dcli",
+  args: string[],
+  timeout: number,
+  env: NodeJS.ProcessEnv,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      cli,
+      args,
+      {
+        encoding: "utf8",
+        timeout: Math.max(1, timeout),
+        env,
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error) reject(error);
+        else resolve(String(stdout ?? "").trim());
+      },
+    );
+  });
+}
+
+async function cliReadAsync(
+  cli: "op" | "dcli",
+  ref: string,
+  options: VaultResolutionOptions = {},
+): Promise<string | null> {
+  const remainingMs = () => options.deadlineMs === undefined
+    ? Number.POSITIVE_INFINITY
+    : Math.max(0, options.deadlineMs - Date.now());
+  if (remainingMs() <= 0) return null;
+  const env = resolverEnv();
+  const run = (timeout: number) =>
+    execFileAsync(cli, ["read", ref], Math.max(1, Math.min(timeout, remainingMs())), env);
+  try {
+    return (await run(refReadTimeoutMs())) || null;
+  } catch (e) {
+    if (!isTimeoutError(e) || remainingMs() <= 0) return null;
+    try {
+      return (await run(refReadRetryTimeoutMs())) || null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 /** Run `<cli> read <ref>`, retrying once with a longer timeout if the first
@@ -546,12 +625,33 @@ export function validateRef(ref: unknown): string | null {
 
 /** Resolve a secret reference via the appropriate CLI, dispatching by scheme. */
 function readRef(ref: string, options?: VaultResolutionOptions): string | null {
+  const cached = getCachedResolvedRef(ref);
+  if (cached !== null) return cached;
   if ((failedRefUntil.get(ref) ?? 0) > Date.now()) return null;
   const value = ref.startsWith(DL_REF_PREFIX)
     ? dcliRead(ref, options)
     : opRead(ref, options);
   if (value) {
     failedRefUntil.delete(ref);
+    setCachedResolvedRef(ref, value);
+  } else {
+    failedRefUntil.set(ref, Date.now() + refFailureCacheMs());
+  }
+  return value;
+}
+
+/** Async non-blocking variant of readRef for request hot paths (chat send). */
+async function readRefAsync(ref: string, options?: VaultResolutionOptions): Promise<string | null> {
+  const cached = getCachedResolvedRef(ref);
+  if (cached !== null) return cached;
+  if ((failedRefUntil.get(ref) ?? 0) > Date.now()) return null;
+  const invalid = ref.startsWith(DL_REF_PREFIX) ? validateDashlaneRef(ref) : validateOpRef(ref);
+  if (invalid) return null;
+  const cli = ref.startsWith(DL_REF_PREFIX) ? "dcli" : "op";
+  const value = await cliReadAsync(cli, ref, options);
+  if (value) {
+    failedRefUntil.delete(ref);
+    setCachedResolvedRef(ref, value);
   } else {
     failedRefUntil.set(ref, Date.now() + refFailureCacheMs());
   }
@@ -574,6 +674,52 @@ export function resolveVaultManagedSecret(
     return getLocalEncryptedSecret(key)?.trim() || undefined;
   }
   return entry.ref ? readRef(entry.ref, options) || undefined : undefined;
+}
+
+/** Non-blocking async variant of resolveVaultManagedSecret (never blocks Node event loop). */
+export async function resolveVaultManagedSecretAsync(
+  key: string,
+  entry = loadVaultMap()[key],
+  options?: VaultResolutionOptions,
+): Promise<string | undefined> {
+  if (!entry) return undefined;
+  if (entry.storage === "environment") return undefined;
+  if (needsReferenceConfirmation(entry)) return undefined;
+  if (entry.storage === "encrypted") {
+    return getLocalEncryptedSecret(key)?.trim() || undefined;
+  }
+  return entry.ref ? (await readRefAsync(entry.ref, options)) || undefined : undefined;
+}
+
+/** Non-blocking async variant of resolveCachedVaultManagedSecret. */
+export async function resolveCachedVaultManagedSecretAsync(
+  key: string,
+  entry = loadVaultMap()[key],
+  options?: VaultResolutionOptions,
+): Promise<string | undefined> {
+  if (!entry || entry.storage === "environment") return undefined;
+  if (needsReferenceConfirmation(entry)) return undefined;
+  const rawCurrent = process.env[key];
+  const current = rawCurrent?.trim();
+  if (
+    current
+    && rawCurrent
+    && currentMirroredMetadata(key, rawCurrent)?.source === "vault"
+  ) {
+    return current;
+  }
+
+  const value = await resolveVaultManagedSecretAsync(key, entry, options);
+  if (!value || current) return value;
+  const storage = entry.storage === "encrypted"
+    ? "encrypted"
+    : entry.ref
+      ? refStorage(entry.ref)
+      : null;
+  if (storage) {
+    mirrorVaultSecretToProcessEnv(key, value, { source: "vault", storage });
+  }
+  return value;
 }
 
 /** Resolve one declared Vault backend and reuse only values cached by the Vault. */
