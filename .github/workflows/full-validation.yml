@@ -66,6 +66,16 @@ jobs:
       NEXT_PUBLIC_CAVE_ROOMS: "all"
       NEXT_PUBLIC_CAVE_CRAFTS: "1"
     steps:
+      - name: Validate candidate ref is an immutable commit SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref='${{ inputs.ref }}'
+          if [[ ! "$ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Invalid inputs.ref: expected a full 40-character commit SHA."
+            exit 1
+          fi
+
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.ref }}

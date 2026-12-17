@@ -59,6 +59,10 @@ const frontendBuild = ciWorkflow.jobs.build;
 const paths = ciWorkflow.jobs.paths;
 assert.equal(prChecks.name, "PR checks");
 assert.equal(frontendBuild.name, "Frontend build");
+const gateNodeSetup = frontendBuild.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+assert.equal(gateNodeSetup.with["node-version"], 24);
+assert.equal(gateNodeSetup.with.cache, undefined, "the final gate does not install dependencies or cache pnpm");
+assert.ok(!frontendBuild.steps.some((step) => step.uses?.startsWith("pnpm/action-setup@")));
 assert.deepEqual(ciWorkflow.permissions, {
   actions: "read",
   contents: "read",
