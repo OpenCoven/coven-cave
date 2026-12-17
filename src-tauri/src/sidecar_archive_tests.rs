@@ -631,6 +631,31 @@ fn rejects_a_payload_digest_mismatch_without_activation() {
     fs::remove_dir_all(root).expect("remove test root");
 }
 
+#[test]
+fn rejects_an_archive_digest_mismatch_without_activation() {
+    let root = test_root("archive-digest");
+    let (archive, manifest_path, _) = write_fixture(&root);
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest_path).expect("read manifest"))
+            .expect("parse manifest");
+    manifest["archiveSha256"] = serde_json::json!("f".repeat(64));
+    fs::write(
+        &manifest_path,
+        serde_json::to_vec(&manifest).expect("serialize mismatched manifest"),
+    )
+    .expect("write mismatched manifest");
+    let cache = root.join("cache");
+
+    let error = prepare_runtime_from_files(&archive, &manifest_path, &cache)
+        .expect_err("archive digest mismatch must fail");
+    assert!(error.contains("archive SHA-256"));
+    assert!(!fs::read_dir(&cache)
+        .expect("read cache")
+        .filter_map(Result::ok)
+        .any(|entry| entry.path().is_dir()));
+    fs::remove_dir_all(root).expect("remove test root");
+}
+
 fn write_complete_marker(runtime: &Path, payload: char, tree: char) {
     fs::write(
         runtime.join(".complete.json"),
