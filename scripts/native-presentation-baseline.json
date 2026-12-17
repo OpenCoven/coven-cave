@@ -198,8 +198,8 @@
       "input  bg-transparent flex-1 min-w-0 outline-none placeholder:text-bui-ink-3 text-[length:var(--text-base)] text-bui-ink": 1
     },
     "src/components/vault-panel.tsx": {
-      "button  focus-ring vault-action-btn": 3,
-      "button  focus-ring vault-btn": 3,
+      "button  focus-ring vault-action-btn": 2,
+      "button  focus-ring vault-btn": 2,
       "button  focus-ring vault-btn vault-paste-button": 2
     },
     "src/components/voice-call-overlay.tsx": {

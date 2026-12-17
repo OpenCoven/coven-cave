@@ -36,7 +36,7 @@ assert.doesNotMatch(
 assert.match(settings, /import type \{ FamiliarSettingsTab \} from "@\/lib\/chat-tab-events"/);
 assert.match(settings, /\{ id: "chat", label: "Chat",/);
 assert.match(settings, /item.id === "chat" \? <ChatSettingsView \/>/);
-assert.match(settings, /<VaultPanel[\s\S]{0,100}familiarId=\{familiar\.id\}/);
+assert.match(settings, /<VaultPanel[\s\S]{0,100}familiarId=\{familiar\.id\} familiarName=\{familiar\.display_name\}/);
 assert.match(settings, /familiar\.id/);
 assert.match(settings, /allFamiliars/);
 assert.match(settings, /<Tabs<FamiliarSettingsTab>/);
@@ -51,8 +51,12 @@ assert.match(settings, /identityVisited \|\| displayedTab === "identity"/,
   "explicit-save identity drafts survive section navigation");
 assert.doesNotMatch(settings, /<Activity/,
   "hiding Identity must not run undoable lifecycle transaction cleanup");
-assert.match(settings, /orientation="vertical"/);
-assert.match(settings, /Studio section/);
+// #7112: one slim section bar in the heading row, not a side list plus a
+// separate phone picker. The same tabs serve every width.
+assert.doesNotMatch(settings, /orientation="vertical"|<select\b/);
+assert.match(settings, /variant="segment" indicator="slide"[\s\S]{0,160}ariaLabel="Studio sections"/);
+assert.match(settings, /<h3>\{current\.label\}<\/h3>/, "one heading names the open section");
+assert.match(settings, /<CovenMark className="familiar-studio-crown" \/>/, "the crown rests behind Studio");
 for (const editor of ["FamiliarStudioIdentityTab", "FamiliarStudioBrainTab", "FamiliarStudioMemoryTab", "VaultPanel", "ChatSettingsView"]) {
   assert.match(settings, new RegExp(`const ${editor} = dynamic\\(`), `${editor} loads on demand`);
 }
@@ -65,7 +69,11 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.familiar-tab__settings-body\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*min-height:\s*0;/,
+  /\.familiar-tab__settings-body\s*\{[^}]*flex:\s*1;\s*min-width:\s*0;\s*min-height:\s*0;/,
   "the nested settings body owns the remaining scrollable height",
 );
+const mark = readFileSync(new URL("./coven-mark.tsx", import.meta.url), "utf8");
+assert.match(mark, /aria-hidden/, "the crown is decoration");
+assert.match(mark, /fill="currentColor"/, "the crown takes the text color, never the accent");
+assert.match(styles, /\.familiar-studio-crown\s*\{[^}]*pointer-events:\s*none;/, "the crown never takes a click");
 console.log("familiar-tab-settings.test.ts: ok");
