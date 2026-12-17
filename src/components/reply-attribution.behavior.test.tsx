@@ -9,6 +9,7 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(async () => {
   await act(async () => renderer?.unmount());
   renderer = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 const text = "The tide turns at nine";
@@ -34,7 +35,14 @@ it("rechecks the displayed turn, then refuses a continuation without a second se
   vi.stubGlobal("FormData", class { get() { return "next"; } });
   await act(async () => { renderer = create(<LiveRegionProvider><ReplyAttribution sessionId="chat" turnId="reply" text={text} /></LiveRegionProvider>); });
   const status = () => renderer!.root.findByType(ReplyAttribution).findByProps({ role: "status" }).children.join("");
-  await act(async () => renderer!.root.findByType("button").props.onClick());
+  // The shared Button doesn't return the handler's promise, so act can't
+  // await it. Hold act open until the off-thread hash has resolved.
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  await act(async () => {
+    renderer!.root.findByType("button").props.onClick();
+    await vi.waitFor(() => expect(digest).toHaveBeenCalledOnce());
+    await digest.mock.results[0].value;
+  });
   expect(status()).toBe("Verified quotation from nova");
   await act(async () => renderer!.root.findByType("form").props.onSubmit({ preventDefault() {} }));
   expect(status()).toBe("Continuation unavailable. No new conversation started.");
