@@ -655,7 +655,7 @@ function FamiliarCapabilityPanel({
             { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
             { id: "mcp", label: "MCP" },
             { id: "projects", label: "Projects" },
-            { id: "settings", label: "Settings" },
+            { id: "settings", label: "Studio" },
           ]}
           value={section}
           onChange={selectSection}
@@ -664,7 +664,7 @@ function FamiliarCapabilityPanel({
         />
       </div>
 
-      {/* Settings and Projects are wide editors of their own: the hero keeps
+      {/* Studio and Projects are wide editors of their own: the hero keeps
           the name and drops the binding controls to leave them the room. */}
       <FamiliarIdentityHero
         familiar={familiar}

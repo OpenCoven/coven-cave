@@ -9,7 +9,7 @@ const styles = readFileSync(new URL("../styles/familiar-settings-navigation.css"
 
 assert.match(surface, /import \{ FamiliarSettingsSection \} from "@\/components\/familiar-tab-settings"/);
 assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "projects" \| "settings"/);
-assert.match(surface, /\{ id: "settings", label: "Settings" \}/);
+assert.match(surface, /\{ id: "settings", label: "Studio" \}/);
 assert.match(surface, /section === "settings" \? \([\s\S]{0,120}?<FamiliarSettingsSection/);
 assert.match(surface, /<FamiliarSettingsSection[\s\S]{0,500}?familiar=\{familiar\}/);
 assert.match(surface, /consumeFamiliarSettingsPending/);
@@ -52,7 +52,7 @@ assert.match(settings, /identityVisited \|\| displayedTab === "identity"/,
 assert.doesNotMatch(settings, /<Activity/,
   "hiding Identity must not run undoable lifecycle transaction cleanup");
 assert.match(settings, /orientation="vertical"/);
-assert.match(settings, /Settings section/);
+assert.match(settings, /Studio section/);
 for (const editor of ["FamiliarStudioIdentityTab", "FamiliarStudioBrainTab", "FamiliarStudioMemoryTab", "VaultPanel", "ChatSettingsView"]) {
   assert.match(settings, new RegExp(`const ${editor} = dynamic\\(`), `${editor} loads on demand`);
 }
