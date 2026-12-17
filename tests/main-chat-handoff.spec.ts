@@ -257,7 +257,7 @@ test("source-project denial stays unsent and can be retried in main Chat @canoni
     cancelable: true,
     detail: { familiarId: "cody", sourceSessionId: "cody-new", initialPrompt: "Retry this repair.", origin: "chat" },
   })));
-  const retry = page.getByRole("button", { name: "Retry pending chat" });
+  const retry = page.getByRole("region", { name: "Chat waiting to start" }).getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toBeVisible();
   expect(fixture.sends).toHaveLength(0);
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
@@ -299,7 +299,7 @@ test("primed main Chat requests keep their actor and enforce the target project 
     cancelable: true,
     detail: { familiarId: "nova", projectRoot: "/repo/alpha", initialPrompt: "Repair Alpha.", origin: "chat" },
   })));
-  await expect(page.getByRole("button", { name: "Retry pending chat" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chat waiting to start" }).getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   expect(fixture.projectAuthorityReads).toContain("nova");
   expect(fixture.sends).toHaveLength(0);
   await expect(fixture.main.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Unsent main draft");
@@ -307,7 +307,7 @@ test("primed main Chat requests keep their actor and enforce the target project 
     if (new URL(route.request().url()).searchParams.get("familiarId") !== "nova") return route.fallback();
     return route.fulfill({ json: { ok: true, projects: [{ id: "alpha", name: "Alpha", root: "/repo/alpha", access: "write" }] } });
   });
-  await page.getByRole("button", { name: "Retry pending chat" }).click();
+  await page.getByRole("region", { name: "Chat waiting to start" }).getByRole("button", { name: "Try again", exact: true }).click();
   await expect.poll(() => fixture.sends.length).toBe(1);
   expect(fixture.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: "/repo/alpha", prompt: "Repair Alpha." });
 });
@@ -388,7 +388,7 @@ test("a superseded source lookup cannot send or surface a stale failure", async 
     await expect(fixture.main.getByText(fixture.fixtureReply, { exact: true })).toBeVisible();
     blocked.resolve();
     await responded.promise;
-    await expect(page.getByRole("button", { name: "Retry pending chat" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Chat waiting to start" }).getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
     expect(fixture.sends.map((send) => send.prompt)).toEqual(["Replacement request."]);
   } finally {
     blocked.resolve();

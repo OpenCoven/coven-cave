@@ -889,6 +889,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         sessions={browseSessions}
         pendingProjectRoot={pendingProjectRoot}
         onRequestActor={onRequestNewChat}
+        onSeeAll={() => setView({ kind: "list" })}
         onPick={(familiarId) => {
           const next = selectFamiliarForChat(familiarId);
           setView({

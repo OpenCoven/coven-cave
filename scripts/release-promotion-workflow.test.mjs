@@ -65,7 +65,11 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
   const prChecks = ci.jobs["pr-checks"];
   const build = ci.jobs.build;
   const api = ci.jobs["api-tests"];
-  assert.equal(api.if, prChecks.if);
+  assert.equal(
+    api.if,
+    "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "API tests run when API-relevant paths are selected, and never for a moved recovery head",
+  );
   assert.equal(api.needs, "paths");
   assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
   const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
@@ -117,6 +121,42 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
 
   const health = await workflow("main-health.yml");
   assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
+});
+
+test("the runtime lane accepts the commit its run started from, and checks it before checkout (#7069)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const steps = (await workflow("sidecar-qualification.yml")).jobs.runtime.steps;
+  const checkoutIndex = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  const guards = steps.slice(0, checkoutIndex).filter((step) => typeof step.run === "string");
+  assert.ok(guards.some((step) => step.id === "trusted_ref"), "the trusted-ref guard runs before any checked-out code");
+  assert.ok(!steps.slice(checkoutIndex).some((step) => step.id === "trusted_ref"));
+  for (const step of guards) {
+    assert.doesNotMatch(step.run, /\$\{\{/, `${step.name ?? step.id} reads inputs through env, never inline`);
+  }
+
+  const expressions = (ref, workflowSha) => ({
+    "${{ inputs.ref }}": ref,
+    "${{ inputs.platform }}": "ubuntu-24.04",
+    "${{ github.workflow_sha }}": workflowSha,
+  });
+  // Every pre-checkout guard must accept one and the same value: requiring
+  // both a commit SHA and the literal "main" refused every caller (#7069).
+  const passes = (ref, workflowSha) => guards.every((step) => {
+    const values = expressions(ref, workflowSha);
+    const env = Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => {
+      assert.ok(value in values, `unmodelled expression ${value}`);
+      return [name, values[value]];
+    }));
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
+      env: { PATH: process.env.PATH, RUNNER_OS: "Linux", ...env },
+      encoding: "utf8",
+    });
+    return result.status === 0;
+  });
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  assert.equal(passes(commit, commit), true, "nightly and tag-pushed candidates pass their run's own commit");
+  assert.equal(passes("main", commit), false, "a branch name is not an immutable revision");
+  assert.equal(passes("fedcba9876543210fedcba9876543210fedcba98", commit), false, "another commit is refused");
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
