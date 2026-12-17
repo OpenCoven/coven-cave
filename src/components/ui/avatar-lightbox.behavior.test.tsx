@@ -104,6 +104,7 @@ function makeNode(props) {
     nodeType: 1,
     scrollHeight: 240,
     offsetWidth: 240,
+    style: {},
     getBoundingClientRect: () => ({
       top: 100,
       left: 200,

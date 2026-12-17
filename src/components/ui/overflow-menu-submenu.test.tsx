@@ -55,6 +55,7 @@ function makeNode(props) {
     getBoundingClientRect() {
       return { top: 100, left: 200, right: 300, bottom: 132, width: 100, height: 32 };
     },
+    style: {},
     offsetWidth: 240,
     scrollHeight: 240,
     focus() {
