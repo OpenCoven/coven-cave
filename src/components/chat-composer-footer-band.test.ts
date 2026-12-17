@@ -298,9 +298,17 @@ assert.ok(
   ruleBody(sessionChromeCss, ".cave-chat-context-row").includes(`padding-inline: max(var(--space-4), ${columnInset});`),
   "the stats strip lines up with the column",
 );
-assert.ok(
-  ruleBody(transcriptCss, ".cave-chat-linear .cave-new-response-content").includes(`margin-right: max(0px, ${columnInset});`),
-  "Latest sits at the column's right edge",
+// #6927 item 14: Latest centres on the column (the column is centred in the
+// scroller), so it clears the right-aligned Show/Hide controls on tool blocks.
+assert.match(
+  ruleBody(transcriptCss, ".cave-new-response-content"),
+  /margin-inline:\s*auto;/,
+  "Latest centres on the reading column",
+);
+assert.doesNotMatch(
+  transcriptCss,
+  /\.cave-new-response-content\s*\{[^}]*margin-(?:left|right)\s*:/,
+  "no rule pushes Latest back to one edge of the column",
 );
 assert.doesNotMatch(
   transcriptCss,
