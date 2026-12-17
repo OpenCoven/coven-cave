@@ -518,7 +518,8 @@ export function MarketplaceViewSurface({
         } : entry));
         announce("Craft installed and verified", "polite");
       } else {
-        announce(updating ? `Updated ${plugin.displayName} to ${plugin.version}` : "Added to your setup", "polite");
+        if (updating) announce(`Updated ${plugin.displayName} to ${plugin.version}`, "polite");
+        else announce("Added to your setup", "polite");
       }
       invalidateSurfaceResources("marketplace:catalog");
       // Craft state is already updated above. Avoid replacing the visible

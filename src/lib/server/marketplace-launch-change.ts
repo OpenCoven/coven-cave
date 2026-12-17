@@ -17,7 +17,7 @@ import {
   type InstalledMap,
   type LaunchChange,
   type PluginManifest,
-} from "@/lib/marketplace-catalog";
+} from "../marketplace-catalog.ts";
 
 type Servers = PluginManifest["mcpServers"];
 

@@ -28,6 +28,7 @@ assert.match(source, /In Familiar › MCP, pick this server/, "detail says where
 assert.match(source, /onClick=\{onAdd\}>\s*Update to \{plugin\.launchChange\.to\}/, "detail records the update by installing the current version");
 const view = await readFile(new URL("../marketplace-view.tsx", import.meta.url), "utf8");
 assert.match(view, /if \(!updating\) setInstalled\(id, false\)/, "a failed update leaves the older version installed");
+assert.match(view, /if \(updating\) announce\(`Updated \$\{plugin\.displayName\} to \$\{plugin\.version\}`, "polite"\)/, "an update says which version it recorded");
 
 // ── Previews replace bare ids ────────────────────────────────────────────────
 assert.match(
