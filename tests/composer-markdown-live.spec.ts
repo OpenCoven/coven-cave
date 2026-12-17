@@ -201,34 +201,23 @@ test.describe("composer live markdown", () => {
     await input.fill(long);
     await expect(layer(page)).toHaveAttribute("data-active", "true");
 
-    const capped = await page.evaluate(() => {
-      const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap");
-      const textarea = wrap?.querySelector<HTMLTextAreaElement>(".cave-composer-input");
-      const decoration = wrap?.querySelector<HTMLElement>(".cave-composer-md-layer");
-      if (!textarea || !decoration) return null;
+    // The layer is clipped to the textarea's box, not to its wrapper's. It
+    // follows on the browser's next frame, so wait for the frame, not a clock.
+    const boxes = () => page.evaluate(() => {
+      const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap")!;
+      const textarea = wrap.querySelector<HTMLTextAreaElement>(".cave-composer-input")!;
+      const decoration = wrap.querySelector<HTMLElement>(".cave-composer-md-layer")!;
       return {
         scrolls: textarea.scrollHeight > textarea.clientHeight,
-        textareaClient: textarea.clientHeight,
-        layerClient: decoration.clientHeight,
+        sameHeight: decoration.clientHeight === textarea.clientHeight,
+        scrolled: textarea.scrollTop,
+        sameScroll: decoration.scrollTop === textarea.scrollTop,
       };
     });
-    expect(capped).not.toBeNull();
-    expect(capped!.scrolls).toBe(true);
-    // The layer is clipped to the textarea's box, not to its wrapper's.
-    expect(capped!.layerClient).toBe(capped!.textareaClient);
+    await expect.poll(boxes).toMatchObject({ scrolls: true, sameHeight: true, sameScroll: true });
 
-    const followed = await page.evaluate(async () => {
-      const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap");
-      const textarea = wrap?.querySelector<HTMLTextAreaElement>(".cave-composer-input");
-      const decoration = wrap?.querySelector<HTMLElement>(".cave-composer-md-layer");
-      if (!textarea || !decoration) return null;
-      textarea.scrollTop = 120;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      return { textarea: textarea.scrollTop, layer: decoration.scrollTop };
-    });
-    expect(followed).not.toBeNull();
-    expect(followed!.textarea).toBeGreaterThan(0);
-    expect(followed!.layer).toBe(followed!.textarea);
+    await input.evaluate((el) => { el.scrollTop = 120; });
+    await expect.poll(boxes).toEqual({ scrolls: true, sameHeight: true, scrolled: 120, sameScroll: true });
   });
 
   test("the draft stays plain, selectable markdown text behind the decoration", async ({ page }) => {
@@ -362,18 +351,19 @@ test.describe("composer live markdown", () => {
     const body = Array.from({ length: 40 }, (_, i) => `const value${i} = await load("item-${i}", { retries: ${i}, label: "a line long enough to wrap on a phone" });`).join("\n");
     await input.fill(`\`\`\`ts\n${body}\n\`\`\``);
     await expect(layer(page)).toHaveAttribute("data-active", "true");
-    const followed = await page.evaluate(async () => {
+    await input.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const step = () => page.evaluate(() => {
       const wrap = document.querySelector<HTMLElement>(".cave-chat-linear .cave-composer-input-wrap")!;
       const textarea = wrap.querySelector<HTMLTextAreaElement>(".cave-composer-input")!;
       const painted = wrap.querySelector<HTMLElement>(".cave-composer-md-layer")!;
-      textarea.scrollTop = textarea.scrollHeight;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      return { scrolled: textarea.scrollTop, drift: Math.abs(textarea.scrollTop - painted.scrollTop), height: Math.abs(textarea.scrollHeight - painted.scrollHeight) };
+      return {
+        scrolled: textarea.scrollTop > 0,
+        // Rounding may add up over many lines; a wrap difference is a whole line.
+        drift: Math.abs(textarea.scrollTop - painted.scrollTop) <= 1,
+        height: Math.abs(textarea.scrollHeight - painted.scrollHeight) < 5,
+      };
     });
-    expect(followed.scrolled).toBeGreaterThan(0);
-    expect(followed.drift).toBeLessThanOrEqual(1);
-    // Rounding may add up over many lines; a wrap difference is a whole line.
-    expect(followed.height).toBeLessThan(5);
+    await expect.poll(step).toEqual({ scrolled: true, drift: true, height: true });
   });
 
   test("a sent user turn renders markdown in its bubble", async ({ page }) => {
