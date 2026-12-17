@@ -122,6 +122,24 @@
 
 .cave-launch__card-go { color: var(--text-muted); flex: none; }
 
+/* The message you can write before choosing who it's for (#7087). */
+.cave-launch__message .ui-field__label {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.cave-launch__message .ui-text-area {
+  border-color: var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  padding: var(--space-3) var(--space-4);
+  resize: none;
+  field-sizing: content;
+  max-height: calc(var(--space-10) * 5);
+}
+
+.cave-launch__more { display: inline-flex; align-items: center; gap: var(--space-1); }
+
 /* Who is this chat with? A label and the Read-only switch share one row. */
 .cave-launch__section-head {
   display: flex;
@@ -384,7 +402,32 @@
   min-width: 0;
 }
 
-.cave-launch__recent-title { font-size: var(--text-sm); }
+/* Two lines before a title is cut; the rest is in its tooltip. */
+.cave-launch__recent-title {
+  display: -webkit-box;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The app's status words, coloured toward the text so they read on any theme. */
+.cave-launch__recent-state { --state: var(--status-awaiting); color: color-mix(in oklch, var(--state) 60%, var(--text-primary)); font-weight: 600; }
+.cave-launch__recent-state::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--state);
+  vertical-align: 0.1em;
+}
+.cave-launch__recent-state[data-lifecycle="running"] { --state: var(--status-running); }
+.cave-launch__recent-state[data-lifecycle="blocked"] { --state: var(--status-blocked); }
+.cave-launch__recent-state[data-lifecycle="failed"] { --state: var(--status-failed); }
 
 .cave-launch__recent-actions {
   display: inline-flex;

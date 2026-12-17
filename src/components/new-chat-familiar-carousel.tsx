@@ -65,6 +65,11 @@ export function NewChatFamiliarCarousel({ familiars, sessions, readOnly, onStart
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    // A held Enter that arrived from the message box must not press a card.
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     const cards = [...(listRef.current?.querySelectorAll<HTMLButtonElement>("[data-fam-card]") ?? [])];
     const current = cards.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0) return;
