@@ -5,7 +5,6 @@ import { useId, useMemo, useRef, useState } from "react";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { Popover } from "@/components/ui/popover";
@@ -43,6 +42,7 @@ import {
 } from "./project-bits";
 import { ProjectSourcesTab } from "./project-sources-tab";
 import { ProjectAccessTab, ProjectSettingsTab, ProjectTasksTab, TaskAction, type TaskTransition } from "./project-tabs";
+import { ProjectFirstChat, type ChatBlock, type ChatStarter } from "./project-first-chat";
 import type { IndexRow } from "./projects-index-views";
 
 export type ProjectDetailProps = {
@@ -129,6 +129,11 @@ export function ProjectDetail(props: ProjectDetailProps) {
         ? "Grant a familiar access first."
         : null;
   const chatBlockedId = `${idPrefix}-chat-blocked`;
+  const starters = useMemo<ChatStarter[]>(() => reach
+    .map((cell) => ({ familiar: familiarById.get(cell.familiarId), canEdit: cell.state === "write" }))
+    .filter((starter): starter is ChatStarter => Boolean(starter.familiar))
+    .sort((a, b) => Number(b.familiar.id === chatFamiliarId) - Number(a.familiar.id === chatFamiliarId)),
+  [reach, familiarById, chatFamiliarId]);
 
   const startChat = () => {
     if (chatFamiliarId && !chatBlocked) props.onStartChat(chatFamiliarId);
@@ -136,6 +141,15 @@ export function ProjectDetail(props: ProjectDetailProps) {
   const goTab = (next: ProjectTab) => {
     if (next !== "tasks") setTaskFilter(null);
     props.onTab(next);
+  };
+  // The same three blocks as New chat's, each with its fix.
+  const chatBlock: ChatBlock | null = !chatBlocked ? null : {
+    reason: chatBlocked,
+    ...(!project.rootRealpath
+      ? { label: "Confirm folder", run: async () => confirmRootError(await props.onConfirmRoot()) }
+      : props.accessUnavailable
+        ? { label: "Retry", run: props.onRetryAccess }
+        : { label: "Choose who can work here", run: () => goTab("access") }),
   };
   const newTask = () => {
     setTaskFilter(null);
@@ -246,8 +260,9 @@ export function ProjectDetail(props: ProjectDetailProps) {
             familiarById={familiarById}
             reach={reach}
             openTasks={openTasks}
-            chatBlocked={chatBlocked}
-            onStartProjectChat={startChat}
+            starters={starters}
+            // The Overview's own banner above already confirms the folder.
+            chatBlock={project.rootRealpath ? chatBlock : { reason: "Confirm the folder above to start chatting." }}
           />
         ) : tab === "chats" ? (
           <ProjectChats
@@ -255,8 +270,9 @@ export function ProjectDetail(props: ProjectDetailProps) {
             onArchiveChat={archiveChat}
             now={now}
             familiarById={familiarById}
-            chatBlocked={chatBlocked}
-            onStartProjectChat={startChat}
+            starters={starters}
+            chatBlock={chatBlock}
+            onStartChat={props.onStartChat}
             onOpenSession={props.onOpenSession}
           />
         ) : tab === "tasks" ? (
@@ -322,21 +338,22 @@ export function ProjectDetail(props: ProjectDetailProps) {
 
 type FamiliarLookup = ReadonlyMap<string, ResolvedFamiliar>;
 
+/** What to say when confirming the folder didn't work, or null when it did. */
+function confirmRootError(result: ConfirmProjectRootResult): string | null {
+  if (result.ok) return null;
+  return result.error === "root does not exist"
+    ? "Couldn’t confirm the folder: it no longer exists."
+    : `Couldn’t confirm the folder: ${result.error}`;
+}
+
 function ConfirmFolderBanner({ onConfirmRoot }: { onConfirmRoot: () => Promise<ConfirmProjectRootResult> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const confirm = async () => {
     setBusy(true);
     setError(null);
-    const result = await onConfirmRoot();
+    setError(confirmRootError(await onConfirmRoot()));
     setBusy(false);
-    if (!result.ok) {
-      setError(
-        result.error === "root does not exist"
-          ? "Couldn’t confirm the folder: it no longer exists."
-          : `Couldn’t confirm the folder: ${result.error}`,
-      );
-    }
   };
   return (
     <section className="cave-projects__banner" aria-label="Folder not confirmed">
@@ -450,14 +467,15 @@ function ProjectOverview({
   familiarById,
   reach,
   openTasks,
-  chatBlocked,
+  starters,
+  chatBlock,
   onTab,
   onOpenSession,
   onOpenTask,
   onTransitionTask,
   onConfirmRoot,
   onRetryTasks,
-  onStartProjectChat,
+  onStartChat,
   onOpenTaskState,
   onNewTask,
   onArchiveChat,
@@ -465,8 +483,8 @@ function ProjectOverview({
   familiarById: FamiliarLookup;
   reach: readonly AccessCell[];
   openTasks: readonly Card[];
-  chatBlocked: string | null;
-  onStartProjectChat: () => void;
+  starters: readonly ChatStarter[];
+  chatBlock: ChatBlock | null;
   onOpenTaskState: (bucket: TaskBucket) => void;
   onNewTask: () => void;
   onArchiveChat: (session: SessionRow) => Promise<void>;
@@ -519,17 +537,7 @@ function ProjectOverview({
             action={chats.length > recent.length ? <MoreButton onClick={() => onTab("chats")}>All chats</MoreButton> : null}
           />
           {recent.length === 0 ? (
-            <EmptyState
-              compact
-              icon="ph:chats-circle"
-              headline="No chats in this project"
-              subtitle={chatBlocked ?? "Start one to put a familiar to work here."}
-              actions={chatBlocked ? undefined : (
-                <Button variant="secondary" size="sm" leadingIcon="ph:chats-circle" onClick={onStartProjectChat}>
-                  New chat
-                </Button>
-              )}
-            />
+            <ProjectFirstChat compact starters={starters} blocked={chatBlock} onStart={onStartChat} />
           ) : (
             <ul className="cave-projects__chat-list">
               {recent.map((chat) => (
@@ -685,16 +693,18 @@ function ProjectChats({
   chats,
   now,
   familiarById,
-  chatBlocked,
-  onStartProjectChat,
+  starters,
+  chatBlock,
+  onStartChat,
   onOpenSession,
   onArchiveChat,
 }: {
   chats: readonly SessionRow[];
   now: number;
   familiarById: FamiliarLookup;
-  chatBlocked: string | null;
-  onStartProjectChat: () => void;
+  starters: readonly ChatStarter[];
+  chatBlock: ChatBlock | null;
+  onStartChat: (familiarId: string) => void;
   onOpenSession: (sessionId: string, familiarId?: string | null) => void;
   onArchiveChat: (session: SessionRow) => Promise<void>;
 }) {
@@ -702,16 +712,7 @@ function ProjectChats({
 
   if (chats.length === 0) {
     return (
-      <EmptyState
-        icon="ph:chats-circle"
-        headline="No chats in this project"
-        subtitle={chatBlocked ?? "Start one to put a familiar to work here."}
-        actions={chatBlocked ? undefined : (
-          <Button variant="primary" size="sm" leadingIcon="ph:chats-circle" onClick={onStartProjectChat}>
-            New chat
-          </Button>
-        )}
-      />
+      <ProjectFirstChat starters={starters} blocked={chatBlock} onStart={onStartChat} />
     );
   }
   const rows = (list: readonly SessionRow[]) => (

@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { authenticateProjectFolder } from "@/lib/server/native-folder-authentication";
+import { checkProjectFolder } from "@/lib/server/project-folder-check";
 import { confirmProjectFolderWithHuman } from "@/lib/server/project-folder-confirmation";
 import { NextResponse } from "next/server";
 
@@ -30,6 +31,17 @@ async function resolveFolderBlockers(projectId: string, evidence: string): Promi
   } catch (error) {
     console.warn(`[projects] could not resolve folder blockers for ${projectId}:`, error instanceof Error ? error.message : error);
   }
+}
+
+/** Whether this project's folder is still the confirmed one (#7130). It reads
+ *  only, so settings can look before offering to confirm. */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectNonLocalRequest(req);
+  if (denied) return denied;
+  const { id } = await params;
+  const project = (await loadProjects()).find((entry) => entry.id === id);
+  if (!project) return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
+  return NextResponse.json({ ok: true, folder: checkProjectFolder(project) });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
