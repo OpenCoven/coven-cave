@@ -1973,20 +1973,29 @@ async function postAdmittedChat(
       )
     : [];
   const skipKnowledgeVault = body.origin === "enhance";
+  const dailyMemoryPromise = metaRun
+    ? Promise.resolve(null)
+    : readFamiliarDailyMemoryStartupContext(
+        resolvedFamiliarWorkspace,
+      );
+  const knowledgeVaultEntriesPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : readKnowledgeVaultForPrompt(body.familiarId);
+  const knowledgeVaultCollectionsPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : listCollections();
+  const familiarContract =
+    body.sessionId || body.origin === "enhance"
+      ? { block: null, loaded: [], clamped: [] }
+      : await buildFamiliarContractContext(body.familiarId);
   const [
     dailyMemoryContext,
     knowledgeVaultEntries,
     knowledgeVaultCollections,
-    familiarContract,
   ] = await Promise.all([
-    metaRun
-      ? Promise.resolve(null)
-      : readFamiliarDailyMemoryStartupContext(resolvedFamiliarWorkspace),
-    skipKnowledgeVault ? Promise.resolve([]) : readKnowledgeVaultForPrompt(body.familiarId),
-    skipKnowledgeVault ? Promise.resolve([]) : listCollections(),
-    body.sessionId || body.origin === "enhance"
-      ? Promise.resolve({ block: null, loaded: [], clamped: [] })
-      : buildFamiliarContractContext(body.familiarId),
+    dailyMemoryPromise,
+    knowledgeVaultEntriesPromise,
+    knowledgeVaultCollectionsPromise,
   ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
