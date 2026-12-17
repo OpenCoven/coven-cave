@@ -496,12 +496,14 @@
   stroke: color-mix(in oklch, var(--foreground) 10%, transparent);
   stroke-width: 9;
 }
-.fa-ring__value {
-  fill: none;
-  stroke: var(--fa-ring-color);
-  stroke-width: 9;
-  stroke-linecap: round;
-  transition: stroke-dasharray var(--duration-slow) var(--ease-standard);
+/* The arc is a radial bar chart (familiar-trust-ring.recharts.tsx). Its track
+   is the same faint ring the empty state draws, not the chart default. */
+.fa-ring__chart {
+  width: 100%;
+  height: 100%;
+}
+.fa-ring .fa-ring__chart .recharts-radial-bar-background-sector {
+  fill: color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 .fa-ring__label {
   position: absolute;
@@ -1114,10 +1116,20 @@
   color: var(--text-primary);
 }
 .fa-stat__row--fail svg { color: var(--color-danger); flex: none; }
-.fa-stat__split { display: flex; gap: 3px; margin-top: 1px; }
-.fa-stat__split i { height: 4px; border-radius: var(--radius-pill); }
+/* Accepted against rejected, by the chart rules: a 2px gap of surface between
+   the two parts, and the rejected part hatched as well as red, because red
+   beside green is the pair colour-blind readers lose. */
+.fa-stat__split { display: flex; gap: 2px; margin-top: 1px; }
+.fa-stat__split i { height: 6px; border-radius: var(--radius-pill); }
 .fa-stat__split .is-pass { flex-grow: var(--fa-pass, 1); background: var(--color-success); }
-.fa-stat__split .is-fail { flex-grow: var(--fa-fail, 1); background: var(--color-danger); }
+.fa-stat__split .is-fail {
+  flex-grow: var(--fa-fail, 1);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-danger) 0 2px,
+    color-mix(in oklch, var(--color-danger) 30%, transparent) 2px 4px
+  );
+}
 .fa-stat__meter {
   display: flex;
   align-items: center;
@@ -1153,18 +1165,9 @@
   color: var(--text-primary);
 }
 .fa-stat--pulse { gap: var(--space-1); }
-.fa-pulse-reading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-secondary); }
+.fa-pulse-reading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .fa-pulse-reading > b { color: var(--text-primary); }
 .fa-pulse-reading__last { margin-inline-start: auto; }
-.fa-stat--pulse .pulse-bars { height: var(--space-6); align-items: stretch; gap: calc(var(--space-1) / 2); }
-.fa-stat--pulse .pulse-bars__day {
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  background: transparent;
-}
-.fa-stat--pulse .pulse-bars__day i { width: min(65%, var(--space-4)); border-radius: var(--radius-sm); background: var(--accent-presence); }
-.fa-stat--pulse .pulse-bars__day.is-empty i { background: var(--border-strong); }
-.fa-stat--pulse .pulse-bars__day:is(:hover, :focus-visible, .is-selected) { background: var(--bg-hover); }
 
 /* ── Band headers (shared by the strip, panels and overlays) ────────────── */
 .fa-band-head {
@@ -1498,12 +1501,6 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
-.fa-trend__spark { margin: 0; }
-.fa-trend__spark figcaption {
-  margin-top: var(--space-1);
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
 .fa-trend__empty { margin: 0; font-size: var(--text-2xs); color: var(--text-muted); }
 .fa-trend-chip {
   display: inline-flex;
@@ -1694,28 +1691,6 @@
   font-size: var(--text-2xs);
   color: var(--text-secondary);
 }
-.fa-thread-contexts { display: flex; justify-content: flex-end; gap: 5px; flex-wrap: wrap; }
-.fa-thread-pill {
-  font-size: var(--text-2xs);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  text-transform: capitalize;
-}
-.fa-thread-pill b { font-weight: 600; color: var(--text-primary); }
-.fa-thread-pill--tight,
-.fa-thread-pill--excess {
-  border-color: color-mix(in oklch, var(--color-warning) 45%, transparent);
-  color: var(--color-warning);
-}
-.fa-thread-pill--tight b,
-.fa-thread-pill--excess b { color: inherit; }
-.fa-thread-pill--critical {
-  border-color: color-mix(in oklch, var(--color-danger) 50%, transparent);
-  color: var(--color-danger);
-}
-.fa-thread-pill--critical b { color: inherit; }
 
 /* ── Ledgers (report + session tables) ──────────────────────────────────── */
 .fa-ledger-tools {
@@ -2891,7 +2866,6 @@
   .fa-pulse-panel__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fa-thread-analysis__top { grid-template-columns: minmax(0, 1fr); }
   .fa-thread-context-card { align-items: flex-start; flex-direction: column; }
-  .fa-thread-contexts { justify-content: flex-start; }
   .fa-trust-modal { grid-template-columns: minmax(0, 1fr); align-items: flex-start; }
   .fa-trust-row { grid-template-columns: minmax(0, 1fr) auto auto auto; }
   .fa-trust-row__bar { grid-column: 1 / -1; grid-row: 2; }
@@ -3310,9 +3284,11 @@
    hides exactly that comparison. The year takes the full first row because a
    52-week grid needs the width; the quarter and the fortnight share the second
    row, where they are directly comparable to each other and to the year above.
-   Density shades are a color-mix ramp off --accent-presence, so the grid
-   survives all 12 palettes and both modes without a single literal colour. */
+   Density shades are a color-mix ramp off the first chart series colour, the
+   one the stat band's pulse chart draws the same sessions in, so the grid
+   survives every palette and both modes without a single literal colour. */
 .fa-lattice {
+  --fa-lattice-color: var(--chart-1);
   /* Host only. The container lives here so the query below asks how wide the
      LATTICE is, not how wide the analytics root is — this docks inside a panel
      narrower than that root. A container query also cannot restyle the element
@@ -3377,10 +3353,10 @@
   border-radius: 2px;
   background: var(--bg-hover);
 }
-.fa-lattice__day[data-step="1"] { background: color-mix(in oklch, var(--accent-presence) 28%, transparent); }
-.fa-lattice__day[data-step="2"] { background: color-mix(in oklch, var(--accent-presence) 52%, transparent); }
-.fa-lattice__day[data-step="3"] { background: color-mix(in oklch, var(--accent-presence) 76%, transparent); }
-.fa-lattice__day[data-step="4"] { background: var(--accent-presence); }
+.fa-lattice__day[data-step="1"] { background: color-mix(in oklch, var(--fa-lattice-color) 28%, transparent); }
+.fa-lattice__day[data-step="2"] { background: color-mix(in oklch, var(--fa-lattice-color) 52%, transparent); }
+.fa-lattice__day[data-step="3"] { background: color-mix(in oklch, var(--fa-lattice-color) 76%, transparent); }
+.fa-lattice__day[data-step="4"] { background: var(--fa-lattice-color); }
 /* The selected day stays findable in the year even though the click happened
    in the fortnight — that is the payoff of showing both at once. */
 .fa-lattice__day[data-selected="true"] {
@@ -3422,7 +3398,7 @@
   display: block;
   width: 100%;
   border-radius: var(--radius-sm);
-  background: var(--accent-presence);
+  background: var(--fa-lattice-color);
 }
 .fa-lattice__pulse-day[data-empty="true"] i {
   background: var(--bg-hover);
@@ -3432,7 +3408,7 @@
   cursor: pointer;
 }
 .fa-lattice__pulse-day:hover i {
-  background: color-mix(in oklch, var(--accent-presence) 70%, var(--text-primary));
+  background: color-mix(in oklch, var(--fa-lattice-color) 70%, var(--text-primary));
 }
 .fa-lattice__pulse-day[data-selected="true"] i {
   background: var(--text-primary);

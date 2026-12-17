@@ -15,7 +15,6 @@ import { COUNT_DEFINITIONS, COUNT_LABELS } from "@/lib/familiar-counts";
 import { RENOWN_TIERS } from "@/lib/familiar-renown";
 import { Modal } from "@/components/ui/modal";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { Sparkline, type SparkPoint } from "@/components/ui/sparkline";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { ThreadSignalsSection } from "@/components/thread-signals-section";
@@ -27,7 +26,9 @@ import {
   type DockAction,
 } from "@/components/familiar-analytics-dock";
 import { RunsPerDayChart, RuntimeSlicesChart } from "@/components/familiar-runtime-charts";
+import { ContextPressureChart, MetricRadarChart, SignalTrendChart } from "@/components/familiar-signal-charts";
 import { formatRuntimeDuration, formatRuntimePercent } from "@/lib/familiar-runtime-chart-data";
+import { hasSignalTrend } from "@/lib/familiar-signal-chart-data";
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_LENS,
@@ -69,7 +70,6 @@ import {
   buildThreadSignalReviewQueue,
   contextPressureLabel,
   deriveThreadScore,
-  type ContextPressure,
   type ThreadSelfReport,
 } from "@/lib/thread-self-report";
 
@@ -88,16 +88,6 @@ const THREAD_METRIC_IMPROVEMENT_COPY: Record<ThreadMetricKey, string> = {
   toolReliability: "Review failed tool paths and make the reliable fallback explicit in the familiar's loadout.",
   memoryRecall: "Capture durable decisions and retrieval cues before context pressure rises.",
   fileLocatability: "Pin canonical paths and search landmarks in the familiar's working memory.",
-};
-
-const CONTEXT_PRESSURES: ContextPressure[] = ["adequate", "tight", "excess", "critical"];
-
-// Plain-language explanation of each context-pressure bucket, for the pill tooltip.
-const CONTEXT_PRESSURE_HINT: Record<ContextPressure, string> = {
-  adequate: "Comfortable context headroom.",
-  tight: "Context was near the limit.",
-  excess: "More context than needed — wasted budget.",
-  critical: "Ran out of context.",
 };
 
 /** One thread-analysis metric row: averaged value bar + weight-aware tooltip
@@ -192,11 +182,6 @@ function TrendDeltaChip({ label, trend }: { label: string; trend: MetricTrend })
  */
 function ThreadTrendBlock({ trends }: { trends: SignalTrends }) {
   const overall = trends.overall;
-  const dataBuckets = trends.buckets.filter((bucket) => bucket.score !== null);
-  const points: SparkPoint[] = trends.buckets.map((bucket) => ({
-    label: `${bucket.label}${bucket.count > 0 ? ` · ${bucket.count} report${bucket.count === 1 ? "" : "s"}` : ""}`,
-    value: bucket.score,
-  }));
   const granularityNoun = trends.granularity === "week" ? "weeks" : "days";
   const windowPhrase = trends.scopeLabel;
 
@@ -223,17 +208,8 @@ function ThreadTrendBlock({ trends }: { trends: SignalTrends }) {
           {windowPhrase} · {trends.snapshotCount} report{trends.snapshotCount === 1 ? "" : "s"}
         </span>
       </div>
-      {dataBuckets.length >= 2 ? (
-        <figure
-          className="fa-trend__spark"
-          role="img"
-          aria-label={`Weighted thread score per ${trends.granularity} over the ${windowPhrase}: ${TREND_VERDICT_COPY[overall.direction].toLowerCase()}`}
-        >
-          <Sparkline points={points} color={trendTokenFor(overall.direction)} height={72} />
-          <figcaption aria-hidden>
-            Weighted score per {trends.granularity}, oldest to newest · hover for values
-          </figcaption>
-        </figure>
+      {hasSignalTrend(trends) ? (
+        <SignalTrendChart trends={trends} />
       ) : (
         <p className="fa-trend__empty">
           Trends appear once reports land on two different {granularityNoun.slice(0, -1)}s.
@@ -241,13 +217,6 @@ function ThreadTrendBlock({ trends }: { trends: SignalTrends }) {
       )}
     </div>
   );
-}
-
-/** Trend tone tokens: improving = presence accent, regressing = warning. */
-function trendTokenFor(direction: TrendDirection): string {
-  if (direction === "improving") return "var(--accent-presence)";
-  if (direction === "regressing") return "var(--color-warning)";
-  return "var(--text-muted)";
 }
 
 /**
@@ -321,17 +290,22 @@ const ThreadAnalysisBody = memo(function ThreadAnalysisBody({
           </ol>
         </aside>
       </div>
-      <div className="fa-thread-score-grid">
-        {confidence.metrics.map((metric) => (
-          <ThreadMetricBar
-            key={metric.key}
-            label={metric.label}
-            value={metric.value}
-            weight={metric.weight}
-            desc={THREAD_METRIC_COPY[metric.key]}
-            trend={trendByKey.get(metric.key)}
-          />
-        ))}
+      {/* The radar shows the shape of the latest period; the rows beside it
+          hold every number as text, so the chart is never the only way in. */}
+      <div className="fa-thread-shape">
+        <MetricRadarChart trends={trends} />
+        <div className="fa-thread-score-grid">
+          {confidence.metrics.map((metric) => (
+            <ThreadMetricBar
+              key={metric.key}
+              label={metric.label}
+              value={metric.value}
+              weight={metric.weight}
+              desc={THREAD_METRIC_COPY[metric.key]}
+              trend={trendByKey.get(metric.key)}
+            />
+          ))}
+        </div>
       </div>
       <div className="fa-thread-context-card">
         <div>
@@ -342,17 +316,7 @@ const ThreadAnalysisBody = memo(function ThreadAnalysisBody({
             {confidence.reportCount === 1 ? "" : "s"} ran tight, excess, or critical.
           </p>
         </div>
-        <div className="fa-thread-contexts" aria-label="Context pressure distribution">
-          {CONTEXT_PRESSURES.map((pressure) => (
-            <span
-              key={pressure}
-              className={`fa-thread-pill fa-thread-pill--${pressure}`}
-              title={`${pressure} — ${CONTEXT_PRESSURE_HINT[pressure]}`}
-            >
-              {pressure} <b>{confidence.contextCounts[pressure]}</b>
-            </span>
-          ))}
-        </div>
+        <ContextPressureChart counts={confidence.contextCounts} />
       </div>
       <div className="fa-thread-context-card">
         <div>
@@ -1789,11 +1753,7 @@ function TrustModal({
               <span>Evidence coverage</span>
               <b>{confidence.reportCount} thread report{confidence.reportCount === 1 ? "" : "s"}</b>
             </div>
-            {CONTEXT_PRESSURES.map((pressure) => (
-              <span key={pressure} className={`fa-thread-pill fa-thread-pill--${pressure}`}>
-                {pressure} <b>{confidence.contextCounts[pressure]}</b>
-              </span>
-            ))}
+            <ContextPressureChart counts={confidence.contextCounts} />
           </div>
           <div className="fa-trust-bands">
             {TRUST_BANDS.map((band) => (
