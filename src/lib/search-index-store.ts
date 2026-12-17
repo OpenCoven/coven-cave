@@ -35,7 +35,7 @@ import {
 } from "./search-document.ts";
 
 /** Bump only alongside a migration in {@link migrate}. */
-export const SEARCH_INDEX_SCHEMA_VERSION = 1;
+export const SEARCH_INDEX_SCHEMA_VERSION = 2;
 
 const DB_BASENAME = "search-index.sqlite";
 
@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS documents (
   runtime TEXT,
   status TEXT,
   tags TEXT NOT NULL,
+  tags_text TEXT NOT NULL DEFAULT '',
   created_at TEXT,
   updated_at TEXT,
   source_type TEXT NOT NULL,
@@ -162,10 +163,24 @@ CREATE INDEX IF NOT EXISTS documents_status ON documents(status);
 CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
   title,
   body,
-  tags,
-  provider_id UNINDEXED,
-  doc_id UNINDEXED
+  tags_text,
+  content='documents',
+  content_rowid='rowid'
 );
+CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents BEGIN
+  INSERT INTO documents_fts(rowid, title, body, tags_text)
+  VALUES (new.rowid, new.title, new.body, new.tags_text);
+END;
+CREATE TRIGGER IF NOT EXISTS documents_ad AFTER DELETE ON documents BEGIN
+  INSERT INTO documents_fts(documents_fts, rowid, title, body, tags_text)
+  VALUES ('delete', old.rowid, old.title, old.body, old.tags_text);
+END;
+CREATE TRIGGER IF NOT EXISTS documents_au AFTER UPDATE OF title, body, tags_text ON documents BEGIN
+  INSERT INTO documents_fts(documents_fts, rowid, title, body, tags_text)
+  VALUES ('delete', old.rowid, old.title, old.body, old.tags_text);
+  INSERT INTO documents_fts(rowid, title, body, tags_text)
+  VALUES (new.rowid, new.title, new.body, new.tags_text);
+END;
 CREATE TABLE IF NOT EXISTS provider_state (
   provider_id TEXT PRIMARY KEY,
   fingerprint TEXT,
@@ -216,17 +231,36 @@ function applyFilePermissions(file: string): void {
 }
 
 function migrate(database: DatabaseHandle): void {
-  database.exec(SCHEMA);
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
   const row = database
     .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
     .get() as { value?: string } | undefined;
   const current = Number(row?.value ?? 0);
-  if (current === SEARCH_INDEX_SCHEMA_VERSION) return;
   if (current > SEARCH_INDEX_SCHEMA_VERSION) {
     // A newer Cave wrote this. Refuse to reinterpret it — the index is
     // derivative, so discarding and rebuilding is cheaper than guessing.
     throw new Error("search index schema is newer than this build");
   }
+  if (current > 0 && current < SEARCH_INDEX_SCHEMA_VERSION) {
+    // The index is 100% derivative. Drop the old tables/triggers cleanly before
+    // recreating the v2 external-content FTS5 schema so every provider rebuilds
+    // with rowid-indexed triggers instead of O(N) UNINDEXED deletes.
+    database.exec(`
+      DROP TRIGGER IF EXISTS documents_ai;
+      DROP TRIGGER IF EXISTS documents_ad;
+      DROP TRIGGER IF EXISTS documents_au;
+      DROP TABLE IF EXISTS documents_fts;
+      DROP TABLE IF EXISTS documents;
+      DROP TABLE IF EXISTS provider_state;
+    `);
+  }
+  database.exec(SCHEMA);
+  if (current === SEARCH_INDEX_SCHEMA_VERSION) return;
   database
     .prepare("INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('version', ?)")
     .run(String(SEARCH_INDEX_SCHEMA_VERSION));
@@ -356,33 +390,33 @@ export async function openSearchIndex(
       database.exec("BEGIN IMMEDIATE");
       try {
         const seen = new Set<string>();
+        // Preload existing doc versions for this provider in a single query
+        // instead of issuing N individual SELECTs + a second full scan for deletions.
+        const existingVersions = new Map<string, string>();
+        for (const row of database
+          .prepare("SELECT doc_id, source_version FROM documents WHERE provider_id = ?")
+          .all(providerId) as { doc_id: string; source_version: string }[]) {
+          existingVersions.set(row.doc_id, row.source_version);
+        }
+
         const insertDocument = database.prepare(
           `INSERT INTO documents (
              provider_id, doc_id, entity_type, title, body, excerpt,
              project_id, project_root, familiar_id, room_id, session_id,
-             runtime, status, tags, created_at, updated_at, source_type,
+             runtime, status, tags, tags_text, created_at, updated_at, source_type,
              permissions, source_version, action, secondary_actions
-           ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(provider_id, doc_id) DO UPDATE SET
              entity_type=excluded.entity_type, title=excluded.title,
              body=excluded.body, excerpt=excluded.excerpt,
              project_id=excluded.project_id, project_root=excluded.project_root,
              familiar_id=excluded.familiar_id, room_id=excluded.room_id,
              session_id=excluded.session_id, runtime=excluded.runtime,
-             status=excluded.status, tags=excluded.tags,
+             status=excluded.status, tags=excluded.tags, tags_text=excluded.tags_text,
              created_at=excluded.created_at, updated_at=excluded.updated_at,
              source_type=excluded.source_type, permissions=excluded.permissions,
              source_version=excluded.source_version, action=excluded.action,
              secondary_actions=excluded.secondary_actions`,
-        );
-        const deleteFts = database.prepare(
-          "DELETE FROM documents_fts WHERE provider_id = ? AND doc_id = ?",
-        );
-        const insertFts = database.prepare(
-          "INSERT INTO documents_fts (title, body, tags, provider_id, doc_id) VALUES (?,?,?,?,?)",
-        );
-        const existingVersion = database.prepare(
-          "SELECT source_version FROM documents WHERE provider_id = ? AND doc_id = ?",
         );
 
         for (const raw of collect()) {
@@ -402,10 +436,8 @@ export async function openSearchIndex(
           }
           seen.add(searchDocumentKey(document));
 
-          const prior = existingVersion.get(providerId, document.id) as
-            | { source_version?: string }
-            | undefined;
-          if (prior && prior.source_version === document.sourceVersion && document.sourceVersion !== "") {
+          const priorVersion = existingVersions.get(document.id);
+          if (priorVersion !== undefined && priorVersion === document.sourceVersion && document.sourceVersion !== "") {
             continue; // unchanged row, per the provider's own fingerprint
           }
 
@@ -424,6 +456,7 @@ export async function openSearchIndex(
             document.runtime,
             document.status,
             JSON.stringify(document.tags),
+            document.tags.join(" "),
             document.createdAt,
             document.updatedAt,
             document.sourceType,
@@ -432,32 +465,21 @@ export async function openSearchIndex(
             JSON.stringify(document.action),
             JSON.stringify(document.secondaryActions),
           );
-          deleteFts.run(document.providerId, document.id);
-          insertFts.run(
-            document.title,
-            document.body,
-            document.tags.join(" "),
-            document.providerId,
-            document.id,
-          );
           upserted += 1;
         }
 
         // Documents the source no longer produces must leave the index, or a
-        // deleted task keeps answering searches forever.
-        const present = database
-          .prepare("SELECT doc_id FROM documents WHERE provider_id = ?")
-          .all(providerId) as { doc_id: string }[];
+        // deleted task keeps answering searches forever. External-content FTS5
+        // triggers remove the corresponding FTS row in O(log N) via rowid.
         const deleteDocument = database.prepare(
           "DELETE FROM documents WHERE provider_id = ? AND doc_id = ?",
         );
-        for (const row of present) {
+        for (const docId of existingVersions.keys()) {
           // Same key function as the insert side. Building it by hand here is
           // exactly how the two spellings drift and this loop starts deleting
           // rows the loop above just wrote.
-          if (seen.has(searchDocumentKey({ providerId, id: row.doc_id }))) continue;
-          deleteDocument.run(providerId, row.doc_id);
-          deleteFts.run(providerId, row.doc_id);
+          if (seen.has(searchDocumentKey({ providerId, id: docId }))) continue;
+          deleteDocument.run(providerId, docId);
           removed += 1;
         }
 
@@ -511,7 +533,7 @@ export async function openSearchIndex(
       if (expression) {
         sql = `SELECT d.*, bm25(documents_fts) AS relevance
                FROM documents_fts f
-               JOIN documents d ON d.provider_id = f.provider_id AND d.doc_id = f.doc_id
+               JOIN documents d ON d.rowid = f.rowid
                WHERE documents_fts MATCH ?`;
         params.push(expression);
       } else {
@@ -551,7 +573,6 @@ export async function openSearchIndex(
       database.exec("BEGIN IMMEDIATE");
       try {
         database.exec("DELETE FROM documents");
-        database.exec("DELETE FROM documents_fts");
         database.exec("DELETE FROM provider_state");
         database.exec("COMMIT");
       } catch (error) {
