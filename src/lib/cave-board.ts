@@ -420,11 +420,11 @@ export async function loadBoard(options?: { requireComplete?: boolean }): Promis
   });
 }
 
-export const BOARD_REPLAY_PATH = path.join(path.dirname(BOARD_PATH), "board-replay.json");
+export const BOARD_REPLAY_PATH = path.join(/* turbopackIgnore: true */ path.dirname(BOARD_PATH), "board-replay.json");
 
 async function readExternalBoardReplay(): Promise<BoardReplay | undefined> {
   try {
-    const raw = await readFile(BOARD_REPLAY_PATH, "utf8");
+    const raw = await readFile(/* turbopackIgnore: true */ BOARD_REPLAY_PATH, "utf8");
     const parsed = JSON.parse(raw) as BoardReplay | null;
     if (parsed && typeof parsed === "object" && Array.isArray(parsed.projects)) {
       return parsed;
@@ -505,7 +505,7 @@ export async function saveBoard(board: BoardFile, changedIds?: readonly string[]
   let reusedSnapshot = false;
   if (lastSavedBoardSnapshot && lastSavedBoardSnapshot.path === BOARD_PATH) {
     try {
-      const info = await stat(BOARD_PATH);
+      const info = await stat(/* turbopackIgnore: true */ BOARD_PATH);
       if (
         info.mtimeMs === lastSavedBoardSnapshot.mtimeMs
         && info.size === lastSavedBoardSnapshot.size
@@ -536,7 +536,7 @@ export async function saveBoard(board: BoardFile, changedIds?: readonly string[]
     await writeJsonAtomic(BOARD_REPLAY_PATH, chartReplay);
   }
   try {
-    const info = await stat(BOARD_PATH);
+    const info = await stat(/* turbopackIgnore: true */ BOARD_PATH);
     lastSavedBoardSnapshot = {
       path: BOARD_PATH,
       mtimeMs: info.mtimeMs,
