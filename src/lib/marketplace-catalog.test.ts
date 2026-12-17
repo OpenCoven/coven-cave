@@ -497,5 +497,12 @@ console.log("marketplace-catalog.test.ts: ok");
   for (const [id, server] of Object.entries(expected)) {
     for (const key of ["command", "args", "url"]) assert.deepEqual(exported[id][key], server[key], id + " " + key + " must match its released manifest");
   }
+  // Since payloads-v3, an npx or uvx launch also locks its dependencies to the
+  // date it was reviewed, not whatever is newest when it starts (#7147).
+  for (const [id, server] of Object.entries(exported)) {
+    const args = (server.args ?? []).join(" ");
+    if (server.command === "npx") assert.match(args, /^-y --before=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \S/, id + " must lock its npm dependencies");
+    if (server.command === "uvx") assert.match(args, /^--exclude-newer \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ --from \S/, id + " must lock its Python dependencies");
+  }
 }
 assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");

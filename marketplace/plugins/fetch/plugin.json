@@ -1,6 +1,6 @@
 {
   "name": "fetch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Web content retrieval through the MCP reference Fetch server.",
   "author": {
     "name": "OpenCoven"
@@ -41,6 +41,8 @@
     "fetch": {
       "command": "uvx",
       "args": [
+        "--exclude-newer",
+        "2026-12-17T00:00:00Z",
         "--from",
         "mcp-server-fetch==2026.12.11",
         "mcp-server-fetch"

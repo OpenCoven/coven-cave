@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "plugins": {
     "github": {
-      "version": "0.1.1",
-      "sha256": "9895745c345db90e9d205f58c929ae025f56bc9f1bb0e148d9fbed07526dcbdf",
-      "bytes": 4362,
+      "version": "0.1.3",
+      "sha256": "e0052c27433f3ee8db9684d6397c670bab450df364baad4350a3a61f851848d8",
+      "bytes": 4686,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "119850b2e85213efbc366377dc7af80b653effc944b09cecc8f43aae417c289f",
-        "plugin.json": "75413bcfacc58a59f6b49c0913030bafb2fcd55aa9601f703a7f6856c41f8b56",
+        ".codex-plugin/plugin.json": "5d6b5dac8cdf2631cc271421eaf4aaaa699ab379f262c383c7752d864c4f9ac8",
+        "plugin.json": "d07f7942835f74df35c5fb2d03a293878f358cd43344dcd4b3e03e9033db1370",
         "skills/github/SKILL.md": "8587d2271e11e95869f095285772f98cd90ab89d9edf7c048616473f0a52080f"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "github-9895745c345db90e9d205f58c929ae025f56bc9f1bb0e148d9fbed07526dcbdf.json"
+      "asset": "github-e0052c27433f3ee8db9684d6397c670bab450df364baad4350a3a61f851848d8.json"
     },
     "gmail": {
       "version": "0.1.0",
@@ -148,109 +148,109 @@
       "asset": "tweet-thread-lab-347ffe34c4f2267c635d386a0635fb1224fe23dd28111ff542037bf5c536dfa5.json"
     },
     "filesystem": {
-      "version": "0.1.1",
-      "sha256": "3d1b7c19ab3c3c0fd1cd4fe418395c937bcacadeb43b05b618c7bbda044a2c8e",
-      "bytes": 4158,
+      "version": "0.1.2",
+      "sha256": "abca5d79cb2ed7c57f6d9577ea25e2c945a743d44e39f488c48970c1c91bd72e",
+      "bytes": 4210,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "e6218df9cc0efe92b3d0621c20410d0a78ea1d3957a41cf4e7c9b36955c507ee",
-        "plugin.json": "e14da14cf71fd612543568546f75c4c95695bf9944d5fdb75c3a6b537b68dd9a",
+        ".codex-plugin/plugin.json": "dc5f9f4754fbeb6f186c7875271700478488ebd1bc658d5357489ccb34c41bd2",
+        "plugin.json": "697c6d9c224e6b6f652ab639edc81fc8ac55ee9cf0df968a70f10d8ba0335be0",
         "skills/filesystem/SKILL.md": "c4d54e54794a4c351eadeafa7633048bbddafb49c056f36a911755a4702b9071"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "filesystem-3d1b7c19ab3c3c0fd1cd4fe418395c937bcacadeb43b05b618c7bbda044a2c8e.json"
+      "asset": "filesystem-abca5d79cb2ed7c57f6d9577ea25e2c945a743d44e39f488c48970c1c91bd72e.json"
     },
     "git": {
-      "version": "0.1.1",
-      "sha256": "a8dc79d122541eb42499f7dc0dcb1fe14e1d60eaaa778e4b80749bf6a8e68fc3",
-      "bytes": 4168,
+      "version": "0.1.2",
+      "sha256": "95fbb52bf25bdfc09a0dbbdf1c4028f8c0ae95e33fabb7c8da7f98459a0cd7ce",
+      "bytes": 4248,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "2ac21186cbe5325c91b749501696b34c4a773fa326ac425049a7613f696851a7",
-        "plugin.json": "2c9cf18a0d1ada7576be9ee6ff9e6e8a48886ec91ec4ee1bf49f339f292ab6ea",
+        ".codex-plugin/plugin.json": "0cd84ba678f7fb0c329e42c1461876c2732f9c467905fd22b73ce52ac0a9ec4a",
+        "plugin.json": "ae21491ac36dca43b505c03ca163770f0c8e3c5b092fc0067c7675090bbe1cce",
         "skills/git/SKILL.md": "d5125d34b6acd27d3108e83e113a373d990dea4e9ce5b4c07ea98b1663ee1edb"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "git-a8dc79d122541eb42499f7dc0dcb1fe14e1d60eaaa778e4b80749bf6a8e68fc3.json"
+      "asset": "git-95fbb52bf25bdfc09a0dbbdf1c4028f8c0ae95e33fabb7c8da7f98459a0cd7ce.json"
     },
     "fetch": {
-      "version": "0.1.1",
-      "sha256": "6455f65f5b5bd6f7ecc48bdcd8de5a8d31d91c10b0e6426341d2e5bad0b9f4b0",
-      "bytes": 3536,
+      "version": "0.1.2",
+      "sha256": "99831ad8d0ac271d89abde627f1624cc3122bba6ff7706f83b6db04acbf11fad",
+      "bytes": 3616,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "a24de5014365385b464172ee7128ee22a73301b8abd9d1022db6c8c5ab480a7f",
-        "plugin.json": "b9fbd12befc808c856035ce846293bbe90806c8f27c41327d3078f57c4e5e083",
+        ".codex-plugin/plugin.json": "91027f54b95769f2abd37dadd20c00a2c231924b83c0196e494cd22b20057786",
+        "plugin.json": "f1342f756a2dcef43bc55302b7a87378c63c238263575072e9e16cc469fa7814",
         "skills/fetch/SKILL.md": "da749e29f9e65add46bb6dd60b51aa1d1f523747127c3611e7307bbfb020b68c"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "fetch-6455f65f5b5bd6f7ecc48bdcd8de5a8d31d91c10b0e6426341d2e5bad0b9f4b0.json"
+      "asset": "fetch-99831ad8d0ac271d89abde627f1624cc3122bba6ff7706f83b6db04acbf11fad.json"
     },
     "memory": {
-      "version": "0.1.1",
-      "sha256": "d7b0ed08f4e4bff161647ef96e3677ab5e7ff41c6f1860ddb9e50f83e5c9466e",
-      "bytes": 3674,
+      "version": "0.1.2",
+      "sha256": "6c1e7baa1931f1cdc220143081e81b2d66f1cb6d1f52c73122d8440bb1d4a13a",
+      "bytes": 3726,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "417f47cd730d37644bbc428f436da04792f6d5a3c356f90ea6a9fdb373d37035",
-        "plugin.json": "bb315facc1571d696b0a6ab1b416f7a08512781c2e918c8a83b90d374aaee641",
+        ".codex-plugin/plugin.json": "041b474386e49e4644cd08ac74420ed4bb59f679c46f73a131fd20a914a8fb3e",
+        "plugin.json": "2e7981ea33799c90729d816505647fdd51d6e41a2dee10d29d650dc24caa136e",
         "skills/memory/SKILL.md": "1abb68008ba9b4a0e063bbe21039cbf137255ec9bf960c6876d7fc53d6aa11e4"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "memory-d7b0ed08f4e4bff161647ef96e3677ab5e7ff41c6f1860ddb9e50f83e5c9466e.json"
+      "asset": "memory-6c1e7baa1931f1cdc220143081e81b2d66f1cb6d1f52c73122d8440bb1d4a13a.json"
     },
     "sequential-thinking": {
-      "version": "0.1.1",
-      "sha256": "0460a3526087814bf5c771e6ba762db62cd7d61ac20a9fcc8e1007de67dec59f",
-      "bytes": 3928,
+      "version": "0.1.2",
+      "sha256": "386e4e1d5933c12eca498a794e1cbf00b3c1097ca692046961bca8d447b73792",
+      "bytes": 3980,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "12f369ec346bf7f9d30760b90a4d0c74b290118a893093f39850705404e7ac0c",
-        "plugin.json": "703dc8d39d0b9a70ddfe23e142b85526e425d1e3de79d0542e51e2e2dd5c573d",
+        ".codex-plugin/plugin.json": "2aa4e841dc78ff22b109372020e93d23f43c9488faa7045f49b1ad5976ef24d3",
+        "plugin.json": "ddc1297bc744becbf805a4428eb6d6ac55866f569ac1e5e815b9da36197f3bfe",
         "skills/sequential-thinking/SKILL.md": "ee4e023dd7837631b8825196117c782f06d13fdaf83661baaa047f30c188158f"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "sequential-thinking-0460a3526087814bf5c771e6ba762db62cd7d61ac20a9fcc8e1007de67dec59f.json"
+      "asset": "sequential-thinking-386e4e1d5933c12eca498a794e1cbf00b3c1097ca692046961bca8d447b73792.json"
     },
     "time": {
-      "version": "0.1.1",
-      "sha256": "4a27b69c2894486c19f8756a1a35cafe14a1e661d4ec7020ead1e985c20c983d",
-      "bytes": 4126,
+      "version": "0.1.2",
+      "sha256": "e84c7b1069279be142465ff6b41afb3f6475f8569ed6310e6f66d97b91680656",
+      "bytes": 4202,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "59fdfd92f1925e8ca0fbcf8bd3b33026b54c58835e3ed0df0c78f0134f6a5633",
-        "plugin.json": "5b832fd520660ba050b41413026c3cd30d467bfb9bf328d833a787b7882f90d7",
+        ".codex-plugin/plugin.json": "adc7967e1c25270265c3169a7b46a25f665f6be1e9fc0f07efbc796f62fb5de5",
+        "plugin.json": "bf97c557838fd0676039ddcf776d181a7b85a37952a3f04f6d57ccac8842a220",
         "skills/time/SKILL.md": "bea45ffa508c010af08e212c955d04babb61c5bb55d177e19f0e55256f5ea974"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "time-4a27b69c2894486c19f8756a1a35cafe14a1e661d4ec7020ead1e985c20c983d.json"
+      "asset": "time-e84c7b1069279be142465ff6b41afb3f6475f8569ed6310e6f66d97b91680656.json"
     },
     "serena": {
-      "version": "0.1.1",
-      "sha256": "98170d0cdfdd1d704e4fb6c701cb73d9f537f103a1e47012d08055033533555f",
-      "bytes": 4146,
+      "version": "0.1.2",
+      "sha256": "f3212b562f1329d89a553d2c805f841187fb49728cedf592f4c5d1c8c673097f",
+      "bytes": 4222,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "40a3d667f4d12d349e9defd804d6ca20d74aa07e6be5d35a6ea1768d751df861",
-        "plugin.json": "3c3a669c9f7a1932eb25778a37e2f781d764c6481a40b3bff1684bc7ba56aebb",
+        ".codex-plugin/plugin.json": "0a39b4a7000019bf06b10e0772d8cc6b1f0b4ee9c47b3380b4bfc5aca9f7b3e4",
+        "plugin.json": "24bdb5794583ba7e295d33a5bb8eb1a98664171e81926b78ecb513ec87351029",
         "skills/serena/SKILL.md": "63cd4655242b57d761ad4e555080fabb034692acbc2cb71511b8d216ed44ad39"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "serena-98170d0cdfdd1d704e4fb6c701cb73d9f537f103a1e47012d08055033533555f.json"
+      "asset": "serena-f3212b562f1329d89a553d2c805f841187fb49728cedf592f4c5d1c8c673097f.json"
     },
     "context7": {
       "version": "0.1.0",
@@ -268,94 +268,94 @@
       "asset": "context7-22f5885aae6a45e313592fde4e91848d26aaee76ef390466ced580a134569456.json"
     },
     "markitdown": {
-      "version": "0.1.1",
-      "sha256": "4f3e600394bc9c18803dd14a4955f60e6fd41592c5b40024eef9784ecd2708d2",
-      "bytes": 4022,
+      "version": "0.1.2",
+      "sha256": "8205a73fa0bf368c5374d066d78380e4fe332043cfed0794305b3c7976e56f11",
+      "bytes": 4098,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "7ecccf49362c1d6b488413aaf7c73eb08deba933ebf30c5f03e248305cc67abd",
-        "plugin.json": "6084cafad1d1b19315ace3aa73b6a6e6cdf656b046dc73221d142dbed72e2caa",
+        ".codex-plugin/plugin.json": "58c4a21da1053dc5bfd041263411fe20a89ae5c2f12bf82db15c5a6d4a9ea9be",
+        "plugin.json": "c7a3de6437c60dbd0d8324dcfd2ad3695e6d844a9f1ef72144735907b0b99381",
         "skills/markitdown/SKILL.md": "718a4a7e2f786e51330498908cb6707b6ff313e5b81c1f13779abab62ff6f6d0"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "markitdown-4f3e600394bc9c18803dd14a4955f60e6fd41592c5b40024eef9784ecd2708d2.json"
+      "asset": "markitdown-8205a73fa0bf368c5374d066d78380e4fe332043cfed0794305b3c7976e56f11.json"
     },
     "playwright": {
-      "version": "0.1.1",
-      "sha256": "934aca341d94d1497ab1630de7fa910347aa372e2ad5dd5b79892e5ef332a1ba",
-      "bytes": 3974,
+      "version": "0.1.2",
+      "sha256": "0493f964f1282182eb9dea29f453403a3dbba4980102f1476e342972cbd5d0ee",
+      "bytes": 4030,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "94150106991e212ab6c1e2b6c74b1746b5c7ef0e9ed1dc52379ad344a756cb11",
-        "plugin.json": "730b6e06e22cdfa7c6af746e5215c160e8b32e9c9737904a20545f5dddd3a729",
+        ".codex-plugin/plugin.json": "09fc759f3bd2bc42430c8c472a9f5e525a90b93e016ddc81d97ceae8821eb5d5",
+        "plugin.json": "d3b8cbc077d145c5d7ac13445b47766e5df6086ddd2f1bc2861e3db051121f67",
         "skills/playwright/SKILL.md": "8048fa13d6d6a98e2da8af3cbfb0e8a243df86f12796875b0cdd730e19537705"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "playwright-934aca341d94d1497ab1630de7fa910347aa372e2ad5dd5b79892e5ef332a1ba.json"
+      "asset": "playwright-0493f964f1282182eb9dea29f453403a3dbba4980102f1476e342972cbd5d0ee.json"
     },
     "chrome-devtools": {
-      "version": "0.1.1",
-      "sha256": "2926e492178367de51e91c727d14e53bc9de6d84a6d1b36287a64f8abad93976",
-      "bytes": 3956,
+      "version": "0.1.2",
+      "sha256": "ed5d9f293fb5b0d4919d7d8d5cad446179fc325c1c62a04c532e5a2e41e58b38",
+      "bytes": 4012,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "fa4c8a67006ea5e5bc2578d222fd99c1efbd8bfc54adea4ee642b6c4ab39fc30",
-        "plugin.json": "d061b465891b72b9503e46f303e7895305b99f1a2b7f1b893d269a7841a8ad3b",
+        ".codex-plugin/plugin.json": "ac2ba9028f8133b0cd1c6264657e2784103981b288f24b42467bdf2bc9b3ae18",
+        "plugin.json": "06da03005141c24c69552f220a74d2df66ff5cb8d401d0898bac295db759c9d3",
         "skills/chrome-devtools/SKILL.md": "9ec39b0b823afbab88984b58e31bc59b1ac6a94bda3656884d1bd646cde95c1e"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "chrome-devtools-2926e492178367de51e91c727d14e53bc9de6d84a6d1b36287a64f8abad93976.json"
+      "asset": "chrome-devtools-ed5d9f293fb5b0d4919d7d8d5cad446179fc325c1c62a04c532e5a2e41e58b38.json"
     },
     "firecrawl": {
-      "version": "0.1.1",
-      "sha256": "8046847a41a9f17bdc7559758a2f1ee3e10370de6636b89220a5a351e73cbf74",
-      "bytes": 4172,
+      "version": "0.1.2",
+      "sha256": "d8d9b8b6c37b1e2345c1e636ef280cb16a9f40c62602b1cb8bd89e59f86aee0f",
+      "bytes": 4228,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "c89727d42f0469f3d715e30f9a152b4f44b4e0d2f4751c59be79adb4e70149e8",
-        "plugin.json": "0a6c18400be218249acb56f89132d52ef0a29228e3f080e51379feffb2bd9d84",
+        ".codex-plugin/plugin.json": "1463f1796fabf2c87f72cec82c2a9ff66a55dea7d98068af86b45fd25f656cee",
+        "plugin.json": "8eec9dca536f4ce668df3ae778c500cc9684138fd81518a0fa48f0aef59f8d0d",
         "skills/firecrawl/SKILL.md": "b460dd726044c212bb48b892d4be7eb92edc25c320c66bf6a48d58f174734fba"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "firecrawl-8046847a41a9f17bdc7559758a2f1ee3e10370de6636b89220a5a351e73cbf74.json"
+      "asset": "firecrawl-d8d9b8b6c37b1e2345c1e636ef280cb16a9f40c62602b1cb8bd89e59f86aee0f.json"
     },
     "tavily": {
-      "version": "0.1.1",
-      "sha256": "a1b6860327436e2671c891a06c2950584cb73db607216bde55572173e19b2f04",
-      "bytes": 3946,
+      "version": "0.1.2",
+      "sha256": "d6d829ab2e7cbd9909985314017fbdf4632c4a7e252d6a3ea964d1daf646c08c",
+      "bytes": 4002,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "c002377c1bb4b211f24c495dfd2f5eac4a49085db31d1906623afa88c6a96f87",
-        "plugin.json": "1df803a3357a8da05c15af0b522498d64e5115280705e617490bc11eefb911e7",
+        ".codex-plugin/plugin.json": "6d45de012e89369327e623ab7aa9df4e08718097dc7cd4cb0d74d6388e5afc28",
+        "plugin.json": "e8662a91b7d1e50471e77425e489fa5fbfa32e30c3c27817945fa96536c4925f",
         "skills/tavily/SKILL.md": "636d6ebe13484071e6b9ae23d6e97dcf41fb80ece7514e8de786378c6769a5b5"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "tavily-a1b6860327436e2671c891a06c2950584cb73db607216bde55572173e19b2f04.json"
+      "asset": "tavily-d6d829ab2e7cbd9909985314017fbdf4632c4a7e252d6a3ea964d1daf646c08c.json"
     },
     "brightdata": {
-      "version": "0.1.1",
-      "sha256": "c71556c0dfa4f3af79f47695d5f5169708eb79c8ae3520f5799ca3aaa88ae1a3",
-      "bytes": 4274,
+      "version": "0.1.2",
+      "sha256": "86452ddaa1ad5ba0470795016fb46570b96476f9615a7b0096f004bcafe0f47f",
+      "bytes": 4326,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "acb4066d4b21c6b1e7fcdaa58c73e4c6a1d72d280c042310755670a323391275",
-        "plugin.json": "b8e5237d43553763f0acc8605a8d405c73e89fa549a21b32a65a77287a480478",
+        ".codex-plugin/plugin.json": "878c39e2ddceef920c9ad633b8afe555c3b9cb812df8c73a6adee2a56a29bd49",
+        "plugin.json": "d42eb35ce66514ab75cff767bb7b5e272c1b2708d878414c953cec0c9d5b4ad9",
         "skills/brightdata/SKILL.md": "58665ab4470db697317f06273bf413de50cba9ac123c31e3d0a9356f1f8622c2"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "brightdata-c71556c0dfa4f3af79f47695d5f5169708eb79c8ae3520f5799ca3aaa88ae1a3.json"
+      "asset": "brightdata-86452ddaa1ad5ba0470795016fb46570b96476f9615a7b0096f004bcafe0f47f.json"
     },
     "apify": {
       "version": "0.1.0",
@@ -373,94 +373,94 @@
       "asset": "apify-2c975ef6b1d65db1ec0f0650bcc35319be530257a29c5e65ace363ec3f19738c.json"
     },
     "searxng": {
-      "version": "0.1.1",
-      "sha256": "6b36392464357ae8f07187e888a509d49075765e5c6db3c7b7f5e784edc92710",
-      "bytes": 4148,
+      "version": "0.1.2",
+      "sha256": "99f005341716230c4e3cee0c62edc501d4fd317ca61b9e158dc5f69a6214dbab",
+      "bytes": 4204,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "52d30a5157a24e5fc451a69a6e0b083dcf8eb03f95d9ce2cf57f1c8f4d41ae3a",
-        "plugin.json": "41bb420e34b586bf7378973157b8367021b0ba3975e9ef42a6f03817c37f0434",
+        ".codex-plugin/plugin.json": "553ae4c06ccc246bae64c6b1587ed6a4199391393bb17c3c9e5fa0283fdd78ef",
+        "plugin.json": "95015835ada3ad5e6f1fdaaba3dec5bfc4e634e3af747a1d68f21060a96baab6",
         "skills/searxng/SKILL.md": "de65638006e9cc06e8e19e9954fd9ca7c50b9e3a0814d648a34dadfc745760cf"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "searxng-6b36392464357ae8f07187e888a509d49075765e5c6db3c7b7f5e784edc92710.json"
+      "asset": "searxng-99f005341716230c4e3cee0c62edc501d4fd317ca61b9e158dc5f69a6214dbab.json"
     },
     "dbhub": {
-      "version": "0.1.1",
-      "sha256": "15a093b134b4bed8f3b673e1d5297b96d283b8ad1c0b7966452f30993dd89eb6",
-      "bytes": 4168,
+      "version": "0.1.2",
+      "sha256": "3f7157043a9e9c2fdfcd1d4c4c39bbd7ec421a5992549c04be997e3704bef5f1",
+      "bytes": 4224,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "e8366fdc65acb3648dda74621460beb2b8eee8b2b0bc054a142f6415a8a564c4",
-        "plugin.json": "d7f211b3260f150e97f55b73fd5a77e35a282e83e0547e8caafc615912e43abf",
+        ".codex-plugin/plugin.json": "9c80f096e6544fa783323d155213b7789425a95c8c113e6d02afb4bd23cc0402",
+        "plugin.json": "9ead15a93a2514d81a84330a27bfa650cb242b43530c0668f2737a1f9d360557",
         "skills/dbhub/SKILL.md": "2e8229f6be069e5372ff1b87989aeed29ff8b80111e7803badd404c79613953e"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "dbhub-15a093b134b4bed8f3b673e1d5297b96d283b8ad1c0b7966452f30993dd89eb6.json"
+      "asset": "dbhub-3f7157043a9e9c2fdfcd1d4c4c39bbd7ec421a5992549c04be997e3704bef5f1.json"
     },
     "supabase": {
-      "version": "0.1.1",
-      "sha256": "c503f63b7808fa4f22f2fa79245844978b8423c0adca46ff332c84cf9f4e3a47",
-      "bytes": 4282,
+      "version": "0.1.2",
+      "sha256": "1c4ae4688c7a7df30d4d29b3f2565c0f8daea14e9985905e78112daf79d3041c",
+      "bytes": 4338,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "e62f799f3b1b97bd380309459eb04d427a9da6f83326255662b82bb6e7dd68c7",
-        "plugin.json": "b1db076ec9b72cd9aa26a60d41126ac2840bfc3fc097bb295d0c2759594cf686",
+        ".codex-plugin/plugin.json": "54a00c182a99f390929df161023e43863b4a441dbdf21018b0ab670e810d6493",
+        "plugin.json": "6136a5f6b232eec6076edeae4ba4d161596a537674e4c3082188c83ed1745c58",
         "skills/supabase/SKILL.md": "78bd126dd7f184a9e66f12fe7c0c5f1fea7e69e08effd8b93a9a4fbc271ac8b6"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "supabase-c503f63b7808fa4f22f2fa79245844978b8423c0adca46ff332c84cf9f4e3a47.json"
+      "asset": "supabase-1c4ae4688c7a7df30d4d29b3f2565c0f8daea14e9985905e78112daf79d3041c.json"
     },
     "mongodb": {
-      "version": "0.1.1",
-      "sha256": "9fbac590cc397ca4b0fd906cf2ea6b02a5e88a8cdf2a4c83f3ee31496ae68b84",
-      "bytes": 4248,
+      "version": "0.1.2",
+      "sha256": "bdc2d81ed84f5e2ce5619db0d74a0dfdaf05c6fded6e58ae08bf3fa1d4682fb1",
+      "bytes": 4304,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "0fe97b88662df8b80b8359b99bfd1b6dd1fce4ab33e94d0faff5d6b9cd527be4",
-        "plugin.json": "a9fc67b72c8e37332a39f6f4bb68433602b0448e6b7e3ef6733ababe27fe5fbc",
+        ".codex-plugin/plugin.json": "61a930ea635cd97abd652f73e92fa4f176163f7fc1563c56e9802de3c90aef8d",
+        "plugin.json": "81bb612e7e6313584edf73b08100d94f0ec8bd698cb0ce17605a23d59d116dc1",
         "skills/mongodb/SKILL.md": "018fef03eef6a555b0330158f591d31dbfb133aca7aeb9275072dff120bb2a77"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "mongodb-9fbac590cc397ca4b0fd906cf2ea6b02a5e88a8cdf2a4c83f3ee31496ae68b84.json"
+      "asset": "mongodb-bdc2d81ed84f5e2ce5619db0d74a0dfdaf05c6fded6e58ae08bf3fa1d4682fb1.json"
     },
     "azure": {
-      "version": "0.1.1",
-      "sha256": "f9abe97893b7b06c1a1ab7af2d04239fa039b8aff6a6bea0d6db30bbac684d8a",
-      "bytes": 3928,
+      "version": "0.1.2",
+      "sha256": "024957484187d536646ede37d3085f7420fdff7b9095f350441b9696fc2e92a3",
+      "bytes": 3980,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "540e9cba8d39a4a106be09825734557c8659080337231a7b19856af1b46430bc",
-        "plugin.json": "01bbab8393e3f7107762c574602ed158ea21c7ec35a3d16f2dce056ca3367c6f",
+        ".codex-plugin/plugin.json": "35b703d264558c982d2d3613b6017d0639a13b1df35ca14af834edcaf904d9cb",
+        "plugin.json": "f089108fd915f9cbe2386ccbee591c0c05a5040d05eb19f8cb9e4fa4663b4a20",
         "skills/azure/SKILL.md": "e37ed6163563f7f91c0b369968bee1f453280ba7a3e72c009afa52db356f1db5"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "azure-f9abe97893b7b06c1a1ab7af2d04239fa039b8aff6a6bea0d6db30bbac684d8a.json"
+      "asset": "azure-024957484187d536646ede37d3085f7420fdff7b9095f350441b9696fc2e92a3.json"
     },
     "azure-devops": {
-      "version": "0.1.1",
-      "sha256": "922dd710015b90367b4a3a3122d4dfebe65efb5e207c2ffe21e9041956401d4b",
-      "bytes": 4342,
+      "version": "0.1.2",
+      "sha256": "ebc86c71ad7c17d1f3b3cd6bb9a40555ba80010ed67b5c09a94e1ee0517b8468",
+      "bytes": 4398,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "22a802c6e4195518f3dbdc6404f9153e155568f9d8de098ea71efa3ae753b1de",
-        "plugin.json": "66ab338e53439c1ead88f66ad187aa6513407925afcbe5469ebcd44cc2bbcdb4",
+        ".codex-plugin/plugin.json": "b2819479ba2e707504cf6ede04cae3f553339eba13f0fad331b8e64f4708a23b",
+        "plugin.json": "5676d03c70d4c0530879c8f51003d88ad537b66a88406bbcb30c9f9e0c53d352",
         "skills/azure-devops/SKILL.md": "e54d2124bcd348e9c4df3aad6e598d62f7f3798ddf7895277feb4574751bb202"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "azure-devops-922dd710015b90367b4a3a3122d4dfebe65efb5e207c2ffe21e9041956401d4b.json"
+      "asset": "azure-devops-ebc86c71ad7c17d1f3b3cd6bb9a40555ba80010ed67b5c09a94e1ee0517b8468.json"
     },
     "terraform": {
       "version": "0.1.1",
@@ -568,64 +568,64 @@
       "asset": "activepieces-2bf11cae36edc55c96ae30f89b42b1be6bd2bac7c0e24d4ffd41f73923c5ddc4.json"
     },
     "desktop-commander": {
-      "version": "0.1.1",
-      "sha256": "b8227da5cee931d05d8c56f822b98ac8e4016bd49e5e7124efbab469994a7c60",
-      "bytes": 3924,
+      "version": "0.1.3",
+      "sha256": "2095562bc394a3038925be3d8f7ceb8fce9e8b88daacf9e5e2eed6c5efc81157",
+      "bytes": 3980,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "1fff8d8d1fd7a5fe479ab5c038fa9e8222c11621c66722c999c7f397c4cf66f0",
-        "plugin.json": "da9572925af51ccadd062f7bea077655ef73fc1cae08c7ad4347c3cc121981a0",
+        ".codex-plugin/plugin.json": "28705894b91f549830a1836cf791c64c80f623c92149af48599b4c03b7a7c52b",
+        "plugin.json": "2ef36618504936f6f6e4e8ce2aac9d67afba792ea06f2ba0e987efa120411981",
         "skills/desktop-commander/SKILL.md": "83747fd0c154d3870ea1c17571622926e8df5453cb084d4f08cd95f82c8a095b"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "desktop-commander-b8227da5cee931d05d8c56f822b98ac8e4016bd49e5e7124efbab469994a7c60.json"
+      "asset": "desktop-commander-2095562bc394a3038925be3d8f7ceb8fce9e8b88daacf9e5e2eed6c5efc81157.json"
     },
     "netdata": {
-      "version": "0.1.1",
-      "sha256": "ea172b4aa53dd44028edb6534476269ab59313df7bf882af004dfc05b3ebbb99",
-      "bytes": 4960,
+      "version": "0.1.2",
+      "sha256": "dbfb665336854a390c3e1aa0ef42386e0530a8fcc4fbb7b5e7ccc0c53ff13f3e",
+      "bytes": 5012,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "9e5c622d0d390818e0024514ebc979244f4cd093f9f8795a928579f6a3e9dd4e",
-        "plugin.json": "4872459270365b1995e4d5947ef99af6f7444e32ee771faf6a1552ae0fdd108d",
+        ".codex-plugin/plugin.json": "d6909a01e2a7688656d702eabc1af3d5c63387dadcf9dcfbc0f72c01d9fd00fd",
+        "plugin.json": "e57e1e6ff4e3d1fdcf773ede4d7d6d17c5e41d4250e20304cff0b3834ead31b6",
         "skills/netdata/SKILL.md": "a49922cb18c725909ecac75a2754367aa25d95fb40f2a178b40fcd7713fa62a7"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "netdata-ea172b4aa53dd44028edb6534476269ab59313df7bf882af004dfc05b3ebbb99.json"
+      "asset": "netdata-dbfb665336854a390c3e1aa0ef42386e0530a8fcc4fbb7b5e7ccc0c53ff13f3e.json"
     },
     "fabric": {
-      "version": "0.1.1",
-      "sha256": "c58b1d977ce5183db4415ecfa1481cef679f21807ca742d827979950044d3124",
-      "bytes": 4006,
+      "version": "0.1.2",
+      "sha256": "2279a8ec267d1579279dbf321f638616d18a0a5b777897961e4615ef439b4543",
+      "bytes": 4058,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "df6bc68dda338717c64ccdf35ab156d634c181a4a08564ba1a32a41574037f94",
-        "plugin.json": "e72accdd6c35dc892518e2646913fc716ec8da8d0d696214302b0bdd6c9748e5",
+        ".codex-plugin/plugin.json": "9245c2327c126e878c667b3d8699f0e7b483cd8e246ac2f2e52bd8220bfee864",
+        "plugin.json": "5ab41acccf007635c9a8a30a89d12797eb8e1e9acb1a2a2f5369beef6a51878c",
         "skills/fabric/SKILL.md": "fb27aed9dbe553482b9e3f8940956dce44aed9f24832763c8f45d8e1007eba40"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "fabric-c58b1d977ce5183db4415ecfa1481cef679f21807ca742d827979950044d3124.json"
+      "asset": "fabric-2279a8ec267d1579279dbf321f638616d18a0a5b777897961e4615ef439b4543.json"
     },
     "unity": {
-      "version": "0.1.1",
-      "sha256": "f38da6266e559f4ab9379a9ee8cebc44489b9277a9c4bdff9ccb417de91be52c",
-      "bytes": 3908,
+      "version": "0.1.2",
+      "sha256": "d9a74f30498519aa67b93c6b7c47186e91733e3d38bba24b56f05dc244603988",
+      "bytes": 3988,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "f0fcb03299ba87a7c1f4788b30b44e33db7304159ffb79cd2c5279e549f5ec8b",
-        "plugin.json": "03b5737f7c09898c05ab294b6357c9476140950bb6baadfdb0d1e9781d701eb6",
+        ".codex-plugin/plugin.json": "5ec41b6e51c0345441e04f75b381b815e585990ed7516894e0c03b29320af323",
+        "plugin.json": "f2a25f83085cf684f8f2a0642454049ddd313f58d6034cf64b948fd270a05755",
         "skills/unity/SKILL.md": "e3b3287351a888f5e676be78d6a528c3f3c8b4f2c1d70aef83c01b0d18b839b3"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "unity-f38da6266e559f4ab9379a9ee8cebc44489b9277a9c4bdff9ccb417de91be52c.json"
+      "asset": "unity-d9a74f30498519aa67b93c6b7c47186e91733e3d38bba24b56f05dc244603988.json"
     },
     "nuget": {
       "version": "0.1.1",
@@ -658,34 +658,34 @@
       "asset": "nuxt-dev-177425d209d8c70ca10c99830d7e20664963c8ccf4e439d53734aaed9b854dbc.json"
     },
     "stackql": {
-      "version": "0.1.1",
-      "sha256": "c1225fe7d73a499e2a6656772169a0bef335b7702a3a8e13a8ec321f51844710",
-      "bytes": 3912,
+      "version": "0.1.2",
+      "sha256": "11baf3a170a6010566a8d9fb271933b8d1692bf7de5a36acc42b4cbbf338221d",
+      "bytes": 3968,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "207c0ae949af20c196f09357efd4221671e2441f6b3b1fbe135ad0f5d5b30119",
-        "plugin.json": "9beeee236f0e2b7b24e149da14fc9cb7c63f4310a41dc78992fb6dfeefd66738",
+        ".codex-plugin/plugin.json": "a4551c1f8aaf3e9626f9651c1797cd3295a384f0948235008a7d79cd8e574226",
+        "plugin.json": "7d95206420daf174647da65a366a28a2c7a6c1c62d28b2ff98fdfd8b9cc59d6b",
         "skills/stackql/SKILL.md": "a744c1aa51563596e8ce6da3157751e68ac5fd03df654bcde985351b183021fa"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "stackql-c1225fe7d73a499e2a6656772169a0bef335b7702a3a8e13a8ec321f51844710.json"
+      "asset": "stackql-11baf3a170a6010566a8d9fb271933b8d1692bf7de5a36acc42b4cbbf338221d.json"
     },
     "next-devtools": {
-      "version": "0.1.1",
-      "sha256": "484b9980376e50992266109632401238e7e2e4086ed889d41bf058e5cf522b2f",
-      "bytes": 3928,
+      "version": "0.1.2",
+      "sha256": "d8e08661d151f272262b76225f5e743dafe5b9dd2eeb51c014af3df0fae26bc2",
+      "bytes": 3984,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "222a9af784aa825db9cfecf32b443c868a258dabff754555eb5b85d30ce0511f",
-        "plugin.json": "bfe02bae00c26031724b72840680ac846d992d44323ba03d0799e6dbd518f2f8",
+        ".codex-plugin/plugin.json": "8245ce58b897be137c32fec9464b8ecdf3ba0455431320e1bb2e46b8628b8b23",
+        "plugin.json": "c96ba6087a4ed77875969d96348dcba58619035f2725f086a09c42613e440733",
         "skills/next-devtools/SKILL.md": "b24c61e253db336c8b7e4e7046a018b3ac142ff0a3fb39ba8d4600b4c00a24be"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "next-devtools-484b9980376e50992266109632401238e7e2e4086ed889d41bf058e5cf522b2f.json"
+      "asset": "next-devtools-d8e08661d151f272262b76225f5e743dafe5b9dd2eeb51c014af3df0fae26bc2.json"
     },
     "coven-familiars": {
       "version": "0.1.0",
@@ -1685,34 +1685,34 @@
       "asset": "coven-automations-f1eadf21cc3f518d5757003ed88653edf63f2e7fcb0f16650861815683bdcda1.json"
     },
     "slack": {
-      "version": "0.1.1",
-      "sha256": "eda9a4312ceb07be30188830025765d7253f44c29de64690488f532354c9d141",
-      "bytes": 4808,
+      "version": "0.1.2",
+      "sha256": "aaaf7f595553254aebbaa93c76a59fdbb157b431d016961fb95219c061cf4a19",
+      "bytes": 4864,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "1654a9a23b717fb49e6932ab5f803bdac67bcacaad293cc22f4fdebc6c45c0d5",
-        "plugin.json": "7e64eb91a9672b1755d6b20a9834a34e57106efbc1f81520b6b5a7b1594f9b9b",
+        ".codex-plugin/plugin.json": "abc21e57b5b50321204a805fe9ba46d99457a842485e1bac4ef2c8b6c8325646",
+        "plugin.json": "96deda82408adebf6185a2737299ded71e7fe0b292de23a54ac878c77d393b5c",
         "skills/slack/SKILL.md": "b6bd32ed42d32789876a497443e94fc26244e0859b0dc3c711ec12f246c0764e"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "slack-eda9a4312ceb07be30188830025765d7253f44c29de64690488f532354c9d141.json"
+      "asset": "slack-aaaf7f595553254aebbaa93c76a59fdbb157b431d016961fb95219c061cf4a19.json"
     },
     "postgres": {
-      "version": "0.1.1",
-      "sha256": "1213bd71b6c3a562b0029c86dea87a2b3514a8bd41847f2795da27260dc39b69",
-      "bytes": 4602,
+      "version": "0.1.2",
+      "sha256": "efdf23c69f329618e9d774c85bfbaed204a82fa12687694609045395d24e1966",
+      "bytes": 4658,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "103c34cb7ea986e4346971d43c51e8f09c71eccc3817c67c8588cebb0713a08f",
-        "plugin.json": "e4b197fe51899b8ea02c1a73e468fd92acc09131247574a07067844312765461",
+        ".codex-plugin/plugin.json": "5e4377cf6fa092828cb74d81d0d9634f73cddf236c654ba3e5e96feb079d94e9",
+        "plugin.json": "37281fe676035d7b5f5b0df3450cf0d912cbf8682f61309940aa399fb6e91ded",
         "skills/postgres/SKILL.md": "73a3ec3bcd67eed869e8489fdd0239df7c82a9c969e8ed11aa36172607cde285"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "postgres-1213bd71b6c3a562b0029c86dea87a2b3514a8bd41847f2795da27260dc39b69.json"
+      "asset": "postgres-efdf23c69f329618e9d774c85bfbaed204a82fa12687694609045395d24e1966.json"
     },
     "sentry": {
       "version": "0.1.0",
@@ -1775,19 +1775,19 @@
       "asset": "exa-35dcb1b03d1af08be454c6e8830234fee568afbe98baea33a06364a9e93be29b.json"
     },
     "e2b": {
-      "version": "0.1.1",
-      "sha256": "a04d2292fe7074776842407beeb952e09aa3becd61d2f794caf21ee37b460aee",
-      "bytes": 4104,
+      "version": "0.1.3",
+      "sha256": "6ee0aea4f2a47b3cc958a677c7a40ecd39c1dbff5ce408865b474b2600898db0",
+      "bytes": 4428,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "526bc55041a9e91c74c76021359f349fcc1fe829a13a13eb3cc19bca31ad4d49",
-        "plugin.json": "1d8b3477cdca51442475eda625a301acc20d7607addca099a01c7693aaa3d150",
+        ".codex-plugin/plugin.json": "183fdd0394a97395056753f6974ec9b6e6c7de2cd38311c625c8f3c7f254697a",
+        "plugin.json": "f3049f382784d6873b5063712f1b1d8570c8fa8a85b66ff0362a25d483a361b9",
         "skills/e2b/SKILL.md": "db4acc9a9c00e21972d560928ad4744418c7936743d3b98e97c512d2e69660c1"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "e2b-a04d2292fe7074776842407beeb952e09aa3becd61d2f794caf21ee37b460aee.json"
+      "asset": "e2b-6ee0aea4f2a47b3cc958a677c7a40ecd39c1dbff5ce408865b474b2600898db0.json"
     },
     "daytona": {
       "version": "1.0.0",
@@ -2013,49 +2013,49 @@
       "asset": "daytona-c870f20323db0bf92cb13654fe5130095081c6f3079eb0e812e8e83a2d6db3e0.json"
     },
     "browserbase": {
-      "version": "0.1.1",
-      "sha256": "d0481c0db02d907f34a532886c7b6ba7dc83977da49eaff17f7ee9f83a55a50a",
-      "bytes": 4716,
+      "version": "0.1.3",
+      "sha256": "653776516ff55e87b89a17759edc8dc5f4744a9212daaebcc69f4bf4f2de1581",
+      "bytes": 5084,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "357515396eea08b7bfe5c15b348affce95180e7730b5215e5f20ad8aa81c20d6",
-        "plugin.json": "3b00fd316f0db33000e93da84ead330b3356cdefb9e47edc62ce5497785a090f",
+        ".codex-plugin/plugin.json": "80e9ba51fa4d6e01ebbc545ce4c9a6fd48703f476b4f6d656122fede264625ef",
+        "plugin.json": "a6a387516737eb3493812bfd5af3913add33e28bfe08e1f722b545ac82425e22",
         "skills/browserbase/SKILL.md": "8eef4aa404a41f50ea3fd3990418ce6fc30f53ccfd4936300f32129e8824dfd2"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "browserbase-d0481c0db02d907f34a532886c7b6ba7dc83977da49eaff17f7ee9f83a55a50a.json"
+      "asset": "browserbase-653776516ff55e87b89a17759edc8dc5f4744a9212daaebcc69f4bf4f2de1581.json"
     },
     "elevenlabs": {
-      "version": "0.1.1",
-      "sha256": "4a18686b713570ee9e02bd0702f8d04220041489effb8717d23434a27746f931",
-      "bytes": 4202,
+      "version": "0.1.2",
+      "sha256": "e599acf52036a662553dcc22caea830b30b521b0d793c1f05cf5a081a88e4bd4",
+      "bytes": 4282,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "13743e90c77fa24c57ca5aae424908633a03f895932acbdc93b360200c9dae5d",
-        "plugin.json": "d0d634e283744d0f280e50abb24346d6e03a2014229366287c31a8ef4a9508c0",
+        ".codex-plugin/plugin.json": "53bfacd410b0f6751827678f113c45842dfbf6c1177cdf0c03cc4a31b7cfbbfe",
+        "plugin.json": "8059aa805208a80550615b67c3ecb4d492f25cf6447d6481cbfafa9ab3bf0782",
         "skills/elevenlabs/SKILL.md": "65a0c02b35321eb63e58f8b487b4d603dbf1008486043aba6e6a2434c19c55a8"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "elevenlabs-4a18686b713570ee9e02bd0702f8d04220041489effb8717d23434a27746f931.json"
+      "asset": "elevenlabs-e599acf52036a662553dcc22caea830b30b521b0d793c1f05cf5a081a88e4bd4.json"
     },
     "sqlite": {
-      "version": "0.1.1",
-      "sha256": "ce5072ef7a953fa10b01f169ce894745e8e35017899963b684f3d7b3d40e9255",
-      "bytes": 4154,
+      "version": "0.1.2",
+      "sha256": "0514f75b35cab5fd7beb52ced63f315226bfb4bfdf32e0d6e33a79655a254726",
+      "bytes": 4230,
       "fileSha256": {
-        ".codex-plugin/plugin.json": "255fdf4c75d8e62ad3d56cbff3b7571a6cb044dd70a1268ce9136c80a6ed71f6",
-        "plugin.json": "0de58ffed21de6442e47dac3a4c36a016f37da7d43c2fa369de3da05959beda5",
+        ".codex-plugin/plugin.json": "976097395ee26a1e40e2beeffc90afb63fd1c24a7c8c6ab841ee43366e9afe4e",
+        "plugin.json": "716f03392bc0e6f1c48963d30fe9884c81394f5e68249aa7f3cc56cc61459fea",
         "skills/sqlite/SKILL.md": "4d9937084ad18f0dc4a81f0464d933be35f6ab94060860877157f523dba1fb84"
       },
       "directories": [
         ".codex-plugin",
         "skills"
       ],
-      "asset": "sqlite-ce5072ef7a953fa10b01f169ce894745e8e35017899963b684f3d7b3d40e9255.json"
+      "asset": "sqlite-0514f75b35cab5fd7beb52ced63f315226bfb4bfdf32e0d6e33a79655a254726.json"
     },
     "shadcn-ui-and-radix": {
       "version": "0.1.0",
@@ -2506,5 +2506,5 @@
       "asset": "charms-loom-75d3baeff2f31e783ff12c3d2e09093f8fb3cbf3e9574e808cfcb638b452004e.json"
     }
   },
-  "baseUrl": "https://github.com/OpenCoven/marketplace/releases/download/payloads-v2/"
+  "baseUrl": "https://github.com/OpenCoven/marketplace/releases/download/payloads-v3/"
 }

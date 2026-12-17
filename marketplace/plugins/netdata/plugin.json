@@ -1,6 +1,6 @@
 {
   "name": "netdata",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Real-time infrastructure metrics, logs, alerts, and anomaly detection for AI troubleshooting.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "mcp-remote@0.17.2",
         "${NETDATA_MCP_URL}",
         "--header",
