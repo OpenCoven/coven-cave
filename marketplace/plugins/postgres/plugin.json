@@ -1,6 +1,6 @@
 {
   "name": "postgres",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read-only SQL introspection and queries against a PostgreSQL database for analysis and debugging.",
   "author": {
     "name": "OpenCoven"
@@ -46,6 +46,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@modelcontextprotocol/server-postgres@0.6.2",
         "${POSTGRES_CONNECTION_STRING}"
       ],

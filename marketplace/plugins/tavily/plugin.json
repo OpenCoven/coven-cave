@@ -1,6 +1,6 @@
 {
   "name": "tavily",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Advanced web search and answer extraction tuned for AI agents.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "tavily-mcp@0.2.22"
       ],
       "type": "stdio",

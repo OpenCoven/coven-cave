@@ -1,6 +1,6 @@
 {
   "name": "memory",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Knowledge-graph memory through the MCP reference Memory server.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@modelcontextprotocol/server-memory@2.2.3"
       ],
       "type": "stdio"

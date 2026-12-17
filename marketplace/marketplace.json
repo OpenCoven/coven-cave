@@ -15,11 +15,14 @@
         "path": "./plugins/github"
       },
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "trust": "reference-local",
-      "roleAffinity": []
+      "roleAffinity": [],
+      "withdrawn": {
+        "reason": "Its publisher archived this server and no longer maintains it. It holds a GitHub token, and known high-severity flaws in what it depends on will not be fixed."
+      }
     },
     {
       "name": "gmail",
@@ -2268,11 +2271,14 @@
         "path": "./plugins/e2b"
       },
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "trust": "reference-local",
-      "roleAffinity": []
+      "roleAffinity": [],
+      "withdrawn": {
+        "reason": "Its publisher archived this server and no longer maintains it. It holds an E2B API key, and known high-severity flaws in what it depends on will not be fixed."
+      }
     },
     {
       "name": "daytona",
@@ -2298,11 +2304,14 @@
         "path": "./plugins/browserbase"
       },
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "trust": "reference-local",
-      "roleAffinity": []
+      "roleAffinity": [],
+      "withdrawn": {
+        "reason": "Its publisher archived this server, and has also retired the package that replaced it. It holds a Browserbase API key, and known high-severity flaws in what it depends on will not be fixed."
+      }
     },
     {
       "name": "elevenlabs",

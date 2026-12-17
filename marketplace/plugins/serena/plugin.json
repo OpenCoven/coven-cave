@@ -1,6 +1,6 @@
 {
   "name": "serena",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Semantic code retrieval and editing toolkit purpose-built for coding agents and harnesses.",
   "author": {
     "name": "OpenCoven"
@@ -44,6 +44,8 @@
     "serena": {
       "command": "uvx",
       "args": [
+        "--exclude-newer",
+        "2026-12-17T00:00:00Z",
         "--from",
         "git+https://github.com/oraios/serena@5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc",
         "serena",

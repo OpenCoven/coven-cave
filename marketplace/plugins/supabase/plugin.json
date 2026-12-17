@@ -1,6 +1,6 @@
 {
   "name": "supabase",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Manage and query Supabase projects \u2014 database, auth, storage, and edge functions.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@supabase/mcp-server-supabase@0.21.0"
       ],
       "type": "stdio",
