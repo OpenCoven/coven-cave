@@ -61,8 +61,13 @@ export async function GET(req: Request) {
         { status: rosterResult.status },
       );
     }
+    // A hub transport failure can also normalize to “daemon offline”.
+    // Only suggest local startup for an unreachable local socket.
+    const reason = rosterResult.target.mode === "local" && rosterResult.status === 0 && rosterResult.error === "daemon offline"
+      ? "local_daemon_offline"
+      : undefined;
     return NextResponse.json(
-      { ok: false, error: rosterResult.error, familiars: [] },
+      { ok: false, error: rosterResult.error, reason, familiars: [] },
       { status: 503 },
     );
   }

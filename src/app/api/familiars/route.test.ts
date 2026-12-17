@@ -481,3 +481,25 @@ test("an overridden identity reports what it replaced, and an untouched one repo
   assert.equal(renamed.original.role, "Orchestrator");
   assert.equal("original" in familiars.find((f) => f.id === "plain"), false);
 });
+
+test("GET distinguishes a missing local socket from a hub failure", async () => {
+  const request = () => GET(new Request("http://test/api/familiars"));
+  await writeBehaviorFixture({}, { defaultProvider: "", defaultModel: "", defaultVoice: "" });
+  process.env.COVEN_SOCKET = path.join(testRoot, "absent.sock");
+  try {
+    const local = await request();
+    assert.equal(local.status, 503);
+    assert.deepEqual(await local.json(), {
+      ok: false, error: "daemon offline", reason: "local_daemon_offline", familiars: [],
+    });
+    const config = baseConfig({});
+    config.multiHost.mode = "hub";
+    await writeFile(configPath, JSON.stringify(config));
+    const hub = await request();
+    assert.equal(hub.status, 503);
+    assert.equal((await hub.json()).reason, undefined);
+  } finally {
+    process.env.COVEN_SOCKET = socketPath;
+    await writeFile(configPath, JSON.stringify(baseConfig({})));
+  }
+});
