@@ -1,6 +1,6 @@
 {
   "name": "stackql",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Query, provision, and operate cloud, SaaS, and API resources using SQL, over MCP.",
   "author": {
     "name": "OpenCoven"
@@ -44,7 +44,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@stackql/mcp-server"
+        "@stackql/mcp-server@1.1.959"
       ],
       "type": "stdio"
     }

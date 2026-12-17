@@ -1,6 +1,6 @@
 {
   "name": "terraform",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generate accurate Terraform and automate HCP Terraform and Terraform Enterprise workflows.",
   "author": {
     "name": "OpenCoven"
@@ -45,7 +45,7 @@
         "run",
         "-i",
         "--rm",
-        "hashicorp/terraform-mcp-server"
+        "hashicorp/terraform-mcp-server:1.4.1@sha256:11dd418bba6003dd5777e9d0979b68de59929a155b355f338f407947e00e9d80"
       ],
       "type": "stdio"
     }

@@ -1120,6 +1120,16 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+/* Five tabs and their counts outgrow a phone. The row scrolls inside itself:
+   otherwise choosing the last tab drags the whole page sideways. */
+.cave-projects__detail-head [role="tablist"] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cave-projects__detail-head [role="tablist"] > [role="tab"] { flex: none; }
+
 .cave-projects__crumbs {
   display: flex;
   align-items: center;
@@ -1912,27 +1922,6 @@
   max-width: 620px;
 }
 
-.cave-projects__folder {
-  flex-direction: row;
-  align-items: flex-start;
-}
-
-.cave-projects__folder-icon {
-  display: inline-flex;
-  flex: none;
-  margin-top: var(--space-1);
-  color: var(--color-warning);
-}
-
-.cave-projects__folder-icon[data-confirmed] {
-  color: var(--color-success);
-}
-
-.cave-projects__folder .cave-projects__root {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .cave-projects__form,
 .cave-projects__dialog {
   display: flex;
@@ -1957,16 +1946,31 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Removal is a plain word until it's chosen; then the choice gets the box. */
+.cave-projects__danger[data-armed] {
   padding: var(--space-4);
   border: 1px solid var(--danger-border);
   border-radius: var(--radius-card);
   background: var(--danger-bg);
 }
 
-.cave-projects__danger .cave-projects__section-label {
-  color: var(--danger-text);
-  font-size: var(--text-base);
+.cave-projects__danger[data-armed] .cave-projects__banner-text { flex: 1 1 14rem; }
+
+/* A folder that needs a person brings its own box, so the panel steps back. */
+.cave-projects__panel:has(> .cave-folder:is([data-state="unconfirmed"], [data-state="moved"], [data-state="missing"])) {
+  padding: 0;
+  border: 0;
+  background: none;
 }
+
+.cave-projects__quiet-remove {
+  margin-inline-start: -10px;
+  color: var(--text-muted);
+}
+
+.cave-projects__quiet-remove:is(:hover, :focus-visible) { color: var(--danger-text); }
 
 .cave-projects__danger-actions {
   display: flex;

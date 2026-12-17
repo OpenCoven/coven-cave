@@ -1,6 +1,6 @@
 {
   "name": "git",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Repository history and diff operations through the MCP reference Git server.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,8 @@
     "git": {
       "command": "uvx",
       "args": [
+        "--from",
+        "mcp-server-git==2026.12.5",
         "mcp-server-git",
         "--repository",
         "${COVEN_MCP_GIT_REPOSITORY}"

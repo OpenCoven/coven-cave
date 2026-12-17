@@ -464,6 +464,49 @@ test("the New project dialog infers, then asks, and validates politely", async (
   expect(store.projects.some((p) => p.name === "Grimoire")).toBe(false);
 });
 
+test("Choose folder opens the folder window on top of New project, and Escape closes only that window", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.route("**/api/fs-browse**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("remote")) return route.fulfill({ json: { ok: true, remote: null } });
+    if (url.searchParams.has("places")) return route.fulfill({ json: { ok: true, home: "/home/cave", groups: [] } });
+    const cwd = url.searchParams.get("dir") || "/home/cave";
+    return route.fulfill({ json: {
+      ok: true, home: "/home/cave", cwd, parent: "/home",
+      entries: cwd === "/home/cave" ? [{ name: "grimoire", path: "/home/cave/grimoire" }] : [],
+    } });
+  });
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  const choose = dialog.getByRole("button", { name: "Choose folder…" });
+  await choose.click();
+
+  // Visible is not enough: the window was in view, but behind the dialog.
+  const picker = page.getByRole("dialog", { name: "Choose a project folder" });
+  await expect(picker).toBeVisible();
+  const onTop = () => picker.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [[0.5, 0.5], [0.5, 0.1], [0.2, 0.5], [0.8, 0.9]].every(([x, y]) =>
+      element.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)));
+  });
+  await expect.poll(onTop).toBe(true);
+
+  // Escape leaves the half-filled form alone and returns to the button.
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(choose).toBeFocused();
+
+  // A real click reaches the folder, and the form takes it.
+  await choose.click();
+  await picker.getByRole("button", { name: /^grimoire/ }).first().click();
+  await picker.getByRole("button", { name: "Select grimoire" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(dialog.getByRole("textbox", { name: "Folder" })).toHaveValue("/home/cave/grimoire");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
+  await expect(dialog.getByRole("button", { name: "Add project" })).toBeEnabled();
+});
+
 test("More options reveals the repository field and moves focus into it", async ({ page }) => {
   await openProjectsPage(page);
   await page.route("**/api/fs-browse?remote=1**", (route) => route.fulfill({ json: { ok: true, remote: null } }));
@@ -614,4 +657,53 @@ test("activity reads each day by keyboard, and a chat archives from its row", as
     path: "/api/sessions/chat-yesterday",
     body: { archived: true },
   });
+});
+
+// Issue 7128: an empty project invites its first chat, and a blocked one offers the fix.
+const firstChat = (page: Page) => page.getByRole("region", { name: "First chat" });
+
+test("a project with no chats names who will work there and starts with them", async ({ page }) => {
+  await openProjectsPage(page, {
+    grants: [{ familiarId: "echo", projectId: "repo-atlas", access: "read" }, { familiarId: "nova", projectId: "repo-atlas", access: "write" }],
+  });
+  await openProject(page, "Atlas");
+  await expect(firstChat(page).getByRole("button", { name: /^Chat with / })).toHaveCount(2);
+
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  const card = firstChat(page);
+  await expect(card).toContainText("Start the first chat");
+  await expect(card).toContainText(/can read( and change)? this project’s files\./);
+  await expect(card).toHaveCSS("border-top-width", "0px");
+  const inner = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(inner).toBeLessThanOrEqual(0);
+  if (isPhone(page)) {
+    const box = (await card.getByRole("button", { name: / instead/ }).boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  // The familiar you press is the one the chat opens with.
+  await card.getByRole("button", { name: "Chat with Echo instead, read only" }).click();
+  await expect(page.getByRole("heading", { name: "Chat with Echo" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("a project nobody can open sends you to Access, and an unconfirmed one confirms in place", async ({ page }) => {
+  const store = await openProjectsPage(page);
+  await openProject(page, "Atlas");
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  await expect(firstChat(page)).toContainText("Grant a familiar access first.");
+  // The card's glyph is drawn at its full size, not at the text's.
+  const glyph = (await firstChat(page).locator(".cave-first-chat__face svg").boundingBox())!;
+  expect(Math.min(glyph.width, glyph.height)).toBeGreaterThanOrEqual(20);
+  await firstChat(page).getByRole("button", { name: "Choose who can work here" }).click();
+  await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button").click();
+  await openProject(page, "Coven UI");
+  // The Overview already has a banner for this, so its row only points to it.
+  await expect(firstChat(page)).toContainText("Confirm the folder above to start chatting.");
+  await expect(firstChat(page).getByRole("button")).toHaveCount(0);
+  await page.getByRole("tab", { name: /^Chats/ }).click();
+  const before = store.requests.length;
+  await firstChat(page).getByRole("button", { name: "Confirm folder" }).click();
+  await expect.poll(() => store.requests.length).toBeGreaterThan(before);
+  await expect(firstChat(page).getByRole("button", { name: "Confirm folder" })).toHaveCount(0);
 });
