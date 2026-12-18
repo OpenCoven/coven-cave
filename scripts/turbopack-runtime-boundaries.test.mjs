@@ -90,6 +90,16 @@ const expectedBoundaries = new Map([
   ["../src/lib/server/skill-scan.ts", [
     ["realpath(/* turbopackIgnore: true */ candidate)", 2],
   ]],
+  // Unmarked, the active-role path check made the build walk the checkout root
+  // and fail on the #6101 probe in every build job (#6819).
+  ["../src/lib/server/familiar-contract-context.ts", [
+    ["realpath(/* turbopackIgnore: true */ role.path)", 1],
+    ['path.join(/* turbopackIgnore: true */ covenHome(), "roles")', 1],
+    ["realpath(/* turbopackIgnore: true */ workspace)", 1],
+    ['path.join(/* turbopackIgnore: true */ root, "roles")', 1],
+    ["stat(/* turbopackIgnore: true */ resolved)", 1],
+    ['readFile(/* turbopackIgnore: true */ resolved, "utf8")', 1],
+  ]],
 ]);
 
 test("runtime-owned paths stay outside Turbopack's packaged filesystem trace", async () => {
