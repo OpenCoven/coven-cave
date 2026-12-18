@@ -821,6 +821,25 @@ test("activity reads each day by keyboard, and a chat archives from its row", as
 // Issue 7128: an empty project invites its first chat, and a blocked one offers the fix.
 const firstChat = (page: Page) => page.getByRole("region", { name: "First chat" });
 
+test("a project nobody can work in leads with Choose who can work here, once", async ({ page }) => {
+  await openProjectsPage(page);
+  await openProject(page, "Atlas");
+  const actions = page.locator(".cave-projects__actions");
+  await expect(actions.getByRole("button", { name: "Choose who can work here" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "New chat" })).toHaveCount(0);
+  await expect(actions.getByRole("button", { name: "New task", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose who can work here" })).toHaveCount(1);
+  await expect(firstChat(page)).toContainText("Choose who can work here to start chatting.");
+  await expect(page.getByText("Familiars here")).toHaveCount(0);
+  await actions.getByRole("button", { name: "Choose who can work here" }).click();
+  await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("group", { name: "Set every familiar’s own grant" }).getByRole("button", { name: "Full" }).click();
+  await page.getByRole("tab", { name: /^Overview/ }).click();
+  await expect(actions.getByRole("button", { name: "New chat" })).toBeEnabled();
+  await expect(actions.getByRole("button", { name: "New task", exact: true })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Choose who can work here" })).toHaveCount(0);
+});
+
 test("a project with no chats names who will work there and starts with them", async ({ page }) => {
   await openProjectsPage(page, {
     grants: [{ familiarId: "echo", projectId: "repo-atlas", access: "read" }, { familiarId: "nova", projectId: "repo-atlas", access: "write" }],

@@ -128,6 +128,8 @@ export function ProjectDetail(props: ProjectDetailProps) {
         ? "Grant a familiar access first."
         : null;
   const chatBlockedId = `${idPrefix}-chat-blocked`;
+  // A confirmed project nobody can work in leads with that one step (issue 7164).
+  const needsAccess = Boolean(project.rootRealpath) && !props.accessUnavailable && !chatFamiliarId;
   const starters = useMemo<ChatStarter[]>(() => reach
     .map((cell) => ({ familiar: familiarById.get(cell.familiarId), canEdit: cell.state === "write" }))
     .filter((starter): starter is ChatStarter => Boolean(starter.familiar))
@@ -212,21 +214,31 @@ export function ProjectDetail(props: ProjectDetailProps) {
               size="sm"
               onClick={props.onTogglePin}
             />
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon="ph:chats-circle"
-              disabled={Boolean(chatBlocked)}
-              title={chatBlocked ?? undefined}
-              aria-describedby={chatBlocked ? chatBlockedId : undefined}
-              onClick={startChat}
-            >
-              New chat
-            </Button>
-            {chatBlocked ? <span id={chatBlockedId} className="sr-only">{chatBlocked}</span> : null}
-            <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" onClick={newTask}>
-              New task
-            </Button>
+            {needsAccess ? (
+              tab !== "access" ? (
+                <Button variant="primary" size="sm" leadingIcon="ph:users-three" onClick={() => goTab("access")}>
+                  Choose who can work here
+                </Button>
+              ) : null
+            ) : (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leadingIcon="ph:chats-circle"
+                  disabled={Boolean(chatBlocked)}
+                  title={chatBlocked ?? undefined}
+                  aria-describedby={chatBlocked ? chatBlockedId : undefined}
+                  onClick={startChat}
+                >
+                  New chat
+                </Button>
+                {chatBlocked ? <span id={chatBlockedId} className="sr-only">{chatBlocked}</span> : null}
+                <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" onClick={newTask}>
+                  New task
+                </Button>
+              </>
+            )}
           </div>
         </div>
         <Tabs
@@ -260,8 +272,15 @@ export function ProjectDetail(props: ProjectDetailProps) {
             reach={reach}
             openTasks={openTasks}
             starters={starters}
-            // The Overview's own banner above already confirms the folder.
-            chatBlock={project.rootRealpath ? chatBlock : { reason: "Confirm the folder above to start chatting." }}
+            // The Overview's own banner above already confirms the folder, and
+            // the header already offers the access step (issue 7164).
+            chatBlock={
+              !project.rootRealpath
+                ? { reason: "Confirm the folder above to start chatting." }
+                : needsAccess
+                  ? { reason: "Choose who can work here to start chatting." }
+                  : chatBlock
+            }
           />
         ) : tab === "chats" ? (
           <ProjectChats
@@ -544,16 +563,15 @@ function ProjectOverview({
       </div>
 
       <aside className="cave-projects__overview-aside">
-        <section className="cave-projects__panel" aria-labelledby="cave-projects-familiars-here">
-          <SectionHeader
-            id="cave-projects-familiars-here"
-            label="Familiars here"
-            count={reach.length > 0 ? reach.length : undefined}
-            action={<MoreButton onClick={() => onTab("access")}>Manage</MoreButton>}
-          />
-          {reach.length === 0 ? (
-            <p className="cave-projects__muted">No familiar can see this project yet.</p>
-          ) : (
+        {/* Shown once someone can work here; until then the header offers that step (issue 7164). */}
+        {reach.length > 0 ? (
+          <section className="cave-projects__panel" aria-labelledby="cave-projects-familiars-here">
+            <SectionHeader
+              id="cave-projects-familiars-here"
+              label="Familiars here"
+              count={reach.length}
+              action={<MoreButton onClick={() => onTab("access")}>Manage</MoreButton>}
+            />
             <ul className="cave-projects__here">
               {reach.map((cell) => {
                 const familiar = familiarById.get(cell.familiarId);
@@ -574,8 +592,8 @@ function ProjectOverview({
                 );
               })}
             </ul>
-          )}
-        </section>
+          </section>
+        ) : null}
         <section className="cave-projects__panel" aria-labelledby="cave-projects-activity">
           <SectionHeader id="cave-projects-activity" label="Activity" />
           {showBars ? <ActivityBars buckets={stats.chatBuckets} labels={labels} /> : null}
