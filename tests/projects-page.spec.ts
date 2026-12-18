@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { NINE_FAMILIARS, openProject, openProjectsPage, projectRow } from "./fixtures/projects-page";
+import { NINE_FAMILIARS, openProject, openProjectsPage, projectRow, seedProjects } from "./fixtures/projects-page";
 
 // The Projects page (#6811): an index of every registered project in three
 // views, and one page per project. Runs daemonless against the stateful
@@ -12,12 +12,13 @@ test.use({ serviceWorkers: "block", timezoneId: "UTC" });
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 600;
 
-/** One option of the Rows / Grid switch. */
-const viewOption = (page: Page, name: "Rows" | "Grid") =>
-  page.getByRole("radio", { name: `View: ${name}` }).or(page.getByRole("button", { name: `View: ${name}` })).first();
-
-/** Access is its own mode beside the layout switch (#6843). */
-const accessToggle = (page: Page) => page.getByRole("button", { name: "Access matrix" });
+/** Rows, Grid and the Access matrix (#6843) live in one View menu (issue 7164). */
+const viewMenu = (page: Page) => page.getByRole("button", { name: "View", exact: true });
+async function chooseView(page: Page, name: "Rows" | "Grid" | "Access matrix") {
+  await viewMenu(page).click();
+  // The Access matrix item also carries a description, so match by substring.
+  await page.getByRole("menuitemradio", { name }).click();
+}
 
 /** A matrix cell, by its accessible name. */
 const matrixCell = (page: Page, familiar: string, project: string) =>
@@ -98,7 +99,7 @@ test("pinning floats a project to the top and survives a return visit", async ({
   await expect.poll(async () => (await rowNames(page))[0]).toBe("Atlas");
 
   // The card grid gives pinned projects their own section.
-  await viewOption(page, "Grid").click();
+  await chooseView(page, "Grid");
   const pinned = page.locator(".cave-projects__section", { has: page.getByRole("button", { name: /^Pinned/ }) });
   await expect(pinned.locator(".cave-projects__card")).toHaveCount(1);
   await expect(pinned.locator(".cave-projects__card")).toContainText("Atlas");
@@ -106,7 +107,7 @@ test("pinning floats a project to the top and survives a return visit", async ({
 
 test("the card grid groups by organization and remembers the view", async ({ page }) => {
   await openProjectsPage(page);
-  await viewOption(page, "Grid").click();
+  await chooseView(page, "Grid");
 
   const openCoven = page.locator(".cave-projects__section", { has: page.getByRole("button", { name: /^OpenCoven/ }) });
   await expect(openCoven.locator(".cave-projects__card")).toHaveCount(3);
@@ -131,9 +132,9 @@ test("the card grid groups by organization and remembers the view", async ({ pag
 
 test("Access is its own mode, survives a return visit and has a shortcut", async ({ page }) => {
   await openProjectsPage(page);
-  await expect(accessToggle(page)).toHaveAttribute("aria-pressed", "false");
-  await accessToggle(page).click();
-  await expect(accessToggle(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(viewMenu(page)).toContainText("Rows");
+  await chooseView(page, "Access matrix");
+  await expect(viewMenu(page)).toContainText("Access matrix");
   await expect(page.getByRole("heading", { level: 3, name: "Access matrix" })).toBeVisible();
   await expect(page.getByText("Which familiars can open each project.")).toBeVisible();
 
@@ -143,7 +144,7 @@ test("Access is its own mode, survives a return visit and has a shortcut", async
   await expect(page.getByRole("grid", { name: "Access matrix" })).toBeVisible();
 
   // Choosing a layout leaves Access; A toggles it back and forth.
-  await viewOption(page, "Rows").click();
+  await chooseView(page, "Rows");
   await expect(page.getByRole("grid")).toHaveCount(0);
   await expect(page.locator(".cave-projects__table")).toBeVisible();
   await page.locator(".cave-projects__title").click();
@@ -155,7 +156,7 @@ test("Access is its own mode, survives a return visit and has a shortcut", async
 
 test("the access matrix reads first, then edits on intent and saves in one batch", async ({ page }) => {
   const store = await openProjectsPage(page);
-  await accessToggle(page).click();
+  await chooseView(page, "Access matrix");
   const grid = page.getByRole("grid", { name: "Access matrix" });
   await expect(grid).toHaveAttribute("aria-readonly", "true");
 
@@ -214,7 +215,7 @@ test("the access matrix reads first, then edits on intent and saves in one batch
 
 test("Differs from default hides projects every familiar sees the same way", async ({ page }) => {
   await openProjectsPage(page);
-  await accessToggle(page).click();
+  await chooseView(page, "Access matrix");
   await expect(page.locator(".cave-projects__matrix-open")).toHaveCount(5);
   await page.getByRole("button", { name: "Differs from default" }).click();
   await expect(page.getByRole("button", { name: "Differs from default" })).toHaveAttribute("aria-pressed", "true");
@@ -224,7 +225,7 @@ test("Differs from default hides projects every familiar sees the same way", asy
 
 test("an edit over a grant that changed elsewhere is refused and the matrix catches up", async ({ page }) => {
   const store = await openProjectsPage(page);
-  await accessToggle(page).click();
+  await chooseView(page, "Access matrix");
   await page.getByRole("button", { name: "Edit access" }).click();
   const target = matrixCell(page, "Echo", "Coven Docs");
   await expect(target).toHaveAttribute("data-state", "none");
@@ -244,7 +245,7 @@ test("an edit over a grant that changed elsewhere is refused and the matrix catc
 
 test("a private-state project never takes Full from the matrix", async ({ page }) => {
   const store = await openProjectsPage(page, { privateStateProjectIds: ["ws-nova"], grants: [] });
-  await accessToggle(page).click();
+  await chooseView(page, "Access matrix");
   await page.getByRole("button", { name: "Edit access" }).click();
   const target = matrixCell(page, "Echo", "nova");
   await target.click();
@@ -260,7 +261,7 @@ test("nine familiars fit at 1440 without a horizontal scroll", async ({ page }, 
   test.skip(info.project.name !== "desktop", "a width budget for the desktop layout");
   await page.setViewportSize({ width: 1440, height: 900 });
   await openProjectsPage(page, { familiars: NINE_FAMILIARS });
-  await accessToggle(page).click();
+  await chooseView(page, "Access matrix");
   await expect(page.getByRole("columnheader")).toHaveCount(10);
   const overflow = await page.evaluate(() => {
     const scroller = document.querySelector(".cave-projects__matrix-scroll") as HTMLElement;
@@ -527,8 +528,50 @@ test("a failed load says so and recovers on Retry; an empty registry invites the
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [] } }));
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No projects yet")).toBeVisible();
+  // Nothing but the welcome until a project exists (issue 7164).
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "New project" })).toHaveCount(1);
+  await expect(page.getByRole("searchbox", { name: "Filter projects" })).toHaveCount(0);
+  await expect(viewMenu(page)).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Filter projects by status" })).toHaveCount(0);
+  await expect(page.getByText("A project is a folder your familiars can work in. Its chats and tasks gather here.")).toBeVisible();
+  // The welcome rests in the middle of the floor, never against the header.
+  const welcome = page.locator(".cave-projects__empty");
+  const floor = (await page.locator(".cave-projects__body").boundingBox())!;
+  const rest = (await welcome.boundingBox())!;
+  expect(Math.abs((rest.x + rest.width / 2) - (floor.x + floor.width / 2))).toBeLessThan(4);
+  expect(rest.y - floor.y, "not stuck to the header").toBeGreaterThan(40);
   await page.getByRole("main").getByRole("button", { name: "New project" }).last().click();
   await expect(page.getByRole("dialog")).toContainText("New project");
+});
+
+test("the empty page ignores / and A, and N still starts a project", async ({ page }) => {
+  test.skip(isPhone(page), "hardware-keyboard shortcuts");
+  await openProjectsPage(page, { projects: [], grants: [] });
+  await expect(page.getByText("No projects yet")).toBeVisible();
+  await page.locator(".cave-projects__title").click();
+  await page.keyboard.press("/");
+  await page.keyboard.press("a");
+  await expect(page.getByText("No projects yet")).toBeVisible();
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  await page.keyboard.press("n");
+  await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
+});
+
+test("filters hide when every project is in the same state", async ({ page }) => {
+  // Atlas and Coven UI have no seed cards or sessions: both are quiet.
+  await openProjectsPage(page, { projects: seedProjects().filter((p) => ["repo-atlas", "repo-ui"].includes(p.id)) });
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(2);
+  await expect(page.getByRole("tablist", { name: "Filter projects by status" })).toHaveCount(0);
+});
+
+test("on a phone the search and View share one row", async ({ page }) => {
+  test.skip(!isPhone(page), "phone layout");
+  await openProjectsPage(page);
+  const search = (await page.getByRole("searchbox", { name: "Filter projects" }).boundingBox())!;
+  const view = (await viewMenu(page).boundingBox())!;
+  expect(Math.abs((search.y + search.height / 2) - (view.y + view.height / 2))).toBeLessThanOrEqual(4);
+  expect(await page.locator(".cave-projects").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("keyboard: slash filters, arrows move through rows, Enter opens, N starts a project", async ({ page }) => {
@@ -569,10 +612,10 @@ test("the page never scrolls sideways, at any tab", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Coven Cave", exact: true })).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(1);
 
-  await viewOption(page, "Grid").click();
+  await chooseView(page, "Grid");
   await expect(page.locator(".cave-projects__card").first()).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(1);
-  await viewOption(page, "Rows").click();
+  await chooseView(page, "Rows");
 
   await openProject(page, "Coven Cave");
   for (const tab of ["Overview", "Chats", "Tasks", "Access", "Settings"]) {

@@ -197,6 +197,25 @@
   max-width: 100%;
 }
 
+/* One View menu holds Rows, Grid and the Access matrix (issue 7164). */
+.cave-projects__view {
+  display: inline-flex;
+  flex: none;
+}
+
+.cave-projects__view-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.cave-projects__view-value svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
 .cave-projects__body {
   display: flex;
   flex: 1;
@@ -1079,27 +1098,6 @@
 
   .cave-projects__matrix-table .cave-projects__matrix-row {
     padding-inline-end: var(--space-1);
-  }
-}
-
-/* Access is its own mode; the layout switch dims while it is on. */
-.cave-projects__layout {
-  display: inline-flex;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.cave-projects__layout[data-dimmed] {
-  opacity: 0.55;
-}
-
-.cave-projects__layout[data-dimmed]:hover,
-.cave-projects__layout[data-dimmed]:focus-within {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cave-projects__layout {
-    transition: none;
   }
 }
 
@@ -2068,6 +2066,18 @@
 }
 
 @container cave-projects (max-width: 760px) {
+  /* The search takes the row's width with View beside it (issue 7164). */
+  .cave-projects__toolbar-end {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .cave-projects__search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
   /* Set on the rows, not the page: a container query cannot restyle its own container. */
   .cave-projects__row {
     --cave-projects-rows: minmax(0, 1fr) auto 28px;
