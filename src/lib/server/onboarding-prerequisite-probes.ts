@@ -89,6 +89,7 @@ async function linuxRecoveryHint(): Promise<string> {
 async function linuxLibraryCache(): Promise<string> {
   // Desktop launchers often omit sbin. Skip login-shell discovery and its PATH cache.
   const { stdout } = await execFileAsync("ldconfig", ["-p"], {
+    windowsHide: true,
     env: { NODE_ENV: process.env.NODE_ENV, PATH: "/usr/sbin:/sbin:/usr/bin:/bin" },
     timeout: PROBE_TIMEOUT_MS,
   });
