@@ -9007,6 +9007,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 firstUse={firstUse.payload?.state.version === 2}
                 onPrompt={(text) => { setInput(text); inputRef.current?.focus(); }}
                 sessions={sessions}
+                projects={projects}
+                onShowAllChats={onBack ? () => onBack(null) : undefined}
                 composer={composerNode}
                 onSaveDefaults={saveNewSessionDefaults}
                 defaultsSaved={defaultsAlreadySaved}
