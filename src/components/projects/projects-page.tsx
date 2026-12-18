@@ -851,7 +851,6 @@ export function ProjectsPage({
         ) : view === "rows" ? (
           <ProjectsRowsView
             rows={visibleRows}
-            total={rows.length}
             sort={sort}
             now={now}
             onSort={chooseSort}

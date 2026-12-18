@@ -87,6 +87,30 @@ test("the index lists every project with its status, and filters, searches and s
   await expect.poll(async () => (await rowNames(page))[0]).toBe("nova");
 });
 
+test("rows and cards show only what has happened, with the folder's tail always in view", async ({ page }) => {
+  const deepRoot = "/workspace/clients/acme/2026/apps/deep";
+  await openProjectsPage(page, {
+    projects: [...seedProjects(), { id: "repo-deep", name: "Deep", root: deepRoot, rootRealpath: deepRoot, createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z" }],
+  });
+  await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(6);
+  await expect(page.getByRole("columnheader", { name: /Chats/ })).toHaveCount(0);
+  await expect(page.locator(".cave-projects__spark, .cave-projects__footer")).toHaveCount(0);
+  // No open tasks: no count and no empty bar. Open tasks keep both.
+  await expect(projectRow(page, "Atlas").locator(".cave-projects__taskbar, .cave-projects__task-summary")).toHaveCount(0);
+  await expect(projectRow(page, "Coven Cave").locator(".cave-projects__taskbar")).toHaveCount(1);
+  // A deep folder keeps its own name in view; the full path is one hover away.
+  const deep = projectRow(page, "Deep").locator(".cave-projects__root");
+  await expect(deep).toHaveText("/…/apps/deep");
+  await expect(deep).toHaveAttribute("title", deepRoot);
+
+  await chooseView(page, "Grid");
+  const atlas = page.locator(".cave-projects__card", { hasText: "Atlas" });
+  await expect(atlas.locator(".cave-projects__heat")).toHaveCount(0);
+  await expect(atlas).not.toContainText("0 open");
+  await expect(atlas).not.toContainText("0 chats");
+  await expect(page.locator(".cave-projects__card", { hasText: "Deep" }).locator(".cave-projects__root")).toHaveText("/…/apps/deep");
+});
+
 test("pinning floats a project to the top and survives a return visit", async ({ page }) => {
   await openProjectsPage(page);
   await projectRow(page, "Atlas").hover();
