@@ -170,7 +170,7 @@ test("compact discard reopens Drafts before restoring focus", () => {
   );
   assert.match(
     surface,
-    /<button\s+ref=\{newDraftButtonRef\}\s+type="button"\s+className="role-surface-chip focus-ring"\s+onClick=\{newDraft\}\s*>/,
+    /<CovenButton\s+variant="outline"\s+density="compact"\s+ref=\{newDraftButtonRef\}\s+type="button"\s+className="focus-ring"\s+onClick=\{newDraft\}\s*>/,
   );
   assert.match(
     surface,

@@ -14,7 +14,8 @@
  */
 
 import { Button } from "@/components/ui/button";
-import { Icon, type IconName } from "@/lib/icon";
+import { Icon } from "@/lib/icon";
+import { DispatchCard } from "./dispatch-card";
 import {
   formatCount,
   isInPeakBand,
@@ -26,57 +27,6 @@ import {
   type XDraft,
 } from "@/lib/x-comms-model";
 import { X_TRENDS } from "./fixtures";
-
-export function CardShell({
-  id,
-  title,
-  subtitle,
-  iconName,
-  open,
-  onToggle,
-  headAction,
-  children,
-}: {
-  id: string;
-  title: string;
-  subtitle: string;
-  iconName: IconName;
-  open: boolean;
-  onToggle: () => void;
-  headAction?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="x-comms-card" id={`x-comms-card-${id}`} aria-label={title}>
-      <header className="x-comms-card-head">
-        <button
-          type="button"
-          className="x-comms-card-toggle focus-ring"
-          aria-expanded={open}
-          aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
-          title={open ? "Collapse" : "Expand"}
-          onClick={onToggle}
-        >
-          <Icon
-            name={open ? "ph:caret-down" : "ph:caret-right"}
-            width={12}
-            height={12}
-            aria-hidden
-          />
-        </button>
-        <span className="x-comms-card-icon">
-          <Icon name={iconName} width={13} height={13} aria-hidden />
-        </span>
-        <span className="x-comms-card-heading">
-          <h3>{title}</h3>
-          <span className="x-comms-card-sub">{subtitle}</span>
-        </span>
-        {headAction && <span className="x-comms-card-head-action">{headAction}</span>}
-      </header>
-      {open && children}
-    </section>
-  );
-}
 
 export function ControlCard({
   open,
@@ -102,7 +52,7 @@ export function ControlCard({
   ];
 
   return (
-    <CardShell
+    <DispatchCard
       id="control"
       title="Human in control"
       subtitle="Echo writes. You approve. Every post waits for a slot you set."
@@ -110,10 +60,10 @@ export function ControlCard({
       open={open}
       onToggle={onToggle}
       headAction={
-        <Button
+        <Button data-disclosure-trigger="verb"
           variant="ghost"
           size="xs"
-          trailingIcon={whyOpen ? "ph:caret-up" : "ph:caret-down"}
+
           aria-expanded={whyOpen}
           onClick={onToggleWhy}
         >
@@ -164,7 +114,7 @@ export function ControlCard({
           </p>
         )}
       </div>
-    </CardShell>
+    </DispatchCard>
   );
 }
 
@@ -194,7 +144,7 @@ export function TrendsCard({
   const peak = Math.max(...X_FOLLOWER_ACTIVITY);
 
   return (
-    <CardShell
+    <DispatchCard
       id="trends"
       title="Trends &amp; timing"
       subtitle="Reference only. Never inserted into a draft."
@@ -262,7 +212,7 @@ export function TrendsCard({
         })}
       </ul>
 
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="x-comms-timing focus-ring"
         aria-expanded={timingOpen}
@@ -271,12 +221,7 @@ export function TrendsCard({
         <span className="x-comms-timing-head">
           <span>best time to post</span>
           <span>
-            <Icon
-              name={timingOpen ? "ph:caret-up" : "ph:caret-down"}
-              width={11}
-              height={11}
-              aria-hidden
-            />
+
           </span>
         </span>
         <span className="x-comms-timing-value">
@@ -319,7 +264,7 @@ export function TrendsCard({
           </span>
         )}
       </button>
-    </CardShell>
+    </DispatchCard>
   );
 }
 
@@ -355,7 +300,7 @@ export function AnalyticsCard({
   const total = X_IMPRESSIONS_7D.reduce((sum, value) => sum + value, 0).toFixed(1);
 
   return (
-    <CardShell
+    <DispatchCard
       id="analytics"
       title="Analytics"
       subtitle={`Last post · ${lastPosted?.postedAt ? relativeLabel(now, lastPosted.postedAt) : "none yet"}`}
@@ -412,6 +357,6 @@ export function AnalyticsCard({
           </div>
         ))}
       </dl>
-    </CardShell>
+    </DispatchCard>
   );
 }

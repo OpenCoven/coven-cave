@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
  *
  * The fix is uniform: fetch the bytes through the patched `window.fetch` (which
  * DOES carry the token) and hand renderers a same-origin `blob:` object URL.
- * `useAuthedImageUrl` / `<AuthedImage>` (in `src/components/ui/authed-image.tsx`)
+ * `useAuthedImageState` / `<AuthedImage>` (in `src/components/ui/authed-image.tsx`)
  * are the shared primitives so no surface has to reinvent this — mirroring the
  * bespoke store-level solution already living in `src/lib/user-profile.ts`.
  *
@@ -259,15 +259,6 @@ export function useAuthedImageState(src: string | null | undefined): AuthedImage
 
   if (passthrough) return { url: passthrough, status: "ready" };
   return state;
-}
-
-/**
- * Convenience wrapper returning just the resolved URL (or `null`). Use this for
- * simple sites; reach for {@link useAuthedImageState} when you need to react to
- * a load failure (e.g. advancing a fallback chain).
- */
-export function useAuthedImageUrl(src: string | null | undefined): string | null {
-  return useAuthedImageState(src).url;
 }
 
 /** Test-only: clear the shared cache (and revoke its object URLs). */

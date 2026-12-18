@@ -128,6 +128,11 @@
   border-color: transparent;
   font-size: var(--text-sm);
 }
+@media (pointer: fine) {
+  .chat-sessions-toolbar .chat-status-chip {
+    padding-inline: var(--space-1);
+  }
+}
 .chat-status-chip:hover:not(:disabled) {
   background: color-mix(in oklch, var(--foreground) 5%, transparent);
   color: var(--text-primary);
@@ -220,17 +225,14 @@
     align-items: center;
     margin: 0 var(--space-3);
     padding: var(--space-2) var(--space-3);
-    /* The mock's 2% fill reads on its near-black ground; Cave's --bg-base is
-       several steps lighter, so the same mix disappears. 4% over a resting
-       hairline is the translation that keeps a row reading as a card here. */
-    border: 1px solid color-mix(in oklch, var(--foreground) 6%, transparent);
+    margin-block: var(--space-1);
+    border: 1px solid var(--border-hairline);
     border-radius: var(--radius-card);
-    background: color-mix(in oklch, var(--foreground) 4%, transparent);
+    background: var(--bg-raised);
   }
   .chat-list-row.chat-session-card:hover {
     border-color: var(--border-strong);
-    background: color-mix(in oklch, var(--foreground) 7%, transparent);
-    /* The card's own border replaces the flat list's leading-edge hairline. */
+    background: var(--bg-hover);
     box-shadow: none;
   }
   .chat-list-row.chat-session-card[data-active="true"] {
@@ -368,4 +370,342 @@
  * span at the same edge and deliberately paints over this. */
 .chat-list-row[data-status="failed"] {
   box-shadow: inset 2px 0 0 var(--color-danger);
+}
+
+.chat-list-row.chat-session-card[data-selected="true"] {
+  border-color: var(--accent-presence);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
+}
+
+@media (max-width: 767px) {
+  .chat-list-heading { flex-wrap: wrap; gap: var(--space-2); }
+  .chat-list-heading > .chat-list-group-tabs { flex: 1 1 auto; }
+  .chat-list-group-tabs > button { flex: 1; }
+}
+
+/* ── Phone toolbar (#6776) ─────────────────────────────────────────────────
+   One line is the desktop reading path. At phone width it ran 120px past the
+   viewport, so Sort could not be reached and the filter field was squeezed
+   until its placeholder was cut. The bar wraps instead, in source order so
+   focus order still matches what is on screen: search and global search, then
+   the status filters on a row that scrolls sideways, then view options,
+   Select and Sort. */
+@media (max-width: 767px) {
+  .chat-sessions-toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .chat-sessions-toolbar > .chat-list-search-control {
+    flex: 1 1 0;
+    max-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status {
+    flex: 1 1 100%;
+    gap: var(--space-1);
+    scrollbar-width: none;
+  }
+  .chat-sessions-toolbar > .chat-sessions-status::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Touch sizing for the list's own controls. Desktop density is unchanged. */
+@media (hover: none) and (pointer: coarse) {
+  .chat-list-group-tabs > button,
+  .chat-sessions-toolbar .ui-btn,
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-height: var(--touch-target);
+  }
+  .chat-sessions-toolbar .ui-icon-btn {
+    min-width: var(--touch-target);
+  }
+  .chat-sessions-toolbar .chat-status-chip {
+    flex: none;
+    padding-inline: var(--space-3);
+  }
+  /* The Group entry in the header row above the list. */
+  .chat-scope-group-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+@media (max-width: 767px) {
+  .chat-list-layout { container: phone-chat-list / size; }
+
+  /* When banners or a short window leave little room for rows, let the
+     controls scroll with the list so every conversation stays reachable. */
+  @container phone-chat-list (max-height: 24rem) {
+    .chat-list-layout > .chat-list-surface {
+      display: block;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .chat-list-surface > .chat-list-dossier { position: static; }
+    .chat-list-surface > .chat-list-scroll { overflow: visible; padding-bottom: var(--space-4); }
+  }
+}
+
+/* The named clear action also returns keyboard focus to the filter. */
+.chat-list-search-control input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+/* From 1024px the chat section strip held only the Group chat button (the
+   other controls there are for narrower windows), so it folds away and the
+   button joins the header row below: the chat list's, or the conversation's.
+   The strip stays while Group chat is open: its pressed button leads back. */
+.chat-header-group-btn { display: none; }
+@media (min-width: 1024px) {
+  /* The strip folds only where Group chat has another home on this surface:
+     the chat list's header, the Chats rail's header, or its collapsed spine.
+     A pane too narrow for the rail keeps the strip. */
+  .chat-surface:has(:is(.chat-list-new-button, .cnav__header, .chat-inner-rail__spine-stack)) .chat-scope-tabs--fold-desktop {
+    display: none;
+  }
+  .chat-header-group-btn { display: inline-grid; }
+  /* In Group chat the strip is back, and its button is the one. */
+  .chat-surface:has(.chat-scope-tabs:not(.chat-scope-tabs--fold-desktop)) .chat-header-group-btn {
+    display: none;
+  }
+  /* One copy at a time: the chat list's header when the list is showing,
+     otherwise the Chats rail (its header when open, under its spine when
+     collapsed). */
+  .chat-surface:has(.chat-list-new-button) :is(.cnav__header, .chat-inner-rail__spine-stack) .chat-header-group-btn {
+    display: none;
+  }
+  .cnav__header .chat-header-group-btn { margin-inline-end: var(--space-2); }
+}
+/* The collapsed rail: the spine, then Group chat beneath it. */
+.chat-inner-rail__spine-stack {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  border-inline-end: 1px solid var(--border-hairline);
+  background: var(--bg-base);
+}
+.chat-inner-rail__spine-stack > .chat-inner-rail__spine {
+  flex: 1 1 auto;
+  border-inline-end: 0;
+}
+.chat-inner-rail__spine-stack > .chat-header-group-btn {
+  margin-block: var(--space-2);
+}
+
+/* ── Session list card polish ──────────────────────────────────────────────
+   Each row reads as a tappable card: a faint leading-edge accent on hover and
+   a refined model pill. Purely additive over the row's inline Tailwind
+   background/active states. (The "live" half of this block — a pulsing status
+   dot and an accent-tinted "Active now…" preview — retired in cave-n3jg2 when
+   the dot became the familiar's avatar with a breathing ring and the preview
+   stopped restating the status.) */
+.chat-list-row {
+  transition:
+    background var(--duration-fast, 120ms) var(--ease-standard, ease),
+    box-shadow var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+.chat-list-row:hover {
+  box-shadow: inset 2px 0 0 0 color-mix(in oklch, var(--accent-presence) 45%, transparent);
+}
+/* Active rows already show the solid absolute accent bar — no hover hairline. */
+.chat-list-row[data-active="true"]:hover {
+  box-shadow: none;
+}
+
+/* Model chip → a clean, consistent pill. */
+.chat-list-row-model {
+  border: 1px solid color-mix(in oklch, var(--border-hairline) 80%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
+}
+
+/* The running row's live signal moved onto the familiar avatar as a breathing
+   ring (cave-n3jg2, chat-list.css). The halo that used to pulse the status dot
+   would now pulse the avatar behind that ring — two animations saying the same
+   thing — and the preview line no longer restates the status, so its live tint
+   had nothing left to tint. */
+
+/* PR-status badge — replaces the status dot when a thread's work reached a
+   pull request. GitHub's own state colors: open green, merged the presence
+   accent (matching the composer chip), closed red, draft muted. An unverified
+   state (a task lifecycle word, not a GitHub PR state) reads muted too —
+   the badge claims the link without asserting a state. */
+.chat-list-pr-badge {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 -2px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-success);
+}
+.chat-list-pr-badge:hover {
+  background: color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.chat-list-pr-badge[data-pr-state="merged"] {
+  color: var(--accent-presence);
+}
+.chat-list-pr-badge[data-pr-state="closed"] {
+  color: var(--color-danger);
+}
+.chat-list-pr-badge[data-pr-state="draft"] {
+  color: var(--text-muted);
+}
+.chat-list-pr-badge[data-pr-state="unknown"] {
+  color: var(--text-muted);
+}
+
+
+@media (max-width: 767px) {
+  .chat-list-surface {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .chat-list-dossier {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    background: color-mix(in oklch, var(--bg-base) 96%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .chat-list-dossier > * {
+    min-width: 0;
+  }
+
+  .chat-list-scroll {
+    padding-bottom: calc(96px + var(--sai-bottom));
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chat-list-search-control,
+  .chat-list-filter-button,
+  .chat-list-new-button {
+    min-height: var(--touch-target);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-list-search-control input {
+    min-height: var(--touch-target);
+  }
+
+  .chat-list-filter-button {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+
+  .chat-list-new-button {
+    padding-inline: 14px;
+  }
+
+  .chat-list-group-new {
+    right: 6px;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin-top: -12px;
+  }
+
+  .chat-list-footer {
+    display: none;
+  }
+
+  .chat-list-row {
+    display: grid;
+    grid-template-columns: 24px 14px minmax(0, 1fr);
+    grid-template-areas:
+      "handle dot content"
+      ". . actions";
+    gap: 6px 10px;
+    padding: 14px var(--space-3);
+  }
+
+  .chat-list-drag-handle {
+    position: static;
+    grid-area: handle;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin: -10px 0 0 -10px;
+    opacity: 1;
+  }
+
+  .chat-list-status-dot {
+    grid-area: dot;
+  }
+
+  .chat-list-row-content {
+    grid-area: content;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  .chat-list-row-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .chat-list-row-tags {
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-1);
+  }
+
+  .chat-list-row-time {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-list-row-title {
+    max-width: 100%;
+  }
+
+  .chat-list-row-actions,
+  .chat-list-row-confirm {
+    grid-area: actions;
+    justify-content: flex-end;
+    align-self: start;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* Coarse pointers consolidate the row actions into one ⋯ menu — a single
+     trigger doesn't earn its own grid row, so it sits inline top-right and
+     the row tightens by a full band. */
+  .chat-list-row:has(.chat-list-row-actions--compact) {
+    grid-template-columns: 24px 14px minmax(0, 1fr) auto;
+    grid-template-areas: "handle dot content actions";
+  }
+
+  .chat-list-row-actions > button {
+    display: grid;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    place-items: center;
+    border-radius: 10px;
+    padding: 0;
+    opacity: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chat-list-row-confirm > button {
+    min-height: 36px;
+    padding-inline: var(--space-3);
+  }
 }

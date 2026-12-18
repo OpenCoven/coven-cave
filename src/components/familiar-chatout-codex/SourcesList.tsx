@@ -1,3 +1,4 @@
+import { Icon } from "@/lib/icon";
 import type { SourceData } from "./mockInspector";
 import styles from "./styles.module.css";
 
@@ -15,7 +16,7 @@ export function SourcesList({ sources }: Props) {
         <div className={styles.sourceRows}>
           {sources.map((source) => (
             <div className={styles.sourceRow} key={source.id}>
-              <span className={styles.sourceIcon} aria-hidden>⌁</span>
+              <span className={styles.sourceIcon} aria-hidden><Icon name="ph:link" /></span>
               <span>{source.title}</span>
               <span>{source.time}</span>
             </div>

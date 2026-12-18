@@ -29,13 +29,6 @@ export type FirstProjectGatePolicy = {
   blockChatLaunch: boolean;
 };
 
-export function preferredFirstProjectGateFamiliarId(
-  activeFamiliarId: string | null,
-  visibleFamiliars: readonly FamiliarLike[],
-): string | null {
-  return activeFamiliarId ?? visibleFamiliars[0]?.id ?? null;
-}
-
 export function resolveFirstProjectGatePolicy(
   input: FirstProjectGatePolicyInput,
 ): FirstProjectGatePolicy {
@@ -57,7 +50,7 @@ export function resolveFirstProjectGatePolicy(
     && (accessibleProjects.length === 0 || input.pendingGrant !== null);
 
   return {
-    open: blockChatLaunch && (input.mode === "home" || input.mode === "chat"),
+    open: blockChatLaunch && input.mode === "chat",
     familiarId,
     blockChatLaunch,
   };

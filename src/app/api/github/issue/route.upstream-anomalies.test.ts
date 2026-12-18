@@ -48,14 +48,14 @@ harness.healthy("github", async (request) => {
   }
   if (request.method === "PATCH" && url.pathname === "/repos/OpenCoven/coven-cave/issues/42") {
     const body = (await request.json()) as { state?: string; labels?: string[]; assignees?: string[] };
-    assert.deepEqual(body, { state: "closed", labels: ["bug"] });
+    assert.deepEqual(body, { state: "closed", labels: ["bug"], assignees: ["milo"] });
     return Response.json({
       number: 42,
       title: "Ship the suite",
       state: "closed",
       html_url: "https://github.com/OpenCoven/coven-cave/issues/42",
-      labels: [{ name: "bug", color: "d73a4a" }],
-      assignees: [],
+      labels: [{ name: "bug", color: "d73a4a" }, { login: "wrong-field" }],
+      assignees: [{ login: "milo" }, { name: "wrong-field" }, null],
     });
   }
   return Response.json({ message: "Not Found" }, { status: 404 });
@@ -69,7 +69,7 @@ const json = (method: string, body: unknown) =>
   });
 
 const create = () => POST(json("POST", { repo: "OpenCoven/coven-cave", title: "Ship the suite", body: "Text", labels: ["bug"] }));
-const update = () => PATCH(json("PATCH", { repo: "OpenCoven/coven-cave", number: 42, state: "closed", labels: ["bug"] }));
+const update = () => PATCH(json("PATCH", { repo: "OpenCoven/coven-cave", number: 42, state: "closed", labels: ["bug"], assignees: ["milo"] }));
 
 const errorMessage = (status: number, message: string): DegradedExpectation => (outcome, anomaly) => {
   expectErrorStatus(status)(outcome, anomaly);
@@ -127,6 +127,7 @@ test("PATCH /api/github/issue across upstream anomalies", async (t) => {
         ok: true,
         issue: { number: 42, title: "Ship the suite", state: "closed", htmlUrl: "https://github.com/OpenCoven/coven-cave/issues/42" },
         labels: ["bug"],
+        assignees: ["milo"],
       });
     },
     degraded: {

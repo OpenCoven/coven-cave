@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
-import { projectDisplayId, projectDisplayText } from "./server/chat-display-projection.ts";
+import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
 import { isKnownToolOutcome, isToolActive, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
 
 // Tool-call event tracking for the native chat SSE stream.
@@ -233,6 +233,41 @@ type OpenCall = {
   inputFingerprint?: string;
 };
 
+/** The two pending streams share eviction and expiry, with independent budgets. */
+function pendingToolEnvelopes<T>(now: () => number) {
+  const entries = new Map<string, { value: T; bytes: number; receivedAt: number }>();
+  let retainedBytes = 0;
+
+  function take(id: string): T | undefined {
+    const entry = entries.get(id);
+    if (!entry) return;
+    entries.delete(id);
+    retainedBytes -= entry.bytes;
+    return entry.value;
+  }
+
+  return {
+    has: (id: string) => entries.has(id),
+    take,
+    prune() {
+      const oldestAllowed = now() - PENDING_TOOL_RESULT_TTL_MS;
+      for (const [id, entry] of entries) {
+        if (entry.receivedAt >= oldestAllowed) break;
+        take(id);
+      }
+    },
+    store(id: string, value: T, bytes: number) {
+      while (entries.size >= MAX_PENDING_TOOL_RESULTS || retainedBytes + bytes > MAX_PENDING_TOOL_RESULT_BYTES) {
+        const oldest = entries.keys().next().value;
+        if (!oldest) break;
+        take(oldest);
+      }
+      entries.set(id, { value, bytes, receivedAt: now() });
+      retainedBytes += bytes;
+    },
+  };
+}
+
 export class ToolCallTracker {
   private seq = 0;
   /** FIFO queues of OPEN calls per tool name. */
@@ -244,11 +279,9 @@ export class ToolCallTracker {
   /** Results observed before their matching tool_use block. JSONL transports
    * normally preserve order, but retaining one result prevents an out-of-order
    * pair from leaving a newly announced call running for the whole turn. */
-  private pendingEnvelopeResults = new Map<string, { output: string | undefined; isError: boolean; outcome: ToolOutcome; bytes: number; receivedAt: number }>();
-  private pendingEnvelopeResultBytes = 0;
+  private pendingEnvelopeResults = pendingToolEnvelopes<{ output: string | undefined; isError: boolean; outcome: ToolOutcome }>(() => this.now());
   /** Progress can race a start frame, but never creates a nameless bubble. */
-  private pendingEnvelopeProgress = new Map<string, { output: string | undefined; bytes: number; receivedAt: number }>();
-  private pendingEnvelopeProgressBytes = 0;
+  private pendingEnvelopeProgress = pendingToolEnvelopes<{ output: string | undefined }>(() => this.now());
   /** A result can reach stdout before its post_tool_use hook line. Keep only
    * calls that did receive a pre hook so that late post hooks update the same
    * record instead of creating a second, orphaned tool bubble. */
@@ -287,36 +320,6 @@ export class ToolCallTracker {
       this.open.set(name, q);
     }
     return q;
-  }
-
-  private dropPendingEnvelopeResult(id: string): void {
-    const pending = this.pendingEnvelopeResults.get(id);
-    if (!pending) return;
-    this.pendingEnvelopeResults.delete(id);
-    this.pendingEnvelopeResultBytes -= pending.bytes;
-  }
-
-  private prunePendingEnvelopeResults(): void {
-    const oldestAllowed = this.now() - PENDING_TOOL_RESULT_TTL_MS;
-    for (const [id, pending] of this.pendingEnvelopeResults) {
-      if (pending.receivedAt >= oldestAllowed) break;
-      this.dropPendingEnvelopeResult(id);
-    }
-  }
-
-  private dropPendingEnvelopeProgress(id: string): void {
-    const pending = this.pendingEnvelopeProgress.get(id);
-    if (!pending) return;
-    this.pendingEnvelopeProgress.delete(id);
-    this.pendingEnvelopeProgressBytes -= pending.bytes;
-  }
-
-  private prunePendingEnvelopeProgress(): void {
-    const oldestAllowed = this.now() - PENDING_TOOL_RESULT_TTL_MS;
-    for (const [id, pending] of this.pendingEnvelopeProgress) {
-      if (pending.receivedAt >= oldestAllowed) break;
-      this.dropPendingEnvelopeProgress(id);
-    }
   }
 
   private settle(call: OpenCall): void {
@@ -507,12 +510,7 @@ export class ToolCallTracker {
 
   /** Shift tool positions after an authoritative stream-text correction. */
   rebaseTextOffsets(after: number, delta: number): void {
-    if (!delta) return;
-    for (const [id, event] of this.recorded) {
-      if (event.textOffset !== undefined && event.textOffset >= after) {
-        this.recorded.set(id, { ...event, textOffset: Math.max(after, event.textOffset + delta) });
-      }
-    }
+    rebaseDisplayOffsets(this.recorded, after, delta);
   }
 
   private rememberUnknownEnvelopeCall(call: OpenCall): void {
@@ -658,8 +656,8 @@ export class ToolCallTracker {
    * linked to the hook's id instead, so later tool_result blocks dedup).
    */
   envelopeToolUse(id: string, name: string, input?: string, textOffset?: number): ToolStreamEvent | null {
-    this.prunePendingEnvelopeResults();
-    this.prunePendingEnvelopeProgress();
+    this.pendingEnvelopeResults.prune();
+    this.pendingEnvelopeProgress.prune();
     // The recent-id window is bounded, but a duplicate start for an already
     // recorded call must never reopen that terminal UI record after the window
     // evicts its id. `recorded` is itself bounded and retains every emitted
@@ -714,7 +712,7 @@ export class ToolCallTracker {
       settledHookCall.envelopeId = id;
       settledHookCall.inputFingerprint ??= inputFingerprint;
       this.rememberSettledEnvelopeId(id);
-      this.dropPendingEnvelopeResult(id);
+      this.pendingEnvelopeResults.take(id);
       const prev = this.recorded.get(settledHookCall.id);
       if (prev && prev.input === undefined && input !== undefined) {
         const ev: ToolStreamEvent = {
@@ -783,19 +781,17 @@ export class ToolCallTracker {
 
   /** Settle a result that arrived before its start, once the id is known. */
   consumePendingEnvelopeResult(toolUseId: string): ToolStreamEvent | null {
-    this.prunePendingEnvelopeResults();
-    const pending = this.pendingEnvelopeResults.get(toolUseId);
+    this.pendingEnvelopeResults.prune();
+    const pending = this.pendingEnvelopeResults.take(toolUseId);
     if (!pending) return null;
-    this.dropPendingEnvelopeResult(toolUseId);
     return this.envelopeToolResult(toolUseId, pending.output, pending.isError, pending.outcome);
   }
 
   /** Apply the most recent reordered progress update after a tool start. */
   consumePendingEnvelopeProgress(toolUseId: string): ToolStreamEvent | null {
-    this.prunePendingEnvelopeProgress();
-    const pending = this.pendingEnvelopeProgress.get(toolUseId);
+    this.pendingEnvelopeProgress.prune();
+    const pending = this.pendingEnvelopeProgress.take(toolUseId);
     if (!pending) return null;
-    this.dropPendingEnvelopeProgress(toolUseId);
     return this.envelopeToolProgress(toolUseId, pending.output);
   }
 
@@ -805,21 +801,15 @@ export class ToolCallTracker {
    * cannot create a nameless or permanently running bubble on its own.
    */
   envelopeToolProgress(toolUseId: string, output: string | undefined): ToolStreamEvent | null {
-    this.prunePendingEnvelopeProgress();
+    this.pendingEnvelopeProgress.prune();
     if (utf8Bytes(toolUseId) > 512 || this.settledEnvelopeIds.has(toolUseId)) return null;
     const boundedOutput = projectDisplayText(output, { classification: "tool-output", complete: false });
     const pendingBytes = utf8Bytes(boundedOutput);
     const call = this.byEnvelopeId.get(toolUseId);
     if (!call) {
       if (pendingBytes > MAX_PENDING_TOOL_RESULT_BYTES) return null;
-      if (this.pendingEnvelopeProgress.has(toolUseId)) this.dropPendingEnvelopeProgress(toolUseId);
-      while (this.pendingEnvelopeProgress.size >= MAX_PENDING_TOOL_RESULTS || (this.pendingEnvelopeProgressBytes + pendingBytes > MAX_PENDING_TOOL_RESULT_BYTES && this.pendingEnvelopeProgress.size)) {
-        const oldest = this.pendingEnvelopeProgress.keys().next().value;
-        if (!oldest) break;
-        this.dropPendingEnvelopeProgress(oldest);
-      }
-      this.pendingEnvelopeProgress.set(toolUseId, { output: boundedOutput, bytes: pendingBytes, receivedAt: this.now() });
-      this.pendingEnvelopeProgressBytes += pendingBytes;
+      this.pendingEnvelopeProgress.take(toolUseId);
+      this.pendingEnvelopeProgress.store(toolUseId, { output: boundedOutput }, pendingBytes);
       return null;
     }
     const ev: ToolStreamEvent = { id: call.id, name: call.name, output: boundedOutput, status: "running" };
@@ -872,7 +862,7 @@ export class ToolCallTracker {
     isError: boolean,
     outcome: ToolOutcome = isError ? "error" : "ok",
   ): ToolStreamEvent | null {
-    this.prunePendingEnvelopeResults();
+    this.pendingEnvelopeResults.prune();
     if (utf8Bytes(toolUseId) > 512 || (this.settledEnvelopeIds.has(toolUseId) && !this.unknownEnvelopeCalls.has(toolUseId))) return null;
     const boundedOutput = projectLiveToolPayload(output, LIVE_TOOL_OUTPUT_CAP);
     const pendingBytes = utf8Bytes(boundedOutput);
@@ -883,21 +873,8 @@ export class ToolCallTracker {
       // reorderings; the start event remains the authority for rendering.
       // The first terminal frame wins just like an already-settled result;
       // retransmits before the start frame must not replace its output.
-      if (this.pendingEnvelopeResults.has(toolUseId)) return null;
-      if (this.pendingEnvelopeResults.size >= MAX_PENDING_TOOL_RESULTS) {
-        const oldest = this.pendingEnvelopeResults.keys().next().value;
-        if (oldest) {
-          this.dropPendingEnvelopeResult(oldest);
-        }
-      }
-      while (this.pendingEnvelopeResultBytes + pendingBytes > MAX_PENDING_TOOL_RESULT_BYTES && this.pendingEnvelopeResults.size) {
-        const oldest = this.pendingEnvelopeResults.keys().next().value;
-        if (!oldest) break;
-        this.dropPendingEnvelopeResult(oldest);
-      }
-      if (pendingBytes > MAX_PENDING_TOOL_RESULT_BYTES) return null;
-      this.pendingEnvelopeResults.set(toolUseId, { output: boundedOutput, isError, outcome, bytes: pendingBytes, receivedAt: this.now() });
-      this.pendingEnvelopeResultBytes += pendingBytes;
+      if (this.pendingEnvelopeResults.has(toolUseId) || pendingBytes > MAX_PENDING_TOOL_RESULT_BYTES) return null;
+      this.pendingEnvelopeResults.store(toolUseId, { output: boundedOutput, isError, outcome }, pendingBytes);
       return null;
     }
     const durationMs = this.now() - call.startedAt;

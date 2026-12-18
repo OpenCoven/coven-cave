@@ -3,6 +3,8 @@
 // Lives at /aesthetic so designers/contributors can sanity-check tokens
 // without booting the full app.
 
+import Link from "next/link";
+
 import { Field } from "@/components/ui/field";
 import { TextArea } from "@/components/ui/text-area";
 import { TextInput } from "@/components/ui/text-input";
@@ -82,6 +84,9 @@ export default function AestheticPage() {
           Design tokens shipped in issue #14. Reference this page when
           touching any UI to keep colors, radii, and spacing consistent
           with the rest of the cave.
+        </p>
+        <p className="aesthetic-see-also">
+          See also the <Link href="/aesthetic/charts">chart gallery</Link>: every chart variant, with data and empty.
         </p>
       </header>
 

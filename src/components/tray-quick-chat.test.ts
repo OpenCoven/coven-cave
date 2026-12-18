@@ -79,11 +79,10 @@ assert.match(
   /\.tray-quick-chat__pane\[hidden\] \{\s*\n\s*display: none;/,
   "the pane's display:flex must not defeat the hidden attribute",
 );
-assert.match(
-  glassCss,
-  /\.tray-quick-chat__pane \.quick-chat-thread \{[^}]*max-height: none;/,
-  "the thread fills the window height — globals' 46vh dropdown-era cap must stay overridden",
-);
+const threadCss = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
+const threadLayout = threadCss.match(/\.quick-chat-thread \{([^}]*)\}/)?.[1] ?? "";
+assert.match(threadLayout, /flex: 1;\s*min-height: 0;/, "the thread fills the available tray height");
+assert.doesNotMatch(threadLayout, /max-height:/, "the thread has no viewport height cap");
 
 // ── Closing the quick chat ───────────────────────────────────────────────────
 assert.match(component, /aria-label="Close quick chat"/, "the header exposes a window close button");
@@ -137,7 +136,7 @@ assert.match(
   /"macOSPrivateApi": true/,
   "transparent webviews on macOS require the private API flag",
 );
-assert.match(cargo, /window-vibrancy = "0\.6"/, "the vibrancy crate is pinned");
+assert.match(cargo, /window-vibrancy = "0\.8"/, "the vibrancy crate is pinned");
 assert.match(
   cargo,
   /\[target\.'cfg\(target_os = "macos"\)'\.dependencies\]\s*\nwindow-vibrancy/,

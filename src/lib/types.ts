@@ -85,6 +85,9 @@ export type SessionRow = {
   model?: string | null;
   runtime?: string | null;
   title: string;
+  /** A longer line from the chat's opening message, present only when `title`
+   *  is an automatic shortening of it (#7091). Display only; never saved. */
+  longTitle?: string;
   /** Cave title ownership revision observed alongside title. */
   titleRevision?: number;
   status: string;
@@ -103,6 +106,8 @@ export type SessionRow = {
   attentionOperationLineage?: string[];
   familiarId?: string | null;
   origin?: SessionOrigin;
+  /** The user chose to run this conversation in the familiar workspace. */
+  noProject?: true;
   flow?: import("./flow-session.ts").FlowSessionReference;
   /** Cave has a saved local conversation transcript; preserves recoverable interrupted chats without surfacing daemon-only dead runs. */
   hasLocalConversation?: boolean;

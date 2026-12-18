@@ -23,7 +23,11 @@ assert.deepEqual(
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: null }), ["Model not reported"]);
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: "claude-opus-5-5" }), []);
 
-const chatRoute = await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8");
+const chatRoute = [
+  await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[id]/route.ts", import.meta.url), "utf8");
 const chatModels = await readFile(new URL("../app/api/chat/send/chat-send-models.ts", import.meta.url), "utf8");
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
@@ -175,7 +179,7 @@ const runDetailsComponent = await readFile(new URL("./response-run-details.tsx",
 const quickChatThread = await readFile(new URL("./quick-chat-thread.tsx", import.meta.url), "utf8");
 assert.match(
   runDetailsComponent,
-  /import "@\/styles\/response-run-details\.css";[\s\S]*?export function ResponseRunDetails\([\s\S]*?const details = responseRunDetails\(metadata\);[\s\S]*?<details\s+className="cave-run-details"/,
+  /import "@\/styles\/response-run-details\.css";[\s\S]*?export function ResponseRunDetails\([\s\S]*?const details = responseRunDetails\(metadata\);[\s\S]*?<DisclosurePanel\s+className="cave-run-details"/,
   "the shared Run details component owns its stylesheet and renders one disclosure (#6026, #6034)",
 );
 assert.match(chatView, /<ResponseRunDetails metadata=\{turn\.responseMetadata\} \/>/, "assistant turn rows render the shared Run details disclosure");
@@ -192,7 +196,7 @@ assert.doesNotMatch(transcriptCss, /cave-response-status-chip|cave-run-details/,
 const runDetailsCss = await readFile(new URL("../styles/response-run-details.css", import.meta.url), "utf8");
 assert.match(
   runDetailsCss,
-  /\.cave-run-details > summary \{[^}]*max-width: 100%;[^}]*list-style: none;/,
+  /\.cave-run-details \{[^}]*min-width: 0;/,
   "the closed Run details line stays inside the reading column with no native marker",
 );
 assert.match(

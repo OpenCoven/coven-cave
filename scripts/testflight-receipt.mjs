@@ -47,6 +47,8 @@ export function appleUrl(value) {
   }
   requireValue(url.origin === ORIGIN && !url.username && !url.password && !url.hash
     && (/^\/v1\/(?:apps|preReleaseVersions|builds|betaGroups)(?:\/[A-Za-z0-9-]+(?:\/(?:buildBetaDetail|relationships\/betaTesters))?)?$/.test(url.pathname)
+      || /^\/v1\/apps\/[A-Za-z0-9-]+\/betaGroups$/.test(url.pathname)
+      || /^\/v1\/betaGroups\/[A-Za-z0-9-]+\/relationships\/builds$/.test(url.pathname)
       || /^\/v1\/builds\/[A-Za-z0-9-]+\/relationships\/buildBetaDetail$/.test(url.pathname)),
   "UNSAFE_API_URL");
   return url;
@@ -248,16 +250,19 @@ export async function collectReceipt(receipt, api) {
   if (receipt.buildBetaDetailHasBuildLinkage) relationship(detail, "build", "builds", build.id);
   receipt.internalBuildState = state(detail.attributes?.internalBuildState, INTERNAL);
   receipt.externalBuildState = state(detail.attributes?.externalBuildState, EXTERNAL);
-  const groups = await api.list("/v1/betaGroups", {
-    "filter[app]": app.id, "filter[builds]": build.id, include: "app",
-    "fields[betaGroups]": "isInternalGroup,app", "fields[apps]": "bundleId",
+  const groups = await api.list(`/v1/apps/${app.id}/betaGroups`, {
+    "fields[betaGroups]": "isInternalGroup,app",
   });
   const groupIds = new Set();
   for (const raw of groups) {
     const group = resource(raw, "betaGroups");
     requireValue(!groupIds.has(group.id), "INVALID_RESPONSE");
     groupIds.add(group.id);
-    relationship(group, "app", "apps", app.id);
+    // The forward relationship already binds the group to the verified app.
+    if (group.relationships?.app?.data != null) relationship(group, "app", "apps", app.id);
+    const buildLinks = await api.list(`/v1/betaGroups/${group.id}/relationships/builds`);
+    const assigned = buildLinks.map((link) => resource(link, "builds").id);
+    if (!assigned.includes(build.id)) continue;
     requireValue(typeof group.attributes?.isInternalGroup === "boolean", "INVALID_RESPONSE");
     const testers = await api.list(`/v1/betaGroups/${group.id}/relationships/betaTesters`);
     const testerIds = new Set(testers.map((tester) => resource(tester, "betaTesters").id));

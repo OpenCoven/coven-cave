@@ -27,8 +27,8 @@ assert.match(
 );
 assert.match(
   css,
-  /--border-strong\s*:\s*color-mix\(in oklch, var\(--foreground\)/,
-  "--border-strong derives from --foreground",
+  /--border-strong\s*:\s*color-mix\(in oklch, var\(--text-secondary\) \d+%, var\(--bg-elevated\)\)/,
+  "the dark interactive boundary derives from theme ink and elevation",
 );
 
 // 3. The old "the app runs dark-only" assumption comment is gone or rephrased.
@@ -44,7 +44,7 @@ assert.doesNotMatch(
 //    Anchored to the first :root { … } block (no attribute selector) so the
 //    assertion can't drift into another theme's background.
 const covenRootBlock = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-assert.match(covenRootBlock, /--background\s*:\s*oklch\(0\.225 0\.004 291\)/, "coven dark background");
+assert.match(covenRootBlock, /--background\s*:\s*#121212/, "coven dark background");
 assert.match(
   covenRootBlock,
   /--accent-presence-foreground\s*:\s*var\(--primary-foreground\)/,
@@ -55,8 +55,7 @@ console.log("globals.css.test.ts (task 3) OK");
 
 // Task 4 assertions: every non-default theme has dark + light blocks.
 const otherThemes = [
-  "tide", "ember", "slate", "ghosty", "claymorphism", "claude", "codex",
-  "pastel-dreams", "snow", "contrast", "solstice",
+  "ember", "slate", "ghosty", "claymorphism", "claude", "codex",
 ];
 for (const id of otherThemes) {
   const darkRe = new RegExp(`\\[data-theme="${id}"\\]\\s*\\{`);
@@ -70,7 +69,7 @@ for (const old of ["midnight", "orchid", "sky", "openai"]) {
   const re = new RegExp(`\\[data-theme="${old}"\\]`);
   assert.doesNotMatch(css, re, `old preset ${old} removed`);
 }
-for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks"]) {
+for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks", "tide", "pastel-dreams", "snow", "contrast", "solstice"]) {
   assert.doesNotMatch(css, new RegExp(`\\[data-theme="${removed}"\\]`), `${removed} theme blocks are removed`);
 }
 

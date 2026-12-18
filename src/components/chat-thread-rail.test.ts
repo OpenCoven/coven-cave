@@ -26,7 +26,7 @@ assert.match(
 );
 assert.match(
   chatSurface,
-  /const onInspectorOpen = \(\) => selectScope\("familiar"\)/,
+  /const onInspectorOpen = \(\) => window.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "familiar"/,
   "ChatSurface maps inspector-open to the Familiar chat tab",
 );
 const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");

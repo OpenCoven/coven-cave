@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { NotificationBell } from "@/components/notification-bell";
 import { FamiliarQuickSwitch } from "@/components/familiar-quick-switch";
@@ -35,8 +36,8 @@ type Props = {
   onSelectFamiliar?: (id: string | null) => void;
   /** Mobile quick actions folded in from the desktop menu bar: enrich tasks
    *  and jump to the task board. The top bar is the
-   *  one mobile bar (it's `display:none` on desktop, where the dedicated
-   *  `FamiliarMenuBar` carries these), so these render only on mobile. Omit
+   *  one mobile bar (it's `display:none` on desktop, where the
+   *  pages themselves carry these), so these render only on mobile. Omit
    *  either handler to hide that button. */
   onEnrichTasks?: () => void;
   /** Reveal the in-app quick-chat popover (anchored under the top bar). When
@@ -165,9 +166,9 @@ export function TopBar(props: Props) {
         }}
       >
         <Icon name="ph:magnifying-glass" width={CAVE_ICON_SIZE.headerSearch} height={CAVE_ICON_SIZE.headerSearch} className="top-bar__search-icon" />
-        <input
+        <Input
           type="search"
-          className="top-bar__search-input"
+          className="top-bar__search-input h-auto px-0 shadow-none focus-visible:ring-0"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           // The phone bar fits about eight characters; the label and title carry

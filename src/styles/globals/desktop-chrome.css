@@ -1,41 +1,8 @@
 /* ────────────────────────────────────────────────
-   Edge-rail chip — the pressable chip the collapsed chat-projects
-   strip uses for its reopen tab. (The familiar trigger rails that
-   used to share it were replaced by the shell's floating panel
-   toggles.)
-   ──────────────────────────────────────────────── */
-.edge-rail-chip {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 44px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in oklch, var(--text-muted) 38%, transparent);
-  background: color-mix(in oklch, var(--bg-raised) 90%, var(--bg-elevated));
-  color: inherit;
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 12%, transparent),
-    0 8px 16px color-mix(in oklch, black 20%, transparent);
-  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease;
-}
-
-button:hover > .edge-rail-chip,
-button:focus-visible > .edge-rail-chip {
-  background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--text-muted) 45%, transparent);
-}
-
-button:active > .edge-rail-chip {
-  transform: scale(0.94);
-}
-
-/* ────────────────────────────────────────────────
-   Top-bar panel toggles
-   The side-panel triggers live in the desktop top menu bar: the nav toggle
-   anchors the bar's left edge, the side-panel + expand toggles its right edge.
-   They share the bar's height/background so they read as one continuous strip.
-   Desktop-only — they're rendered only when !isMobile (≥1024px), matching the
-   `.menu-bar` breakpoint; below that the mobile `.top-bar` carries its own.
+   Phone top bar
+   Below 1024px this band holds the drawer toggle and search. The desktop
+   window has no title row: the sidebar's own top row carries the toggle,
+   history and search (.shell-nav-head in desktop-titlebar.css).
    ──────────────────────────────────────────────── */
 .shell-top {
   position: relative;
@@ -50,9 +17,9 @@ button:active > .edge-rail-chip {
   min-height: 34px;
   gap: var(--space-2);
   padding-inline: var(--space-3);
-  /* Seamless title bar: the strip shares the app canvas — no band color, no
-     border seam. Structure below it reads as one continuous surface. */
-  background: var(--bg-base);
+  /* Seamless title bar: the strip is part of the frame — the same tone as the
+     sidebar and the familiar column, no border seam. */
+  background: var(--shell-floor);
   border-bottom: 0;
   /* Was overflow: hidden — the desktop notification-bell popover now hangs
      from the menu bar, and clipping ancestors would truncate it to the slim
@@ -69,10 +36,6 @@ button:active > .edge-rail-chip {
   z-index: 140;
 }
 
-.shell-titlebar-drag-lane {
-  display: none;
-}
-
 .shell-window-titlebar {
   display: none;
 }
@@ -84,15 +47,6 @@ button:active > .edge-rail-chip {
   min-width: 0;
   /* overflow must stay visible for the bell popover (see .shell-top). */
   overflow: visible;
-}
-
-.shell-top .menu-bar {
-  width: 100%;
-  height: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
 }
 
 /* ────────────────────────────────────────────────
@@ -291,10 +245,7 @@ button:active > .edge-rail-chip {
     box-shadow: inset -1px 0 0 var(--border-hairline);
   }
 
-  :root[data-tauri-titlebar] :is(
-    .shell-list-panel,
-    .shell-right-chat-panel
-  ) {
+  :root[data-tauri-titlebar] .shell-list-panel {
     padding-top: var(--shell-native-titlebar-height);
   }
 
@@ -315,23 +266,11 @@ button:active > .edge-rail-chip {
     padding-left: var(--space-6);
   }
 
-  :root[data-tauri-titlebar] .shell-titlebar-drag-lane {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    display: block;
-    pointer-events: none;
-    -webkit-app-region: drag;
-    app-region: drag;
-  }
-
   :root[data-tauri-titlebar] :is(
     .shell-window-titlebar,
     .shell-top,
     .shell-top__bar,
-    .shell-top .menu-bar,
     .shell-top .top-bar,
-    .shell-top .menu-bar__group,
     .shell-top .top-bar__lead,
     .shell-top .top-bar__actions
   ) {
@@ -341,11 +280,11 @@ button:active > .edge-rail-chip {
 
   :root[data-tauri-titlebar] .shell-top :is(
     button, a, input, select, textarea, kbd, label,
-    [role="button"], [role="textbox"], [contenteditable], .menu-bar__search
+    [role="button"], [role="textbox"], [contenteditable]
   ),
   :root[data-tauri-titlebar] .shell-top :is(
     button, a, input, select, textarea, kbd, label,
-    [role="button"], [role="textbox"], [contenteditable], .menu-bar__search
+    [role="button"], [role="textbox"], [contenteditable]
   ) *,
   :root[data-tauri-titlebar] .shell-top :is(
     .top-bar__search,
@@ -378,7 +317,9 @@ button:active > .edge-rail-chip {
      control: hairline square, transparent at rest (cave-e3ui follow-up). */
   width: 28px;
   height: 28px;
-  border: 1px solid var(--border-hairline);
+  /* Icon-only at rest: the frame carries no boxes. Hover and focus give the
+     control its shape. */
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
@@ -389,8 +330,8 @@ button:active > .edge-rail-chip {
 .shell-top-toggle:hover,
 .shell-top-toggle:focus-visible {
   color: var(--text-primary);
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  border-color: var(--border-hairline);
 }
 
 .shell-top-toggle:active {
@@ -403,10 +344,6 @@ button:active > .edge-rail-chip {
   opacity: 0.45;
 }
 
-.shell-top-toggle__icon--mirrored {
-  transform: scaleX(-1);
-}
-
 /* History Back/Forward — quiet chevrons right of the nav toggle (Codex-style).
    They reuse the shell-top-toggle chrome; the tight gap groups them as a pair. */
 .shell-top-history {
@@ -416,11 +353,10 @@ button:active > .edge-rail-chip {
   flex: 0 0 auto;
 }
 
-/* Open state: accent-tinted to match the panel it controls. */
+/* Open state: the filled glyph already says "open"; the control reads one
+   step brighter rather than as an accent chip competing with the content. */
 .shell-top-toggle--active {
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 16%, var(--bg-base));
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, var(--border-hairline));
+  color: var(--text-primary);
 }
 
 /* ────────────────────────────────────────────────
@@ -471,121 +407,117 @@ button:active > .edge-rail-chip {
    (Phase 4, shell-ia-redesign)
    ──────────────────────────────────────────────── */
 
-.shell-banner-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.shell-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.shell-banner--error {
-  background: color-mix(in oklch, var(--color-danger) 12%, var(--bg-base));
-  color: var(--color-danger);
-}
-
-.shell-banner--warning {
-  background: color-mix(in oklch, var(--color-warning) 10%, var(--bg-base));
+.shell-connection-trigger {
+  flex: none;
   color: var(--color-warning);
 }
-
-.shell-banner--info {
-  background: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-base));
-  color: var(--text-primary);
+.shell-connection-popover {
+  container: banner-strip / inline-size;
+  inline-size: min(26rem, calc(100vw - var(--space-4)));
+}
+@media (max-width: 1023px) {
+  .shell-connection-trigger {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+    padding-inline: 0;
+  }
+  .shell-connection-trigger__label { display: none; }
 }
 
-.shell-banner__title {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.4;
-  /* Wrap on narrow widths instead of truncating mid-sentence — the
-   * second half of these messages often carries the operative info
-   * (e.g. "…but new tasks may not start"). */
+.shell-notice-overlay {
+  position: absolute;
+  inset: auto 0 calc(var(--space-10) + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  max-block-size: 50%;
+  overflow-y: auto;
+  pointer-events: none;
+}
+/* In an existing conversation the transcript sits between the navigation and
+   the composer, including attachment and retry controls. A new chat uses an
+   inline composer inside that region, so its notices keep the footer position. */
+.shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
+  inset-block: calc(var(--space-12) + var(--space-6)) auto;
 }
 
-/* Diagnostic detail (#5530): "Details" sits inline with the banner. Opened,
- * it takes its own full-width row, so a long socket path wraps there instead
- * of pushing Retry and dismiss off screen. */
-.shell-banner {
-  flex-wrap: wrap;
+@supports (top: anchor(--chat-transcript top)) {
+  .shell-detail { anchor-scope: --chat-transcript; }
+  .shell-detail .cave-chat-linear:not([data-new-chat]) .cave-chat-transcript { anchor-name: --chat-transcript; }
+  .shell-detail:has(.cave-chat-linear:not([data-new-chat]) .cave-chat-transcript) > .shell-notice-overlay {
+    inset-block-start: calc(anchor(--chat-transcript top, var(--space-12)) + var(--space-2));
+    max-block-size: min(50%, calc(anchor-size(--chat-transcript block, 50%) - var(--space-2)));
+  }
 }
 
-.shell-banner__detail {
-  font-size: var(--text-xs);
+.shell-notice-overlay > .first-use-nudge { margin-block: 0; }
+.shell-notice-overlay > .first-use-nudge button { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-stack { pointer-events: auto; }
+.shell-notice-overlay .shell-banner-strip { width: 100%; padding: 0; }
+.shell-banner-strip {
+  container: banner-strip / inline-size;
+  padding: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+  flex: none;
 }
-
-.shell-banner__detail[open] {
-  order: 1;
-  flex-basis: 100%;
-  min-width: 0;
+.shell-banner-stack {
+  inline-size: fit-content;
+  max-inline-size: min(100%, 52rem);
+  max-block-size: 36svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline: auto;
 }
-
-.shell-banner__detail > summary {
-  cursor: pointer;
-  opacity: 0.8;
-  border-radius: var(--radius-control);
-}
-
-.shell-banner__detail > summary:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.shell-banner__detail > code {
-  display: block;
-  margin-top: var(--space-1);
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-  color: var(--text-secondary);
-}
-
-.shell-banner__cta {
-  background: transparent;
-  border: 1px solid currentColor;
-  color: currentColor;
-  border-radius: var(--radius-control);
-  padding: 3px 10px;
-  font-size: var(--text-xs);
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-
-.shell-banner__cta:hover {
-  background: color-mix(in oklch, currentColor 14%, transparent);
-}
-
-.shell-banner__cta:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.shell-banner__dismiss {
-  background: transparent;
-  border: 0;
-  color: currentColor;
-  opacity: 0.6;
+.shell-banner { --notice-tone: var(--accent-presence); }
+.shell-banner + .shell-banner { border-block-start: 1px solid var(--border-hairline); }
+.shell-banner--error { --notice-tone: var(--color-danger); }
+.shell-banner--warning { --notice-tone: var(--color-warning); }
+.shell-banner__inner {
   display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
 }
-
-.shell-banner__dismiss:hover {
-  opacity: 1;
+.shell-banner__message { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.shell-banner__mark { display: grid; flex: none; place-items: center; color: var(--notice-tone); }
+.shell-banner__title { font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.shell-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.shell-banner button.shell-banner__toggle {
+  width: auto;
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  background: transparent;
 }
-
-.shell-banner__dismiss:focus-visible {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 1px;
-  opacity: 1;
+.shell-banner button.shell-banner__toggle:is(:hover, [aria-expanded="true"]) { background: var(--bg-hover); color: var(--text-primary); }
+.shell-banner .shell-banner__cta {
+  max-inline-size: 100%;
+  min-height: var(--space-8);
+  height: auto;
+  white-space: normal;
+  border-color: var(--border-hairline);
+  background: var(--bg-raised);
+}
+.shell-banner .shell-banner__cta:hover { background: var(--bg-hover); }
+.shell-banner .shell-banner__dismiss { grid-column: 3; grid-row: 1; inline-size: var(--space-8); min-height: var(--space-8); padding: 0; color: var(--text-secondary); }
+.shell-banner__detail { grid-column: 1 / -1; min-inline-size: 0; padding-block: var(--space-1) var(--space-2); }
+.shell-banner__detail .ui-disclosure__section { padding: var(--space-2) var(--space-3); background: var(--bg-base); }
+.shell-banner__detail code { display: block; color: var(--text-secondary); font: var(--text-xs)/var(--leading-relaxed) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.shell-banner__detail .update-release-notes__text { margin: 0; background: transparent; }
+@container banner-strip (max-width: 34rem) {
+  .shell-banner__inner { grid-template-columns: minmax(0, 1fr) auto; }
+  .shell-banner .shell-banner__dismiss { grid-column: 2; }
+  .shell-banner__actions { grid-column: 1 / -1; grid-row: 2; padding-inline-start: var(--space-6); padding-block-end: var(--space-1); }
+}
+@media (pointer: coarse) {
+  .shell-banner button:is(.shell-banner__toggle, .shell-banner__cta, .shell-banner__dismiss) { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 
 .cave-migration-review-backdrop {
@@ -747,27 +679,14 @@ button:active > .edge-rail-chip {
 }
 
 @media (max-width: 767px) {
-  .shell-banner {
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  }
-
-  .shell-banner__cta {
+  .shell-banner .shell-banner__cta {
     min-height: var(--touch-target);
-    border-radius: 10px;
-    padding-inline: 14px;
-    font-size: var(--text-base);
-    white-space: nowrap;
-    -webkit-tap-highlight-color: transparent;
   }
-
-  .shell-banner__dismiss {
+  .shell-banner .shell-banner__dismiss {
     width: var(--touch-target);
     height: var(--touch-target);
-    min-width: var(--touch-target);
-    border-radius: 10px;
-    -webkit-tap-highlight-color: transparent;
   }
+  .shell-banner button.shell-banner__toggle { min-height: var(--touch-target); }
 
   .cave-migration-review-backdrop {
     align-items: end;
@@ -795,184 +714,26 @@ button:active > .edge-rail-chip {
    keyboard shortcuts keep search available.
    ──────────────────────────────────────────────── */
 
-/* Desktop top menu bar — centered search with compact action/status controls.
-   Hidden below 1024px, where the mobile `.top-bar` takes over (the two are
-   mutually exclusive so they never both render). Lives in the Shell's `topBar`
-   slot above `.shell-body`. */
-.menu-bar {
-  display: none;
-  /* Search is absolutely centered in the bar (Codex-style); the task chrome
-     anchors the right edge. position: relative hosts the centered search. */
-  position: relative;
-  align-items: center;
-  justify-content: flex-end;
-  /* --space-2, matching the gap INSIDE each __group. The right-hand icons read
-     as one continuous strip but are split across two flex children (--tasks
-     and --status), so a wider gap here put 12px between Settings and the bell
-     where every other pitch was 8px. Search is position: absolute and out of
-     flow, so this governs that one seam and nothing else (cave-l9slw). */
-  gap: var(--space-2);
-  min-width: 0;
-  width: 100%;
-  padding: 5px var(--space-3);
-  /* min-height (not a fixed height) so the bar grows with scaled-up content
-     under screen magnification instead of clipping the search row. */
-  min-height: 36px;
-  background: var(--bg-base);
-  border-bottom: 0;
-  font-size: var(--text-sm);
-  user-select: none;
-  /* overflow stays visible so the notification-bell popover (now hosted in
-     this bar's right cluster) can hang below the slim band. */
-  overflow: visible;
-}
-
-@media (min-width: 1024px) {
-  .menu-bar {
-    display: flex;
-  }
-}
-
-.menu-bar__group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.menu-bar__group--tasks {
-  flex: 0 0 auto;
-}
-
-.menu-bar__search {
-  /* Centered in the title bar (Codex-style), with the pill border always
-     visible so search reads as a landmark rather than a ghost. */
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  /* Stay geometrically centered, but reserve equal room on both sides for the
-     action cluster (task verbs + compact status controls) plus breathing room.
-     Basing the third cap on this bar's own width makes compact native windows
-     shrink gracefully. Phase-D command bar: 557px max per the revamp design. */
-  width: min(557px, 42vw, calc(100% - 560px));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 10px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  /* Phase-D command bar: the field sits on the panel surface so it reads as a
-     landmark against the seamless base-canvas band. */
-  background: var(--bg-panel);
-  color: var(--text-muted);
-  transition: border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-/* Enrichment progress is intentionally visible text, so its action grows
-   beyond the icon-only baseline. Contract the centered search only while that
-   live label exists; wide windows still keep the 557px search cap. */
-.menu-bar:has(.menu-bar__task-label--live) .menu-bar__search {
-  width: min(557px, 42vw, calc(100% - 692px));
-}
-
-.menu-bar__search:hover,
-.menu-bar__search:focus-within {
-  border-color: var(--border-strong);
-  background: var(--bg-raised);
-  color: var(--text-secondary);
-}
-
-.menu-bar__search:focus-within {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.menu-bar__search-icon {
-  flex-shrink: 0;
-  /* Compact top-chrome standard (var(--icon-sm), 14px) — shared with the
-     menu-bar action icons and the sidepanel toggle glyph. */
-  align-self: center;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-
-.menu-bar__search-input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-base);
-  line-height: 1.4;
-}
-
-.menu-bar__search-input::placeholder {
-  color: var(--text-muted);
-}
-
-.menu-bar__search-input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.menu-bar__search kbd {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1;
-  color: var(--text-muted);
-  padding: 2px 5px;
-  border-radius: 4px;
-  /* Always-visible keycap (phase-D command bar) — the ⌘K affordance is part
-     of the field's resting look, not hover-only chrome. */
-  border: 1px solid var(--border-hairline);
-  background: transparent;
-}
-
-.menu-bar__search:hover kbd,
-.menu-bar__search:focus-within kbd {
-  border-color: var(--border-hairline);
-  background: var(--bg-raised);
-}
-
-.menu-bar__new,
-.menu-bar__task,
-.menu-bar__status,
-.menu-bar__group--status .notification-bell__trigger {
+/* Needs-you trigger, at the top of the chat list: a 28px square like the
+   controls beside it, with one compact glyph size (var(--icon-sm), 14px). */
+.menu-bar__status {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   width: 28px;
   height: 28px;
   padding: 0;
-  /* Same square family as the shell toggles and the mobile top-bar action row:
-     hairline-bordered 28px squares, transparent at rest (cave-e3ui follow-up).
-     Count badges float over the corner so the boxes stay uniform. */
-  border: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--text-base);
   white-space: nowrap;
+  cursor: pointer;
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
-}
-
-.menu-bar__task {
-  cursor: pointer;
-}
-
-/* The running-processes control is interactive now (it opens the process
-   list popover) — same affordance as its .menu-bar__task neighbors. */
-.menu-bar__status {
-  cursor: pointer;
-  color: var(--text-secondary);
 }
 
 .menu-bar__status:hover {
@@ -981,62 +742,14 @@ button:active > .edge-rail-chip {
   color: var(--text-primary);
 }
 
-/* Live enrich progress is visible text (information, not chrome) — let that
-   one box widen around it while the rest of the row stays square. */
-.menu-bar__task:has(.menu-bar__task-label--live) {
-  width: auto;
-  padding: 0 var(--space-2);
-}
-
-/* Ultra-minimal: the bar shows icons only. Labels stay in the DOM for the
-   markup (aria-labels already name every button); the one exception is the
-   enrich label while a run is live — that's progress, not chrome. */
-.menu-bar__task-label {
-  display: none;
-}
-
-.menu-bar__task-label--live {
-  display: inline;
-}
-
-/* One compact standard across the top chrome (var(--icon-sm), 14px): action
-   and status glyphs, the search glyph, and the sidepanel toggle all share this
-   size, rather than scaling with their own label.
-
-   The notification bell is in this list because it sits in the same status
-   cluster as .menu-bar__status and must match it. It was previously omitted,
-   and its own <Icon> passed no size at the time, so the glyph fell through to
-   the 1em default and rendered at the inherited font-size instead of the 14px
-   standard — the one control in the bar sized by accident rather than by this
-   rule. The component now passes an explicit size too; this rule is what
-   narrows it to the compact standard on desktop. */
-.menu-bar__task > svg,
-.menu-bar__status > svg,
-.menu-bar__group--status .notification-bell__trigger > svg {
+.menu-bar__status > svg {
   flex-shrink: 0;
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
 
-.menu-bar__new {
-  flex: 0 0 auto;
-  color: var(--foreground);
-  background: color-mix(in oklch, var(--accent-presence) 26%, transparent);
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
-}
-
-.menu-bar__new:hover {
-  background: color-mix(in oklch, var(--accent-presence) 38%, transparent);
-}
-
-.menu-bar__task:hover {
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
 /* Notification badge baseline matches the mobile top-bar geometry and alert
-   semantics. Desktop overrides only its geometry inside `.menu-bar`. */
+   semantics. */
 .notification-bell__badge {
   position: absolute;
   top: -4px;
@@ -1064,11 +777,11 @@ button:active > .edge-rail-chip {
 
 /* Desktop count badges sit off each 28px square's top-right corner so the
    squares stay uniform without the count covering its glyph (#5956: a "99+"
-   at 15px and -4px hid a third of the icon). The menu bar leaves ~3px above
-   the buttons, so the badge moves sideways, not up. The bg-base ring
-   separates each badge from its icon. */
-.menu-bar__badge,
-.menu-bar .notification-bell__badge {
+   at 15px and -4px hid a third of the icon). The badge moves
+   sideways, not up. The bg-base ring
+   separates each badge from its icon. The count sits at the 10px label floor
+   (#6781); "99+" is about 2px wider than it was at 9px. */
+.menu-bar__badge {
   min-width: 13px;
   height: 13px;
   border-radius: var(--radius-control);
@@ -1079,7 +792,7 @@ button:active > .edge-rail-chip {
   align-items: center;
   justify-content: center;
   padding: 0 3px;
-  font-size: calc(var(--text-2xs) * 0.9);
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--bg-base);
@@ -1091,19 +804,6 @@ button:active > .edge-rail-chip {
   /* Solid accent so the paired foreground keeps its contrast. A 60%-alpha fill
      composited over the dark app background dropped the count to ~1:1 (WCAG). */
   background: var(--accent-presence);
-}
-
-/* ── Right status cluster (chat-revamp phase D) ──────────────────────────────
- * Compact running-session status and notification controls anchor the bar's
- * right edge. */
-.menu-bar__group--status {
-  flex: 0 0 auto;
-}
-
-/* The bell popover hangs from the slim title band; keep it clear of the
-   band's bottom edge (the bar itself no longer clips — see .shell-top). */
-.menu-bar .notification-bell__popover {
-  margin-top: var(--space-1);
 }
 
 .top-bar {
@@ -1548,41 +1248,6 @@ button:active > .edge-rail-chip {
 
 .familiar-switcher__gear:hover {
   color: var(--text-primary);
-}
-
-/* Per-row pin toggle → adds/removes the familiar from the top-bar quick-switch
-   strip. Sits just left of the gear. Hidden until row hover/focus, EXCEPT when
-   pinned — a pinned row keeps a filled pin visible so the state is legible. */
-.familiar-switcher__pin {
-  position: absolute;
-  right: 32px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--bg-raised);
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard),
-              color var(--duration-fast) var(--ease-standard);
-}
-
-.familiar-switcher__row:hover .familiar-switcher__pin,
-.familiar-switcher__row:focus-within .familiar-switcher__pin,
-.familiar-switcher__pin:focus-visible,
-.familiar-switcher__pin.is-pinned {
-  opacity: 1;
-}
-
-.familiar-switcher__pin:hover {
-  color: var(--text-primary);
-}
-
-.familiar-switcher__pin.is-pinned {
-  color: var(--accent-presence);
-  background: transparent;
 }
 
 .familiar-switcher__grip {

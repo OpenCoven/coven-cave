@@ -37,6 +37,15 @@ export type WorkspacePageDefinition = {
   readonly statusContext: WorkspaceStatusContext;
   readonly split: "always" | "contextual";
   readonly landmark: string;
+  /**
+   * Who names the page with its h1. "shell": the workspace renders a visually
+   * hidden h1 with the title. "surface": the surface draws its own visible h1
+   * and claims the page heading while it does (useOwnPageHeading), so the
+   * shell skips its hidden copy and a screen reader finds one h1, not two.
+   * Until the surface claims it (loading, a view without its title), the
+   * shell's h1 stays (#6781).
+   */
+  readonly heading: "shell" | "surface";
 };
 
 function freezePageMap<const Pages extends Record<string, WorkspacePageDefinition>>(
@@ -59,17 +68,19 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Familiars",
+    heading: "shell",
   },
   home: {
     id: "home",
-    title: "Home",
-    canonicalId: "home",
+    title: "Chat",
+    canonicalId: resolveWorkspaceModeAlias("home"),
     variant: "default",
-    nav: "daily",
-    palette: "primary",
+    nav: "hidden",
+    palette: "hidden",
     statusContext: "persistent",
-    split: "always",
-    landmark: "Home",
+    split: "contextual",
+    landmark: "Chat",
+    heading: "surface",
   },
   chat: {
     id: "chat",
@@ -81,6 +92,31 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "persistent",
     split: "contextual",
     landmark: "Chat",
+    heading: "surface",
+  },
+  familiar: {
+    id: "familiar",
+    title: "Familiar",
+    canonicalId: "familiar",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
+    statusContext: "contextual",
+    split: "contextual",
+    landmark: "Familiar",
+    heading: "shell",
+  },
+  projects: {
+    id: "projects",
+    title: "Projects",
+    canonicalId: "projects",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
+    statusContext: "contextual",
+    split: "contextual",
+    landmark: "Projects",
+    heading: "shell",
   },
   groupchat: {
     id: "groupchat",
@@ -92,6 +128,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Group chat",
+    heading: "shell",
   },
   board: {
     id: "board",
@@ -100,42 +137,46 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     variant: "default",
     nav: "daily",
     palette: "primary",
-    statusContext: "persistent",
+    statusContext: "contextual",
     split: "always",
     landmark: "Tasks",
+    heading: "shell",
   },
   calendar: {
     id: "calendar",
     title: "Calendar",
-    canonicalId: "inbox",
-    variant: "calendar",
-    nav: "hidden",
-    palette: "hidden",
+    canonicalId: "calendar",
+    variant: "default",
+    nav: "daily",
+    palette: "primary",
     statusContext: "contextual",
     split: "always",
-    landmark: "Rituals / Calendar",
+    landmark: "Calendar",
+    heading: "shell",
   },
   inbox: {
     id: "inbox",
-    title: "Rituals",
+    title: "Routines",
     canonicalId: "inbox",
     variant: "default",
     nav: "daily",
     palette: "primary",
-    statusContext: "persistent",
+    statusContext: "contextual",
     split: "always",
-    landmark: "Rituals",
+    landmark: "Routines",
+    heading: "surface",
   },
   browser: {
     id: "browser",
     title: "Browser",
     canonicalId: "browser",
     variant: "default",
-    nav: "companion",
-    palette: "secondary",
+    nav: "daily",
+    palette: "primary",
     statusContext: "contextual",
     split: "contextual",
     landmark: "Browser",
+    heading: "shell",
   },
   github: {
     id: "github",
@@ -147,6 +188,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Coding Desk / GitHub activity",
+    heading: "shell",
   },
   code: {
     id: "code",
@@ -158,6 +200,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Coding Desk",
+    heading: "shell",
   },
   roles: {
     id: "roles",
@@ -169,6 +212,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Marketplace / Roles",
+    heading: "shell",
   },
   canvas: {
     id: "canvas",
@@ -180,6 +224,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Canvas",
+    heading: "shell",
   },
   marketplace: {
     id: "marketplace",
@@ -191,6 +236,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Marketplace",
+    heading: "shell",
   },
   flow: {
     id: "flow",
@@ -201,7 +247,8 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     palette: "hidden",
     statusContext: "contextual",
     split: "always",
-    landmark: "Rituals / Flow",
+    landmark: "Routines / Flow",
+    heading: "shell",
   },
   submissions: {
     id: "submissions",
@@ -213,6 +260,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Submissions",
+    heading: "shell",
   },
   capabilities: {
     id: "capabilities",
@@ -224,6 +272,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Marketplace / Capabilities",
+    heading: "shell",
   },
   "familiar-work-queue": {
     id: "familiar-work-queue",
@@ -235,6 +284,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Tasks / Work queue",
+    heading: "shell",
   },
   journal: {
     id: "journal",
@@ -246,6 +296,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Memories / Journal",
+    heading: "shell",
   },
   grimoire: {
     id: "grimoire",
@@ -257,6 +308,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Memories",
+    heading: "surface",
   },
   salem: {
     id: "salem",
@@ -268,6 +320,7 @@ const WORKSPACE_MODE_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "contextual",
     landmark: "Ask Salem retired",
+    heading: "shell",
   },
 } satisfies Record<WorkspaceMode, WorkspacePageDefinition>);
 
@@ -282,6 +335,7 @@ const SUPPLEMENTAL_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Settings",
+    heading: "shell",
   },
   dashboard: {
     id: "dashboard",
@@ -293,6 +347,7 @@ const SUPPLEMENTAL_PAGES = freezePageMap({
     statusContext: "contextual",
     split: "always",
     landmark: "Dashboard",
+    heading: "shell",
   },
   memory: {
     id: "memory",
@@ -304,6 +359,7 @@ const SUPPLEMENTAL_PAGES = freezePageMap({
     statusContext: "hidden",
     split: "contextual",
     landmark: "Memory",
+    heading: "shell",
   },
   terminal: {
     id: "terminal",
@@ -315,6 +371,7 @@ const SUPPLEMENTAL_PAGES = freezePageMap({
     statusContext: "hidden",
     split: "contextual",
     landmark: "Terminal",
+    heading: "shell",
   },
 } satisfies Record<SupplementalWorkspacePageId, WorkspacePageDefinition>);
 
@@ -384,6 +441,7 @@ export function workspacePageDefinition(id: string): WorkspacePageDefinition | n
     statusContext: "contextual",
     split: "contextual",
     landmark: title,
+    heading: "shell",
   });
 }
 
@@ -395,8 +453,4 @@ export function workspacePageKey(
 
 export function isWorkspacePageId(value: string): value is WorkspacePageId {
   return workspacePageDefinition(value) !== null;
-}
-
-export function canonicalWorkspacePageId(mode: WorkspaceMode): WorkspacePageId {
-  return resolveWorkspaceModeAlias(mode);
 }

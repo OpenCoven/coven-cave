@@ -1,0 +1,14 @@
+/* The data tip (src/components/ui/heat-tip.tsx): the instant hover tip over a
+   heatmap cell or a pulse bar. It is the `.ui-tooltip` primitive, which keeps
+   the frosted fill, the hairline and the opaque fallbacks, with the chart
+   tooltip's corner, shadow and figures on top, so a value reads the same
+   whether it sits over a Recharts plot or a hand-drawn one
+   (.cave-chart-tooltip in charts.css is the reference). Imported by the hook,
+   so only surfaces that show a data tip pay for it. */
+.ui-tooltip.ui-tooltip--data {
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}

@@ -10,17 +10,6 @@ final class ChatProjectContractTests: XCTestCase {
         XCTAssertFalse(ChatSendOutcome.noAcknowledgement.completesQueuedFanOutLeg)
     }
 
-    private func project(_ id: String, _ name: String, root: String? = nil) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: name,
-            root: root ?? "/repos/\(id)",
-            color: nil,
-            updatedAt: nil,
-            access: nil
-        )
-    }
-
     @MainActor
     func testFirstTurnBodyUsesPersistedProjectWithoutSession() throws {
         let thread = ChatThread(
@@ -396,7 +385,7 @@ final class ChatProjectContractTests: XCTestCase {
     @MainActor
     func testForwardingRouteBlocksRecoveryOnlySourceThread() {
         let app = AppModel(restoreLocalState: false)
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
 
@@ -420,7 +409,7 @@ final class ChatProjectContractTests: XCTestCase {
     @MainActor
     func testForwardingRouteBlocksRecoveryOnlyDestinationEvenWhenItCanSendMessages() {
         let app = AppModel(restoreLocalState: false)
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
 
@@ -445,7 +434,7 @@ final class ChatProjectContractTests: XCTestCase {
     @MainActor
     func testForwardingRouteAllowsRegisteredProjectForwarding() {
         let app = AppModel(restoreLocalState: false)
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/text-input";
@@ -114,21 +115,22 @@ export function FamiliarNoteGenerationControls({ familiarId, date, exists, disab
       </span>
       {activityError && !busy ? <Button size="sm" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Retry activity</Button> : null}
     </div>
-    <details>
-      <summary className="focus-ring cursor-pointer rounded-md text-[length:var(--text-xs)] text-[var(--text-secondary)]">Backfill previous days</summary>
-      <div className="flex flex-col gap-2 pt-2">
-        <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Choose up to 31 days. Only missing notes with timestamped chat activity or memory changes are generated, oldest first.</p>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">From
-            <TextInput type="date" value={from} max={to} disabled={busy} onChange={(event) => setFrom(event.target.value)} className="focus-ring" />
-          </label>
-          <label className="flex flex-col gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">Through
-            <TextInput type="date" value={to} min={from} max={daysAgo(1)} disabled={busy} onChange={(event) => setTo(event.target.value)} className="focus-ring" />
-          </label>
-          <Button size="sm" disabled={disabled || busy || !from || !to} onClick={() => void generate(true)}>Backfill active days</Button>
+    <Disclosure summary="Backfill previous days" preview="Up to 31 days">
+      <DisclosureSection>
+        <div className="flex flex-col gap-2 pt-2">
+          <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Choose up to 31 days. Only missing notes with timestamped chat activity or memory changes are generated, oldest first.</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">From
+              <TextInput type="date" value={from} max={to} disabled={busy} onChange={(event) => setFrom(event.target.value)} className="focus-ring" />
+            </label>
+            <label className="flex flex-col gap-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]">Through
+              <TextInput type="date" value={to} min={from} max={daysAgo(1)} disabled={busy} onChange={(event) => setTo(event.target.value)} className="focus-ring" />
+            </label>
+            <Button size="sm" disabled={disabled || busy || !from || !to} onClick={() => void generate(true)}>Backfill active days</Button>
+          </div>
         </div>
-      </div>
-    </details>
+      </DisclosureSection>
+    </Disclosure>
     {status ? <p role="status" className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">{status}</p> : null}
     {error ? <p role="alert" className="text-[length:var(--text-xs)] text-[var(--danger-text)]">{error}</p> : null}
     {results.some((item) => item.status === "failed") ? <ul className="text-[length:var(--text-xs)] text-[var(--danger-text)]">

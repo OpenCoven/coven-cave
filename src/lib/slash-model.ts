@@ -8,6 +8,8 @@ import {
   isSafeRuntimeModelId,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
+import { localCodexBackendInfo } from "@/lib/local-codex";
+import { resolveSlashOption } from "./slash-option-match.ts";
 
 // Composer text while in the argument position of /model (or /m): the user has
 // typed "/model " (with a space) and is now typing the model id/name. Group 1 is
@@ -17,6 +19,17 @@ const MODEL_ARG_RE = /^\/(?:model|m)\s+(.*)$/i;
 /** Reserved `/model` arguments for returning to the runtime-owned default. */
 export function isRuntimeDefaultModelArg(arg: string): boolean {
   return /^(?:default|runtime-default)$/i.test(arg.trim());
+}
+
+/** Local Codex backends (Ollama, LM Studio) have no harness default: the
+ *  composer chip offers only real models there (#6772). `/model default` is
+ *  answered with this note instead of clearing the model. Null for every
+ *  harness that does have a default. */
+export function runtimeDefaultModelUnavailableNote(harness: string | null | undefined): string | null {
+  const local = localCodexBackendInfo(harness);
+  return local
+    ? `${local.product} has no default model. Choose one with \`/model <id>\`, or type \`/model\` to list them.`
+    : null;
 }
 
 function modelsFor(
@@ -55,16 +68,8 @@ export function resolveModelArg(
 ): string | null {
   const a = arg.trim();
   if (!a) return null;
-  const models = modelsFor(harness, discoveredModels);
-  const lower = a.toLowerCase();
-  const exact = models.find(
-    (m) => m.id.toLowerCase() === lower || m.label.toLowerCase() === lower,
-  );
-  if (exact) return exact.id;
-  const partial = models.find(
-    (m) => m.id.toLowerCase().includes(lower) || m.label.toLowerCase().includes(lower),
-  );
-  if (partial) return partial.id;
+  const match = resolveSlashOption(a, modelsFor(harness, discoveredModels), "label");
+  if (match) return match.id;
   return allowCustom && isSafeRuntimeModelId(a) ? a : null;
 }
 
@@ -76,7 +81,8 @@ export function formatModelList(
   allowCustom = catalogForRuntime(harness ?? "claude")?.allowCustom ?? false,
 ): string {
   const models = modelsFor(harness, discoveredModels);
-  const head = current === ""
+  const noDefault = localCodexBackendInfo(harness) !== null;
+  const head = current === "" && !noDefault
     ? "Current model: Runtime default"
     : current
       ? `Current model: ${current}`
@@ -87,8 +93,10 @@ export function formatModelList(
       : `${head}\nThis runtime has no selectable model ids.`;
   }
   const lines = models.map((m) => `  ${m.id === current ? "●" : "○"} ${m.label} — \`${m.id}\``);
-  const guidance = allowCustom
-    ? "type `/model <id>` or `/model default`, or pick from the menu"
-    : "pick one of these ids, or type `/model default`";
+  const guidance = noDefault
+    ? allowCustom ? "type `/model <id>`, or pick from the menu" : "pick one of these ids"
+    : allowCustom
+      ? "type `/model <id>` or `/model default`, or pick from the menu"
+      : "pick one of these ids, or type `/model default`";
   return `${head}\nAvailable models (${guidance}):\n${lines.join("\n")}`;
 }

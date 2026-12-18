@@ -9,7 +9,7 @@ import {
 } from "../src/lib/onboarding-bootstrap";
 import type { JournalMemoryStats } from "../src/lib/journal-memory-stats";
 import type { JournalRecord } from "../src/lib/server/journal-store";
-import { HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
+import { LEGACY_HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
 import { directoryBytes } from "../scripts/worktree-hygiene.mjs";
 import {
   dueSoakHeapSnapshots, evaluateSoakPerformance, expectedSoakSamples,
@@ -18,7 +18,7 @@ import {
 } from "./fixtures/soak-performance";
 
 // Production soak (#6347, under #6119). One page stays alive for the requested
-// minutes, switching between Home modes in place through the shell's own
+// minutes, switching between workspace destinations in place through the shell's own
 // navigation event so the document is never reloaded; once a minute, at
 // wall-clock slots, the lane forces a GC and samples the server process tree,
 // the page and the synthetic state root. The verdict reports growth per hour
@@ -50,7 +50,7 @@ async function routeSoak(context: BrowserContext, baseURL: string, counters: Cou
     localStorage.setItem("cave:active-familiar", "cody");
     localStorage.setItem("cave:shell:nav-open", "1");
     localStorage.removeItem(draftKey);
-  }, HOME_DRAFT_KEY);
+  }, LEGACY_HOME_DRAFT_KEY);
   await context.routeWebSocket(() => true, (socket) => socket.close());
   const blockExternal = (route: Route) => { counters.externalBlocked += 1; return route.abort(); };
   await context.route("**/*", (route) =>
@@ -166,7 +166,7 @@ test("the production shell holds steady resource counts over a sustained soak", 
       "the final two thirds of each series; no ceiling is graded.",
     limitations: [
       "Production web renderer served by the built standalone server on loopback with synthetic API data",
-      "One page in one primed context switching Home modes in place through the shell's navigate-mode event; no stream turn, no daemon, no provider",
+      "One page in one primed context switching workspace destinations in place through the shell's navigate-mode event; no stream turn, no daemon, no provider",
       "Request interception disables Chromium's HTTP cache and aborts every non-origin request",
       "Native shell, Tauri sidecar, real daemon, real profile and iOS are excluded",
     ],
@@ -190,7 +190,7 @@ test("the production shell holds steady resource counts over a sustained soak", 
   try {
     await routeSoak(context, baseURL, counters);
     const page = await context.newPage();
-    let currentMode = "home";
+    let currentMode: SoakMode | "chat" = "chat";
     page.on("pageerror", (error) => {
       pageErrors += 1;
       modeErrors[currentMode] = (modeErrors[currentMode] ?? 0) + 1;
@@ -212,7 +212,7 @@ test("the production shell holds steady resource counts over a sustained soak", 
     const cdp = await context.newCDPSession(page);
     await cdp.send("Performance.enable");
     await cdp.send("HeapProfiler.enable");
-    await page.goto(profile.homeRoute);
+    await page.goto(profile.launchRoute);
     await expect(composerOf(page)).toBeEditable({ timeout: 60_000 });
     await expect.poll(() => counters.daemonPolls, { timeout: 30_000 }).toBeGreaterThan(0);
     // The document token proves every later sample was taken on this document:
@@ -222,8 +222,8 @@ test("the production shell holds steady resource counts over a sustained soak", 
     const documentRetained = () => page.evaluate(() => (window as unknown as { __soakDocument?: string }).__soakDocument);
     const pid = listeningPid(port);
     report.server.pid = pid;
-    const pageTitle = () => page.getByRole("heading", { level: 1, name: profile.modeTitles[currentMode as SoakMode | "home"], exact: true });
-    const switchMode = async (mode: SoakMode | "home") => {
+    const pageTitle = () => page.getByRole("heading", { level: 1, name: profile.modeTitles[currentMode], exact: true });
+    const switchMode = async (mode: SoakMode | "chat") => {
       currentMode = mode;
       await page.evaluate(([event, target]) => {
         window.dispatchEvent(new CustomEvent(event, { detail: { mode: target } }));
@@ -290,12 +290,12 @@ test("the production shell holds steady resource counts over a sustained soak", 
         await page.waitForTimeout(profile.dwellMs);
         await sampleDueSlot();
       }
-      await switchMode("home");
+      await switchMode("chat");
       await expect(composerOf(page)).toBeEditable({ timeout: 60_000 });
       cycles += 1;
       await sampleDueSlot();
     }
-    await switchMode("home");
+    await switchMode("chat");
     await expect(composerOf(page)).toBeEditable({ timeout: 60_000 });
     await sampleDueSlot();
     await page.screenshot({ path: path.join(artifactRoot, "last.png") });

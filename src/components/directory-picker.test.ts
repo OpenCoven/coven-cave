@@ -51,7 +51,10 @@ test("the modal navigates via the fs-browse API with up/select controls", () => 
   assert.doesNotMatch(src, /<button\b/, "modal should not hand-roll button controls");
   // cave-psp8: a true modal must trap focus + restore it on close, not just listen
   // for Escape at the window (which let Tab escape to the page behind the scrim).
-  assert.match(src, /useFocusTrap\(open, dialogRef, \{ onEscape: onClose \}\)/, "modal traps focus, closes on Escape, and returns focus on close");
+  // The trap also places first focus on the folder filter, so typing narrows
+  // the list at once (#6704).
+  assert.match(src, /useFocusTrap\(open, dialogRef, \{ onEscape: onClose, initialFocusRef: folderFilterRef \}\)/, "modal traps focus, closes on Escape, returns focus on close, and starts on the folder filter");
+  assert.match(src, /ref=\{folderFilterRef\}\s+placeholder="Filter folders…"/, "the first-focus ref is the folder filter");
   assert.doesNotMatch(src, /addEventListener\("keydown"/, "the hand-rolled window Escape listener is gone (useFocusTrap owns it)");
   assert.doesNotMatch(
     src,
@@ -166,13 +169,13 @@ test("the modal keeps inline folder creation hooks, session guards, and focus ta
 
 // cave-lj6j: the modal mounts inside arbitrary hosts (home composer card,
 // projects form). A transformed/backdrop-filtered ancestor becomes the
-// containing block for position:fixed, trapping the z-[200] scrim in that
+// containing block for position:fixed, trapping the z-[360] scrim in that
 // ancestor's stacking context — composer chrome painted OVER the open modal.
 // Portaling to <body> restores true-viewport fixed positioning.
 test("the modal portals to <body> so host stacking contexts can't bury it", () => {
   const src = read("./directory-picker-modal.tsx");
   assert.match(src, /import \{ createPortal \} from "react-dom"/, "imports createPortal");
-  assert.match(src, /return createPortal\(\s*<div\s*\n?\s*className="directory-picker-scrim fixed inset-0 z-\[200\]/, "the fixed scrim renders through a portal");
+  assert.match(src, /return createPortal\(\s*<div\s*\n?\s*className="directory-picker-scrim fixed inset-0 z-\[360\]/, "the fixed scrim renders through a portal, above ui-modal-backdrop (350)");
   assert.match(src, /document\.body,\s*\n\s*\);/, "the portal targets document.body");
   assert.match(src, /if \(!open\) return null;[\s\S]*createPortal/, "closed modal renders nothing (portal only touches document.body when open)");
 });

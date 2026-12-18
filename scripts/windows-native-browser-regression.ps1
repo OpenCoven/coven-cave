@@ -1600,21 +1600,21 @@ function Get-MainDomState {
     const rect = el.getBoundingClientRect();
     return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 1 && rect.height > 1;
   };
-  const activeTab = [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(visible);
-  const inactiveTabs = [...document.querySelectorAll('[role="tab"][aria-selected="false"]')].filter(visible);
-  const stop = [...document.querySelectorAll('[aria-label="Stop"]')].find(visible);
+  const activeTab = [...document.querySelectorAll('.browser-site[data-active="true"] > button:first-child')].find(visible);
+  const inactiveTabs = [...document.querySelectorAll('.browser-site[data-active="false"] > button:first-child')].filter(visible);
   const reload = [...document.querySelectorAll('[aria-label="Reload"]')].find(visible);
   return {
     path: location.pathname,
     hash: location.hash,
     address: document.querySelector('[aria-label="Address bar"]')?.value ?? null,
     hasViewport: Boolean(document.querySelector('[data-native-browser-viewport]')),
-    activeTabLabel: activeTab?.getAttribute('aria-label') ?? null,
+    activeTabLabel: activeTab?.closest('.browser-site')?.dataset.tabId ?? null,
     inactiveTabCount: inactiveTabs.length,
     quickOpenVisible: [...document.querySelectorAll('[role="dialog"], [role="listbox"]')].some(visible),
-    addressOverlayVisible: visible(document.querySelector('[aria-label="Close address bar"]')),
-    reloadControl: stop ? 'Stop' : (reload ? 'Reload' : null),
-    loading: Boolean(stop),
+    toolbarVisible: visible(document.querySelector('[aria-label="Address bar"]')),
+    sitesVisible: visible(document.querySelector('.browser-sites-list')),
+    reloadControl: reload ? 'Reload' : null,
+    loading: document.querySelector('.browser-page-viewport')?.getAttribute('aria-busy') === 'true',
     devicePixelRatio: window.devicePixelRatio,
     innerWidth: window.innerWidth,
     innerHeight: window.innerHeight
@@ -1747,7 +1747,7 @@ function Get-DomBox {
   };
   let elements;
   if (mode === 'selector') elements = [...document.querySelectorAll(needle)];
-  else if (mode === 'inactive-tab') elements = [...document.querySelectorAll('[role="tab"][aria-selected="false"]')];
+  else if (mode === 'inactive-tab') elements = [...document.querySelectorAll('.browser-site[data-active="false"] > button:first-child')];
   else elements = [...document.querySelectorAll('button, a, [role="button"], [role="tab"]')];
   let el = elements.find((candidate) => {
     if (!visible(candidate)) return false;
@@ -1993,8 +1993,8 @@ function Invoke-OneStressCycle {
         inactiveTabChanged = $false
         quickOpenShown = $false
         quickOpenHidden = $false
-        addressOverlayShown = $false
-        addressOverlayHidden = $false
+        sitesCollapsed = $false
+        sitesExpanded = $false
         reloadStarted = $false
         reloadCompleted = $false
         passed = $false
@@ -2029,21 +2029,18 @@ function Invoke-OneStressCycle {
     $transition.quickOpenHidden = $true
     [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
 
-    # The address overlay hides native content. Reload starts a fresh page load;
-    # close it and resize immediately so bounds and loading transitions overlap.
-    $beforeToolbar = Get-MainDomState $MainTarget
-    Assert-Condition (-not [bool]$beforeToolbar.addressOverlayVisible) "Address overlay was unexpectedly visible before its toggle."
-    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Toggle address bar" "aria")
-    [void](Wait-DomState $MainTarget { param($s) $s.addressOverlayVisible } "address overlay to become visible")
-    $transition.addressOverlayShown = $true
-    Wait-NativeBrowserInactive $MainWindow
+    # The native viewport stays below the toolbar as the inner rail changes width.
+    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Hide sites" "aria")
+    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and -not $s.sitesVisible } "sites to collapse with the address bar visible")
+    $transition.sitesCollapsed = $true
+    [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
     [void](Wait-DomState $MainTarget { param($s) $s.reloadControl -eq "Reload" -and -not $s.loading } "the active Browser tab to settle before reload" 15000)
     [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Reload" "aria")
-    [void](Wait-DomState $MainTarget { param($s) $s.reloadControl -eq "Stop" -and $s.loading } "reload to enter the loading state" 5000)
+    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and $s.loading } "reload to enter the loading state" 5000)
     $transition.reloadStarted = $true
-    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Close address bar" "aria")
-    [void](Wait-DomState $MainTarget { param($s) -not $s.addressOverlayVisible } "address overlay to close")
-    $transition.addressOverlayHidden = $true
+    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Show sites" "aria")
+    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and $s.sitesVisible } "sites to reopen beside the viewport")
+    $transition.sitesExpanded = $true
     Start-Sleep -Milliseconds $TransitionDelayMs
     Invoke-PhysicalWindowResize $MainWindow (if (($Cycle % 2) -eq 0) { 28 } else { -28 })
     [void](Wait-NativeBrowserActive $MainWindow $MainTarget)

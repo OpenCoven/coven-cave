@@ -59,13 +59,6 @@
   overflow-wrap: anywhere;
 }
 
-.composer-enhance-strip__details summary {
-  width: fit-content;
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
 .composer-enhance-strip__details p {
   margin: var(--space-2) 0 0;
 }
@@ -81,8 +74,7 @@
 }
 
 @media (pointer: coarse) {
-  .composer-enhance-strip__action,
-  .composer-enhance-strip__details summary {
+  .composer-enhance-strip__action {
     min-height: var(--touch-target);
     align-content: center;
   }

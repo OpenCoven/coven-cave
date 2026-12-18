@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { once } from "node:events";
 
 import {
   assessServeOwnership,
@@ -15,6 +17,7 @@ import {
   magicDnsServeUrl,
   nativeAppDiscoveryProof,
   OFFICIAL_IOS_INSTALL_URL,
+  probeLoopbackBackend,
   resolveIosInstallUrl,
   resolveTailscaleBin,
   resetTailscaleServeRoute,
@@ -44,6 +47,32 @@ const status = {
   },
 };
 const signingKey = ["handoff", "mobile", "key"].join("-");
+
+{
+  const seen: string[] = [];
+  let statusCode = 401;
+  const server = createServer((request, response) => {
+    seen.push(request.url ?? "");
+    response.writeHead(statusCode, { Location: "/must-not-follow" });
+    response.end();
+  });
+  const ready = once(server, "listening");
+  server.listen(0, "127.0.0.1");
+  await ready;
+  try {
+    const address = server.address();
+    assert(address && typeof address === "object");
+    const base = `http://127.0.0.1:${address.port}`;
+    assert.equal(await probeLoopbackBackend(base), true, "an authentication boundary still proves liveness");
+    statusCode = 302;
+    assert.equal(await probeLoopbackBackend(base), true);
+    assert.deepEqual(seen, ["/api/familiars", "/api/familiars"], "liveness must not follow redirects");
+    assert.equal(await probeLoopbackBackend("invalid URL"), false);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()));
+  }
+}
 
 // ── Machine-global Tailscale Serve ownership (cave-uq1ht) ───────────────────
 {

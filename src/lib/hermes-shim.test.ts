@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { HERMES_COVEN_SHIM, installHermesShim } from "./hermes-shim.ts";
+import { HERMES_COVEN_SHIM } from "./hermes-shim.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -76,25 +76,5 @@ assert.equal(
   "ARGV [chat] [--source] [coven] [-Q] [-q] [--tricky]",
   "dash-leading prompt is preserved as -q's value",
 );
-
-// installHermesShim writes an executable shim next to the hermes binary.
-{
-  const dir = await mkdtemp(join(tmpdir(), "hermes-install-"));
-  try {
-    const hermesBin = join(dir, "hermes");
-    await writeFile(hermesBin, "#!/usr/bin/env bash\n", { mode: 0o755 });
-    const result = await installHermesShim(hermesBin);
-    assert.ok(result.ok, "shim install should succeed next to the hermes binary");
-    if (result.ok) {
-      assert.equal(result.path, join(dir, "hermes-coven"), "shim lands beside hermes");
-      const body = await readFile(result.path, "utf8");
-      assert.equal(body, HERMES_COVEN_SHIM, "installed shim matches the pinned source");
-      const st = await stat(result.path);
-      assert.equal(st.mode & 0o111, 0o111, "installed shim is executable");
-    }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
 
 console.log("hermes-shim: ok");

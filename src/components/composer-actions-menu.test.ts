@@ -13,12 +13,11 @@ const context = read("./composer-context-pill.tsx");
 const linkedWork = read("./composer-linked-work-actions.tsx");
 const options = read("./composer-options-menu.tsx");
 const popover = read("./ui/popover.tsx");
-const home = read("./home-composer.tsx");
 const styles = read("../styles/cave-composer.css");
 
 assert.match(actions, /export\s+function\s+ComposerActionsMenu/);
-assert.match(actions, /export\s+function\s+ComposerLinkedWorkActions/);
-assert.match(actions, /export\s+function\s+ComposerResponseSections/);
+assert.match(linkedWork, /export\s+function\s+ComposerLinkedWorkActions/);
+assert.match(options, /export\s+function\s+ComposerResponseSections/);
 assert.match(actions, /context:\s*ComposerContextProps/);
 assert.match(actions, /linkedWork:\s*ComposerLinkedWorkActionsProps/);
 assert.match(actions, /improve:\s*ComposerImproveActions;/);
@@ -31,9 +30,7 @@ assert.doesNotMatch(actions, /enhance\?:/);
 assert.match(actions, /dictation\?:\s*\{/);
 assert.match(actions, /onSaveAsTemplate:\s*\(\)\s*=>\s*void;/);
 assert.doesNotMatch(actions, /onSaveAsTemplate\?:/);
-assert.match(actions, /const \{ hostOptions, load, removeHost \} = useComposerResponseHosts\(response\.hostValue\)/);
-assert.match(actions, /const hostRefreshPending = useRef\(false\)/);
-assert.match(actions, /const hostsLoaded = useRef\(false\)/);
+assert.match(actions, /const \{ hostOptions, removeHost, refreshOnNextOpen \} = useComposerResponseHosts\(response\.hostValue, open\)/);
 assert.match(
   actions,
   /usePopoverInitialFocus\(open, "\.composer-actions__panel"\);/,
@@ -115,18 +112,8 @@ assert.match(
 );
 assert.match(
   actions,
-  /hostRefreshPending\.current = true/,
+  /refreshOnNextOpen\(\)/,
   "a successful host connection schedules one forced refresh for the next grouped-menu open",
-);
-assert.match(
-  actions,
-  /if \(force\) hostsLoaded\.current = false;[\s\S]*?void load\(force\)\.then\(\(loaded\) => \{[\s\S]*?if \(!cancelled && loaded\) hostsLoaded\.current = true;/,
-  "the grouped menu caches only successful host loads, so failures retry on the next open",
-);
-assert.doesNotMatch(
-  actions,
-  /hostsLoaded\.current = true;\s*\n\s*void load/,
-  "the grouped menu must not mark hosts loaded before the request succeeds",
 );
 assert.match(actions, /response\.onSaveAsTemplate\(\);/);
 assert.match(styles, /\.composer-actions__panel/);
@@ -148,8 +135,8 @@ assert.match(context, /export\s+function\s+useComposerContextActions/);
 assert.match(context, /export\s+function\s+ComposerContextChips/);
 assert.match(
   context,
-  /className="cave-context-chip focus-ring"/,
-  "the context controls are native chip buttons (the semantic-forwarding hub rows retired with the split, cave-g21f)",
+  /className="cave-context-chip text-muted-foreground"/,
+  "the context controls use the muted text treatment",
 );
 assert.match(context, /export\s+function\s+ComposerContextPickers/);
 assert.match(context, /\{context\.hasGit \? \(/);
@@ -202,18 +189,13 @@ assert.match(
   "native-button rows do not carry a checked-row aria-checked",
 );
 
-assert.match(options, /role="radiogroup"/);
+assert.match(options, /<SegmentedRadioGroup\s+aria-label=\{label\}\s+value=\{value\}\s+options=\{visibleOptions\}\s+onValueChange=\{onChange\}/);
 assert.match(options, /ComposerHostChoices/);
-assert.match(options, /ConnectHostDialog/);
 assert.match(options, /Save draft as template…/);
 assert.match(
   options,
   /composer-options__action composer-actions__inline-action focus-ring disabled:opacity-40/,
 );
 
-assert.match(home, /<ComposerPlusMenu/);
-assert.match(home, /<ComposerContextChips/);
-assert.match(home, /<ComposerOptionsMenu/);
-assert.doesNotMatch(home, /<ComposerActionsMenu/);
 
 console.log("composer-actions-menu.test.ts: ok");

@@ -1,3 +1,4 @@
+import { parseStoredStringArray, readStoredStringArray } from "./local-json-storage.ts";
 import type { ChatProjectGroup } from "./chat-projects.ts";
 
 /** localStorage key for the Cave-local pinned-session set. Pins are a pure
@@ -5,26 +6,9 @@ import type { ChatProjectGroup } from "./chat-projects.ts";
  *  same way as the chat project sidebar state (see chat-project-selection). */
 export const PINNED_SESSIONS_KEY = "cave:chat:pinned-sessions";
 
-function parsePinnedSessions(raw: string | null): string[] {
-  if (raw === null) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 /** Read the pinned session ids; survives SSR (no window) and corrupt values. */
 export function readPinnedSessions(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    return parsePinnedSessions(window.localStorage.getItem(PINNED_SESSIONS_KEY));
-  } catch {
-    return [];
-  }
+  return readStoredStringArray(PINNED_SESSIONS_KEY);
 }
 
 // ── Shared pin store ─────────────────────────────────────────────────────────
@@ -67,7 +51,7 @@ export function getPinnedSessionsSnapshot(): string[] {
   }
   if (raw === cachedPinnedRaw) return cachedPinned;
   cachedPinnedRaw = raw;
-  cachedPinned = parsePinnedSessions(raw);
+  cachedPinned = parseStoredStringArray(raw) ?? [];
   return cachedPinned;
 }
 

@@ -34,6 +34,9 @@
  *    offer repair in place, followed by a fresh wording/account review.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { ErrorState } from "@/components/ui/error-state";
@@ -458,7 +461,7 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
               </p>
               <label className="role-surface-field">
                 <span className="role-surface-field-label">Post ID, if it did go out</span>
-                <input
+                <CovenInput
                   value={postIdDrafts[publication.id] ?? ""}
                   onChange={(event) =>
                     setPostIdDrafts((current) => ({
@@ -471,22 +474,26 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
                 />
               </label>
               <div className="role-surface-btn-row">
-                <button
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
-                  className="role-surface-chip focus-ring"
+                  className="focus-ring"
                   disabled={busy || Boolean(error)}
                   onClick={() => void resolve(publication.id, "published")}
                 >
                   It posted
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
-                  className="role-surface-chip focus-ring"
+                  className="focus-ring"
                   disabled={busy || Boolean(error)}
                   onClick={() => void resolve(publication.id, "abandoned")}
                 >
                   It did not post
-                </button>
+                </CovenButton>
               </div>
             </div>
           ))}
@@ -504,7 +511,7 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
           other users); `--short` is the 90px modifier that matches `rows`
           here, because this box sits above that one rather than replacing it.
         */}
-        <textarea
+        <CovenTextarea
           className="role-surface-notes role-surface-notes--short"
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -545,14 +552,16 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
       {notice && <p className="role-surface-notice">{notice}</p>}
 
       <div className="role-surface-btn-row">
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="role-surface-chip focus-ring"
+          className="focus-ring"
           disabled={busy || Boolean(error) || gate.kind !== "confirm"}
           onClick={() => void confirm()}
         >
           Review this wording
-        </button>
+        </CovenButton>
       </div>
 
       {/*
@@ -573,22 +582,26 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
           ariaDescribedBy={noLocationId}
           footerActions={(
             <>
-              <button
+              <CovenButton
+                variant="outline"
+                density="compact"
                 type="button"
-                className="role-surface-chip focus-ring"
+                className="focus-ring"
                 disabled={busy}
                 onClick={withdraw}
               >
                 Cancel
-              </button>
-              <button
+              </CovenButton>
+              <CovenButton
+                variant="presence"
+                density="compact"
                 type="button"
-                className="role-surface-chip role-surface-chip--accent focus-ring"
+                className="focus-ring"
                 disabled={busy || Boolean(error)}
                 onClick={actionError ? () => void confirm() : () => void publish()}
               >
                 {actionError ? "Review again" : "Publish to X"}
-              </button>
+              </CovenButton>
             </>
           )}
         >
@@ -646,14 +659,16 @@ export function XPublishPanel({ familiarId, connectionSettings }: { familiarId: 
             {drafts.map((publication) => (
               <li key={publication.id} className="role-surface-list-row">
                 <span className="role-surface-memory-excerpt">{publication.text}</span>
-                <button
+                <CovenButton
+                  variant="outline"
+                  density="compact"
                   type="button"
-                  className="role-surface-chip focus-ring"
+                  className="focus-ring"
                   disabled={busy || Boolean(error)}
                   onClick={() => void retire(publication.id)}
                 >
                   Retire
-                </button>
+                </CovenButton>
               </li>
             ))}
           </ul>

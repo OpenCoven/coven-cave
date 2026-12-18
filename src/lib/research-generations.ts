@@ -789,51 +789,44 @@ export async function listResearchGenerations(
   return readJson<ResearchGenerationListResponse>(response);
 }
 
-export async function createResearchGeneration(
-  input: CreateResearchGenerationInput,
-): Promise<ResearchGenerationResponse> {
-  const response = await fetch("/api/research/generations", {
-    method: "POST",
+async function mutateResearchGeneration<T>(
+  operation: "" | "/render" | "/cancel",
+  method: "POST" | "DELETE",
+  body: CreateResearchGenerationInput | { id: string; familiarId: string },
+): Promise<T> {
+  const response = await fetch(`/api/research/generations${operation}`, {
+    method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify(body),
   });
-  return readJson<ResearchGenerationResponse>(response);
+  return readJson<T>(response);
 }
 
-export async function renderResearchGeneration(
+export function createResearchGeneration(
+  input: CreateResearchGenerationInput,
+): Promise<ResearchGenerationResponse> {
+  return mutateResearchGeneration<ResearchGenerationResponse>("", "POST", input);
+}
+
+export function renderResearchGeneration(
   id: string,
   familiarId: string,
 ): Promise<ResearchGenerationResponse> {
-  const response = await fetch("/api/research/generations/render", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, familiarId }),
-  });
-  return readJson<ResearchGenerationResponse>(response);
+  return mutateResearchGeneration<ResearchGenerationResponse>("/render", "POST", { id, familiarId });
 }
 
-export async function removeResearchGeneration(
+export function removeResearchGeneration(
   id: string,
   familiarId: string,
 ): Promise<ResearchGenerationDeleteResponse> {
-  const response = await fetch("/api/research/generations", {
-    method: "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, familiarId }),
-  });
-  return readJson<ResearchGenerationDeleteResponse>(response);
+  return mutateResearchGeneration<ResearchGenerationDeleteResponse>("", "DELETE", { id, familiarId });
 }
 
-export async function cancelResearchGeneration(
+export function cancelResearchGeneration(
   id: string,
   familiarId: string,
 ): Promise<ResearchGenerationCancelResponse> {
-  const response = await fetch("/api/research/generations/cancel", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, familiarId }),
-  });
-  return readJson<ResearchGenerationCancelResponse>(response);
+  return mutateResearchGeneration<ResearchGenerationCancelResponse>("/cancel", "POST", { id, familiarId });
 }
 
 export async function getResearchGenerationReadiness(

@@ -1,5 +1,7 @@
 # Research Desk: Hugging Face paper ingest with an embedded PDF viewer
 
+> **Disposition, 2026-12-09:** Shipped. Hugging Face paper ingest and PDF proxy merged the same day. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Bead:** `cave-cbz28` · **Date:** 2026-08-15 · **Status:** approved, not yet implemented
 
 ## Problem

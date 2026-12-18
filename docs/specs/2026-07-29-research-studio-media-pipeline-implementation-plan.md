@@ -1,5 +1,7 @@
 # Research Studio Media Pipeline Implementation Plan
 
+> **Disposition, 2026-12-09:** Shipped. All four issues closed two days later; runner, media store and ffmpeg tests since moved to OpenCoven/research (#6025). Status text below this note is the original and is kept as history; see the [ledger](README.md#dispositions).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. **Checkbox state in this document is not evidence of completion. Verify what has shipped against code and merged PRs.**
 
 **Goal:** Ship podcast, short-video, and long-video generations from Research Mission artifacts with reviewable drafts, explicit render configuration, persistent single-flight execution, cancellable child processes, secure seekable media, honest readiness, and requirement-level proof.

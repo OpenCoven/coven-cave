@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
   runtimeModelInventoryFreshness,
@@ -42,7 +43,9 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
     if (mobile) localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
   }, isMobile);
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Cave", root: "/tmp/cave-retry-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
+  const project = { id: "p1", name: "Cave", root: "/tmp/cave-retry-fixture", access: "write", workspaceFamiliarIds: ["nova"] };
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full" });
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [project] } }));
   await page.route("**/api/familiars**", (route) => route.fulfill({
     json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill", harness: state.harness }] },
   }));
@@ -149,9 +152,9 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
 }
 
 async function switchToCodex(page: Page, chat: ReturnType<Page["getByTestId"]>) {
-  const runtimeChip = chat.getByRole("button", { name: /change runtime/ });
+  const runtimeChip = chat.getByRole("button", { name: /Choose harness, current selection/ });
   await runtimeChip.click();
-  await page.getByRole("menu", { name: "Runtime", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+  await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
   await expect(runtimeChip).toContainText("Codex", { timeout: 10_000 });
   const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(modelMenu).toBeVisible();
@@ -198,7 +201,7 @@ test.describe("Retry after the runtime or model changed (#6419)", () => {
     await retry.click();
     await expect.poll(() => state.sends.length).toBe(2);
     expect(state.sends[1].modelOverride).toBe(CLAUDE_MODEL);
-    await expect(chat.getByRole("button", { name: /change runtime/ })).toContainText("Codex", { timeout: 10_000 });
+    await expect(chat.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 10_000 });
 
     await chat.getByRole("button", { name: "Retry", exact: true }).click();
     await expect.poll(() => state.sends.length).toBe(3);

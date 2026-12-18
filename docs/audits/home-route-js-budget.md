@@ -50,6 +50,8 @@ sidecar, the split does not introduce an internet dependency in the desktop app.
 
 The extra packaged lazy chunks raised the sidecar runtime from the existing
 5,470-file ceiling to 5,486 files on macOS, 5,490 on Linux, and 5,492 on
-Windows. The shared release and Windows-extractor ceiling is therefore 5,500
-files, leaving eight files of measured cross-platform headroom while retaining
-the existing strict 200 MiB expanded-size limit.
+Windows. The shared release and Windows-extractor ceiling was therefore raised
+to 5,500 files at the time, leaving eight files of measured cross-platform
+headroom while retaining the existing strict 200 MiB expanded-size limit. The
+ceiling has moved since; its current value and governing measurement live in
+`scripts/sidecar-runtime-budget.json`.

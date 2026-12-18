@@ -7,6 +7,7 @@
  */
 
 import { workspacePageDefinition } from "./workspace-page-registry.ts";
+import { windowDragEvents } from "./window-drag-events.ts";
 
 /** DataTransfer type carried by a page drag (value = the page/mode id). */
 export const PAGE_DRAG_MIME = "application/x-cave-page";
@@ -28,10 +29,8 @@ export function isSplittablePage(mode: string): boolean {
   return workspacePageDefinition(mode) !== null;
 }
 
-export function emitPageDragStart(detail: PageDragDetail): void {
-  window.dispatchEvent(new CustomEvent<PageDragDetail>(PAGE_DRAG_START, { detail }));
-}
-
-export function emitPageDragEnd(): void {
-  window.dispatchEvent(new Event(PAGE_DRAG_END));
-}
+export const {
+  start: emitPageDragStart,
+  end: emitPageDragEnd,
+  listen: listenForPageDrag,
+} = windowDragEvents<PageDragDetail>(PAGE_DRAG_START, PAGE_DRAG_END);

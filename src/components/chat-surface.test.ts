@@ -26,9 +26,26 @@ assert.doesNotMatch(
 
 assert.match(
   chatSurface,
-  /className="chat-scope-tabs chat-scope-tabs--minimal/,
-  "ChatSurface should use the compact tab strip treatment on open chat sessions",
+  /className=\{?`?"?chat-scope-tabs chat-scope-tabs--minimal/,
+  "ChatSurface keeps its compact header row above the chat UI",
 );
+
+// With Projects on the Familiar page (#6731) Chats was the only section left.
+// A tablist of one tab is not navigation, so the header row has no tablist:
+// it keeps the chat-list toggle, the browse filter, Group and the code rail.
+assert.doesNotMatch(chatSurface, /PageTabs/, "Chat has no section tablist");
+assert.doesNotMatch(chatSurface, /ariaLabel="Chat sections"/, "nothing announces Chat sections");
+assert.doesNotMatch(chatSurface, /CHAT_SECTION_ITEMS/, "the single-item section list is gone");
+{
+  const header = chatSurface.match(/const sectionHeader = \([\s\S]*?\n  \);/)?.[0] ?? "";
+  assert.ok(header, "the header row is still built once");
+  for (const [part, why] of [
+    [/className="mobile-threads-toggle focus-ring"/, "the chat-list toggle"],
+    [/<div className="chat-browse-filter__inline">\{browseFilter\}<\/div>/, "the browse filter"],
+    [/className=\{`chat-scope-group-btn focus-ring/, "the Group button"],
+    [/<CodeRailToggle/, "the code-rail toggle"],
+  ] as const) assert.match(header, part, `the header row keeps ${why}`);
+}
 
 // The redundant "+ New" action was removed from the scope-tab strip — the
 // chat list rail's "New Session" button is the single new-chat launch point.
@@ -68,8 +85,8 @@ assert.doesNotMatch(
 // sidepanel; chat settings now live inside the Familiar surface.
 assert.match(
   chatSurface,
-  /type FamiliarsScope = "conversation" \| "projects" \| "coven" \| "familiar";/,
-  "ChatSurface scopes keep Familiar while Canvas lives in Explore",
+  /type FamiliarsScope = "conversation" \| "coven" \| "familiar" \| "projects";/,
+  "ChatSurface scopes are Chats and Group; the Familiar and Projects scopes stay readable only to redirect (#6731)",
 );
 assert.doesNotMatch(
   chatSurface,
@@ -88,15 +105,15 @@ assert.doesNotMatch(
   "ChatSurface should not render SessionsView — the dossier ChatList from ChatRouter is the single chat list",
 );
 
-assert.match(
+assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/,
-  "ChatSurface should label the secondary primary tab Projects instead of Traces",
+  "ChatSurface has no Projects tab: Projects is a section of the Familiar page (#6731)",
 );
 
 // Group Chat ("coven") is demoted from a co-equal tab (cave-xsq.5): it's a quiet
 // icon-button on the right of the scope-tab row that switches to the coven scope,
-// not a third tab — so the default surface reads as Sessions / Projects.
+// not a second tab — so the default surface reads as a conversation.
 assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"coven",\s*label:\s*"Group"/,
@@ -104,8 +121,24 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurface,
-  /className=\{`chat-scope-group-btn[\s\S]*onClick=\{\(\) => window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\)\}/,
-  "ChatSurface exposes Group as a demoted icon-button that routes through workspace history",
+  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{\s*selectScope\("conversation"\);\s*window\.setTimeout\(\(\) => \{\s*routerRef\.current\?\.goToList\(\);[\s\S]*?\}, 0\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
+  "Group is a toggle: it opens through workspace history, and pressed again it returns to the chat list (the Chats tab's old job)",
+);
+assert.equal(
+  chatSurface.match(/className=\{`chat-scope-group-btn focus-ring\$\{scope === "coven" \? " is-active" : ""\}`\}[\s\S]{0,260}?aria-pressed=\{scope === "coven"\}/g)?.length,
+  2,
+  "the header row and the phone chat-list sheet both expose Group as a pressed-state toggle",
+);
+assert.match(chatSurface, /onClick=\{\(event\) => toggleGroupChat\(event\.currentTarget\)\}/, "the header row's Group button toggles, and names itself for focus return");
+assert.match(
+  chatSurface,
+  /if \(active && active !== document\.body\) return;[\s\S]{0,240}?trigger\.isConnected && showing\(trigger\)\s*\? trigger\s*: Array\.from\(surfaceRef\.current\?\.querySelectorAll<HTMLElement>\("\.chat-scope-group-btn"\)[^)]*\)\.find\(showing\);\s*target\?\.focus\(\{ preventScroll: true \}\);/,
+  "leaving Group hands focus back to the pressed button, or to the Group copy now showing when its strip folds, rather than the page body, without taking it from anything else",
+);
+assert.match(
+  chatSurface,
+  /onClick=\{\(\) => \{\s*setThreadsSheetOpen\(false\);\s*toggleGroupChat\(\);\s*\}\}/,
+  "the sheet's Group button closes the sheet, then toggles",
 );
 assert.match(
   chatSurface,
@@ -125,16 +158,10 @@ assert.doesNotMatch(
   /\.chat-familiar-context/,
   "the removed in-chat familiar row leaves no stylesheet rules behind",
 );
-assert.match(
-  chatSurface,
-  /\{\s*id:\s*"conversation",\s*label:\s*"Chats"\s*\}/,
-  "ChatSurface should name the primary history tab Sessions inside the Familiars page",
-);
-
-assert.match(
+assert.doesNotMatch(
   chatSurface,
   /\{\s*id:\s*"familiar",\s*label:\s*"Familiar"\s*\}/,
-  "ChatSurface should name the familiar-focused scope Familiar",
+  "Familiar lives in the primary sidebar",
 );
 assert.doesNotMatch(
   chatSurface,
@@ -150,20 +177,20 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /hasFamiliarSettingsPending\(\)[\s\S]*?setScope\("familiar"\)/,
+  /hasFamiliarSettingsPending\(\)[\s\S]*?new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "familiar"/,
   "a persisted Studio handoff must select the Familiar scope on a fresh Chat mount",
 );
 
 assert.match(
   chatSurface,
   /scopeHistoryId = "chat:scope"[\s\S]*?id:\s*scopeHistoryId/,
-  "ChatSurface should register its scope strip as a navigation level so Back steps between tabs instead of leaving Chat",
+  "ChatSurface keeps its scope as a navigation level: leaving Group with the Group button records an entry, so Back returns to Group",
 );
 
-assert.match(
-  chatSurface,
-  /onChange=\{\(s\) => \{\s*selectScope\(s\)/,
-  "The scope tab strip is user-initiated navigation, so it must record a history entry (selectScope, not showScope)",
+assert.equal(
+  chatSurface.match(/selectScope\(/g)?.length,
+  1,
+  "leaving Group is the one user-initiated scope change that records an entry; every handoff uses showScope",
 );
 
 assert.doesNotMatch(
@@ -255,33 +282,10 @@ assert.doesNotMatch(
   "ChatSurface right sidebar should not render a second chat panel on the Chats page",
 );
 
-// The inspector sidepanel is retired: its Familiar section is a first-class
-// chat scope tab, Analytics/Automations are gone from chat,
-// and the code rail is the only right sidepanel. Chat settings live inside Familiar.
-assert.match(
-  chatSurface,
-  /\{ id: "projects", label: "Projects" \},\s*\{ id: "familiar", label: "Familiar" \},/,
-  "the Familiar tab is the final primary scope after Projects",
-);
-assert.doesNotMatch(
-  chatSurface,
-  /scope === "settings"|<ChatSettingsView\s*\/>/,
-  "ChatSurface should no longer own a standalone chat-settings branch",
-);
-// The skills-tab latch must be consumed on the LIVE event path too: "Manage
-// skills" from an already-mounted chat doesn't remount this surface, so a
-// latch consumed only at mount would linger and hijack a later fresh mount.
-assert.match(
-  chatSurface,
-  /if \(consumeSkillsTabPending\(\)\) setScope\("familiar"\);[\s\S]*?const open = \(\) => \{\s*consumeSkillsTabPending\(\);\s*setScope\("familiar"\);\s*\};[\s\S]*?addEventListener\(CHAT_OPEN_SKILLS_EVENT, open\)/,
-  "skills latch is consumed both at mount and in the live event handler",
-);
-assert.match(
-  chatSurface,
-  /scope === "familiar" \? \([\s\S]*?<ChatFamiliarView[\s\S]*?familiar=\{activeFamiliar\}[\s\S]*?selectedFamiliarIds=\{selectedFamiliarIds\}[\s\S]*?onFamiliarScopeChange=\{onFamiliarScopeChange\}[\s\S]*?onStartChat=\{startFamiliarHeroChat\}/,
-  "the familiar scope renders the scope-aware view with its selection callback",
-);
-
+assert.doesNotMatch(chatSurface, /<ChatFamiliarView/, "Chat no longer owns Familiar");
+assert.match(workspace, /mode === "familiar"[\s\S]*?<ChatFamiliarView/, "Familiar has a standalone workspace destination");
+const familiarPage = await readFile(new URL("./chat-familiar-capabilities.tsx", import.meta.url), "utf8");
+assert.match(familiarPage, /consumeSkillsTabPending\(\).*setSection\("skills"\)/, "Manage skills opens its section");
 assert.match(
   chatSurface,
   /scope === "coven" \? \([\s\S]*?\) : \(\s*<Group\s+className="flex min-h-0 min-w-0 flex-1"\s+orientation="horizontal"/,
@@ -299,7 +303,7 @@ assert.doesNotMatch(
 // the Familiar chat tab; Git/Changes → the code rail's Changes tab.
 assert.match(
   chatSurface,
-  /const onInspectorOpen = \(\) => selectScope\("familiar"\)/,
+  /const onInspectorOpen = \(\) => window.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "familiar"/,
   "cave:inspector-open routes to the promoted Familiar tab, recording a history entry because it moves only this level",
 );
 assert.match(
@@ -316,12 +320,12 @@ assert.match(
 
 assert.match(
   workspace,
-  /const familiarSettingsPending = hasFamiliarSettingsPending\(\)[\s\S]*?commitMode\("chat"\)[\s\S]*?if \(familiarSettingsPending\) return;/,
-  "Workspace must not emit the generic conversation landing after a Familiar Settings handoff",
+  /if \(hasFamiliarSettingsPending\(\) \|\| hasFamiliarProjectsPending\(\)\) \{\s*commitMode\("familiar"\);\s*return;/,
+  "Workspace must not emit the generic conversation landing after a Familiar Settings or Projects handoff",
 );
 
-// The bell's open path (#6483) keeps cave-ipze: a row lands on Rituals with
-// its detail open. Only a waiting reply, which never exists in Rituals,
+// The bell's open path (#6483) keeps cave-ipze: a row lands on Routines with
+// its detail open. Only a waiting reply, which never exists in Routines,
 // opens its chat. daily-summary-notifications.test.ts pins the full shape.
 assert.match(
   workspace,
@@ -359,19 +363,16 @@ assert.match(
   "ChatRouter should pass initial command controls into ChatView",
 );
 
-// ChatSurface only mounts in chat mode, so the Workspace must bridge
-// cave:agents-new-chat dispatched from non-chat surfaces (e.g. the Contract
-// tab in the Familiar Studio drawer) into the chat surface — and skip when
-// already in chat so the new chat isn't opened twice.
+// Workspace accepts launch requests even before the lazy Chat surface mounts.
 assert.match(
   workspace,
-  /addEventListener\("cave:agents-new-chat"[\s\S]*startFamiliarChat\(/,
-  "Workspace bridges cave:agents-new-chat into the chat surface from non-chat modes",
+  /const onAgentsNewChat = \(e: Event\) => \{\s*e\.preventDefault\(\);\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat\)/,
+  "Workspace accepts new-chat requests through the actor gate regardless of the current surface",
 );
 assert.match(
-  workspace,
-  /onAgentsNewChat[\s\S]*modeRef\.current === "chat"[\s\S]*return/,
-  "Workspace skips the bridge when already in chat (ChatSurface owns it) to avoid double-open",
+  chatSurface,
+  /if \(!onRequestNewChat\) window\.addEventListener\("cave:agents-new-chat", onNewChat\)/,
+  "ChatSurface registers a fallback listener only when there is no shell launch gate",
 );
 
 // cave-b63 (2): the change-count fetch dedupe is per effect-run (local), not a

@@ -585,19 +585,6 @@ function projectSession(session: OverviewSessionInput): FamiliarDashboardSession
   };
 }
 
-/** Newest first, by `updated_at`. Ties break on id so ordering is total. */
-function byUpdatedAtDesc(
-  a: OverviewSessionInput,
-  b: OverviewSessionInput,
-): number {
-  const left = Date.parse(a.updated_at ?? "");
-  const right = Date.parse(b.updated_at ?? "");
-  const leftMs = Number.isFinite(left) ? left : 0;
-  const rightMs = Number.isFinite(right) ? right : 0;
-  if (leftMs !== rightMs) return rightMs - leftMs;
-  return a.id.localeCompare(b.id);
-}
-
 const RUNNING_STATUSES = new Set(["running", "starting"]);
 
 export function buildFamiliarOverview(input: {
@@ -618,7 +605,9 @@ export function buildFamiliarOverview(input: {
 }): FamiliarOverview {
   const sessionsAvailable = input.sessionsAvailable ?? true;
   const tasksAvailable = input.tasksAvailable ?? true;
-  const ordered = [...input.sessions].sort(byUpdatedAtDesc);
+  const ordered = [...input.sessions].sort(
+    (a, b) => byTimestampDesc(a.updated_at, b.updated_at) || a.id.localeCompare(b.id),
+  );
   const humanSessions = ordered.filter((session) => session.generated !== true);
   const active = humanSessions.filter((s) =>
     RUNNING_STATUSES.has((s.status ?? "").toLowerCase()),
@@ -633,14 +622,9 @@ export function buildFamiliarOverview(input: {
   // when the person has nothing in flight.
   const nowSession = active[0] ?? null;
 
-  const memoryOrdered = [...input.memory].sort((a, b) => {
-    const left = Date.parse(a.updatedAt ?? "");
-    const right = Date.parse(b.updatedAt ?? "");
-    const leftMs = Number.isFinite(left) ? left : 0;
-    const rightMs = Number.isFinite(right) ? right : 0;
-    if (leftMs !== rightMs) return rightMs - leftMs;
-    return a.id.localeCompare(b.id);
-  });
+  const memoryOrdered = [...input.memory].sort(
+    (a, b) => byTimestampDesc(a.updatedAt, b.updatedAt) || a.id.localeCompare(b.id),
+  );
 
   const freshest = memoryOrdered.find((entry) => {
     const parsed = Date.parse(entry.updatedAt ?? "");

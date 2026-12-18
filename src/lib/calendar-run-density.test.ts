@@ -101,9 +101,9 @@ describe("runCountLabel", () => {
   });
 
   it("carries the frame's two different nouns", () => {
-    // Week says "ritual runs", Month says "runs" — both come from the frame.
-    assert.equal(runCountLabel(2, "ritual runs"), "2 ritual runs");
-    assert.equal(runCountLabel(1, "ritual runs"), "1 ritual run");
+    // Week says "routine runs", Month says "runs" — both come from the frame.
+    assert.equal(runCountLabel(2, "routine runs"), "2 routine runs");
+    assert.equal(runCountLabel(1, "routine runs"), "1 routine run");
   });
 });
 

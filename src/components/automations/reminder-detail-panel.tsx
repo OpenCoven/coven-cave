@@ -39,7 +39,7 @@ function relTime(iso: string | undefined | null): string {
 // A one-time (non-recurring) reminder that has already fired behaves like a
 // notification, not a schedule: Done/Snooze/Delete matter, Run-now/Pause do
 // not (there's nothing left to run or pause — see the fired/one-time example
-// in the "Rituals side panel" design pass, cave-notif-panel).
+// in the "Routines side panel" design pass, cave-notif-panel).
 function isFiredOneTimeReminder(item: InboxItem): boolean {
   return (
     item.kind === "reminder" &&

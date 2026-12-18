@@ -133,7 +133,7 @@ assert.match(
 );
 assert.match(
   codeRoom,
-  /<CodeView\s+sessions=\{context\.runtimeState\.sessions\}/,
+  /<CodeView\b[\s\S]*?sessions=\{context\.runtimeState\.sessions\}/,
   "the room adapter feeds CodeView the context's familiar-scoped sessions",
 );
 assert.match(
@@ -218,7 +218,7 @@ assert.match(
 // a ⌘1-5 surface.
 assert.match(
   workspace,
-  /const SURFACE_ORDER: WorkspaceMode\[\] = \[\s*"home", "chat", "board", "inbox", "browser",\s*\]/,
+  /const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS\.map\(/,
   "keyboard surface order keeps the primary cluster without Code",
 );
 
@@ -244,7 +244,7 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(
   workspace,
-  /visibleSurfaces\.some\(\(s\) => s\.id === surfaceId\)\) setMode\("home"\)/,
+  /visibleSurfaces\.some\(\(s\) => s\.id === surfaceId\)\) setMode\("chat"\)/,
   "Workspace lets RoleSurfaceHost render the explicit wrong-role closed-room state",
 );
 assert.match(
@@ -254,7 +254,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /role="tablist"[\s\S]*aria-label="Code surface"[\s\S]*Review[\s\S]*Work[\s\S]*GitHub/,
+  /<PageTabs[\s\S]*ariaLabel="Code surface"[\s\S]*Review[\s\S]*Work[\s\S]*GitHub/,
   "the primary Coding Desk tablist is simplified to Review, Work, and GitHub",
 );
 assert.match(
@@ -269,7 +269,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /aria-selected=\{githubTab !== null\}[\s\S]*onClick=\{\(\) => setTopTab\(lastGithubTabRef\.current\)\}/,
+  /value=\{githubTab !== null \? "github"[\s\S]*?setTopTab\(tab === "github" \? lastGithubTabRef\.current : tab\)/,
   "activating the GitHub primary tab re-enters the last remembered GitHub subtab instead of always resetting to Activity",
 );
 assert.match(
@@ -339,7 +339,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /useRef\(new Map<string, boolean>\(\)\)[\s\S]*useRef\(new Map<string, boolean>\(\)\)/,
+  /useRef\(\{\s*review: new Map<string, boolean>\(\),\s*terminal: new Map<string, boolean>\(\),/,
   "CodeView keeps review-rail and terminal open state in per-session ref Maps",
 );
 assert.match(
@@ -364,7 +364,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /if \(!pendingOpen\) return;[\s\S]*setTopTab\("sessions"\);\s*setInitialGithubTarget\(null\);\s*if \(target\) setSelectedId\(target\.id\);[\s\S]*setWorkbenchTarget\(root && !target \? null : \{ open: pendingOpen, sessionId: target\?\.id \?\? null \}\);/,
+  /if \(!pendingOpen\) return;[\s\S]*setTopTab\("sessions"\);\s*setInitialGithubTarget\(null\);\s*if \(target\) \{\s*setSelectedId\(target\.id\);\s*setWorkbenchOpen\(true\);\s*\}[\s\S]*setWorkbenchTarget\(root && !target \? null : \{ open: pendingOpen, sessionId: target\?\.id \?\? null \}\);/,
   "file/diff navigation supersedes a pending GitHub detail so it cannot replay: the pending-open effect must switch to Sessions, clear the latched GitHub target, then keep the existing session/workbench selection flow",
 );
 
@@ -409,13 +409,21 @@ assert.match(
 // only its `visible` prop changes.
 assert.match(
   workbench,
-  /<CodeTerminalDrawer[\s\S]{0,240}open=\{panels\.terminalOpen\}/,
+  /<CodeTerminalDrawer[\s\S]{0,240}open=\{terminalShown\}/,
   "the terminal drawer sits outside the column body, so no step can unmount it",
 );
-assert.doesNotMatch(
+// On a narrow desk the terminal is the last step (#6915): the step decides
+// whether the one drawer shows, and fills the work area with it, instead of
+// stacking it over another step. A wide desk keeps the drawer's own state.
+assert.match(
   workbench,
-  /step === "terminal"/,
-  "the terminal is not a drill-in step — narrowing the room must never take the shell away",
+  /const terminalShown = terminalAsStep \? step === "terminal" : panels\.terminalOpen;/,
+  "the narrow desk's terminal step shows the drawer; elsewhere the drawer keeps its own open state",
+);
+assert.equal(
+  workbench.match(/<CodeTerminalDrawer\b/g)?.length,
+  1,
+  "the terminal step reuses the one drawer — a second would start a second shell",
 );
 assert.match(
   terminalDrawer,
@@ -622,8 +630,8 @@ const prPanel = await readFile(new URL("./code-session-pr-panel.tsx", import.met
 
 assert.match(
   reviewRail,
-  /<LazyPr key=\{row\.id\} row=\{row\} \/>/,
-  "Pull request mounts keyed by session id so switching sessions never shows stale PR state",
+  /<LazyPr key=\{row\.id\} row=\{row\} mergedPrKey=\{mergedPrKey\} onMerged=\{onPrMerged\} \/>/,
+  "Pull request mounts keyed by session id so switching sessions never shows stale PR state, and reports a merge to the desk header (#6913)",
 );
 assert.match(
   prPanel,
@@ -679,23 +687,12 @@ assert.match(
 
 const composer = await readFile(new URL("./code-composer.tsx", import.meta.url), "utf8");
 const newSession = await readFile(new URL("./code-new-session.tsx", import.meta.url), "utf8");
-const rail = await readFile(new URL("./code-session-rail.tsx", import.meta.url), "utf8");
 
-assert.match(
-  codeView,
-  /<SurfaceRail[\s\S]*storageKey="cave:code:sessions-rail"[\s\S]*title="Sessions"[\s\S]*ariaLabel="Coding sessions"/,
-  "Code Workshop sessions use the shared persisted left rail",
-);
-assert.match(
-  codeView,
-  /\{fitsRail \? \(\s*<SurfaceRail[\s\S]*\) : \(\s*<div[\s\S]*<CodeSessionRail/,
-  "the measured layout uses the collapsible rail only when it fits and preserves narrow list-first drill-in",
-);
-assert.match(
-  codeView,
-  /\{!selected \? \(\s*<div className="px-2 pt-2">[\s\S]*<CodeSessionPicker[\s\S]*selected=\{null\}/,
-  "the narrow list-first landing mounts the shared picker with no selected session so slash search still has an owner after Back",
-);
+const tracker = await readFile(new URL("./code-tracker.tsx", import.meta.url), "utf8");
+const trackerStyles = await readFile(new URL("../styles/code-tracker.css", import.meta.url), "utf8");
+assert.match(tracker, /role="navigation"\s+aria-label="Coding sessions"/);
+assert.match(tracker, /aria-label="Session details"/);
+assert.match(codeView, /!workbenchOpen && <CodeSessionPicker/, "the review queue keeps the switcher available");
 assert.match(
   codeView,
   /const \[queueMode, setQueueMode\] = useState<CodeQueueMode>\("reviewable"\);[\s\S]*const pendingQueueSelectedId = useMemo\(/,
@@ -703,8 +700,8 @@ assert.match(
 );
 assert.match(
   codeView,
-  /<CodeSessionRail[\s\S]*queue=\{queue\}[\s\S]*mode=\{queueMode\}[\s\S]*onModeChange=\{setQueueMode\}/,
-  "the rail renders from the shared queue and the room-owned scope toggle",
+  /<CodeTracker[\s\S]*queue=\{queue\}[\s\S]*mode=\{queueMode\}[\s\S]*setMode=\{setQueueMode\}/,
+  "the tracker renders from the shared queue and the room-owned scope toggle",
 );
 assert.match(
   codeView,
@@ -712,46 +709,20 @@ assert.match(
   "the selected workbench receives the same queue and scope control the rail uses",
 );
 assert.match(
-  rail,
-  /const groups = queue\.groups;/,
-  "the rail renders the precomputed queue groups instead of regrouping sessions locally",
-);
-assert.doesNotMatch(
-  rail,
-  /groupCodeRailSessions/,
-  "the rail never re-runs session grouping — queue ownership stays in CodeView",
+  tracker,
+  /data-code-session-id=\{row\.id\}[\s\S]*?aria-current=\{row\.id === selected\?\.id \|\| undefined\}/,
+  "visible tracker buttons expose a stable session id and identify the selected session",
 );
 assert.match(
-  rail,
-  /aria-current=\{selected \? "true" : undefined\}[\s\S]*data-code-session-id=\{row\.id\}/,
-  "visible rail row buttons expose the same stable session-id marker the queue shortcuts walk",
-);
-assert.match(
-  rail,
-  /aria-label=\{open \? undefined : `Open \$\{title\} in \$\{group\.label\}, \$\{ACTIVITY_A11Y\[activity\]\}`\}/,
-  "collapsed session buttons identify the session, project, and activity without relying on color",
-);
-assert.match(
-  rail,
+  tracker,
   /<CodeReviewQueueControls[\s\S]*outsideCurrentFilter=\{queue\.outsideCurrentFilter\}/,
-  "open rail scope controls surface the outside-filter notice in the shared queue chrome",
+  "tracker controls surface sessions outside the current review filter",
 );
 assert.match(
-  rail,
-  /onClick=\{\(\) => \{\s*onExpand\?\.\(\);\s*onSelect\(row\.id\);/,
-  "collapsed session buttons expand before selection",
+  tracker,
+  /<section key=\{status\} aria-label=\{display\(status\)\}/,
+  "the active tracker names each activity group",
 );
-assert.match(
-  rail,
-  /const openRailClassName = onExpand \? "py-2" : "overflow-y-auto py-2";/,
-  "SurfaceRail-hosted sessions defer scrolling to the shared rail while the narrow standalone list remains scrollable",
-);
-assert.match(
-  rail,
-  /open \? openRailClassName : "items-center gap-1"/,
-  "the session navigation applies the layout-specific open-state scrolling contract",
-);
-
 
 assert.match(
   composer,
@@ -829,9 +800,9 @@ assert.match(
   "a kickoff stream failure surfaces as an error phase instead of an unhandled rejection (cave-kv8a)",
 );
 assert.match(
-  rail,
-  /onNewSession\?: \(\) => void;/,
-  "the rail exposes the + New session entry point",
+  tracker,
+  /aria-label="New session"[^>]*onClick=\{onNew\}/,
+  "the active tracker exposes the New session action",
 );
 assert.match(
   codeView,
@@ -931,7 +902,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /const fitsRail = codeRoomFitsRail\(roomWidth, isMobile\);/,
+  /const fitsRail = codeRoomFits\(roomWidth, CODE_TRACKER_DETAIL_MIN_WIDTH_PX, isMobile\);/,
   "the rail breakpoint comes from the shared layout model, not a literal",
 );
 // The landing decision is captured once and lives in STATE, not just a ref: a
@@ -952,31 +923,10 @@ assert.match(
   /if \(roomWidth === null && typeof ResizeObserver !== "undefined"\) return;/,
   "the decision waits for a real measurement only when one is actually coming",
 );
-assert.match(
-  codeView,
-  /\{fitsRail \? \(\s*<SurfaceRail/,
-  "a Room wide enough for both zones uses the collapsible shared sessions rail",
-);
-assert.match(
-  codeView,
-  /defaultWidth=\{CODE_ROOM_RAIL_WIDTH_PX\}/,
-  "the persisted rail starts at the width used by the measured layout model",
-);
-assert.match(
-  codeView,
-  /\$\{selected \? "hidden" : "block w-full"\}/,
-  "picking a session hides the rail only while the Room is too narrow for both",
-);
-assert.match(
-  codeView,
-  /\$\{selected \|\| fitsRail \? "flex" : "hidden"\}/,
-  "the workbench column is hidden on a narrow Room until a session is picked",
-);
-assert.match(
-  codeView,
-  /aria-label="Back to sessions"[\s\S]{0,120}onClick=\{\(\) => setSelectedId\(null\)\}/,
-  "the narrow Back affordance clears the selection explicitly",
-);
+assert.match(trackerStyles, /@container coding-desk \(width < 768px\)/, "the tracker uses the available pane width");
+assert.match(trackerStyles, /\.code-tracker\[data-detail="true"\] \.code-tracker__list\s*\{\s*display: none/, "a narrow selection gives the inspector the list width");
+assert.match(codeView, /hidden=\{workbenchOpen && !!selected\}/, "opening work keeps the queue mounted for return");
+assert.match(codeView, /if \(!fitsRail\) setSelectedId\(null\)/, "Back to review restores the narrow list");
 
 // ── Room narrow layout: the split drill-in (cave-k3a9u) ─────────────────────
 
@@ -1052,8 +1002,8 @@ assert.match(
 );
 assert.match(
   workbench,
-  /const initialTabNeedsMeasuredLayout = initialTab === "files" && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;/,
-  "a file-tab deep link waits for a real narrow/wide layout decision before it is consumed",
+  /const initialTabNeedsMeasuredLayout = \(initialTab === "files" \|\| initialTab === "terminal"\) && measuredWidth === null && typeof ResizeObserver !== "undefined" && !isMobile;/,
+  "a file-tab or terminal deep link waits for a real narrow/wide layout decision before it is consumed (the terminal is a narrow step, #6915)",
 );
 assert.match(
   workbench,
@@ -1093,7 +1043,7 @@ assert.doesNotMatch(
   "ChatSurface must not regrow a code-surface branch",
 );
 assert.match(chatSurface, /hideThreadRail = false/, "ChatSurface's docked thread rail is driven only by hideThreadRail");
-assert.match(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat keeps Projects as its second primary tab");
+assert.doesNotMatch(chatSurface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat has no Projects tab: it is a section of the Familiar page (#6731)");
 // The Code room and its rail swap are retired (cave-fh9so): one sidebar always,
 // with the chat surface docking its own threads rail beside the conversation.
 assert.match(

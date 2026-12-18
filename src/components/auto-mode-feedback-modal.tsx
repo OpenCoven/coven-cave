@@ -23,6 +23,9 @@
  */
 
 import { useState } from "react";
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
+import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -136,9 +139,6 @@ export function AutoModeFeedbackModal({ open, onClose, familiarId, mission, outc
     }
   };
 
-  const inputClass =
-    "focus-ring w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]";
-
   return (
     <Modal
       open={open}
@@ -169,26 +169,19 @@ export function AutoModeFeedbackModal({ open, onClose, familiarId, mission, outc
         ) : null}
         <div className="flex flex-col gap-1 text-xs text-[var(--text-muted)]">
           How well did it handle the mission?
-          <div className="flex items-center gap-1" role="radiogroup" aria-label="Rating, 1 to 5 stars">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={rating === n}
-                aria-label={`${n} star${n === 1 ? "" : "s"}`}
-                className="focus-ring rounded p-0.5"
-                onClick={() => setRating(n)}
-              >
-                <span
-                  aria-hidden
-                  className={`text-lg leading-none ${n <= rating ? "text-[var(--accent-presence)]" : "text-[var(--text-muted)]"}`}
-                >
-                  {n <= rating ? "\u2605" : "\u2606"}
-                </span>
-              </button>
-            ))}
-          </div>
+          <SegmentedRadioGroup
+            aria-label="Rating, 1 to 5 stars"
+            value={rating ? String(rating) : ""}
+            onValueChange={(value) => {
+              setRating(Number(value));
+              setError(null);
+            }}
+            options={[1, 2, 3, 4, 5].map((stars) => ({
+              value: String(stars),
+              accessibleLabel: stars === 1 ? "1 star" : `${stars} stars`,
+              label: <Icon name={stars <= rating ? "ph:star-fill" : "ph:star"} aria-hidden />,
+            }))}
+          />
         </div>
         <fieldset className="flex flex-col gap-1.5 text-xs text-[var(--text-muted)]">
           <legend className="mb-1">Anything ring true? (optional)</legend>
@@ -196,27 +189,24 @@ export function AutoModeFeedbackModal({ open, onClose, familiarId, mission, outc
             {TAGS.map((tag) => {
               const on = tags.includes(tag.id);
               return (
-                <button
+                <Button
                   key={tag.id}
-                  type="button"
+                  size="sm"
+                  variant={on ? "secondary" : "ghost"}
+                  leadingIcon={on ? "ph:check" : undefined}
                   aria-pressed={on}
                   onClick={() => toggleTag(tag.id)}
-                  className={`focus-ring rounded-full border px-2.5 py-1 text-[length:var(--text-xs)] transition-colors ${
-                    on
-                      ? "border-[color-mix(in_oklch,var(--accent-presence)_40%,transparent)] bg-[color-mix(in_oklch,var(--accent-presence)_14%,transparent)] text-[var(--accent-presence)]"
-                      : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                  }`}
                 >
                   {tag.label}
-                </button>
+                </Button>
               );
             })}
           </div>
         </fieldset>
         <label className="flex flex-col gap-1 text-xs text-[var(--text-muted)]">
           {wantsCorrection ? "What should it do differently?" : "Anything to add?"}
-          <textarea
-            className={`${inputClass} min-h-16 resize-y`}
+          <Textarea
+            rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Optional"

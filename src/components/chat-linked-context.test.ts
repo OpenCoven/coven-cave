@@ -10,11 +10,13 @@ async function source(url: URL): Promise<string> {
   }
 }
 
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+].join("\n");
 const linkedWork = await source(new URL("./composer-linked-work-actions.tsx", import.meta.url));
 const chatRouter = await readFile(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "utf8");
-const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[id]/route.ts", import.meta.url), "utf8");
 const contextLib = await source(new URL("../lib/chat-linked-context.ts", import.meta.url));
 const browseScope = await source(new URL("../lib/chat-browse-scope.ts", import.meta.url));
 
@@ -36,25 +38,6 @@ assert.match(
   assert.match(indexSource, /const board = await loadBoard\(\);[\s\S]*if \(!card\.sessionId\) continue;/,
     "the index is built from the board, keyed by each card's session");
 }
-
-assert.match(
-  conversationRoute,
-  /linkedContextForSession\(id\)/,
-  "Conversation API should include linked task/GitHub context for opened sessions",
-);
-
-assert.match(
-  conversationRoute,
-  // The saved-conversation response also carries its ETag headers (#5607).
-  /NextResponse\.json\(\s*\{\s*ok: true,\s*conversation: presentConversation\(sanitizeConversationMetadata\(conv\)\),\s*context,\s*\}\s*(?:,\s*\{\s*headers\s*\}\s*,?\s*)?\)/,
-  "Conversation API should return context alongside sanitized saved Cave conversations",
-);
-
-assert.match(
-  conversationRoute,
-  /NextResponse\.json\(\{\s*ok: true,\s*conversation: presentConversation\(sanitizeConversationMetadata\(jsonlConv\)\),\s*context,\s*\}\)/,
-  "Conversation API should return context alongside sanitized OpenClaw JSONL conversations",
-);
 
 assert.match(
   chatRouter,
@@ -143,7 +126,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*window\.location\.hash = `card-\$\{intent\.cardId\}`/,
+  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*(?:window\.location\.hash = `card-\$\{intent\.cardId\}`|setWindowLocationHash\(`card-\$\{intent\.cardId\}`\))/,
   "Workspace should open the board view and focus the linked task card",
 );
 

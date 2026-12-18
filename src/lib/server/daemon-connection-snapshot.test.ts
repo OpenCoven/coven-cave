@@ -16,22 +16,6 @@ import {
 const source = await readFile(new URL("./daemon-connection-snapshot.ts", import.meta.url), "utf8");
 
 type SnapshotConfig = Pick<CaveConfig, "multiHost">;
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-};
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
 function flushMicrotasks(): Promise<void> {
   return Promise.resolve();
 }
@@ -117,7 +101,7 @@ function expectedSnapshot(
 }
 
 test("concurrent ordinary reads share exactly one probe", async () => {
-  const pending = deferred<DaemonResponse<unknown>>();
+  const pending = Promise.withResolvers<DaemonResponse<unknown>>();
   let calls = 0;
   let now = 1_000;
   const broker = createDaemonConnectionSnapshotBroker({
@@ -149,7 +133,7 @@ test("concurrent ordinary reads share exactly one probe", async () => {
 });
 
 test("cache reuses values before ttl and reprobes at and after ttl", async () => {
-  const pending = deferred<DaemonResponse<unknown>>();
+  const pending = Promise.withResolvers<DaemonResponse<unknown>>();
   let now = 10_000;
   let calls = 0;
   const broker = createDaemonConnectionSnapshotBroker({
@@ -259,8 +243,8 @@ test("fresh reads bypass a live cached value", async () => {
 });
 
 test("fresh probes outrank older pending work and older completion never overwrites the cache", async () => {
-  const older = deferred<DaemonResponse<unknown>>();
-  const newer = deferred<DaemonResponse<unknown>>();
+  const older = Promise.withResolvers<DaemonResponse<unknown>>();
+  const newer = Promise.withResolvers<DaemonResponse<unknown>>();
   let calls = 0;
   let now = 40_000;
   const broker = createDaemonConnectionSnapshotBroker({
@@ -305,7 +289,7 @@ test("fresh probes outrank older pending work and older completion never overwri
 });
 
 test("clear while pending prevents the older completion from repopulating cache", async () => {
-  const pending = deferred<DaemonResponse<unknown>>();
+  const pending = Promise.withResolvers<DaemonResponse<unknown>>();
   let calls = 0;
   let now = 50_000;
   const broker = createDaemonConnectionSnapshotBroker({
@@ -597,8 +581,8 @@ test("the snapshot publishes the owner's lifecycle, which can say more than avai
 test("real lifecycle generations follow probe admission, not completion", async () => {
   resetDaemonLifecycleOwnerForTests();
   try {
-    const older = deferred<DaemonResponse<unknown>>();
-    const newer = deferred<DaemonResponse<unknown>>();
+    const older = Promise.withResolvers<DaemonResponse<unknown>>();
+    const newer = Promise.withResolvers<DaemonResponse<unknown>>();
     let calls = 0;
     const broker = createDaemonConnectionSnapshotBroker({
       loadConfig: async () => localConfig(),

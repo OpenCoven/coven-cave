@@ -3,7 +3,7 @@ import XCTest
 
 final class NewChatImportLaunchContextTests: XCTestCase {
     private func project(_ id: String, root: String? = nil) -> ProjectInfo {
-        ProjectInfo(id: id, name: id, root: root ?? "/repos/\(id)", color: nil, updatedAt: nil, access: .write)
+        makeProject(id, id, root: root, access: .write)
     }
 
     private func context() throws -> NewChatImportLaunchContext {

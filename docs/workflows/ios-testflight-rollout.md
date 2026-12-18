@@ -108,8 +108,8 @@ are satisfied; a syntactically complete index cannot clear it.
    [#5339](https://github.com/OpenCoven/coven-cave/issues/5339) closed on
    2026-10-18 ([closeout](https://github.com/OpenCoven/coven-cave/issues/5339#issuecomment-6249041955)). The iOS app bundles no Next server,
    so that hold never covered an iOS build by itself. Qualify a cohort only
-   against a Cave desktop server at v0.4.2 or later; earlier releases bundle an
-   unpatched Next.
+   against a Cave desktop server at v0.5.18 or later; v0.5.17 and earlier bundle
+   a Next below the patched minimum (16.4.1, #6264).
 6. Name the accountable maintainer, on-call operator, evidence location, and
    available channel controls before inviting or expanding a cohort.
 

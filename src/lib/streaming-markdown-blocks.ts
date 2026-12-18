@@ -479,36 +479,6 @@ function parseList(source: string, lines: Line[], startIndex: number): ParseResu
   };
 }
 
-function parseBlockquote(source: string, lines: Line[], startIndex: number): ParseResult | null {
-  if (!isBlockquoteLine(lines[startIndex])) return null;
-  let index = startIndex + 1;
-  while (index < lines.length && !isStructuralBlankLine(lines[index])) index += 1;
-  if (index >= lines.length) {
-    return { complete: false, block: makeMarkdownBlock(source, lines[startIndex].start, source.length, "plain") };
-  }
-  const blankTail = consumeStructuralBlankLine(lines[index], index);
-  return {
-    complete: true,
-    nextLineIndex: blankTail.nextLineIndex,
-    block: makeMarkdownBlock(source, lines[startIndex].start, blankTail.end, "markdown"),
-  };
-}
-
-function parseIndentedCode(source: string, lines: Line[], startIndex: number): ParseResult | null {
-  if (!isIndentedCodeLine(lines[startIndex])) return null;
-  let index = startIndex + 1;
-  while (index < lines.length && !isStructuralBlankLine(lines[index])) index += 1;
-  if (index >= lines.length) {
-    return { complete: false, block: makeMarkdownBlock(source, lines[startIndex].start, source.length, "plain") };
-  }
-  const blankTail = consumeStructuralBlankLine(lines[index], index);
-  return {
-    complete: true,
-    nextLineIndex: blankTail.nextLineIndex,
-    block: makeMarkdownBlock(source, lines[startIndex].start, blankTail.end, "markdown"),
-  };
-}
-
 function parseHeadingOrThematic(source: string, lines: Line[], startIndex: number): ParseResult | null {
   if (!isHeadingLine(lines[startIndex]) && !isThematicBreakLine(lines[startIndex])) return null;
   if (!lines[startIndex].hasNewline) {
@@ -524,13 +494,18 @@ function parseHeadingOrThematic(source: string, lines: Line[], startIndex: numbe
   };
 }
 
-function parseParagraph(source: string, lines: Line[], startIndex: number): ParseResult {
+function parseBlankDelimitedMarkdown(
+  source: string,
+  lines: Line[],
+  startIndex: number,
+  activeMode: InternalMarkdownBlock["renderMode"],
+): ParseResult {
   let index = startIndex + 1;
   while (index < lines.length && !isStructuralBlankLine(lines[index])) index += 1;
   if (index >= lines.length) {
     return {
       complete: false,
-      block: makeMarkdownBlock(source, lines[startIndex].start, source.length, "markdown"),
+      block: makeMarkdownBlock(source, lines[startIndex].start, source.length, activeMode),
     };
   }
   const blankTail = consumeStructuralBlankLine(lines[index], index);
@@ -545,11 +520,11 @@ function parseNextBlock(source: string, lines: Line[], startIndex: number): Pars
   return (
     parseFence(source, lines, startIndex)
     ?? parseTable(source, lines, startIndex)
-    ?? parseIndentedCode(source, lines, startIndex)
+    ?? (isIndentedCodeLine(lines[startIndex]) ? parseBlankDelimitedMarkdown(source, lines, startIndex, "plain") : null)
     ?? parseHeadingOrThematic(source, lines, startIndex)
     ?? parseList(source, lines, startIndex)
-    ?? parseBlockquote(source, lines, startIndex)
-    ?? parseParagraph(source, lines, startIndex)
+    ?? (isBlockquoteLine(lines[startIndex]) ? parseBlankDelimitedMarkdown(source, lines, startIndex, "plain") : null)
+    ?? parseBlankDelimitedMarkdown(source, lines, startIndex, "markdown")
   );
 }
 

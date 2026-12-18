@@ -1,3 +1,4 @@
+import { MOBILE_GATEWAY_RECOVERY } from "../daemon-mobile-gateway-failure.ts";
 import { APP_VERSION } from "@/lib/app-version";
 import { sanitizeAboutDiagnosticText } from "@/lib/about-diagnostics";
 import type {
@@ -229,6 +230,7 @@ export function diagnosticInstaller(
 type ServiceDiagnostics = NonNullable<OnboardingSetupDiagnostics["service"]>;
 
 const SERVICE_RECOVERY: Record<ServiceDiagnostics["code"], string> = {
+  ...MOBILE_GATEWAY_RECOVERY,
   spawn_failed: "The local service could not be launched. Check the Coven CLI installation and service manager, then retry setup.",
   runner_exited: "The local service launcher exited before becoming ready. Check the daemon logs, then retry setup.",
   readiness_timeout: "The local service did not become ready in time. Check the daemon logs, then retry setup.",

@@ -30,6 +30,25 @@ cleanup_staging() {
 }
 trap cleanup_staging EXIT
 
+# Extract a .zip without assuming Info-ZIP's unzip is installed. The Windows
+# runner image dropped it from PATH with Git for Windows 2.56.1.windows.2
+# (actions/runner-images#15504), and v0.5.25-rc.1 failed there.
+extract_zip() {
+  local archive="$1" dest="$2"
+  mkdir -p "$dest"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$archive" -d "$dest"
+  elif command -v 7z >/dev/null 2>&1; then
+    7z x -y -bd -o"$dest" "$archive" >/dev/null
+  elif command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    powershell.exe -NoProfile -NonInteractive -Command \
+      "Expand-Archive -LiteralPath '$(cygpath -w "$archive")' -DestinationPath '$(cygpath -w "$dest")' -Force"
+  else
+    echo "ERROR: no zip extractor (unzip, 7z or PowerShell) for $archive" >&2
+    return 1
+  fi
+}
+
 bundle_piper_runtime() {
   local platform asset expected_sha archive extract_root executable runtime_executable_path runtime_root actual_sha
   local phonemize_asset phonemize_sha phonemize_archive phonemize_extract_root phonemize_lib_path phonemize_lib_root mac_executable
@@ -84,7 +103,7 @@ bundle_piper_runtime() {
   rm -rf "$extract_root" "$PIPER_RUNTIME_DIR"
   mkdir -p "$extract_root" "$PIPER_RUNTIME_DIR"
   case "$asset" in
-    *.zip) unzip -q "$archive" -d "$extract_root" ;;
+    *.zip) extract_zip "$archive" "$extract_root" ;;
     *.tar.gz) tar -xzf "$archive" -C "$extract_root" ;;
   esac
   runtime_executable_path="$(find "$extract_root" -type f -name "$executable" -print -quit)"
@@ -553,8 +572,7 @@ COVEN_CAVE_REFRESH_WHISPER=1 bash "$ROOT/scripts/whisper-runtime-bundle.sh"
 echo "==> installing locked prod deps with pnpm in staging dir"
 cp "$ROOT/package.json" "$PNPM_STAGE/package.json"
 cp "$ROOT/pnpm-lock.yaml" "$PNPM_STAGE/pnpm-lock.yaml"
-mkdir -p "$PNPM_STAGE/vendor"
-cp -R "$ROOT/vendor/opencoven-sdk" "$PNPM_STAGE/vendor/opencoven-sdk"
+cp -R "$ROOT/vendor" "$PNPM_STAGE/vendor"
 # package.json registers these under pnpm.patchedDependencies, and pnpm reads them during install.
 if [ -d "$ROOT/patches" ]; then
   cp -R "$ROOT/patches" "$PNPM_STAGE/patches"
@@ -590,6 +608,20 @@ prune_foreign_native_packages "$DEST/node_modules"
 fix_node_pty_spawn_helpers "$DEST/node_modules"
 
 prune_sidecar_nonruntime_files "$DEST"
+
+# Turbopack chunks import sharp by a generated name. Forward each identical
+# staged copy to the canonical package, keeping its ESM and CJS entry points.
+for alias in "$DEST"/.next/node_modules/sharp-*; do
+  [ -d "$alias" ] || continue
+  if diff -qr "$DEST/node_modules/sharp" "$alias" >/dev/null; then
+    rm -rf "$alias"
+    mkdir "$alias"
+    printf '%s\n' '{"exports":{"import":"./index.mjs","require":"./index.cjs"}}' > "$alias/package.json"
+    printf '%s\n' 'export { default } from "sharp";' 'export * from "sharp";' > "$alias/index.mjs"
+    printf '%s\n' 'module.exports = require("sharp");' > "$alias/index.cjs"
+  fi
+done
+
 node "$ROOT/scripts/sidecar-runtime-closure.mjs" --verify "$DEST"
 
 # Sanity check

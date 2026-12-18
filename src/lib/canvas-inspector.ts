@@ -1,3 +1,5 @@
+import { insertCanvasPreviewPreamble } from "./canvas-preview-document.ts";
+
 export const CANVAS_INSPECTOR_MESSAGE_TYPE = "cave-canvas-inspector" as const;
 export const CANVAS_INSPECTOR_READY_MESSAGE_TYPE = "canvas-inspector-ready" as const;
 export const CANVAS_INSPECTOR_LOADED_MESSAGE_TYPE = "canvas-inspector-loaded" as const;
@@ -43,6 +45,37 @@ export function isCanvasComponentSelectedMessage(value: unknown): value is Canva
     typeof target.label === "string" &&
     typeof target.excerpt === "string"
   );
+}
+
+/** Accept the port announced by the current sandboxed frame (cave-mnz1).
+ * Sandboxed previews have opaque origins. The current frame identity, generation,
+ * and message type carry the bootstrap contract. */
+export function canvasInspectorBootstrapPort(
+  event: Pick<MessageEvent, "source" | "data" | "ports">,
+  frameWindow: Window | null | undefined,
+  generation: string,
+): MessagePort | undefined {
+  if (!frameWindow || event.source !== frameWindow) return undefined;
+  if (event.data?.type !== CANVAS_INSPECTOR_READY_MESSAGE_TYPE || event.data?.generation !== generation) {
+    return undefined;
+  }
+  return event.ports?.[0];
+}
+
+/** Listen only to runtime errors emitted by the currently mounted preview. */
+export function listenForCanvasSandboxErrors(
+  frame: { readonly current: HTMLIFrameElement | null },
+  report: (message: string) => void,
+): () => void {
+  function onMessage(event: MessageEvent) {
+    const source = frame.current?.contentWindow;
+    if (!source || event.source !== source) return;
+    if (event.data?.type === "sandbox-error" && typeof event.data.message === "string") {
+      report(event.data.message);
+    }
+  }
+  window.addEventListener("message", onMessage);
+  return () => window.removeEventListener("message", onMessage);
 }
 
 type CanvasInspectorPort = Pick<MessagePort, "onmessage" | "postMessage" | "start" | "close">;
@@ -397,26 +430,5 @@ export function buildCanvasInspectorScript(generation = ""): string {
 
 /** Insert the inspector before artifact scripts without rewriting artifact bytes. */
 export function injectCanvasInspector(html: string, generation = ""): string {
-  const source = typeof html === "string" ? html : "";
-  const script = buildCanvasInspectorScript(generation);
-  const splitAt = findLeadingDoctypeEnd(source);
-  if (splitAt === null) return `${script}${source}`;
-  return `${source.slice(0, splitAt)}${script}${source.slice(splitAt)}`;
-}
-
-function findLeadingDoctypeEnd(source: string): number | null {
-  let offset = 0;
-
-  while (offset < source.length) {
-    while (offset < source.length && source[offset].trim() === "") offset += 1;
-    if (!source.startsWith("<!--", offset)) break;
-
-    const commentEnd = source.indexOf("-->", offset + 4);
-    if (commentEnd === -1) return null;
-    offset = commentEnd + 3;
-  }
-
-  if (source.slice(offset, offset + 9).toLowerCase() !== "<!doctype") return null;
-  const doctypeEnd = source.indexOf(">", offset + 9);
-  return doctypeEnd === -1 ? null : doctypeEnd + 1;
+  return insertCanvasPreviewPreamble(html, buildCanvasInspectorScript(generation));
 }

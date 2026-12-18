@@ -1,5 +1,6 @@
 "use client";
 
+import { focusTextareaAfterEdit } from "@/lib/prompt-placeholders";
 import "@/styles/chat-artifact.css";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -40,7 +41,7 @@ import {
   reconcileCanvasAnnotationSnapshot,
 } from "@/lib/canvas-content-sync";
 import {
-  CANVAS_INSPECTOR_READY_MESSAGE_TYPE,
+  canvasInspectorBootstrapPort,
   createCanvasInspectorChannel,
   isCanvasComponentSelectedMessage,
 } from "@/lib/canvas-inspector";
@@ -392,15 +393,8 @@ export function ChatArtifactViewer({
     inspectorChannelRef.current = channel;
 
     function onBootstrap(event: MessageEvent) {
-      if (event.source !== frameRef.current?.contentWindow) return;
-      if (
-        event.data?.type !== CANVAS_INSPECTOR_READY_MESSAGE_TYPE
-        || event.data?.generation !== inspectorGeneration
-        || !event.ports?.[0]
-      ) {
-        return;
-      }
-      channel.acceptBootstrap(event.ports[0]);
+      const port = canvasInspectorBootstrapPort(event, frameRef.current?.contentWindow, inspectorGeneration);
+      if (port) channel.acceptBootstrap(port);
     }
 
     window.addEventListener("message", onBootstrap);
@@ -422,9 +416,6 @@ export function ChatArtifactViewer({
       setInspectorLoaded(false);
       commentModeRef.current = false;
       setCommentMode(false);
-      setRuntimeError(
-        "The artifact navigated away from its preview. Reload or reopen the preview before adding comments.",
-      );
     };
     if (status !== "pending") {
       disableInspection();
@@ -653,12 +644,7 @@ export function ChatArtifactViewer({
   // so the user can run it as-is or tweak it first.
   const applySuggestion = useCallback((text: string) => {
     setRefineText(text);
-    requestAnimationFrame(() => {
-      const el = refineRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    });
+    focusTextareaAfterEdit(refineRef);
   }, []);
 
   const saveToCanvas = useCallback(async () => {
@@ -745,7 +731,7 @@ export function ChatArtifactViewer({
             aria-pressed={fullscreen}
             onClick={() => setFullscreen((v) => !v)}
           >
-            <Icon name={fullscreen ? "ph:arrows-in-simple" : "ph:arrows-out-simple"} width={14} />
+            <Icon name={fullscreen ? "ph:arrows-in" : "ph:arrows-out"} width={14} />
           </button>
           <button type="button" className="chat-artifact__btn" title="Open in browser" aria-label="Open in browser" onClick={openInBrowser}>
             <Icon name="ph:arrow-square-out" width={14} />

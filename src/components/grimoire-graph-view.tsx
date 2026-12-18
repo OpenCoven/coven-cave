@@ -1,5 +1,11 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Button as CaveAction } from "@/components/ui/button";
 // The Grimoire graph: a force-directed constellation over every doc the Cave
 // keeps (cave-hand). Nodes are docs (and tags), sized by connection count;
 // edges carry their generator: solid = explicit [[wiki-link]], dashed =
@@ -273,6 +279,12 @@ export function GrimoireGraphView({
   onNavigationChange?: (navigation: GraphNavigation) => void;
 }) {
   const settingsId = useId();
+  const explorerId = useId();
+  const railToggle = useRef<HTMLButtonElement>(null);
+  function toggleExplorer() {
+    setExplorerOpen(open => !open);
+    requestAnimationFrame(() => railToggle.current?.focus());
+  }
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const announcer = useAnnouncer();
@@ -1452,25 +1464,21 @@ export function GrimoireGraphView({
     count?: number,
     help?: string,
   ) => (
-    <label
+    <Checkbox
       title={help}
-      className="grimoire-graph-check flex cursor-pointer items-center gap-1.5 py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]"
+      checked={checked}
+      onCheckedChange={onChange}
+      className="w-full justify-start"
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="focus-ring h-3 w-3 accent-[var(--accent-presence)]"
-      />
       {dotClass ? <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined ? <span className="shrink-0 text-[length:var(--text-2xs)] text-[var(--text-muted)]">{count}</span> : null}
-    </label>
+    </Checkbox>
   );
 
-  const nodeButton = (node: DocGraphNode, onClick: () => void, extra?: string) => (
+  const nodeButton = (node: DocGraphNode, onClick: () => void, key = node.id) => (
     <button
-      key={`${node.id}${extra ?? ""}`}
+      key={key}
       type="button"
       onClick={(event) => {
         if ((event?.metaKey || event?.ctrlKey) && node.ref) openNode(node);
@@ -1500,247 +1508,15 @@ export function GrimoireGraphView({
       className="grimoire-graph"
       data-explorer={explorerOpen}
     >
-      {/* Search + filter / forces card (Obsidian's graph settings). */}
-      <section
-        aria-label="Graph filters"
-        className="grimoire-graph-toolbar"
-      >
-        <div className="grimoire-graph-search">
-          <Icon name="ph:magnifying-glass" width={12} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setResultLimit(40); setStickyId(null); setExplorerOpen(true); }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.stopPropagation();
-                setQuery("");
-              } else if (e.key === "Enter" && queryMatches && queryMatches.size > 0) {
-                // Fly to the best-connected match.
-                const best = [...queryMatches].sort(
-                  (a, b) => (visible.degree.get(b) ?? 0) - (visible.degree.get(a) ?? 0),
-                )[0];
-                selectNode(best);
-              }
-            }}
-            placeholder="Search documents…"
-            aria-label="Highlight graph nodes"
-            className="ui-search-field focus-ring min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
-          <button
-            type="button"
-            ref={filtersTriggerRef}
-            aria-expanded={prefs.panelOpen}
-            aria-controls={settingsId}
-            aria-haspopup="dialog"
-            aria-label={prefs.panelOpen ? "Collapse graph filters" : "Expand graph filters"}
-            title="Filters and forces"
-            onClick={() => setPrefs((p) => ({ ...p, panelOpen: !p.panelOpen }))}
-            className="ui-search-action focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          >
-            <Icon name="ph:sliders-horizontal" width={12} aria-hidden />
-          </button>
-        </div>
-        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((v) => !v)}>
-          <Icon name="ph:list" width={14} aria-hidden /> {explorerOpen ? "Hide explorer" : "Explore"}
-        </button>
-        {queryMatches ? (
-          <p className="border-t border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-            {queryMatches.size === 0 ? "No matching nodes" : `${queryMatches.size} match${queryMatches.size === 1 ? "" : "es"} · Enter to fly to the best connected`}
-          </p>
-        ) : null}
-        <Popover open={prefs.panelOpen} onOpenChange={(panelOpen) => setPrefs((p) => ({ ...p, panelOpen }))} anchorRef={filtersTriggerRef} placement="bottom-start" minWidth={280} ariaLabel="Graph settings">
-          <PopoverBody>
-          <div id={settingsId} className="grimoire-graph-settings">
-            <div className="grimoire-graph-field"><span>Color by</span>
-              <StandardSelect label="Graph color coding" className="grimoire-graph-select" value={prefs.colorBy}
-                onChange={(colorBy) => setPrefs((p) => ({ ...p, colorBy }))}
-                options={[{ value: "kind", label: "Document type" }, { value: "familiar", label: "Familiar" }]} />
-            </div>
-            <div className="grimoire-graph-field"><span>Layout</span>
-              <StandardSelect label="Graph layout" className="grimoire-graph-select" value={prefs.dims === 2 ? "2" : "3"}
-                onChange={(dims) => { needsFitRef.current = true; setPrefs((p) => ({ ...p, dims: dims === "2" ? 2 : 3 })); }}
-                options={[{ value: "3", label: "3D constellation" }, { value: "2", label: "2D map" }]} />
-            </div>
-            {three && !reducedMotion ? checkboxRow("Slow rotation", prefs.drift, (drift) => setPrefs((p) => ({ ...p, drift }))) : null}
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Groups
-              </p>
-              {checkboxRow(
-                "Knowledge",
-                prefs.groups.knowledge,
-                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, knowledge: v } })),
-                NODE_KIND_DOT.knowledge,
-                counts.knowledge,
-                "Curated reference entries from the knowledge vault",
-              )}
-              {checkboxRow(
-                "Memory",
-                prefs.groups.memory,
-                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, memory: v } })),
-                NODE_KIND_DOT.memory,
-                counts.memory,
-                "Files your familiars and runtimes write as they work",
-              )}
-              {checkboxRow(
-                "Journal",
-                prefs.groups.journal,
-                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, journal: v } })),
-                NODE_KIND_DOT.journal,
-                counts.journal,
-                "Daily reflections, one per familiar per day",
-              )}
-              {checkboxRow(
-                "Tags",
-                prefs.groups.tag,
-                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, tag: v } })),
-                NODE_KIND_DOT.tag,
-                counts.tag,
-                "Each tag is its own node, connected to the docs that carry it",
-              )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Connections
-              </p>
-              {checkboxRow(
-                "Links",
-                prefs.edgeTypes.link,
-                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, link: v } })),
-                undefined,
-                undefined,
-                "Solid lines — explicit [[wiki-links]] written in a doc",
-              )}
-              {checkboxRow(
-                "Mentions",
-                prefs.edgeTypes.mention,
-                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, mention: v } })),
-                undefined,
-                undefined,
-                "Dashed lines — one doc's text mentions another's title, without a link",
-              )}
-              {checkboxRow(
-                "Tag links",
-                prefs.edgeTypes.tag,
-                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, tag: v } })),
-                undefined,
-                undefined,
-                "Faint lines — a doc connected to a tag it carries",
-              )}
-              {checkboxRow(
-                "Orphans",
-                prefs.orphans,
-                (v) => setPrefs((p) => ({ ...p, orphans: v })),
-                undefined,
-                undefined,
-                "Docs with no connections at all — hide them to see only the web",
-              )}
-            </div>
-            <div>
-              <p className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Forces
-              </p>
-              <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-                Repel
-                <input
-                  type="range"
-                  min={0.25}
-                  max={3}
-                  step={0.05}
-                  value={prefs.repel}
-                  onChange={(e) => setPrefs((p) => ({ ...p, repel: Number(e.target.value) }))}
-                  aria-label="Repel force"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
-                />
-              </label>
-              <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-                Link distance
-                <input
-                  type="range"
-                  min={40}
-                  max={240}
-                  step={5}
-                  value={prefs.linkDistance}
-                  onChange={(e) => setPrefs((p) => ({ ...p, linkDistance: Number(e.target.value) }))}
-                  aria-label="Link distance"
-                  className="focus-ring mt-0.5 w-full accent-[var(--accent-presence)]"
-                />
-              </label>
-            </div>
-            {scopeLabel ? (
-              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
-                Memory and journal days are scoped to {scopeLabel}. Stitches stay coven-wide.
-              </p>
-            ) : null}
-            {memoryTruncated && meta ? (
-              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
-                {scopedShortfall ? (
-                  <>
-                    {scopedMemoryInWindow} of {scopeLabel}&rsquo;s {scopedMemoryTotal} memory files are in
-                    the scanned window — the {meta.memory.scanned} most recent of {meta.memory.total}{" "}
-                    {meta.memory.scoped ? "for this familiar selection" : "across the coven"}.
-                  </>
-                ) : (
-                  <>
-                    Scanned the {meta.memory.scanned} most recent of {meta.memory.total} memory files
-                    {meta.memory.scoped ? " for this familiar selection" : " across the coven"}.
-                  </>
-                )}
-              </p>
-            ) : null}
-            {scanError ? (
-              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--color-warning)]">
-                Full scan unavailable — showing available connections. Use Retry below.
-              </p>
-            ) : null}
-          </div>
-          </PopoverBody>
-        </Popover>
-      </section>
-
-      <div ref={containerRef} className="grimoire-graph-stage">
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={`Document graph: ${summary}. Command or Control-drag pans; Command or Control-click opens a document. Tab and Shift+Tab step through the most-connected documents, Enter opens the focused one; ${three ? "arrow keys orbit" : "arrow keys pan"}, plus and minus zoom, 0 fits the view; with a document selected, ] and [ step through its relations and Backspace goes back. Escape clears the selection; the next Tab leaves the canvas.`}
-        tabIndex={0}
-        className="focus-ring absolute inset-0 h-full w-full cursor-grab touch-none"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onLostPointerCapture={onPointerUp}
-        onContextMenu={(e) => e.preventDefault()}
-        onPointerLeave={() => {
-          if (hoverRef.current) {
-            hoverRef.current = null;
-            scheduleFrame();
-          }
-        }}
-        onKeyDown={onKeyDown}
-        onDoubleClick={(e) => {
-          const sim = simRef.current;
-          const idx = hitTest(e.clientX, e.clientY);
-          if (sim && idx >= 0) openNode(nodeById.get(sim.ids[idx]));
-          else fitView();
-        }}
-      />
-
-      {visible.nodes.length === 0 ? <div className="grimoire-graph-empty">
-        <EmptyState icon="ph:graph" headline={scanning ? "Loading connections…" : graph.nodes.length ? "No documents in this view" : scopeLabel ? `No relations for ${scopeLabel}` : "Nothing to graph yet"}
-          subtitle={graph.nodes.length ? "Show unconnected documents or reset the filters to explore this collection." : "Choose another familiar or add a memory, stitch, or journal entry."}
-          actions={graph.nodes.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</button> : undefined} />
-      </div> : null}
-      </div>
-
-      {/* Focus panel: the selected node and its relations, one click to fly on. */}
-      {explorerOpen ? <section
-        aria-label={selected ? `Selected: ${selected.title}` : "Explore the graph"}
-        className="grimoire-graph-explorer"
-      >
-        {selected ? (
+      <aside className="grimoire-graph-explorer" aria-label="Relations explorer">
+        {explorerOpen ? (
+          <CovenButton ref={railToggle} variant="ghost" className="cnav__title-row focus-ring" aria-expanded aria-controls={explorerId} aria-label="Collapse explorer" onClick={toggleExplorer}>
+            <span className="cnav__title">Explore</span>
+            <Icon className="cnav__title-toggle" name="ph:sidebar-simple" width={15} aria-hidden />
+          </CovenButton>
+        ) : <CollapsedInnerRail ref={railToggle} action="Explore" controls={explorerId} onOpen={toggleExplorer} />}
+        <div id={explorerId} role="region" aria-label={selected ? `Selected: ${selected.title}` : "Explore the graph"} className="grimoire-graph-explorer__body" hidden={!explorerOpen}>
+        {explorerOpen && (selected ? (
           <>
             <div className="border-b border-[var(--border-hairline)] px-3 py-2.5">
               <div className="flex items-center gap-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
@@ -1795,9 +1571,9 @@ export function GrimoireGraphView({
                       {group.label}
                       <span className="ml-auto font-normal">{rows.length}</span>
                     </p>
-                    {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), `:${group.key}`))}
+                    {rows.slice(0, relationLimit).map((r) => nodeButton(r.node, () => selectNode(r.node.id), r.edge.id))}
                     {rows.length > relationLimit ? (
-                      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</button>
+                      <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setRelationLimit((n) => n + 40)}>Show more connections ({rows.length - relationLimit})</CaveAction>
                     ) : null}
                   </div>
                 );
@@ -1832,11 +1608,242 @@ export function GrimoireGraphView({
               {query.trim() ? `${searchResults.length} matching documents` : "Choose a document to follow its connections."}
             </p>
             {hubs.map((n) => nodeButton(n, () => selectNode(n.id)))}
-            {searchResults.length > resultLimit ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</button> : null}
-            {query.trim() && !searchResults.length ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={() => setQuery("")}>Clear search</button> : null}
+            {searchResults.length > resultLimit ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setResultLimit((n) => n + 40)}>Show more documents</CaveAction> : null}
+            {query.trim() && !searchResults.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => setQuery("")}>Clear search</CaveAction> : null}
           </div>
-        )}
-      </section> : null}
+        ))}
+        </div>
+      </aside>
+      {/* Search + filter / forces card (Obsidian's graph settings). */}
+      <section
+        aria-label="Graph filters"
+        className="grimoire-graph-toolbar"
+      >
+        <div className="grimoire-graph-search">
+          <SearchField
+            ref={searchRef}
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setResultLimit(40); setStickyId(null); setExplorerOpen(true); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.stopPropagation();
+                setQuery("");
+              } else if (e.key === "Enter" && queryMatches && queryMatches.size > 0) {
+                // Fly to the best-connected match.
+                const best = [...queryMatches].sort(
+                  (a, b) => (visible.degree.get(b) ?? 0) - (visible.degree.get(a) ?? 0),
+                )[0];
+                selectNode(best);
+              }
+            }}
+            placeholder="Search documents…"
+            aria-label="Highlight graph nodes"
+            className="min-w-0 flex-1"
+          />
+          <button
+            type="button"
+            ref={filtersTriggerRef}
+            aria-expanded={prefs.panelOpen}
+            aria-controls={settingsId}
+            aria-haspopup="dialog"
+            aria-label={prefs.panelOpen ? "Collapse graph filters" : "Expand graph filters"}
+            title="Filters and forces"
+            onClick={() => setPrefs((p) => ({ ...p, panelOpen: !p.panelOpen }))}
+            className="ui-search-action focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          >
+            <Icon name="ph:sliders-horizontal" width={12} aria-hidden />
+          </button>
+        </div>
+
+        {queryMatches ? (
+          <p className="border-t border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
+            {queryMatches.size === 0 ? "No matching nodes" : `${queryMatches.size} match${queryMatches.size === 1 ? "" : "es"} · Enter to fly to the best connected`}
+          </p>
+        ) : null}
+        <Popover open={prefs.panelOpen} onOpenChange={(panelOpen) => setPrefs((p) => ({ ...p, panelOpen }))} anchorRef={filtersTriggerRef} placement="bottom-start" minWidth={280} ariaLabel="Graph settings">
+          <PopoverBody>
+          <div id={settingsId} className="grimoire-graph-settings">
+            <div className="grimoire-graph-field"><span>Color by</span>
+              <StandardSelect label="Graph color coding" className="grimoire-graph-select" value={prefs.colorBy}
+                onChange={(colorBy) => setPrefs((p) => ({ ...p, colorBy }))}
+                options={[{ value: "kind", label: "Document type" }, { value: "familiar", label: "Familiar" }]} />
+            </div>
+            <div className="grimoire-graph-field"><span>Layout</span>
+              <StandardSelect label="Graph layout" className="grimoire-graph-select" value={prefs.dims === 2 ? "2" : "3"}
+                onChange={(dims) => { needsFitRef.current = true; setPrefs((p) => ({ ...p, dims: dims === "2" ? 2 : 3 })); }}
+                options={[{ value: "3", label: "3D constellation" }, { value: "2", label: "2D map" }]} />
+            </div>
+            {three && !reducedMotion ? checkboxRow("Slow rotation", prefs.drift, (drift) => setPrefs((p) => ({ ...p, drift }))) : null}
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Groups
+              </legend>
+              {checkboxRow(
+                "Knowledge",
+                prefs.groups.knowledge,
+                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, knowledge: v } })),
+                NODE_KIND_DOT.knowledge,
+                counts.knowledge,
+                "Curated reference entries from the knowledge vault",
+              )}
+              {checkboxRow(
+                "Memory",
+                prefs.groups.memory,
+                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, memory: v } })),
+                NODE_KIND_DOT.memory,
+                counts.memory,
+                "Files your familiars and runtimes write as they work",
+              )}
+              {checkboxRow(
+                "Journal",
+                prefs.groups.journal,
+                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, journal: v } })),
+                NODE_KIND_DOT.journal,
+                counts.journal,
+                "Daily reflections, one per familiar per day",
+              )}
+              {checkboxRow(
+                "Tags",
+                prefs.groups.tag,
+                (v) => setPrefs((p) => ({ ...p, groups: { ...p.groups, tag: v } })),
+                NODE_KIND_DOT.tag,
+                counts.tag,
+                "Each tag is its own node, connected to the docs that carry it",
+              )}
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Connections
+              </legend>
+              {checkboxRow(
+                "Links",
+                prefs.edgeTypes.link,
+                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, link: v } })),
+                undefined,
+                undefined,
+                "Solid lines — explicit [[wiki-links]] written in a doc",
+              )}
+              {checkboxRow(
+                "Mentions",
+                prefs.edgeTypes.mention,
+                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, mention: v } })),
+                undefined,
+                undefined,
+                "Dashed lines — one doc's text mentions another's title, without a link",
+              )}
+              {checkboxRow(
+                "Tag links",
+                prefs.edgeTypes.tag,
+                (v) => setPrefs((p) => ({ ...p, edgeTypes: { ...p.edgeTypes, tag: v } })),
+                undefined,
+                undefined,
+                "Faint lines — a doc connected to a tag it carries",
+              )}
+              {checkboxRow(
+                "Orphans",
+                prefs.orphans,
+                (v) => setPrefs((p) => ({ ...p, orphans: v })),
+                undefined,
+                undefined,
+                "Docs with no connections at all — hide them to see only the web",
+              )}
+            </fieldset>
+            <fieldset className="min-w-0">
+              <legend className="pb-0.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Forces
+              </legend>
+              <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+                Repel
+                <RangeInput
+                  density="compact"
+                  min={0.25}
+                  max={3}
+                  step={0.05}
+                  value={prefs.repel}
+                  onChange={(e) => setPrefs((p) => ({ ...p, repel: Number(e.target.value) }))}
+                  aria-label="Repel force"
+                  className="mt-0.5"
+                />
+              </label>
+              <label className="block py-0.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+                Link distance
+                <RangeInput
+                  density="compact"
+                  min={40}
+                  max={240}
+                  step={5}
+                  value={prefs.linkDistance}
+                  onChange={(e) => setPrefs((p) => ({ ...p, linkDistance: Number(e.target.value) }))}
+                  aria-label="Link distance"
+                  className="mt-0.5"
+                />
+              </label>
+            </fieldset>
+            {scopeLabel ? (
+              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
+                Memory and journal days are scoped to {scopeLabel}. Stitches stay coven-wide.
+              </p>
+            ) : null}
+            {memoryTruncated && meta ? (
+              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--text-muted)]">
+                {scopedShortfall ? (
+                  <>
+                    {scopedMemoryInWindow} of the {scopedMemoryTotal} memory files for {scopeLabel} are in
+                    the scanned window — the {meta.memory.scanned} most recent of {meta.memory.total}{" "}
+                    {meta.memory.scoped ? "for this familiar selection" : "across the coven"}.
+                  </>
+                ) : (
+                  <>
+                    Scanned the {meta.memory.scanned} most recent of {meta.memory.total} memory files
+                    {meta.memory.scoped ? " for this familiar selection" : " across the coven"}.
+                  </>
+                )}
+              </p>
+            ) : null}
+            {scanError ? (
+              <p className="text-[length:var(--text-sm)] leading-snug text-[var(--color-warning)]">
+                Full scan unavailable — showing available connections. Use Retry below.
+              </p>
+            ) : null}
+          </div>
+          </PopoverBody>
+        </Popover>
+      </section>
+
+      <div ref={containerRef} className="grimoire-graph-stage">
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`Document graph: ${summary}. Command or Control-drag pans; Command or Control-click opens a document. Tab and Shift+Tab step through the most-connected documents, Enter opens the focused one; ${three ? "arrow keys orbit" : "arrow keys pan"}, plus and minus zoom, 0 fits the view; with a document selected, ] and [ step through its relations and Backspace goes back. Escape clears the selection; the next Tab leaves the canvas.`}
+        tabIndex={0}
+        className="focus-ring absolute inset-0 h-full w-full cursor-grab touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onLostPointerCapture={onPointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerLeave={() => {
+          if (hoverRef.current) {
+            hoverRef.current = null;
+            scheduleFrame();
+          }
+        }}
+        onKeyDown={onKeyDown}
+        onDoubleClick={(e) => {
+          const sim = simRef.current;
+          const idx = hitTest(e.clientX, e.clientY);
+          if (sim && idx >= 0) openNode(nodeById.get(sim.ids[idx]));
+          else fitView();
+        }}
+      />
+
+      {visible.nodes.length === 0 ? <div className="grimoire-graph-empty">
+        <EmptyState icon="ph:graph" headline={scanning ? "Loading connections…" : graph.nodes.length ? "No documents in this view" : scopeLabel ? `No relations for ${scopeLabel}` : "Nothing to graph yet"}
+          subtitle={graph.nodes.length ? "Show unconnected documents or reset the filters to explore this collection." : "Choose another familiar or add a memory, stitch, or journal entry."}
+          actions={graph.nodes.length ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={() => { setQuery(""); setPrefs((p) => ({ ...p, groups: DEFAULT_PREFS.groups, edgeTypes: DEFAULT_PREFS.edgeTypes, orphans: true })); }}>Show all documents</CaveAction> : undefined} />
+      </div> : null}
+      </div>
 
       <div className="grimoire-graph-navigation" aria-label="Graph navigation">
         <div role="group" aria-label="Drag mode" className="grimoire-graph-modes">
@@ -1859,7 +1866,7 @@ export function GrimoireGraphView({
       </div>
       {scanError ? <div className="grimoire-graph-notice" role="alert">
         <span>Couldn't refresh all connections. Showing the available documents.</span>
-        {onRetry ? <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm focus-ring" onClick={onRetry}>Retry</button> : null}
+        {onRetry ? <CaveAction type="button" variant="secondary" size="sm" className="focus-ring" onClick={onRetry}>Retry</CaveAction> : null}
       </div> : null}
       {/* Status line. */}
       <div className="grimoire-graph-status" role="status">

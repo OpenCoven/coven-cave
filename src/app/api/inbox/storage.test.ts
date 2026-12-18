@@ -115,7 +115,7 @@ test("unrelated mutation errors are not mislabeled as a storage failure", async 
 test("failed stream initialization releases its subscriber and creates no heartbeat", async () => {
   const beforeSubscribers = globalThis.__inboxSubscribers?.size ?? 0;
   const beforeIntervals = intervals.mock.callCount();
-  const response = await stream();
+  const response = await stream(new Request("http://localhost/api/inbox/stream", { headers: { host: "localhost", "x-coven-cave-token": "synthetic-inbox-storage-test" } }));
   const reader = response.body!.getReader();
   try {
     await assert.rejects(reader.read(), /Restore a valid inbox\.json backup/);
@@ -132,11 +132,21 @@ test("a restored inbox reconnects and creates notifications normally", async () 
   assert.equal(response.status, 200);
   const read = await GET(new Request("http://localhost/api/inbox"));
   assert.equal((await read.json()).items.length, 1);
-  const events = await stream();
+  const events = await stream(new Request("http://localhost/api/inbox/stream", { headers: { host: "localhost", "x-coven-cave-token": "synthetic-inbox-storage-test" } }));
   const reader = events.body!.getReader();
   try {
     const first = await reader.read();
-    assert.match(new TextDecoder().decode(first.value), /"type":"snapshot"/);
+    const payload = new TextDecoder().decode(first.value);
+    assert.match(payload, /"type":"snapshot"/);
+    assert.match(payload, /"canWrite":true/);
   } finally { await reader.cancel(); }
   assert.equal(globalThis.__inboxSubscribers?.size ?? 0, 0);
+});
+
+test("a remote reader can see the inbox and cannot write reminders", async () => {
+  await writeFile(file, '{"version":1,"items":[]}');
+  const reader = request("remote.example");
+  const response = await GET(reader);
+  assert.equal((await response.json()).canWrite, false);
+  assert.equal((await POST(reader)).status, 403);
 });

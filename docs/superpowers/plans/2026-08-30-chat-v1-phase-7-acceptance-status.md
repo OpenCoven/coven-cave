@@ -1,5 +1,7 @@
 # Chat v1 Phase 7 — OS acceptance, staged rollout, and rollback drill: verified status + acceptance evidence runbook
 
+> **Disposition, 2026-12-09:** Live. #4781 is open; the Current refresh banner says the results directory is empty, but v0.5.22 and v0.5.23 records now exist. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **Decision — 2026-10-02:** Val deferred the seven `cli-*` acceptance steps.
 > The SDK keeps `@opencoven/dev-cli` private
 > ([sdk#37](https://github.com/OpenCoven/sdk/issues/37)), so they cannot run

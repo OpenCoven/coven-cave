@@ -26,7 +26,7 @@ assert.match(
 );
 assert.match(
   modal,
-  /const opening = open && !wasOpenRef\.current;[\s\S]{0,1800}useLayoutEffect\(\(\) => \{[\s\S]{0,240}setFamiliarId\(defaultFamiliarId\)/,
+  /const opening = open && !wasOpenRef\.current;[\s\S]{0,1800}useLayoutEffect\(\(\) => \{[\s\S]{0,200}if \(!opening\) return;[\s\S]{0,240}setFamiliarId\(defaultFamiliarId\)/,
   "new-card modal applies a reopened modal's default familiar before paint",
 );
 assert.match(

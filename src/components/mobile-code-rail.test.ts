@@ -10,7 +10,7 @@ const rail = await readFile(new URL("./workspace-rail.tsx", import.meta.url), "u
 const combined = `${chat}\n${task}\n${controller}\n${sheet}`;
 const css = (
   await Promise.all(
-    ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"].map((name) =>
+    ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/auxiliary-surfaces"].map((name) =>
       readFile(new URL(`../styles/${name}.css`, import.meta.url), "utf8"),
     ),
   )
@@ -21,16 +21,17 @@ assert.match(controller, /const mobileAvailable = active && \(isMobile \|\| pane
 assert.match(controller, /useFocusTrap\(mobileOpen, mobileSheetRef, \{ onEscape: \(\) => setMobileOpen\(false\) \}\)/);
 assert.match(controller, /!rail\.available \|\| \(!isMobile && !paneNarrow\) \|\| !active/);
 
-for (const source of [chat, task]) {
-  assert.match(source, /aria-haspopup="dialog"/);
-  assert.match(source, /aria-expanded=\{/);
-  assert.match(source, /Show code rail/);
-}
+const phone = await readFile(new URL("./chat-phone-header-controls.tsx", import.meta.url), "utf8");
+const toggle = await readFile(new URL("./code-rail-toggle.tsx", import.meta.url), "utf8");
+for (const source of [chat, task, phone]) assert.match(source, /<CodeRailToggle\b/);
+assert.match(toggle, /aria-haspopup="dialog"/);
+assert.match(toggle, /aria-expanded=\{open\}/);
+assert.match(toggle, /open \? "Hide code rail" : "Show code rail"/);
 assert.match(chat, /setMobileRailOpen\(\(v\) => !v\)/);
 assert.match(task, /setMobileOpen\(\(open\) => !open\)/);
 
 assert.match(sheet, /mobile-code-rail-sheet fixed inset-0 z-\[200\] flex justify-end/);
-assert.match(sheet, /bg-\[var\(--backdrop-scrim\)\]/);
+assert.match(sheet, /<DialogBackdrop\s+aria-label="Close code rail"/);
 assert.match(sheet, /w-\[min\(92vw,420px\)\]/);
 assert.match(sheet, /role="dialog"/);
 assert.match(sheet, /aria-modal="true"/);

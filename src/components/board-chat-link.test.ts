@@ -41,18 +41,18 @@ assert.match(
 );
 assert.match(
   boardView,
-  /const unscopedSession = card\.sessionId && !card\.projectId \? card\.sessionId : null;[\s\S]*?const reservedUnscoped = unscopedSession !== null && card\.nativeSessionId === unscopedSession;[\s\S]*?if \(unscopedSession && !reservedUnscoped\) \{\s*openLinkedSessionDirectly\(unscopedSession\);\s*return;/,
+  /const unscopedSession = card\.sessionId && !card\.projectId \? card\.sessionId : null;[\s\S]*?const reservedUnscoped = unscopedSession !== null && card\.nativeSessionId === unscopedSession;[\s\S]*?if \(unscopedSession && !reservedUnscoped\) \{\s*showTaskConversation\(\);\s*return;/,
   "project-backed task sessions, and sessions the endpoint reserved itself, must revisit the board endpoint before opening (#6562)",
 );
 assert.match(
   boardView,
-  /const started = await startTaskChat\(id, project\?\.root\);\s*if \(!started && unscopedSession\) \{[\s\S]*?openLinkedSessionDirectly\(unscopedSession\);\s*return;\s*\}/,
+  /const started = await startTaskChat\(id, project\?\.root\);\s*if \(!started && unscopedSession\) \{[\s\S]*?showTaskConversation\(\);\s*return;\s*\}/,
   "a reserved unscoped session the endpoint refuses still opens directly, as before (#6562)",
 );
-assert.match(
+assert.doesNotMatch(
   boardView,
-  /if \(isMobile\)[\s\S]*onJumpToSession\?\.\(/,
-  "Mobile should preserve the existing general Chat fallback",
+  /if \(isMobile\) \{\s*const linkedSession[\s\S]*onJumpToSession\?\.\(/,
+  "Narrow task sessions stay in the task cockpit",
 );
 assert.match(
   boardView,
@@ -153,7 +153,7 @@ assert.match(
   /started\.bridge === "native-chat"[\s\S]{0,300}setPendingBridgeStart/,
   "Board keeps the first native Chat task prompt until its local conversation appears",
 );
-assert.match(
+assert.doesNotMatch(
   boardView,
   /if \(isMobile && started\.bridge !== "native-chat"\)/,
   "Mobile native Chat task launches stay in the cockpit until the bridge sends its first prompt",

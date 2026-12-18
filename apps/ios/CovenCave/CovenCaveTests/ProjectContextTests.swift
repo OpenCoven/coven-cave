@@ -3,35 +3,6 @@ import XCTest
 
 @MainActor
 final class ProjectContextTests: XCTestCase {
-    private func project(_ id: String, _ name: String, root: String? = nil) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: name,
-            root: root ?? "/repos/\(id)",
-            color: nil,
-            updatedAt: nil,
-            access: nil
-        )
-    }
-
-    private func familiar(_ id: String, _ name: String) -> Familiar {
-        Familiar(
-            id: id,
-            displayName: name,
-            role: nil,
-            description: nil,
-            pronouns: nil,
-            color: nil,
-            status: nil,
-            harness: nil,
-            model: nil,
-            icon: nil,
-            avatarUrl: nil,
-            activeSessions: nil,
-            memoryFreshness: nil
-        )
-    }
-
     private func thread(
         _ title: String,
         familiarIds: [String],
@@ -43,65 +14,8 @@ final class ProjectContextTests: XCTestCase {
         return thread
     }
 
-    private func session(
-        _ id: String,
-        familiarId: String?,
-        projectRoot: String?,
-        updatedAt: String? = nil,
-        archivedAt: String? = nil,
-        origin: String? = nil,
-        generated: Bool? = nil
-    ) -> SessionRow {
-        SessionRow(
-            id: id,
-            title: id,
-            harness: nil,
-            model: nil,
-            runtime: nil,
-            status: nil,
-            familiarId: familiarId,
-            createdAt: nil,
-            updatedAt: updatedAt,
-            archivedAt: archivedAt,
-            projectRoot: projectRoot,
-            origin: origin,
-            generated: generated
-        )
-    }
-
-    private func card(
-        _ id: String,
-        familiarId: String?,
-        projectId: String?,
-        createdAt: String? = nil,
-        updatedAt: String? = nil
-    ) -> BoardCard {
-        BoardCard(
-            id: id,
-            title: id,
-            notes: nil,
-            statusRaw: "backlog",
-            priorityRaw: "medium",
-            familiarId: familiarId,
-            projectId: projectId,
-            sessionId: nil,
-            labels: nil,
-            startDate: nil,
-            endDate: nil,
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-            needsHuman: nil,
-            steps: nil,
-            github: nil
-        )
-    }
-
-    private func iso(_ seconds: TimeInterval) -> String {
-        PermissionModels.isoFormatter.string(from: Date(timeIntervalSince1970: seconds))
-    }
-
     func testProjectContextAccessorsAndCodableRoundTrip() throws {
-        let context = ProjectContext.project(project("cave", "Coven Cave"))
+        let context = ProjectContext.project(makeProject("cave", "Coven Cave"))
 
         XCTAssertEqual(context.id, "project:cave")
         XCTAssertEqual(context.projectId, "cave")
@@ -123,12 +37,12 @@ final class ProjectContextTests: XCTestCase {
     func testMembershipIndexBuildsFromDirectAndGroupAccess() {
         let index = ProjectMembershipIndex.build(
             projects: [
-                project("cave", "Cave"),
-                project("docs", "Docs"),
+                makeProject("cave", "Cave"),
+                makeProject("docs", "Docs"),
             ],
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ],
             directGrants: [
                 ProjectGrant(familiarId: "nova", projectId: "cave", access: .read),
@@ -161,8 +75,8 @@ final class ProjectContextTests: XCTestCase {
         // #6526: the desktop server uses only direct and group grants, so a
         // supreme familiar is a member exactly where it holds one.
         let index = ProjectMembershipIndex.build(
-            projects: [project("cave", "Cave"), project("docs", "Docs")],
-            familiars: [familiar("supreme", "Supreme")],
+            projects: [makeProject("cave", "Cave"), makeProject("docs", "Docs")],
+            familiars: [makeFamiliar("supreme", "Supreme")],
             directGrants: [ProjectGrant(familiarId: "supreme", projectId: "cave", access: .read)],
             groups: []
         )
@@ -173,8 +87,8 @@ final class ProjectContextTests: XCTestCase {
 
     func testMembershipIndexDoesNotInferRegisteredAccessFromActivity() {
         let index = ProjectMembershipIndex.build(
-            projects: [project("cave", "Cave")],
-            familiars: [familiar("nova", "Nova")],
+            projects: [makeProject("cave", "Cave")],
+            familiars: [makeFamiliar("nova", "Nova")],
             directGrants: [],
             groups: []
         )
@@ -185,7 +99,7 @@ final class ProjectContextTests: XCTestCase {
                 threads: [thread("Offline", familiarIds: ["nova"], projectRoot: nil)],
                 sessions: [],
                 tasks: [],
-                registeredProjects: [project("cave", "Cave")]
+                registeredProjects: [makeProject("cave", "Cave")]
             ),
             ["nova"]
         )
@@ -193,10 +107,10 @@ final class ProjectContextTests: XCTestCase {
 
     func testDefaultSelectionRestoresCurrentRegisteredProjectBeforeOtherFallbacks() {
         let selection = ProjectContext.defaultSelection(
-            restored: .project(project("cave", "Old Name", root: "/old/root")),
+            restored: .project(makeProject("cave", "Old Name", root: "/old/root")),
             projects: [
-                project("docs", "Docs"),
-                project("cave", "Coven Cave"),
+                makeProject("docs", "Docs"),
+                makeProject("cave", "Coven Cave"),
             ],
             threads: [
                 thread(
@@ -210,13 +124,13 @@ final class ProjectContextTests: XCTestCase {
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("cave", "Coven Cave")))
+        XCTAssertEqual(selection, .project(makeProject("cave", "Coven Cave")))
     }
 
     func testDefaultSelectionRestoresUnassignedWhenArtifactsStillExist() {
         let selection = ProjectContext.defaultSelection(
             restored: .unassigned,
-            projects: [project("cave", "Coven Cave")],
+            projects: [makeProject("cave", "Coven Cave")],
             threads: [thread("Offline", familiarIds: ["nova"], projectRoot: nil)],
             sessions: [],
             tasks: []
@@ -228,10 +142,10 @@ final class ProjectContextTests: XCTestCase {
     func testDefaultSelectionRestoresUnassignedWhenUnregisteredOrTraversalRootsStillExist() {
         let selection = ProjectContext.defaultSelection(
             restored: .unassigned,
-            projects: [project("cave", "Coven Cave")],
+            projects: [makeProject("cave", "Coven Cave")],
             threads: [thread("Unknown", familiarIds: ["nova"], projectRoot: "/repos/ghost")],
             sessions: [
-                session(
+                makeSession(
                     "traversal",
                     familiarId: "sage",
                     projectRoot: "/repos/cave/.worktrees/feat-cave/../../escape"
@@ -245,10 +159,10 @@ final class ProjectContextTests: XCTestCase {
 
     func testDefaultSelectionUsesMostRecentRegisteredThreadRootAfterInvalidRestore() {
         let selection = ProjectContext.defaultSelection(
-            restored: .project(project("missing", "Missing")),
+            restored: .project(makeProject("missing", "Missing")),
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [
                 thread(
@@ -274,15 +188,15 @@ final class ProjectContextTests: XCTestCase {
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("zulu", "Zulu")))
+        XCTAssertEqual(selection, .project(makeProject("zulu", "Zulu")))
     }
 
     func testDefaultSelectionResolvesTrailingSlashBackslashAndWorktreeThreadRoots() {
         let selection = ProjectContext.defaultSelection(
-            restored: .project(project("missing", "Missing")),
+            restored: .project(makeProject("missing", "Missing")),
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [
                 thread(
@@ -308,15 +222,15 @@ final class ProjectContextTests: XCTestCase {
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("zulu", "Zulu")))
+        XCTAssertEqual(selection, .project(makeProject("zulu", "Zulu")))
     }
 
     func testDefaultSelectionChoosesLongestRegisteredRootWhenWorktreeRootsNest() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("parent", "Parent", root: "/repos/cave"),
-                project("nested", "Nested", root: "/repos/cave/.worktrees/feature"),
+                makeProject("parent", "Parent", root: "/repos/cave"),
+                makeProject("nested", "Nested", root: "/repos/cave/.worktrees/feature"),
             ],
             threads: [
                 thread(
@@ -332,16 +246,16 @@ final class ProjectContextTests: XCTestCase {
 
         XCTAssertEqual(
             selection,
-            .project(project("nested", "Nested", root: "/repos/cave/.worktrees/feature"))
+            .project(makeProject("nested", "Nested", root: "/repos/cave/.worktrees/feature"))
         )
     }
 
     func testDefaultSelectionSkipsTraversalLikeWorktreeRoots() {
         let selection = ProjectContext.defaultSelection(
-            restored: .project(project("missing", "Missing")),
+            restored: .project(makeProject("missing", "Missing")),
             projects: [
-                project("alpha", "Alpha", root: "/work/alpha"),
-                project("zulu", "Zulu", root: "/work/zulu"),
+                makeProject("alpha", "Alpha", root: "/work/alpha"),
+                makeProject("zulu", "Zulu", root: "/work/zulu"),
             ],
             threads: [
                 thread(
@@ -367,15 +281,15 @@ final class ProjectContextTests: XCTestCase {
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("zulu", "Zulu", root: "/work/zulu")))
+        XCTAssertEqual(selection, .project(makeProject("zulu", "Zulu", root: "/work/zulu")))
     }
 
     func testDefaultSelectionCanDelayAlphabeticalFallbackUntilHistoryHydrates() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [],
             sessions: [],
@@ -390,112 +304,112 @@ final class ProjectContextTests: XCTestCase {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [],
             sessions: [
-                session(
+                makeSession(
                     "generated",
                     familiarId: "nova",
                     projectRoot: "/repos/zulu",
-                    updatedAt: iso(40),
+                    updatedAt: fixtureISO(40),
                     generated: true
                 ),
-                session(
+                makeSession(
                     "archived",
                     familiarId: "nova",
                     projectRoot: "/repos/zulu",
-                    updatedAt: iso(30),
-                    archivedAt: iso(45)
+                    updatedAt: fixtureISO(30),
+                    archivedAt: fixtureISO(45)
                 ),
-                session(
+                makeSession(
                     "missing",
                     familiarId: "nova",
                     projectRoot: "/repos/missing",
-                    updatedAt: iso(20)
+                    updatedAt: fixtureISO(20)
                 ),
-                session(
+                makeSession(
                     "alpha",
                     familiarId: "nova",
                     projectRoot: "/repos/alpha",
-                    updatedAt: iso(10)
+                    updatedAt: fixtureISO(10)
                 ),
             ],
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(selection, .project(makeProject("alpha", "Alpha")))
     }
 
     func testDefaultSelectionUsesMostRecentRegisteredTaskBeforeAlphabeticalFallback() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [],
             sessions: [],
             tasks: [
-                card("ghost", familiarId: "nova", projectId: "ghost", updatedAt: iso(50)),
-                card("alpha-task", familiarId: "nova", projectId: "alpha", updatedAt: iso(10)),
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(20)),
+                makeCard("ghost", familiarId: "nova", projectId: "ghost", updatedAt: fixtureISO(50)),
+                makeCard("alpha-task", familiarId: "nova", projectId: "alpha", updatedAt: fixtureISO(10)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(20)),
             ]
         )
 
-        XCTAssertEqual(selection, .project(project("zulu", "Zulu")))
+        XCTAssertEqual(selection, .project(makeProject("zulu", "Zulu")))
     }
 
     func testDefaultSelectionFallsBackToTaskCreatedAtWhenUpdatedAtIsMissing() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [],
             sessions: [],
             tasks: [
-                card("ghost", familiarId: "nova", projectId: "ghost", createdAt: iso(40)),
-                card("alpha-task", familiarId: "nova", projectId: "alpha", createdAt: iso(10)),
-                card("zulu-task", familiarId: "nova", projectId: "zulu", createdAt: iso(20)),
+                makeCard("ghost", familiarId: "nova", projectId: "ghost", createdAt: fixtureISO(40)),
+                makeCard("alpha-task", familiarId: "nova", projectId: "alpha", createdAt: fixtureISO(10)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", createdAt: fixtureISO(20)),
             ]
         )
 
-        XCTAssertEqual(selection, .project(project("zulu", "Zulu")))
+        XCTAssertEqual(selection, .project(makeProject("zulu", "Zulu")))
     }
 
     func testDefaultSelectionPrefersVisibleServerSessionProjectOverNewerTaskHistory() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [],
             sessions: [
-                session(
+                makeSession(
                     "alpha-session",
                     familiarId: "nova",
                     projectRoot: "/repos/alpha",
-                    updatedAt: iso(10)
+                    updatedAt: fixtureISO(10)
                 ),
             ],
             tasks: [
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(100)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(100)),
             ]
         )
 
-        XCTAssertEqual(selection, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(selection, .project(makeProject("alpha", "Alpha")))
     }
 
     func testDefaultSelectionPrefersLocalThreadProjectOverNewerVisibleServerSession() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [
                 thread(
@@ -506,25 +420,25 @@ final class ProjectContextTests: XCTestCase {
                 ),
             ],
             sessions: [
-                session(
+                makeSession(
                     "zulu-session",
                     familiarId: "nova",
                     projectRoot: "/repos/zulu",
-                    updatedAt: iso(100)
+                    updatedAt: fixtureISO(100)
                 ),
             ],
             tasks: []
         )
 
-        XCTAssertEqual(selection, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(selection, .project(makeProject("alpha", "Alpha")))
     }
 
     func testDefaultSelectionPrefersLocalThreadProjectOverNewerTaskHistory() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             threads: [
                 thread(
@@ -536,26 +450,26 @@ final class ProjectContextTests: XCTestCase {
             ],
             sessions: [],
             tasks: [
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(100)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(100)),
             ]
         )
 
-        XCTAssertEqual(selection, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(selection, .project(makeProject("alpha", "Alpha")))
     }
 
     func testDefaultSelectionUsesAlphabeticalRegisteredProjectBeforeUnassignedFallback() {
         let selection = ProjectContext.defaultSelection(
             restored: nil,
             projects: [
-                project("zulu", "Zulu"),
-                project("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
             ],
             threads: [],
-            sessions: [session("session", familiarId: "nova", projectRoot: nil)],
-            tasks: [card("task", familiarId: "nova", projectId: nil)]
+            sessions: [makeSession("session", familiarId: "nova", projectRoot: nil)],
+            tasks: [makeCard("task", familiarId: "nova", projectId: nil)]
         )
 
-        XCTAssertEqual(selection, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(selection, .project(makeProject("alpha", "Alpha")))
     }
 
     func testDefaultSelectionUsesUnassignedOnlyWhenNoRegisteredFallbackExists() {
@@ -563,8 +477,8 @@ final class ProjectContextTests: XCTestCase {
             restored: nil,
             projects: [],
             threads: [thread("Offline", familiarIds: ["nova"], projectRoot: nil)],
-            sessions: [session("session", familiarId: "sage", projectRoot: nil)],
-            tasks: [card("task", familiarId: "ember", projectId: nil)]
+            sessions: [makeSession("session", familiarId: "sage", projectRoot: nil)],
+            tasks: [makeCard("task", familiarId: "ember", projectId: nil)]
         )
 
         XCTAssertEqual(selection, .unassigned)
@@ -576,7 +490,7 @@ final class ProjectContextTests: XCTestCase {
             projects: [],
             threads: [],
             sessions: [],
-            tasks: [card("task", familiarId: "ember", projectId: "deleted-project")]
+            tasks: [makeCard("task", familiarId: "ember", projectId: "deleted-project")]
         )
 
         XCTAssertEqual(selection, .unassigned)
@@ -595,7 +509,7 @@ final class ProjectContextTests: XCTestCase {
     }
 
     func testProjectScopeNormalizesThreadAndSessionRootsBeforeMatching() {
-        let context = ProjectContext.project(project("windows", "Windows", root: "C:/repos/cave"))
+        let context = ProjectContext.project(makeProject("windows", "Windows", root: "C:/repos/cave"))
 
         XCTAssertTrue(
             context.matches(
@@ -604,13 +518,13 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertTrue(
             context.matches(
-                session: session("session", familiarId: "nova", projectRoot: "C:\\repos\\cave\\")
+                session: makeSession("session", familiarId: "nova", projectRoot: "C:\\repos\\cave\\")
             )
         )
     }
 
     func testProjectScopeResolvesWorktreeRootsBackToRegisteredProject() {
-        let context = ProjectContext.project(project("cave", "Cave"))
+        let context = ProjectContext.project(makeProject("cave", "Cave"))
 
         XCTAssertTrue(context.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "/repos/cave")))
         XCTAssertTrue(context.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "/repos/cave/")))
@@ -629,40 +543,40 @@ final class ProjectContextTests: XCTestCase {
                 thread: thread("Thread", familiarIds: ["nova"], projectRoot: "/repos/cave/.worktrees")
             )
         )
-        XCTAssertTrue(context.matches(session: session("session", familiarId: "nova", projectRoot: "/repos/cave")))
+        XCTAssertTrue(context.matches(session: makeSession("session", familiarId: "nova", projectRoot: "/repos/cave")))
         XCTAssertTrue(
             context.matches(
-                session: session(
+                session: makeSession(
                     "session",
                     familiarId: "nova",
                     projectRoot: "/repos/cave/.worktrees/feat-cave/inner"
                 )
             )
         )
-        XCTAssertFalse(context.matches(session: session("session", familiarId: "nova", projectRoot: nil)))
+        XCTAssertFalse(context.matches(session: makeSession("session", familiarId: "nova", projectRoot: nil)))
     }
 
     func testRootProjectsResolveTheirWorktreesWithoutADoubledSlash() {
         // A normalized root keeps its trailing slash, so a drive-root project
         // looked for worktrees under "C://.worktrees/" and read them as
         // Unassigned (#5828).
-        let drive = ProjectContext.project(project("drive", "Drive", root: "C:/"))
+        let drive = ProjectContext.project(makeProject("drive", "Drive", root: "C:/"))
         XCTAssertTrue(drive.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "C:/.worktrees/feat")))
         XCTAssertTrue(drive.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "C:\\.worktrees\\feat\\")))
-        XCTAssertTrue(drive.matches(session: session("session", familiarId: "nova", projectRoot: "C:/.worktrees/feat/inner")))
+        XCTAssertTrue(drive.matches(session: makeSession("session", familiarId: "nova", projectRoot: "C:/.worktrees/feat/inner")))
         XCTAssertFalse(drive.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "C:/.worktrees")))
         XCTAssertFalse(drive.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "C:/elsewhere")))
 
-        let posixRoot = ProjectContext.project(project("root", "Root", root: "/"))
+        let posixRoot = ProjectContext.project(makeProject("root", "Root", root: "/"))
         XCTAssertTrue(posixRoot.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "/.worktrees/feat")))
 
-        let share = ProjectContext.project(project("share", "Share", root: "//server/share"))
+        let share = ProjectContext.project(makeProject("share", "Share", root: "//server/share"))
         XCTAssertTrue(share.matches(thread: thread("Thread", familiarIds: ["nova"], projectRoot: "//server/share/.worktrees/feat")))
     }
 
     func testRegisteredProjectScopeAssignsNestedProjectAndWorktreeToSingleWinningContext() {
-        let parent = project("parent", "Parent", root: "/repos/cave")
-        let nested = project("nested", "Nested", root: "/repos/cave/.worktrees/feature")
+        let parent = makeProject("parent", "Parent", root: "/repos/cave")
+        let nested = makeProject("nested", "Nested", root: "/repos/cave/.worktrees/feature")
         let registeredProjects = [parent, nested]
         let parentContext = ProjectContext.project(parent)
         let nestedContext = ProjectContext.project(nested)
@@ -710,7 +624,7 @@ final class ProjectContextTests: XCTestCase {
 
         XCTAssertFalse(
             parentContext.matches(
-                session: session(
+                session: makeSession(
                     "nested-project-session",
                     familiarId: "nova",
                     projectRoot: "/repos/cave/.worktrees/feature"
@@ -720,7 +634,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertTrue(
             nestedContext.matches(
-                session: session(
+                session: makeSession(
                     "nested-project-session",
                     familiarId: "nova",
                     projectRoot: "/repos/cave/.worktrees/feature"
@@ -730,7 +644,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertFalse(
             parentContext.matches(
-                session: session(
+                session: makeSession(
                     "nested-worktree-session",
                     familiarId: "nova",
                     projectRoot: "/repos/cave/.worktrees/feature/.worktrees/fix/inner"
@@ -740,7 +654,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertTrue(
             nestedContext.matches(
-                session: session(
+                session: makeSession(
                     "nested-worktree-session",
                     familiarId: "nova",
                     projectRoot: "/repos/cave/.worktrees/feature/.worktrees/fix/inner"
@@ -751,7 +665,7 @@ final class ProjectContextTests: XCTestCase {
     }
 
     func testProjectScopeRejectsTraversalLikeWorktreeRoots() {
-        let context = ProjectContext.project(project("alpha", "Alpha", root: "/work/alpha"))
+        let context = ProjectContext.project(makeProject("alpha", "Alpha", root: "/work/alpha"))
 
         XCTAssertFalse(
             context.matches(
@@ -764,7 +678,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertFalse(
             context.matches(
-                session: session(
+                session: makeSession(
                     "session",
                     familiarId: "nova",
                     projectRoot: "\\work\\alpha\\.worktrees\\feat-x\\..\\..\\escape"
@@ -774,7 +688,7 @@ final class ProjectContextTests: XCTestCase {
     }
 
     func testProjectScopeKeepsFilesystemRootWorktreeHandling() {
-        let context = ProjectContext.project(project("root", "Root", root: "/"))
+        let context = ProjectContext.project(makeProject("root", "Root", root: "/"))
 
         XCTAssertTrue(
             context.matches(
@@ -783,7 +697,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertTrue(
             context.matches(
-                session: session(
+                session: makeSession(
                     "session",
                     familiarId: "nova",
                     projectRoot: "/.worktrees/feat-root/inner"
@@ -798,24 +712,24 @@ final class ProjectContextTests: XCTestCase {
     }
 
     func testProjectScopeMatchesTaskProjectIdsExactly() {
-        let context = ProjectContext.project(project("cave", "Cave"))
-        let projects = [project("cave", "Cave")]
+        let context = ProjectContext.project(makeProject("cave", "Cave"))
+        let projects = [makeProject("cave", "Cave")]
 
         XCTAssertTrue(
             context.matches(
-                task: card("task", familiarId: "nova", projectId: "cave"),
+                task: makeCard("task", familiarId: "nova", projectId: "cave"),
                 registeredProjects: projects
             )
         )
         XCTAssertFalse(
             context.matches(
-                task: card("task", familiarId: "nova", projectId: "docs"),
+                task: makeCard("task", familiarId: "nova", projectId: "docs"),
                 registeredProjects: projects
             )
         )
         XCTAssertFalse(
             context.matches(
-                task: card("task", familiarId: "nova", projectId: " cave "),
+                task: makeCard("task", familiarId: "nova", projectId: " cave "),
                 registeredProjects: projects
             )
         )
@@ -823,7 +737,7 @@ final class ProjectContextTests: XCTestCase {
 
     func testUnassignedScopeMatchesNilAndEmptyProjectFields() {
         let context = ProjectContext.unassigned
-        let projects = [project("cave", "Cave")]
+        let projects = [makeProject("cave", "Cave")]
 
         XCTAssertTrue(
             context.matches(
@@ -846,29 +760,29 @@ final class ProjectContextTests: XCTestCase {
 
         XCTAssertTrue(
             context.matches(
-                session: session("session", familiarId: "sage", projectRoot: nil),
+                session: makeSession("session", familiarId: "sage", projectRoot: nil),
                 registeredProjects: projects
             )
         )
         XCTAssertTrue(
             context.matches(
-                session: session("session", familiarId: "sage", projectRoot: ""),
+                session: makeSession("session", familiarId: "sage", projectRoot: ""),
                 registeredProjects: projects
             )
         )
         XCTAssertFalse(
             context.matches(
-                session: session("session", familiarId: "sage", projectRoot: "/repos/cave"),
+                session: makeSession("session", familiarId: "sage", projectRoot: "/repos/cave"),
                 registeredProjects: projects
             )
         )
 
-        XCTAssertTrue(context.matches(task: card("task", familiarId: "ember", projectId: nil)))
-        XCTAssertTrue(context.matches(task: card("task", familiarId: "ember", projectId: " ")))
-        XCTAssertFalse(context.matches(task: card("task", familiarId: "ember", projectId: "cave")))
+        XCTAssertTrue(context.matches(task: makeCard("task", familiarId: "ember", projectId: nil)))
+        XCTAssertTrue(context.matches(task: makeCard("task", familiarId: "ember", projectId: " ")))
+        XCTAssertFalse(context.matches(task: makeCard("task", familiarId: "ember", projectId: "cave")))
         XCTAssertTrue(
             context.matches(
-                task: card("task", familiarId: "ember", projectId: "deleted-project"),
+                task: makeCard("task", familiarId: "ember", projectId: "deleted-project"),
                 registeredProjects: projects
             )
         )
@@ -876,7 +790,7 @@ final class ProjectContextTests: XCTestCase {
 
     func testUnassignedScopeMatchesUnregisteredAndTraversalRootsAgainstRegisteredProjects() {
         let context = ProjectContext.unassigned
-        let projects = [project("cave", "Cave")]
+        let projects = [makeProject("cave", "Cave")]
 
         XCTAssertTrue(
             context.matches(
@@ -906,7 +820,7 @@ final class ProjectContextTests: XCTestCase {
         )
         XCTAssertTrue(
             context.matches(
-                session: session(
+                session: makeSession(
                     "session",
                     familiarId: "sage",
                     projectRoot: "\\repos\\ghost\\.worktrees\\feat-ghost\\..\\..\\escape"
@@ -929,22 +843,22 @@ final class ProjectContextTests: XCTestCase {
                 thread("Bound", familiarIds: ["ember"], projectRoot: "/repos/cave"),
             ],
             sessions: [
-                session("projectless-session", familiarId: "nyx", projectRoot: ""),
-                session(
+                makeSession("projectless-session", familiarId: "nyx", projectRoot: ""),
+                makeSession(
                     "orphan-worktree-session",
                     familiarId: "sol",
                     projectRoot: "/repos/ghost/.worktrees/feat-ghost"
                 ),
-                session("bound-session", familiarId: "ember", projectRoot: "/repos/cave"),
-                session("blank-session", familiarId: " ", projectRoot: nil),
+                makeSession("bound-session", familiarId: "ember", projectRoot: "/repos/cave"),
+                makeSession("blank-session", familiarId: " ", projectRoot: nil),
             ],
             tasks: [
-                card("projectless-task", familiarId: "moss", projectId: nil),
-                card("deleted-project-task", familiarId: "rune", projectId: "deleted-project"),
-                card("bound-task", familiarId: "ember", projectId: "cave"),
-                card("blank-task", familiarId: "", projectId: ""),
+                makeCard("projectless-task", familiarId: "moss", projectId: nil),
+                makeCard("deleted-project-task", familiarId: "rune", projectId: "deleted-project"),
+                makeCard("bound-task", familiarId: "ember", projectId: "cave"),
+                makeCard("blank-task", familiarId: "", projectId: ""),
             ],
-            registeredProjects: [project("cave", "Cave")]
+            registeredProjects: [makeProject("cave", "Cave")]
         )
 
         XCTAssertEqual(ids, ["nova", "sage", "lyra", "moss", "nyx", "sol", "rune"])

@@ -1,4 +1,6 @@
 # Reader View Visual Polish — Design Spec
+
+> **Disposition, 2026-12-09:** Shipped. Lora, 820px and airy padding merged the same day; the reader stylesheet was later deleted, so no library-reader selector remains in src. Status text below this note is the original and is kept as history; see the [ledger](README.md#dispositions).
 **Date:** 2026-06-08  
 **Scope:** `library.css` reader modal only — no component logic changes  
 **Status:** Approved for implementation

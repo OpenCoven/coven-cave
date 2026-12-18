@@ -51,7 +51,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "/canvas", hint: "sketch a UI", description: "Generate a UI artifact inline in chat.", argPlaceholder: "describe a UI…", section: "view" },
   { name: "/board", hint: "Tasks", description: "Open the Tasks kanban and table view.", section: "view" },
   { name: "/chats", hint: "Chats", description: "Switch back to the Chats view.", section: "view" },
-  { name: "/rituals", hint: "Rituals", description: "Open Rituals — calendar and scheduled jobs.", section: "view" },
+  { name: "/routines", aliases: ["/rituals"], hint: "Routines", description: "Open reminders and scheduled jobs.", section: "view" },
   { name: "/remind", hint: "new reminder", description: "Create a reminder. Try “/remind in 30m check the build”.", argPlaceholder: "when + text", section: "view" },
 
   { name: "/projects", hint: "Projects", description: "Open the project browser and file preview view.", section: "view" },
@@ -140,6 +140,8 @@ export function inlineSlashInvocation(
         return { start, caret: boundedCaret, tokenEnd, input, commandToken };
       }
     }
+    // lastIndexOf reads -1 as 0, so searching on from 0 would never end.
+    if (start === 0) return null;
     start = beforeCaret.lastIndexOf("/", start - 1);
   }
 

@@ -2,6 +2,21 @@
 
 import { useEffect, useState } from "react";
 
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const media = window.matchMedia(query);
+    setMatches(media.matches);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [query]);
+
+  return matches;
+}
+
 const MOBILE_QUERY = "(max-width: 1023px)";
 const COARSE_POINTER_QUERY = "(pointer: coarse)";
 
@@ -12,18 +27,7 @@ const COARSE_POINTER_QUERY = "(pointer: coarse)";
  * Pair with CSS @media (max-width: 1023px) so server-rendered markup matches.
  */
 export function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mql = window.matchMedia(MOBILE_QUERY);
-    setMobile(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setMobile(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return mobile;
+  return useMediaQuery(MOBILE_QUERY);
 }
 
 /**
@@ -32,18 +36,7 @@ export function useIsMobile(): boolean {
  * on-screen keyboard.
  */
 export function useIsCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mql = window.matchMedia(COARSE_POINTER_QUERY);
-    setCoarse(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setCoarse(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return coarse;
+  return useMediaQuery(COARSE_POINTER_QUERY);
 }
 
 export type VisualViewportState = {

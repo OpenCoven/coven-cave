@@ -49,7 +49,7 @@ function RawOutputDisclosure({ blocks }: { blocks: string[] }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="coven-raw">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="coven-raw__toggle focus-ring"
         aria-expanded={open}
@@ -58,14 +58,6 @@ function RawOutputDisclosure({ blocks }: { blocks: string[] }) {
         <Icon name="ph:warning" width={11} height={11} aria-hidden />
         Unrecognized structured block — kept out of the reply
         <span className="coven-raw__hint">{open ? "hide raw" : "view raw"}</span>
-        <Icon
-          name="ph:caret-down"
-          width={10}
-          height={10}
-          className="coven-raw__chevron"
-          data-open={open ? "true" : "false"}
-          aria-hidden
-        />
       </button>
       {open ? <pre className="coven-raw__body">{blocks.join("\n")}</pre> : null}
     </div>
@@ -222,21 +214,13 @@ export function CovenAgentSection({
             </button>
           ) : null}
           {settled ? (
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="coven-section__collapse focus-ring"
               aria-expanded={!collapsed}
               aria-label={`${collapsed ? "Expand" : "Collapse"} ${name}'s reply`}
               onClick={() => setCollapsed((value) => !value)}
             >
-              <Icon
-                name="ph:caret-down"
-                width={10}
-                height={10}
-                className="coven-section__chevron"
-                data-collapsed={collapsed ? "true" : "false"}
-                aria-hidden
-              />
             </button>
           ) : null}
         </span>

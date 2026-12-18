@@ -29,7 +29,7 @@ assert.match(source, /e\.key === "Escape"/, "intercepts Escape (caller decides w
 // Queries focusables (re-queries on each Tab — DOM may change).
 assert.match(
   source,
-  /querySelectorAll<HTMLElement>\(FOCUSABLE\)/,
+  /querySelectorAll<HTMLElement>\(selector\)/,
   "re-queries focusables on each Tab event",
 );
 assert.match(

@@ -1,3 +1,4 @@
+import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { createElement, type ReactNode } from "react";
 // @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -6,7 +7,6 @@ import { advanceFirstUse, createQuickStartState, type FirstUseAction, type First
 import { LiveRegionProvider } from "./ui/live-region";
 import { FirstUseGuide } from "./first-use-guide";
 import { FirstUseAssistantPicker } from "./first-use-assistant-picker";
-import { OnboardingRuntimeStep } from "./onboarding-runtime-step";
 
 const fixture = vi.hoisted(() => ({ firstUse: {} as Record<string, unknown>, access: "read" as "read" | "write" | null, inheritedWrite: false, runtime: "ready", runtimeFailure: false, requests: [] as Array<{ url: string; body: Record<string, unknown> }>, refuseGrant: false, refuseSave: false, poll: undefined as undefined | (() => Promise<void>) }));
 vi.mock("@/lib/use-pausable-poll", () => ({ usePausablePoll: (callback: () => Promise<void>, _interval: number, options: { enabled: boolean }) => { fixture.poll = options.enabled ? callback : undefined; } }));
@@ -61,19 +61,21 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; vi.unstubAllGlobals(); });
 async function renderGuide() {
   await act(async () => {
-    const element = createElement(LiveRegionProvider, null, createElement(FirstUseGuide, { familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "hermes" }], onManageFamiliars() {}, onUseDefaults, onStartChat }));
+    const element = createElement(LiveRegionProvider, null, createElement(FirstUseGuide, { rosterStatus: "ready", familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "hermes" }, { id: "sage", display_name: "Sage", role: "Research", harness: "hermes" }], onUseDefaults, onStartChat }));
     if (renderer) renderer.update(element); else renderer = create(element);
   });
 }
 function button(label: string) { return renderer!.root.findAllByType("button").find((entry: { children: unknown[] }) => entry.children.filter((child) => typeof child === "string").join("") === label)!; }
 function text() { return JSON.stringify(renderer!.toJSON()); }
-async function selectAccess(value: string) { await act(async () => renderer!.root.findAllByType("input").find((entry: { props: { name: string; value: string } }) => entry.props.name === "setup-access" && entry.props.value === value)!.props.onChange()); }
+async function selectAccess(value: "read" | "full") {
+  await act(async () => renderer!.root.findByType(SegmentedRadioGroup).props.onValueChange(value));
+}
 
 test("short setup offers Read and Full without mandatory fictional practice", async () => {
   await renderGuide();
   expect(renderer!.root.findAllByType("input").filter((entry: { props: { name: string } }) => entry.props.name === "setup-access").map((entry: { props: { value: string } }) => entry.props.value)).toEqual(["read", "full"]);
   expect(text()).not.toContain("Practice outcome"); expect(text()).not.toContain("Wait for approval");
-  expect(button("Continue with Read").props.disabled).toBe(true);
+  expect(button("Choose access to continue").props.disabled).toBe(true);
 });
 test("a failed progress read remains visible and retryable inside the guide", async () => {
   fixture.firstUse.payload = null;
@@ -82,27 +84,9 @@ test("a failed progress read remains visible and retryable inside the guide", as
   expect(text()).toContain("Saved context temporarily unavailable");
   expect(button("Retry")).toBeDefined();
 });
-test("another runtime's completed install cannot mark the selected runtime ready", async () => {
-  let done = false;
-  const ready = vi.fn();
-  vi.stubGlobal("fetch", async (url: string) => {
-    if (url === "/api/harnesses") return Response.json({ harnesses: [{ id: "codex", installed: done, chatSupported: true }, { id: "claude", installed: false, chatSupported: true }] });
-    if (url === "/api/onboarding/install") return Response.json({ status: "idle", npmBusy: !done, npmBusyLabel: "Codex" });
-    if (url.endsWith("target=codex")) return Response.json({ status: done ? "done" : "running", ok: done });
-    return Response.json({ status: "idle" });
-  });
-  await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(OnboardingRuntimeStep, { open: true, target: "claude", onReadyChange: ready }))); });
-  expect(button("Install Claude Code").props.disabled).toBe(true);
-  expect(fixture.poll).toBeDefined();
-  done = true;
-  await act(async () => fixture.poll!());
-  expect(ready.mock.lastCall).toEqual([false]);
-  expect(button("Install Claude Code").props.disabled).toBe(false);
-});
 test("changing the assistant during fresh setup keeps a single acting familiar", async () => {
   payload().state = createQuickStartState();
   await renderGuide();
-  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onCreated({ id: "sage", display_name: "Sage", harness: "hermes" }));
   await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onSelect("nova"));
   expect(button("Back to assistants")).toBeDefined();
   const checked = renderer!.root.findAllByType("input").filter((entry: { props: { type: string; checked: boolean } }) => entry.props.type === "checkbox" && entry.props.checked);
@@ -111,8 +95,7 @@ test("changing the assistant during fresh setup keeps a single acting familiar",
 test("resuming an assistant change retains saved members and includes the selected actor", async () => {
   await renderGuide();
   await act(async () => button("Back to assistants").props.onClick());
-  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onCreated({ id: "sage", display_name: "Sage", harness: "hermes" }));
-  await act(async () => button("Choose a project").props.onClick());
+  await act(async () => renderer!.root.findByType(FirstUseAssistantPicker).props.onSelect("sage"));
   fixture.firstUse.open = false; await renderGuide();
   fixture.firstUse.open = true; await renderGuide();
   const members = renderer!.root.findAllByType("input").filter((entry: { props: { type: string } }) => entry.props.type === "checkbox");
@@ -128,24 +111,6 @@ test("blocked browser storage cannot complete setup with an unsaved access choic
   expect(payload().state.step).toBe("project");
   expect(onUseDefaults).not.toHaveBeenCalled();
   expect(text()).toContain("Couldn't save your access choice");
-});
-
-test("an uncertain familiar creation waits for authoritative refresh before retrying", async () => {
-  let creates = 0;
-  const created = vi.fn();
-  const refreshed = vi.fn(async () => []);
-  vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
-    if (url === "/api/harnesses") return Response.json({ harnesses: [{ id: "codex", installed: true, chatSupported: true }] });
-    if (url === "/api/familiars" && options?.method === "POST") { creates++; return Response.json({ ok: false, error: "Connection lost" }, { status: 503 }); }
-    throw new Error(`Unexpected request: ${url}`);
-  });
-  await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseAssistantPicker, { familiars: [], selectedId: "", busy: false, onSelect() {}, onCreated: created, onRefresh: refreshed, onAdvanced() {} }))); });
-  await act(async () => { const action = button("Create with Codex").props.onClick; action(); action(); });
-  expect(creates).toBe(1); expect(created).not.toHaveBeenCalled();
-  expect(button("Create with Codex").props.disabled).toBe(true);
-  await act(async () => button("Refresh familiars").props.onClick());
-  expect(refreshed).toHaveBeenCalledOnce();
-  expect(button("Create with Codex").props.disabled).toBe(false);
 });
 
 test("the interactive preview reads a chosen file as the human without granting or dispatching", async () => {

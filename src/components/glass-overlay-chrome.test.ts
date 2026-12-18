@@ -26,17 +26,13 @@ assert.match(
   "raised glass derives from the theme's raised surface",
 );
 
-// ── Primitives: popover + modal are glass; the scrim gains a depth blur ──────
-assert.match(
-  css,
-  /\.ui-popover \{[\s\S]{0,400}?background: var\(--glass-elevated\);[\s\S]{0,200}?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/,
-  "ui-popover pairs the translucent fill with backdrop blur",
-);
-assert.match(
-  css,
-  /\.ui-modal \{[\s\S]{0,500}?background: var\(--glass-raised\);[\s\S]{0,300}?backdrop-filter: blur\(/,
-  "ui-modal is a glass sheet",
-);
+// Dialogs and popovers inherit their surfaces from the component package.
+const popoverLayout = css.match(/\.ui-popover \{([^}]*)\}/)?.[1];
+assert.ok(popoverLayout);
+assert.doesNotMatch(popoverLayout, /(?:^|\n)\s*(?:background(?:-color)?|backdrop-filter|border(?:-radius)?|box-shadow):/, "popover positioning preserves the public MenuSurface");
+const dialogLayout = css.match(/\.ui-modal \{([^}]*)\}/)?.[1];
+assert.ok(dialogLayout);
+assert.doesNotMatch(dialogLayout, /(?:^|\n)\s*(?:background|backdrop-filter|box-shadow):/, "dialog layout preserves the opaque public DialogSurface");
 assert.match(
   css,
   /\.ui-modal-backdrop \{[\s\S]{0,300}?backdrop-filter: blur\(/,
@@ -88,7 +84,7 @@ assert.deepEqual(
 // ── Component-class surfaces ride the shared utility ─────────────────────────
 assert.match(palette, /className="command-palette glass-overlay\b/, "the command palette dialog is glass");
 assert.doesNotMatch(palette, /command-palette glass-overlay[^"]*bg-\[var\(--bg-elevated\)\]/, "the palette's old opaque fill is gone");
-assert.match(bell, /notification-bell__popover glass-overlay/, "the notification bell popover is glass");
+assert.doesNotMatch(bell, /notification-bell__popover[^"]*glass-overlay/, "notification text has a solid surface above the workspace");
 
 // ── Frosted floating chrome (autopilot: "ultra opaque components → frosty") ──
 // Floating overlays that used to paint fully-solid theme fills now pair a
@@ -97,12 +93,9 @@ assert.match(bell, /notification-bell__popover glass-overlay/, "the notification
 // nothing goes see-through where the blur can't render.
 const GLASS_RE = String.raw`background: var\(--glass-(?:elevated|raised)\);\s*\n\s*backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);`;
 const frostedGlobals = [
-  String.raw`\.ui-dock-chat`,
   String.raw`\.ui-tooltip`,
   String.raw`\.familiar-switcher__popover`,
   String.raw`\.cave-cal-detail-panel`,
-  String.raw`\.familiar-studio__drawer`,
-  String.raw`\.quick-chat-overlay`,
   String.raw`\.ui-undo-toast`,
 ];
 for (const sel of frostedGlobals) {
@@ -115,24 +108,22 @@ for (const sel of frostedGlobals) {
 // Both fallback blocks restore an opaque fill for every frosted global.
 const supportsBlock = css.match(/@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\) \{[\s\S]*?\n\}/)?.[0] ?? "";
 const reducedBlock = css.match(/@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?\n\}/)?.[0] ?? "";
-for (const sel of ["ui-dock-chat", "ui-tooltip", "familiar-switcher__popover", "cave-cal-detail-panel", "familiar-studio__drawer", "quick-chat-overlay", "ui-undo-toast"]) {
+for (const sel of ["ui-tooltip", "familiar-switcher__popover", "cave-cal-detail-panel", "ui-undo-toast"]) {
   assert.ok(supportsBlock.includes(sel), `${sel} has an opaque no-backdrop-filter fallback`);
   assert.ok(reducedBlock.includes(sel), `${sel} respects reduced transparency`);
 }
 
 // Feature stylesheets carry the same pairing + their own fallback blocks.
-// (#3264 split: snooze menu → dash-act.css; model popover → cave-composer.css;
-// table lightbox → cave-md.css — each sheet owns its selectors' fallbacks so
-// surfaces loading only the split sheet keep opaque glass.)
+// Each feature sheet owns its selectors' fallbacks so its overlays stay legible.
 const featureSheets: Array<[string, string[]]> = [
   // The shared sparkline's sheet, imported by src/components/ui/sparkline.tsx.
   ["../styles/sparkline.css", ["spark-tip"]],
+  // The chart tooltip, imported by src/components/ui/chart.tsx.
+  ["../styles/charts.css", ["cave-chart-tooltip"]],
   ["../styles/dash-act.css", ["dash-snooze__menu"]],
   ["../styles/voice-call.css", ["voice-call-overlay__dialog"]],
-  ["../styles/cave-composer.css", ["cave-chat-model-popover"]],
-  ["../styles/cave-md.css", ["cave-table-lightbox__panel"]],
   // flow.css left with the retired FlowView surface (cave-c3yt).
-  ["../styles/home-composer.css", ["hc-slash-menu"]],
+  ["../styles/composer-slash-menu.css", ["hc-slash-menu"]],
   ["../styles/summoning-circle.css", ["summoning-dialog"]],
   ["../styles/board.css", ["board-drawer", "gh-pat-dialog", "gh-action-popover", "gh-profile-card"]],
 ];

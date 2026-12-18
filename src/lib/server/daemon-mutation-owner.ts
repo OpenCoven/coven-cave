@@ -49,16 +49,6 @@ function owner(): DaemonMutationOwner {
   return globalThis.__caveDaemonMutationOwner ??= { inFlight: null, lastOutcome: null, reconciliation: null };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 function canJoin(requested: DaemonMutationKind, inFlight: DaemonMutationKind): boolean {
   return requested !== "restart" || inFlight === "restart";
 }
@@ -98,7 +88,7 @@ export async function runDaemonMutation<T>(input: RunDaemonMutationInput<T>): Pr
     if (elapsed < windowMs) {
       let reconciliation = state.reconciliation;
       if (reconciliation?.outcome !== last) {
-        const proof = deferred<boolean>();
+        const proof = Promise.withResolvers<boolean>();
         reconciliation = { outcome: last, startedAt: current, promise: proof.promise, acceptedOutcome: null };
         // Reentrant callers must find the real shared proof before probe code runs.
         state.reconciliation = reconciliation;
@@ -140,7 +130,7 @@ export async function runDaemonMutation<T>(input: RunDaemonMutationInput<T>): Pr
     }
   }
 
-  const result = deferred<T>();
+  const result = Promise.withResolvers<T>();
   const entry: NonNullable<DaemonMutationOwner["inFlight"]> = {
     kind: input.kind,
     startedAt: now(),

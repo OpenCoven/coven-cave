@@ -121,7 +121,7 @@ assert.match(cronPanel, /runStatusIcon\(r\.status\)/, "run rows encode status by
 
 console.log("automations-detail-inputs.test.ts: ok");
 
-// ── Rituals UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
+// ── Routines UI/UX debug pass (cave-v1x6) ─────────────────────────────────────
 // Run timestamps format identically in the list rows and the detail panel
 // (relativeTimeSigned), and the weekly cadence echo lists days in week order,
 // not click order. Status/validation colors come from theme tokens.

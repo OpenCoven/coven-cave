@@ -1,16 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { loadDaemonConnectionSnapshot } from "@/lib/server/daemon-connection-snapshot";
+import { daemonConnectionErrorCode, loadDaemonConnectionSnapshot } from "@/lib/server/daemon-connection-snapshot";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-function stableErrorCode(error: unknown): string {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    return String((error as NodeJS.ErrnoException).code ?? "connection-snapshot");
-  }
-  return "connection-snapshot";
-}
 
 export async function GET(request: NextRequest) {
   const fresh = request.nextUrl.searchParams.get("fresh") === "1";
@@ -18,7 +11,7 @@ export async function GET(request: NextRequest) {
     const snapshot = await loadDaemonConnectionSnapshot({ fresh });
     return NextResponse.json(snapshot);
   } catch (error) {
-    const code = stableErrorCode(error);
+    const code = daemonConnectionErrorCode(error, "connection-snapshot");
     console.warn(code);
     return NextResponse.json({
       running: false,

@@ -1,3 +1,4 @@
+import { asciiSlug } from "./ascii-slug.ts";
 import type {
   CraftPromptResource,
   CraftSourcedResource,
@@ -72,10 +73,7 @@ function titleCase(value: string): string {
 }
 
 function slugify(value: string): string {
-  const slug = value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  const slug = asciiSlug(value);
   return slug || "craft";
 }
 

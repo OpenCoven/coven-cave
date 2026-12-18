@@ -42,6 +42,7 @@ const DYNAMIC_INVENTORY_RUNTIMES = new Set([
   "opencode",
   "grok",
   "hermes",
+  "agy",
 ]);
 const INVENTORY_REFRESH_MS = 60_000;
 const PROVENANCE = new Set<RuntimeModelInventoryProvenance>([
@@ -133,7 +134,7 @@ function isInventoryResponse(
       typeof option.id === "string" &&
       typeof option.label === "string"
     ) &&
-    (value.discoveryIssue === undefined || ["discovery-failed", "runtime-managed", "remote-runtime", "local-only", "profile-managed", "local-server-unavailable", "local-endpoint-invalid", "local-no-tool-models", "local-models-on-other-computers", "local-models-in-cloud"].includes(value.discoveryIssue)) &&
+    (value.discoveryIssue === undefined || ["no-models", "discovery-failed", "runtime-managed", "remote-runtime", "local-only", "profile-managed", "local-server-unavailable", "local-endpoint-invalid", "local-no-tool-models", "local-models-on-other-computers", "local-models-in-cloud"].includes(value.discoveryIssue)) &&
     typeof value.provenance === "string" &&
     PROVENANCE.has(value.provenance as RuntimeModelInventoryProvenance) &&
     typeof value.freshness === "string" &&
@@ -160,6 +161,7 @@ export function useRuntimeModelInventory(
   familiarId?: string | null,
   executionRuntime?: string | null,
   pendingHost?: string | null,
+  credentialMode: "runtime" | "api-key" = "runtime",
 ): RuntimeModelInventoryResult {
   // Configs created by older/package-based setup flows can retain an alias
   // such as `opencode-ai`. Keep the local inventory on the same canonical
@@ -171,7 +173,7 @@ export function useRuntimeModelInventory(
   const remoteExecution = pendingHost
     ? pendingHost !== LOCAL_HOST_ID
     : executionRuntime?.startsWith("ssh:") ?? false;
-  const inventoryKey = `${canonicalRuntime}\u0000${inventoryFamiliarId ?? ""}${remoteExecution ? "\u0000remote" : ""}`;
+  const inventoryKey = `${canonicalRuntime}\u0000${inventoryFamiliarId ?? ""}${remoteExecution ? "\u0000remote" : ""}${credentialMode === "api-key" ? "\u0000api-key" : ""}`;
   const staticModels = useMemo(
     () => catalogForRuntime(canonicalRuntime)?.models ?? [],
     [canonicalRuntime],
@@ -189,7 +191,8 @@ export function useRuntimeModelInventory(
   const inventoryRequestGenerationRef = useRef(0);
   const dynamicInventory = DYNAMIC_INVENTORY_RUNTIMES.has(canonicalRuntime);
 
-  const refresh = useCallback(() => {
+  const explicitRefreshKey = useRef<string | null>(null);
+  const scheduleRefresh = useCallback(() => {
     if (!dynamicInventory) return;
     inventoryRequestGenerationRef.current += 1;
     setRuntimeInventory((current) => current.key === inventoryKey
@@ -198,7 +201,12 @@ export function useRuntimeModelInventory(
     setRefreshRevision((revision) => revision + 1);
   }, [dynamicInventory, inventoryKey]);
 
-  usePausablePoll(refresh, INVENTORY_REFRESH_MS, { enabled: dynamicInventory });
+  const refresh = useCallback(() => {
+    explicitRefreshKey.current = inventoryKey;
+    scheduleRefresh();
+  }, [inventoryKey, scheduleRefresh]);
+
+  usePausablePoll(scheduleRefresh, INVENTORY_REFRESH_MS, { enabled: dynamicInventory });
 
   // Runtime/profile edits are persisted before this event is dispatched.
   // Re-read the same key immediately so an optimistic Hermes request that
@@ -215,8 +223,10 @@ export function useRuntimeModelInventory(
       setRuntimeInventory({ key: null, inventory: null, loading: true });
       setRefreshRevision((revision) => revision + 1);
     };
+    window.addEventListener("cave:vault-changed", refreshAfterConfigWrite);
     window.addEventListener("cave:familiars-refresh", refreshAfterConfigWrite);
     return () => {
+      window.removeEventListener("cave:vault-changed", refreshAfterConfigWrite);
       window.removeEventListener("cave:familiars-refresh", refreshAfterConfigWrite);
     };
   }, [dynamicInventory]);
@@ -235,23 +245,49 @@ export function useRuntimeModelInventory(
       : { key: inventoryKey, inventory: null, loading: true });
     const params = new URLSearchParams();
     if (inventoryFamiliarId) params.set("familiarId", inventoryFamiliarId);
+    if (credentialMode === "api-key") params.set("credentialMode", credentialMode);
     if (remoteExecution) params.set("remote", "true");
+    if (explicitRefreshKey.current === inventoryKey) params.set("refresh", "1");
+    explicitRefreshKey.current = null;
     const base = `/api/runtime-models/${encodeURIComponent(canonicalRuntime)}`;
     const url = params.size ? `${base}?${params.toString()}` : base;
     void fetch(url, { cache: "no-store", signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: ModelResponse | null) => {
+      .then(async (res) => {
+        // Any refusal is transient for a scope that already has a list: a
+        // 408, 429 or a proxy's 401 must not empty it any more than a 503.
+        if (!res.ok) {
+          if (credentialMode === "api-key") {
+            const issue = (await res.json())?.discoveryIssue;
+            if (issue === "key-unavailable" || issue === "key-access-denied" || issue === "provider-rate-limit") {
+              if (!cancelled && requestGeneration === inventoryRequestGenerationRef.current) {
+                setRuntimeInventory({ key: inventoryKey, inventory: { ...fallback, discoveryIssue: issue }, loading: false });
+              }
+              return;
+            }
+          }
+          throw new Error("Discovery unavailable");
+        }
+        const json: ModelResponse | null = await res.json();
         if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
+        const inventory = isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback;
+        if (inventory !== fallback && inventory.discoveryIssue === "discovery-failed") {
+          throw new Error("Model discovery failed");
+        }
         setRuntimeInventory({
           key: inventoryKey,
-          inventory: isInventoryResponse(json, canonicalRuntime, inventoryFamiliarId) ? json : fallback,
+          inventory,
           loading: false,
         });
       })
       .catch(() => {
-        if (!cancelled && requestGeneration === inventoryRequestGenerationRef.current) {
-          setRuntimeInventory({ key: inventoryKey, inventory: fallback, loading: false });
-        }
+        if (cancelled || requestGeneration !== inventoryRequestGenerationRef.current) return;
+        setRuntimeInventory(current => {
+          const previous = current.key === inventoryKey ? current.inventory : null;
+          const inventory: RuntimeModelInventory = previous?.models.length && credentialMode !== "api-key"
+            ? { ...previous, provenance: "cached", freshness: "cached", refreshState: "degraded", availability: "degraded", discoveryIssue: "discovery-failed" }
+            : fallback;
+          return { key: inventoryKey, inventory, loading: false };
+        });
       })
       .finally(() => clearTimeout(timeout));
     return () => {
@@ -261,6 +297,7 @@ export function useRuntimeModelInventory(
     };
   }, [
     canonicalRuntime,
+    credentialMode,
     dynamicInventory,
     fallback,
     inventoryFamiliarId,
@@ -294,12 +331,4 @@ export function useRuntimeModelInventory(
     key: inventoryKey,
     refresh,
   };
-}
-
-/** Compatibility projection for menus that do not yet render provenance. */
-export function useRuntimeModelOptions(
-  runtime: string,
-  familiarId?: string | null,
-): RuntimeModelOption[] {
-  return useRuntimeModelInventory(runtime, familiarId).models;
 }

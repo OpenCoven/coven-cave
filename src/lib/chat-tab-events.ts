@@ -1,11 +1,3 @@
-/** Window event that asks the chat surface to select its Projects tab. */
-export const CHAT_OPEN_PROJECTS_EVENT = "cave:chat-open-projects";
-
-/** Window event that asks the Projects tab to expand and scroll a specific
- *  project into view. `detail.root` is the project's (un-normalized) root;
- *  `detail.familiarId`, when present, is whose access to show for it. */
-export const CHAT_FOCUS_PROJECT_EVENT = "cave:chat-focus-project";
-
 /** Window event that asks the chat surface to select its Group Chat (coven) tab.
  *  Dispatched by the Workspace when the retired standalone `groupchat` mode is
  *  requested (nav/deep link) so it lands on the in-chat tab instead of a page. */
@@ -16,7 +8,8 @@ export const CHAT_OPEN_COVEN_EVENT = "cave:chat-open-coven";
  * the ordinary Chat destination without unmounting the surface. */
 export const CHAT_OPEN_CONVERSATION_EVENT = "cave:chat-open-conversation";
 
-/** Nested destination in Chat → Familiar → Settings for a studio handoff. */
+/** Nested destination in Familiar → Settings for a studio handoff. `projects`
+ *  is not a Settings tab: it selects the page's Projects section. */
 export type FamiliarSettingsTab =
   | "chat"
   | "identity"
@@ -119,53 +112,3 @@ export function consumeSkillsTabPending(): boolean {
 /** Window event that asks the chat surface to select its Skills tab (the
  *  `familiar` scope). Paired with the retained latch above for fresh mounts. */
 export const CHAT_OPEN_SKILLS_EVENT = "cave:chat-open-skills";
-
-// Same latch for the Projects tab: board→Projects handoffs (board-inspector,
-// ⌘9, /projects) dispatched CHAT_OPEN_PROJECTS_EVENT on a 0ms timeout while
-// ChatSurface — the only listener — was still mounting; a lost race landed on
-// Chat without the Projects tab (cave-c2zf).
-let projectsTabPending = false;
-export function markProjectsTabPending(): void {
-  projectsTabPending = true;
-}
-export function consumeProjectsTabPending(): boolean {
-  const pending = projectsTabPending;
-  projectsTabPending = false;
-  return pending;
-}
-
-// Which project to expand and scroll to once that tab opens. The latch above
-// preserves the TAB; this preserves the destination inside it, exactly as
-// pendingCovenGroupId does for covenTabPending.
-//
-// Two races drop a fire-and-forget CHAT_FOCUS_PROJECT_EVENT, and the second is
-// not fixed by waiting longer:
-//
-//  1. Mount. The event is dispatched 60ms after the Projects tab is asked for,
-//     but ChatSurface is lazy now, and ProjectsView is lazy inside it, so on a
-//     cold or slow load neither listener is subscribed yet.
-//  2. Data. ProjectsView's listener resolves `detail.root` against its loaded
-//     `projects`, so an event arriving before that fetch settles finds no match
-//     and is discarded even though the listener was subscribed.
-//
-// A retained latch covers both: set synchronously before the mode flips, and
-// consumed once ProjectsView actually has rows to scroll to.
-let pendingProjectFocusRoot: string | null = null;
-// Whose access the request is about, when it names one: a refused chat can
-// belong to a different familiar from the one the sidebar has active (#6451).
-let pendingProjectFocusFamiliarId: string | null = null;
-export function markProjectFocusPending(root: string, familiarId?: string | null): void {
-  pendingProjectFocusRoot = root.trim() || null;
-  pendingProjectFocusFamiliarId = pendingProjectFocusRoot ? familiarId?.trim() || null : null;
-}
-export function consumeProjectFocusPending(): string | null {
-  return consumeProjectFocusRequest()?.root ?? null;
-}
-/** The pending root together with the familiar it was asked for, if any. */
-export function consumeProjectFocusRequest(): { root: string; familiarId: string | null } | null {
-  const root = pendingProjectFocusRoot;
-  const familiarId = pendingProjectFocusFamiliarId;
-  pendingProjectFocusRoot = null;
-  pendingProjectFocusFamiliarId = null;
-  return root ? { root, familiarId } : null;
-}

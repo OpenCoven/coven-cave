@@ -3,7 +3,8 @@
 /**
  * useHeatTip — instant GitHub-style hover tooltip for heatmap grids. The
  * native `title` attribute is slow (~1s OS delay) and unstyled; this shows
- * the cell's value immediately in the `.ui-tooltip` primitive.
+ * the cell's value immediately in the `.ui-tooltip` primitive, dressed to
+ * match the chart tooltip (`.ui-tooltip--data`, src/styles/heat-tip.css).
  *
  * Event-delegated: spread `gridProps` on the grid container and put the
  * label on each cell as `data-tip`. The single tooltip element is portaled
@@ -14,6 +15,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+
+import "@/styles/heat-tip.css";
 
 type HeatTipState = {
   text: string;
@@ -76,7 +79,7 @@ export function useHeatTip() {
     tipState === null
       ? null
       : createPortal(
-          <div ref={tipRef} className="ui-tooltip" aria-hidden>
+          <div ref={tipRef} className="ui-tooltip ui-tooltip--data" aria-hidden>
             {tipState.text}
           </div>,
           document.body,

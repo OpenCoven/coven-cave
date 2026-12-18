@@ -51,6 +51,8 @@ mod desktop_reachability;
 mod desktop_reachability_policy;
 #[cfg(desktop)]
 mod discord_presence;
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+mod linux_webkit_env;
 #[cfg(desktop)]
 mod main_window;
 #[cfg(all(desktop, target_os = "macos"))]
@@ -102,6 +104,8 @@ mod speech;
 mod tauri_setup;
 #[cfg(desktop)]
 mod window_geometry;
+#[cfg(desktop)]
+mod wall_clock;
 #[cfg(all(desktop, any(target_os = "windows", test)))]
 mod window_placement;
 #[cfg(all(desktop, any(target_os = "windows", test)))]
@@ -129,12 +133,12 @@ use reliability_metrics::*;
 use shell_open_commands::{launch_update_release_url_with, launch_x_oauth_url_with_window};
 #[cfg(desktop)]
 use shell_open_commands::{
-    open_tailscale_app, open_update_release_url, open_x_oauth_url, shell_open, shell_open_path,
+    open_tailscale_app, open_update_release_url, open_x_oauth_url, shell_open,
     shell_pick_directory, shell_reveal_path,
 };
 #[cfg(desktop)]
 use shell_open_helpers::{
-    normalize_picked_directory, validate_shell_open_path, validate_shell_open_url,
+    normalize_picked_directory, validate_shell_open_url,
     reveal_opens_as_folder, validate_shell_reveal_path, validate_update_release_url,
     validate_x_oauth_url, windows_system32_binary,
 };

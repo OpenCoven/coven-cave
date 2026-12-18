@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -67,15 +68,6 @@ function send(overrides = {}) {
   }));
 }
 
-async function readSse(response: Response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 test("first iOS turns without sessionId or projectRoot return project_root_required", async () => {
   const response = await send();

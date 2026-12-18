@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@opencoven/ui/components/ui/badge";
 import { Icon } from "@/lib/icon";
 import {
   CHAT_SESSION_STATUS,
@@ -54,7 +55,7 @@ export function SessionStatusPill({
     : presentation.label;
 
   return (
-    <span
+    <Badge
       className={["ui-session-pill", className].filter(Boolean).join(" ")}
       data-state={status}
       data-transport={activeTransport ?? undefined}
@@ -69,6 +70,6 @@ export function SessionStatusPill({
         <Icon name={presentation.icon} width={10} aria-hidden />
       ) : null}
       {presentation.label}
-    </span>
+    </Badge>
   );
 }

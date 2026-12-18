@@ -13,9 +13,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { resetUpstreamHealth, upstreamFetch } from "@/lib/server/upstream-fetch";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
-import { dirname } from "path";
+import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { applyGitHubEnvUpdates, saveGitHubConnection } from "@/lib/server/save-github-connection";
 import {
   commitLocalEncryptedSecretBatch,
   getLocalEncryptedSecret,
@@ -25,14 +24,13 @@ import {
   saveVaultMap,
   type VaultMap,
 } from "@/lib/vault";
-import { envLocalPath, readEnvLocalValue, upsertEnvContent } from "@/lib/env-file";
+import { readEnvLocalValue } from "@/lib/env-file";
 import { readGitHubPatStatus } from "@/lib/server/pat-status";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PAT_KEY = "GITHUB_PAT";
-const LOGIN_KEY = "GITHUB_USERNAME";
 const GITHUB_USERNAME_PATTERN = /^[A-Za-z0-9-]{1,39}$/;
 const VALIDATE_TIMEOUT_MS = 10_000;
 
@@ -43,18 +41,6 @@ function isValidGitHubUsername(username: string): boolean {
     !username.endsWith("-") &&
     !username.includes("--")
   );
-}
-
-/** Apply key updates to .env.local in place. `null` deletes a key. Comments,
- *  blank lines, key ordering, and unrelated values are preserved (the old
- *  parse-to-map + full rewrite mangled all of those). In packaged builds
- *  envLocalPath() points outside the read-only bundle, so ensure its dir
- *  exists before writing. */
-function applyEnvUpdates(updates: Record<string, string | null>): void {
-  const envPath = envLocalPath();
-  mkdirSync(dirname(envPath), { recursive: true });
-  const existing = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
-  writeFileSync(envPath, upsertEnvContent(existing, updates), "utf8");
 }
 
 function mutationError(error: unknown) {
@@ -170,42 +156,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const updates: Record<string, string | null> = {};
-
-  if (pat) {
-    let map: VaultMap;
-    try {
-      map = loadVaultMapForMutation();
-    } catch (error) {
-      return mutationError(error);
-    }
-    const previousMap = structuredClone(map);
-    map[PAT_KEY] = {
-      storage: "encrypted",
-      description: "GitHub Personal Access Token",
-      required: false,
-      // Re-saving the PAT must not reset per-familiar grants back to shared.
-      scope: map[PAT_KEY]?.scope,
-    };
-    try {
-      commitLocalEncryptedSecretBatch(
-        [{ key: PAT_KEY, value: pat }],
-        () => saveVaultMap(map),
-        () => saveVaultMap(previousMap),
-      );
-    } catch (error) {
-      return mutationError(error);
-    }
-    updates[PAT_KEY] = null;
+  try {
+    saveGitHubConnection(pat, login);
+  } catch (error) {
+    return mutationError(error);
   }
-  if (login) updates[LOGIN_KEY] = login;
-  if (Object.keys(updates).length) applyEnvUpdates(updates);
-
-  // Inject into current process so next request picks it up without restart
-  if (pat) process.env[PAT_KEY] = pat;
-  if (login) process.env[LOGIN_KEY] = login;
-  if (pat) resetUpstreamHealth("github");
-
   return NextResponse.json({ ok: true, login, patStoredIn: pat ? "encrypted" : undefined });
 }
 
@@ -238,7 +193,7 @@ export async function DELETE() {
       () => saveVaultMap(map),
       () => saveVaultMap(previousMap),
     );
-    applyEnvUpdates({ [PAT_KEY]: null });
+    applyGitHubEnvUpdates({ [PAT_KEY]: null });
   } catch (error) {
     return mutationError(error);
   }

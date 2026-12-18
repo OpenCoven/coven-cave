@@ -26,58 +26,53 @@
   margin: 0;
 }
 
-.cave-table-expand-btn {
+/* Shared button variants own the surface, type, radius and focus treatment. */
+.cave-table-expand-btn,
+.cm-mermaid-expand {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--bg-elevated) 88%, transparent);
-  backdrop-filter: blur(6px);
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
   opacity: 0;
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
 }
 .cave-table-block:hover .cave-table-expand-btn,
 .cave-table-block:focus-within .cave-table-expand-btn,
-.cave-table-expand-btn:focus-visible {
+.cm-mermaid-diagram--interactive:hover .cm-mermaid-expand,
+.cm-mermaid-diagram--interactive:focus-within .cm-mermaid-expand {
   opacity: 1;
 }
-.cave-table-expand-btn:hover {
-  color: var(--text-primary);
-  border-color: color-mix(in oklch, var(--accent-presence) 50%, transparent);
-}
-.cave-table-expand-glyph {
-  font-size: var(--text-sm);
-  line-height: 1;
-}
-/* Touch devices have no hover — keep the affordance visible. */
 @media (hover: none) {
-  .cave-table-expand-btn { opacity: 0.85; }
+  .cave-table-expand-btn, .cm-mermaid-expand { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .cave-table-expand-btn, .cave-table-lightbox__close, .cm-mermaid-expand, .cm-mermaid-viewer__btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 
-.cave-table-lightbox {
+.cave-table-lightbox,
+.cm-mermaid-viewer {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--foreground);
+}
+.cave-table-lightbox::backdrop, .cm-mermaid-viewer::backdrop {
+  background: var(--backdrop-scrim);
+}
+.cave-table-lightbox {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: clamp(12px, 4vw, 48px);
-  background: color-mix(in oklch, var(--bg-base) 72%, transparent);
-  backdrop-filter: blur(4px);
+  background: transparent;
   animation: cave-table-lightbox-in var(--duration-fast) var(--ease-standard);
 }
 @keyframes cave-table-lightbox-in {
@@ -91,9 +86,9 @@
   max-height: 90vh;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
-  background: var(--glass-raised);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: 0 24px 70px color-mix(in oklch, black 45%, transparent);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--elevation-2);
   overflow: hidden;
 }
 .cave-table-lightbox__bar {
@@ -111,25 +106,6 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-}
-.cave-table-lightbox__close {
-  padding: var(--space-1) 14px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
-}
-.cave-table-lightbox__close:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: color-mix(in oklch, var(--bg-hover) 70%, transparent);
 }
 .cave-table-lightbox__body {
   min-height: 0;
@@ -172,44 +148,8 @@
   position: relative;
   cursor: zoom-in;
 }
-.cm-mermaid-expand {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklch, var(--bg-panel) 82%, transparent);
-  color: var(--text-secondary);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
-}
-.cm-mermaid-diagram--interactive:hover .cm-mermaid-expand,
-.cm-mermaid-expand:focus-visible {
-  opacity: 1;
-}
-.cm-mermaid-expand:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 /* Fullscreen diagram viewer (zoom + pan), mounted on <body>. */
-.cm-mermaid-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  /* Mermaid diagrams are transparent, so unlike the modal (which sits on an
-     opaque panel) the backdrop must be near-solid or the chat bleeds through.
-     The mermaid theme is always dark, so a solid dark backdrop always fits. */
-  background: rgba(9, 9, 11, 0.97);
-  backdrop-filter: blur(6px);
-}
+.cm-mermaid-viewer { background: var(--background); }
 .cm-mermaid-viewer__stage {
   position: absolute;
   inset: 0;
@@ -245,38 +185,17 @@
 }
 .cm-mermaid-viewer__toolbar {
   position: absolute;
-  top: 16px;
-  right: 16px;
+  top: max(var(--space-4), env(safe-area-inset-top));
+  right: max(var(--space-4), env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--bg-panel) 78%, transparent);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-}
-.cm-mermaid-viewer__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 120ms ease, background 120ms ease;
-}
-.cm-mermaid-viewer__btn:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-.cm-mermaid-viewer__btn--close {
-  color: var(--text-muted);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--elevation-2);
 }
 .cm-mermaid-viewer__level {
   min-width: 46px;
@@ -288,12 +207,12 @@
 }
 .cm-mermaid-viewer__hint {
   position: absolute;
-  bottom: 16px;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   padding: 5px var(--space-3);
   border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--bg-panel) 88%, transparent);
+  background: var(--popover);
   border: 1px solid var(--border-hairline);
   font-size: var(--text-xs);
   color: var(--text-muted);

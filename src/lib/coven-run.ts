@@ -35,10 +35,12 @@ import type { GroupTurn } from "./group-chat.ts";
  */
 export type CovenAgentRunStatus =
   | "queued"
+  | "stopping"
   | "thinking"
   | "tool"
   | "streaming"
   | "complete"
+  | "unknown"
   | "failed"
   | "stopped"
   | "skipped";
@@ -61,10 +63,12 @@ export type CovenStatusMeta = {
  */
 export const COVEN_RUN_STATUS: Record<CovenAgentRunStatus, CovenStatusMeta> = {
   queued: { label: "Queued", icon: "ph:clock", tone: "muted", live: false },
+  stopping: { label: "Stopping", icon: "ph:stop-fill", tone: "warning", live: true },
   thinking: { label: "Thinking", icon: "ph:dots-three", tone: "accent", live: true },
   tool: { label: "Using tool", icon: "ph:wrench", tone: "accent", live: true },
   streaming: { label: "Streaming", icon: "ph:waveform", tone: "accent", live: true },
   complete: { label: "Complete", icon: "ph:check", tone: "success", live: false },
+  unknown: { label: "Outcome unknown", icon: "ph:warning", tone: "warning", live: false },
   failed: { label: "Failed", icon: "ph:warning", tone: "danger", live: false },
   stopped: { label: "Stopped", icon: "ph:stop-fill", tone: "muted", live: false },
   skipped: { label: "Skipped", icon: "ph:skip-forward-fill", tone: "muted", live: false },
@@ -72,6 +76,7 @@ export const COVEN_RUN_STATUS: Record<CovenAgentRunStatus, CovenStatusMeta> = {
 
 /** Widen a persisted reply into the run vocabulary above. */
 export function covenAgentRunStatus(reply: GroupReply): CovenAgentRunStatus {
+  if (reply.stopRequested && (reply.status === "queued" || reply.status === "streaming")) return "stopping";
   if (reply.status === "queued") return "queued";
   if (reply.status === "done") return reply.outcome === "stopped" ? "stopped" : "complete";
   if (reply.status === "error") {
@@ -102,6 +107,7 @@ export function hasCovenAgentStarted(reply: GroupReply): boolean {
 export type CovenRunCounts = {
   total: number;
   complete: number;
+  unknown: number;
   failed: number;
   stopped: number;
   skipped: number;
@@ -140,12 +146,13 @@ export type CovenRun = {
   summary: CovenRunSummary | null;
 };
 
-const LIVE_STATUSES: readonly CovenAgentRunStatus[] = ["thinking", "tool", "streaming"];
+const LIVE_STATUSES: readonly CovenAgentRunStatus[] = ["thinking", "tool", "streaming", "stopping"];
 
 function countAgents(agents: readonly CovenRunAgent[]): CovenRunCounts {
   const counts: CovenRunCounts = {
     total: agents.length,
     complete: 0,
+    unknown: 0,
     failed: 0,
     stopped: 0,
     skipped: 0,
@@ -156,6 +163,7 @@ function countAgents(agents: readonly CovenRunAgent[]): CovenRunCounts {
     if (LIVE_STATUSES.includes(agent.status)) counts.active += 1;
     else if (agent.status === "queued") counts.queued += 1;
     else if (agent.status === "complete") counts.complete += 1;
+    else if (agent.status === "unknown") counts.unknown += 1;
     else if (agent.status === "failed") counts.failed += 1;
     else if (agent.status === "stopped") counts.stopped += 1;
     else if (agent.status === "skipped") counts.skipped += 1;
@@ -207,20 +215,21 @@ function buildSummary(
   elapsedMs: number,
 ): CovenRunSummary {
   const bits = [`${counts.complete} of ${counts.total} complete`];
+  if (counts.unknown) bits.push(`${counts.unknown} unknown`);
   if (counts.failed) bits.push(`${counts.failed} failed`);
   if (counts.stopped) bits.push(`${counts.stopped} stopped`);
   if (counts.skipped) bits.push(`${counts.skipped} skipped`);
   const ended = counts.stopped > 0 || counts.skipped > 0;
-  const title = counts.failed
+  const title = counts.unknown ? "Run outcome unknown" : counts.failed
     ? "Run complete — with failures"
     : ended
       ? "Run stopped"
       : "Run complete";
-  const tone: CovenStatusTone = counts.failed ? "warning" : ended ? "muted" : "success";
+  const tone: CovenStatusTone = counts.failed || counts.unknown ? "warning" : ended ? "muted" : "success";
   return {
     title,
     tone,
-    icon: counts.failed ? "ph:warning" : ended ? "ph:stop-fill" : "ph:check",
+    icon: counts.failed || counts.unknown ? "ph:warning" : ended ? "ph:stop-fill" : "ph:check",
     meta: [covenModeLabel(mode), ...bits, formatCovenDuration(elapsedMs)].join(" · "),
   };
 }

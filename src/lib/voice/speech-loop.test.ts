@@ -50,8 +50,8 @@ test("short fragments buffer until a later break instead of tiny utterances", ()
 test("question and ellipsis breaks with closing quotes are honored", () => {
   const chunker = createSentenceChunker(10);
   assert.deepEqual(
-    chunker.push('"Shall we begin the ritual?" She nodded once… And then'),
-    ['"Shall we begin the ritual?"', "She nodded once…"],
+    chunker.push('"Shall we begin the routine?" She nodded once… And then'),
+    ['"Shall we begin the routine?"', "She nodded once…"],
   );
 });
 

@@ -31,12 +31,12 @@ assert.match(
   "the redirecting provider reuses the helper unless a host (the detached Chat window) hands off elsewhere",
 );
 
-const inline = read("./familiar-studio-inline.tsx");
+const settings = read("./familiar-tab-settings.tsx");
 const sections = read("./settings-sections.ts");
 
-// ── Inline panel + settings search: no journal tab wiring remains ────────────
-assert.doesNotMatch(inline, /"journal"/, "the studio tab bar no longer includes Journal");
-assert.doesNotMatch(inline, /FamiliarStudioJournalTab/, "the journal tab wrapper is gone");
+// ── Familiar Settings and search: no journal tab wiring remains ────────────
+assert.doesNotMatch(settings, /"journal"/, "the studio tab bar no longer includes Journal");
+assert.doesNotMatch(settings, /FamiliarStudioJournalTab/, "the journal tab wrapper is gone");
 assert.doesNotMatch(sections, /familiarTab: "journal"/, "settings search no longer indexes a journal studio tab");
 
 const entriesSrc = read("./journal/journal-entries.tsx");
@@ -114,16 +114,16 @@ const artifactViewer = read("./chat-artifact-viewer.tsx");
 // ── No surviving navigation into the retired Canvas page ─────────────────────
 assert.doesNotMatch(artifactViewer, /cave:journal/, "artifact viewer no longer deep-links the Canvas page");
 assert.match(artifactViewer, /Saved to Canvas/, "save-to-canvas confirms inline instead of navigating");
-// Fresh launches are Home-first; explicit journal deep links still flow through
+// Fresh launches are Chat-first; explicit journal deep links still flow through
 // setMode, which owns the Grimoire Journal remap (cave-nwi8).
 assert.match(
   ws,
-  /const \[mode, setModeRaw\] = useState<CaveMode>\("home"\)/,
+  /const \[mode, setModeRaw\] = useState<CaveMode>\("chat"\)/,
   "fresh launches do not restore a familiar-owned journal surface",
 );
 assert.match(
-  ws,
-  /const target = readModeParam\(\);[\s\S]{0,500}?if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
+  ws.match(/const target = readModeParam\(\);[\s\S]*?clearModeParam\(\);/)?.[0] ?? "",
+  /if \(isWorkspaceMode\(target\) \|\| isRoleSurfaceMode\(target\)\) setMode\(target\)/,
   "explicit journal deep links still reach the setMode remap",
 );
 assert.doesNotMatch(ws, /last === "journal"/, "no journal-specific restore branch remains");

@@ -17,8 +17,8 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /<button[\s\S]*className=\{\[[\s\S]*"standard-select-trigger[\s\S]*className \?\? ""/,
-  "StandardSelect trigger should be a plain button with a reset hook and caller className applied",
+  /<CovenButton\s+variant="ghost"[\s\S]*className=\{\[[\s\S]*"standard-select-trigger[\s\S]*className \?\? ""/,
+  "StandardSelect trigger should be a shared ghost button with a reset hook and caller className applied",
 );
 assert.match(
   source,

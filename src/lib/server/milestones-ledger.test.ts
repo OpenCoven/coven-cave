@@ -21,7 +21,7 @@ describe("milestones ledger", () => {
     assert.deepEqual(await loadLedger(), {});
     const first = await recordAwards([
       { key: "summon:first", title: "First summoning", body: "b" },
-      { key: "streak:7", title: "Seven-day ritual", body: "b" },
+      { key: "streak:7", title: "Seven-day routine", body: "b" },
     ]);
     assert.equal(first.firstRun, true);
     assert.deepEqual(first.newly.map((a) => a.key), ["summon:first", "streak:7"]);

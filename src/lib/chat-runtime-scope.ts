@@ -2,7 +2,7 @@ import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
-import { realpathNativeOrResolve } from "./server/canonical-path.ts";
+import { isPathWithinRoot, realpathNativeOrResolve } from "./server/canonical-path.ts";
 
 type RuntimeScopeErrorCode =
   | "project_root_required"
@@ -103,19 +103,6 @@ function normalizePath(p: string): string {
   return p;
 }
 
-function isInsideRoot(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return (
-    rel === "" ||
-    (
-      rel !== ".." &&
-      !rel.startsWith(".." + path.sep) &&
-      !path.isAbsolute(rel) &&
-      !rel.split(path.sep).includes("..")
-    )
-  );
-}
-
 /**
  * The directories a local harness receives as `--add-dir` grants: the granted
  * project roots and the familiar workspace, minus the spawn root the harness
@@ -203,7 +190,7 @@ export async function resolveLocalRuntimeCwd(
     );
   }
 
-  if (!authorizedProjectRoot && !isInsideRoot(homeRoot, resolved)) {
+  if (!authorizedProjectRoot && !isPathWithinRoot(homeRoot, resolved)) {
     throw new RuntimeScopeError(
       "project_root_outside_home",
       "projectRoot must resolve inside the local home directory; refusing to start a homedir-scoped fallback session.",

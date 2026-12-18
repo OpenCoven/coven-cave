@@ -2,25 +2,12 @@ import Foundation
 import XCTest
 @testable import CovenCave
 
-private final class CaveClientRetryURLProtocol: URLProtocol {
-    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+private final class CaveClientRetryURLProtocol: StubbedCaveURLProtocol {
+    static var handler: Handler?
 
     override func startLoading() {
-        do {
-            let handler = try XCTUnwrap(Self.handler)
-            let (response, data) = try handler(request)
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch {
-            client?.urlProtocol(self, didFailWithError: error)
-        }
+        respond(using: Self.handler)
     }
-
-    override func stopLoading() {}
 }
 
 private final class CaveClientHangingURLProtocol: URLProtocol {
@@ -54,6 +41,29 @@ final class CaveClientRetryTests: XCTestCase {
                 headerFields: nil
             )
         )
+    }
+
+    func testContinuationOnlyQueuesForDesktopAndNeverRetries() async throws {
+        for status in [202, 409, 200, 502, -1] {
+            var attempts = 0
+            CaveClientRetryURLProtocol.handler = { [self] request in
+                attempts += 1
+                XCTAssertEqual(request.httpMethod, "PATCH")
+                XCTAssertEqual(request.url?.path, "/api/chat/conversation/example/attribution")
+                XCTAssertEqual(request.url?.query, "turnId=answer")
+                if status == -1 { throw URLError(.networkConnectionLost) }
+                return (try response(for: request, status: status), Data(#"{"delivery":"awaiting_desktop"}"#.utf8))
+            }
+            do {
+                let queued = try await client().proposeContinuation(sessionId: "example", turnId: "answer",
+                    citation: String(repeating: "a", count: 64), prompt: "Next step?")
+                XCTAssertTrue(status == 202 || status == 409)
+                XCTAssertEqual(queued, status == 202)
+            } catch {
+                XCTAssertTrue([200, 502, -1].contains(status), "Unexpected failure for status \(status)")
+            }
+            XCTAssertEqual(attempts, 1)
+        }
     }
 
     func testDeleteRetriesTransientFailureAndAcceptsAlreadyDeletedResource() async throws {

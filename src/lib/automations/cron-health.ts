@@ -2,7 +2,7 @@ import type { AutomationRunRecord } from "@/lib/automation-runs";
 import type { CodexAutomation } from "@/lib/codex-automations-types";
 
 /**
- * Operational health of one cron, as the Rituals crons list draws it.
+ * Operational health of one cron, as the Routines crons list draws it.
  *
  * The `Rituals Redesign.dc.html` handoff specifies five states — running,
  * healthy, failed, stale, paused — each with its own glyph SHAPE so the row

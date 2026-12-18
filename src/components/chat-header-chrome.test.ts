@@ -38,18 +38,8 @@ assert.match(
 );
 assert.match(
   sessionHeader,
-  /const menuRef = useRef<HTMLDivElement \| null>\(null\);[\s\S]{0,200}?const keyboardOpenRequested = useRef\(false\);[\s\S]{0,1800}?if \(!open \|\| !keyboardOpenRequested\.current\) return;[\s\S]{0,300}?requestAnimationFrame\(focusFirstEnabledItem\)/,
-  "keyboard-opening Session options must transfer focus to its first enabled menu item",
-);
-assert.match(
-  sessionHeader,
-  /const onTriggerKeyDown = useCallback\([\s\S]{0,500}?e\.key === "Enter" \|\| e\.key === " " \|\| e\.key === "ArrowDown"[\s\S]{0,300}?keyboardOpenRequested\.current = true[\s\S]{0,3000}?onKeyDown=\{onTriggerKeyDown\}/,
-  "the Session options trigger must support Enter, Space, and ArrowDown keyboard opening",
-);
-assert.match(
-  sessionHeader,
-  /const onBodyKeyDown = useCallback\([\s\S]{0,300}?\["ArrowDown", "ArrowUp", "Home", "End"\][\s\S]{0,900}?items\[nextIndex\]\?\.focus\(\)[\s\S]{0,3000}?<div ref=\{menuRef\} onKeyDown=\{onBodyKeyDown\}>/,
-  "Session options must move focus across enabled menu items with Arrow keys, Home, and End",
+  /useMenuKeyboard\(open, setSessionMenuOpen\)[\s\S]*onPointerDown=\{onTriggerPointerDown\}[\s\S]*onKeyDown=\{onTriggerKeyDown\}[\s\S]*<div ref=\{menuRef\} onKeyDown=\{onBodyKeyDown\}>/,
+  "Session options applies shared menu keyboard behavior with its controlled opener",
 );
 assert.match(
   sessionHeader,
@@ -58,8 +48,8 @@ assert.match(
 );
 assert.match(
   sessionHeader,
-  /if \(open\) \{[\s\S]{0,300}?\} else \{\s*setSessionMenuOpen\(true\);\s*\}[\s\S]{0,3000}?onClick=\{\(\) => \{[\s\S]{0,300}?setSessionMenuOpen\(!open\);/,
-  "both ArrowDown and trigger click must use the controlled Session options opener",
+  /onClick=\{\(\) => \{\s*setSessionMenuOpen\(!open\);/,
+  "pointer activation uses the same controlled Session options opener",
 );
 assert.match(
   sessionHeader,
@@ -101,3 +91,16 @@ assert.match(
 );
 
 console.log("chat-header-chrome.test.ts: ok");
+
+// Delete is the menu's last item, alone (#6927). The guidance row and the
+// coven list render before the danger section, never after it.
+assert.match(
+  sessionHeader,
+  /<PopoverLabel>Start a coven with<\/PopoverLabel>[\s\S]*?dangerSections\.map\([\s\S]*?<\/PopoverBody>/,
+  "the danger section renders after the coven list, at the end of the menu",
+);
+assert.match(
+  sessionHeader,
+  /const leadingSections = sections\.filter\(\(section\) => !section\.some\(\(item\) => item\.danger\)\)/,
+  "every non-destructive section renders before the coven list",
+);

@@ -6,6 +6,7 @@
 // deliberate difference: picking a prompt INSERTS its body into the composer
 // for editing — it never sends.
 
+import { resolveSlashOption } from "./slash-option-match.ts";
 import { nextPlaceholder } from "./prompt-placeholders.ts";
 
 export type PromptOption = {
@@ -56,14 +57,7 @@ export function promptSlashOptions(text: string, prompts: PromptOption[]): Promp
  *  match first, then a substring match. Returns null for an empty/unknown
  *  argument. */
 export function resolvePromptArg(arg: string, prompts: PromptOption[]): PromptOption | null {
-  const a = arg.trim().toLowerCase();
-  if (!a) return null;
-  const exact = prompts.find((p) => p.id.toLowerCase() === a || p.name.toLowerCase() === a);
-  if (exact) return exact;
-  const partial = prompts.find(
-    (p) => p.id.toLowerCase().includes(a) || p.name.toLowerCase().includes(a),
-  );
-  return partial ?? null;
+  return resolveSlashOption(arg, prompts, "name");
 }
 
 export type PromptInsertion = {

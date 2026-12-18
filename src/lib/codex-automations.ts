@@ -9,6 +9,8 @@
  * Files live at:  ~/.codex/automations/<id>/automation.toml
  */
 
+import { humanRrule } from "./automations/human-rrule.ts";
+import { runProcessWrite } from "./server/keyed-transaction-lock.ts";
 import { readdir, readFile, writeFile, access, mkdir, rm, realpath } from "node:fs/promises";
 // Relative + explicit extension like the other local imports: this module is
 // exercised by a loaderless node:test run, where "@/" aliases don't resolve.
@@ -114,40 +116,7 @@ function tomlPrompt(value: string): string {
   return `'''${normalized.replace(/\n*$/g, "")}\n'''`;
 }
 
-export function humanRrule(rrule: string | null): string {
-  if (!rrule) return "Scheduled";
-  // RRULE:FREQ=WEEKLY;BYHOUR=8;BYMINUTE=30;BYDAY=MO,TU,WE,TH,FR
-  const freq = rrule.match(/FREQ=(\w+)/)?.[1];
-  const days = rrule.match(/BYDAY=([^;]+)/)?.[1];
-  const hour = rrule.match(/BYHOUR=(\d+)/)?.[1];
-  const min  = rrule.match(/BYMINUTE=(\d+)/)?.[1];
-
-  const WEEKDAY: Record<string, string> = {
-    MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun",
-  };
-  const dayLabel = (rawDays: string | undefined): string => {
-    if (!rawDays) return "Weekly";
-    const parsed = rawDays.split(",").filter(Boolean);
-    const key = [...parsed].sort().join(",");
-    if (key === "FR,MO,SA,SU,TH,TU,WE") return "Daily";
-    if (key === "FR,MO,TH,TU,WE") return "Weekdays";
-    if (key === "SA,SU") return "Weekends";
-    return parsed.map((d) => WEEKDAY[d] ?? d).join("/");
-  };
-
-  const timeStr = hour !== undefined
-    ? `${hour.padStart(2, "0")}:${(min ?? "0").padStart(2, "0")}`
-    : null;
-
-  if (freq === "WEEKLY") {
-    const dayStr = dayLabel(days);
-    return timeStr ? `${dayStr} at ${timeStr}` : dayStr;
-  }
-  if (freq === "DAILY") {
-    return timeStr ? `Daily at ${timeStr}` : "Daily";
-  }
-  return rrule;
-}
+export { humanRrule };
 
 // ── Patch status in TOML preserving file structure ────────────────────────────
 
@@ -229,16 +198,8 @@ export function toCodexAutomationPayload(auto: CodexAutomationRecord): CodexAuto
 // Serialize read-modify-write sequences against automation TOMLs. Multiple
 // route handlers may patch the same file concurrently when the UI autosaves or
 // toggles status; the chain prevents last-writer-wins clobbering.
-declare global {
-  // eslint-disable-next-line no-var
-  var __codexAutomationWriteChain: Promise<unknown> | undefined;
-}
-
 function withCodexAutomationLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalThis.__codexAutomationWriteChain ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  globalThis.__codexAutomationWriteChain = next.catch(() => undefined);
-  return next;
+  return runProcessWrite("__codexAutomationWriteChain", fn);
 }
 
 export async function listCodexAutomations(): Promise<CodexAutomationRecord[]> {

@@ -1,6 +1,7 @@
 // @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { JournalAutomationCard } from "./journal-automation-card";
 
 const { confirm, announce } = vi.hoisted(() => ({ confirm: vi.fn(), announce: vi.fn() }));
@@ -13,7 +14,10 @@ const response = (body: unknown, status = 200) => ({ ok: status < 400, status, j
 const paused = { id: "journal-astra", status: "PAUSED", hour: 8, minute: 0, revision: 2,
   reviewedSource: { revision: 2, routine: { id: "journal-astra", rrule: "FREQ=DAILY;BYHOUR=8", timezone: "UTC", runtime: "coven-code", prompt: "Reflect" } } };
 const body = (routine: unknown = null) => ({ ok: true, available: true, routine, lastRun: null });
-const toggle = async () => { await act(async () => renderer!.root.findByProps({ role: "switch" }).props.onClick()); };
+const toggle = async () => {
+  const control = renderer!.root.findByType(Switch);
+  await act(async () => control.props.onCheckedChange(!control.props.checked));
+};
 const mount = async () => { await act(async () => { renderer = create(<JournalAutomationCard familiarId="astra" familiarName="Astra" />); }); };
 beforeEach(() => {
   const values = new Map<string, string>();

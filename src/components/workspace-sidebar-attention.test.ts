@@ -1,7 +1,9 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
+import { mockProjects, rowContainerFor, sidebarPrefs } from "./chat-sidebar-render-fixture";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { relativeTime } from "@/lib/relative-time";
@@ -16,55 +18,7 @@ assert.match(editorialCss, /section\[aria-label="Awaiting you"\] \.cnav__thread\
 assert.match(editorialCss, /\.cnav__runtime-state\[data-status="failed"\].*var\(--color-danger\)/,
   "actual failures retain an explicit semantic label");
 
-const mockProjects = vi.hoisted(() => ({
-  state: {
-    projects: [],
-    loading: false,
-    error: null,
-    loadedSuccessfully: true,
-    reload: () => undefined,
-    createProject: async () => null,
-    createProjectOrThrow: async () => {
-      throw new Error("unexpected createProjectOrThrow call");
-    },
-    renameProject: async () => false,
-    updateRoot: async () => false,
-    updateColor: async () => false,
-    updateRepoUrl: async () => false,
-    deleteProject: async () => false,
-  },
-}));
-
-// Controllable per-test prefs: which sessions are pinned, and which organize
-// view ("recent" | "projects") the sidebar should hydrate on mount — mirrors
-// the real localStorage-backed hooks (chat-session-prefs.ts) without touching
-// jsdom's localStorage.
-const sidebarPrefs = vi.hoisted(() => ({
-  pinnedIds: [] as string[],
-}));
-
-vi.mock("@/lib/use-focus-trap", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/use-focus-trap")>()),
-  useFocusTrap: () => undefined,
-}));
 vi.mock("@/lib/use-minute-tick", () => ({ useMinuteTick: () => 0 }));
-vi.mock("@/lib/use-projects", () => ({ useProjects: () => mockProjects.state }));
-vi.mock("@/lib/use-project-overrides", () => ({ useProjectOverrides: () => ({}) }));
-vi.mock("@/lib/use-pinned-sessions", () => ({ usePinnedSessions: () => sidebarPrefs.pinnedIds }));
-vi.mock("@/components/familiar-switcher", async () => {
-  const { createElement } = await import("react");
-  return { FamiliarSwitcher: () => createElement("div", { "data-testid": "familiar-switcher" }) };
-});
-vi.mock("@/components/sidebar-footer", async () => {
-  const { createElement } = await import("react");
-  return { SidebarFooter: () => createElement("div", { "data-testid": "sidebar-footer" }) };
-});
-vi.mock("@/components/project-avatar", async () => {
-  const { createElement } = await import("react");
-  return {
-    ProjectAvatar: ({ name }) => createElement("span", { "data-project-avatar": name }),
-  };
-});
 vi.mock("@/lib/icon", async (importOriginal) => {
   const { createElement } = await import("react");
   const actual = await importOriginal<typeof import("@/lib/icon")>();
@@ -73,37 +27,11 @@ vi.mock("@/lib/icon", async (importOriginal) => {
     Icon: ({ name, className }) => createElement("span", { "aria-hidden": "true", "data-icon-name": name, className }),
   };
 });
-vi.mock("@/components/ui/popover", async () => {
-  const { Fragment, createElement } = await import("react");
-  return {
-    Popover: ({ children }) => createElement(Fragment, null, children),
-    PopoverBody: ({ children, ...props }) => createElement("div", props, children),
-    PopoverItem: ({ children, ...props }) => createElement("div", props, children),
-    PopoverLabel: ({ children }) => createElement("div", null, children),
-    PopoverSeparator: () => createElement("hr"),
-  };
-});
-vi.mock("@/components/ui/tabs", async () => {
-  const { createElement } = await import("react");
-  return {
-    Tabs: () => createElement("div", { "data-testid": "tabs" }),
-  };
-});
-
 // Renamed in cave-fh9so: the component is the embedded chat list now, mounted
 // inside SidebarMinimal's Chats section and docked in the chat surface.
 import { SidebarChatsSection } from "./workspace-sidebar";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
 
 function makeSession(overrides = {}) {
   const attention = {
@@ -125,6 +53,31 @@ function makeSession(overrides = {}) {
     ...overrides,
     attention,
   };
+}
+
+type SidebarProps = ComponentProps<typeof SidebarChatsSection>;
+
+async function renderAttentionSidebar(
+  sessions: SidebarProps["sessions"],
+  overrides: Partial<Omit<SidebarProps, "sessions">> = {},
+): Promise<ReactTestRenderer> {
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(createElement(SidebarChatsSection, {
+      sessions,
+      familiars: [],
+      responseNeeded: new Set(),
+      onSelectFamiliar: () => undefined,
+      onOpenSession: () => undefined,
+      onNavigate: () => undefined,
+      onNewChat: () => undefined,
+      onDeleteSession: async () => undefined,
+      onOpenSettings: () => undefined,
+      ...overrides,
+    }));
+    await Promise.resolve();
+  });
+  return renderer;
 }
 
 function mainThreadButton(renderer: ReactTestRenderer) {
@@ -206,26 +159,10 @@ afterEach(() => {
 });
 
 test("legacy sessions without attention render as neutral rows", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession({ title: "Legacy chat" });
   delete session.attention;
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session]);
 
   expect(
     renderer.root.findAll(
@@ -238,7 +175,6 @@ test("legacy sessions without attention render as neutral rows", async () => {
 });
 
 test("attention rows keep the visible state in the button name and move the detailed description outside the button subtree", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession();
   const onSelectFamiliar = vi.fn();
   const onOpenSession = vi.fn();
@@ -247,22 +183,7 @@ test("attention rows keep the visible state in the button name and move the deta
   const onDeleteSession = vi.fn(async () => undefined);
   const onOpenSettings = vi.fn();
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar,
-        onOpenSession,
-        onNavigate,
-        onNewChat,
-        onDeleteSession,
-        onOpenSettings,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session], { onSelectFamiliar, onOpenSession, onNavigate, onNewChat, onDeleteSession, onOpenSettings });
 
   const button = mainThreadButton(renderer);
   const descriptionId = button.props["aria-describedby"];
@@ -289,7 +210,6 @@ test("attention rows keep the visible state in the button name and move the deta
 });
 
 test("pinned and full attention rows keep the same accessible description while the visible label stays separate", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession({
     id: "session-pinned-description",
     title: "Pinned request",
@@ -302,23 +222,7 @@ test("pinned and full attention rows keep the same accessible description while 
   const railTitle = "Pinned request";
   sidebarPrefs.pinnedIds = [session.id];
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        activeSessionId: session.id,
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   for (const [label, scope] of [
 
@@ -349,7 +253,6 @@ test("pinned and full attention rows keep the same accessible description while 
 });
 
 test("recent view shows the visible Awaiting you count and keeps promoted rows out of recency buckets", async () => {
-  let renderer!: ReactTestRenderer;
   const overdue = makeSession({
     id: "session-overdue",
     title: "Overdue approval",
@@ -402,22 +305,7 @@ test("recent view shows the visible Awaiting you count and keeps promoted rows o
     },
   });
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [ordinary, leftHanging, archivedAttention, awaiting, overdue],
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([ordinary, leftHanging, archivedAttention, awaiting, overdue]);
 
   const awaitingSection = sectionByLabel(renderer, "Awaiting you");
   expect(textContent(sectionCount(awaitingSection).children)).toBe("3");
@@ -456,7 +344,6 @@ test("recent view shows the visible Awaiting you count and keeps promoted rows o
 });
 
 test("attention show-more keeps the flat modifier, focus ring, and click handler", async () => {
-  let renderer!: ReactTestRenderer;
   const sessions = Array.from({ length: 7 }, (_, index) =>
     makeSession({
       id: `session-${index}`,
@@ -470,22 +357,7 @@ test("attention show-more keeps the flat modifier, focus ring, and click handler
     }),
   );
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions,
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar(sessions);
 
   const awaitingSection = sectionByLabel(renderer, "Awaiting you");
   const showMore = awaitingSection.find(
@@ -503,27 +375,7 @@ test("attention show-more keeps the flat modifier, focus ring, and click handler
   await act(async () => renderer.unmount());
 });
 
-/** Walks up from a `cnav__thread-title` text match to its containing row
- *  (`.cnav__thread`) so a test can assert on the row's data-attention, active,
- *  and PR/runtime cues regardless of which row shape (ThreadRow vs the
- *  compact Pinned rail) rendered it. Scoped to `scope` (a section or the
- *  renderer root) so duplicate titles across sections resolve unambiguously. */
-function rowContainerFor(scope: ReturnType<typeof sectionByLabel> | ReactTestRenderer["root"], title: string) {
-  const titleNode = scope.find(
-    (node) => typeof node.type === "string" && node.props.className?.split(" ").includes("cnav__thread-title") && node.props.title === title,
-  );
-  let node = titleNode;
-  while (
-    node &&
-    !(typeof node.type === "string" && typeof node.props.className === "string" && node.props.className.split(" ").includes("cnav__thread"))
-  ) {
-    node = node.parent;
-  }
-  return node;
-}
-
 test("search drops the Awaiting you section but rows keep their visible label and accessible description", async () => {
-  let renderer!: ReactTestRenderer;
   const overdue = makeSession({
     id: "session-overdue",
     title: "Overdue search target",
@@ -537,22 +389,7 @@ test("search drops the Awaiting you section but rows keep their visible label an
     attention: { state: "none", since: null, reason: null },
   });
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [ordinary, overdue],
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([ordinary, overdue]);
 
   // The search field went with the old search row (cave-fh9so), so there is no
   // longer a way to collapse the grouping from the UI. What this test is really
@@ -581,7 +418,6 @@ test("search drops the Awaiting you section but rows keep their visible label an
 });
 
 test("a pinned attention session appears once in Awaiting you, keeping active state, PR badge, and runtime cues", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession({
     id: "session-pinned-attention",
     title: "Pinned and awaiting",
@@ -593,23 +429,7 @@ test("a pinned attention session appears once in Awaiting you, keeping active st
   sidebarPrefs.pinnedIds = [session.id];
 
   const railTitle = "Pinned and awaiting - PR #7 open";
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        activeSessionId: session.id,
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   expect(sectionsByLabel(renderer).some((section) => section.props["aria-label"] === "Pinned threads")).toBe(false);
   const awaitingSection = sectionByLabel(renderer, "Awaiting you");
@@ -643,7 +463,6 @@ test("a pinned attention session appears once in Awaiting you, keeping active st
 // from attention state used to erase the runtime signal entirely on exactly
 // these rows.
 test("a failed run with a PR badge keeps its danger runtime tick alongside a separate warning attention tick", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession({
     id: "session-failed-pr",
     title: "Resolve PR #42",
@@ -652,23 +471,7 @@ test("a failed run with a PR badge keeps its danger runtime tick alongside a sep
     attention: { state: "left-hanging", since: "2026-08-04T19:00:00.000Z", reason: "decision" },
   });
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        activeSessionId: session.id,
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   const awaitingRow = sectionByLabel(renderer, "Awaiting you");
   const row = rowContainerFor(awaitingRow, "Resolve PR #42 - PR #42 open");
@@ -702,7 +505,6 @@ test("a failed run with a PR badge keeps its danger runtime tick alongside a sep
 });
 
 test("a paused run with a branch glyph keeps its runtime tick alongside a separate attention tick when overdue", async () => {
-  let renderer!: ReactTestRenderer;
   const session = makeSession({
     id: "session-paused-branch",
     title: "Rebase feature branch",
@@ -710,23 +512,7 @@ test("a paused run with a branch glyph keeps its runtime tick alongside a separa
     attention: { state: "overdue-human", since: "2026-08-03T19:00:00.000Z", reason: "approval" },
   });
 
-  await act(async () => {
-    renderer = create(
-      createElement(SidebarChatsSection, {
-        sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
-        activeSessionId: session.id,
-        onSelectFamiliar: () => undefined,
-        onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
-        onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
-      }),
-    );
-    await Promise.resolve();
-  });
+  const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   const awaitingRow = sectionByLabel(renderer, "Awaiting you");
   const row = rowContainerFor(awaitingRow, "Rebase feature branch");
@@ -829,20 +615,19 @@ assert.doesNotMatch(flatMoreBlock, /13px/, "flat show-more padding should not us
 console.log("workspace-sidebar-attention: ok");
 
 
-test("pinned settled chats appear once and remain individually selectable", async () => {
+test("pinned settled chats appear once and open directly", async () => {
   const session = makeSession({ id: "pinned-settled", title: "Pinned settled", attention: { state: "none", since: null, reason: null } });
   const other = makeSession({ id: "other", title: "Another chat", attention: { state: "none", since: null, reason: null } });
   sidebarPrefs.pinnedIds = [session.id];
+  const open = vi.fn();
   let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(createElement(SidebarChatsSection, {
-    sessions: [session, other], onOpenSession: vi.fn(), onDeleteSession: async () => undefined,
+    sessions: [session, other], onOpenSession: open, onDeleteSession: async () => undefined,
   })); });
-  const buttons = () => renderer.root.findAll((n) => n.type === "button" && n.props.className === "cnav__thread-main focus-ring");
-  expect(buttons()).toHaveLength(2);
-  await act(async () => renderer.root.find((n) => n.type === "button" && n.props.className === "cnav__select-enter focus-ring").props.onClick());
-  const pinned = buttons().find((n) => textContent(n.children).includes("Pinned settled"));
-  expect(pinned.props.role).toBe("checkbox");
-  await act(async () => pinned.props.onClick({}));
-  expect(buttons().find((n) => textContent(n.children).includes("Pinned settled")).props["aria-checked"]).toBe(true);
+  const rows = renderer.root.findAll((n) => n.type === "button" && n.props.className === "cnav__thread-main focus-ring");
+  expect(rows).toHaveLength(2);
+  expect(renderer.root.findAllByProps({ role: "checkbox" })).toHaveLength(0);
+  await act(async () => rows.find(n => textContent(n.children).includes("Pinned settled")).props.onClick({}));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: session.id }));
   await act(async () => renderer.unmount());
 });

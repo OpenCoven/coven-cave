@@ -280,14 +280,3 @@ export async function resolveOmnigentAuth(baseUrl: string): Promise<OmnigentAuth
   // Local / single-user Omnigent: no bearer required
   return { token: null, mode: "none", extraHeaders: {}, authenticated: false };
 }
-
-/**
- * Load the resolved auth token — legacy helper. Configured URLs receive only
- * URL-scoped JWT/Databricks credentials or a Vault token paired to that URL;
- * an empty base URL may still return the Vault token.
- * Prefer {@link resolveOmnigentAuth} for full auth resolution.
- */
-export async function loadOmnigentToken(baseUrl: string): Promise<string | null> {
-  const auth = await resolveOmnigentAuth(baseUrl);
-  return auth.token;
-}

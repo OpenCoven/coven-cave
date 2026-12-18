@@ -7,6 +7,8 @@
  * rejected (cave-d6zq) instead of dead-ending.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { useState } from "react";
 import { Icon } from "@/lib/icon";
 import { openExternalUrl } from "@/lib/open-external";
@@ -43,21 +45,17 @@ export function InlineAsanaPATSetup({ onSaved }: { onSaved: () => void }) {
       </div>
       <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
         <label className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [font-weight:500]!">Personal Access Token</label>
-        <input type="password" value={pat} onChange={(e) => setPat(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="1/1234…:abcd…"
-          className="[background:var(--bg-base)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_var(--space-2)]! [font-size:var(--text-xs)]! [color:var(--text-primary)]! [outline:none]! [width:100%]! [box-sizing:border-box]!" />
+        <CovenInput density="compact" aria-label="Personal access token" type="password" value={pat} onChange={(e) => setPat(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="1/1234…:abcd…" />
       </div>
       {error && <p className="[font-size:var(--text-2xs)]! [color:var(--color-danger)]! [margin:0]!">{error}</p>}
       <div className="[display:flex]! [align-items:center]! [justify-content:space-between]! [margin-top:2px]!">
-        <button type="button" onClick={() => void openExternalUrl(ASANA_PAT_URL)}
-          className="[background:transparent]! [border:0]! [padding:0]! [font-size:var(--text-2xs)]! [color:var(--accent-presence)]! [text-decoration:none]! [cursor:pointer]!">
+        <CovenButton variant="link" density="compact" type="button" onClick={() => void openExternalUrl(ASANA_PAT_URL)}>
           Generate token →
-        </button>
-        <button type="button" disabled={!pat.trim() || saving} onClick={() => void save()}
-          style={{ background: "var(--accent-presence)", color: "var(--text-primary)", border: "none", borderRadius: 6,
-            padding: "4px 12px", fontSize: 11, fontWeight: 500, cursor: "pointer", opacity: saving ? 0.6 : 1 }}>
+        </CovenButton>
+        <CovenButton variant="presence" density="compact" type="button" disabled={!pat.trim() || saving} onClick={() => void save()}>
           {saving ? "Verifying…" : "Save"}
-        </button>
+        </CovenButton>
       </div>
     </div>
   );

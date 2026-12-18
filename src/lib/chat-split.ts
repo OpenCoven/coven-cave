@@ -10,6 +10,8 @@
  * lives here as pure functions so it is unit-testable without a DOM.
  */
 
+import { windowDragEvents } from "./window-drag-events.ts";
+
 /** DataTransfer type carried by a conversation drag (value = the session id). */
 export const CHAT_SESSION_DRAG_MIME = "application/x-cave-chat-session";
 
@@ -26,13 +28,11 @@ export type ChatSessionDragDetail = {
   title: string;
 };
 
-export function emitChatSessionDragStart(detail: ChatSessionDragDetail): void {
-  window.dispatchEvent(new CustomEvent<ChatSessionDragDetail>(CHAT_SESSION_DRAG_START, { detail }));
-}
-
-export function emitChatSessionDragEnd(): void {
-  window.dispatchEvent(new Event(CHAT_SESSION_DRAG_END));
-}
+export const {
+  start: emitChatSessionDragStart,
+  end: emitChatSessionDragEnd,
+  listen: listenForChatSessionDrag,
+} = windowDragEvents<ChatSessionDragDetail>(CHAT_SESSION_DRAG_START, CHAT_SESSION_DRAG_END);
 
 // ── Drop-zone geometry ───────────────────────────────────────────────────────
 

@@ -3,8 +3,8 @@ import { clearFlowRuns, listFlowRuns, recordFlowRun, updateFlowRun } from "@/lib
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import { emitFlowRunAttention } from "@/lib/server/flow-attention";
 import {
+  clearRunHistory,
   resolveRunSource,
-  resolveWipe,
   validateSteps,
 } from "@/lib/server/run-history-guards";
 import type { FlowRunRecord, FlowRunStepRecord } from "@/lib/flows";
@@ -122,12 +122,5 @@ function coerceFlowSnapshot(value: unknown): FlowRunRecord["flowSnapshot"] {
 /** Clear run history — one flow's runs (`?flowId=`) or the whole store (`?all=1`). */
 export async function DELETE(req: Request) {
   if (!isLocalOrigin(req)) return forbidden();
-  const params = new URL(req.url).searchParams;
-  const flowId = params.get("flowId") ?? undefined;
-  const wipe = resolveWipe(flowId, params);
-  if (!wipe.ok) {
-    return NextResponse.json({ ok: false, error: wipe.error }, { status: 400 });
-  }
-  const cleared = await clearFlowRuns(wipe.scopeId);
-  return NextResponse.json({ ok: true, cleared });
+  return clearRunHistory(req, "flowId", clearFlowRuns);
 }

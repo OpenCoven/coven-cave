@@ -1,5 +1,8 @@
 "use client";
 
+import "@/styles/document-reader.css";
+
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import {
   Fragment,
   createElement,
@@ -424,12 +427,7 @@ export function DocumentReader<TBlock, TLede = TBlock>({
   };
 
   const toggleSection = (id: string) => {
-    setOpenSections((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setOpenSections((current) => toggleSetMember(current, id));
   };
 
   const onTocKeyDown = (
@@ -514,6 +512,8 @@ export function DocumentReader<TBlock, TLede = TBlock>({
     </>
   );
 
+  const railVisible = navigation === "rail" && namedSections.length > 0;
+
   const hasBody =
     document.title !== null ||
     (context !== null && context !== undefined) ||
@@ -539,8 +539,11 @@ export function DocumentReader<TBlock, TLede = TBlock>({
         } as CSSProperties
       }
     >
-      <div className="document-reader__layout">
-      {navigation === "rail" && namedSections.length > 0 ? (
+      {/* The rail column exists only when the rail does. A short document with
+          no named sections (a one-paragraph Markdown attachment) must not
+          leave its prose in the 13rem rail track (#6588). */}
+      <div className={railVisible ? "document-reader__layout document-reader__layout--rail" : "document-reader__layout"}>
+      {railVisible ? (
         <nav
           id={contentsId}
           className="document-reader__toc rr-col rr-toc"
@@ -754,7 +757,7 @@ export function DocumentReader<TBlock, TLede = TBlock>({
                         id: section.id,
                       },
                       collapsibleSections ? (
-                        <button
+                        <button data-disclosure-trigger="verb"
                           type="button"
                           className="document-reader__section-toggle rr-h2-btn focus-ring"
                           data-open={open}
@@ -762,12 +765,6 @@ export function DocumentReader<TBlock, TLede = TBlock>({
                           onClick={() => toggleSection(section.id)}
                         >
                           <span>{section.heading}</span>
-                          <Icon
-                            name="ph:caret-down"
-                            width={13}
-                            className="document-reader__section-caret rr-sec-caret"
-                            aria-hidden
-                          />
                         </button>
                       ) : (
                         section.heading

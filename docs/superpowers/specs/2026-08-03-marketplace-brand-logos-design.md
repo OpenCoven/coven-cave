@@ -1,5 +1,7 @@
 # Marketplace Brand Logos Design
 
+> **Disposition, 2026-12-09:** Shipped. Merged under different names: the spec's generate-marketplace-brand-marks.mjs and MarketplaceBrandMark never existed on main. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-08-03
 **Status:** Approved design; awaiting written-spec review
 **Bead:** `cave-5i04y`

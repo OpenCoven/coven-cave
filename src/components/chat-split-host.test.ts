@@ -9,14 +9,16 @@ import { readFile } from "node:fs/promises";
 
 const host = await readFile(new URL("./chat-split-host.tsx", import.meta.url), "utf8");
 const router = await readFile(new URL("./chat-router.tsx", import.meta.url), "utf8");
-const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = [
+  await readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  await readFile(new URL("../styles/cave-chat/auxiliary-surfaces.css", import.meta.url), "utf8"),
+].join("\n");
 
 // ── Drop host ────────────────────────────────────────────────────────────────
 
 // The host coordinates with the drag source over the window-event protocol
 // (same idiom as page-drag → DetailSplitHost).
-assert.match(host, /CHAT_SESSION_DRAG_START/, "host listens for drag start");
-assert.match(host, /CHAT_SESSION_DRAG_END/, "host listens for drag end");
+assert.match(host, /return listenForChatSessionDrag\(/, "host listens for the session drag lifecycle");
 assert.match(
   host,
   /getData\(CHAT_SESSION_DRAG_MIME\)/,

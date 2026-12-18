@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { installCompletedFirstUse } from "./fixtures/first-use";
+
 test.use({ serviceWorkers: "block" });
 
 const SESSION = "approve-questions";
@@ -20,6 +22,8 @@ async function setup(page: Page, options: {
   branched?: boolean;
   holdSend?: Promise<void>;
 } = {}) {
+  const project = { id: "p1", name: "Cave", root: "/tmp/coven-cave", access: "write", workspaceFamiliarIds: ["cody"] };
+  await installCompletedFirstUse(page, { project, familiarIds: ["cody"], actingFamiliarId: "cody", harness: "claude" });
   const sends: Record<string, unknown>[] = [];
   const turns = options.fresh ? [
     { id: "u0", parentId: null, role: "user", text: "Keep this earlier context.", createdAt: ISO },
@@ -58,7 +62,7 @@ async function setup(page: Page, options: {
     }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: [{ id: "p1", name: "Cave", root: "/tmp/coven-cave", access: "write" }],
+    ok: true, projects: [project],
   } }));
   await page.route("**/api/chat/model-state**", (route) => route.fulfill({ json: {
     ok: true, state: { familiarId: "cody", harness: "claude", effectiveModel: "test", source: "session", applicationState: "saved" },
@@ -277,7 +281,7 @@ test("questions remain readable in light mode, another theme, and a narrow pane"
   for (const appearance of [
     { theme: "coven", mode: "dark", width: 1280 },
     { theme: "coven", mode: "light", width: 1280 },
-    { theme: "tide", mode: "dark", width: 720 },
+    { theme: "claymorphism", mode: "dark", width: 720 },
   ]) {
     await page.setViewportSize({ width: appearance.width, height: 900 });
     await page.evaluate(({ theme, mode }) => {

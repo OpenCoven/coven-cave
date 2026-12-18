@@ -181,7 +181,7 @@ and no local dotenv files. It builds production code and runs only
 through the same allowlisted launcher environment and synthetic state root as
 the stream gate. The performance workflow runs it as its own job on Ubuntu 24.04.
 
-**Interactive means the Home composer accepts a keystroke, not that the server
+**Interactive means the Chat composer accepts a keystroke, not that the server
 answered.** A probe installed before any page script polls each animation frame
 for the composer textarea; the interactive frame is the first in which it exists
 and is neither `readOnly` nor `disabled`. `readOnly` is released by a React
@@ -282,7 +282,7 @@ and a 40-minute job.
 
 ## Production soak lane
 
-Run `pnpm performance:soak [--minutes N]` (default 120, at most 300) from a worktree with its own installed dependencies and no local dotenv files. It builds production code and runs only `tests/soak-performance.spec.ts` through the same allowlisted launcher environment and synthetic state root as the stream and shell gates. One page in one primed context stays alive for the requested minutes and switches between the Home modes `chat`, `board`, `inbox`, `code`, `journal` and `canvas` **in place**, through the shell's own `cave:navigate-mode` event, returning to an interactive Home composer each cycle. The document is never reloaded: a token set on the first document is checked at every sample, so the page series describe what that one document retained across every switch, not a page loaded within the last minute. Each switch must produce the mode's announced page title, so a closed room or a chunk that failed to load cannot count as a visit. The journal entry pane must also render its Reflection heading; the shell heading alone survives a caught room crash.
+Run `pnpm performance:soak [--minutes N]` (default 120, at most 300) from a worktree with its own installed dependencies and no local dotenv files. It builds production code and runs only `tests/soak-performance.spec.ts` through the same allowlisted launcher environment and synthetic state root as the stream and shell gates. One page in one primed context stays alive for the requested minutes and switches between the workspace destinations `board`, `inbox`, `code`, `journal` and `canvas` **in place**, through the shell's own `cave:navigate-mode` event, returning to an interactive Chat composer each cycle. The document is never reloaded: a token set on the first document is checked at every sample, so the page series describe what that one document retained across every switch, not a page loaded within the last minute. Each switch must produce the mode's announced page title, so a closed room or a chunk that failed to load cannot count as a visit. The journal entry pane must also render its Reflection heading; the shell heading alone survives a caught room crash.
 
 Samples are taken at wall-clock slots, one per minute from the start, after a forced garbage collection: the server process tree (resident set of the listening process and every descendant, the root's own share, the process count, and the listening process's open descriptors where the host exposes them), the page (retained JS heap, DOM nodes, listeners, documents, frames) and the bytes under the synthetic state root. A slot that passes while a switch or a sample is running is recorded as missed rather than back-filled; the verdict tolerates five percent of the expected slots and reports the count. The verdict in `artifacts/soak-performance/<id>/soak.json` reports each series' first, last and maximum values and its least-squares growth per hour over the final two thirds of that series. **It grades no ceiling:** the catalogue has no soak budgets yet, and the numbers are the maintainer's to choose from this evidence. The verdict fails closed on an incomplete run (too many missed slots, a short duration, a missing series, a descriptor count that disappears mid-run, a page error, an application console error, a reloaded document, a changed server pid, or a cycle that did not come back to the composer), so a crash never reads as "no growth". Observed errors after the final scheduled sample also invalidate the saved verdict.
 
@@ -291,6 +291,31 @@ Application console errors are counted separately from browser-generated diagnos
 For retaining-path comparisons, runs reaching minutes 15 and 45 save `minute-15.heapsnapshot` and `minute-45.heapsnapshot` under the invocation directory and list them in `heapSnapshots`, with the actual sample index and capture time. A skipped target slot is captured at the next sample. Required captures and a completed workload are part of the final verdict, so a partial snapshot or failed final screenshot cannot leave a passing report. These fixed post-warm-up captures keep the mode cycle, dwell time, sampling slots and growth calculation unchanged. Analyze them with `node scripts/analyze-heapsnapshot.mjs <snapshot>`, and preserve the invocation, build ID, raw samples and snapshot hashes with any before/after conclusion. A passing synthetic web soak does not establish native desktop, real-daemon or iOS acceptance.
 
 The workflow's `soak_minutes` input runs the lane as its own job (360-minute cap: the longest soak, the 35-minute Playwright allowance for the build, and setup and upload); blank or `0` skips it, so the schedule never pays for it. See [#6347](https://github.com/OpenCoven/coven-cave/issues/6347) and [#6353](https://github.com/OpenCoven/coven-cave/issues/6353).
+
+## Production core-journey lane
+
+Run `pnpm performance:journeys [--only <journey,...>] [--viewports <desktop,phone>] [--renderer <gpu|software>]` from a worktree with its own installed dependencies and no local dotenv files. It builds production code and runs only `tests/journey-performance.spec.ts` through the same allowlisted launcher environment and synthetic state root as the other browser gates. Evidence lands in `artifacts/journey-performance/<invocation-id>/`, one JSON report and one screenshot per journey and viewport.
+
+The lane measures what Cave costs a person **after** the page has loaded, which the boot and bundle gates do not. There are six journeys ([#6868](https://github.com/OpenCoven/coven-cave/issues/6868)):
+
+| Journey | What the person does |
+| --- | --- |
+| `launch-to-first-message` | Opens Chat and sends a first message; the report also records time to usable (navigation start to an editable composer, or to the chat list on phones). |
+| `type-while-streaming` | Resumes a 400-turn chat, sends, and types a follow-up while a reply with tool activity streams. |
+| `switch-chats` | Moves between three long chats and back, each switch timed to its last turn. |
+| `project-chat-from-projects` | Goes from Chat to Projects, opens a project and starts a chat there. |
+| `recover-failed-turn` | Sees a turn fail, retries it, then stops a long reply mid-stream. |
+| `palette-to-settings-and-back` | Searches the command palette for Settings, reaches it, and goes back. |
+
+Each journey runs ten fresh pages in one primed context at 1440×900 and at a 390×844 touch phone. A trial records interaction latency from Event Timing (the measure INP is built on: one interaction is every event sharing an `interactionId`, and its latency is the slowest of them), long tasks and blocking time, layout shift without recent input, named intervals inside the journey, and **steps**: the deliberate actions it took, a typed field counting once. When the person's first try does not work, the journey takes the path they would take next, and those extra steps are part of its cost. Interactions under the API's 16 ms floor are counted at 16 ms, so the percentiles are not drawn only from slow ones. A run fails on a missing or incomplete trial, or on a step count that varies between trials.
+
+**Renderer.** By default the lane runs full headless Chromium on the machine's GPU, which is how a desktop Cave composites, and each report records the WebGL renderer it actually got. `--renderer software` runs the headless shell, which composites with SwiftShader. The difference is not small: on the first baseline, typing while a reply streamed measured INP p75 224 ms in software and 40 ms on Metal, almost all of it frame-presentation delay from the desktop shell's `backdrop-filter` surfaces. Compare numbers only within one renderer.
+
+**Budgets and the nightly lane.** The `journeys` job in `.github/workflows/cave-performance.yml` runs all twelve pairs nightly on `ubuntu-24.04` with `--renderer software`, because the runner has no GPU. It grades each pair against `JOURNEY_BUDGETS` in `tests/fixtures/journey-performance.ts`, and it is not a required check. Each budget caps INP p95, total blocking time p95, CLS p95, steps, and the median number of API requests. The budgets were seeded from a hosted `--record` run after the #6868 fixes, plus noise headroom. Lower a budget when a journey gets shorter or faster; never raise one to make a run pass. A missing budget or an unmeasured figure fails closed. Local GPU runs, reduced-transparency runs and `--record` runs are reported but not graded. Dispatch the workflow with `journeys_record` to measure without grading.
+
+`--media reduced-transparency` asks every page for `prefers-reduced-transparency: reduce` through the DevTools protocol, for measuring the reduced-transparency path. Each report records the media it ran with. Each trial also records the API requests it made (`apiRequests`), in total and for each named interval.
+
+`CAVE_JOURNEY_TRACE=1` also records a Chrome trace of each journey's first trial (`<journey>-<viewport>.trace.json`), for finding what a cost is made of. Chromium is the only engine measured, because WebKit, the macOS app's renderer, has neither Event Timing nor Long Tasks. The phone viewport is Chromium mobile emulation on the measuring machine's CPU, not a phone.
 
 ## Missing measurements fail closed
 
@@ -301,7 +326,7 @@ This is the important asymmetry. A benchmark that crashed emits no metric, and
 treating "no measurement" as "no breach" would turn every such outage into a
 green run — the failure mode is silent and looks exactly like success. The
 maintenance gate makes the same choice when a plane's entry is missing rather
-than `false`; see the `enforced !== true` note in `CLAUDE.md`.
+than `false`.
 
 **A measurement at the wrong fixture scale is no measurement.** Every enforced
 limit is a claim about a specific workload, so the report compares the profile
@@ -332,8 +357,8 @@ five ≤ 3,000 ms", a ceiling one descheduled iteration could decide. A run on a
 busy box produced a cold p95 of **16,058 ms against a p50 of 1,840 ms in the
 same run** — a 5x breach from scheduling noise, workload unchanged. A shared
 `ubuntu-24.04` runner is a busy box, and a nightly that goes red on noise is an
-outage rather than a budget; that is the `WORKTREE_WARNING_BUDGET` lesson
-(`cave-qpwx0`) applied one gate earlier.
+outage rather than a budget; that is the lesson of the retired worktree
+warning budget (`cave-qpwx0`, removed in #5574) applied one gate earlier.
 
 Raising the sample count is not the escape. A true p95 needs n ≥ 21 merely to
 stop being the maximum and roughly 100 to have any resolution, and one iteration

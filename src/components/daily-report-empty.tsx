@@ -89,14 +89,14 @@ export function DailyReportEmpty({
         </p>
       ) : phase.kind === "empty" ? (
         <p className="dre__lede">
-          Nothing to report for this day — no sessions, no merges, no cards, no rituals. The
+          Nothing to report for this day — no sessions, no merges, no cards, no routines. The
           cave was quiet.
         </p>
       ) : (
         <p className="dre__lede">
           No report was written for this day{isToday ? " yet" : ""}. The facts are still on
           disk, so one can be built now from the sessions, merged pull requests, board cards
-          and rituals that belong to it.
+          and routines that belong to it.
         </p>
       )}
 

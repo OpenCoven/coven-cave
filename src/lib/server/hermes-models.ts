@@ -24,6 +24,7 @@ type HermesModelDependencies = {
   ) => Record<string, string | undefined>;
   timeoutMs?: number;
   maxBytes?: number;
+  forceRefresh?: boolean;
   now?: () => number;
   cacheMs?: number;
   maxCacheEntries?: number;
@@ -195,7 +196,7 @@ export async function listHermesModelInventory(
   const key = hermesScopeKey(familiarId, config);
   const now = (dependencies.now ?? Date.now)();
   const cached = cache.get(key, now);
-  if (cached) {
+  if (cached && !dependencies.forceRefresh) {
     return { models: [...cached.models], provenance: "cached" };
   }
   const pending = inFlight.get(key);

@@ -1,3 +1,4 @@
+import { setNewestMapEntry, trimOldestMapEntries } from "@/lib/ordered-map-cache";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -16,7 +17,7 @@ import {
   covenRunSupportsWriteScopeFlag,
   covenRunSupportsSpeedFlag,
 } from "@/lib/harness-adapters";
-import { harnessSpawnEnv } from "@/lib/harness-spawn-env";
+import { canonicalProbeSpawnEnv, harnessSpawnEnv } from "@/lib/harness-spawn-env";
 import {
   isOpenCodeLaunchSpawnable,
   openCodeAvailabilityProbe,
@@ -27,10 +28,105 @@ import type { OpenCodeRunCapabilities } from "@/lib/opencode-compatibility";
 import { evaluateRuntimeAvailability } from "@/lib/runtime-availability";
 
 let modelFlagProbe: Promise<HelpProbeOutcome> | null = null;
-let permissionFlagProbe: Promise<boolean> | null = null;
-let addDirFlagProbe: Promise<boolean> | null = null;
-let speedFlagProbe: Promise<boolean> | null = null;
 let openCodeModelFlagProbe: Promise<boolean> | null = null;
+const MAX_STAT_KEYED_HELP_PROBES = 32;
+const covenRunHelpOutputCache = new Map<string, Promise<ProbeOutput>>();
+const hermesModelSupportCache = new Map<string, Promise<boolean>>();
+
+async function resolveExecutableStatIdentity(
+  command: string,
+  env: NodeJS.ProcessEnv,
+  fixedArgs: readonly string[] = [],
+): Promise<string | null> {
+  try {
+    const hasSep = command.includes("/") || command.includes("\\");
+    let candidate: string | null = null;
+    if (hasSep) {
+      candidate = command;
+    } else {
+      const pathValue = env.PATH ?? env.Path ?? "";
+      for (const dir of pathValue.split(path.delimiter)) {
+        if (!dir) continue;
+        const probePath = path.join(/* turbopackIgnore: true */ dir, command);
+        try {
+          const st = await stat(/* turbopackIgnore: true */ probePath);
+          if (st.isFile()) {
+            candidate = probePath;
+            break;
+          }
+        } catch {
+          /* continue searching PATH */
+        }
+      }
+    }
+    if (!candidate) return null;
+    const resolved = await realpath(/* turbopackIgnore: true */ candidate);
+    const info = await stat(/* turbopackIgnore: true */ resolved);
+    if (!info.isFile()) return null;
+    const now = Date.now();
+    if (now - info.mtimeMs < 2_000) return null;
+    const parts = [`${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}`];
+    for (const arg of fixedArgs) {
+      if (arg.includes("/") || arg.includes("\\")) {
+        try {
+          const argReal = await realpath(/* turbopackIgnore: true */ arg);
+          const argStat = await stat(/* turbopackIgnore: true */ argReal);
+          if (argStat.isFile()) {
+            if (now - argStat.mtimeMs < 2_000) return null;
+            parts.push(`${argReal}\0${argStat.size}\0${argStat.mtimeMs}\0${argStat.ctimeMs}\0${argStat.ino}`);
+            continue;
+          }
+        } catch {
+          /* non-file arg */
+        }
+      }
+      parts.push(arg);
+    }
+    return parts.join("\0");
+  } catch {
+    return null;
+  }
+}
+
+async function probeCovenRunHelpCached(
+  launch: { command: string; fixedArgs: string[] },
+  requireFreshWhenNegative = false,
+): Promise<ProbeOutput> {
+  const probeEnv = covenWrapperSpawnEnv(canonicalProbeSpawnEnv());
+  const cacheKey = await resolveExecutableStatIdentity(launch.command, probeEnv, launch.fixedArgs);
+  if (cacheKey) {
+    const existing = covenRunHelpOutputCache.get(cacheKey);
+    if (existing) {
+      const resolved = await existing;
+      if (resolved.complete && (!requireFreshWhenNegative || covenRunSupportsWriteScopeFlag(resolved.output))) {
+        return resolved;
+      }
+      // Drop negative/incomplete cache entry when re-probing for write-scope recovery.
+      if (covenRunHelpOutputCache.get(cacheKey) === existing) {
+        covenRunHelpOutputCache.delete(cacheKey);
+      }
+    }
+  }
+  const run = probeOutput(launch.command, [...launch.fixedArgs, "run", "--help"], probeEnv).then(
+    (outcome) => {
+      if (!outcome.complete && cacheKey && covenRunHelpOutputCache.get(cacheKey) === run) {
+        covenRunHelpOutputCache.delete(cacheKey);
+      }
+      return outcome;
+    },
+    (error: unknown) => {
+      if (cacheKey && covenRunHelpOutputCache.get(cacheKey) === run) {
+        covenRunHelpOutputCache.delete(cacheKey);
+      }
+      throw error;
+    },
+  );
+  if (cacheKey) {
+    setNewestMapEntry(covenRunHelpOutputCache, cacheKey, run);
+    trimOldestMapEntries(covenRunHelpOutputCache, MAX_STAT_KEYED_HELP_PROBES);
+  }
+  return run;
+}
 const DEFAULT_CAPABILITY_PROBE_TIMEOUT_MS = 2_500;
 const WINDOWS_CAPABILITY_PROBE_TIMEOUT_MS = 6_000;
 const OPENCODE_PROBE_CLEANUP_GRACE_MS = 1_000;
@@ -490,13 +586,8 @@ async function probeOpenCodeRunContract(env: NodeJS.ProcessEnv): Promise<OpenCod
  * participates; the command-shell wrappers are never trusted as launchers.
  */
 function rememberOpenCodeFileIdentity(key: string, identity: string): void {
-  openCodeFileIdentities.delete(key);
-  openCodeFileIdentities.set(key, identity);
-  while (openCodeFileIdentities.size > MAX_OPENCODE_FILE_IDENTITIES) {
-    const oldest = openCodeFileIdentities.keys().next().value;
-    if (oldest === undefined) break;
-    openCodeFileIdentities.delete(oldest);
-  }
+  setNewestMapEntry(openCodeFileIdentities, key, identity);
+  trimOldestMapEntries(openCodeFileIdentities, MAX_OPENCODE_FILE_IDENTITIES);
 }
 
 async function hashFile(file: string): Promise<string> {
@@ -583,11 +674,7 @@ function pruneVerifiedOpenCodeCapabilities(now: number): void {
   for (const [key, evidence] of verifiedOpenCodeCapabilities) {
     if (evidence.expiresAt <= now) verifiedOpenCodeCapabilities.delete(key);
   }
-  while (verifiedOpenCodeCapabilities.size > MAX_VERIFIED_OPENCODE_CAPABILITIES) {
-    const oldest = verifiedOpenCodeCapabilities.keys().next().value;
-    if (oldest === undefined) break;
-    verifiedOpenCodeCapabilities.delete(oldest);
-  }
+  trimOldestMapEntries(verifiedOpenCodeCapabilities, MAX_VERIFIED_OPENCODE_CAPABILITIES);
 }
 
 function discardVerifiedOpenCodeCapabilities(scope: string, launcherIdentity: string): void {
@@ -677,16 +764,18 @@ export function covenRunModelFlagOutcome(): Promise<HelpProbeOutcome> {
   } catch {
     return Promise.resolve({ ok: false, reason: COVEN_WINDOWS_NOT_FOUND_DIAGNOSTIC });
   }
-  const { command, fixedArgs } = launch;
   return cachedHelpOutcome(
     () => modelFlagProbe,
     (probe) => { modelFlagProbe = probe; },
-    () => probeHelpOutcome(
-      command,
-      [...fixedArgs, "run", "--help"],
-      covenRunSupportsModelFlag,
-      covenWrapperSpawnEnv(harnessSpawnEnv()),
-    ),
+    () => probeCovenRunHelpCached(launch).then((outcome) => {
+      if (!outcome.complete) {
+        return {
+          ok: false,
+          reason: "The capability probe did not complete.",
+        };
+      }
+      return { ok: true, matched: covenRunSupportsModelFlag(outcome.output) };
+    }),
   );
 }
 
@@ -694,91 +783,86 @@ export function covenRunSupportsModel(): Promise<boolean> {
   return covenRunModelFlagOutcome().then((outcome) => outcome.ok && outcome.matched);
 }
 
-export function covenRunSupportsPermission(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (permissionFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsPermissionFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
+function cachedCovenRunHelpProbe(matches: (help: string) => boolean): () => Promise<boolean> {
+  return async () => {
+    let launch;
+    try {
+      launch = covenLaunchCommand();
+    } catch {
+      return false;
+    }
+    const outcome = await probeCovenRunHelpCached(launch);
+    return outcome.complete && matches(outcome.output);
+  };
 }
+
+export const covenRunSupportsReplyRetention = cachedCovenRunHelpProbe(
+  help => /(^|\s)--retain-final-reply(?![\w-])/m.test(help),
+);
+
+export const covenRunSupportsPermission = cachedCovenRunHelpProbe(covenRunSupportsPermissionFlag);
 
 export function covenRunSupportsWriteScope(): Promise<boolean> {
   let launch;
   try { launch = covenLaunchCommand(); } catch { return Promise.resolve(false); }
-  const { command, fixedArgs } = launch;
-  // This answer admits filesystem writes. Re-probe the resolved launcher on
-  // every admission: executable replacement, PATH/shim changes and upgrades
-  // must take effect without restarting Cave. Even a completed negative
-  // answer is unsafe to retain across a later explicit recovery attempt.
-  return probeOutput(command, [...fixedArgs, "run", "--help"], covenWrapperSpawnEnv(harnessSpawnEnv()))
+  // Keyed on resolved executable (realpath, size, mtime, ctime, ino) so binary
+  // replacement, PATH/shim switches, and upgrades immediately bust cache;
+  // negative/incomplete answers are never cached across recovery attempts.
+  return probeCovenRunHelpCached(launch, true)
     .then((outcome) => outcome.complete && covenRunSupportsWriteScopeFlag(outcome.output));
 }
 
-export function covenRunSupportsAddDir(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (addDirFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsAddDirFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
-}
+export const covenRunSupportsAddDir = cachedCovenRunHelpProbe(covenRunSupportsAddDirFlag);
 
 /** `coven run --speed`: the Speed control's wire flag. Probed the same way as
  * --permission so the model-state and send routes agree on what is offered. */
-export function covenRunSupportsSpeed(): Promise<boolean> {
-  let launch;
-  try {
-    launch = covenLaunchCommand();
-  } catch {
-    return Promise.resolve(false);
-  }
-  const { command, fixedArgs } = launch;
-  return (speedFlagProbe ??= probeHelp(
-    command,
-    [...fixedArgs, "run", "--help"],
-    covenRunSupportsSpeedFlag,
-    covenWrapperSpawnEnv(harnessSpawnEnv()),
-  ));
-}
+export const covenRunSupportsSpeed = cachedCovenRunHelpProbe(covenRunSupportsSpeedFlag);
 
 /** Hermes runs directly, so probe its own CLI rather than coven run. */
 export function hermesHelpSupportsModel(help: string): boolean {
   return /(^|\s)--model(?![\w-])/m.test(help);
 }
 
-/** The resolved launch plan owns both command and scoped environment. Probe
- * that exact plan each turn so a familiar's scoped launcher environment never
- * reuses another familiar's capability result. A false probe only disables
- * `--model` forwarding for an otherwise launchable CLI. */
+/** The resolved launch plan owns both command and scoped environment. Cache
+ * positive verified answers keyed by exact binary stat identity and cwd so
+ * upgrades/replacements invalidate immediately while steady-state turns avoid
+ * spawning Python `hermes chat --help` every turn. */
 export function hermesChatSupportsModel(launch: {
   command: string;
   env: NodeJS.ProcessEnv;
   cwd: string;
 }): Promise<boolean> {
-  return probeHelp(
-    launch.command,
-    ["chat", "--help"],
-    hermesHelpSupportsModel,
-    launch.env,
-    undefined,
-    false,
-    launch.cwd,
-  );
+  return resolveExecutableStatIdentity(launch.command, launch.env).then((statId) => {
+    const cacheKey = statId ? `${statId}\0${launch.cwd}\0${launch.env.PATH ?? ""}` : null;
+    if (cacheKey) {
+      const existing = hermesModelSupportCache.get(cacheKey);
+      if (existing) return existing;
+    }
+    const run = probeHelp(
+      launch.command,
+      ["chat", "--help"],
+      hermesHelpSupportsModel,
+      launch.env,
+      undefined,
+      false,
+      launch.cwd,
+    ).then((supported) => {
+      if (!supported && cacheKey && hermesModelSupportCache.get(cacheKey) === run) {
+        hermesModelSupportCache.delete(cacheKey);
+      }
+      return supported;
+    }, (error: unknown) => {
+      if (cacheKey && hermesModelSupportCache.get(cacheKey) === run) {
+        hermesModelSupportCache.delete(cacheKey);
+      }
+      throw error;
+    });
+    if (cacheKey) {
+      setNewestMapEntry(hermesModelSupportCache, cacheKey, run);
+      trimOldestMapEntries(hermesModelSupportCache, MAX_STAT_KEYED_HELP_PROBES);
+    }
+    return run;
+  });
 }
 
 /** OpenCode is direct-spawned so its own documented capability is authoritative. */

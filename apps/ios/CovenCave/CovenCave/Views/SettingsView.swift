@@ -241,10 +241,16 @@ struct SettingsView: View {
                 Label("Familiar permissions", systemImage: "key.fill")
                     .foregroundStyle(.primary)
             }
+            NavigationLink {
+                ConnectorsSettingsView()
+            } label: {
+                Label("Connectors", systemImage: "link")
+                    .foregroundStyle(.primary)
+            }
         } header: {
             Text("Wards")
         } footer: {
-            Text("Per-familiar project access. Changes from the phone require the desktop opt-in.")
+            Text("Per-familiar project access, and the GitHub and Asana logins your desktop holds. Permission changes from the phone require the desktop opt-in.")
         }
     }
 

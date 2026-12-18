@@ -13,13 +13,13 @@ const foundations = await readFile(new URL("../styles/globals/foundations.css", 
 // 188px expanded size before paint. Chat's contextual sidebar uses that width.
 assert.match(
   shell,
-  /const defaultNavSize =\s*chatContextual \|\| mounted \? `\$\{iconRail \? navOpenWidth : NAV_OPEN_PX\}px` : `\$\{NAV_COLLAPSED_PX\}px`/,
+  /const defaultNavSize =\s*chatContextual \|\| mounted \? `\$\{NAV_OPEN_PX\}px` : `\$\{NAV_COLLAPSED_PX\}px`/,
   "normal nav hydrates fully closed before restoring its expanded size",
 );
 assert.match(
   shell,
-  /id="nav"[\s\S]{0,700}?defaultSize=\{defaultNavSize\}[\s\S]{0,120}?minSize=\{`\$\{iconRail \? navOpenWidth : SHELL_NAV_MIN_PX\}px`\}[\s\S]{0,60}?maxSize=\{`\$\{iconRail \? navOpenWidth : SHELL_NAV_MAX_PX\}px`\}/,
-  "Browser navigation keeps the 188–220px band; native desktop uses its fixed icon width",
+  /id="nav"[\s\S]{0,700}?defaultSize=\{defaultNavSize\}[\s\S]{0,120}?minSize=\{`\$\{SHELL_NAV_MIN_PX\}px`\}[\s\S]{0,60}?maxSize=\{`\$\{SHELL_NAV_MAX_PX\}px`\}/,
+  "Expanded desktop and web navigation use the preferred width band",
 );
 assert.match(
   shell,
@@ -80,18 +80,8 @@ assert.match(
 );
 assert.match(
   shell,
-  /id="right-chat"[\s\S]{0,260}?defaultSize=\{`\$\{preferredRightChatWidth\}px`\}[\s\S]{0,100}?minSize=\{`\$\{RIGHT_CHAT_MIN_PX\}px`\}[\s\S]{0,100}?maxSize=\{`\$\{RIGHT_CHAT_MAX_PX\}px`\}[\s\S]{0,100}?collapsedSize=\{0\}/,
-  "Right Chat is a 280–520px fully collapsible fourth shell panel",
-);
-assert.match(
-  shell,
   /<Panel id="detail" className="shell-detail-panel" minSize=\{`\$\{SHELL_DETAIL_MIN_PX\}px`\}>/,
   "the primary detail keeps a usable pixel minimum",
-);
-assert.match(
-  shell,
-  /meta\.isUserInteraction[\s\S]{0,500}?writeRightChatWidthPref/,
-  "only completed user interactions persist the right-panel width",
 );
 
 // The key bump resets everyone to the new defaults exactly once. v3 retires v2
@@ -108,8 +98,8 @@ assert.match(
 );
 assert.match(
   shell,
-  /const chatContextual = navPolicy === "chat-contextual";\s*const baseGroupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;\s*const layoutGroupId = desktopRightChat \? `\$\{baseGroupId\}\.right-chat` : baseGroupId;\s*const groupId = iconRail \? `\$\{layoutGroupId\}\.icon-nav` : layoutGroupId;/,
-  "Chat contextual layouts keep their base groups and add a dedicated desktop right-chat suffix only when that fourth panel is mounted",
+  /const chatContextual = navPolicy === "chat-contextual";\s*const groupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;/,
+  "Shell reuses the rail-free layout groups",
 );
 
 // Every shell policy closes the navigation fully.

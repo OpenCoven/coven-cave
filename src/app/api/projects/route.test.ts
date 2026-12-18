@@ -16,7 +16,7 @@ const {
 } = await import(guidanceModuleUrl.href);
 const { LOCAL_REQUEST_REQUIRED_CODE } = await import(localRequestModuleUrl.href);
 
-assert.match(listRoute, /seedDefaultProjectsIfEmpty/, "GET /api/projects should seed defaults before listing");
+assert.match(listRoute, /familiarWorkspaceProjects/, "GET /api/projects should reconcile familiar workspaces before listing");
 assert.doesNotMatch(
   listRoute,
   /bootstrapConfiguredFamiliarProjectGrants/,

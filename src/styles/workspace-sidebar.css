@@ -10,12 +10,68 @@
   min-width: 0;
   border-bottom: 0;
 }
-.workspace-sidebar.cnav .cnav__select-enter {
-  flex: none;
-  width: auto;
+/* Each run of one project's chats sits on the tint the Calendar agenda gives
+   a day (.calendar-planner-day in calendar-page.css), with each chat a
+   card on top. */
+.workspace-sidebar.cnav .cnav__project-group {
+  --group-surface: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-base));
+  --row-surface: var(--bg-hover);
+  --row-hover: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-hover));
+  --row-success: color-mix(in oklch, var(--color-success) 60%, var(--text-primary));
+  --row-danger: color-mix(in oklch, var(--color-danger) 60%, var(--text-primary));
+  --row-warning: color-mix(in oklch, var(--color-warning) 60%, var(--text-primary));
+  --row-awaiting: color-mix(in oklch, var(--status-awaiting) 60%, var(--text-primary));
+  --row-blocked: color-mix(in oklch, var(--status-blocked) 60%, var(--text-primary));
+  --row-presence: color-mix(in oklch, var(--accent-presence) 60%, var(--text-primary));
+  margin: 0 var(--space-2) var(--space-1);
+  padding: 0 var(--space-1) var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--group-surface);
+}
+/* Folded, the group is its heading alone. If it holds the open chat it takes
+   the agenda's selected-day tint, since the row's own highlight is hidden. */
+.workspace-sidebar.cnav .cnav__project-group:not(:has(> ul)) { padding-bottom: 0; }
+.workspace-sidebar.cnav .cnav__project-group[data-holds-active]:not(:has(> ul)) {
+  --group-surface: color-mix(in oklch, var(--accent-presence) 16%, var(--bg-base));
+}
+.workspace-sidebar.cnav .cnav__project-heading { margin: 0; }
+.workspace-sidebar.cnav .cnav__project-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--space-8);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font: 600 var(--text-xs) var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+.workspace-sidebar.cnav .cnav__project-toggle:hover { color: var(--text-primary); }
+.workspace-sidebar.cnav .cnav__project-count {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* An open group shows its caret on approach; a folded one always does. */
+.workspace-sidebar.cnav .cnav__project-caret { flex: none; }
+.workspace-sidebar.cnav .cnav__project-toggle[aria-expanded="true"] .cnav__project-caret { opacity: 0; }
+.workspace-sidebar.cnav .cnav__project-toggle:is(:hover, :focus-visible) .cnav__project-caret { opacity: 1; }
+.workspace-sidebar.cnav .cnav__project-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-sidebar.cnav .cnav__project-group > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
   margin: 0;
-  padding: var(--space-2);
-  font-size: var(--text-xs);
+  padding: 0;
 }
 .workspace-sidebar.cnav .cnav__label {
   padding: var(--space-5) var(--space-3) var(--space-2);
@@ -41,40 +97,40 @@
   height: var(--space-1);
   background: var(--color-warning);
 }
-/* Session rows are outlined cards: a head line (project · time), the title,
-   then work context (branch · PR) with live state and runtime on the right.
-   A slim gutter carries the row's status channel — dot, PR badge, glyph or
-   select box — aligned with the title so every title starts at one edge. */
 .workspace-sidebar.cnav {
   --cnav-gutter: var(--space-6);
   --cnav-gutter-mark: var(--space-5);
-  --cnav-gutter-top: calc(var(--space-2) + var(--space-4) + var(--space-1));
+  --cnav-gutter-top: var(--space-2);
 }
+/* Every chat is a card on its group's tint. Pointing lifts the fill; the open
+   chat takes a stronger presence tint and a slim accent edge, so the selection
+   still reads from across the room. */
 .workspace-sidebar.cnav .cnav__thread {
-  margin: 0 var(--space-2) var(--space-1);
+  position: relative;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--bg-subtle);
+  background: var(--row-surface);
   color: var(--text-primary);
   transition: background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard);
 }
 .workspace-sidebar.cnav .cnav__thread:hover,
 .workspace-sidebar.cnav .cnav__thread:focus-within {
-  background: var(--bg-hover);
-  border-color: var(--border-strong);
+  background: var(--row-hover);
 }
 .workspace-sidebar.cnav .cnav__thread.is-active {
-  --cnav-active-background: color-mix(in oklch, var(--color-warning) 6%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklch, var(--accent-presence) 24%, var(--bg-hover));
   background: var(--cnav-active-background);
-  border-color: var(--border-strong);
+  border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-presence);
 }
 .workspace-sidebar.cnav .cnav__thread::before,
 .workspace-sidebar.cnav .cnav__thread::after,
 .workspace-sidebar.cnav .cnav__tick,
-.workspace-sidebar.cnav .cnav__attention-tick,
-.workspace-sidebar.cnav .cnav__thread-proj { display: none; }
+.workspace-sidebar.cnav .cnav__attention-tick { display: none; }
 .workspace-sidebar.cnav .cnav__thread-main {
   min-height: 0;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--cnav-gutter);
@@ -88,7 +144,7 @@
   margin: 0;
   transform: translate(-50%, -50%);
 }
-.workspace-sidebar.cnav .cnav__thread-main > .cnav__lead:not(.cnav__select-box) { color: var(--text-muted); }
+.workspace-sidebar.cnav .cnav__thread-main > .cnav__lead { color: var(--text-muted); }
 .workspace-sidebar.cnav .cnav__pr-badge {
   position: absolute;
   left: var(--space-1);
@@ -104,28 +160,23 @@
 .workspace-sidebar.cnav .cnav__thread--flat.is-active.cnav__thread--pr:not([data-attention="none"]) .cnav__pr-badge {
   margin-left: 0;
 }
-.workspace-sidebar.cnav .cnav__thread:has([role="checkbox"]) .cnav__pr-badge { display: none; }
 .workspace-sidebar.cnav .cnav__thread-copy { gap: var(--space-1); }
-.workspace-sidebar.cnav .cnav__thread-head {
-  order: -1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--space-4);
-  font-size: var(--text-2xs);
-  line-height: 1.3;
-}
-.workspace-sidebar.cnav .cnav__thread-project {
-  flex: 1 1 auto;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
 .workspace-sidebar.cnav .cnav__thread-title {
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.35;
   color: var(--text-primary);
+}
+/* Status and pull request colors are tuned for the page, not for a filled
+   card. Deepen them here so this small text keeps 4.5:1 in both themes; the
+   rules that pick a color per state stay where they are. */
+.workspace-sidebar.cnav .cnav__thread-context {
+  --color-success: var(--row-success);
+  --color-danger: var(--row-danger);
+  --color-warning: var(--row-warning);
+  --status-awaiting: var(--row-awaiting);
+  --status-blocked: var(--row-blocked);
+  --accent-presence: var(--row-presence);
 }
 /* The context line is tall enough for the 32px row actions revealed over its
    trailing edge, so they never cover the title. */
@@ -159,12 +210,19 @@
   bottom: 0;
   right: var(--space-1);
   border-radius: var(--radius-control);
-  background: var(--bg-hover);
+  background: var(--row-hover);
 }
-@container cnav (max-width: 212px) {
-  .workspace-sidebar.cnav .cnav__thread-avatar { display: none; }
+/* On the open chat the actions wear its tint, so they read as part of the row. */
+.workspace-sidebar.cnav .cnav__thread.is-active .cnav__row-actions {
+  background: var(--cnav-active-background);
 }
 @media (hover: none), (pointer: coarse) {
+  .workspace-sidebar.cnav .cnav__project-toggle { min-height: var(--touch-target); }
+  .workspace-sidebar.cnav .cnav__project-toggle[aria-expanded="true"] .cnav__project-caret { opacity: 1; }
   .workspace-sidebar.cnav .cnav__row-actions { position: static; opacity: 1; pointer-events: auto; flex-wrap: wrap; }
   .workspace-sidebar.cnav .cnav__runtime { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar.cnav .cnav__thread { transition: none; }
 }

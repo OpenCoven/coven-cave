@@ -1198,3 +1198,99 @@ test("history projection is idempotent and preserves ambiguity in the stored has
   original.turns[0].tools.push({ id: nativeId, name: "Read", status: "ok", output: "Safe output" });
   assert.equal(findDisplayToolOutput(original, tools[0].id).kind, "ambiguous", "different stored IDs cannot silently merge even with equal outputs");
 });
+
+test("resume metadata changes the web history ETag even with unchanged turns, and a stale watcher does not attach to the replacement", async () => {
+  const { registerChatRun, unregisterChatRun } = await import("@/lib/server/chat-stop-registry");
+  const { openRunBuffer } = await import("@/lib/server/chat-stream-buffer");
+  const id = "history-resume-replacement";
+  const url = "http://localhost/api/chat/conversation/" + id;
+  const history = (etag?: string) => GET(new Request(url + "?toolOutputs=recent", {
+    headers: etag ? { "if-none-match": etag } : undefined,
+  }), paramsFor(id));
+  writeConversation(id, [{ id: "prior", role: "assistant", text: "Prior turn", createdAt: "2026-06-01T00:00:00Z" }]);
+  const idle = await history();
+  const runId = "current-run";
+  const owner = registerChatRun([id, runId], () => {}, { runId });
+  let attachments = 0;
+  const buffer = openRunBuffer([id, runId], { attach: () => { attachments++; }, detach: () => {} }, owner);
+  try {
+    const active = await history(idle.headers.get("etag"));
+    assert.equal(active.status, 200);
+    assert.deepEqual((await active.json()).running, { runId });
+    const activeTag = active.headers.get("etag");
+    assert.notEqual(activeTag, idle.headers.get("etag"));
+    assert.equal((await history(activeTag)).status, 304);
+    const stale = await GET(new Request(url + "?watch=settlement", {
+      headers: { "x-cave-observed-run": "previous-run" }, signal: AbortSignal.timeout(1000),
+    }), paramsFor(id));
+    assert.equal(stale.status, 204);
+    assert.equal(await stale.text(), "");
+    assert.equal(attachments, 0);
+    unregisterChatRun(owner);
+    const settled = await history(activeTag);
+    assert.equal(settled.status, 200);
+    assert.equal((await settled.json()).running, undefined);
+  } finally {
+    buffer.finish();
+    unregisterChatRun(owner);
+  }
+});
+
+test("history keeps linked context through active, full and JSONL reads; watches never serve history", async () => {
+  const { recordSessionFamiliar } = await import("@/lib/cave-config");
+  const { registerChatRun, unregisterChatRun } = await import("@/lib/server/chat-stop-registry");
+  const id = "linked-context-recovery";
+  const url = "http://localhost/api/chat/conversation/" + id;
+  const get = (query = "", headers = {}) => GET(new Request(url + query, { headers }), paramsFor(id));
+  const github = { id: "issue", kind: "issue", repo: "OpenCoven/coven-cave", number: 6592,
+    title: "Reload", url: "https://github.com/OpenCoven/coven-cave/issues/6592", labels: [] };
+  const card = { id: "reload-card", title: "Reload", status: "running", lifecycle: "running",
+    notes: "", priority: "medium", familiarId: "milo", sessionId: id, cwd: null, projectId: null,
+    links: [], github: [github], asana: [], labels: [], steps: [], needsHuman: false,
+    createdAt: "2026-06-01T00:00:00Z", updatedAt: "2026-06-01T00:00:00Z" };
+  writeFileSync(BOARD_PATH, JSON.stringify({ version: 1, cards: [card] }));
+  writeConversation(id, [{ id: "u", role: "user", text: "Hello", createdAt: card.createdAt,
+    responseMetadata: { runtime: "private-context-marker" } }]);
+  const owner = registerChatRun([id, "active-run"], () => {}, { runId: "active-run" });
+  const priorHome = process.env.OPENCLAW_HOME;
+  process.env.OPENCLAW_HOME = join(TMP, "openclaw-fixture");
+  try {
+    for (const query of ["", "?toolOutputs=recent"]) {
+      const response = await get(query);
+      assert.equal(response.status, 200);
+      const json = await response.json();
+      assert.equal(json.context.task.id, card.id);
+      assert.equal(json.context.github[0].url, github.url);
+      assert.equal(json.conversation.turns[0].text, "Hello");
+      assert.equal(json.conversation.turns[0].responseMetadata, undefined);
+      assert.deepEqual(json.running, query ? { runId: "active-run" } : undefined);
+      assert.equal((await get(query, { "if-none-match": response.headers.get("etag") })).status, 304);
+    }
+    rmSync(conversationPath(id));
+    const watch = () => get("?watch=settlement", { "x-cave-observed-run": "active-run" });
+    const boardOnly = await watch();
+    assert.equal(boardOnly.status, 204);
+    assert.equal(await boardOnly.text(), "");
+    const contextOnly = await (await get()).json();
+    assert.equal(contextOnly.conversation, null);
+    assert.equal(contextOnly.context.task.id, card.id);
+
+    const sessions = join(process.env.OPENCLAW_HOME, "agents", "milo", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(join(sessions, id + ".jsonl"), JSON.stringify({ type: "message", id: "imported",
+      parentId: null, timestamp: card.createdAt, message: { role: "user", content: "Imported" } }));
+    await recordSessionFamiliar(id, "milo");
+    const jsonl = await (await get()).json();
+    assert.equal(jsonl.conversation.turns[0].text, "Imported");
+    assert.equal(jsonl.context.task.id, card.id);
+    assert.equal(jsonl.context.github[0].url, github.url);
+    const jsonlWatch = await watch();
+    assert.equal(jsonlWatch.status, 204);
+    assert.equal(jsonlWatch.headers.get("cache-control"), "no-store");
+    assert.equal(await jsonlWatch.text(), "");
+  } finally {
+    unregisterChatRun(owner);
+    if (priorHome === undefined) delete process.env.OPENCLAW_HOME;
+    else process.env.OPENCLAW_HOME = priorHome;
+  }
+});

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { useProjects } from "@/lib/use-projects";
 import { useProjectFamiliars } from "@/lib/use-project-familiars";
 import { isProjectPickerReady } from "@/lib/project-scope";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { PropertyPill } from "@/components/ui/property-pill";
 import { StandardSelect } from "@/components/ui/select";
 import {
   STATUSES,
@@ -60,6 +62,7 @@ export function NewCardModal({
   defaultLabels,
   onCreate,
 }: Props) {
+  const formId = useId();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<CardStatus>(defaultStatus);
@@ -73,7 +76,7 @@ export function NewCardModal({
   const [endDate, setEndDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const wasOpenRef = useRef(open);
+  const wasOpenRef = useRef(false);
   const opening = open && !wasOpenRef.current;
   const coarse = useIsCoarsePointer();
 
@@ -96,10 +99,8 @@ export function NewCardModal({
   // defaults before the browser can paint that stale familiar's projects.
   useLayoutEffect(() => {
     wasOpenRef.current = open;
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
+    // Defaults can refresh with the roster while the operator is typing.
+    if (!opening) return;
     setTitle(defaultTitle ?? "");
     setNotes(defaultNotes ?? "");
     setStatus(defaultStatus);
@@ -112,7 +113,7 @@ export function NewCardModal({
     setStartDate("");
     setEndDate("");
     setError(null);
-  }, [open, defaultStatus, defaultFamiliarId, defaultTitle, defaultLinks, defaultNotes, defaultLabels]);
+  }, [open, opening, defaultStatus, defaultFamiliarId, defaultTitle, defaultLinks, defaultNotes, defaultLabels]);
 
   useEffect(() => {
     if (!projectId || !familiarId || !eligibleFamiliarsLoaded) return;
@@ -202,45 +203,13 @@ export function NewCardModal({
     }
   };
 
-  const familiarLabel =
-    familiars.find((f) => f.id === familiarId)?.display_name ?? "Default familiar";
-  const sessionLabel =
-    sessions.find((s) => s.id === sessionId)?.title ?? null;
-  const projectLabel = selectedProject?.name ?? null;
+  const metadataCount = [sessionId, startDate, endDate, links.trim(), labels.trim()].filter(Boolean).length;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      wide
-      breadcrumb={["Tasks", "New task"]}
-      footerPills={
-        <>
-          <PropertyPill
-            icon="ph:circle"
-            label={`Status: ${cap(status)}`}
-            filled
-            title="Status (set in fields above)"
-          />
-          <PropertyPill
-            icon="ph:circle-fill"
-            label={`Priority: ${cap(priority)}`}
-            filled
-            title="Priority (set in fields above)"
-          />
-          <PropertyPill
-            icon="ph:sparkle"
-            label={familiarLabel}
-            filled={familiarId !== null}
-          />
-          {sessionLabel ? (
-            <PropertyPill icon="ph:chat-circle-dots" label={sessionLabel} filled />
-          ) : null}
-          {projectLabel ? (
-            <PropertyPill icon="ph:folder" label={projectLabel} filled />
-          ) : null}
-        </>
-      }
+      title="New task"
       footerActions={
         <>
           <Button
@@ -251,163 +220,176 @@ export function NewCardModal({
           </Button>
           <Button
             variant="primary"
-            onClick={create}
+            type="submit"
+            form={formId}
             disabled={!title.trim() || busy || !projectSelectionValid}
           >
-            {busy ? "Creating…" : "Create"}
+            {busy ? "Creating…" : "Create task"}
           </Button>
         </>
       }
     >
-      <Field label="Title">
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Task title"
-          autoFocus={!coarse}
-          className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-        />
-      </Field>
-
-      <Field label="Notes">
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Notes, acceptance criteria, links"
-          rows={6}
-          className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-        />
-      </Field>
-
-      <div className="mb-4 grid grid-cols-2 gap-4">
-        <Field label="Status">
-          <Select
-            value={status}
-            onChange={(v) => setStatus(v as CardStatus)}
-            options={STATUSES.map((s) => ({ value: s, label: cap(s) }))}
-          />
-        </Field>
-        <Field label="Priority">
-          <Select
-            value={priority}
-            onChange={(v) => setPriority(v as CardPriority)}
-            options={PRIORITIES.map((p) => ({ value: p, label: cap(p) }))}
-          />
-        </Field>
-
-        <Field label="Project">
-          <Select
-            value={projectPickerReady ? projectId ?? "" : ""}
-            onChange={(v) => {
-              // With a familiar already selected, this list is server-scoped
-              // to its session-launch access, so the familiar remains valid.
-              // The linked session can still belong to another project.
-              setProjectId(v || null);
-              setSessionId(null);
-            }}
-            options={projectOptions}
-            disabled={!projectPickerReady}
-          />
-        </Field>
-
-        <Field label="Familiar">
-          <Select
-            value={familiarPickerReady ? familiarId ?? "" : ""}
-            onChange={(v) => {
-              setFamiliarId(v || null);
-              setSessionId(null);
-            }}
-            options={familiarOptions}
-            disabled={!familiarPickerReady}
-          />
-        </Field>
-      </div>
-
-      {/* Optional metadata lives behind a disclosure so the default modal
-          stays a short title/notes/pickers form. Open it when a caller
-          prefilled links or labels so they aren't hidden. */}
-      <details className="mb-4" open={Boolean(defaultLinks?.length || defaultLabels?.length)}>
-        <summary className="focus-ring mb-2 cursor-pointer select-none text-[length:var(--text-2xs)] uppercase tracking-widest text-muted-foreground hover:text-foreground">
-          More options
-        </summary>
-
-        <Field label="Session (optional)">
-          <Select
-            value={sessionId ?? ""}
-            onChange={(v) => setSessionId(v || null)}
-            options={[
-              { value: "", label: "No linked session" },
-              ...eligibleSessions.slice(0, 30).map((s) => ({
-                value: s.id,
-                label: `${s.title || "(untitled)"} · ${s.harness}`,
-              })),
-            ]}
-          />
-        </Field>
-
-        <div className="mb-4 grid grid-cols-2 gap-4">
-          <Field label="Start date">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
+      <form id={formId} className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void create(); }}>
+        <div className="grid gap-3">
+          <Field label="Title">
+            <CovenInput
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="What needs to be done?"
+              required
+              autoFocus={!coarse}
             />
           </Field>
-          <Field label="End date">
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
+
+          <Field label="Notes">
+            <CovenTextarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add context or acceptance criteria"
+              className="resize-y"
+              rows={3}
             />
           </Field>
         </div>
 
-        <Field label="Links">
-          <textarea
-            value={links}
-            onChange={(e) => setLinks(e.target.value)}
-            placeholder="One link per line, e.g. https://github.com/owner/repo/pull/123"
-            rows={3}
-            className="w-full resize-y rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-          />
-        </Field>
+        <fieldset className="min-w-0 border-0 border-t border-border pt-3">
+          <legend className="pr-2 text-sm font-medium text-foreground">Task properties</legend>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <Field label="Status">
+              <Select
+                label="Status"
+                value={status}
+                onChange={(v) => setStatus(v as CardStatus)}
+                options={STATUSES.map((s) => ({ value: s, label: cap(s) }))}
+              />
+            </Field>
+            <Field label="Priority">
+              <Select
+                label="Priority"
+                value={priority}
+                onChange={(v) => setPriority(v as CardPriority)}
+                options={PRIORITIES.map((p) => ({ value: p, label: cap(p) }))}
+              />
+            </Field>
 
-        <Field label="Labels">
-          <input
-            value={labels}
-            onChange={(e) => setLabels(e.target.value)}
-            placeholder="ui, docs"
-            className="w-full rounded-[var(--radius-control)] border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong"
-          />
-        </Field>
-      </details>
+            <Field label="Project">
+              <Select
+                label="Project"
+                value={projectPickerReady ? projectId ?? "" : ""}
+                onChange={(v) => {
+                  // With a familiar already selected, this list is server-scoped
+                  // to its session-launch access, so the familiar remains valid.
+                  // The linked session can still belong to another project.
+                  setProjectId(v || null);
+                  setSessionId(null);
+                }}
+                options={projectOptions}
+                disabled={!projectPickerReady}
+              />
+            </Field>
 
-      {error ? (
-        <div className="mb-3 rounded-[var(--radius-control)] border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-          {error}
-        </div>
-      ) : null}
+            <Field label="Familiar">
+              <Select
+                label="Familiar"
+                value={familiarPickerReady ? familiarId ?? "" : ""}
+                onChange={(v) => {
+                  setFamiliarId(v || null);
+                  setSessionId(null);
+                }}
+                options={familiarOptions}
+                disabled={!familiarPickerReady}
+              />
+            </Field>
+          </div>
+        </fieldset>
+
+        {/* Optional metadata lives behind a disclosure so the default modal
+            stays a short title/notes/pickers form. Open it when a caller
+            prefilled links or labels so they aren't hidden. */}
+        <Disclosure
+          defaultOpen={Boolean(defaultLinks?.length || defaultLabels?.length)}
+          summary="More options"
+          preview={metadataCount ? `${metadataCount} of 5 set` : "Session, dates, links, labels"}
+        >
+          <DisclosureSection>
+            <Field label="Session (optional)">
+              <Select
+                label="Session"
+                value={sessionId ?? ""}
+                onChange={(v) => setSessionId(v || null)}
+                options={[
+                  { value: "", label: "No linked session" },
+                  ...eligibleSessions.slice(0, 30).map((s) => ({
+                    value: s.id,
+                    label: `${s.title || "(untitled)"} · ${s.harness}`,
+                  })),
+                ]}
+              />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Start date">
+                <CovenInput
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </Field>
+              <Field label="End date">
+                <CovenInput
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </Field>
+            </div>
+
+            <Field label="Links">
+              <CovenTextarea
+                value={links}
+                onChange={(e) => setLinks(e.target.value)}
+                placeholder="One link per line"
+                rows={2}
+              />
+            </Field>
+
+            <Field label="Labels">
+              <CovenInput
+                value={labels}
+                onChange={(e) => setLabels(e.target.value)}
+                placeholder="ui, docs"
+              />
+            </Field>
+          </DisclosureSection>
+        </Disclosure>
+
+        {error ? (
+          <div role="alert" className="text-sm text-destructive">
+            {error}
+          </div>
+        ) : null}
+      </form>
     </Modal>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="mb-4 block">
-      <div className="mb-1.5 text-[length:var(--text-2xs)] uppercase tracking-widest text-muted-foreground">{label}</div>
+    <label className="grid min-w-0 gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );
 }
 
 function Select({
+  label,
   value,
   onChange,
   options,
   disabled = false,
 }: {
+  label: string;
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string; disabled?: boolean }[];
@@ -415,12 +397,12 @@ function Select({
 }) {
   return (
     <StandardSelect
-      label="Choose value"
+      label={`${label}: ${options.find((option) => option.value === value)?.label ?? value}`}
       value={value}
       onChange={onChange}
       options={options}
       disabled={disabled}
-      className="w-full border-border bg-background px-3 py-2 text-sm text-foreground focus:border-border-strong"
+      className="min-h-9 w-full rounded-[var(--radius-control)] border border-input bg-background px-3 text-sm text-foreground hover:bg-muted pointer-coarse:min-h-11"
     />
   );
 }

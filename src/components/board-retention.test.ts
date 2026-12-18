@@ -11,7 +11,7 @@ const restore = await readFile(new URL("../app/api/board/restore/route.ts", impo
 
 // ── Both removal paths delete what was asked ────────────────────────────────
 assert.doesNotMatch(view, /beadRef|Unlink to delete|linked task/, "no card is held back by a Beads link");
-assert.match(view, /const snapshot = doneCards;/, "Clear done removes every done card");
+assert.match(view, /const snapshot = columnCards.filter/, "Clear done removes completed cards from the requested column");
 assert.match(view, /const toRemove = requested;/, "bulk delete removes every requested card");
 
 // ── Undo restores rather than re-creates ────────────────────────────────────

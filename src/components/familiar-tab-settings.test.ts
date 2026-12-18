@@ -8,8 +8,8 @@ const identity = readFileSync(new URL("./familiar-studio-identity-tab.tsx", impo
 const styles = readFileSync(new URL("../styles/familiar-settings-navigation.css", import.meta.url), "utf8");
 
 assert.match(surface, /import \{ FamiliarSettingsSection \} from "@\/components\/familiar-tab-settings"/);
-assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "analytics" \| "memory" \| "settings"/);
-assert.match(surface, /\{ id: "settings", label: "Settings" \}/);
+assert.match(surface, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "projects" \| "settings"/);
+assert.match(surface, /\{ id: "settings", label: "Studio" \}/);
 assert.match(surface, /section === "settings" \? \([\s\S]{0,120}?<FamiliarSettingsSection/);
 assert.match(surface, /<FamiliarSettingsSection[\s\S]{0,500}?familiar=\{familiar\}/);
 assert.match(surface, /consumeFamiliarSettingsPending/);
@@ -20,11 +20,13 @@ assert.match(settings, /export function FamiliarSettingsSection\(/);
 assert.match(settings, /FamiliarStudioIdentityTab/);
 assert.match(settings, /FamiliarStudioBrainTab/);
 assert.match(settings, /FamiliarStudioMemoryTab/);
-// Projects moved wholesale to Chat → Projects (cave-2tmly): no grant matrix,
-// no access-groups section, and a `projects` target redirects there.
+// Projects is its own section of the Familiar page (cave-2tmly, #6731): no
+// grant matrix, no access-groups section, and a `projects` target switches to
+// that section.
 assert.doesNotMatch(settings, /FamiliarStudioProjectsTab/);
 assert.doesNotMatch(settings, /AccessGroupsSection/);
-assert.match(settings, /CHAT_OPEN_PROJECTS_EVENT/);
+assert.match(settings, /if \(initialTab === "projects"\) onOpenProjects\?\.\(\);/);
+assert.doesNotMatch(settings, /PROJECTS_EVENT|ProjectsTabPending|ProjectsPending/, "Settings does not navigate for Projects: the page switches sections");
 assert.match(settings, /ChatSettingsView/);
 assert.doesNotMatch(
   settings,
@@ -50,7 +52,7 @@ assert.match(settings, /identityVisited \|\| displayedTab === "identity"/,
 assert.doesNotMatch(settings, /<Activity/,
   "hiding Identity must not run undoable lifecycle transaction cleanup");
 assert.match(settings, /orientation="vertical"/);
-assert.match(settings, /Settings section/);
+assert.match(settings, /Studio section/);
 for (const editor of ["FamiliarStudioIdentityTab", "FamiliarStudioBrainTab", "FamiliarStudioMemoryTab", "VaultPanel", "ChatSettingsView"]) {
   assert.match(settings, new RegExp(`const ${editor} = dynamic\\(`), `${editor} loads on demand`);
 }

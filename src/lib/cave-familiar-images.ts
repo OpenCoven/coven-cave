@@ -1,17 +1,13 @@
 "use client";
 
+import { readStoredObject } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
+import { createStoreBroadcast } from "./store-broadcast.ts";
 import { avatarStorage } from "@/lib/avatar-idb";
+import { avatarImageRejection } from "./avatar-image-policy.ts";
 
 const LEGACY_IMAGES_KEY = "cave:familiar-images:v1";
 const CHANNEL_NAME = "cave:familiar-images";
-export const MAX_FAMILIAR_IMAGE_DATAURL_BYTES = Math.floor(2 * 1024 * 1024 * 4 / 3) + 100;
-const ALLOWED_MIMES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/svg+xml",
-]);
 
 export type FamiliarImage = {
   dataUrl: string;
@@ -65,41 +61,19 @@ function applyHostAvatar(id: string, avatarUrl: string | null): void {
   }
 }
 
-let channel: BroadcastChannel | null = null;
-function ensureChannel(): void {
-  if (channel || typeof BroadcastChannel === "undefined") return;
-  channel = new BroadcastChannel(CHANNEL_NAME);
-  channel.onmessage = (event: MessageEvent<AvatarBroadcast>) => {
-    const message = event.data;
-    if (
-      message &&
-      typeof message === "object" &&
-      typeof message.id === "string" &&
-      (typeof message.avatarUrl === "string" || message.avatarUrl === null)
-    ) {
-      applyHostAvatar(message.id, message.avatarUrl);
-    }
-  };
-  (channel as { unref?: () => void }).unref?.();
-}
-
-function broadcast(message: AvatarBroadcast): void {
-  ensureChannel();
-  channel?.postMessage(message);
-}
+const updates = createStoreBroadcast<AvatarBroadcast>(CHANNEL_NAME, (message) => {
+  if (
+    message &&
+    typeof message === "object" &&
+    typeof message.id === "string" &&
+    (typeof message.avatarUrl === "string" || message.avatarUrl === null)
+  ) {
+    applyHostAvatar(message.id, message.avatarUrl);
+  }
+});
 
 function readLegacyLocalStorage(): ImageMap | null {
-  try {
-    const raw = window.localStorage.getItem(LEGACY_IMAGES_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as ImageMap;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return readStoredObject<FamiliarImage>(LEGACY_IMAGES_KEY);
 }
 
 async function hostAvatarUrls(): Promise<Record<string, string> | null> {
@@ -156,7 +130,7 @@ async function uploadFamiliarAvatar(
 
 async function hydrate(): Promise<void> {
   if (typeof window === "undefined") return;
-  ensureChannel();
+  updates.listen();
 
   const pending = await avatarStorage().getAll("familiarImages");
   const legacy = readLegacyLocalStorage();
@@ -247,12 +221,8 @@ export async function setFamiliarImage(
   id: string,
   image: { dataUrl: string; mime: string },
 ): Promise<SetResult> {
-  if (!ALLOWED_MIMES.has(image.mime)) {
-    return { ok: false, reason: "Unsupported format. Use PNG, JPEG, WebP, or SVG." };
-  }
-  if (image.dataUrl.length > MAX_FAMILIAR_IMAGE_DATAURL_BYTES) {
-    return { ok: false, reason: "Image too large (max 2MB)." };
-  }
+  const reason = avatarImageRejection(image);
+  if (reason) return { ok: false, reason };
   await ensureHydrated();
 
   const result = await uploadFamiliarAvatar(id, image);
@@ -260,7 +230,7 @@ export async function setFamiliarImage(
 
   await avatarStorage().delete("familiarImages", id).catch(() => {});
   applyHostAvatar(id, result.avatarUrl);
-  broadcast({ id, avatarUrl: result.avatarUrl });
+  updates.send({ id, avatarUrl: result.avatarUrl });
   return { ok: true };
 }
 
@@ -282,7 +252,7 @@ export async function clearFamiliarImage(id: string): Promise<SetResult> {
 
   await avatarStorage().delete("familiarImages", id).catch(() => {});
   applyHostAvatar(id, null);
-  broadcast({ id, avatarUrl: null });
+  updates.send({ id, avatarUrl: null });
   return { ok: true };
 }
 

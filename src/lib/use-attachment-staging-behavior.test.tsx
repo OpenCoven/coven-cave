@@ -15,10 +15,11 @@ const file = (name) => new File(["evidence"], name, { type: "text/plain" });
 const captured = (f) => ({ id: f.name, name: f.name, type: f.type, text: "evidence", size: f.size });
 const image = (name) => new File(["image"], name, { type: "image/png" });
 beforeEach(async () => {
+  vi.stubGlobal("window", new EventTarget());
   vi.mocked(fileToAttachment).mockReset().mockImplementation(async (f) => captured(f));
   await act(async () => { renderer = create(createElement(Probe)); });
 });
-afterEach(async () => { await act(async () => renderer.unmount()); });
+afterEach(async () => { await act(async () => renderer.unmount()); vi.unstubAllGlobals(); });
 test("one unreadable file does not discard readable siblings or escape as an unhandled rejection", async () => {
   vi.mocked(fileToAttachment).mockImplementation(async (f) => {
     if (f.name === "bad.txt") throw new Error("file read failed");

@@ -15,7 +15,8 @@ import {
   type PrivateStateOverlap,
 } from "./cave-private-state.ts";
 import { withCaveHomeReconciledStore, withCaveHomeReconciledStores } from "./server/cave-home-migration.ts";
-import { writeJsonAtomic } from "./server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
+import { invalidateCachedStore, readCachedStore } from "./server/store-read-cache.ts";
 
 import { loadProjects, projectForRoot, withProjectRegistryMutex, type ProjectRootChangeGuard } from "./cave-projects.ts";
 import type { CaveProject } from "./cave-projects-types.ts";
@@ -240,17 +241,10 @@ async function readJsonFile<T>(filePath: string): Promise<T | null> {
 async function writeJsonFile(filePath: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, JSON.stringify(value, null, 2), "utf8");
+  invalidateCachedStore(filePath);
 }
 
-let writeMutex: Promise<unknown> = Promise.resolve();
-function withWriteMutex<T>(fn: () => Promise<T>): Promise<T> {
-  const next = writeMutex.then(fn, fn);
-  writeMutex = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
+const withWriteMutex = createTransactionQueue();
 
 function withProjectPermissionsStore<T>(operation: () => Promise<T>): Promise<T> {
   if (process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE) return operation();
@@ -289,9 +283,11 @@ async function loadHumanPermissionConfigUnlocked(): Promise<HumanPermissionConfi
 }
 
 export async function loadHumanPermissionConfig(): Promise<HumanPermissionConfigFile> {
-  const config = process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE
-    ? await loadHumanPermissionConfigUnlocked()
-    : await withCaveHomeReconciledStore("cave-permission-config.json", loadHumanPermissionConfigUnlocked);
+  const config = await readCachedStore(humanPermissionConfigPath(), () =>
+    process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE
+      ? loadHumanPermissionConfigUnlocked()
+      : withCaveHomeReconciledStore("cave-permission-config.json", loadHumanPermissionConfigUnlocked),
+  );
   const fromEnv = process.env.CAVE_SUPREME_FAMILIAR_ID?.trim();
   if (fromEnv) return { ...config, supremeFamiliarId: fromEnv };
   return config;
@@ -376,10 +372,19 @@ function normalizeAccessGroup(group: Partial<FamiliarAccessGroup>): FamiliarAcce
 }
 
 async function loadProjectPermissionsUnlocked(): Promise<ProjectPermissionsFile> {
-  const parsed = await readJsonFile<
-    Partial<ProjectPermissionsFile> & { version?: number }
-  >(permissionsFilePath());
-  if (!parsed) return emptyFile();
+  let parsed: Partial<ProjectPermissionsFile>;
+  try {
+    parsed = JSON.parse(await readFile(permissionsFilePath(), "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyFile();
+    throw error;
+  }
+  // v1 predates groups. A failed read or a broken grant list must never
+  // become an empty, writable snapshot.
+  if (!Array.isArray(parsed?.projectGrants) ||
+      (parsed.accessGroups !== undefined && !Array.isArray(parsed.accessGroups))) {
+    throw new Error("Unreadable project permission store");
+  }
   const file: ProjectPermissionsFile = {
     version: 2,
     projectGrants: Array.isArray(parsed.projectGrants)
@@ -404,7 +409,13 @@ async function loadProjectPermissionsUnlocked(): Promise<ProjectPermissionsFile>
 }
 
 export async function loadProjectPermissions(): Promise<ProjectPermissionsFile> {
-  return withProjectPermissionsStore(loadProjectPermissionsUnlocked);
+  const file = await readCachedStore(permissionsFilePath(), () =>
+    withProjectPermissionsStore(loadProjectPermissionsUnlocked),
+  );
+  // Keep delayed grant acceptance converging on wall-clock deadlines even
+  // when served from the short-TTL read cache.
+  materializeDueGrantProposals(file, new Date());
+  return file;
 }
 
 /**
@@ -1083,6 +1094,31 @@ export async function repairOrphanProjectPermissions(): Promise<ProjectPermissio
   });
 }
 
+/** Initialize an automatically registered workspace once. Never restore revoked
+ * grants or downgrade an existing group or direct grant on subsequent reads. */
+export async function bootstrapWorkspaceAccess(familiarId: string, projectId: string, root: string): Promise<void> {
+  const initialized = (file: ProjectPermissionsFile) =>
+    effectiveProjectAccess(file, familiarId, projectId).level != null ||
+    file.grantAudit.some(entry => entry.familiarId === familiarId && entry.projectId === projectId);
+  if (initialized(await loadProjectPermissions())) return;
+  await withRegistryAndGrants(async projects => {
+    const project = projects.find(entry => entry.id === projectId);
+    if (!project?.workspaceOwnerId || project.rootRealpath !== root || canonicalPathForOverlap(project.root) !== root || overlapsCavePrivateState(root)) return;
+    // An automatic grant must not confer access to another registered folder.
+    if (projects.some(other => other.id !== projectId && [other.root, other.rootRealpath].some(value => {
+      if (!value) return false;
+      const folder = canonicalPathForOverlap(value);
+      return folder === root || folder.startsWith(root + path.sep) || root.startsWith(folder + path.sep);
+    }))) return;
+    const file = await loadProjectPermissionsUnlocked();
+    if (initialized(file)) return;
+    const grant = { familiarId, projectId, source: "bootstrap", access: "write" } as const;
+    ensureProjectGrant(file, grant);
+    recordGrantChange(file, { ...grant, from: null, to: grant.access, kind: "bootstrap", actor: "system" });
+    await saveProjectPermissions(file);
+  });
+}
+
 export async function bootstrapSupremeProjectGrants(projects: CaveProject[]): Promise<void> {
   const { supremeFamiliarId } = await loadHumanPermissionConfig();
   for (const project of projects) {
@@ -1305,6 +1341,7 @@ export async function createAccessGroup(input: {
 
 export async function updateAccessGroup(input: {
   groupId: string;
+  projectGrant?: { projectId: string; access: ProjectAccessLevel | null; expectedAccess: ProjectAccessLevel | null };
   name?: string;
   description?: string | null;
   memberFamiliarIds?: string[];
@@ -1316,11 +1353,21 @@ export async function updateAccessGroup(input: {
     const file = await loadProjectPermissionsUnlocked();
     const group = file.accessGroups.find((candidate) => candidate.id === input.groupId);
     if (!group) throw new AccessGroupNotFoundError();
+    let projectGrants = input.projectGrants;
+    if (input.projectGrant) {
+      const { projectId, expectedAccess, access } = input.projectGrant;
+      const existing = group.projectGrants.find(grant => grant.projectId === projectId);
+      const current = existing ? normalizeAccessLevel(existing.access) : null;
+      if (current !== expectedAccess) throw new StaleGrantError(current);
+      if (!projects.some(project => project.id === projectId)) throw new Error("Project no longer registered");
+      projectGrants = group.projectGrants.filter(grant => grant.projectId !== projectId);
+      if (access) projectGrants.push({ projectId, access });
+    }
     // Every project the group could grant after this edit: new members inherit
     // its existing grants too.
     const overlapping = privateStateProjects(projects, [
       ...group.projectGrants.map((grant) => grant.projectId),
-      ...(input.projectGrants ?? []).map((grant) => grant?.projectId?.trim?.() ?? ""),
+      ...(projectGrants ?? []).map((grant) => grant?.projectId?.trim?.() ?? ""),
     ]);
     // Snapshot BEFORE the in-place edit — members and grants are rewritten
     // wholesale, so the prior side is otherwise unrecoverable.
@@ -1341,7 +1388,7 @@ export async function updateAccessGroup(input: {
     if (input.memberFamiliarIds !== undefined) {
       group.memberFamiliarIds = normalizeMemberIds(input.memberFamiliarIds);
     }
-    group.projectGrants = normalizeGroupGrants(input.projectGrants, group.projectGrants);
+    group.projectGrants = normalizeGroupGrants(projectGrants, group.projectGrants);
     group.updatedAt = new Date().toISOString();
     const pairs = groupPairs(priorShape, group);
     // Recompute "before" against the pre-edit shape: swap the prior members and

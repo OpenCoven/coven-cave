@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Icon } from "@/lib/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   resolveSpeechPlan,
   speechRequestFor,
@@ -182,30 +182,23 @@ export function SpeakBubble({
     };
   });
 
+  if (hidden) return null;
+
   return (
-    <button
-      type="button"
-      hidden={hidden}
+    <IconButton
+      size="xs"
+      icon={
+        state === "playing"
+          ? "ph:stop-fill"
+          : state === "loading"
+            ? "ph:circle-notch-bold"
+            : "ph:speaker-high-fill"
+      }
       aria-label={busy ? "Stop reading response" : "Read response aloud"}
       title={busy ? "Stop" : "Read aloud"}
       aria-pressed={busy}
       onClick={toggle}
-      className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"
-    >
-      {/* Names come from the curated ICON_NAMES union — `ph:speaker-high-fill`
-          is the only speaker glyph carried in the subset, so the idle state
-          uses the fill variant rather than growing the catalogue. */}
-      <Icon
-        name={
-          state === "playing"
-            ? "ph:stop-fill"
-            : state === "loading"
-              ? "ph:circle-notch-bold"
-              : "ph:speaker-high-fill"
-        }
-        width={13}
-        aria-hidden
-      />
-    </button>
+      className="cave-copy-btn-bubble"
+    />
   );
 }

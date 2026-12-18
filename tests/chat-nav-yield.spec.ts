@@ -37,8 +37,8 @@ function sidebarRow(page: Page, label: string): Locator {
     .filter({ has: page.locator(".sidebar-folder-label", { hasText: new RegExp(`^${label}$`) }) });
 }
 
-async function openHome(page: Page) {
-  await page.goto("/?demo=1");
+async function openTasks(page: Page) {
+  await page.goto("/?demo=1&mode=board");
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
   await expectNavSettled(page, "open");
 }
@@ -77,7 +77,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("entering Chat from the sidebar yields the nav, keeps focus in the page, and never rewrites the preference", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
 
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
@@ -102,7 +102,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("reopening the nav from the keyboard wins for the rest of the visit", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
@@ -110,10 +110,12 @@ test.describe("Chat list fit on a narrow desktop window", () => {
     await toggle.focus();
     await page.keyboard.press("Enter");
     await expectNavSettled(page, "open");
-    // Switching Chat tabs re-announces the list; the nav must not be taken again.
-    const tabs = page.getByRole("tablist", { name: "Chat sections" });
-    await tabs.getByRole("tab", { name: "Projects", exact: true }).click();
-    await tabs.getByRole("tab", { name: "Chats", exact: true }).click();
+    // Leaving for Group chat and coming back re-announces the list; the nav
+    // must not be taken again.
+    const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await group.click();
     await expect(page.locator("aside.chat-inner-rail")).toBeVisible();
     await nextFrames(page);
     await expectNavSettled(page, "open");
@@ -122,12 +124,16 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("leaving Chat gives the nav back", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
-    const back = page.locator(".shell-top-history").getByRole("button", { name: "Go back" });
-    await back.focus();
+    // The closed sidebar keeps its toggle, the history pair and page icons, not search.
+    const strip = page.getByRole("complementary", { name: "Compact sidebar" });
+    await expect(strip.getByRole("button", { name: "Go back", exact: true })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Search Cave" })).toHaveCount(0);
+    const tasks = page.getByRole("complementary", { name: "Compact sidebar" }).getByRole("button", { name: /^Tasks/ });
+    await tasks.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("aside.chat-inner-rail")).toHaveCount(0);
     await expectNavSettled(page, "open");
@@ -136,7 +142,7 @@ test.describe("Chat list fit on a narrow desktop window", () => {
 
   test("collapsing the Chat list gives the nav back", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await expectNavSettled(page, "closed");
 
@@ -152,7 +158,7 @@ test.describe("Chat list fit on a wide desktop window", () => {
 
   test("the open nav stays: it costs the reading column little or nothing here", async ({ page }) => {
     await seedOpenSidebar(page);
-    await openHome(page);
+    await openTasks(page);
     await enterChatByKeyboard(page);
     await nextFrames(page);
     await expectNavSettled(page, "open");

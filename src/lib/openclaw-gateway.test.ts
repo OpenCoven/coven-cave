@@ -980,48 +980,9 @@ for (const [driftId, driftHello] of [
     },
   }],
 ]) {
-  let dispatchOptions;
-  let clientCount = 0;
-  let dispatchStops = 0;
-  let subscriptionCalls = 0;
-  const driftEvents = [];
-  const driftDispatch = await dispatchOpenClawGatewayTurn({
-    sessionKey: expected.sessionKey,
-    agentId: expected.agentId,
-    message: `reconnect ${driftId} drift`,
-    idempotencyKey: `cave-request-reconnect-${driftId}-drift`,
-    env: {
-      OPENCLAW_GATEWAY_DISPATCH: "1",
-      OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
-    },
-    onEvent: (event) => driftEvents.push(event),
-    clientFactory: (options) => {
-      const clientIndex = clientCount++;
-      if (clientIndex === 1) dispatchOptions = options;
-      return {
-        start() {
-          queueMicrotask(() => options.onHelloOk?.(helloOk()));
-        },
-        stop() {
-          if (clientIndex === 1) dispatchStops += 1;
-        },
-        async request(method, _params, requestOptions) {
-          if (method === "sessions.messages.subscribe") {
-            subscriptionCalls += 1;
-            return { subscribed: true };
-          }
-          if (method === "chat.send") {
-            requestOptions?.onSent?.();
-            return { runId: expected.runId };
-          }
-          return {};
-        },
-      };
-    },
-  });
-
-  assert.equal(driftDispatch.kind, "accepted");
-  const subscriptionsBeforeDrift = subscriptionCalls;
+  const { dispatch: driftDispatch, dispatchOptions, events: driftEvents, subscriptionCalls, stopCalls } =
+    await createGatewayHarness(`reconnect-${driftId}-drift`, `reconnect ${driftId} drift`);
+  const subscriptionsBeforeDrift = subscriptionCalls();
   dispatchOptions.onClose?.(1006, "network reset");
   dispatchOptions.onHelloOk?.(structuredClone(driftHello));
   assert.deepEqual(
@@ -1036,11 +997,11 @@ for (const [driftId, driftHello] of [
     );
   }
   assert.equal(
-    subscriptionCalls,
+    subscriptionCalls(),
     subscriptionsBeforeDrift,
     `a reconnect ${driftId} drift must never resubscribe`,
   );
-  assert.ok(dispatchStops > 0, `a reconnect ${driftId} drift stops the dispatch client`);
+  assert.ok(stopCalls() > 0, `a reconnect ${driftId} drift stops the dispatch client`);
 }
 
 let preSendDriftClientCount = 0;
@@ -1136,7 +1097,7 @@ assert.equal(preSendInvalidChatSends, 0, "an invalid pre-send hello never calls 
 assert.deepEqual(preSendInvalidEvents, [], "an invalid pre-send hello retains fallback without emitting");
 assert.ok(preSendInvalidStops > 0, "an invalid pre-send hello stops the dispatch client");
 
-async function createToolGatewayHarness(id) {
+async function createGatewayHarness(id, message = id) {
   let dispatchOptions;
   let clientCount = 0;
   let subscriptionCalls = 0;
@@ -1145,7 +1106,7 @@ async function createToolGatewayHarness(id) {
   const dispatch = await dispatchOpenClawGatewayTurn({
     sessionKey: expected.sessionKey,
     agentId: expected.agentId,
-    message: id,
+    message,
     idempotencyKey: `cave-request-${id}`,
     env: {
       OPENCLAW_GATEWAY_DISPATCH: "1",
@@ -1201,7 +1162,7 @@ function emitGatewayEvent(options, event, payload) {
   options.onEvent?.({ type: "event", event, payload });
 }
 
-const optionalRoutingTools = await createToolGatewayHarness("optional-tool-routing");
+const optionalRoutingTools = await createGatewayHarness("optional-tool-routing");
 const foreignRoutingMarker = "foreign-tool-routing-must-not-project";
 const foreignRoutingOverrides = [
   { sessionKey: "agent:other:explicit:foreign" },
@@ -1295,7 +1256,7 @@ if (optionalRoutingTools.dispatch.kind === "accepted") {
   assert.deepEqual(await optionalRoutingTools.dispatch.done, { state: "final" });
 }
 
-const correlatedTools = await createToolGatewayHarness("correlated-tool-lifecycle");
+const correlatedTools = await createGatewayHarness("correlated-tool-lifecycle");
 const correlatedOptions = correlatedTools.dispatchOptions;
 emitGatewayEvent(correlatedOptions, "future.tool", {
   ...toolPayload(0),
@@ -1541,7 +1502,7 @@ if (mixedPreAckOverflow.dispatch.kind === "accepted") {
   );
 }
 
-const replayedToolSequence = await createToolGatewayHarness("replayed-tool-sequence");
+const replayedToolSequence = await createGatewayHarness("replayed-tool-sequence");
 emitGatewayEvent(replayedToolSequence.dispatchOptions, "agent", toolPayload(0));
 emitGatewayEvent(replayedToolSequence.dispatchOptions, "agent", toolPayload(1, {
   seq: 2,
@@ -1576,7 +1537,7 @@ assert.equal(
   "a stale malformed AgentEvent does not quarantine or disable the selected tool profile",
 );
 
-const toolGap = await createToolGatewayHarness("tool-transport-gap");
+const toolGap = await createGatewayHarness("tool-transport-gap");
 emitGatewayEvent(toolGap.dispatchOptions, "agent", toolPayload(0));
 toolGap.dispatchOptions.onGap?.({ expected: 4, received: 6 });
 emitGatewayEvent(toolGap.dispatchOptions, "agent", toolPayload(1));
@@ -1605,7 +1566,7 @@ if (toolGap.dispatch.kind === "accepted") {
 }
 assert.ok(toolGap.stopCalls() > 0, "an authoritative transport gap stops the dispatch client");
 
-const reconnectingTool = await createToolGatewayHarness("tool-reconnect-gap");
+const reconnectingTool = await createGatewayHarness("tool-reconnect-gap");
 emitGatewayEvent(reconnectingTool.dispatchOptions, "agent", toolPayload(0));
 const subscriptionsBeforeToolReconnect = reconnectingTool.subscriptionCalls();
 reconnectingTool.dispatchOptions.onClose?.(1006, "tool transport reset");
@@ -1641,7 +1602,7 @@ if (reconnectingTool.dispatch.kind === "accepted") {
   assert.deepEqual(await reconnectingTool.dispatch.done, { state: "final" });
 }
 
-const progressBeforeStart = await createToolGatewayHarness("tool-progress-before-start");
+const progressBeforeStart = await createGatewayHarness("tool-progress-before-start");
 emitGatewayEvent(progressBeforeStart.dispatchOptions, "agent", toolPayload(1));
 const subscriptionsBeforeProgressReconnect = progressBeforeStart.subscriptionCalls();
 progressBeforeStart.dispatchOptions.onClose?.(1006, "tool transport reset");
@@ -1676,7 +1637,7 @@ if (progressBeforeStart.dispatch.kind === "accepted") {
   assert.deepEqual(await progressBeforeStart.dispatch.done, { state: "final" });
 }
 
-const resultBeforeStart = await createToolGatewayHarness("tool-result-before-start");
+const resultBeforeStart = await createGatewayHarness("tool-result-before-start");
 emitGatewayEvent(resultBeforeStart.dispatchOptions, "agent", toolPayload(2, { seq: 7 }));
 const subscriptionsBeforeResultReconnect = resultBeforeStart.subscriptionCalls();
 resultBeforeStart.dispatchOptions.onClose?.(1006, "tool transport reset");
@@ -1718,7 +1679,7 @@ if (resultBeforeStart.dispatch.kind === "accepted") {
   assert.deepEqual(await resultBeforeStart.dispatch.done, { state: "final" });
 }
 
-const orderedToolLifecycle = await createToolGatewayHarness("ordered-tool-lifecycle");
+const orderedToolLifecycle = await createGatewayHarness("ordered-tool-lifecycle");
 emitGatewayEvent(orderedToolLifecycle.dispatchOptions, "agent", toolPayload(0));
 emitGatewayEvent(orderedToolLifecycle.dispatchOptions, "agent", toolPayload(1));
 emitGatewayEvent(orderedToolLifecycle.dispatchOptions, "agent", toolPayload(2));
@@ -1750,7 +1711,7 @@ if (orderedToolLifecycle.dispatch.kind === "accepted") {
   assert.deepEqual(await orderedToolLifecycle.dispatch.done, { state: "final" });
 }
 
-const boundedToolLifecycle = await createToolGatewayHarness("bounded-tool-lifecycle");
+const boundedToolLifecycle = await createGatewayHarness("bounded-tool-lifecycle");
 for (let index = 0; index <= 128; index += 1) {
   emitGatewayEvent(boundedToolLifecycle.dispatchOptions, "agent", toolPayload(2, {
     seq: index + 1,
@@ -1904,7 +1865,7 @@ assert.deepEqual(
   "an identity failure is a pre-dispatch compatibility failure that retains the CLI fallback",
 );
 
-const malformedTools = await createToolGatewayHarness("malformed-tool-quarantine");
+const malformedTools = await createGatewayHarness("malformed-tool-quarantine");
 const secretToolValue = "sk-tool-secret-must-not-leak";
 const malformedToolPayload = toolPayload(0, {
   data: {

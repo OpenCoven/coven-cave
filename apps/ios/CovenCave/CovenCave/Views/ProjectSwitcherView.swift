@@ -387,7 +387,7 @@ struct ProjectSwitcherView: View {
         .themedListBackground()
         .safeAreaInset(edge: .top, spacing: 0) {
             if cachedError != nil {
-                ProjectContextRetryBanner(label: ProjectContextCopy.cachedAccessBanner) {
+                ProjectsRefreshBanner(label: ProjectContextCopy.cachedAccessBanner) {
                     Task { await app.retryProjectContextLoad() }
                 }
             }
@@ -570,28 +570,5 @@ private struct ProjectContextGlyph: View {
         case nil:
             return "folder.badge.questionmark"
         }
-    }
-}
-
-private struct ProjectContextRetryBanner: View {
-    @Environment(\.chrome) private var chrome
-    let label: String
-    let retry: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle")
-            Text(label)
-                .font(.footnote)
-            Spacer()
-            Button("Retry", action: retry)
-                .font(.footnote.weight(.semibold))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .foregroundStyle(chrome.textSecondary)
-        .padding(.horizontal, 16)
-        .frame(minHeight: 44)
-        .background(chrome.bgRaised)
     }
 }

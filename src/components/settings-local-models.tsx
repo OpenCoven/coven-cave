@@ -9,6 +9,7 @@
 // marked too (#6094): chats offer them only when servers on other computers
 // are allowed.
 
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import "@/styles/settings-local-models.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -321,22 +322,17 @@ export function LocalModelsSection() {
                       : "Off keeps every prompt on this computer. On lets an address above, or an LM Studio model shared through LM Link, use another computer, which then receives your prompts and anything you share in chat."}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={allowRemote?.value === true}
+                <Switch
+                  checked={allowRemote?.value === true}
                   aria-labelledby="settings-local-models-remote-label"
                   aria-describedby="settings-local-models-remote-help"
                   disabled={!status.editable || allowRemote?.source === "environment" || saving === "allowRemote"}
-                  onClick={() => void save(
+                  onCheckedChange={() => void save(
                     "allowRemote",
                     { allowRemote: !(allowRemote?.value === true) },
                     allowRemote?.value ? "Servers on other computers turned off." : "Servers on other computers allowed.",
                   )}
-                  className={`settings-switch focus-ring${allowRemote?.value ? " is-on" : ""}`}
-                >
-                  <span className="settings-switch__knob" aria-hidden />
-                </button>
+                />
               </div>
               {errors.allowRemote ? <p className="settings-local-models__error" role="alert">{errors.allowRemote}</p> : null}
               <p className="settings-local-models__help">

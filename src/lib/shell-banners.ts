@@ -11,7 +11,7 @@ export type ShellBanner = {
   /** Diagnostic text (e.g. an OS error string) shown behind a "Details"
    *  disclosure, so the headline stays plain. */
   detail?: string;
-  /** Optional release text, disclosed separately from diagnostic details. */
+  /** Optional release text, preserved as plain text inside the disclosure. */
   releaseNotes?: string;
   cta?: { label: string; onClick: () => void };
   /** Called when the user dismisses the banner (before it's removed). Lets a
@@ -34,8 +34,11 @@ export function ShellBannersProvider({ children }: { children: ReactNode }) {
 
   const pushBanner = useCallback((b: ShellBanner) => {
     setBanners((prev) => {
-      const without = prev.filter((p) => p.id !== b.id);
-      return [...without, b];
+      const index = prev.findIndex((current) => current.id === b.id);
+      if (index < 0) return [...prev, b];
+      const updated = prev.slice();
+      updated[index] = b;
+      return updated;
     });
   }, []);
 

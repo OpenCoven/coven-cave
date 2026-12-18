@@ -21,9 +21,10 @@
 // Advisory only: this never blocks a tool call and always exits 0.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { appendBoundedLine } from "./bounded-log.mjs";
 import { isDirectRun as isDirectRunOf } from "./direct-run.mjs";
 
 const THROTTLE_MS = 60_000;
@@ -310,9 +311,10 @@ function throttled(root) {
 
 function record(root, entry) {
   try {
-    appendFileSync(
+    appendBoundedLine(
       path.join(root, ".claude", "worktree-retention-push.log"),
-      `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`,
+      JSON.stringify({ at: new Date().toISOString(), ...entry }),
+      { maxBytes: 2 * 1024 * 1024, retainBytes: 1 * 1024 * 1024 },
     );
   } catch {
     // logging must never break a tool call
@@ -454,7 +456,7 @@ function main() {
     // The remote deleted this branch — a squash-merged PR head under
     // `delete_branch_on_merge`, in practice. Pushing the branch here SUCCEEDS
     // and resurrects it, which undoes a deliberate deletion, puts the branch
-    // back against `branch-cap.yml`'s 40-branch ceiling, and can then lose the
+    // back against `branch-cap.yml`'s 100-branch ceiling, and can then lose the
     // retention again when the cap rolls it back. Retain as a tag instead: the
     // guard already reads a pushed tag as retention, and `branch-cap.yml`
     // ignores tags (`ref_type == 'branch'` only).

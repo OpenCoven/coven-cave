@@ -44,25 +44,9 @@ assert.match(
 assert.doesNotMatch(dayView, /<RunDensityStrip/, "Day draws no full-width density band");
 // Week keeps its strip: there the per-column comparison IS the chart's point.
 assert.match(view, /<RunDensityStrip/, "Week still draws the per-column density strip");
-assert.match(
-  view,
-  /effectiveView === "day" && showRuns && dayRunCount > 0/,
-  "the toolbar count is Day-only and follows the toggle",
-);
-// It counts THIS day, not the whole projection window — Day projects one day,
-// but a count that silently followed the window would be wrong the moment the
-// projection range changed.
-assert.match(
-  view,
-  /dayRunCount = useMemo\([\s\S]{0,400}?isSameDay\(d, anchor\)/,
-  "the count is scoped to the anchored day",
-);
-
-// ── The toggle is an overlay control, not a fifth view ──────────────────────
-assert.match(view, /className="cal-runs-group shrink-0"/, "the runs control sits in its own group");
-assert.match(css, /\.cal-runs-group \{[^}]*border-inline-start: 1px solid var\(--border-hairline\);/,
-  "…separated from the view switcher by a rule");
-assert.match(view, />\s*Ritual runs\s*</, "and is Title Case like the views beside it");
+assert.match(view, /const projectionNote = projectionSummary\(projection\)/, "the summary reflects the visible projection");
+assert.match(view, /if \(!showRuns \|\| !PROJECTING_VIEWS.has\(effectiveView\)/, "hiding runs clears the forecast");
+assert.match(view, /showRuns=\{showRuns\} onToggleRuns=[^\n]*setShowRuns\(!showRuns\)/, "the Agenda rail can toggle projected runs");
 
 // ── Projections read left-to-right from the gutter ──────────────────────────
 const mark = view.match(/className="cal-run-mark"[\s\S]*?\n\s{16}<\/div>/)?.[0] ?? "";

@@ -1,5 +1,10 @@
 "use client";
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import "@/styles/command-palette.css";
+import { FamiliarIcon } from "@/components/familiar-icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button as CaveAction } from "@/components/ui/button";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { replaceHistoryUrl } from "@/lib/history-url";
 import type { Familiar, SessionRow } from "@/lib/types";
@@ -8,6 +13,12 @@ import { Icon, type IconName } from "@/lib/icon";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { parseFamiliarToken, resolveFamiliarIds } from "@/lib/command-palette-scope";
+import {
+  paletteLinkSave,
+  paletteLinkSaveOutcome,
+  paletteLinkSaveRow,
+  type PaletteLinkSave,
+} from "@/lib/palette-save-links";
 import { fuzzyMatch, bestFuzzyScore } from "@/lib/fuzzy-match";
 import { relativeTime } from "@/lib/relative-time";
 import { useDateTimePrefs } from "@/lib/datetime-format";
@@ -41,6 +52,7 @@ import {
 } from "@/lib/search-query";
 import { chipLabelFor, type SearchFilter, type SearchQueryState, type SearchScope } from "@/lib/search-filters";
 import { deriveImplicitScopes } from "@/lib/search-context";
+import { requestOpenWorkflowBuilder, useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
 
 // Status → dot class for session rows, mirroring the Sessions tab's colors. Only
 // "notable" states get a dot (running pulses green, failed/queued/paused tint);
@@ -64,14 +76,16 @@ type PaletteIntent =
   | { kind: "go-to-surface"; mode: WorkspaceNavMode | `surface:${string}`; familiarId?: string }
   | { kind: "open-project"; root: string }
   | { kind: "focus-card"; cardId: string }
-  | { kind: "create-task"; title: string }
+  | { kind: "create-task"; title: string; familiarId?: string }
   | { kind: "open-memory-file"; path: string }
   | {
       kind: "open-setting";
       section: SettingsIndexEntry["section"];
       group?: string;
     }
-  | { kind: "open-href"; href: string };
+  | { kind: "open-href"; href: string }
+  /** Links were saved to the Research Desk; the workspace says so (#7110). */
+  | { kind: "links-saved"; title: string; body?: string; surface?: { mode: `surface:${string}`; familiarId?: string } };
 
 type Card = {
   id: string;
@@ -131,7 +145,8 @@ type Row =
   | { id: string; kind: "fs-memory"; entry: FsMemoryEntry }
   | { id: string; kind: "command"; name: string; hint: string; intent: PaletteIntent }
   | { id: string; kind: "shortcut"; label: string; shortcut: string; action: () => void }
-  | { id: string; kind: "create-task"; title: string }
+  | { id: string; kind: "create-task"; title: string; familiarId?: string }
+  | { id: string; kind: "save-links"; save: PaletteLinkSave }
   | { id: string; kind: "conversation-hit"; hit: ConversationHit }
   | { id: string; kind: "setting"; entry: SettingsIndexEntry }
   | { id: string; kind: "search-result"; result: GlobalSearchHit };
@@ -167,6 +182,13 @@ const resultIcon = (entityType: string): IconName => {
   }
 };
 
+/** The palette's way to Settings, which is a route rather than a workspace destination. */
+const SETTINGS_ROW = {
+  title: "Settings",
+  hint: "Preferences, appearance, connections and privacy",
+  terms: "settings preferences options configuration config appearance",
+} as const;
+
 const RESULT_LIMITS = {
   familiar: 6,
   session: 6,
@@ -195,6 +217,11 @@ const RESULT_LIMITS = {
 // module (imported above) so it can be unit-tested directly; re-exported here
 // to preserve the existing public import site.
 export { parseFamiliarToken, resolveFamiliarIds };
+
+/** The familiar scope, unless the query is a link to save (#7110). */
+function readScope(query: string): { token: string | null; rest: string } {
+  return paletteLinkSave(query) ? { token: null, rest: query } : parseFamiliarToken(query);
+}
 
 export function CommandPalette({
   open,
@@ -241,6 +268,10 @@ export function CommandPalette({
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalPartial, setGlobalPartial] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  // Saving links (#7110): a failure keeps the palette open with the query, so
+  // Enter tries again.
+  const [linkSaving, setLinkSaving] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const keys = useKeySymbols();
@@ -249,6 +280,7 @@ export function CommandPalette({
 
   const updateQuery = (next: string) => {
     setQuery(next);
+    setLinkError(null);
     onQueryChange?.(next);
   };
 
@@ -303,8 +335,9 @@ export function CommandPalette({
   // Global mode is on when the query is structured (any filter), a shared link
   // was restored, or the user explicitly broadened. Plain text keeps the rich
   // palette rows.
+  const linkSave = useMemo(() => paletteLinkSave(query), [query]);
   const globalModeActive =
-    globalMode || liveLinkState !== null || parsed.state.filters.length > 0;
+    globalMode || liveLinkState !== null || (parsed.state.filters.length > 0 && linkSave === null);
 
   const globalStateKey = useMemo(
     () => (globalModeActive && effectiveGlobalState ? JSON.stringify(effectiveGlobalState) : null),
@@ -314,7 +347,7 @@ export function CommandPalette({
   // Plain searches augment local matches with chat content. Structured search
   // is owned by the coordinator, so it must not also start this unused read.
   useEffect(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     const text = rest.trim();
     setContentHits([]);
     setContentError(null);
@@ -416,23 +449,12 @@ export function CommandPalette({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, globalStateKey, searchAttempt]);
 
-  const removeScopeChip = (scope: SearchScope) => {
-    setRemovedScopeKeys((previous) => {
-      const next = new Set(previous);
-      next.add(scopeKey(scope));
-      return next;
-    });
+  const removeChip = (setRemovedKeys: typeof setRemovedScopeKeys, key: string) => {
+    setRemovedKeys((previous) => new Set(previous).add(key));
     setActiveIdx(0);
   };
-
-  const removeFilterChip = (filter: SearchFilter) => {
-    setRemovedFilterKeys((previous) => {
-      const next = new Set(previous);
-      next.add(filterKey(filter));
-      return next;
-    });
-    setActiveIdx(0);
-  };
+  const removeScopeChip = (scope: SearchScope) => removeChip(setRemovedScopeKeys, scopeKey(scope));
+  const removeFilterChip = (filter: SearchFilter) => removeChip(setRemovedFilterKeys, filterKey(filter));
 
   // Backspace with empty free text removes the final chip (scope or filter).
   const removeLastChip = () => {
@@ -493,7 +515,7 @@ export function CommandPalette({
     onClose();
   };
 
-  useFocusTrap(open, dialogRef, { onEscape: closeWithState });
+  useFocusTrap(open, dialogRef, { onEscape: closeWithState, cycleTabFocus: true });
 
   // Fetch the searchable corpora once on first open. Cheap calls; refreshed
   // every time the palette opens so the index doesn't go stale.
@@ -505,37 +527,25 @@ export function CommandPalette({
     setActiveIdx(0);
     const t = setTimeout(() => inputRef.current?.focus(), 10);
 
-    let cancelled = false;
     const controller = new AbortController();
-
-    const loadBoardCorpus = async () => {
-      try {
-        const boardRes = await fetch("/api/board", { cache: "no-store", signal: controller.signal });
-        const board = await boardRes.json();
-        if (cancelled) return;
-        if (boardRes.ok && board?.ok && Array.isArray(board.cards)) setCards(board.cards);
-      } catch {
-        /* board search stays independently usable from its last snapshot */
-      }
+    const loadCorpus = async <Entry,>(
+      url: string,
+      key: string,
+      publish: (entries: Entry[]) => void,
+    ) => {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const payload = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.ok && payload?.ok && Array.isArray(payload[key])) publish(payload[key]);
     };
 
-    const loadFileMemoryCorpus = async () => {
-      try {
-        const fsRes = await fetch("/api/memory", { cache: "no-store", signal: controller.signal });
-        const fs = await fsRes.json();
-        if (cancelled) return;
-        if (fsRes.ok && fs?.ok && Array.isArray(fs.entries)) setFsMemory(fs.entries);
-      } catch {
-        /* file-memory search stays independently usable from its last snapshot */
-      }
-    };
-
+    // Each corpus retains its last usable snapshot if its refresh fails.
     void Promise.allSettled([
-      loadBoardCorpus(),
-      loadFileMemoryCorpus(),
+      loadCorpus<Card>("/api/board", "cards", setCards),
+      loadCorpus<FsMemoryEntry>("/api/memory", "entries", setFsMemory),
     ]);
 
-    return () => { cancelled = true; controller.abort(); clearTimeout(t); };
+    return () => { controller.abort(); clearTimeout(t); };
   }, [open]);
 
   // Keep the keyboard-highlighted option visible: arrowing past the bottom of
@@ -580,8 +590,9 @@ export function CommandPalette({
   }, [initialQuery, open]);
 
   const familiarById = useMemo(() => new Map(familiars.map((f) => [f.id, f])), [familiars]);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const allRows: Row[] = useMemo(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     const q = rest.trim().toLowerCase();
     // Fuzzy match: power users type subsequences ("brd" → Board). `fz` widens the
     // per-field predicates; `rank` sorts a matched set by best fuzzy score (over
@@ -684,7 +695,11 @@ export function CommandPalette({
     const slashArgs = slashMatch?.[2]?.trim() ?? "";
     const slashCanonical = slashToken ? canonicalize(slashToken) : null;
 
-    const cmdRows: Row[] = scoped
+    // A pasted link, or /save <url>, offers to save it (#7110).
+    const linkSave = paletteLinkSave(query);
+    const saveRows: Row[] = linkSave ? [{ id: "save-links", kind: "save-links", save: linkSave }] : [];
+
+    const cmdRows: Row[] = scoped || linkSave?.command
       ? []
       : SLASH_COMMANDS.filter((c) =>
           slashToken
@@ -753,15 +768,47 @@ export function CommandPalette({
       });
     }
 
+    // Workflow builder studio (#6821), only while its preference is on.
+    const workflowLabel = "Build a workflow with a familiar";
+    if (!scoped && workflowBuilderEnabled && (!q || fz(workflowLabel) || fz("new workflow automation routine"))) {
+      shortcutRows.push({
+        id: "shortcut:workflow-builder",
+        kind: "shortcut",
+        label: workflowLabel,
+        shortcut: "",
+        action: requestOpenWorkflowBuilder,
+      });
+    }
+
     // Strip a leading "/task" so the slash command never leaks into the
     // created card's title (e.g. "/task fix login" → "fix login").
-    const trimmedTitle = query.trim().replace(/^\/task(\s+|$)/i, "").trim();
+    const trimmedTitle = rest.trim().replace(/^\/task(\s+|$)/i, "").trim();
     // A query that names a real slash command is a command invocation, not a
     // task title.
-    const createRows: Row[] = trimmedTitle && !slashCanonical
-      ? [{ id: "create-task", kind: "create-task", title: trimmedTitle }]
+    const assignCommand = /^(?:assign(?: a)? task|assign)$/i.test(trimmedTitle);
+    const assignmentTitle = assignCommand ? "" : trimmedTitle;
+    const createRows: Row[] = !slashCanonical || slashToken === "/task"
+      ? scoped
+        ? familiars.filter(f => scope?.has(f.id)).slice(0, RESULT_LIMITS.familiar).map(f => ({
+            id: `assign:${f.id}`, kind: "create-task", title: assignmentTitle, familiarId: f.id,
+          }))
+        : [{ id: "create-task", kind: "create-task", title: assignmentTitle }]
       : [];
 
+    // Settings is its own route, not a workspace destination, so the ranked
+    // list below never offers it: typing "settings" used to reach only "Go to
+    // Familiar" (#6868). A query that starts its name leads the surface rows.
+    const settingsRow: Row[] = (scoped || slashToken) ||
+      (q && !fz(SETTINGS_ROW.title) && !SETTINGS_ROW.terms.includes(q))
+      ? []
+      : [{
+          id: "surface:settings",
+          kind: "command" as const,
+          name: `Go to ${SETTINGS_ROW.title}`,
+          hint: SETTINGS_ROW.hint,
+          intent: { kind: "open-href", href: "/settings" } as PaletteIntent,
+        }];
+    const settingsLeads = Boolean(q) && SETTINGS_ROW.title.toLowerCase().startsWith(q);
     // "Go to <surface>" rows make ⌘K a launcher for every canonical workspace
     // destination, including on-demand rows hidden from the sidebar. Hidden
     // while typing a slash command or a familiar scope (where surface nav would
@@ -769,6 +816,7 @@ export function CommandPalette({
     const surfaceRows: Row[] = (scoped || slashToken)
       ? []
       : [
+          ...(settingsLeads ? settingsRow : []),
           ...rank(
             paletteDestinations().filter((destination) => {
               // Fuzzy on the short title/id; substring-only on the long
@@ -802,6 +850,7 @@ export function CommandPalette({
             hint: room.description,
             intent: { kind: "go-to-surface", mode: room.mode, familiarId: room.familiarId } as PaletteIntent,
           })),
+          ...(settingsLeads ? [] : settingsRow),
         ];
 
     // "Open project <name>" rows jump into a project's chats (the Projects tab,
@@ -857,9 +906,10 @@ export function CommandPalette({
     const browsing = !q && !scoped;
     const localRows: Row[] = browsing
       ? [
+          ...createRows,
+          ...familiarRows,
           ...sessionRows,
           ...surfaceRows,
-          ...familiarRows,
           ...cardRows,
           ...projectRows,
           ...boardViewRows,
@@ -868,6 +918,8 @@ export function CommandPalette({
           ...shortcutRows,
         ]
       : [
+          ...(linkSave?.leads ? saveRows : []),
+          ...(scoped || assignCommand || slashToken === "/task" ? createRows : []),
           ...familiarRows,
           ...sessionRows,
           ...cardRows,
@@ -878,12 +930,13 @@ export function CommandPalette({
           ...boardViewRows,
           ...projectRows,
           ...shortcutRows,
-          ...createRows,
+          ...(linkSave && !linkSave.leads ? saveRows : []),
+          ...(!scoped && !assignCommand && slashToken !== "/task" ? createRows : []),
           ...conversationRows,
         ];
 
     return localRows;
-  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces]);
+  }, [familiars, familiarById, sessions, cards, fsMemory, contentHits, query, activeFamiliarId, projects, roleSurfaces, workflowBuilderEnabled]);
 
   const counts = useMemo(() => paletteResultCounts(allRows), [allRows]);
   const rows = useMemo(
@@ -905,19 +958,19 @@ export function CommandPalette({
 
   const displayRows = globalModeActive ? globalRows : rows;
   const resultSummary = useMemo(
-    () => paletteResultSummary(rows, category, parseFamiliarToken(query).rest),
+    () => paletteResultSummary(rows, category, readScope(query).rest),
     [rows, category, query],
   );
 
   useEffect(() => {
     if (activeIdx >= displayRows.length) setActiveIdx(Math.max(0, displayRows.length - 1));
-  }, [rows.length, activeIdx]);
+  }, [displayRows.length, activeIdx]);
 
   // Visible familiar-scope state. When the query carries an `@token`, surface a
   // chip below the input so the active scope is explicit (and announced) rather
   // than only implied by the filtered results.
   const scopeInfo = useMemo(() => {
-    const { token } = parseFamiliarToken(query);
+    const { token } = readScope(query);
     if (token === null) return null;
     const ids = resolveFamiliarIds(familiars, token);
     const matched = familiars.filter((f) => ids?.has(f.id));
@@ -927,11 +980,64 @@ export function CommandPalette({
   // Render-time mirror of the in-memo `browsing` flag (empty + unscoped query),
   // so the section headers only show in the default browse list, not in search.
   const browsing = useMemo(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     return rest.trim() === "" && resolveFamiliarIds(familiars, token) === null;
   }, [query, familiars]);
 
+  // The Research Desk room, when this scope has one, for the toast's Open.
+  const deskSurface = roleSurfaces?.find((room) => room.mode === "surface:researcher-desk");
+
+  const saveLinks = async (save: PaletteLinkSave) => {
+    if (save.urls.length === 0) {
+      // Bare /save: ask for the link rather than close on nothing.
+      updateQuery("/save ");
+      setActiveIdx(0);
+      inputRef.current?.focus();
+      return;
+    }
+    if (linkSaving) return;
+    setLinkSaving(true);
+    setLinkError(null);
+    let outcome: ReturnType<typeof paletteLinkSaveOutcome>;
+    try {
+      const res = await fetch("/api/links", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // The store records chat or desk; ⌘K saves on the person's behalf,
+        // as chat's /save does.
+        body: JSON.stringify({ urls: save.urls, source: "chat" }),
+      });
+      outcome = paletteLinkSaveOutcome(res.status, await res.json().catch(() => null));
+    } catch {
+      outcome = { ok: false, message: "Couldn’t save the link. Is the desktop reachable?" };
+    }
+    setLinkSaving(false);
+    if (!outcome.ok) {
+      setLinkError(outcome.message);
+      inputRef.current?.focus();
+      return;
+    }
+    onIntent({
+      kind: "links-saved",
+      title: outcome.title,
+      ...(outcome.body ? { body: outcome.body } : {}),
+      ...(deskSurface ? { surface: { mode: deskSurface.mode, ...(deskSurface.familiarId ? { familiarId: deskSurface.familiarId } : {}) } } : {}),
+    });
+    closeWithState();
+    // The link is saved, so it doesn't stay behind in the search box.
+    updateQuery("");
+  };
+
   const fire = (row: Row) => {
+    if (row.kind === "save-links") {
+      void saveLinks(row.save);
+      return;
+    }
+    // The /save row with nothing after it asks for the link.
+    if (row.kind === "command" && row.intent.kind === "slash" && !row.intent.args && canonicalize(row.intent.command) === "/save") {
+      void saveLinks({ urls: [], found: 0, command: true, leads: true });
+      return;
+    }
     const search = query.trim();
     if (search.length >= 2 && row.kind !== "create-task") {
       setRecentSearches(recordRecentSearch(window.localStorage, search));
@@ -953,7 +1059,7 @@ export function CommandPalette({
     } else if (row.kind === "shortcut") {
       row.action();
     } else if (row.kind === "create-task") {
-      onIntent({ kind: "create-task", title: row.title });
+      onIntent({ kind: "create-task", title: row.title, familiarId: row.familiarId });
     } else if (row.kind === "conversation-hit") {
       const familiarId = sessions.find((s) => s.id === row.hit.sessionId)?.familiarId ?? null;
       // Carry the matched query so the opened chat jumps to it via in-thread find.
@@ -961,7 +1067,7 @@ export function CommandPalette({
         kind: "open-session",
         sessionId: row.hit.sessionId,
         familiarId,
-        findQuery: parseFamiliarToken(query).rest.trim(),
+        findQuery: readScope(query).rest.trim(),
       });
     } else if (row.kind === "setting") {
       onIntent({
@@ -984,7 +1090,7 @@ export function CommandPalette({
     if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(i + 1, rows.length - 1));
+      setActiveIdx((i) => Math.min(i + 1, Math.max(0, displayRows.length - 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIdx((i) => Math.max(i - 1, 0));
@@ -1049,7 +1155,8 @@ export function CommandPalette({
       // press to the control underneath (click-through) — see its definition.
       onPointerDown={onScrimPointerDown}
       role="presentation"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)]!"
+      // Above page chrome (phone chat bar 55) and toasts (50), below dialogs (350).
+      className="fixed inset-0 z-[340] flex items-start justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)]!"
     >
       <div
         ref={dialogRef}
@@ -1068,7 +1175,7 @@ export function CommandPalette({
             className="command-palette__search-icon"
             aria-hidden
           />
-          <input
+          <Input
             ref={inputRef}
             value={query}
             onChange={(e) => {
@@ -1076,7 +1183,7 @@ export function CommandPalette({
               setActiveIdx(0);
             }}
             onKeyDown={onComposerKey}
-            placeholder="Search Cave…"
+            placeholder="Search Cave or assign a task…"
             role="combobox"
             aria-label="Search and jump to anything"
             aria-expanded={displayRows.length > 0}
@@ -1085,12 +1192,12 @@ export function CommandPalette({
             aria-activedescendant={
               displayRows.length > 0 ? `command-palette-option-${activeIdx}` : undefined
             }
-            className="command-palette__input"
+            className="command-palette__input h-auto border-0 shadow-none focus-visible:ring-0"
           />
           {query ? (
-            <button
+            <IconButton
               type="button"
-              className="command-palette__clear focus-ring"
+              icon="ph:x-circle-fill"
               aria-label="Clear search query"
               onClick={() => {
                 updateQuery("");
@@ -1098,9 +1205,7 @@ export function CommandPalette({
                 setActiveIdx(0);
                 inputRef.current?.focus();
               }}
-            >
-              <Icon name="ph:x-circle-fill" width="1rem" height="1rem" aria-hidden />
-            </button>
+            />
           ) : null}
         </div>
         {browsing && recentSearches.length > 0 ? (
@@ -1257,7 +1362,12 @@ export function CommandPalette({
         {globalModeActive && globalError ? (
           <div role="alert" className="border-b border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-4 py-2 text-[length:var(--text-xs)] text-[var(--color-danger)]">
             {globalError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</CaveAction>
+          </div>
+        ) : null}
+        {linkError ? (
+          <div role="alert" className="border-b border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--danger-text)]">
+            {linkError} Press {keys.enter} to try again.
           </div>
         ) : null}
         {!globalModeActive && contentLoading ? (
@@ -1268,7 +1378,7 @@ export function CommandPalette({
         {!globalModeActive && contentError ? (
           <div role="alert" className="border-b border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--danger-text)]">
             {contentError}
-            <button type="button" className="ui-btn ui-btn--sm ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</button>
+            <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry chat search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
         {globalModeActive && globalPartial && !globalError ? (
@@ -1317,7 +1427,7 @@ export function CommandPalette({
             // listbox option indexing that keyboard nav and activeIdx rely on.
             const group = paletteGroup(row, browsing);
             const showHeader =
-              group !== "" && (i === 0 || paletteGroup(rows[i - 1], browsing) !== group);
+              group !== "" && (i === 0 || paletteGroup(displayRows[i - 1], browsing) !== group);
             // Recency hint for session rows ("4m ago" / "just now"), honoring the
             // user's compact/verbose density pref. Right-aligned in place of the
             // redundant "open" affordance label.
@@ -1352,6 +1462,7 @@ export function CommandPalette({
                 >
                   {row.kind === "familiar" ? (
                     <>
+                      <span className="palette-familiar-glyph" aria-hidden><FamiliarIcon familiar={row.familiar} /></span>
                       <span className="flex flex-1 flex-col">
                         <span className="text-[var(--text-primary)]">{row.familiar.display_name}</span>
                         <span className="text-[length:var(--text-2xs)] uppercase tracking-widest text-[var(--text-secondary)]">
@@ -1434,21 +1545,38 @@ export function CommandPalette({
                   {row.kind === "shortcut" ? (
                     <>
                       <span className="flex-1 text-[var(--text-primary)]">{row.label}</span>
-                      <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd>
+                      {row.shortcut ? <kbd className="palette-kbd touch-hidden">{platformizeHint(row.shortcut, keys)}</kbd> : null}
                     </>
                   ) : null}
                   {row.kind === "create-task" ? (
                     <>
                       <Icon name="ph:plus-bold" className="text-[var(--text-secondary)]" width="1.1rem" height="1.1rem" />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[var(--text-primary)]">Create task: {row.title}</span>
+                        <span className="truncate text-[var(--text-primary)]">Assign {row.title ? `“${row.title}”` : "a task"}{row.familiarId ? ` to ${familiarById.get(row.familiarId)?.display_name}` : ""}</span>
                         <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                          New task in Tasks, scoped to the active familiar
+                          Choose a familiar and save to Tasks
                         </span>
                       </span>
-                      {active ? <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">create</span> : null}
+                      {active ? <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">↵</span> : null}
                     </>
                   ) : null}
+                  {row.kind === "save-links" ? (() => {
+                    const line = paletteLinkSaveRow(row.save);
+                    return (
+                      <>
+                        <Icon name="ph:bookmark-simple" className="text-[var(--accent-presence)]" width="1.1rem" height="1.1rem" aria-hidden />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-[var(--text-primary)]">{line.title}</span>
+                          <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{line.detail}</span>
+                        </span>
+                        {linkSaving ? (
+                          <span role="status" className="shrink-0 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Saving…</span>
+                        ) : active ? (
+                          <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{row.save.urls.length > 0 ? "save" : "add a link"}</span>
+                        ) : null}
+                      </>
+                    );
+                  })() : null}
                   {row.kind === "conversation-hit" ? (
                     <>
                       <Icon name="ph:chat-circle-dots-bold" className="text-[var(--text-secondary)]" width="1.1rem" height="1.1rem" />
@@ -1495,7 +1623,7 @@ export function CommandPalette({
             <kbd className="palette-kbd">esc</kbd> close
           </span>
           <span className="flex items-center gap-1">
-            {counts[category]} results
+            {browsing && category === "all" ? `${familiars.length} familiar${familiars.length === 1 ? "" : "s"}` : `${counts[category]} result${counts[category] === 1 ? "" : "s"}`}
             <span className="touch-hidden flex items-center gap-1">
               {" "}· <kbd className="palette-kbd">{keys.mod}K</kbd>
             </span>

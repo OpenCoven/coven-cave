@@ -48,7 +48,7 @@ describe("buildRitualWeek", () => {
   });
 });
 
-describe("ritual item ordering", () => {
+describe("routine item ordering", () => {
   const items = [
     item("later", { fireAt: "2026-07-20T12:00:00.000Z", updatedAt: "2026-07-03T12:00:00.000Z" }),
     item("sooner", { fireAt: "2026-07-19T12:00:00.000Z", updatedAt: "2026-07-04T12:00:00.000Z" }),

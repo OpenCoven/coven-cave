@@ -207,6 +207,16 @@ if (options.callLog) {
 if (isFetch && options.fetchLog) {
   appendFileSync(options.fetchLog, JSON.stringify(args) + "\\n");
 }
+if (isFetch && options.interruptFetch) {
+  const { join } = require("node:path");
+  const objects = process.env.GIT_OBJECT_DIRECTORY || options.sharedObjects;
+  const partial = join(objects, "pack", "tmp_pack_probe");
+  require("node:fs").mkdirSync(join(objects, "pack"), { recursive: true });
+  writeFileSync(partial, "partial pack");
+  writeFileSync(options.interruptFetch, partial);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+  process.exit(1);
+}
 if (options.remoteUrl && args.includes("remote") && args.includes("get-url")) {
   process.stdout.write(options.remoteUrl + "\\n");
   process.exit(0);
@@ -240,6 +250,18 @@ process.exit(Number.isInteger(result.status) ? result.status : 127);
 }
 
 // The advisory gh 2.106+ prints to stderr when it detects an agent (#6584).
+const GH_AGENT_MARKERS = [
+  "CLAUDECODE",
+  "AI_AGENT",
+  "CODEX_CI",
+  "CODEX_THREAD_ID",
+  "ANTIGRAVITY_AGENT",
+  "GEMINI_CLI",
+  "CURSOR_AGENT",
+  "OPENCODE",
+  "AUGMENT_AGENT",
+  "COPILOT_CLI",
+];
 const GH_AGENT_HINT =
   "hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:\n" +
   "    gh event listen --resource https://github.com/OpenCoven/coven-cave/pull/4214 --event com.github.pull_request.state.changed.v1\n";
@@ -247,11 +269,27 @@ const GH_AGENT_HINT =
 function ghWrapper(payload, { status = 0, stderr = "", agentHint = false, tailPath = process.env.PATH } = {}) {
   const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-gh-"));
   const executable = path.join(bin, "gh");
-  const stateFile = path.join(bin, "state");
-  const payloads = Array.isArray(payload) ? payload : [payload];
+  writeFileSync(path.join(bin, "fixture.json"), JSON.stringify({
+    payloads: Array.isArray(payload) ? payload : [payload],
+    status,
+    stderr,
+    agentHint,
+    agentMarkers: GH_AGENT_MARKERS,
+    hint: GH_AGENT_HINT,
+  }));
   writeFileSync(
     executable,
-    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");\nconst payloads = ${JSON.stringify(payloads)};\nconst stateFile = ${JSON.stringify(stateFile)};\nconst count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;\nwriteFileSync(stateFile, String(count + 1));\nprocess.stdout.write(payloads[Math.min(count, payloads.length - 1)]);\nprocess.stderr.write(${JSON.stringify(stderr)});\nif (${JSON.stringify(agentHint)} && (process.env.CLAUDECODE || process.env.AI_AGENT)) process.stderr.write(${JSON.stringify(GH_AGENT_HINT)});\nprocess.exit(${status});\n`,
+    `#!/usr/bin/env node\nconst { existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { payloads, status, stderr, agentHint, agentMarkers, hint } = JSON.parse(readFileSync(join(__dirname, "fixture.json"), "utf8"));
+const stateFile = join(__dirname, "state");
+const count = existsSync(stateFile) ? Number(readFileSync(stateFile, "utf8")) : 0;
+writeFileSync(stateFile, String(count + 1));
+process.stdout.write(payloads[Math.min(count, payloads.length - 1)]);
+process.stderr.write(stderr);
+if (agentHint && agentMarkers.some((key) => process.env[key])) process.stderr.write(hint);
+process.exit(status);
+`,
   );
   chmodSync(executable, 0o755);
   return `${bin}${path.delimiter}${tailPath}`;
@@ -751,6 +789,33 @@ if (!isWin) {
   }
 }
 
+await test("strict fetch timeout discards only the probe pack", () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const sharedObjects = path.join(fixture.dir, ".git", "objects");
+  const control = path.join(sharedObjects, "pack", "tmp_pack_writer");
+  const interruptFetch = path.join(fixture.dir, "interrupted-fetch");
+  writeFileSync(control, "other writer");
+  const before = gitMetadataSnapshot(fixture.dir);
+  const result = runStrict(
+    strictRemoteBranchArgs(fixture.wt, head, "refs/heads/feature-x", head),
+    fixture.dir,
+    {
+      ...strictEnv(),
+      WT_GUARD_TEST_RETENTION_TIMEOUT_MS: "5000",
+      PATH: gitWrapper({ sharedObjects, interruptFetch }),
+    },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /ETIMEDOUT/);
+  const partial = readFileSync(interruptFetch, "utf8");
+  assert.equal(existsSync(partial), false, "the interrupted fetch left a partial pack");
+  assert.equal(existsSync(path.dirname(path.dirname(partial))), false, "probe directory leaked");
+  assert.equal(readFileSync(control, "utf8"), "other writer");
+  assert.deepEqual(gitMetadataSnapshot(fixture.dir), before);
+});
+
 await test("strict exact branch tips fetch only the exact advertised source", () => {
   const exact = repoWithWorktree({ push: true });
   const exactHead = sh("git", ["-C", exact.wt, "rev-parse", "HEAD"], exact.dir).trim();
@@ -1155,29 +1220,29 @@ await test("strict merged PR proof refuses state, scope, identity, API, and drif
   assert.deepEqual(gitMetadataSnapshot(fixture.dir), metadataBefore, "all PR proof refusals change no refs or FETCH_HEAD");
 });
 
-await test("strict merged PR proof works inside an agent session and still refuses other gh stderr", () => {
+await test("strict merged PR proof works inside an agent session and still refuses other gh stderr", async (t) => {
   const fixture = repoWithWorktree({ push: false });
   const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
   sh("git", ["-C", fixture.wt, "push", "-q", "origin", "HEAD:refs/pull/4214/head"], fixture.dir);
-  const agentEnv = { CLAUDECODE: "1", AI_AGENT: "claude-code" };
-
-  const agent = runStrict(strictGithubPrArgs(fixture.wt, head), fixture.dir, {
-    ...strictEnv(),
-    ...agentEnv,
-    PATH: ghWrapper(mergedPrPayload(head), {
-      agentHint: true,
-      tailPath: gitWrapper({ remoteUrl: "https://github.com/OpenCoven/coven-cave.git" }),
-    }),
-  });
-  assert.equal(
-    agent.status,
-    0,
-    `gh's agent-only hint must not refuse a valid merged-PR proof: ${agent.stderr}`,
-  );
+  const inactiveMarkers = Object.fromEntries(GH_AGENT_MARKERS.map((key) => [key, ""]));
+  for (const marker of GH_AGENT_MARKERS) {
+    await t.test(marker, () => {
+      const agent = runStrict(strictGithubPrArgs(fixture.wt, head), fixture.dir, {
+        ...strictEnv(),
+        ...inactiveMarkers,
+        [marker]: "1",
+        PATH: ghWrapper(mergedPrPayload(head), {
+          agentHint: true,
+          tailPath: gitWrapper({ remoteUrl: "https://github.com/OpenCoven/coven-cave.git" }),
+        }),
+      });
+      assert.equal(agent.status, 0, `Valid merged-PR proof refused with ${marker}: ${agent.stderr}`);
+    });
+  }
 
   const noisy = runStrict(strictGithubPrArgs(fixture.wt, head), fixture.dir, {
     ...strictEnv(),
-    ...agentEnv,
+    CODEX_CI: "1",
     PATH: ghWrapper(mergedPrPayload(head), {
       stderr: "warning: something gh wants you to know\n",
       tailPath: gitWrapper({ remoteUrl: "https://github.com/OpenCoven/coven-cave.git" }),
@@ -1724,3 +1789,78 @@ for (const replacement of ["symlink", "regular"]) {
     }
   });
 }
+
+await test("strictRegisteredWorktree accepts case-only filesystem path differences for the same inode and rejects symlinks", {
+  skip: process.platform !== "darwin",
+}, () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const realWt = realpathSync(fixture.wt);
+  const dirPart = path.dirname(realWt);
+  const basePart = path.basename(realWt);
+  const flipped = path.join(dirPart, basePart.toUpperCase());
+  if (flipped === realWt || !existsSync(flipped)) return;
+
+  const caseMismatchResult = runStrict(
+    ["--strict-worktree-remove", flipped, "--expected-head", head],
+    fixture.dir,
+    strictEnv(),
+  );
+  assert.equal(caseMismatchResult.status, 0, `case-only APFS path should succeed: ${caseMismatchResult.stderr}`);
+  const parsed = JSON.parse(caseMismatchResult.stdout.trim());
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.path, realWt);
+
+  // Also test when git worktree list itself reports a different-cased path than realpathSync.
+  const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-case-git-"));
+  const realGit = sh("which", ["git"], fixture.dir).trim();
+  const wrapper = path.join(bin, "git");
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + flipped)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  chmodSync(wrapper, 0o755);
+  const wrappedResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(wrappedResult.status, 0, `case-only registered path should succeed: ${wrappedResult.stderr}`);
+
+  // A different path pointing via symlink must still be refused.
+  const symlinkPath = path.join(fixture.dir, "wt-alias-symlink");
+  symlinkSync(realWt, symlinkPath);
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + symlinkPath)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  const symlinkResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(symlinkResult.status, 2, "symlink registered path must be refused");
+  assert.match(symlinkResult.stderr, /not an exactly registered worktree/);
+});

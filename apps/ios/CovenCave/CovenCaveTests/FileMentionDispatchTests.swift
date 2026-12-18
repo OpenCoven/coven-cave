@@ -2,28 +2,9 @@ import Foundation
 import XCTest
 @testable import CovenCave
 
-/// Captures every `POST /api/chat/send` body and refuses it, so a dispatch
-/// ends after one request and the test can read what went over the wire.
-private final class SendCaptureURLProtocol: URLProtocol {
-    nonisolated(unsafe) static var sentBodies: [[String: Any]] = []
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        if request.httpMethod == "POST", request.url?.path == "/api/chat/send",
-           let data = try? request.bodyDataForTesting(),
-           let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            Self.sentBodies.append(body)
-        }
-        let response = HTTPURLResponse(url: request.url!, statusCode: 400, httpVersion: nil,
-                                       headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"error":"refused by the test"}"#.utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
+private final class SendCaptureURLProtocol: ChatSendCaptureURLProtocol {
+    private static let buffer = Capture()
+    override class var capture: Capture { buffer }
 }
 
 /// Val's T2 rule for #6104: a retry and a queued replay send the files stored
@@ -32,19 +13,12 @@ private final class SendCaptureURLProtocol: URLProtocol {
 final class FileMentionDispatchTests: XCTestCase {
     override func setUp() {
         super.setUp()
-        SendCaptureURLProtocol.sentBodies = []
+        SendCaptureURLProtocol.capture.reset()
     }
 
     override func tearDown() {
-        SendCaptureURLProtocol.sentBodies = []
+        SendCaptureURLProtocol.capture.reset()
         super.tearDown()
-    }
-
-    private func client() -> CaveClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [SendCaptureURLProtocol.self]
-        return CaveClient(connection: CaveConnection(host: "http://cave.test:3000"),
-                          session: URLSession(configuration: configuration))
     }
 
     /// The user turn names a picked file and a typed one; only the pick is stored.
@@ -63,14 +37,14 @@ final class FileMentionDispatchTests: XCTestCase {
                 DisplayMessage(role: .assistant, familiarId: "nyx", text: "It failed", isError: true),
             ])
         let task = try XCTUnwrap(thread.retry(
-            thread.messages[1].id, client: client(),
+            thread.messages[1].id, client: SendCaptureURLProtocol.makeClient(),
             liveDispatchLeaseIsCurrent: { true },
             persistAfterRefusal: { true },
             onRefusal: {},
             onChange: {}))
         await task.value
 
-        let body = try XCTUnwrap(SendCaptureURLProtocol.sentBodies.first, "the retry reached the send route")
+        let body = try XCTUnwrap(SendCaptureURLProtocol.capture.first, "the retry reached the send route")
         XCTAssertEqual(body["mentionedFiles"] as? [String], ["src/a.ts"])
         XCTAssertEqual(body["mentionedFilesRoot"] as? String, "/repos/cave")
     }
@@ -84,7 +58,7 @@ final class FileMentionDispatchTests: XCTestCase {
             title: "Nyx", familiarIds: ["nyx"], sessionIds: ["nyx": "session-nyx"],
             projectRoot: "/repos/cave", messages: [queued])
         await thread.replayQueued(
-            client: client(),
+            client: SendCaptureURLProtocol.makeClient(),
             onConnectionFailure: { _ in },
             dispatchLeaseIsCurrent: { true },
             targetAccessIsCurrent: { _, _ in true },
@@ -92,7 +66,7 @@ final class FileMentionDispatchTests: XCTestCase {
             persistBeforeDispatch: { true },
             persistAfterRollback: { true }, onChange: {})
 
-        let body = try XCTUnwrap(SendCaptureURLProtocol.sentBodies.first, "the replay reached the send route")
+        let body = try XCTUnwrap(SendCaptureURLProtocol.capture.first, "the replay reached the send route")
         XCTAssertEqual(body["mentionedFiles"] as? [String], ["src/a.ts"])
         XCTAssertEqual(body["mentionedFilesRoot"] as? String, "/repos/cave")
     }
@@ -125,14 +99,14 @@ final class FileMentionDispatchTests: XCTestCase {
                 DisplayMessage(role: .assistant, familiarId: "nyx", text: "It failed", isError: true),
             ])
         let task = try XCTUnwrap(thread.retry(
-            thread.messages[1].id, client: client(),
+            thread.messages[1].id, client: SendCaptureURLProtocol.makeClient(),
             liveDispatchLeaseIsCurrent: { true },
             persistAfterRefusal: { true },
             onRefusal: {},
             onChange: {}))
         await task.value
 
-        let body = try XCTUnwrap(SendCaptureURLProtocol.sentBodies.first)
+        let body = try XCTUnwrap(SendCaptureURLProtocol.capture.first)
         XCTAssertNil(body["mentionedFiles"], "a typed path stays text")
         XCTAssertNil(body["mentionedFilesRoot"])
     }

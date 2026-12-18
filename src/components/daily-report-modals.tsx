@@ -303,7 +303,7 @@ function ReminderModal({
             <div className="drd-modal-foot">
               <a className="drd-modal-link" href={itemHref(item)} onClick={onClose}>
                 <Icon name="ph:arrow-square-out" aria-hidden />
-                Open in Rituals
+                Open in Routines
               </a>
             </div>
           </>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useLayoutEffect, useRef, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -8,27 +10,13 @@ import { useLayoutEffect, useRef, useState } from "react";
  * ───────────────────────────────────────────────────────── */
 
 const ITEMS = [
-  { key: "activity", label: "Home", section: "Workspace" },
-  { key: "tasks", label: "Agent tasks", section: "Workspace", count: true },
-  { key: "dashboard", label: "Inbox", section: "Workspace" },
-  { key: "spaces", label: "Suppliers", section: "Objects", plus: true },
-  { key: "analytics", label: "Inventory", section: "Objects" },
+  { key: "activity", icon: "ph:pulse" as const, label: "Home", section: "Workspace" },
+  { key: "tasks", icon: "ph:check-square" as const, label: "Agent tasks", section: "Workspace", count: true },
+  { key: "dashboard", icon: "ph:squares-four" as const, label: "Inbox", section: "Workspace" },
+  { key: "spaces", icon: "ph:stack" as const, label: "Suppliers", section: "Objects", plus: true },
+  { key: "analytics", icon: "ph:chart-bar" as const, label: "Inventory", section: "Objects" },
 ];
 
-function Icon({ kind }: { kind: string }) {
-  const p: Record<string, React.ReactNode> = {
-    activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
-    tasks: <g><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></g>,
-    spaces: <g><path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5M2 12l10 5 10-5" /></g>,
-    dashboard: <g><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></g>,
-    analytics: <g><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></g>,
-  };
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {p[kind]}
-    </svg>
-  );
-}
 
 export function SidebarNav() {
   const [active, setActive] = useState("tasks");
@@ -68,17 +56,12 @@ export function SidebarNav() {
           <span className="block truncate text-[length:var(--text-base)] font-medium leading-tight text-bui-ink">Creamery Ops</span>
           <span className="block truncate text-[length:var(--text-xs)] leading-tight text-bui-ink-3">Production Workspace</span>
         </span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />
-        </svg>
+        <Icon name="ph:caret-up-down" width={12} height={12} />
       </button>
 
       {/* quick search */}
       <label className="mb-1 flex h-8 items-center gap-2 rounded-bui-control bg-bui-inset px-2.5 shadow-bui-hairline">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--bui-ink-3)" strokeWidth="2" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M21 21l-4.3-4.3" />
-        </svg>
+        <Icon name="ph:magnifying-glass" width={12} height={12} />
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -102,9 +85,7 @@ export function SidebarNav() {
       >
         <span className="min-w-0 flex-1 truncate text-left">New task</span>
         <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-bui-accent text-bui-accent-on">
-          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          <Icon name="ph:plus" width={9} height={9} />
         </span>
       </button>
 
@@ -149,7 +130,7 @@ export function SidebarNav() {
                       transition-[color,transform] duration-150 active:scale-[0.96]"
                   >
                     <span className={isActive ? "text-bui-ink" : "text-bui-ink-3"}>
-                      <Icon kind={item.key} />
+                      <Icon name={item.icon} width={13} height={13} />
                     </span>
                     <span
                       className={`min-w-0 flex-1 truncate text-[length:var(--text-base)] transition-colors duration-150
@@ -173,9 +154,7 @@ export function SidebarNav() {
                           transition-[background-color,color,opacity] duration-100 group-hover:opacity-100 hover:bg-bui-line/70 hover:text-bui-ink-2"
                         style={isActive ? { opacity: 1 } : undefined}
                       >
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                          <path d="M12 5v14M5 12h14" />
-                        </svg>
+                        <Icon name="ph:plus" width={10} height={10} />
                       </span>
                     )}
                   </button>

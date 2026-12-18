@@ -23,9 +23,6 @@ export type SortKey = "kind" | "repo" | "title" | "tasks" | "updatedAt";
 export type SortDir = "asc" | "desc";
 export type GroupBy = "none" | "org" | "repo";
 
-export const GITHUB_PAT_URL =
-  "https://github.com/settings/tokens/new?scopes=read:user,read:org,repo,notifications&description=Cave+local";
-
 export function orgOf(repo: string): string {
   const i = repo.indexOf("/");
   return i === -1 ? repo : repo.slice(0, i);
@@ -108,10 +105,4 @@ export const KIND_COLOR: Record<string, string> = {
   issue: "var(--accent-presence)",
   review_request: "var(--color-warning)",
   notification: "var(--text-muted)",
-};
-export const KIND_ORDER: Record<string, number> = {
-  review_request: 0,
-  pr: 1,
-  issue: 2,
-  notification: 3,
 };

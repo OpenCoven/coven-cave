@@ -1,4 +1,6 @@
+import { installOfflineDaemon } from "./fixtures/daemon-connection";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // Verifies the chat threads rail. Until cave-fh9so this list REPLACED
 // SidebarMinimal in the Shell nav whenever Chat was active; it is now a rail
@@ -150,6 +152,7 @@ async function gotoChat(page: Page, { expectRail = true, sessions = SESSIONS, se
   await page.route("**/api/projects**", (route) =>
     route.fulfill({ json: { ok: true, projects: PROJECTS } }),
   );
+  await installCompletedFirstUse(page, { project: PROJECTS[0], familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await ensureChatSurface(page, { expectRail });
 }
@@ -250,12 +253,14 @@ test.describe("chat threads rail", () => {
       await page.setViewportSize(viewport);
       await expect(surface).toBeVisible();
       if (viewport.width >= 1024) {
-        // The title bar carries Chat's filter, as on every other page (#6478).
-        // Its familiar matches the shared Nova selection (#6495).
-        const titleBar = page.getByRole("group", { name: "Filter chats", exact: true });
-        await expect(titleBar.getByRole("button", { name: "Switch project: All projects", exact: true })).toBeVisible();
-        await expect(titleBar.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-        await expect(visibleTrigger(page.locator("body")), `one familiar filter at ${viewport.width}px`).toHaveCount(1);
+        // The familiar column carries Chat's filter, as on every other page.
+        // It shows the shared Nova selection (#6495), and no dropdown repeats it:
+        // the only switcher trigger is the column's own menu button (create,
+        // manage, reorder), which draws a glyph rather than the selection.
+        const column = page.getByRole("navigation", { name: "Familiars", exact: true });
+        await expect(column.getByRole("button", { name: "Nova", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(visibleTrigger(column), `the column's familiar menu at ${viewport.width}px`).toHaveCount(1);
+        await expect(visibleTrigger(page.locator("body")), `no familiar dropdown outside the column at ${viewport.width}px`).toHaveCount(1);
         await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
         continue;
       }
@@ -314,7 +319,7 @@ test.describe("chat threads rail", () => {
     const rail = page.locator(RAIL);
     for (const width of [220, 280, 400]) {
       await narrowChatRail(page, width);
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(([theme, mode]) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;
@@ -379,6 +384,7 @@ test.describe("chat threads rail", () => {
   });
 
   test("rail titles retain their start while session-list titles retain their tail", async ({ page }) => {
+    await installOfflineDaemon(page);
     const title = "Investigate a shared deployment prefix and keep the distinguishing release suffix";
     const pinnedTitle = "Review a second shared deployment prefix and preserve the production suffix";
     await page.addInitScript(() => {
@@ -439,7 +445,7 @@ test.describe("chat threads rail", () => {
       expect(bounds.unobscured).toBe(true);
     };
 
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -448,14 +454,16 @@ test.describe("chat threads rail", () => {
       const pinnedLeft = await assertRailTitle(pinnedTitle);
       expect(ordinaryLeft).toBe(pinnedLeft);
     }
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Projects", exact: true }).click();
-    await page.getByRole("tablist", { name: "Chat sections" }).getByRole("tab", { name: "Chats", exact: true }).click();
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
+    await groupToggle.click();
+    await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
+    await groupToggle.click();
     const list = page.getByTestId("chat-main").locator(".chat-list-surface");
     await assertTailVisible(list, title);
     await assertTailVisible(list, pinnedTitle);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => (await list.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(390);
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -463,15 +471,17 @@ test.describe("chat threads rail", () => {
       await assertTailVisible(list, title);
       await assertTailVisible(list, pinnedTitle);
     }
-    await list.getByRole("textbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
+    await list.getByRole("searchbox", { name: "Filter sessions", exact: true }).fill("distinguishing");
     await assertTailVisible(list, title);
     await expect(list.locator(`.chat-row-title[title="${pinnedTitle}"]`)).toHaveCount(0);
   });
 
   test("desktop session-list actions have 32px targets and keyboard focus rings", async ({ page }, testInfo) => {
     await gotoChat(page);
-    await page.getByRole("tab", { name: "Projects", exact: true }).click();
-    await page.getByRole("tab", { name: "Chats", exact: true }).click();
+    const groupToggle = page.locator(".chat-surface .chat-scope-group-btn:visible");
+    await groupToggle.click();
+    await expect(groupToggle).toHaveAttribute("aria-pressed", "true");
+    await groupToggle.click();
     const row = page.locator(".chat-list-row").filter({ hasText: "Refactor auth flow" });
     await row.hover();
     const actions = row.locator(".chat-list-row-actions button");
@@ -519,7 +529,7 @@ test.describe("chat threads rail", () => {
     await row.locator(".cnav__thread-main").focus();
     await page.keyboard.press("Tab");
     await expect(actions.first()).toBeFocused();
-    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+    for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
       await page.evaluate(([theme, mode]) => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;
@@ -635,10 +645,11 @@ test.describe("chat threads rail", () => {
       if (narrow) await narrowChatRail(page);
       await expect(rail.locator('section[aria-label="Awaiting you"]')).toBeVisible();
       await expect(railTitle(row, "Approve release checklist")).toBeVisible();
-      await expect(row.locator(".cnav__thread-project")).toBeVisible();
+      const project = rail.getByRole("list", { name: "alpha", exact: true }).filter({ has: page.getByRole("button", { name: /^Approve release checklist/ }) });
+      await expect(project).toBeVisible();
       await expect(row.locator(".cnav__attention")).toBeVisible();
       await expect(row.locator(".cnav__attention")).toHaveText("Blocked");
-      await expect(button).toHaveAccessibleName(/^Approve release checklist.*alpha.*Runtime: Codex.*Blocked$/);
+      await expect(button).toHaveAccessibleName(/^Approve release checklist.*Runtime: Codex.*Blocked$/);
       await expect(button).toHaveAttribute("aria-describedby", /.+/);
       await expect(button).toHaveAccessibleDescription(/.+/);
     }
@@ -784,6 +795,17 @@ test.describe("chat threads on mobile", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("the sheet distinguishes projects from conversations and opens chats directly", async ({ page }) => {
+    await gotoChat(page, { expectRail: false });
+    await page.getByRole("button", { name: "Show chat list" }).click();
+    const sheet = page.getByRole("dialog", { name: "Chat threads" });
+    await expect(sheet.getByRole("button", { name: "Select", exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("checkbox")).toHaveCount(0);
+    const project = sheet.getByRole("list", { name: "alpha", exact: true }).filter({ hasText: "Refactor auth flow" });
+    await project.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).click();
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("the sheet closes from its own header and from the backdrop", async ({ page }) => {
     await gotoChat(page, { expectRail: false });
 
@@ -802,6 +824,11 @@ test.describe("chat threads on mobile", () => {
 
     await page.getByRole("button", { name: "Show chat list" }).click();
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toBeVisible();
+    const backdrop = page.locator('[data-slot="dialog-backdrop"][aria-label="Close chat list"]');
+    const bounds = await backdrop.boundingBox();
+    await backdrop.click({ position: { x: bounds!.width - 4, y: 8 } });
+    await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show chat list" }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Chat threads" })).toHaveCount(0);
   });
@@ -833,3 +860,46 @@ test.describe("chat threads on mobile", () => {
     await expect(page.locator(".mobile-drawer-backdrop")).toHaveCount(0);
   });
 });
+
+for (const [name, width, height, touch] of [
+  ["desktop", 1440, 900, false],
+  ["landscape tablet", 1024, 768, true],
+  ["split window", 740, 820, false],
+] as const) {
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+
+    test("Chats rail keeps the selected thread and keyboard focus", async ({ page }, info) => {
+      await gotoChat(page, { expectRail: width >= 1024 });
+      const rail = width >= 1024 ? page.locator(RAIL) : page.getByRole("dialog", { name: "Chat threads" });
+      const toggle = page.getByRole("button", { name: width >= 1024 ? "Expand chat list" : "Show chat list", exact: true });
+      if (width < 1024) await toggle.click();
+      const thread = rail.locator(".cnav__thread-main").filter({ hasText: "Refactor auth flow" }).first();
+      await thread.click();
+      if (width < 1024) await toggle.click();
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) {
+        // Where the section strip shows (it carries the code rail's sheet
+        // toggle on touch), the rail's header continues its line. Where it
+        // folds away (Group chat lives in the rail's header), the rail's
+        // header starts level with the thread's.
+        const strip = page.locator(".chat-scope-tabs:visible");
+        if (await strip.count()) {
+          const bottom = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().bottom);
+          expect(await bottom(rail.locator(".cnav__header"))).toBe(await bottom(strip));
+        } else {
+          const top = (locator: Locator) => locator.evaluate(el => el.getBoundingClientRect().top);
+          expect(await top(rail.locator(".cnav__header"))).toBe(await top(page.locator(".chat-surface .cave-chat-linear-header:visible").first()));
+        }
+      }
+      const heading = rail.locator(".cnav__title-row");
+      await heading.press("Enter");
+      await expect(toggle).toBeVisible();
+      await page.screenshot({ path: info.outputPath("closed-chats.png") });
+      await expect(toggle).toBeFocused();
+      await toggle.press("Enter");
+      await expect(thread).toHaveAttribute("aria-current", "page");
+      if (width >= 1024) await expect(heading).toBeFocused();
+    });
+  });
+}

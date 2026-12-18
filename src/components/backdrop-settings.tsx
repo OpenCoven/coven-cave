@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import "@/styles/empty-workspace.css";
+import "@/styles/backdrop-preview.css";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Segmented } from "@/components/ui/settings-controls";
 import { readAppPreferences } from "@/lib/app-preferences";
 import {
   prepareBackdropImage,
-  readBackdropImage,
+  useBackdropObjectUrl,
   useBackdropPrefs,
+  useBackdropImageRevision,
   writeBackdropImage,
   writeBackdropPrefs,
 } from "@/lib/cave-backdrop";
@@ -16,11 +23,14 @@ import { BACKDROP_STYLES, type CaveBackdropStyle } from "@/lib/preferences-schem
 import { useArmedConfirm } from "@/lib/use-armed-confirm";
 import { showSettingsSavedAfterPreferencesFlush } from "@/lib/settings-save-feedback";
 
-const STYLE_LABELS: Record<CaveBackdropStyle, string> = { off: "Off", image: "Image", blaze: "Blaze" };
+const ScenicBackdrop = lazy(() => import("./ui/scenic-backdrop"));
+
+const STYLE_LABELS: Record<CaveBackdropStyle, string> = { off: "Default", image: "Image", waves: "Gradient Waves", "letter-glitch": "Letter Glitch" };
 const STYLE_TITLES: Record<CaveBackdropStyle, string> = {
-  off: "No backdrop — Home and Chat stay solid",
+  off: "A quiet, static background in your theme colors",
   image: "A picture you choose shows behind Home and Chat",
-  blaze: "Animated embers and smoke, tinted to your theme accent",
+  "letter-glitch": "A field of letters that flicker in your theme accent",
+  waves: "Rolling waves in your theme colors",
 };
 
 /**
@@ -31,34 +41,20 @@ const STYLE_TITLES: Record<CaveBackdropStyle, string> = {
  */
 export function BackdropSettings() {
   const prefs = useBackdropPrefs();
+  const imageRevision = useBackdropImageRevision();
   const { announce } = useAnnouncer();
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Clearing discards the stored image with no undo — two-step (cave-5lsj).
   const clearConfirm = useArmedConfirm();
-  const urlRef = useRef<string | null>(null);
   const intensityDirtyRef = useRef(false);
 
-  // Thumbnail of whatever is stored — follows enable/replace/clear.
-  useEffect(() => {
-    let cancelled = false;
-    void readBackdropImage().then((blob) => {
-      if (cancelled) return;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      urlRef.current = blob ? URL.createObjectURL(blob) : null;
-      setPreviewUrl(urlRef.current);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [prefs.enabled, busy]);
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+  const announcePreviewError = useCallback(() => {
+    announce("Could not load the backdrop image preview.", "assertive");
+  }, [announce]);
+  const previewUrl = useBackdropObjectUrl({ scope: "app", enabled: prefs.style === "image" }, imageRevision, {
+    clearWhileLoading: true,
+    onError: announcePreviewError,
+  });
 
   async function pickImage(file: File) {
     setBusy(true);
@@ -105,20 +101,20 @@ export function BackdropSettings() {
   function setStyle(style: CaveBackdropStyle) {
     if (style === "off") {
       // Explicit off (cave-kbh1): non-destructive — the stored image and
-      // accent seed survive, so Image/Blaze restore the previous look.
+      // accent seed survive, so switching back to Image restores the previous look.
       if (prefs.style === "off" && !prefs.enabled) return;
       writeBackdropPrefs({ style, enabled: false });
       announce("Backdrop off.");
       void showSettingsSavedAfterPreferencesFlush();
       return;
     }
-    if (style === "blaze") {
+    if (style !== "image") {
       // No early return on prefs.style: re-clicking the active segment
       // re-asserts enablement, healing a stomped enabled:false (e.g. a
-      // clear-in-flight that finished after a switch to Blaze).
-      if (prefs.style === "blaze" && prefs.enabled) return;
+      // clear-in-flight that finished after a switch to an animation).
+      if (prefs.style === style && prefs.enabled) return;
       writeBackdropPrefs({ style, enabled: true });
-      announce("Backdrop set to Blaze — embers and smoke follow your theme accent.");
+      announce(`Backdrop set to ${STYLE_LABELS[style]}.`);
       void showSettingsSavedAfterPreferencesFlush();
       return;
     }
@@ -147,8 +143,7 @@ export function BackdropSettings() {
         <div className="min-w-0 flex-1">
           <p className="text-[length:var(--text-base)] font-medium text-[var(--text-primary)]">Backdrop</p>
           <p className="text-[length:var(--text-xs)] leading-relaxed text-[var(--text-muted)]">
-            Shows behind Home and Chat — a picture of yours, or animated Blaze embers tinted to
-            your theme.
+            Choose a background for your conversations.
           </p>
         </div>
         <Segmented
@@ -161,32 +156,31 @@ export function BackdropSettings() {
         />
       </div>
 
+      <div role="img" aria-label={`${STYLE_LABELS[prefs.style]} backdrop preview`} className="cave-backdrop-preview" data-style={prefs.style}>
+        <div aria-hidden="true" className="cave-backdrop-preview__visual" style={{ opacity: prefs.intensity / 100 }}>
+          {prefs.style === "image" && previewUrl && <img src={previewUrl} alt="" />}
+          {prefs.style !== "image" && prefs.style !== "off" && (
+            <Suspense fallback={null}><ScenicBackdrop scene={prefs.style} /></Suspense>
+          )}
+        </div>
+        {prefs.style === "image" && !previewUrl && <span>Choose an image to preview it here.</span>}
+      </div>
+
       {prefs.style === "image" ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
+          <FilePickerButton
+            density="compact"
             disabled={busy}
-            aria-label={previewUrl ? "Replace backdrop image" : "Choose backdrop image"}
-            className="focus-ring grid h-20 w-32 shrink-0 place-items-center overflow-hidden rounded-[var(--radius-card)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-base)]/40 text-[length:var(--text-xs)] text-[var(--text-muted)] hover:border-[var(--accent-presence)]/60"
-          >
-            {previewUrl ? (
-              <img src={previewUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <span>{busy ? "Reading…" : "Choose image"}</span>
-            )}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
             accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
+            aria-label={previewUrl ? "Replace backdrop image" : "Choose backdrop image"}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
               if (file) void pickImage(file);
-              e.target.value = "";
+              event.currentTarget.value = "";
             }}
-          />
+          >
+            {busy ? "Reading…" : previewUrl ? "Replace image" : "Choose image"}
+          </FilePickerButton>
           <p className="min-w-0 flex-1 text-[length:var(--text-xs)] leading-relaxed text-[var(--text-muted)]">
             The accent tints to the image’s dominant color, kept readable against your theme.
           </p>
@@ -210,8 +204,7 @@ export function BackdropSettings() {
         <div className="flex flex-col gap-3 border-l border-[var(--border-hairline)] pl-3">
           <label className="flex items-center gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
             <span className="w-16 shrink-0">Intensity</span>
-            <input
-              type="range"
+            <RangeInput
               min={10}
               max={80}
               value={prefs.intensity}
@@ -223,7 +216,7 @@ export function BackdropSettings() {
               onPointerCancel={confirmIntensitySave}
               onKeyUp={confirmIntensitySave}
               onBlur={confirmIntensitySave}
-              className="cave-backdrop-intensity min-w-0 flex-1"
+              className="flex-1"
               aria-label="Backdrop intensity"
             />
             <span className="w-8 text-right font-mono text-[length:var(--text-xs)] text-[var(--text-muted)]">
@@ -233,23 +226,16 @@ export function BackdropSettings() {
           {prefs.style === "image" ? (
             <label className="flex items-center justify-between gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <span>Match accent to the image</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.matchAccent}
+              <Switch
+                checked={prefs.matchAccent}
                 aria-label="Match accent to the image"
-                onClick={() => {
+                onCheckedChange={() => {
                   writeBackdropPrefs({ matchAccent: !prefs.matchAccent });
                   void showSettingsSavedAfterPreferencesFlush();
                 }}
-                className={`focus-ring rounded-[var(--radius-control)] border px-3 py-1 text-[length:var(--text-sm)] transition-colors ${
-                  prefs.matchAccent
-                    ? "border-[var(--accent-presence)] bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-                    : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
               >
                 {prefs.matchAccent ? "On" : "Off"}
-              </button>
+              </Switch>
             </label>
           ) : null}
         </div>

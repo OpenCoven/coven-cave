@@ -1,7 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 // @ts-expect-error -- react-test-renderer has no bundled declarations.
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { GrimoireGraphView } from "./grimoire-graph-view";
 import { createForceSim, unpinForceSimNode } from "@/lib/grimoire-force";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
@@ -60,12 +62,7 @@ function mount(data = graph, props: Partial<ComponentProps<typeof GrimoireGraphV
   frame();
 }
 function canvasProps() { return root!.root.findByType("canvas").props; }
-function textContent(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (node && typeof node === "object" && "children" in node) return (node.children as unknown[]).map(textContent).join("");
-  return "";
-}
-function button(text: string) { return root!.root.findAllByType("button").find((node: unknown) => textContent(node).trim() === text)!; }
+function button(text: string) { return root!.root.findAllByType("button").find((node: ReactTestInstance) => (node.props["aria-label"] ?? textContent(node).trim()) === text)!; }
 function chooseOption(label: string, option: string) {
   act(() => root!.root.findByProps({ "aria-label": label }).props.onClick({ detail: 1 }));
   act(() => button(option).props.onClick());
@@ -137,7 +134,7 @@ test("a 2D selection flight stays continuous and centered when the explorer resi
     canvasProps().onPointerDown(pointer("pointerdown", 1, x, y));
     canvasProps().onPointerUp(pointer("pointerup", 1, x, y));
   });
-  expect(button("Hide explorer")).toBeDefined();
+  expect(button("Collapse explorer")).toBeDefined();
   frame(1200);
   const before = [...arcs[0]];
   viewport.width = 450;
@@ -223,7 +220,7 @@ for (const modifier of ["metaKey", "ctrlKey"]) {
     act(() => root!.unmount());
     root = undefined;
     mount(graph, { initialNavigation: navigation });
-    expect(button(explorerOpen ? "Hide explorer" : "Explore")).toBeDefined();
+    expect(button(explorerOpen ? "Collapse explorer" : "Explore")).toBeDefined();
   });
 
   test(`${modifier} drag over a node pans without moving or opening it`, () => {
@@ -279,9 +276,10 @@ test("modifier cancellation and non-primary clicks never open a document", () =>
 test("fit remains reachable when all groups are filtered away", () => {
   mount();
   act(() => root!.root.findByProps({ "aria-label": "Expand graph filters" }).props.onClick());
-  for (const checkbox of root!.root.findAllByType("input").filter((node: { props: { type: string } }) => node.props.type === "checkbox").slice(0, 4)) {
-    act(() => checkbox.props.onChange({ target: { checked: false } }));
-  }
+  const groups = root!.root.findAllByType("legend").find((node: { children: unknown[] }) => node.children.includes("Groups"))!.parent!;
+  const kinds = groups.findAllByType(Checkbox);
+  expect(kinds).toHaveLength(4);
+  for (const kind of kinds) act(() => kind.props.onCheckedChange(false));
   expect(button("Show all documents")).toBeDefined();
   act(() => button("Show all documents").props.onClick());
   frame();

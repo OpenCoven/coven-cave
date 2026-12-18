@@ -10,7 +10,7 @@ import {
 } from "../automations/feed.ts";
 import { AUTOMATION_ID_PATTERN } from "../automations/lifecycle.ts";
 import { describeAutomationEvent } from "./automation-history.ts";
-import { createAutomationReadClient } from "./coven-automations-sdk.ts";
+import { automationErrorCode, createAutomationReadClient } from "./coven-automations-sdk.ts";
 
 type ReadClient = Pick<ReturnType<typeof createAutomationReadClient>, "events">;
 
@@ -24,12 +24,6 @@ function topicOf(event: CovenAutomationEvent): AutomationFeedTopic | "other" {
   if (event.kind.startsWith("occurrence.")) return "occurrence";
   if (event.kind === "run.transitioned" || event.kind === "attempt.transitioned" || event.kind === "receipt.recorded") return "run";
   return "other";
-}
-
-function errorCode(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
 }
 
 function requestedStream(id: string, query: URLSearchParams): { stream: AutomationFeedStream; checkpoint: string | null } | null {
@@ -90,7 +84,7 @@ export async function readAutomationFeed(
       }
     }
   } catch (error) {
-    const code = errorCode(error);
+    const code = automationErrorCode(error);
     // Coven prunes expired checkpoints, so a lost position can also come back unknown.
     if (code === "CURSOR_EXPIRED" || (code === "NOT_FOUND" && request.checkpoint !== null)) return { kind: "expired" };
     if (code === "capability_unsupported" || code === "unsupported_operation") return { kind: "unsupported" };

@@ -1,3 +1,4 @@
+import { asciiSlug } from "./ascii-slug.ts";
 import { isTrustedOnboardingHarness } from "./harness-adapters.ts";
 import {
   isSshRuntime,
@@ -49,14 +50,7 @@ function cleanText(value: string | null | undefined): string {
  *  dialog can show a live `id:` preview that matches what the server will
  *  persist (the route calls this again via normalizeFamiliarDraft). */
 export function slugifyFamiliarId(value: string): string {
-  const slug = value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "");
-  // Trim trailing dashes without a regex anchored to $ (avoids ReDoS on long dash runs)
-  let end = slug.length;
-  while (end > 0 && slug[end - 1] === "-") end--;
-  return slug.slice(0, Math.min(end, 48));
+  return asciiSlug(value).slice(0, 48);
 }
 
 function tomlString(value: string): string {

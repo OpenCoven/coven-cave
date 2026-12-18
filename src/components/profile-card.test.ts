@@ -33,7 +33,6 @@ describe("Profile card wiring (cave-ujbr)", () => {
       "pfc-rail",
       "pfc-wordmark",
       "pfc-nameplate",
-      "pfc-rail-chip",
       "pfc-stat-band",
       "pfc-heatmap",
       "pfc-panels",
@@ -45,6 +44,23 @@ describe("Profile card wiring (cave-ujbr)", () => {
     // Numbers come from the pure model; the heatmap carries an SR summary.
     assert.match(source, /buildProfileCardViewModel/);
     assert.match(source, /role="img" aria-label=\{summary\}/);
+    assert.doesNotMatch(source, /pfc-rail-chip/);
+    assert.match(source, /pfc-collab-name">\{familiar\.display_name\}/, "collaborator names display without hover");
+    assert.match(source, /trend \? \([\s\S]*?<Sparkline/, "trend chart is conditional");
+    // The restyle (#6738): the card's own data ink, a unit and a readable week
+    // in the tooltip, and hover marks on the card's surface in every app theme.
+    assert.match(source, /const SPARK_COLOR = "var\(--pfc-mint-4\)";/, "the sparkline draws in the heatmap's mint, not the text colour");
+    assert.match(source, /<Sparkline points=\{trend\} color=\{SPARK_COLOR\} height=\{44\} formatValue=\{sessionsLabel\} \/>/);
+    assert.match(source, /label: weekOfLabel\(point\.label\)/, "a week is named in words, not by its ISO key");
+    const sparkline = read("./ui/sparkline.tsx");
+    assert.match(sparkline, /stroke="var\(--spark-surface, var\(--bg-raised\)\)"/, "the hover marker's ring follows the surface behind it");
+    assert.match(sparkline, /stroke="var\(--spark-rule, var\(--border-strong\)\)"/, "the hover rule follows that surface's border");
+    const sheet = read("../styles/profile-card.css");
+    assert.match(sheet, /\.pfc-panel-spark \{[^}]*--spark-surface: var\(--pfc-card\);[^}]*--spark-rule: var\(--pfc-border\);/);
+    assert.match(sheet, /\.pfc-panel-spark \.spark-line \{\s*stroke-width: 2px;/, "the card's sparkline takes a plot's 2px line");
+    assert.match(sheet, /\.pfc-panel-spark \.spark-area \{\s*opacity: 0\.1;/, "and a 10% wash");
+    assert.match(sparkline, /className="spark-line"/);
+    assert.match(sparkline, /className="spark-area"/);
     // Live like the analytics page, avatar via the sidecar-auth-safe image.
     assert.match(source, /usePausablePoll/);
     assert.match(source, /AuthedImage/);
@@ -64,7 +80,7 @@ describe("Profile card wiring (cave-ujbr)", () => {
     const source = read("./familiars-view-sections.tsx");
     assert.match(source, /href=\{`\/dashboard\/familiars\/\$\{encodeURIComponent\(familiar\.id\)\}\/profile`\}/);
     assert.match(source, /aria-label=\{`Open profile for \$\{familiar\.display_name\}`\}/);
-    assert.match(source, /Profile →/);
+    assert.match(source, />\s*Profile\s*</);
   });
 
   it("cross-links analytics → profile and settings → the human profile card", () => {
@@ -84,25 +100,17 @@ describe("Profile card wiring (cave-ujbr)", () => {
     assert.doesNotMatch(source, /\/\?mode=(?:familiars|settings)/, "profile navigation never targets invalid workspace modes");
   });
 
-  it("keeps the profile card fixed-dark and monospace, scoped under .pfc-*", () => {
+  it("keeps the fixed-dark card's data monospace and sets plain serif headings and square heatmap cells", () => {
     const css = readFileSync(new URL("../styles/profile-card.css", import.meta.url), "utf8");
-    assert.match(css, /\.pfc-page \{/);
-    assert.match(css, /--font-jetbrains-mono/);
-    assert.match(
-      css,
-      /\.pfc-heatmap-grid \{[\s\S]{0,180}?width: 100%;[\s\S]{0,80}?min-width: 0;/,
-      "every adaptive range distributes its week columns across the full width",
-    );
-    assert.match(
-      css,
-      /\n\.pfc-cell \{[\s\S]{0,140}?height: 9px;/,
-      "short-history heatmaps stay compact while spanning the card",
-    );
-    assert.doesNotMatch(
-      css.match(/\n\.pfc-cell \{[^}]*\}/)?.[0] ?? "",
-      /aspect-ratio/,
-      "cell width never increases the profile heatmap height",
-    );
+    assert.match(css, /\.pfc-page \{[^}]*--font-mono/);
+    for (const heading of ["pfc-wordmark", "pfc-nameplate"]) {
+      const rules = css.match(new RegExp(`\\.${heading} \\{([^}]+)\\}`))?.[1] ?? "";
+      assert.match(rules, /var\(--font-serif\)/);
+      assert.doesNotMatch(rules, /gradient/);
+    }
+    const cell = css.match(/\n\.pfc-cell \{[^}]*\}/)?.[0] ?? "";
+    assert.match(cell, /aspect-ratio: 1/);
+    assert.doesNotMatch(cell, /height:/);
     // The mint activity ramp — all five heatmap levels are styled.
     for (const level of [0, 1, 2, 3, 4]) {
       assert.match(css, new RegExp(`\\.pfc-cell\\[data-level="${level}"\\]`));

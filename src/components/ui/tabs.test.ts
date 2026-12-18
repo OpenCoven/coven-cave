@@ -7,10 +7,10 @@ import { dirname, resolve } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(resolve(here, "./tabs.tsx"), "utf8");
 
-test("shared Tabs exposes WAI-ARIA tablist/tab roles + aria-selected", () => {
-  assert.match(src, /role="tablist"/, "tablist role present");
-  assert.match(src, /role="tab"/, "tab role present");
-  assert.match(src, /aria-selected=\{isActive\}/, "aria-selected wired to active state");
+test("the tab group uses the canonical accessible primitives", () => {
+  assert.match(src, /<CovenTabs/);
+  assert.match(src, /<TabsList/);
+  assert.match(src, /<TabsTrigger/);
 });
 
 test("horizontal tabs use the Vercel underline idiom, not pill backgrounds", () => {
@@ -39,15 +39,9 @@ test("vertical variant uses an accent left-border indicator", () => {
   assert.match(src, /var\(--cv-tab-accent,var\(--accent-presence\)\)/, "vertical indicator defaults to the presence accent");
 });
 
-test("keyboard navigation via roving tabindex is built in", () => {
-  assert.match(src, /useRovingTabIndex\(/, "uses the roving tabindex hook");
-});
-
-test("selected tab keeps the roving tabindex tab stop in sync", () => {
-  assert.match(src, /import \{ useEffect, useRef, type ReactNode \} from "react"/, "imports useEffect");
-  assert.match(src, /const \{ setActiveIndex \} = useRovingTabIndex\(/, "captures roving tabindex setter");
-  assert.match(src, /useEffect\(\(\) => \{[\s\S]*findIndex\(\(item\) => item\.id === value\)/, "finds the selected enabled tab");
-  assert.match(src, /setActiveIndex\(selectedIndex\)/, "moves the tab stop to the selected tab");
+test("the selected value and activation policy reach the canonical tab group", () => {
+  assert.match(src, /value=\{value\}/);
+  assert.match(src, /activateOnFocus=\{activateOnFocus\}/);
 });
 
 test("active tab accent is only set when callers provide an override", () => {
@@ -71,11 +65,6 @@ test("segment variant uses a rounded bordered container with raised active backg
   assert.match(src, /variant\?: "underline" \| "segment"/, "exposes a segment variant prop");
   assert.match(src, /rounded-lg border border-\[var\(--border-hairline\)\]/, "segment tablist is a bordered rounded container");
   assert.match(src, /bg-\[var\(--cv-tab-accent,var\(--bg-raised\)\)\]/, "active segment tab fills with raised/accent background");
-});
-
-test("segment variant keeps tablist/tab roles (a11y not lost in the pill look)", () => {
-  assert.match(src, /role="tablist"/, "tablist role still present");
-  assert.match(src, /role="tab"/, "tab role still present");
 });
 
 console.log("ui/tabs.test.ts OK");

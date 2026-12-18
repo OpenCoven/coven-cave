@@ -1,4 +1,7 @@
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, markdownCodeRanges } from "./github-blocks.ts";
+import { isRenderablePreviewUrl } from "./preview-url.ts";
+
+export { isRenderablePreviewUrl } from "./preview-url.ts";
 
 export type PreviewBlock = {
   url: string;
@@ -24,34 +27,6 @@ function parseAttrs(raw: string): Record<string, string> | null {
   return attrs;
 }
 
-function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (normalized === "localhost" || normalized === "::1") return true;
-  const octets = normalized.split(".");
-  return octets.length === 4
-    && octets[0] === "127"
-    && octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
-}
-
-export function isRenderablePreviewUrl(value: string | null | undefined): boolean {
-  if (!value) return false;
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(value)) return false;
-  const normalized = value.trim();
-  if (!normalized) return false;
-  try {
-    const url = new URL(normalized);
-    return (
-      (url.protocol === "http:" || url.protocol === "https:")
-      && !url.username
-      && !url.password
-      && isLoopbackHostname(url.hostname)
-    );
-  } catch {
-    return false;
-  }
-}
-
 function previewFromAttrs(attrs: Record<string, string>): PreviewBlock | null {
   if (!isRenderablePreviewUrl(attrs.url)) return null;
   const url = new URL(attrs.url.trim()).toString();
@@ -65,22 +40,13 @@ function inRanges(ranges: Array<[number, number]>, index: number): boolean {
   return ranges.some(([start, end]) => index >= start && index < end);
 }
 
-function hasUnquotedGt(text: string, from: number): boolean {
-  let inQuote = false;
-  for (let index = from; index < text.length; index += 1) {
-    if (text[index] === '"') inQuote = !inQuote;
-    else if (text[index] === ">" && !inQuote) return true;
-  }
-  return false;
-}
-
 /** Hide an unterminated preview-marker tail outside Markdown code fences. */
 export function stripIncompletePreviewMarker(text: string): string {
   if (!text || !text.includes("<coven:p")) return text;
   const tail = text.lastIndexOf("<coven:p");
   if (
     tail === -1
-    || hasUnquotedGt(text, tail)
+    || hasUnquotedTagClose(text, tail)
     || inRanges(markdownCodeRanges(text), tail)
   ) {
     return text;

@@ -1,5 +1,7 @@
 # iOS Familiar command center
 
+> **Disposition, 2026-12-09:** Shipped. Hub shipped, then chat-only iOS (#5379) withdrew standalone Familiar hubs; FamiliarHubView is now defined but referenced nowhere. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** Approved design  
 **Bead:** `cave-9rwd`  
 **Goal:** `ios-familiar-profile-dashboard`

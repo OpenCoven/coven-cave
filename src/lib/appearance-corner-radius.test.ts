@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setupPreferenceDom } from "./testing/preference-dom.ts";
 import {
   CORNER_RADIUS_KEY,
   CORNER_RADIUS_VALUES,
@@ -10,27 +11,6 @@ import {
   applyCornerRadius,
 } from "./appearance-corner-radius.ts";
 
-function setupDom() {
-  const store = new Map();
-  const props = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
-  globalThis.document = {
-    documentElement: {
-      style: {
-        setProperty: (k, v) => props.set(k, v),
-        removeProperty: (k) => props.delete(k),
-      },
-    },
-  };
-  return { store, props };
-}
-
 test("normalize falls back to default for junk/unknown", () => {
   assert.equal(normalizeCornerRadius("pill"), DEFAULT_CORNER_RADIUS);
   assert.equal(normalizeCornerRadius("squircle"), DEFAULT_CORNER_RADIUS);
@@ -38,7 +18,7 @@ test("normalize falls back to default for junk/unknown", () => {
 });
 
 test("apply(non-default) overrides all five radius tokens and persists", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyCornerRadius("round");
   assert.equal(props.get("--radius"), CORNER_RADIUS_VALUES.round.base);
   assert.equal(props.get("--radius-control"), CORNER_RADIUS_VALUES.round.control);
@@ -82,7 +62,7 @@ test("the setting covers every radius token themes.css rescales", () => {
 });
 
 test("sharp squares the signature pill; round keeps the full capsule", () => {
-  const { props } = setupDom();
+  const { props } = setupPreferenceDom();
   applyCornerRadius("sharp");
   assert.equal(props.get("--radius-pill"), CORNER_RADIUS_VALUES.sharp.pill);
   assert.notEqual(CORNER_RADIUS_VALUES.sharp.pill, "999px");
@@ -90,7 +70,7 @@ test("sharp squares the signature pill; round keeps the full capsule", () => {
 });
 
 test("apply(default) removes the overrides so :root token values apply", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyCornerRadius("sharp");
   applyCornerRadius("default");
   assert.equal(props.has("--radius"), false);
@@ -102,7 +82,7 @@ test("apply(default) removes the overrides so :root token values apply", () => {
 });
 
 test("read returns default for unknown stored value", () => {
-  const { store } = setupDom();
+  const { store } = setupPreferenceDom();
   store.set(CORNER_RADIUS_KEY, "garbage");
   assert.equal(readCornerRadius(), DEFAULT_CORNER_RADIUS);
 });

@@ -99,19 +99,6 @@
 .cave-syntax-block .cave-code-header { padding: 3px 10px; min-height: 24px; }
 .cave-syntax-block pre { font-size: inherit; }
 
-/* Frosted-glass fallbacks for the table lightbox — split from the shared
-   glass blocks in cave-chat.css (#3264) so md-only surfaces keep an opaque,
-   readable panel without backdrop-filter support. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cave-table-lightbox__panel { background: var(--bg-panel); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .cave-table-lightbox__panel {
-    background: var(--bg-panel);
-    backdrop-filter: none;
-  }
-}
-
 /* Second-pass moves from cave-chat.css (#3264): markdown-pipeline output
    (file links, GFM task lists, mermaid SVG theming, code-copy reveal) that
    state/vendor-inner classes had kept in the chat sheet. */

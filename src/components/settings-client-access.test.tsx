@@ -18,6 +18,7 @@ vi.mock("@/lib/icon", () => ({
   Icon: ({ name }: { name: string }) => <span data-icon={name} />,
 }));
 
+import { Button } from "@/components/ui/button";
 import { SECTIONS, SETTINGS_INDEX } from "./settings-sections";
 import {
   CLIENT_ACCESS_LOAD_TIMEOUT_MS,
@@ -123,6 +124,11 @@ function buttonByLabel(renderer: ReactTestRenderer, label: string): ReactTestIns
   );
 }
 
+function submitDecision(renderer: ReactTestRenderer, label: string) {
+  const action = renderer.root.find((node) => node.type === Button && node.props["aria-label"] === label);
+  return action.props.onClick();
+}
+
 function nodeText(node: ReactTestInstance): string {
   return node.children
     .map((child) => (typeof child === "string" ? child : nodeText(child)))
@@ -166,14 +172,6 @@ function clientV1ErrorResponse(
   }, status);
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((nextResolve) => {
-    resolve = nextResolve;
-  });
-  return { promise, resolve };
-}
-
 function createAbortError(): DOMException {
   return new DOMException("The operation was aborted.", "AbortError");
 }
@@ -193,6 +191,19 @@ function hangingResponse(signal?: AbortSignal): Promise<Response> {
     };
     signal.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+function isAccessListUrl(url: string): boolean {
+  return url === "/api/client/v1/admin/pairing-requests" || url === "/api/client/v1/admin/credentials";
+}
+
+function mockHangingAccessLists() {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (isAccessListUrl(url)) return hangingResponse(init?.signal ?? undefined);
+    throw new Error(`Unexpected fetch: ${url}`);
+  });
+  globalThis.fetch = fetchMock;
+  return fetchMock;
 }
 
 async function flush(): Promise<void> {
@@ -278,7 +289,9 @@ describe("SettingsClientAccess", () => {
     }
     expect(
       renderer.root
-        .findAll((node) => node.type === "ul" && node.props.className === "settings-client-access__scopes")
+        .findAll(
+          (node) => node.type === "ul" && / scopes$/.test(node.props["aria-label"] ?? ""),
+        )
         .map((node) => node.props["aria-label"]),
     ).toEqual([
       "Requested scopes",
@@ -355,7 +368,7 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).not.toContain("Client v1 is disabled");
+    expect(rendered).not.toContain("Client v1 discovery unavailable");
     expect(rendered).not.toContain("Security waiver in force");
     expect(rendered).toContain("No pending requests.");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
@@ -377,8 +390,8 @@ describe("SettingsClientAccess", () => {
       onRevoke: vi.fn(),
     });
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(rendered).toContain("COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP");
@@ -416,8 +429,8 @@ describe("SettingsClientAccess", () => {
     globalThis.fetch = fetchMock;
     const renderer = await render();
     const rendered = text(renderer);
-    expect(rendered).toContain("Client v1 is disabled");
-    expect(rendered).toContain("paired clients cannot find this server");
+    expect(rendered).toContain("Client v1 discovery unavailable");
+    expect(rendered).toContain("Paired clients cannot find this server through discovery");
     expect(rendered).toContain("Security waiver in force");
     expect(rendered).toContain("Kiosk operator accepted an unreadable DACL.");
     expect(
@@ -428,7 +441,7 @@ describe("SettingsClientAccess", () => {
   });
 
   test("shows the access ledger before optional status completes", async () => {
-    const status = deferred<Response>();
+    const status = Promise.withResolvers<Response>();
     globalThis.fetch = vi.fn(async (url: string) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [pendingRequest] });
       if (url.endsWith("/credentials")) return clientV1SuccessResponse({ credentials: [activeCredential] });
@@ -445,7 +458,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).toContain("Client v1 is disabled");
+      expect(text(renderer)).toContain("Client v1 discovery unavailable");
       expect(text(renderer)).toContain("Issued credentials");
     } finally {
       await act(async () => renderer.unmount());
@@ -483,7 +496,7 @@ describe("SettingsClientAccess", () => {
   });
 
   test("ignores status from a previous activation", async () => {
-    const oldStatus = deferred<Response>();
+    const oldStatus = Promise.withResolvers<Response>();
     const signals: AbortSignal[] = [];
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [] });
@@ -507,7 +520,7 @@ describe("SettingsClientAccess", () => {
         } }));
         await flush();
       });
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
       expect(text(renderer)).not.toContain("Security waiver in force");
     } finally {
       await act(async () => renderer.unmount());
@@ -571,7 +584,7 @@ describe("SettingsClientAccess", () => {
       phase = "healthy";
       await act(async () => { await vi.advanceTimersByTimeAsync(CLIENT_ACCESS_POLL_MS); });
       expect(text(renderer)).not.toContain("Security waiver in force");
-      expect(text(renderer)).not.toContain("Client v1 is disabled");
+      expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     } finally {
       await act(async () => renderer.unmount());
     }
@@ -622,15 +635,15 @@ describe("SettingsClientAccess", () => {
       await act(async () => { await Promise.all(initialReads); await flush(); });
       expect(text(renderer!)).toContain("Issued credentials");
       await act(async () => {
-        await buttonByLabel(renderer!, "Approve access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Approve access for Integration client");
       });
       expect(runtime.pairingStore.get(approved.id)?.status).toBe("approved");
       await act(async () => {
-        await buttonByLabel(renderer!, "Deny access for Denied integration client").props.onClick();
+        await submitDecision(renderer!, "Deny access for Denied integration client");
       });
       expect(runtime.pairingStore.get(denied.id)?.status).toBe("denied");
       await act(async () => {
-        await buttonByLabel(renderer!, "Revoke access for Integration client").props.onClick();
+        await submitDecision(renderer!, "Revoke access for Integration client");
       });
       expect(await runtime.credentialStore.verify(issued.credential.id, issued.bearer)).toBe(false);
       expect((await runtime.credentialStore.reload()).get(issued.credential.id)?.revocationReason).toBe("Revoked in Cave settings");
@@ -661,7 +674,7 @@ describe("SettingsClientAccess", () => {
     const renderer = await render();
     expect(text(renderer)).toContain("No pending requests.");
     expect(text(renderer)).toContain("No client credentials issued.");
-    expect(text(renderer)).not.toContain("Client v1 is disabled");
+    expect(text(renderer)).not.toContain("Client v1 discovery unavailable");
     expect(renderer.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
   });
 
@@ -979,17 +992,15 @@ describe("SettingsClientAccess", () => {
     });
     globalThis.fetch = fetchMock;
     const renderer = await render();
-    const approve = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
-
     let firstAction!: Promise<void>;
     await act(async () => {
-      firstAction = approve.props.onClick();
+      firstAction = submitDecision(renderer, "Approve access for OpenCoven Chat");
       await flush();
     });
     const busyApprove = buttonByLabel(renderer, "Approve access for OpenCoven Chat");
     expect(busyApprove.props.disabled).toBe(true);
     await act(async () => {
-      await busyApprove.props.onClick();
+      await submitDecision(renderer, "Approve access for OpenCoven Chat");
     });
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
@@ -1105,16 +1116,7 @@ describe("SettingsClientAccess", () => {
     const documentNode = globalThis.document as TestDocument;
     documentNode.hidden = true;
     documentNode.visibilityState = "hidden";
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    const fetchMock = mockHangingAccessLists();
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("Loading client access…");
 
@@ -1136,8 +1138,8 @@ describe("SettingsClientAccess", () => {
   test("coalesces poll and focus refreshes while a slow initial ledger load stays within timeout", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(CREATED_AT);
-    const pairing = deferred<Response>();
-    const credentials = deferred<Response>();
+    const pairing = Promise.withResolvers<Response>();
+    const credentials = Promise.withResolvers<Response>();
     const signals: AbortSignal[] = [];
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === "/api/client/v1/admin/pairing-requests") {
@@ -1203,13 +1205,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [activeCredential] }));
         }
       }
-      if (phase === "refresh-timeout") {
-        if (url === "/api/client/v1/admin/pairing-requests") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "refresh-timeout" && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -1250,13 +1247,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [] }));
         }
       }
-      if (phase === "refresh-timeout") {
-        if (url === "/api/client/v1/admin/pairing-requests") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials") {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "refresh-timeout" && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       if (phase === "retry-success") {
         if (url === "/api/client/v1/admin/pairing-requests") {
@@ -1390,16 +1382,7 @@ describe("SettingsClientAccess", () => {
 
   test("keeps a cancelled initial load quiet when the section deactivates", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    mockHangingAccessLists();
     const renderer = await render({ active: true });
 
     await act(async () => {
@@ -1418,16 +1401,7 @@ describe("SettingsClientAccess", () => {
 
   test("keeps a cancelled initial load quiet after unmount", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url === "/api/client/v1/admin/pairing-requests") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      if (url === "/api/client/v1/admin/credentials") {
-        return hangingResponse(init?.signal as AbortSignal | undefined);
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    });
-    globalThis.fetch = fetchMock;
+    mockHangingAccessLists();
     const renderer = await render({ active: true });
 
     await act(async () => {
@@ -1455,13 +1429,8 @@ describe("SettingsClientAccess", () => {
           return Promise.resolve(clientV1SuccessResponse({ credentials: [] }));
         }
       }
-      if (phase === "background-hung") {
-        if (url === "/api/client/v1/admin/pairing-requests" && !init?.method) {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
-        if (url === "/api/client/v1/admin/credentials" && !init?.method) {
-          return hangingResponse(init?.signal as AbortSignal | undefined);
-        }
+      if (phase === "background-hung" && !init?.method && isAccessListUrl(url)) {
+        return hangingResponse(init?.signal ?? undefined);
       }
       if (phase === "authoritative") {
         if (url === "/api/client/v1/admin/pairing-requests" && !init?.method) {
@@ -1724,6 +1693,7 @@ describe("SettingsClientAccess", () => {
       "general",
       "voice",
       "local-models",
+      "agy",
       "daemon",
       "mobile",
       "client-access",

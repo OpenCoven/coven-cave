@@ -1,3 +1,4 @@
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { memo, useEffect, useRef, useState } from "react";
 import { SyntaxBlock } from "@/components/message-bubble";
 import { Icon } from "@/lib/icon";
@@ -76,6 +77,55 @@ export function ChangesSkeleton() {
 }
 
 // ── File row ──────────────────────────────────────────────────────────────────
+
+/**
+ * A changed file's diff, or why there isn't one. The rail's expanded row and
+ * the desk's viewer render it alike (#6912). `fill` is for a host that owns
+ * the height and scroll (the viewer) and already offers its own actions, so
+ * the block drops its 20rem box and its header.
+ */
+export function FileDiffBody({
+  diffState,
+  label,
+  fill = false,
+}: {
+  diffState: DiffState | undefined;
+  label: string;
+  fill?: boolean;
+}) {
+  if (!diffState || diffState.loading) {
+    return <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Loading diff…</div>;
+  }
+  if (diffState.error) {
+    return <div className="py-1 text-[length:var(--text-2xs)] text-[var(--color-danger)]">diff: {diffState.error}</div>;
+  }
+  if (!diffState.diff) {
+    return (
+      <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+        No textual diff (binary file or staged-only state).
+      </div>
+    );
+  }
+  const block = (
+    <SyntaxBlock text={diffState.diff} lang="diff" className={fill ? "leading-relaxed" : "text-[length:var(--text-xs)]"} label={label} bare={fill} />
+  );
+  const truncated = diffState.truncated ? (
+    <div className={`${fill ? "px-2 py-1" : "pt-1"} text-[length:var(--text-2xs)] text-[var(--text-muted)]`}>
+      Diff truncated at 200KB.
+    </div>
+  ) : null;
+  return fill ? (
+    <>
+      {block}
+      {truncated}
+    </>
+  ) : (
+    <>
+      <div className="max-h-80 overflow-auto">{block}</div>
+      {truncated}
+    </>
+  );
+}
 
 /** The grid row key of a file's revert confirmation (#5753 review). */
 export function confirmRowKey(path: string): string {
@@ -165,7 +215,7 @@ export const FileRow = memo(function FileRow({
         data-grid-row={file.path}
       >
         <td className="min-w-0 overflow-hidden px-2 py-1.5">
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="focus-ring flex w-full min-w-0 items-center gap-2 rounded text-left text-[length:var(--text-xs)]"
             data-grid-col={0}
@@ -174,7 +224,7 @@ export const FileRow = memo(function FileRow({
             aria-expanded={expanded}
             title={describeHiddenUnicode(file.renamedFrom ? `${file.renamedFrom} → ${file.path}` : file.path)}
           >
-            <Icon name={expanded ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden className="shrink-0" />
+
             <StatusChip status={file.status} />
             <span className="min-w-0 flex-1">
               {/* Truncated from the START (#5729): sibling files with long
@@ -190,28 +240,20 @@ export const FileRow = memo(function FileRow({
             </span>
           </button>
         </td>
-        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums">{diffCounts}</td>
+        <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[length:var(--text-2xs)] tabular-nums @max-xs:hidden">{diffCounts}</td>
         {reviewable ? (
           <td className="px-1 py-1.5 text-right">
             {/* "Viewed" is per-VERSION: the rail clears the tick when the file
                 changes again, so this can never certify unreviewed code. */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={viewed}
+            <Switch
+              density="compact"
+              checked={viewed}
               data-grid-col={1}
               tabIndex={cellTab(1)}
-              onClick={() => onToggleViewed?.(file)}
+              onCheckedChange={() => onToggleViewed?.(file)}
               title={viewed ? `Mark ${file.path} unviewed` : `Mark ${file.path} viewed`}
-              // A switch's name names the setting; aria-checked carries the
-              // state. A name that flipped with it read "Mark … unviewed,
-              // switch, on" (#5729).
               aria-label={`Viewed: ${file.path}`}
-              className="focus-ring session-changes__viewed"
-              data-on={viewed ? "true" : undefined}
-            >
-              <Icon name={viewed ? "ph:check" : "ph:circle-dashed"} width={10} aria-hidden />
-            </button>
+            />
           </td>
         ) : null}
         <td className="px-2 py-1.5 text-right">
@@ -278,26 +320,7 @@ export const FileRow = memo(function FileRow({
       {expanded ? (
         <tr>
           <td colSpan={columns} className="border-t border-[var(--border-hairline)] p-2">
-          {!diffState || diffState.loading ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Loading diff…</div>
-          ) : diffState.error ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--color-danger)]">diff: {diffState.error}</div>
-          ) : !diffState.diff ? (
-            <div className="py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-              No textual diff (binary file or staged-only state).
-            </div>
-          ) : (
-            <>
-              <div className="max-h-80 overflow-auto">
-                <SyntaxBlock text={diffState.diff} lang="diff" className="text-[length:var(--text-xs)]" label={file.path} />
-              </div>
-              {diffState.truncated ? (
-                <div className="pt-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  Diff truncated at 200KB.
-                </div>
-              ) : null}
-            </>
-          )}
+            <FileDiffBody diffState={diffState} label={file.path} />
           </td>
         </tr>
       ) : null}
@@ -399,18 +422,17 @@ export function CheckpointSection({
 }) {
   return (
     <div className="mt-3 border-t border-[var(--border-hairline)] pt-2">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         onClick={onToggleOpen}
         aria-expanded={open}
         className="focus-ring flex w-full items-center gap-1.5 text-left text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
       >
-        <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden />
         Checkpoints
         <span className="font-mono font-normal normal-case text-[var(--text-muted)]">{checkpoints.length}</span>
       </button>
       {open ? (
-        <div className="mt-1.5 flex flex-col gap-1">
+        <div data-disclosure-content="" className="mt-1.5 flex flex-col gap-1">
           {checkpoints.map((cp) => (
             <CheckpointRow
               key={cp.name}

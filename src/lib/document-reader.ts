@@ -1,3 +1,4 @@
+import { asciiSlug } from "./ascii-slug.ts";
 import {
   codeBlock,
   paragraph,
@@ -626,13 +627,7 @@ function slugPart(value: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x00-\x7F]/g, "");
-  return (
-    ascii
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "section"
-  );
+  return asciiSlug(ascii).slice(0, 48) || "section";
 }
 
 function nextSectionId(heading: string, counts: Map<string, number>): string {

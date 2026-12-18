@@ -10,7 +10,7 @@ test("the row matching the primary mode is active", () => {
 test("switching mode moves the active highlight", () => {
   assert.equal(sidebarRowState("marketplace", "marketplace"), "active");
   assert.equal(sidebarRowState("marketplace", "home"), "idle");
-  assert.equal(sidebarRowState("home", "home"), "active");
+  assert.equal(sidebarRowState("chat", "home"), "active");
 });
 
 test("Roles/Capabilities keep the Marketplace hub row lit", () => {
@@ -22,7 +22,7 @@ test("a page open as a split tile gets the split marker, not active", () => {
   // Drag-to-split opens a page beside the primary WITHOUT changing mode —
   // the old row must stay active and the split page must be marked "split".
   assert.equal(sidebarRowState("marketplace", "home", ["marketplace"]), "split");
-  assert.equal(sidebarRowState("home", "home", ["marketplace"]), "active");
+  assert.equal(sidebarRowState("chat", "home", ["marketplace"]), "active");
   assert.equal(sidebarRowState("board", "home", ["marketplace"]), "idle");
 });
 
@@ -37,7 +37,9 @@ test("no split modes provided behaves like an empty list", () => {
 });
 
 test("deep-linkable modes hosted by another surface light the host row (cave-s9p6)", () => {
-  assert.equal(sidebarRowState("inbox", "calendar"), "active", "calendar renders on Schedules");
+  assert.equal(sidebarRowState("inbox", "calendar"), "idle");
+  assert.equal(sidebarRowState("calendar", "calendar"), "active");
+  assert.equal(sidebarRowState("calendar", "inbox", ["calendar"]), "split");
   assert.equal(sidebarRowState("board", "familiar-work-queue"), "active", "the Queue is a Tasks-hub tab");
   assert.equal(sidebarRowState("inbox", "flow"), "active", "retired flow remaps to Schedules");
   assert.equal(

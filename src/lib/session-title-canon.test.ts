@@ -202,10 +202,10 @@ assert.equal(
 );
 
 // ── chat/send route titles sessions from the user prompt, early ──
-const route = await readFile(
-  new URL("../app/api/chat/send/route.ts", import.meta.url),
-  "utf8",
-);
+const route = [
+  await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(
   route,
   /chatTitleFromPrompt\(promptText\)/,

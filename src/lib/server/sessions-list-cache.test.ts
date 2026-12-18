@@ -52,12 +52,11 @@ import {
 // ── wiring pins ──────────────────────────────────────────────────────────────
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-/** Source of one `export async function <name>` block (up to the next export). */
+/** Source of a top-level function up to its closing brace. */
 function fnBlock(source, name) {
-  const start = source.indexOf(`export async function ${name}`);
-  assert.notEqual(start, -1, `found export async function ${name}`);
-  const next = source.indexOf("\nexport ", start + 1);
-  return next === -1 ? source.slice(start) : source.slice(start, next);
+  const match = new RegExp(`^(?:export )?(?:async )?function ${name}\\b[\\s\\S]*?^}`, "m").exec(source);
+  assert.ok(match, `found function ${name}`);
+  return match[0];
 }
 
 // The list route consumes the SHARED cache; a locally re-created cache would
@@ -97,11 +96,8 @@ function fnBlock(source, name) {
     "recordOwnedSession",
     "recordSessionFamiliar",
     "setSessionTitle",
-    "archiveSessionLocal",
     "summonSessionLocal",
-    "setSessionKeepLocal",
     "extendSessionAutoArchiveLocal",
-    "sacrificeSessionLocal",
     "autoArchiveReflectedSessionLocal",
   ]) {
     assert.match(
@@ -110,6 +106,24 @@ function fnBlock(source, name) {
       `${mutator} invalidates the sessions-list cache`,
     );
   }
+
+  for (const [mutator, field] of [["archiveSessionLocal", "sessionArchived"], ["sacrificeSessionLocal", "sessionSacrificed"]]) {
+    assert.ok(fnBlock(config, mutator).includes(`return markSessionLocally("${field}", sessionId);`));
+  }
+  assert.match(
+    fnBlock(config, "markSessionLocally"),
+    /await updateState\([\s\S]*?state\[field\]\[sessionId\] = now;[\s\S]*?invalidateSessionsListCache\(\);/,
+    "archive and sacrifice invalidate after writing their respective state",
+  );
+
+  for (const [mutator, field] of [["setSessionKeepLocal", "sessionKeep"], ["setSessionPinnedLocal", "sessionPinned"]]) {
+    assert.ok(fnBlock(config, mutator).includes(`return setSessionFlag("${field}", sessionId,`));
+  }
+  assert.match(
+    config,
+    /async function setSessionFlag\([\s\S]*?await updateState\([\s\S]*?invalidateSessionsListCache\(\);\s*return enabled;/,
+    "keep and pin sharing the state write also share cache invalidation",
+  );
 
   // …but the sweep-internal batch archivers must NOT: they run inside the
   // list compute and would leave the cache permanently cold.

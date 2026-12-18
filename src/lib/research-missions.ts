@@ -372,6 +372,7 @@ export function researchDiagnosticTrace(mission: ResearchMission) {
     bounds: mission.bounds,
     outcome: {
       hasError: Boolean(mission.lastError),
+      ...(mission.lastError?.startsWith("sources.json ") ? { issue: "source-ledger-invalid" as const } : {}),
       decision: latestIteration?.decision ?? null,
     },
     latestIteration: latestIteration ? {
@@ -435,6 +436,7 @@ export const RESEARCH_HARNESS_IDS = [
   "grok",
   "openclaw",
   "opencode",
+  "agy",
 ] as const;
 
 export type CreateResearchMissionInput = {
@@ -1362,16 +1364,40 @@ export function researchPhaseMeta(
     if (phase === "publish") {
       const published = mission.artifacts.filter((artifact) => artifact.state === "published").length;
       if (published > 0) return `${published} published`;
-      // A succeeded publish phase with nothing published is a real state (the
-      // run finished without promoting an artifact). "shipped" would claim
-      // something went out; say what actually happened instead.
-      return status === "succeeded" ? "none published" : "gated";
+      // Nothing published means Publish has not happened yet: the status
+      // reads pending (researchPhaseStatuses) and so does the meta line,
+      // never "none published" under a done check (Cave #6918).
+      return status === "pending" ? "pending" : "gated";
     }
     return "—";
   });
 }
 
 export function researchPhaseStatuses(
+  mission: Pick<ResearchMission, "status" | "iterations" | "artifacts">,
+  phaseIds: readonly string[],
+): ResearchPhaseStatus[] {
+  return holdUnpublishedPublish(reconciledPhaseStatuses(mission, phaseIds), mission, phaseIds);
+}
+
+/**
+ * Publish is done only when something was published. A checkpoint or a
+ * finished run with nothing published (artifacts can still be published
+ * from it) reads Publish as pending rather than as a done step (Cave #6918).
+ * Failed, skipped and running readings are left alone.
+ */
+function holdUnpublishedPublish(
+  statuses: ResearchPhaseStatus[],
+  mission: Pick<ResearchMission, "artifacts">,
+  phaseIds: readonly string[],
+): ResearchPhaseStatus[] {
+  const index = phaseIds.indexOf("publish");
+  if (index === -1 || statuses[index] !== "succeeded") return statuses;
+  if (mission.artifacts.some((artifact) => artifact.state === "published")) return statuses;
+  return statuses.map((status, position) => position === index ? "pending" : status);
+}
+
+function reconciledPhaseStatuses(
   mission: Pick<ResearchMission, "status" | "iterations">,
   phaseIds: readonly string[],
 ): ResearchPhaseStatus[] {
@@ -1563,10 +1589,11 @@ export function researchBoundReadings(
   const reportedCost = mission.iterations.reduce((sum, item) => sum + (item.costUsd ?? 0), 0);
   const hasReportedCost = mission.iterations.some((item) => item.costUsd !== undefined);
   const spendOver = hasReportedCost && bounds.maxSpendUsd !== undefined && reportedCost > bounds.maxSpendUsd;
+  const partial = mission.iterations.some((item) => item.finishedAt && item.costUsd === undefined);
   const spend: ResearchBoundReading = hasReportedCost
     ? {
       id: "spend",
-      label: "Spend",
+      label: partial ? "Reported subtotal" : "Spend",
       value: `$${reportedCost.toFixed(2)}${bounds.maxSpendUsd === undefined ? " reported" : `/$${bounds.maxSpendUsd.toFixed(2)}`}`,
       tone: spendOver ? "over" : "neutral",
       ...(spendOver ? { badge: "over" as const } : {}),
@@ -1582,9 +1609,9 @@ export function researchBoundReadings(
     : {
       id: "spend",
       label: "Spend",
-      value: "—",
+      value: bounds.maxSpendUsd === undefined ? "—" : `$${bounds.maxSpendUsd.toFixed(2)} cap`,
       tone: "neutral",
-      detail: "Cost unavailable — the harness has not reported spend.",
+      detail: "The configured cap applies to reported charges.",
     };
   return [
     {
@@ -1616,7 +1643,7 @@ export function researchBoundReadings(
       tone: "neutral",
       detail: "How often the mission pauses for review.",
     },
-    spend,
+    ...(hasReportedCost || bounds.maxSpendUsd !== undefined ? [spend] : []),
   ];
 }
 

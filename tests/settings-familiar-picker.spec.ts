@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPrimaryDestination } from "./fixtures/primary-navigation";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
 test.describe.configure({ mode: "serial" });
@@ -12,7 +14,7 @@ const FAMILIARS = Array.from({ length: 60 }, (_, index) => ({
   status: "active",
 }));
 
-async function gotoChatFamiliarSettings(page: Page) {
+async function gotoFamiliarSettings(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
     window.localStorage.setItem("cave:familiar-scope", JSON.stringify(["familiar-01"]));
@@ -28,40 +30,16 @@ async function gotoChatFamiliarSettings(page: Page) {
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
+  await installCompletedFirstUse(page, { project: { id: "alpha", root: "/repo/alpha", name: "Alpha" }, familiarIds: [FAMILIARS[0].id], actingFamiliarId: FAMILIARS[0].id });
   await page.goto("/?mode=chat");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
-  const surface = page.locator(".chat-surface");
-  try {
-    await surface.waitFor({ state: "visible", timeout: 10_000 });
-  } catch {
-    const nav = page.locator('aside[aria-label="Sidebar"]');
-    const chatDestination = nav.getByRole("button", { name: /^Chat\b/ }).first();
-    if (!(await chatDestination.isVisible().catch(() => false))) {
-      const openNav = page.getByRole("button", { name: /^Open navigation \((?:⌘|Ctrl\+)B\)$/ });
-      if (await openNav.isVisible().catch(() => false)) await openNav.click();
-    }
-    // The Chat row lives in the rail's second section (cave-24d2r); when the
-    // Home section is open, that section's tab is the way in. Its LABEL is
-    // "Chat" while its id stays "code" (NAV_SECTIONS) — flipped from "Code" by
-    // fix/cave-vqh94-home-chat-tabs. Same copy of this helper as the one in
-    // chat-sidebar-nav.spec.ts; both were waiting for a name that is gone.
-    if (await chatDestination.isVisible().catch(() => false)) {
-      await chatDestination.click();
-    } else {
-      await nav.getByRole("tab", { name: "Chat", exact: true }).first().click();
-    }
-    await surface.waitFor({ state: "visible", timeout: 30_000 });
-  }
-  const chatSections = page.getByRole("tablist", { name: "Chat sections" });
-  await expect(chatSections).toBeVisible({ timeout: 60_000 });
-  await chatSections.getByRole("tab", { name: "Familiar", exact: true }).click();
+  await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
-  const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });
+  const settingsTab = familiarSections.getByRole("tab", { name: "Studio", exact: true });
   await expect(settingsTab).toBeVisible({ timeout: 60_000 });
   await settingsTab.click();
   await expect(
-    page.getByRole("region", { name: "Settings for Familiar 01" }),
+    page.getByRole("region", { name: "Studio for Familiar 01" }),
   ).toBeVisible({ timeout: 30_000 });
 }
 
@@ -86,15 +64,15 @@ async function emulateVisualViewport(page: Page, width: number, height: number) 
   );
 }
 
-test("Chat Familiar Settings remains reachable in a keyboard-shrunk viewport", async ({ page }) => {
+test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await emulateVisualViewport(page, 390, 270);
-  await gotoChatFamiliarSettings(page);
+  await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   const panel = page.locator(".familiar-tab__main");
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
-  const section = settings.getByRole("combobox", { name: "Settings section" });
+  const section = settings.getByRole("combobox", { name: "Studio section" });
   await expect(section).toBeVisible();
   await section.focus();
   await expect(section).toBeFocused();
@@ -118,19 +96,22 @@ test("Chat Familiar Settings remains reachable in a keyboard-shrunk viewport", a
     Object.assign(window.visualViewport!, { height: nextHeight });
     window.visualViewport!.dispatchEvent(new Event("resize"));
   }, height);
-  // iOS may also pan the visual viewport after opening the keyboard.
-  await page.evaluate(() => {
-    Object.assign(window.visualViewport!, { offsetTop: 200 });
+  // iOS may also pan the visual viewport after opening the keyboard. The pan
+  // stays above the picker's resting position (it sits 187px down with the
+  // panel scrolled to its top, #6704): nothing can scroll it lower than that.
+  const pan = 160;
+  await page.evaluate(offsetTop => {
+    Object.assign(window.visualViewport!, { offsetTop });
     window.visualViewport!.dispatchEvent(new Event("scroll"));
-  });
+  }, pan);
   await section.focus();
-  await expect.poll(async () => (await section.boundingBox())!.y).toBeGreaterThanOrEqual(200);
+  await expect.poll(async () => (await section.boundingBox())!.y).toBeGreaterThanOrEqual(pan);
   const pannedBounds = await section.boundingBox();
-  expect(pannedBounds!.y + pannedBounds!.height).toBeLessThanOrEqual(470);
+  expect(pannedBounds!.y + pannedBounds!.height).toBeLessThanOrEqual(pan + 270);
   await name.focus();
   const pannedInput = await name.boundingBox();
-  expect(pannedInput!.y).toBeGreaterThanOrEqual(200);
-  expect(pannedInput!.y + pannedInput!.height).toBeLessThanOrEqual(470);
+  expect(pannedInput!.y).toBeGreaterThanOrEqual(pan);
+  expect(pannedInput!.y + pannedInput!.height).toBeLessThanOrEqual(pan + 270);
   await page.evaluate(() => { Object.assign(window.visualViewport!, { offsetTop: 0 }); });
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");
@@ -156,9 +137,9 @@ test("Chat Familiar Settings remains reachable in a keyboard-shrunk viewport", a
 
 test("the migrated Familiar Settings surface keeps its nested controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await gotoChatFamiliarSettings(page);
+  await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   await expect(settings.getByRole("tab", { name: "Chat", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Brain", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Memory", exact: true })).toBeVisible();

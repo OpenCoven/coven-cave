@@ -34,7 +34,7 @@ assert.match(
   /`\/api\/familiars\/\$\{encodeURIComponent\(id\)\}\/self-reports\?limit=\$\{SELF_REPORT_FETCH_LIMIT\}`/,
   "per-familiar self-reports endpoint, id URL-encoded",
 );
-assert.match(src, /cache: "no-store"/, "contract data is live — never the HTTP cache");
+assert.equal([...src.matchAll(/fetchUncachedJsonOrNull</g)].length, 3, "all three sources use live JSON reads");
 // One effect-scoped cancelled guard covers both unmount and a key change; the
 // old inline version needed a second component-level aliveRef plus an
 // exhaustive-deps disable.
@@ -48,10 +48,6 @@ assert.match(
   /if \(!key\)[\s\S]{0,40}setContracts\(null\)/,
   "an empty roster resets to null instead of fetching",
 );
-// Failed fetches resolve null (never throw) so one bad familiar can't sink
-// the whole Promise.all batch.
-assert.match(src, /if \(!res\.ok\) return null/, "non-OK responses resolve null");
-assert.match(src, /catch \{\s*return null;/, "network errors resolve null");
 assert.match(src, /contractReports\[i\]\?\.report \?\? null/, "a missing contract is stored as an explicit null row");
 assert.match(src, /selfReports\[i\]\?\.reports \?\? \[\]/, "a missing self-report list degrades to empty — unmeasured, not broken");
 

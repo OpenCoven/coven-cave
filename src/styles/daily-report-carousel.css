@@ -740,25 +740,61 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: var(--space-2);
 }
 
-.drd-car-streak-chart {
-  display: block;
-  width: 100%;
-  height: 72px;
-  color: var(--drd-tone);
+/* The trailing week: one small bar chart per count, each under its own
+   figures. The plot box holds its height while the chart loads. */
+
+.drd-car-week {
+  min-width: 0;
 }
 
-.drd-car-streak-foot {
+.drd-car-week-head {
   display: flex;
   justify-content: space-between;
-  margin-top: 5px;
+  align-items: baseline;
+  gap: var(--space-2);
   font: 400 9.5px var(--font-mono, ui-monospace, monospace);
-  color: color-mix(in oklch, var(--fg-base) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--fg-base) 60%, transparent);
 }
 
-.drd-car-streak-best {
-  color: var(--accent-presence);
+.drd-car-week-name {
+  letter-spacing: 0.08em;
+}
+
+.drd-car-week-figures b {
+  font-weight: 500;
+  color: var(--fg-base);
+}
+
+.drd-car-week-plot {
+  height: 58px;
+}
+
+.drd-car-week-tick {
+  font: 400 9.5px var(--font-mono, ui-monospace, monospace);
+  fill: color-mix(in oklch, var(--fg-base) 55%, transparent);
+}
+
+.drd-car-week-tick[data-current] {
+  font-weight: 600;
+  fill: var(--fg-base);
+}
+
+/* A day with nothing to count: a dashed outline at the baseline, not a bar. */
+.drd-car-week-gap {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.drd-car-week-note {
+  margin: 0;
+  font: 400 9.5px var(--font-mono, ui-monospace, monospace);
+  color: color-mix(in oklch, var(--fg-base) 60%, transparent);
 }
 
 .drd-car-tiles {

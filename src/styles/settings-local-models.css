@@ -1,5 +1,4 @@
 /* Settings → Local models (#6049). Imported by settings-local-models.tsx only. */
-@import "./settings-switch.css";
 
 .settings-local-models__card {
   display: grid;

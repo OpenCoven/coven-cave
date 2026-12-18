@@ -10,11 +10,52 @@ const {
   CANVAS_INSPECTOR_LOADED_MESSAGE_TYPE,
   CANVAS_INSPECTOR_MESSAGE_TYPE,
   CANVAS_INSPECTOR_READY_MESSAGE_TYPE,
+  canvasInspectorBootstrapPort,
   injectCanvasInspector,
 } = inspector;
 
 assert.equal(typeof CANVAS_INSPECTOR_READY_MESSAGE_TYPE, "string", "ready bootstrap type is exported");
 assert.equal(typeof CANVAS_INSPECTOR_LOADED_MESSAGE_TYPE, "string", "loaded handshake type is exported");
+
+const currentFrame = {} as Window;
+const currentPort = {} as MessagePort;
+const readyEvent = {
+  source: currentFrame,
+  data: { type: CANVAS_INSPECTOR_READY_MESSAGE_TYPE, generation: "current" },
+  ports: [currentPort],
+};
+assert.equal(canvasInspectorBootstrapPort(readyEvent, currentFrame, "current"), currentPort);
+assert.equal(canvasInspectorBootstrapPort(readyEvent, {} as Window, "current"), undefined);
+assert.equal(canvasInspectorBootstrapPort(readyEvent, currentFrame, "previous"), undefined);
+assert.equal(canvasInspectorBootstrapPort({ ...readyEvent, data: { ...readyEvent.data, type: "other" } }, currentFrame, "current"), undefined);
+assert.equal(canvasInspectorBootstrapPort({ ...readyEvent, ports: [] }, currentFrame, "current"), undefined);
+assert.equal(canvasInspectorBootstrapPort({ ...readyEvent, source: null }, null, "current"), undefined);
+
+// Runtime errors follow the mounted frame and stop when its listener is disposed.
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+const windowEvents = new EventTarget();
+Object.defineProperty(globalThis, "window", { configurable: true, value: windowEvents });
+try {
+  const nextFrame = {} as Window;
+  const frame = { current: { contentWindow: currentFrame } };
+  const messages: string[] = [];
+  const unsubscribe = inspector.listenForCanvasSandboxErrors(frame, (message) => messages.push(message));
+  function send(source: Window, message: string) {
+    const event = new Event("message");
+    Object.assign(event, { source, data: { type: "sandbox-error", message } });
+    windowEvents.dispatchEvent(event);
+  }
+  send(currentFrame, "Initial preview");
+  frame.current = { contentWindow: nextFrame };
+  send(currentFrame, "Previous preview");
+  send(nextFrame, "Current preview");
+  unsubscribe();
+  send(nextFrame, "Disposed preview");
+  assert.deepEqual(messages, ["Initial preview", "Current preview"]);
+} finally {
+  if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+  else Reflect.deleteProperty(globalThis, "window");
+}
 
 class FakeElement {
   nodeType = 1;

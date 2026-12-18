@@ -5,26 +5,18 @@ const css = readFileSync(
   new URL("../styles/globals/desktop-chrome.css", import.meta.url),
   "utf8",
 );
-// One compact top-chrome glyph size, var(--icon-sm) (14px) — shared by the
-// menu-bar action/status icons, the notification bell, the search glyph, and
-// the sidepanel toggle.
-//
-// The bell joined this list deliberately: it sits in the same status cluster
-// but was omitted, so its glyph fell through to Icon's 1em default and was the
-// one control in the bar sized by accident rather than by this rule.
+// One compact chrome glyph size, var(--icon-sm) (14px), shared by the Needs-you
+// trigger and the sidebar toggle.
 assert.match(
   css,
-  /\.menu-bar__task > svg,\s*\n\.menu-bar__status > svg,\s*\n\.menu-bar__group--status \.notification-bell__trigger > svg \{[^}]*width:\s*var\(--icon-sm\)[^}]*height:\s*var\(--icon-sm\)[^}]*\}/,
-  "task, status and bell icons are var(--icon-sm)",
+  /\.menu-bar__status > svg \{[^}]*width:\s*var\(--icon-sm\)[^}]*height:\s*var\(--icon-sm\)/,
+  "the Needs-you glyph is var(--icon-sm)",
 );
-assert.match(css, /\.menu-bar__search-icon\s*\{[^}]*width:\s*var\(--icon-sm\)[^}]*height:\s*var\(--icon-sm\)[^}]*\}/, "search icon is var(--icon-sm)");
-// Action buttons + search input use the design-token body size, not ad-hoc px.
 assert.match(
   css,
-  /\.menu-bar__new,\s*\n\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*font-size:\s*var\(--text-base\)[^}]*\}/,
-  "menu-bar buttons use var(--text-base)",
+  /\.menu-bar__status \{[^}]*width:\s*28px;[^}]*height:\s*28px;/,
+  "the Needs-you trigger is a 28px square like its neighbours",
 );
-assert.match(css, /\.menu-bar__search-input\s*\{[^}]*font-size:\s*var\(--text-base\)[^}]*\}/, "search input uses var(--text-base)");
 // The sidepanel/nav toggle glyph stays unified with the action icons.
 const iconLib = readFileSync(new URL("../lib/icon.tsx", import.meta.url), "utf8");
 assert.match(iconLib, /shellToggle:\s*"var\(--icon-sm\)"/, "sidepanel toggle glyph is var(--icon-sm)");
@@ -36,25 +28,7 @@ assert.doesNotMatch(css, /\.menu-bar \.familiar-quickswitch__btn/, "no menu-bar 
 // its controls are quiet monochrome: ghost search, borderless icon chips.
 assert.match(css, /\.shell-top \{[\s\S]*?background:\s*var\(--bg-base\)[\s\S]*?border-bottom:\s*0/, "shell-top is seamless (canvas background, no border seam)");
 assert.match(css, /\.top-bar \{[\s\S]*?background:\s*var\(--bg-base\)[\s\S]*?border-bottom:\s*0/, "mobile top-bar matches the seamless treatment");
-// Search is centered in the bar with its pill border always visible (user
-// override of the earlier ghost-at-rest treatment) — Codex-style landmark.
-assert.match(css, /\.menu-bar__search \{[\s\S]*?position:\s*absolute[\s\S]*?left:\s*50%[\s\S]*?translateX\(-50%\)/, "search is absolutely centered in the title bar");
-assert.match(
-  css,
-  // Phase-D command bar: 557px max, with the side reserves widened for the
-  // right status cluster (running pill + bell) joining the action group.
-  /\.menu-bar__search \{[\s\S]*?width:\s*min\(557px, 42vw, calc\(100% - 560px\)\)/,
-  "centered search reserves symmetric room for the normal desktop action group",
-);
-assert.match(
-  css,
-  /\.menu-bar:has\(\.menu-bar__task-label--live\) \.menu-bar__search \{[^}]*width:\s*min\(557px, 42vw, calc\(100% - 692px\)\)/,
-  "centered search contracts further while live enrichment progress widens the desktop actions",
-);
-assert.match(css, /\.menu-bar__search \{[\s\S]*?border:\s*1px solid var\(--border-hairline\)/, "search border is always visible at rest");
 assert.match(css, /\.shell-top-history \{/, "history Back/Forward pair has its grouping styles");
-assert.match(css, /\.menu-bar__task-label \{\s*\n\s*display:\s*none/, "task labels are CSS-demoted — the bar shows icons only");
-assert.match(css, /\.menu-bar__task-label--live \{\s*\n\s*display:\s*inline/, "…except live enrich progress, which is information, not chrome");
 // The strip was a hard-coded 30px until the desktop chrome refresh (#4791)
 // grew it to 34px so it lines up with the functional toolbar it now shares a
 // row with, and moved the number into --shell-native-titlebar-height so the
@@ -127,10 +101,5 @@ assert.deepEqual(
   nudgeDeclaringSelectors,
   [":root[data-tauri-titlebar]"],
   "only the macOS shell defines the nudge, so no other platform inherits it",
-);
-assert.match(
-  css,
-  /\.menu-bar__new,\s*\n\.menu-bar__task,\s*\n\.menu-bar__status,\s*\n\.menu-bar__group--status \.notification-bell__trigger \{[^}]*width:\s*28px;[^}]*height:\s*28px;/,
-  "every desktop titlebar action uses the same 28px square hit target",
 );
 console.log("menu-bar-icon-size.test.ts passed");

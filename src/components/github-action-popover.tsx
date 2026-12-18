@@ -12,6 +12,7 @@ import {
 } from "@/lib/github-tasks";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { SearchInput } from "@/components/ui/search-input";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 
@@ -341,23 +342,8 @@ export function GitHubActionPopover({
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
-  // Close on outside click
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    }
-    // Slightly delayed so the opening click doesn't immediately close the popover
-    const id = window.setTimeout(
-      () => document.addEventListener("mousedown", handleClick),
-      50,
-    );
-    return () => {
-      window.clearTimeout(id);
-      document.removeEventListener("mousedown", handleClick);
-    };
-  }, [onClose]);
+  // Delay until the opening click has passed.
+  useOutsidePress(ref, onClose, { target: "document", delayMs: 50 });
 
   // Trap focus inside the popover, close on Escape, and return focus to the
   // trigger on close (the shared dialog convention). Replaces a bare keydown

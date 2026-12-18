@@ -1,14 +1,18 @@
 import { readFile, readdir, mkdir, unlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-import * as simpleIcons from "simple-icons";
-import sharp from "sharp";
+import { fileURLToPath } from "node:url";
+import { computeInputFingerprint, isPrebuildStepCurrent, markPrebuildStepCurrent } from "./prebuild-cache.mjs";
 
+const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
 const CATALOG_PATH = path.join(ROOT, "marketplace", "marketplace.json");
 const OUTPUT_PATH = path.join(ROOT, "src", "lib", "marketplace-logo-registry.gen.json");
 const ASSET_DIR = path.join(ROOT, "public", "marketplace-logos");
 const CHECK = process.argv.includes("--check");
+const FORCE = process.argv.includes("--force");
+const COVEN_LOGO = "opencoven.png";
 
 const BRAND_ALIASES = {
   "chrome-devtools": "googlechrome",
@@ -45,32 +49,33 @@ function isSimpleIcon(value) {
     && /^[0-9A-F]{6}$/i.test(value.hex);
 }
 
-const icons = Object.values(simpleIcons).filter(isSimpleIcon);
-const bySlug = new Map(icons.map((icon) => [icon.slug, icon]));
-const normalizedMatches = new Map();
-for (const icon of icons) {
-  for (const key of [icon.slug, icon.title]) {
-    const normalized = normalize(key);
-    const previous = normalizedMatches.get(normalized);
-    normalizedMatches.set(normalized, previous && previous.slug !== icon.slug ? null : icon);
+function createIconResolver(simpleIcons) {
+  const icons = Object.values(simpleIcons).filter(isSimpleIcon);
+  const bySlug = new Map(icons.map((icon) => [icon.slug, icon]));
+  const normalizedMatches = new Map();
+  for (const icon of icons) {
+    for (const key of [icon.slug, icon.title]) {
+      const normalized = normalize(key);
+      const previous = normalizedMatches.get(normalized);
+      normalizedMatches.set(normalized, previous && previous.slug !== icon.slug ? null : icon);
+    }
   }
+  return function resolveBrand(plugin) {
+    const aliasedSlug = BRAND_ALIASES[plugin.name];
+    if (aliasedSlug) {
+      const aliased = bySlug.get(aliasedSlug);
+      if (!aliased) throw new Error(`Unknown Simple Icons alias ${aliasedSlug} for ${plugin.name}`);
+      return aliased;
+    }
+    for (const candidate of [plugin.name, plugin.displayName ?? ""]) {
+      const matched = normalizedMatches.get(normalize(candidate));
+      if (matched) return matched;
+    }
+    return null;
+  };
 }
 
-function resolveBrand(plugin) {
-  const aliasedSlug = BRAND_ALIASES[plugin.name];
-  if (aliasedSlug) {
-    const aliased = bySlug.get(aliasedSlug);
-    if (!aliased) throw new Error(`Unknown Simple Icons alias ${aliasedSlug} for ${plugin.name}`);
-    return aliased;
-  }
-  for (const candidate of [plugin.name, plugin.displayName ?? ""]) {
-    const matched = normalizedMatches.get(normalize(candidate));
-    if (matched) return matched;
-  }
-  return null;
-}
-
-function pngFor(icon) {
+function pngFor(sharp, icon) {
   const svg = [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28">',
     `<path fill="#${icon.hex}" d="${icon.path}"/>`,
@@ -79,7 +84,50 @@ function pngFor(icon) {
   return sharp(Buffer.from(svg)).resize(128, 128).png().toBuffer();
 }
 
+function logosFingerprint() {
+  return computeInputFingerprint([
+    CATALOG_PATH,
+    fileURLToPath(import.meta.url),
+    path.join(ROOT, "node_modules", "simple-icons", "package.json"),
+    path.join(ASSET_DIR, COVEN_LOGO),
+  ]);
+}
+
+async function cachedOutputsAreCurrent(fingerprint) {
+  try {
+    if (!isPrebuildStepCurrent("marketplace-logos", fingerprint, [OUTPUT_PATH])) return false;
+    const existingRegistry = JSON.parse(await readFile(OUTPUT_PATH, "utf8"));
+    const entries = existingRegistry?.entries ?? {};
+    const expectedFiles = new Set([COVEN_LOGO]);
+    for (const entry of Object.values(entries)) {
+      if (entry && entry.kind === "brand" && typeof entry.assetPath === "string") {
+        expectedFiles.add(path.basename(entry.assetPath));
+      }
+    }
+    const existingAssets = (await readdir(ASSET_DIR)).filter((name) => name.endsWith(".png"));
+    if (existingAssets.length !== expectedFiles.size) return false;
+    const requiredPaths = [...expectedFiles].map((name) => path.join(ASSET_DIR, name));
+    if (!isPrebuildStepCurrent("marketplace-logos", fingerprint, requiredPaths)) return false;
+    return existingRegistry.catalogCount;
+  } catch {
+    return false;
+  }
+}
+
 async function build() {
+  const fingerprint = !CHECK ? logosFingerprint() : "";
+  if (!CHECK && !FORCE) {
+    const count = await cachedOutputsAreCurrent(fingerprint);
+    if (count !== false) {
+      console.log(`marketplace logos: ${count} entries (already current)`);
+      return;
+    }
+  }
+  const [simpleIcons, { default: sharp }] = await Promise.all([
+    import("simple-icons"),
+    import("sharp"),
+  ]);
+  const resolveBrand = createIconResolver(simpleIcons);
   const catalog = JSON.parse(await readFile(CATALOG_PATH, "utf8"));
   if (!catalog || !Array.isArray(catalog.plugins)) {
     throw new Error("marketplace/marketplace.json must contain a plugins array");
@@ -102,12 +150,9 @@ async function build() {
         title: "OpenCoven",
         monogram: fallback,
         slug: "opencoven",
-        assetPath: "/marketplace-logos/opencoven.png",
-        source: "assets/brand/coven-logo.png",
+        assetPath: `/marketplace-logos/${COVEN_LOGO}`,
+        source: `public/marketplace-logos/${COVEN_LOGO}`,
       };
-      if (!brandAssets.has("opencoven.png")) {
-        brandAssets.set("opencoven.png", await readFile(path.join(ROOT, "assets/brand/coven-logo.png")));
-      }
       continue;
     }
     const brand = resolveBrand(plugin);
@@ -122,7 +167,7 @@ async function build() {
         assetPath,
         source: brand.source,
       };
-      brandAssets.set(`${plugin.name}.png`, await pngFor(brand));
+      brandAssets.set(`${plugin.name}.png`, await pngFor(sharp, brand));
     } else {
       entries[plugin.name] = {
         kind: "monogram",
@@ -150,7 +195,10 @@ async function build() {
 
   await mkdir(ASSET_DIR, { recursive: true });
   const existingAssets = (await readdir(ASSET_DIR)).filter((name) => name.endsWith(".png")).sort();
-  const expectedAssets = [...brandAssets.keys()].sort();
+  if (!existingAssets.includes(COVEN_LOGO)) {
+    throw new Error(`The canonical OpenCoven logo is missing: ${COVEN_LOGO}`);
+  }
+  const expectedAssets = [COVEN_LOGO, ...brandAssets.keys()].sort();
 
   if (CHECK) {
     const actualRegistry = await readFile(OUTPUT_PATH, "utf8").catch(() => "");
@@ -170,13 +218,21 @@ async function build() {
     return;
   }
 
-  await writeFile(OUTPUT_PATH, expectedRegistry);
-  for (const stale of existingAssets.filter((name) => !brandAssets.has(name))) {
+  const actualRegistry = await readFile(OUTPUT_PATH, "utf8").catch(() => null);
+  if (actualRegistry !== expectedRegistry) {
+    await writeFile(OUTPUT_PATH, expectedRegistry);
+  }
+  for (const stale of existingAssets.filter((name) => !expectedAssets.includes(name))) {
     await unlink(path.join(ASSET_DIR, stale));
   }
   for (const [name, data] of brandAssets) {
-    await writeFile(path.join(ASSET_DIR, name), data);
+    const dest = path.join(ASSET_DIR, name);
+    const actual = await readFile(dest).catch(() => null);
+    if (!actual || !actual.equals(data)) {
+      await writeFile(dest, data);
+    }
   }
+  markPrebuildStepCurrent("marketplace-logos", fingerprint);
   console.log(`marketplace logos: generated ${registry.catalogCount} entries (${registry.brandCount} brand, ${registry.monogramCount} monogram)`);
 }
 

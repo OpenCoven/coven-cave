@@ -5,14 +5,10 @@ import path from "node:path";
 import { createSignalSweepStore } from "../src/lib/server/signal-sweep-store";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
-test("signal fixes warn before dispatch, deduplicate remounts, and explicitly retry repaired prerequisites", async ({ page, context }, testInfo) => {
-  const directory = await mkdtemp(path.join(tmpdir(), "signal-browser-"));
-  const store = createSignalSweepStore(path.join(directory, "receipts.json"));
-  let available = false;
-  let preparations = 0;
-  const report = {
+function signalReport() {
+  return {
     id: "synthetic-report", familiarId: "nova", sessionId: "synthetic-source", reportedAt: new Date().toISOString(),
     overallConfidence: 90, toolReliability: { score: 90, failedTools: [], unreliableTools: [] }, contextPressure: "adequate",
     skillsUsed: [], skillsNeedingAccess: [], skillsNeedingClarity: [], capabilitiesVital: [],
@@ -20,9 +16,17 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     memoryRecallScore: 90, fileLocatabilityScore: 90,
     persistentBlockers: [{ id: "auth", title: "Synthetic auth prerequisite", category: "auth", impact: "blocking", detail: "Synthetic credential needs repair." }],
   };
+}
+
+test("signal fixes warn before dispatch, deduplicate remounts, and explicitly retry repaired prerequisites", async ({ page, context }, testInfo) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "signal-browser-"));
+  const store = createSignalSweepStore(path.join(directory, "receipts.json"));
+  let available = false;
+  let preparations = 0;
+  const report = signalReport();
   try {
     await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
-    // Every API, including any popup, is synthetic. No provider is contacted.
+    // The analytics and workspace endpoints use the same synthetic receipts.
     await context.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
       const pathname = url.pathname;
@@ -52,10 +56,12 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     // consuming its saved request. The target's sessionStorage is the receipt.
     await context.route("**/", (route) => new URL(route.request().url()).pathname === "/" && route.request().resourceType() === "document"
       ? route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Synthetic workspace handoff</title><p>Saved handoff</p>" }) : route.continue());
-    await page.goto("/dashboard/familiars/nova/analytics");
-    await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-    await expect(page.getByRole("button", { name: "Open full view", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Open full view", exact: true }).click();
+    const openAnalyticsQueue = async () => {
+      await page.goto("/dashboard/familiars/nova/analytics");
+      await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+      await page.getByRole("button", { name: "Open full view", exact: true }).click();
+    };
+    await openAnalyticsQueue();
     const queue = page.locator(".fa-thread-review");
     await expect(queue.getByText(/cannot enforce project write access/)).toBeVisible();
     const resolve = queue.getByRole("button", { name: "Resolve Synthetic auth prerequisite", exact: true });
@@ -69,19 +75,17 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     await queue.getByRole("button", { name: "Blockers 1", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(resolve).toBeFocused();
-    const popupPromise = page.waitForEvent("popup");
     await resolve.click();
-    const popup = await popupPromise;
-    await popup.waitForURL("**/");
-    const original = await popup.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
+    await page.waitForURL("**/");
+    const original = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
     expect(original.familiarId).toBe("nova"); expect(original.initialControls.permissionMode).toBe("full");
     expect(original.initialPrompt).toContain("Synthetic auth prerequisite");
-    await popup.close();
+    expect(context.pages()).toHaveLength(1);
+    await openAnalyticsQueue();
     await resolve.click();
     await expect(queue.getByText(/already has a requested fix/)).toBeVisible();
     await expect.poll(() => context.pages().length).toBe(1);
     // A linked capability's table action must share the blocker's receipt.
-    await page.locator(".fa-thread-table-wrap").getByRole("button", { name: "Check again", exact: true }).click();
     const capability = page.getByRole("row").filter({ hasText: "provider-api" });
     if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
       await capability.getByRole("button", { name: "Actions for signal provider-api", exact: true }).click();
@@ -101,16 +105,64 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     await expect.poll(() => context.pages().length).toBe(1);
     // A human repaired a credential, which does not change runtime/grant hashes.
     // Only this explicit retry acknowledges that change and replaces its receipt.
-    const retryPopupPromise = page.waitForEvent("popup");
     await queue.getByRole("button", { name: "Retry fix after changes", exact: true }).click();
-    const retryPopup = await retryPopupPromise; await retryPopup.waitForURL("**/");
-    const retried = await retryPopup.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
+    await page.waitForURL("**/");
+    const retried = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat")!));
     expect(retried.requestId).not.toBe(original.requestId); expect(retried.initialPrompt).toBe(original.initialPrompt);
-    await retryPopup.close();
+    expect(context.pages()).toHaveLength(1);
+    await openAnalyticsQueue();
     await page.screenshot({ path: testInfo.outputPath("signal-retry-restored.png"), animations: "disabled" });
-    await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "tide"; });
+    await page.evaluate(() => { document.documentElement.dataset.mode = "light"; document.documentElement.dataset.theme = "claymorphism"; });
     await page.screenshot({ path: testInfo.outputPath("signal-retry-light-tide.png"), animations: "disabled" });
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("a fix started from analytics leaves the page open (#7061)", async ({ page, context }, testInfo) => {
+  const report = signalReport();
+  const firstUse = completedFirstUsePayload({ project: { id: "synthetic-project", name: "Synthetic project", root: "/synthetic/project" },
+    familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", permissionMode: "full" });
+  const sends: Record<string, unknown>[] = [];
+  const receiptActions: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
+  await context.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/api/chat/send") {
+      sends.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "text/event-stream", body: [{ kind: "session", sessionId: "synthetic-fix" }, { kind: "done", sessionId: "synthetic-fix", isError: false }]
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+    }
+    if (pathname === "/api/chat/signal-sweeps") {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, available: true } });
+      const body = route.request().postDataJSON();
+      receiptActions.push(body.action);
+      return route.fulfill({ json: { ok: true, requestId: "11111111-1111-4111-8111-111111111111", accepted: body.identities ?? [] } });
+    }
+    if (pathname === "/api/onboarding/journey") return route.fulfill({ json: { ok: true, ...firstUse } });
+    if (pathname === "/api/familiars") return route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "claude", status: "active" }] } });
+    if (pathname.endsWith("/self-reports")) return route.fulfill({ json: { ok: true, reports: [report], total: 1 } });
+    if (pathname === "/api/sessions/list") return route.fulfill({ json: { ok: true, sessions: [{ id: report.sessionId, familiarId: "nova", project_root: "/synthetic/project", title: "Synthetic source", status: "idle", created_at: report.reportedAt, updated_at: report.reportedAt }] } });
+    if (pathname.endsWith("/self-reports/snapshots")) return route.fulfill({ json: { ok: true, snapshots: [], total: 0 } });
+    if (pathname.endsWith("/outcomes")) return route.fulfill({ json: { ok: true, outcomes: [] } });
+    return route.fulfill({ json: { ok: false } });
+  });
+  await page.goto("/dashboard/familiars/nova/analytics");
+  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  const queue = page.locator(".fa-thread-review");
+  await queue.getByRole("button", { name: "Resolve Synthetic auth prerequisite", exact: true }).click();
+  await expect(queue.getByText("The fix started in its own chat.", { exact: false })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/dashboard/familiars/nova/analytics");
+  expect(sends).toHaveLength(1);
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: "/synthetic/project", permissionMode: "full", origin: "chat" });
+  expect(receiptActions).toEqual(["prepare", "commit"]);
+  await page.screenshot({ path: testInfo.outputPath("analytics-fix-started.png"), animations: "disabled" });
+  const open = queue.getByRole("button", { name: "Open chat", exact: true });
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    const box = await open.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  }
+  await open.click();
+  await page.waitForURL("**/#chat-synthetic-fix");
 });
 
 test("the in-chat signal card explains unavailable writes without covering the composer", async ({ page }, testInfo) => {
@@ -190,4 +242,67 @@ test("the in-chat signal card explains unavailable writes without covering the c
   }
   await expect(chat.locator(".cave-composer-input")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("in-chat-signal-actions.png"), animations: "disabled" });
+});
+
+test("partial signal selection preserves a pending row and retries a failed task", { tag: "@canonical-checkbox" }, async ({ page, isMobile }) => {
+  const report = signalReport();
+  const submitted: string[] = [];
+  let releaseFirst!: () => void;
+  const firstPending = new Promise<void>(resolve => { releaseFirst = resolve; });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/board" && request.method() === "POST") {
+      submitted.push(request.postDataJSON().title);
+      if (submitted.length === 1) {
+        await firstPending;
+        return route.fulfill({ status: 503, json: { ok: false } });
+      }
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (pathname === "/api/familiars") return route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "General", status: "active" }] } });
+    if (pathname.endsWith("/self-reports")) return route.fulfill({ json: { ok: true, reports: [report], total: 1 } });
+    return route.fulfill({ json: { ok: false } });
+  });
+  await page.goto("/dashboard/familiars/nova/analytics");
+  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  const table = page.getByRole("table", { name: "Thread signal summary" });
+  const blocker = table.getByRole("checkbox", { name: "Select Synthetic auth prerequisite" });
+  const capability = table.getByRole("checkbox", { name: "Select provider-api" });
+  const all = page.getByRole("checkbox", { name: "Select all signals" });
+  const addOne = page.getByRole("button", { name: "Add 1 task", exact: true });
+  await expect(blocker).toHaveAttribute("data-slot", "checkbox");
+  if (isMobile) {
+    await expect.poll(async () => {
+      const target = await blocker.boundingBox();
+      return target ? Math.min(target.height, target.width) : 0;
+    }).toBeGreaterThanOrEqual(44);
+  }
+  await blocker.focus();
+  await blocker.press("Space");
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
+  try {
+    await addOne.click();
+    await expect(blocker).toBeDisabled();
+    await all.click();
+    await expect(capability).toBeChecked();
+    await all.click();
+    await expect(capability).not.toBeChecked();
+    await expect(blocker).toBeChecked();
+  } finally {
+    releaseFirst();
+  }
+  await expect(blocker).toBeEnabled();
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
+  await addOne.click();
+  await expect(blocker).toBeDisabled();
+  await expect(blocker).not.toBeChecked();
+  await all.click();
+  await expect(capability).toBeChecked();
+  await addOne.click();
+  await expect(all).toBeDisabled();
+  expect(submitted).toHaveLength(3);
+  expect(submitted[0]).toBe(submitted[1]);
+  expect(submitted[2]).not.toBe(submitted[0]);
 });

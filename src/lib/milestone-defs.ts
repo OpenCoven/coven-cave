@@ -42,13 +42,13 @@ const COVEN_MILESTONES: readonly CovenMilestoneDef[] = [
   },
   {
     key: "streak:7",
-    title: "Seven-day ritual",
+    title: "Seven-day routine",
     body: "Sessions on seven consecutive days. The rhythm holds.",
     due: (c) => c.covenStreakDays >= 7,
   },
   {
     key: "streak:30",
-    title: "Thirty-day ritual",
+    title: "Thirty-day routine",
     body: "A full moon of daily practice.",
     due: (c) => c.covenStreakDays >= 30,
   },

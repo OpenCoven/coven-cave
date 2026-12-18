@@ -1,3 +1,4 @@
+import { chooseFamiliar, columnFamiliar } from "./fixtures/chat-filter";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { buildChatUsagePlanSnapshot } from "../src/lib/chat-usage-plan";
@@ -5,6 +6,7 @@ import { createDefaultPreferences } from "../src/lib/preferences-schema";
 import { catalogForRuntime, runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { waitForChangesListResponse } from "./fixtures/coding-workbench";
 
 const ISO = "2026-08-11T05:00:00.000Z";
 const PROJECT_ROOT = "/repo/alpha";
@@ -93,7 +95,10 @@ type FixtureState = {
   requestedRoots: string[];
 };
 
-async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
+async function installDaemonlessFixture(
+  page: Page,
+  { familiarIds = [FAMILIAR.id] }: { familiarIds?: string[] } = {},
+): Promise<FixtureState> {
   const state: FixtureState = {
     changeCount: 0,
     requestedConversationIds: [],
@@ -295,7 +300,7 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
     expect(route.request().method()).toBe("GET");
     const url = new URL(route.request().url());
     expect(url.searchParams.get("root")).toBe(PROJECT_ROOT);
-    expect(url.searchParams.get("familiarId")).toBe("nova");
+    expect(familiarIds).toContain(url.searchParams.get("familiarId"));
     return route.fulfill({
       json: {
         ok: true,
@@ -338,12 +343,13 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
   });
   await page.route(/\/api\/chat\/model-state(?:\?.*)?$/, (route) => {
     expect(route.request().method()).toBe("GET");
-    expect(new URL(route.request().url()).searchParams.get("familiarId")).toBe("nova");
+    const familiarId = new URL(route.request().url()).searchParams.get("familiarId");
+    expect(familiarIds).toContain(familiarId);
     return route.fulfill({
       json: {
         ok: true,
         state: {
-          familiarId: "nova",
+          familiarId,
           runtime: null,
           harness: "claude",
           effectiveModel: "anthropic/claude-sonnet-5",
@@ -357,7 +363,7 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
   await page.route(/\/api\/chat\/usage(?:\?.*)?$/, (route) => {
     expect(route.request().method()).toBe("GET");
     const url = new URL(route.request().url());
-    expect(url.searchParams.get("familiarId")).toBe("nova");
+    expect(familiarIds).toContain(url.searchParams.get("familiarId"));
     expect([null, "anthropic/claude-sonnet-5"]).toContain(url.searchParams.get("model"));
     return route.fulfill({
       json: {
@@ -463,6 +469,10 @@ async function installDaemonlessFixture(page: Page): Promise<FixtureState> {
                 "",
                 '````handoff title="Auth boundary handoff"',
                 "# Auth boundary handoff",
+                "",
+                "Owner: Nova",
+                "Repository: OpenCoven/coven-cave",
+                "Scope: session tokens",
                 "",
                 "## Current state",
                 "",
@@ -731,17 +741,6 @@ function expectBoundsNear(actual: Bounds, expected: Bounds, tolerance = 1) {
   }
 }
 
-function waitForChangesListResponse(page: Page, projectRoot: string) {
-  return page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === "/api/changes" &&
-      url.searchParams.get("projectRoot") === projectRoot &&
-      !url.searchParams.has("path") &&
-      !url.searchParams.has("checkpoints") &&
-      !url.searchParams.has("branches");
-  });
-}
-
 async function finishAnimations(page: Page, selector: string) {
   await page.locator(selector).first().evaluate(async (element) => {
     await Promise.all(
@@ -871,6 +870,99 @@ test("repo chat hands an exact changed file to the same Coding Desk session and 
   await capture(page, testInfo, "chat-code-workflow-returned-chat");
 });
 
+test("a handoff reads cleanly and sends to another familiar as one reviewed message", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the send flow is a desktop dialog journey");
+  await installDaemonlessFixture(page, { familiarIds: ["nova", "echo"] });
+  const ECHO = { ...FAMILIAR, id: "echo", display_name: "Echo", role: "Reviewer", icon: "ph:eye-fill" };
+  const projectRequests: string[] = [];
+  const sends: Array<Record<string, unknown>> = [];
+  await page.route(/\/api\/familiars(?:\?.*)?$/, (route) => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { ok: true, familiars: [FAMILIAR, ECHO] } });
+  });
+  await page.route(/\/api\/familiars\/echo\/backdrop(?:\?.*)?$/, (route) => route.fulfill({ status: 204, body: "" }));
+  await page.route(/\/api\/projects(?:\?.*)?$/, (route) => {
+    expect(route.request().method()).toBe("GET");
+    projectRequests.push(new URL(route.request().url()).searchParams.get("familiarId") ?? "");
+    return route.fulfill({
+      json: { ok: true, projects: [{ id: "alpha", name: "alpha", root: PROJECT_ROOT, access: "write", createdAt: ISO, updatedAt: ISO }] },
+    });
+  });
+  // The launched chat's first send is the delivery. Capture it and stop there.
+  await page.route(/\/api\/chat\/send(?:\?.*)?$/, (route) => {
+    expect(route.request().method()).toBe("POST");
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ status: 503, json: { ok: false, error: "Fixture stops after delivery." } });
+  });
+  await openRepoConversation(page);
+
+  const card = page.locator(".chat-spec-card[data-kind=handoff]");
+  const send = card.getByRole("button", { name: "Send Auth boundary handoff to a familiar" });
+  await expect(send).toBeVisible();
+  await card.getByRole("button", { name: /Familiar handoff Auth boundary handoff/ }).click();
+
+  const reader = page.getByRole("dialog", { name: "Auth boundary handoff" });
+  await expect(reader.getByRole("heading", { name: "Next action" })).toBeVisible();
+  // Leading Label: value lines read as key facts, not one run-on line.
+  const facts = reader.getByRole("definition");
+  await expect(facts).toHaveText(["Nova", "OpenCoven/coven-cave", "session tokens"]);
+  await expect(reader.getByRole("term")).toHaveText(["Owner", "Repository", "Scope"]);
+  const outline = reader.getByRole("region", { name: "Handoff outline check" });
+  await expect(outline).toContainText("Ready to hand off");
+  await expect(outline.getByRole("listitem").filter({ hasText: "Next action" })).toHaveAttribute("data-present", "true");
+  await expect(outline.getByRole("listitem").filter({ hasText: "Goal" })).toHaveAttribute("data-present", "false");
+  // Every contents entry keeps its full line height.
+  const entries = reader.getByRole("navigation", { name: "Contents" }).getByRole("button");
+  for (const box of await entries.evaluateAll((nodes) => nodes.map((node) => node.scrollHeight - node.clientHeight))) {
+    expect(box).toBeLessThanOrEqual(1);
+  }
+  await capture(page, testInfo, "handoff-reader");
+
+  await reader.getByRole("button", { name: "Send to familiar" }).click();
+  await expect(reader).toBeHidden();
+  const dialog = page.getByRole("dialog", { name: "Send handoff to a familiar" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Cave opens a new chat with Echo in alpha");
+  await expect.poll(() => projectRequests).toContain("echo");
+  await dialog.getByRole("button", { name: /Exact message/ }).click();
+  const message = dialog.getByRole("region", { name: "Exact message the familiar receives" }).or(
+    dialog.getByLabel("Exact message the familiar receives"),
+  );
+  await expect(message).toContainText("You're receiving a handoff from Nova in Coven Cave.");
+  const brief = await message.first().textContent();
+  await capture(page, testInfo, "handoff-send-dialog");
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "light"));
+  await capture(page, testInfo, "handoff-send-dialog-light");
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
+
+  await dialog.getByRole("button", { name: "Send to Echo" }).click();
+  await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(1);
+  expect(sends[0]).toMatchObject({ familiarId: "echo", prompt: brief });
+  expect(String(sends[0].prompt)).toContain('````handoff title="Auth boundary handoff"');
+  await expect(dialog).toBeHidden();
+  const ledger = await page.evaluate(() => JSON.parse(window.localStorage.getItem("cave:handoff-deliveries:v1") ?? "{}"));
+  expect(Object.values(ledger).flat()).toEqual([
+    expect.objectContaining({ familiarId: "echo", familiarName: "Echo", projectRoot: PROJECT_ROOT }),
+  ]);
+
+  // Echo's chat opened, so the selection followed it there (#7057).
+  await expect(columnFamiliar(page, "Echo")).toHaveAttribute("aria-pressed", "true");
+  await chooseFamiliar(page, "Nova");
+  // Back in the source chat, the card says where the handoff went, and a
+  // second send to the same place is called out before it happens.
+  await page.locator(".chat-sidebar").getByRole("button", { name: new RegExp(SESSION_TITLE) }).first().click();
+  await expect(card).toContainText("Sent to Echo", { timeout: 30_000 });
+  await capture(page, testInfo, "handoff-card-sent");
+  await send.click();
+  await expect(dialog).toContainText("Already sent to Echo in alpha");
+  await expect(dialog.getByRole("button", { name: "Send again to Echo" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(send).toBeFocused();
+});
+
 test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, and reduced-motion contracts", async ({
   page,
 }, testInfo) => {
@@ -891,7 +983,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await setTheme(page, "coven", "light");
   await capture(page, testInfo, "02-wide-light-chat");
 
-  await setTheme(page, "tide", "dark");
+  await setTheme(page, "claymorphism", "dark");
   await capture(page, testInfo, "03-wide-tide-chat");
 
   await setTheme(page, "coven", "dark");
@@ -908,10 +1000,18 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   const constrainedChat = await requiredBounds(page, ".chat-surface");
   const constrainedRail = await requiredBounds(page, ".workspace-rail");
   const shellDetail = await requiredBounds(page, ".shell-detail");
-  expectBoundsNear(constrainedChat, { x: 9, y: 43, width: 1102, height: 680 });
+  expectBoundsNear(constrainedChat, await requiredBounds(page, ".workspace-detail-content"));
   // Desktop familiar selection belongs to the shell titlebar, so the code rail
   // begins immediately below the Chat tabs instead of reserving a duplicate row.
-  expectBoundsNear(constrainedRail, { x: 831, y: 77, width: 280, height: 646 });
+  // With the rail docked the strip folds away on desktop (Group lives in the
+  // Chats rail's header), and the rail then starts at the surface's top.
+  const visibleTabs = page.locator(".chat-scope-tabs:visible");
+  const railTop = await visibleTabs.count()
+    ? await requiredBounds(page, ".chat-scope-tabs:visible").then((tabs) => tabs.y + tabs.height)
+    : constrainedChat.y;
+  expectBoundsNear(constrainedRail, {
+    x: constrainedChat.x + constrainedChat.width - 280, y: railTop, width: 280, height: constrainedChat.y + constrainedChat.height - railTop,
+  });
   const shellContract = await page.locator(".shell-detail").evaluate((element) => {
     const style = getComputedStyle(element);
     const rootStyle = getComputedStyle(document.documentElement);
@@ -942,7 +1042,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await finishAnimations(page, '[role="dialog"][aria-label="Code rail"]');
   const tabletChat = await requiredBounds(page, ".chat-surface");
   const tabletSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(tabletChat, { x: 0, y: 52, width: 820, height: 787 });
+  expectBoundsNear(tabletChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(tabletSheet, { x: 400, y: 0, width: 420, height: 900 });
   measurements.tablet = {
     viewport: page.viewportSize(),
@@ -955,7 +1055,7 @@ test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, a
   await expect(sheet).toBeVisible();
   const narrowChat = await requiredBounds(page, ".chat-surface");
   const narrowSheet = await requiredBounds(page, '[role="dialog"][aria-label="Code rail"]');
-  expectBoundsNear(narrowChat, { x: 0, y: 52, width: 390, height: 731 });
+  expectBoundsNear(narrowChat, await requiredBounds(page, ".workspace-detail-content"));
   expectBoundsNear(narrowSheet, { x: 31, y: 0, width: 359, height: 844 });
   measurements.narrow = {
     viewport: page.viewportSize(),

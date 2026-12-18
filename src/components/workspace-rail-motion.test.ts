@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const tsx = readFileSync(new URL("./workspace-rail.tsx", import.meta.url), "utf8");
-const css = ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"]
+const css = ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/auxiliary-surfaces"]
   .map((sheet) => readFileSync(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"))
   .join("\n");
 

@@ -26,13 +26,18 @@ assert.match(
 );
 assert.match(
   hook,
-  /e\.deltaY < 0 && stuckRef\.current && scrollable\(\)\) setStuck\(false\)/,
+  /observeScrollRelease\(el, stuckRef, \(\) => setStuck\(false\),/,
   "explicit upward intent reports release",
 );
 assert.match(
   hook,
   /el\.scrollHeight - el\.scrollTop - el\.clientHeight <= 4\) setStuck\(true\)/,
   "only the true bottom reports an automatic re-stick",
+);
+assert.match(
+  hook,
+  /const schedulePin = useCoalescedScrollPin\(scrollRef, stuckRef\)/,
+  "small transcripts use the shared frame scheduler",
 );
 assert.match(
   hook,

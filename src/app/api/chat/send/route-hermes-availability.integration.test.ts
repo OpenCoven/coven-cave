@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { copyFile, link, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -42,17 +43,6 @@ delete process.env.HERMES_API_KEY;
 if (process.platform === "win32") delete process.env.Path;
 process.env.PATH = "bin";
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  return {
-    body,
-    events: body
-      .split("\n")
-      .filter((line) => line.startsWith("data: "))
-      .map((line) => JSON.parse(line.slice("data: ".length))),
-  };
-}
 
 function assertNoFabricatedAssistantResponse(body, events) {
   assert.doesNotMatch(body, /installed but not authenticated/i);

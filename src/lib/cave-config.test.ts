@@ -6,9 +6,10 @@ import path from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
 
-const previousHome = process.env.HOME;
+const originalHomes = { COVEN_HOME: process.env.COVEN_HOME, COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME };
 const tempHome = await mkdtemp(path.join(process.cwd(), ".cave-config-test-"));
-process.env.HOME = tempHome;
+process.env.COVEN_HOME = path.join(tempHome, ".coven");
+delete process.env.COVEN_CAVE_HOME;
 
 const config = await import("./cave-config.ts");
 const conversations = await import("./cave-conversations.ts");
@@ -906,9 +907,9 @@ try {
 
   // Exercise the actual private send-route helper against the real state and
   // transcript stores, without importing unrelated provider/daemon transports.
-  const sendSource = await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8");
+  const sendSource = await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8");
   const checkpointStart = sendSource.indexOf("async function maybeAutoRenameFromContext");
-  const checkpointEnd = sendSource.indexOf("\nasync function ", checkpointStart + 1);
+  const checkpointEnd = sendSource.indexOf("\nexport async function ", checkpointStart + 1);
   assert.ok(checkpointStart >= 0 && checkpointEnd > checkpointStart);
   const naming = await import("./chat-auto-rename.ts");
   const titles = await import("./cave-chat-titles.ts");
@@ -995,7 +996,7 @@ try {
     "inactive branch turns cannot supply the cadence or title basis",
   );
   const firstExchangeStart = sendSource.indexOf("async function autoNameSessionFromFirstExchange");
-  const firstExchangeEnd = sendSource.indexOf("\nasync function ", firstExchangeStart + 1);
+  const firstExchangeEnd = sendSource.indexOf("\nexport async function ", firstExchangeStart + 1);
   assert.ok(firstExchangeStart >= 0 && firstExchangeEnd > firstExchangeStart);
   const firstExchange = runInNewContext(
     stripTypeScriptTypes(`(${sendSource.slice(firstExchangeStart, firstExchangeEnd)})`),
@@ -1280,8 +1281,10 @@ try {
   cfg = await config.loadConfig();
   assert.equal(cfg.familiars.nova, undefined);
 } finally {
-  if (previousHome === undefined) delete process.env.HOME;
-  else process.env.HOME = previousHome;
+  for (const [key, value] of Object.entries(originalHomes)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
   await rm(tempHome, { recursive: true, force: true });
 }
 

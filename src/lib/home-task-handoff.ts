@@ -1,22 +1,8 @@
-import { normalizeProjectRoot, type CaveProject } from "./cave-projects-types.ts";
-
-export const HOME_TASK_NAVIGATION_EVENT = "cave:navigate-mode";
-
-export type HomeTaskOrigin = {
+type HomeTaskOrigin = {
   title: string;
   suggestions?: string[];
   projectRoot?: string | null;
   familiarId?: string | null;
-};
-
-export type HomeTaskFamiliar = {
-  id: string;
-};
-
-export type ResolvedHomeTaskHandoff = {
-  origin: HomeTaskOrigin;
-  projectId: string | null;
-  familiarId: string | null;
 };
 
 function optionalString(value: unknown): string | null | undefined {
@@ -47,53 +33,4 @@ export function parseHomeTaskOrigin(value: unknown): HomeTaskOrigin | null {
     ...(projectRoot !== undefined ? { projectRoot } : {}),
     ...(familiarId !== undefined ? { familiarId } : {}),
   };
-}
-
-export function resolveHomeTaskHandoff(
-  value: unknown,
-  context: {
-    projects: readonly CaveProject[];
-    currentProjectId: string | null;
-    familiars: readonly HomeTaskFamiliar[];
-    currentFamiliarId: string | null;
-  },
-): ResolvedHomeTaskHandoff | null {
-  const origin = parseHomeTaskOrigin(value);
-  if (!origin) return null;
-
-  const requestedRoot = normalizeProjectRoot(origin.projectRoot ?? "");
-  const requestedProject = requestedRoot
-    ? context.projects.find(
-        (project) => normalizeProjectRoot(project.root) === requestedRoot,
-      )
-    : null;
-  const currentProject = context.currentProjectId
-    ? context.projects.find((project) => project.id === context.currentProjectId)
-    : null;
-
-  const requestedFamiliar = origin.familiarId
-    ? context.familiars.find((familiar) => familiar.id === origin.familiarId)
-    : null;
-  const currentFamiliar = context.currentFamiliarId
-    ? context.familiars.find((familiar) => familiar.id === context.currentFamiliarId)
-    : null;
-
-  return {
-    origin,
-    projectId: requestedProject?.id ?? currentProject?.id ?? null,
-    familiarId:
-      requestedFamiliar?.id
-      ?? currentFamiliar?.id
-      ?? context.familiars[0]?.id
-      ?? null,
-  };
-}
-
-export function requestHomeFromTask(origin: HomeTaskOrigin): void {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(
-    new CustomEvent(HOME_TASK_NAVIGATION_EVENT, {
-      detail: { mode: "home", task: origin },
-    }),
-  );
 }

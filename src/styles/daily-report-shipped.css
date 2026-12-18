@@ -205,57 +205,8 @@
 }
 
 .drd-ship-search {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-  width: 190px;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--fg-base) 4%, transparent);
-  color: var(--fg-muted);
-}
-
-.drd-ship-search:focus-within {
-  border-color: var(--ring-focus);
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: var(--ring-offset);
-}
-
-.drd-ship-search-glyph {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  font-size: var(--text-sm);
-}
-
-.drd-ship-search-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  font-size: var(--text-xs);
-  color: var(--fg-base);
-  outline: none;
-}
-
-.drd-ship-search-input::placeholder {
-  color: var(--fg-muted);
-}
-
-.drd-ship-search-input::-webkit-search-cancel-button {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-
-.drd-ship-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  margin-inline-start: auto;
+  width: min(100%, 12rem);
 }
 
 .drd-ship-live {

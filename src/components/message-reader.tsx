@@ -1,5 +1,9 @@
 "use client";
 
+import { asciiSlug } from "@/lib/ascii-slug";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+
+import { Button as CaveAction } from "@/components/ui/button";
 /**
  * MessageReader — the Expand reader, Reader.dc.html frame 3a.
  *
@@ -137,7 +141,7 @@ function fmtAskTime(iso: string): string {
 
 /** A filename the OS will accept, derived from the familiar's name. */
 function exportFilename(label: string): string {
-  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = asciiSlug(label);
   return `${slug || "answer"}.md`;
 }
 
@@ -561,9 +565,9 @@ export function MessageReader({
                         <span className="cave-reader-ask__when">{fmtAskTime(prompt.createdAt)}</span>
                       ) : null}
                       {onRerunWith && !editing ? (
-                        <button
+                        <CaveAction
                           type="button"
-                          className="ui-btn ui-btn--ghost ui-btn--xs focus-ring cave-reader-ask__edit"
+                          variant="ghost" size="xs" className="focus-ring cave-reader-ask__edit"
                           onClick={() => {
                             setDraft(prompt.text);
                             setEditing(true);
@@ -571,7 +575,7 @@ export function MessageReader({
                         >
                           <Icon name="ph:note-pencil" width={10} aria-hidden />
                           Edit &amp; rerun
-                        </button>
+                        </CaveAction>
                       ) : null}
                     </div>
 
@@ -585,9 +589,9 @@ export function MessageReader({
                           rows={3}
                         />
                         <div className="cave-reader-ask__actions">
-                          <button
+                          <CaveAction
                             type="button"
-                            className="ui-btn ui-btn--primary ui-btn--sm focus-ring"
+                            variant="primary" size="sm" className="focus-ring"
                             disabled={!draft.trim()}
                             onClick={() => {
                               const next = draft.trim();
@@ -601,14 +605,14 @@ export function MessageReader({
                             }}
                           >
                             Rerun this turn
-                          </button>
-                          <button
+                          </CaveAction>
+                          <CaveAction
                             type="button"
-                            className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+                            variant="ghost" size="sm" className="focus-ring"
                             onClick={() => setEditing(false)}
                           >
                             Cancel
-                          </button>
+                          </CaveAction>
                           <span className="cave-reader-ask__note">replaces the answer below</span>
                         </div>
                       </div>
@@ -667,9 +671,9 @@ export function MessageReader({
               <div className="cave-reader-selbar">
                 <span className="cave-reader-eyebrow">Selected</span>
                 <span className="cave-reader-selbar__text">{selection}</span>
-                <button type="button" className="ui-btn ui-btn--primary ui-btn--sm focus-ring" onClick={ask}>
+                <CaveAction type="button" variant="primary" size="sm" className="focus-ring" onClick={ask}>
                   Ask about this
-                </button>
+                </CaveAction>
                 <button
                   type="button"
                   className="cave-reader-iconbtn cave-reader-iconbtn--close focus-ring"
@@ -870,7 +874,7 @@ export function MessageReader({
               </div>
             ) : null}
 
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cave-reader-foot__toggle focus-ring"
               onClick={() => setFootOpen((v) => !v)}
@@ -906,7 +910,7 @@ export function MessageReader({
                     {errorCount} error{errorCount === 1 ? "" : "s"}
                   </span>
                 ) : null}
-                <Icon name="ph:caret-up" width={11} className="cave-reader-foot__chev" aria-hidden />
+
               </span>
             </button>
           </div>
@@ -937,7 +941,7 @@ function SourceViewer({ citation, onClose }: { citation: Citation; onClose: () =
           <span className="cave-reader-viewer__title">{citation.title}</span>
           {citation.url ? (
             <a
-              className="ui-btn ui-btn--ghost ui-btn--sm focus-ring"
+              className={buttonVariants({ variant: "ghost", density: "compact", className: "focus-ring" })}
               href={citation.url}
               target="_blank"
               rel="noreferrer noopener"

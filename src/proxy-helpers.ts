@@ -201,6 +201,9 @@ export function isClientV1Path(pathname: string) {
  * pairing-approval queue, and the decisions taken on it.
  */
 export function isClientV1AdminPath(pathname: string) {
+  if (!pathname.startsWith(CLIENT_V1_PATH_PREFIX) && !pathname.includes("\\")) {
+    return false;
+  }
   const separatorNormalized = pathname.replace(/\\/g, "/");
   const adminPrefix = `${CLIENT_V1_PATH_PREFIX}/admin`;
   return (
@@ -288,6 +291,7 @@ export const CLIENT_V1_AUTHENTICATED_PATHS: RegExp[] = [
   "/api/client/v1/familiars",
   "/api/client/v1/familiars/:id/contract",
   "/api/client/v1/familiars/:id/analytics",
+  "/api/client/v1/watch/access",
   "/api/client/v1/projects",
   "/api/client/v1/conversations",
   "/api/client/v1/conversations/:id",
@@ -384,6 +388,7 @@ export function presentsClientV1BoundAuthority(
 }
 
 export function clientV1IngressKind(pathname: string): ClientV1IngressKind | null {
+  if (!isClientV1Path(pathname)) return null;
   if (isRefusedClientV1Path(pathname)) return null;
   if (CLIENT_V1_PUBLIC_PATHS.some((pattern) => pattern.test(pathname))) {
     return CLIENT_V1_PUBLIC_INGRESS;

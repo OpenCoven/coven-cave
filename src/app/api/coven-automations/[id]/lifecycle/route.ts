@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { automationReadResponse } from "../read-response.ts";
 import { readAutomationLifecycleDetail, sendAutomationLifecycleCommand } from "@/lib/server/automation-lifecycle";
 import type { AutomationLifecycleCommandResult } from "@/lib/automations/lifecycle";
 import { isLocalOrigin } from "@/lib/server/local-origin";
@@ -11,8 +12,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: Request, { params }: Params) {
   const { id } = await params;
   const result = await readAutomationLifecycleDetail(id, req.signal);
-  const status = result.kind === "available" ? 200 : result.kind === "invalid" ? 400 : 503;
-  return NextResponse.json(result, { status, headers: { "Cache-Control": "no-store" } });
+  return automationReadResponse(result);
 }
 
 const COMMAND_STATUS: Record<AutomationLifecycleCommandResult["kind"], number> = {

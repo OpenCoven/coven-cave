@@ -473,9 +473,8 @@ export function DailyReportDay({
                       </p>
                     ))}
                   {paragraphs.length > 1 && (
-                    <button type="button" className="drd-more" onClick={() => setMore((v) => !v)}>
-                      {more ? "SHOW LESS" : "SHOW MORE"}
-                      <Icon name={more ? "ph:caret-up" : "ph:caret-down"} aria-hidden />
+                    <button type="button" data-disclosure-trigger="" aria-expanded={more} className="drd-more" onClick={() => setMore((v) => !v)}>
+                      {more ? "Show less" : `Show ${paragraphs.length - 1} more ${paragraphs.length === 2 ? "paragraph" : "paragraphs"}`}
                     </button>
                   )}
                 </>

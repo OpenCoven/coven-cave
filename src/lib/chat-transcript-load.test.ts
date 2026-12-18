@@ -17,17 +17,10 @@ test("pending history may retain informational notices, but not replace sends, e
   assert.equal(pendingHistorySystemTurns([], []), null, "clear during an initially empty load remains a reset");
 });
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
-
 test("network starts immediately alongside cache and never awaits slow decryption", async () => {
   const order: string[] = [];
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => { order.push("network"); return network.promise; },
@@ -43,8 +36,8 @@ test("network starts immediately alongside cache and never awaits slow decryptio
 });
 
 test("fast durable cache paints once while network is pending", async () => {
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => network.promise,
@@ -59,8 +52,8 @@ test("fast durable cache paints once while network is pending", async () => {
 });
 
 test("network failure settles promptly and durable stays available for explicit fallback", async () => {
-  const cache = deferred<string | null>();
-  const network = deferred<string | null>();
+  const cache = Promise.withResolvers<string | null>();
+  const network = Promise.withResolvers<string | null>();
   const painted: string[] = [];
   const load = startChatTranscriptLoad({
     loadNetwork: () => network.promise,
@@ -87,8 +80,8 @@ test("cache failure cannot fail successful network history", async () => {
 
 test("caller ownership guards can refuse cache paint after a live generation or switch", async () => {
   for (const reason of ["live", "switched"]) {
-    const cache = deferred<string | null>();
-    const network = deferred<string | null>();
+    const cache = Promise.withResolvers<string | null>();
+    const network = Promise.withResolvers<string | null>();
     let ownsHistory = true;
     const painted: string[] = [];
     const load = startChatTranscriptLoad({
@@ -137,27 +130,38 @@ test("ChatView binds saved-history loading to current owner refs and keeps all r
   let active = false;
   const setters = Array.from({ length: 5 }, () => () => {});
   const keepLiveSession = () => true;
-  const run = new Function("startChatHistoryLoad", "sessionId", "isThreadSwitch", "flowBackedSession", "chatHistorySources", "turnsRef", "transcriptResetRevisionRef", "readLiveChatGeneration", "isLiveSnapshotActive", "keepLiveSession", "setTurns", "setActiveLeafId", "setHistoryState", "setLinkedContext", "setFlowTranscriptFallback", "startSpan", "THREAD_OPEN_SPAN", "markStartupSettled", "subscribeChatAccessInvalidation", body);
+  const observed: unknown[] = [];
+  const completedRuns: string[] = [];
+  const run = new Function("startChatHistoryLoad", "sessionId", "isThreadSwitch", "flowBackedSession", "chatHistorySources", "turnsRef", "transcriptResetRevisionRef", "readLiveChatGeneration", "isLiveSnapshotActive", "keepLiveSession", "setTurns", "setActiveLeafId", "setHistoryState", "setLinkedContext", "setFlowTranscriptFallback", "startSpan", "THREAD_OPEN_SPAN", "markStartupSettled", "subscribeChatAccessInvalidation", "setObservedRun", "releaseObservedQueue", "queuedMessagesRef", body);
   const returned = run((options: Record<string, unknown>) => { captured = options; return cleanup; }, "chat", true, false, sources, turnsRef, resetRef,
     (id: string) => { assert.equal(id, "chat"); return active ? {} : null; }, () => active, keepLiveSession, ...setters,
     (name: string) => { spanCalls.push(name); return () => { spanCalls.push("painted"); }; }, "chat:thread-open", () => { settled += 1; },
-    (listener: typeof invalidateListener) => { invalidateListener = listener; return cleanup; });
+    (listener: typeof invalidateListener) => { invalidateListener = listener; return cleanup; },
+    (run: unknown) => observed.push(run), (id: string) => completedRuns.push(id), { current: [{ observedRunId: "owned-run" }] });
   assert.equal(returned, cleanup, "React cleanup fences the delegated loader");
   assert.equal(captured?.sessionId, "chat");
   assert.equal(captured?.isThreadSwitch, true);
   assert.equal(captured?.flowBackedSession, false);
   const boundSources = captured?.sources as typeof sources & {
-    subscribeInvalidation: (id: string, invalidate: (missing: boolean) => void) => () => void;
+    subscribeInvalidation: import("./chat/history-load.ts").ChatHistorySources["subscribeInvalidation"];
   };
   assert.equal(boundSources.loadNetwork, sources.loadNetwork, "transport identity remains unchanged");
-  const invalidations: boolean[] = [];
-  assert.equal(boundSources.subscribeInvalidation("chat", (missing) => invalidations.push(missing)), cleanup);
+  const invalidations: string[] = [];
+  assert.equal(boundSources.subscribeInvalidation("chat", (reason) => invalidations.push(reason)), cleanup);
   invalidateListener?.({ sessionId: "other", reason: "denied" });
   assert.deepEqual(invalidations, [], "foreign-session invalidation is ignored");
   invalidateListener?.({ sessionId: "chat", reason: "missing" });
   invalidateListener?.({ reason: "policy" });
-  assert.deepEqual(invalidations, [true, false], "the owner injects scoped invalidation without importing runtime state into history");
+  invalidateListener?.({ sessionId: "chat", reason: "denied" });
+  assert.deepEqual(invalidations, ["missing", "policy", "denied"], "the owner injects scoped invalidation without importing runtime state into history");
   const view = captured?.view as import("./chat/history-load.ts").ChatHistoryView;
+  view.setFollowingRun({ runId: "owned-run" });
+  view.setFollowingRun(null);
+  assert.deepEqual(observed, [{ sessionId: "chat", runId: "owned-run" }, null]);
+  assert.equal(view.hasQueuedReplyForRun?.("owned-run"), true);
+  assert.equal(view.hasQueuedReplyForRun?.("other-run"), false);
+  view.onFollowedReply("owned-run");
+  assert.deepEqual(completedRuns, ["owned-run"]);
   assert.equal(view.readTurns(), turnsRef.current);
   const next = [{ id: "new", role: "user" as const, text: "New", createdAt: "2026-10-05T00:00:00.000Z" }];
   view.syncTurns(next);
@@ -172,4 +176,55 @@ test("ChatView binds saved-history loading to current owner refs and keeps all r
   view.onPaint();
   assert.deepEqual(spanCalls, ["chat:thread-open", "painted"]);
   assert.equal(settled, 1);
+});
+
+test("ChatView keeps Stop and automatic follow-ups bound to the observed run", async () => {
+  const source = readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+  const parsed = ts.createSourceFile("chat-view.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function binding(name: string, scope: Record<string, unknown>) {
+    let initializer: ts.Expression | undefined;
+    function visit(node: ts.Node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText(parsed) === name) initializer = node.initializer;
+      else ts.forEachChild(node, visit);
+    }
+    visit(parsed);
+    assert.ok(initializer);
+    const expression = ts.transpile(`const fn = ${initializer.getText(parsed)};`, { target: ts.ScriptTarget.ESNext });
+    return new Function(...Object.keys(scope), expression + "\nreturn fn;")(...Object.values(scope));
+  }
+
+  const requests: unknown[] = [];
+  const scope = { followingRun: true, observedRun: { sessionId: "shared", runId: "A" as string | null },
+    stopKeysRef: { current: { sessionId: "shared", runId: "B" } },
+    abortRef: { current: new AbortController() }, announce: () => {},
+    fetch: async (_url: string, init: RequestInit) => {
+      requests.push(JSON.parse(String(init.body)));
+      return Response.json({ stopped: false });
+    } };
+  binding("cancelSend", scope)();
+  scope.observedRun.runId = null;
+  binding("cancelSend", scope)();
+  assert.deepEqual(requests, [{ runId: "A" }]);
+  assert.equal(scope.abortRef.current.signal.aborted, false);
+
+  const sent: string[] = [];
+  const queuedMessagesRef = { current: [
+    { id: "first", observedRunId: "A" }, { id: "second", observedRunId: "A" },
+    { id: "replacement", observedRunId: "B" },
+  ] };
+  const queueScope = { queuedMessagesRef, setQueuedMessages: () => {},
+    useCallback: (fn: unknown) => fn,
+    sendQueuedMessageRef: { current: (message: { id: string }) => sent.push(message.id) } };
+  const drainNextQueuedMessage = binding("drainNextQueuedMessage", queueScope);
+  const release = binding("releaseObservedQueue", { ...queueScope, drainNextQueuedMessage });
+  drainNextQueuedMessage();
+  release("C");
+  assert.deepEqual(sent, []);
+  release("A");
+  assert.deepEqual(sent, ["first"]);
+  drainNextQueuedMessage();
+  drainNextQueuedMessage();
+  assert.deepEqual(sent, ["first", "second"]);
+  release("B");
+  assert.deepEqual(sent, ["first", "second", "replacement"]);
 });

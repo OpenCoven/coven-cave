@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setupPreferenceDom } from "./testing/preference-dom.ts";
 import {
   READING_ALIGN_KEY,
   DEFAULT_READING_ALIGN,
@@ -9,27 +10,6 @@ import {
   applyReadingAlign,
 } from "./reading-align.ts";
 
-function setupDom() {
-  const store = new Map();
-  const props = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
-  globalThis.document = {
-    documentElement: {
-      style: {
-        setProperty: (k, v) => props.set(k, v),
-        removeProperty: (k) => props.delete(k),
-      },
-    },
-  };
-  return { store, props };
-}
-
 test("normalize falls back to default for junk/unknown", () => {
   assert.equal(normalizeReadingAlign("justify"), "justify");
   assert.equal(normalizeReadingAlign("center"), DEFAULT_READING_ALIGN);
@@ -37,7 +17,7 @@ test("normalize falls back to default for junk/unknown", () => {
 });
 
 test("apply(non-default) sets the var and persists", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingAlign("justify");
   assert.equal(props.get("--cave-reading-align"), "justify");
   assert.equal(store.get(READING_ALIGN_KEY), "justify");
@@ -45,7 +25,7 @@ test("apply(non-default) sets the var and persists", () => {
 });
 
 test("apply(default/left) removes the override so the stylesheet fallback wins", () => {
-  const { store, props } = setupDom();
+  const { store, props } = setupPreferenceDom();
   applyReadingAlign("justify");
   applyReadingAlign("left");
   assert.equal(props.has("--cave-reading-align"), false);
@@ -53,7 +33,7 @@ test("apply(default/left) removes the override so the stylesheet fallback wins",
 });
 
 test("read returns default for unknown stored value", () => {
-  const { store } = setupDom();
+  const { store } = setupPreferenceDom();
   store.set(READING_ALIGN_KEY, "garbage");
   assert.equal(readReadingAlign(), DEFAULT_READING_ALIGN);
 });

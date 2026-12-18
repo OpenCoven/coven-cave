@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Source contracts for the Chat → Projects "Project access" page: one
+// Source contracts for the Familiar → Projects "Project access" page: one
 // familiar's access map over every registered project, cycled per row against
 // /api/project-grants. Pure derivations (sections, cycle, counts, filter,
 // bulk ops) are behaviorally tested in src/lib/projects/access-page.test.ts;
@@ -11,25 +11,29 @@ import { readFileSync } from "node:fs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
+const setupGrants = read("../lib/projects/setup-grants.ts");
 const css = read("../styles/projects.css");
-const chatSurface = read("./chat-surface.tsx");
+// The grant and revoke requests, shared with the Projects page (#6811).
+const requests = read("../lib/projects/access-requests.ts");
+const familiarPage = read("./chat-familiar-capabilities.tsx");
 
-test("the surface keeps its mount contract with ChatSurface", () => {
-  // Direct CSS import: the surface is reachable straight from the Chat →
-  // Projects tab, before any other surface has ever mounted.
+test("the surface keeps its mount contract with the Familiar page", () => {
+  // Direct CSS import: the surface is reachable straight from Familiar →
+  // Projects, before any other surface has ever mounted.
   assert.match(view, /import "@\/styles\/projects\.css"/, "styles are imported by the component itself");
-  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export ChatSurface lazy-loads");
-  // Props stay the full historical contract so ChatSurface compiles untouched.
-  assert.match(view, /sessions\?: SessionRow\[\]/);
+  assert.match(view, /export function ProjectsView\(/, "keeps the ProjectsView export the Familiar page lazy-loads");
+  // The console reads the roster and one familiar. It never touched sessions,
+  // so the chat props it carried for ChatSurface left with that host (#6731).
   assert.match(view, /familiars\?: Familiar\[\]/);
-  assert.match(view, /onSessionsDeleted: \(sessionIds: readonly string\[\]\) => void/);
   assert.match(view, /activeFamiliarId\?: string \| null/);
-  assert.match(chatSurface, /scope === "projects" \? \(/, "ChatSurface still branches to the Projects surface");
+  assert.match(view, /lockFamiliar\?: boolean/);
+  assert.match(familiarPage, /section === "projects" \? \(/, "the Familiar page branches to the Projects surface");
 });
 
 test("the header is the compact cave-typography access header", () => {
   assert.match(view, /className="projects-access-eyebrow">Familiars</, "eyebrow reads Familiars");
-  assert.match(view, /className="projects-access-title">Project access</, "serif title");
+  assert.match(view, /\{lockFamiliar \? null : <p className="projects-access-eyebrow">/, "under one familiar's name the eyebrow would repeat the page");
+  assert.match(view, /<ProjectsTitle className="projects-access-title">Project access</, "serif title");
   // The subtitle is now pane-aware: it explains the grant cycle on Access, the
   // union-max rule on Groups, and the provenance readout on Activity.
   assert.match(view, /may read and write\. Click a project’s pill to cycle — none, read, full\./, "the Access subtitle names the familiar and explains the cycle");
@@ -56,9 +60,18 @@ test("the toolbar carries picker, search, tally, and reset", () => {
 
 test("rows cycle a direct grant against /api/project-grants", () => {
   assert.match(view, /const \{ projects, loading: projectsLoading, error: projectsError, reload, createProject, createProjectOrThrow, updateRepoUrl, renameProject, confirmRoot, deleteProject \} = useProjects\(\)/, "projects load unscoped — access is managed over every project");
-  assert.match(view, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "grants snapshot comes from the console API");
-  assert.match(view, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
-  assert.match(view, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
+  // The view reads through the shared reader, which rejects a failed or
+  // malformed response instead of treating it as "no grants" (#6710).
+  assert.match(view, /const data = await readProjectGrantSnapshot\(\);/, "grants snapshot comes from the validated console reader");
+  assert.match(setupGrants, /fetch\("\/api\/project-grants", \{ cache: "no-store" \}\)/, "the reader takes its snapshot from the console API");
+  assert.match(setupGrants, /if \(!response\.ok\) throw new Error\("Project access is unavailable\."\);/, "a failed read is an error, not an empty snapshot");
+  // The requests live in the helper the Projects page shares (#6811).
+  assert.match(view, /import \{ AccessOpRefusal, runAccessOp \} from "@\/lib\/projects\/access-requests";/, "mutations go through the shared request helper");
+  assert.match(view, /await runAccessOp\(familiar\.id, op, row\.direct\);/, "a row edit sends the direct level the view observed");
+  assert.match(view, /await runAccessOp\(familiar\.id, op, directByProject\.get\(op\.projectId\) \?\? null\);/, "and so does each bulk edit");
+  assert.match(requests, /expectedAccess, targetFamiliarId: familiarId/, "mutations send the level the view observed");
+  assert.match(requests, /method: op\.op === "grant" \? "POST" : "DELETE"/, "grant/revoke map to POST/DELETE");
+  assert.match(requests, /targetFamiliarId: familiarId/, "mutations target the picked familiar");
   assert.match(
     view,
 /const blocked = writeBlocked\.has\(row\.project\.id\);[\s\S]{0,200}?nextAccessState\(row\.state, blocked\)/,
@@ -116,11 +129,11 @@ test("the supreme familiar shows and edits its real grants (#6473)", () => {
   assert.doesNotMatch(view, /full access to everything/, "no all-access note");
   assert.match(view, /disabled=\{pending\}/, "every row's pill cycles its real grant");
   assert.match(view, /disabled=\{pendingIds\.has\(row\.id\)\}/, "and so does every tree chip");
-  assert.match(view, /const controlsDisabled = !familiar \|\| busyAll;/, "bulk controls stay available");
+  assert.match(view, /const controlsDisabled = !grantsData \|\| !familiar \|\| busyAll;/, "bulk controls stay available once access has been read, and are off while it is unreadable");
 });
 
 test("command-palette focus scrolls and flashes the row", () => {
-  assert.match(view, /CHAT_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
+  assert.match(view, /PROJECTS_FOCUS_PROJECT_EVENT/, "keeps the palette Open-project listener");
   assert.match(view, /setFlashId\(match\.id\)/, "flashes the focused row");
   assert.match(view, /scrollIntoView\(\{ block: "center", behavior: smoothScrollBehavior\(\) \}\)/, "respects reduced motion");
 });
@@ -128,7 +141,7 @@ test("command-palette focus scrolls and flashes the row", () => {
 test("a persisted three-view switcher replaces the old grouped/flat boolean", () => {
   assert.match(view, /const VIEW_STORAGE_KEY = "cave:projects:view"/, "preference key follows the cave:<surface>:<pref> convention");
   assert.match(view, /isViewMode\(stored\) \? stored : "grid"/, "grid stays the default, and an unknown stored value can't break the page");
-  assert.match(view, /window\.localStorage\.setItem\(VIEW_STORAGE_KEY, next\)/, "picking a view persists it");
+  assert.match(view, /setView\(next\);\s*writeStoredValue\(VIEW_STORAGE_KEY, next\);/, "picking a view persists it");
   assert.match(view, /icon: "ph:squares-four", label: "Grid"/, "Grid is the card view");
   assert.match(view, /icon: "ph:rows", label: "Rows"/, "Rows is the dense list — the old flat mode");
   assert.match(view, /icon: "ph:stack", label: "Tree"/, "Tree is the by-access-level audit");
@@ -230,7 +243,7 @@ test("access controls retain semantic headings and visible keyboard focus", () =
   );
   assert.match(
     view,
-    /className=\{`projects-access-pill is-\$\{row\.state\}\$\{pending \? " is-pending" : ""\}\$\{risky \? " is-private-state" : ""\} focus-ring`\}/,
+    /className=\{`projects-access-pill is-\$\{row\.state\}\$\{pending \? " is-pending" : ""\}\$\{risky \? " is-private-state" : ""\}\$\{lock \? " is-locked" : ""\} focus-ring`\}/,
     "row access pills use the shared visible focus ring",
   );
   assert.match(
@@ -240,9 +253,23 @@ test("access controls retain semantic headings and visible keyboard focus", () =
   );
   assert.match(
     view,
-    /aria-label=\{risky \? label : undefined\}[\s\S]{0,200}?<Icon name="ph:warning-fill" width=\{12\} className="projects-access-warning" aria-hidden \/>/,
+    /aria-label=\{risky \|\| lock \? label : undefined\}[\s\S]{0,200}?<Icon name="ph:warning-fill" width=\{12\} className="projects-access-warning" aria-hidden \/>/,
     "a tree chip with Write on Cave's private state shows a warning and says why (#6451)",
   );
+});
+
+test("a level that can't be changed says so without relying on colour", () => {
+  assert.match(view, /<Icon name="ph:lock-simple" width=\{11\} className="projects-access-lock" aria-hidden \/>/, "the pill wears a lock");
+  assert.match(view, /\{lock \? <p className="projects-access-lock-note">\{lock\.note\}<\/p> : null\}/, "the card gives the reason in words");
+  assert.match(view, /aria-disabled=\{lock\?\.kind === "group" \|\| undefined\}/, "a click that could change nothing is announced as unavailable");
+  assert.match(css, /\.projects-access-pill\.is-locked:not\(\.is-private-state\) \{[^}]*border: 1px dashed/, "the locked face drops the accent for a dashed edge");
+});
+
+test("the card's hover actions fit their own labels", () => {
+  // The shared disclosure trigger draws a Show/Hide word; a fixed 18px box
+  // made it spill over the gear.
+  assert.match(css, /:is\(\.projects-access-card-foot, \.projects-access-tr-main\) \.projects-access-disclose \{[^}]*width: auto/, "the disclosure is as wide as its word");
+  assert.match(css, /\.projects-access-card:hover \.projects-access-card-meta,[\s\S]{0,260}opacity: 0/, "the meta steps aside for the actions");
 });
 
 test("pills and states are token-driven for both themes", () => {
@@ -333,7 +360,7 @@ test("the settings modal also renames and removes from the registry (issue #3710
 // familiars at once) were buried two levels inside that settings tab.
 test("Access, Groups, and Activity are three peer panes", () => {
   assert.match(view, /type ProjectsPane = "access" \| "groups" \| "activity"/, "the surface names its three panes");
-  assert.match(view, /<Tabs<ProjectsPane>/, "the panes use the shared tabs primitive");
+  assert.match(view, /<PageTabs<ProjectsPane>/, "the panes use the shared tabs primitive");
   assert.match(view, /id: "access", label: "Access"/, "Access is a named tab");
   assert.match(view, /id: "groups",\s*label: "Groups",/, "Groups is a named tab, not a section scrolled past");
   assert.match(view, /id: "activity",\s*label: "Activity",/, "Activity is a named tab");
@@ -349,19 +376,18 @@ test("Access, Groups, and Activity are three peer panes", () => {
 test("the pane preference survives a reload and rejects junk", () => {
   assert.match(view, /const PANE_STORAGE_KEY = "cave:projects:pane"/, "the pane is a persisted preference");
   assert.match(view, /isPane\(stored\) \? stored : "access"/, "an unrecognised stored value falls back to Access");
-  // Storage failures (private mode) must lose the preference, never the pane.
-  assert.match(view, /window\.localStorage\.setItem\(PANE_STORAGE_KEY, next\);\s*\} catch \{/, "a storage failure is swallowed");
+  assert.match(view, /setPane\(next\);\s*writeStoredValue\(PANE_STORAGE_KEY, next\);/, "the pane changes before best-effort persistence");
 });
 
 test("one-familiar controls stay on the panes that have a familiar to act on", () => {
   // The ledger measures ONE familiar's grants. Beside a cross-familiar group
   // list it would read as a tally of the thing on screen, which it is not.
-  assert.match(view, /\{pane === "access" \? \(\s*<div\s*className="projects-access-ledger"/, "the ledger belongs to Access alone");
+  assert.match(view, /\{pane === "access" && grantsData \? \(\s*<div\s*className="projects-access-ledger"/, "the ledger belongs to Access alone, and only when access was read");
   assert.match(view, /\{pane === "access" && bulk \? \(/, "bulk editing is an Access-pane affordance");
   assert.match(
     view,
-    /pane === "activity" && familiars\.length > 0 && familiar \? \(/,
-    "Activity keeps the familiar picker — it is per-familiar too",
+    /pane === "activity" && !lockFamiliar && familiars\.length > 0 && familiar \? \(/,
+    "Activity keeps the familiar picker — it is per-familiar too — unless the host page names the familiar",
   );
   assert.match(view, /orphanPermissionRecords > 0 && pane !== "groups"/, "the stale-permission repair hides on the cross-familiar pane");
 });

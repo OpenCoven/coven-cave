@@ -5,6 +5,7 @@
 // which must not pull the whole chat stylesheet (#3264). The bubble/turn
 // chrome (.cave-bubble-*) lives in cave-chat.css, imported by the chat
 // surfaces that render <MessageBubble> itself (chat-view, group-chat-view).
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import "@/styles/cave-md.css";
 import "@/styles/cave-feedback-reason.css";
 
@@ -93,6 +94,7 @@ import { CODE_COLLAPSED_CLASS } from "@/lib/code-block-collapse";
 import { HiddenUnicodeText } from "@/components/ui/hidden-unicode-text";
 import { unwrapPreviewShell } from "@/lib/markdown-preview-shell";
 import { loadMarkdownPreview } from "@/lib/markdown-preview";
+import { renderTableReplacements } from "@/lib/markdown-table-cells";
 import {
   cacheRenderedMarkdown as renderCacheSet,
   createMarkdownRenderGate,
@@ -270,7 +272,7 @@ function renderCodeBlockFrame({
   // line count hints at size while collapsed.
   const lineCount = lines[lines.length - 1] === "" ? lines.length - 1 : lines.length;
   const named = label ? ` ${escHtml(label)}` : "";
-  const collapseBtn = `<button type="button" class="cave-code-collapse-btn" aria-label="Collapse${named || " code"}" aria-expanded="true"><svg class="cave-code-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const collapseBtn = `<button type="button" class="cave-code-collapse-btn" aria-label="Collapse${named || " code"}" aria-expanded="true"><span class="cave-code-chevron">${staticPhosphorIcon("caret-down", 10)}</span></button>`;
   const linesHtml = lineCount > 1 ? `<span class="cave-code-lines" aria-hidden="true">${lineCount} lines</span>` : "";
   // No data-code attribute (CHAT-D7-04): wireCopyButtons reads the code text
   // back out of the rendered DOM at click time instead of carrying a second
@@ -614,57 +616,6 @@ function coalesceAdjacentNumberedLists(blocks: Block[]): Block[] {
   return coalesced;
 }
 
-// ---------------------------------------------------------------------------
-// Table cells: @create-markdown/preview emits header/row cells as escaped
-// plain text, so `**bold**`, `_em_`, `` `code` `` and [links] inside a table
-// show up literally. Re-render each cell through the inline (paragraph) path
-// and rebuild the table; mdToHtml substitutes these positionally for the
-// renderer's own <table> output.
-// ---------------------------------------------------------------------------
-
-type RenderAsyncFn = (blocks: Block[]) => Promise<string>;
-
-type TableBlock = {
-  type: "table";
-  props: {
-    headers?: string[];
-    rows?: string[][];
-    alignments?: Array<string | null>;
-  };
-};
-
-async function renderInlineMd(text: string, renderAsync: RenderAsyncFn): Promise<string> {
-  const trimmed = text.trim();
-  if (!trimmed) return "";
-  const html = (await renderAsync(parse(trimmed))).trim();
-  // Single paragraph (the normal cell shape) → unwrap to its inline HTML.
-  const para = /^<div class="cm-preview"><p[^>]*>([\s\S]*)<\/p><\/div>$/.exec(html);
-  if (para) return para[1];
-  // Anything else (cell parsed as heading/list/etc.) → keep block HTML, drop wrapper.
-  return html.replace(/^<div class="cm-preview">/, "").replace(/<\/div>$/, "");
-}
-
-async function renderTableBlock(block: TableBlock, renderAsync: RenderAsyncFn): Promise<string> {
-  const headers = block.props.headers ?? [];
-  const rows = block.props.rows ?? [];
-  const alignments = block.props.alignments ?? [];
-  const alignAttr = (i: number) =>
-    alignments[i] ? ` style="text-align: ${alignments[i]}"` : "";
-
-  const ths = await Promise.all(
-    headers.map(async (h, i) => `<th${alignAttr(i)}>${await renderInlineMd(h, renderAsync)}</th>`),
-  );
-  const trs = await Promise.all(
-    rows.map(async (row) => {
-      const tds = await Promise.all(
-        row.map(async (cell, i) => `<td${alignAttr(i)}>${await renderInlineMd(cell, renderAsync)}</td>`),
-      );
-      return `<tr>${tds.join("")}</tr>`;
-    }),
-  );
-  return `<table class="cm-table"><thead><tr>${ths.join("")}</tr></thead><tbody>${trs.join("")}</tbody></table>`;
-}
-
 // Mermaid diagrams (```mermaid fences) render via @create-markdown/preview-mermaid.
 // The package + its `mermaid` peer are heavy and browser-only, so the plugin is
 // imported lazily and only when a message actually contains a mermaid fence. The
@@ -723,7 +674,7 @@ async function getMermaidPlugin(): Promise<PreviewPlugin | null> {
           config: {
             securityLevel: "strict", suppressErrorRendering: true,
             fontFamily:
-              'var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+              'var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
             themeVariables: {
               darkMode: true,
               background: panel,
@@ -860,14 +811,9 @@ async function mdToHtml(
     }),
   );
 
-  const tableBlocks = blocks.filter((b): b is Block & TableBlock => b.type === "table");
-  const tableReplacements = await Promise.all(
-    tableBlocks.map(async (block) => {
-      // CHAT-D7-08: wide tables scroll horizontally inside this wrapper
-      // instead of word-shattering under .cave-md's overflow-wrap: anywhere.
-      return `<div class="cave-table-scroll">${await renderTableBlock(block, renderAsync)}</div>`;
-    }),
-  );
+  // CHAT-D7-08: keep wide tables scrollable rather than breaking cell words.
+  const tableReplacements = (await renderTableReplacements(blocks, renderAsync))
+    .map((table) => `<div class="cave-table-scroll">${table}</div>`);
 
   let codeRenderIdx = 0;
   let tableRenderIdx = 0;
@@ -1075,6 +1021,21 @@ function MarkdownContent({
     if (cached !== undefined) {
       const stamp = renderGate.issue();
       if (renderGate.apply(stamp)) setHtml(cached);
+      return () => { cancelled = true; };
+    }
+
+    // Prose/list blocks without fenced code need no unhighlighted placeholder
+    // stage: run a single pass that caches directly.
+    const hasCodeFence = text.includes("```") || text.includes("~~~");
+    if (!hasCodeFence) {
+      const stamp = renderGate.issue();
+      mdToHtml(text, { decorateResponse })
+        .then((renderedHtml) => {
+          if (cancelled) return;
+          if (!renderGate.apply(stamp)) return;
+          setHtml(renderedHtml);
+        })
+        .catch((err) => { console.error("[MarkdownContent] mdToHtml failed", err); });
       return () => { cancelled = true; };
     }
 
@@ -1391,26 +1352,24 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
         {!pending ? (
           <div className="cave-bubble-actions">
             {onReply ? (
-              <button
-                type="button"
+              <IconButton
+                icon="ph:arrow-bend-up-left"
+                size="xs"
                 aria-label="Reply to message"
                 title="Reply"
                 onClick={onReply}
-                className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"
-              >
-                <Icon name="ph:arrow-bend-up-left" width={11} aria-hidden />
-              </button>
+                className="cave-copy-btn-bubble"
+              />
             ) : null}
             {onEdit ? (
-              <button
-                type="button"
+              <IconButton
+                icon="ph:pencil-simple"
+                size="xs"
                 aria-label="Edit message"
                 title="Edit and resend"
                 onClick={onEdit}
-                className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"
-              >
-                <Icon name="ph:pencil-simple" width={11} aria-hidden />
-              </button>
+                className="cave-copy-btn-bubble"
+              />
             ) : null}
             <CopyBubble text={content} />
           </div>
@@ -1495,32 +1454,30 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
         <div className="cave-bubble-actions" role="group" aria-label="Response actions">
           {content && !hideCopyAction ? <CopyBubble text={content} response /> : null}
           {onRegenerate ? (
-            <button
+            <Button
               type="button"
               aria-label="Retry response"
               title="Retry"
               onClick={onRegenerate}
-              className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:arrow-clockwise"
             >
-              <Icon name="ph:arrow-clockwise" width={12} aria-hidden />
               Retry
-            </button>
+            </Button>
           ) : null}
           {canCollapse ? (
-            <button
+            <Button
               type="button"
               aria-controls={responseBodyId}
               aria-expanded={!collapsed}
               onClick={() => setCollapsed((value) => !value)}
-              className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"
+              size="xs"
+              variant="ghost"
+              leadingIcon={collapsed ? "ph:arrows-out" : "ph:arrows-in"}
             >
-              <Icon
-                name={collapsed ? "ph:arrows-out-simple" : "ph:arrows-in-simple"}
-                width={12}
-                aria-hidden
-              />
               {collapsed ? "Expand" : "Collapse"}
-            </button>
+            </Button>
           ) : null}
           {branchNav && branchNav.total > 1 ? (
             <span className="cave-chat-branch-nav" role="group" aria-label="Switch response branch">
@@ -1561,7 +1518,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
                 </PopoverItem>
               ) : null}
               {content ? (
-                <PopoverItem icon="ph:arrows-out-simple" onSelect={() => setReaderOpen(true)}>
+                <PopoverItem icon="ph:arrows-out" onSelect={() => setReaderOpen(true)}>
                   Open reader
                 </PopoverItem>
               ) : null}

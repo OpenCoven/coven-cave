@@ -12,7 +12,7 @@ process.env.COVEN_HOME = path.join(scratch, "h");
 process.env.COVEN_CAVE_HOME = path.join(scratch, "h", "cave");
 process.env.COVEN_SOCKET = path.join(scratch, "d.sock");
 
-const { clearDaemonSessionRoots, daemonSessionRoots, resolveWithinSessionRoots, SESSION_ROOTS_KEPT_MS } = await import(
+const { clearDaemonSessionRoots, daemonSessionRoots, resolveSessionRootSubpath, resolveWithinSessionRoots, SESSION_ROOTS_KEPT_MS } = await import(
   "./session-project-roots.ts"
 );
 
@@ -22,6 +22,7 @@ const parent = path.dirname(real);
 
 // Exact session root → allowed, returns the canonical path.
 assert.equal(resolveWithinSessionRoots(real, [real]), real, "exact session root is allowed");
+assert.deepEqual(resolveSessionRootSubpath(real, [real]), { root: real, relativePath: "" });
 
 // A subdirectory of a session root → allowed.
 assert.equal(
@@ -29,6 +30,7 @@ assert.equal(
   path.join(real, "src"),
   "subpath of a session root is allowed",
 );
+assert.deepEqual(resolveSessionRootSubpath(path.join(real, "src"), [real]), { root: real, relativePath: "src" });
 
 // A path NOT under any session root → rejected.
 assert.equal(resolveWithinSessionRoots(parent, [real]), null, "parent of a session root is not allowed");
@@ -40,6 +42,7 @@ assert.equal(resolveWithinSessionRoots(real, []), null, "no session roots → no
 // Sibling-prefix must not false-match (e.g. /a/foo vs /a/foobar).
 const sib = `${real}-sibling`;
 assert.equal(resolveWithinSessionRoots(sib, [real]), null, "sibling sharing a string prefix is not 'within'");
+assert.equal(resolveSessionRootSubpath(sib, [real]), null);
 
 // ── The daemon's list is read once a moment, and only when it changed ──────
 // Every poll of a repository outside the static allow-list downloaded the

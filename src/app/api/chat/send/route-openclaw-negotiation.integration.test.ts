@@ -1,5 +1,7 @@
 // @ts-nocheck
+import { captureTestEnv } from "../../../../lib/testing/capture-test-env.ts";
 import assert from "node:assert/strict";
+import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
@@ -35,14 +37,14 @@ const bin = path.join(home, "bin");
 await mkdir(workspace, { recursive: true });
 await mkdir(bin, { recursive: true });
 
-const previous = {
-  COVEN_HOME: process.env.COVEN_HOME,
-  COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME,
-  OPENCLAW_GATEWAY_DISPATCH: process.env.OPENCLAW_GATEWAY_DISPATCH,
-  OPENCLAW_GATEWAY_URL: process.env.OPENCLAW_GATEWAY_URL,
-  OPENCLAW_BIN: process.env.OPENCLAW_BIN,
-  OPENCLAW_TEST_LOG: process.env.OPENCLAW_TEST_LOG,
-};
+const restoreEnv = captureTestEnv(
+  "COVEN_HOME",
+  "COVEN_CAVE_HOME",
+  "OPENCLAW_GATEWAY_DISPATCH",
+  "OPENCLAW_GATEWAY_URL",
+  "OPENCLAW_BIN",
+  "OPENCLAW_TEST_LOG",
+);
 const callLog = path.join(home, "openclaw-calls.jsonl");
 process.env.COVEN_HOME = home;
 process.env.COVEN_CAVE_HOME = path.join(home, "cave");
@@ -258,20 +260,6 @@ const credentialStore: OpenClawDeviceCredentialStore = {
   clearDeviceAuthToken: () => undefined,
 };
 
-function restoreEnv() {
-  for (const [key, value] of Object.entries(previous)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-}
-
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  return (await response.text())
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-}
 
 try {
   const { saveConfig } = await import("@/lib/cave-config");

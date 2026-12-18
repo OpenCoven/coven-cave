@@ -76,20 +76,12 @@ function stringList(raw: unknown): string[] | null {
   return out;
 }
 
-/** Assignee logins as GitHub echoed them back after the write. */
-function loginList(raw: unknown): string[] {
+/** Read the requested field from GitHub's echoed write response. */
+function echoedStrings(raw: unknown, field: "login" | "name"): string[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((entry) => (entry as Record<string, unknown> | null)?.login)
-    .filter((login): login is string => typeof login === "string");
-}
-
-/** Label names as GitHub echoed them back after the write. */
-function labelNames(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((entry) => (entry as Record<string, unknown> | null)?.name)
-    .filter((name): name is string => typeof name === "string");
+    .map((entry) => (entry as Record<string, unknown> | null)?.[field])
+    .filter((value): value is string => typeof value === "string");
 }
 
 export async function POST(req: Request) {
@@ -220,8 +212,8 @@ export async function PATCH(req: Request) {
       issue,
       // Echo back only what was asked for, read off GitHub's response rather
       // than the request, so the card renders what actually landed.
-      ...(assignees ? { assignees: loginList(d.assignees) } : {}),
-      ...(labels ? { labels: labelNames(d.labels) } : {}),
+      ...(assignees ? { assignees: echoedStrings(d.assignees, "login") } : {}),
+      ...(labels ? { labels: echoedStrings(d.labels, "name") } : {}),
     });
   } catch (e) {
     return NextResponse.json(

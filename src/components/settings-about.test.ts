@@ -183,7 +183,7 @@ test("About CSS follows the token, focus, motion, and narrow-pane contracts", ()
   );
   assert.match(
     css,
-    /@container settings-about \(max-width: 36rem\)[\s\S]*?\.settings-about-update-row\s*\{[\s\S]*?flex-direction:\s*column[\s\S]*?\.settings-about-update-actions\s*\{[\s\S]*?width:\s*100%[\s\S]*?flex-wrap:\s*wrap/,
+    /\.settings-about-update-actions\s*\{[^}]*flex-wrap:\s*wrap[\s\S]*@container settings-about \(max-width: 36rem\)[\s\S]*?\.settings-about-update-row\s*\{[^}]*flex-direction:\s*column[\s\S]*?\.settings-about-update-actions\s*\{[^}]*width:\s*100%/,
   );
   assert.match(
     css,

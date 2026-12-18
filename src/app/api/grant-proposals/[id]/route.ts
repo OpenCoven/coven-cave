@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireTrustedHumanGrantMutation } from "@/lib/server/trusted-grant-mutation";
+import { readGrantMutationPayload, rejectRelayedApproval, requireTrustedHumanGrantMutation } from "@/lib/server/trusted-grant-mutation";
 
 import {
   CavePrivateStateGrantError,
@@ -11,20 +11,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function rejectRelayedApproval(payload: Record<string, unknown>): Response | null {
-  if (
-    payload.familiarId != null ||
-    payload.proposedBy != null ||
-    payload.claimedHumanApproval === true
-  ) {
-    return NextResponse.json(
-      { ok: false, error: "proposal decisions must be confirmed directly by the human" },
-      { status: 403 },
-    );
-  }
-  return null;
-}
-
 export async function PATCH(
   req: Request,
   { params: rawParams }: { params: Promise<{ id: string }> },
@@ -34,13 +20,9 @@ export async function PATCH(
   const blocked = await requireTrustedHumanGrantMutation(req);
   if (blocked) return blocked;
   const params = await rawParams;
-  let payload: Record<string, unknown>;
-  try {
-    payload = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid JSON body" }, { status: 400 });
-  }
-  const rejected = rejectRelayedApproval(payload);
+  const payload = await readGrantMutationPayload(req);
+  if (payload instanceof Response) return payload;
+  const rejected = rejectRelayedApproval(payload, "proposal decisions must be confirmed directly by the human");
   if (rejected) return rejected;
   const decision =
     payload.decision === "accepted" ||

@@ -7,7 +7,6 @@
   --reader-text-scale: var(--cave-reading-size-scale, 1);
   --document-reader-prose-measure: var(--cave-reading-width, 66ch);
   --document-reader-column-gutter: var(--space-8);
-  --document-reader-wide-measure: min(88ch, 100cqw);
 
   min-height: 0;
   height: 100%;
@@ -23,7 +22,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.document-reader--rail .document-reader__layout {
+.document-reader--rail .document-reader__layout--rail {
   grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
 }
 
@@ -116,8 +115,6 @@
 }
 
 .document-reader__scroll {
-  /* Wide blocks measure this pane, excluding the Contents rail and gutters. */
-  container-type: inline-size;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -230,7 +227,7 @@
 }
 
 .document-reader__preference-option {
-  min-height: var(--space-7);
+  min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);
 }
@@ -448,11 +445,12 @@ h6.document-reader__heading {
   overflow-wrap: anywhere;
 }
 
+/* Tables and code share the prose column's edges (#6726). They follow the
+ * Width preference and a manual resize with the text around them, and scroll
+ * inside the column rather than breaking out of it. */
 .document-reader__wide-block {
-  width: var(--document-reader-wide-measure);
-  max-width: 100cqw;
-  margin-inline: 50%;
-  transform: translateX(-50%);
+  width: 100%;
+  max-width: 100%;
 }
 
 .document-reader__table-frame {
@@ -461,6 +459,25 @@ h6.document-reader__heading {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   background: var(--bg-raised);
+}
+
+/* Fade the edge that has more columns past it (#7073). */
+.document-reader__table-frame[data-more-after] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-10)), transparent);
+}
+
+.document-reader__table-frame[data-more-before] {
+  mask-image: linear-gradient(to left, black calc(100% - var(--space-10)), transparent);
+}
+
+.document-reader__table-frame[data-more-before][data-more-after] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--space-10),
+    black calc(100% - var(--space-10)),
+    transparent
+  );
 }
 
 .document-reader__table-frame table {
@@ -480,7 +497,13 @@ h6.document-reader__heading {
   color: var(--text-secondary);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* Break only inside a word too long for the widest column; a repository
+   * name or path stays whole and the table scrolls instead (#7073). */
+  overflow-wrap: break-word;
+}
+
+.document-reader__table-frame td[data-single-term] {
+  white-space: nowrap;
 }
 
 .document-reader__table-frame th + th,
@@ -528,7 +551,7 @@ h6.document-reader__heading {
 }
 
 .document-reader__code-action {
-  min-height: var(--space-7);
+  min-height: var(--space-8);
   padding: var(--space-1) var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -580,7 +603,7 @@ h6.document-reader__heading {
 }
 
 @container document-reader (max-width: 52rem) {
-  .document-reader--rail .document-reader__layout {
+  .document-reader--rail .document-reader__layout--rail {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -616,4 +639,9 @@ h6.document-reader__heading {
   .document-reader * {
     transition: none !important;
   }
+}
+
+/* A focused table shows its whole focus ring: no fade while it has focus. */
+.document-reader__table-frame:focus-visible {
+  mask-image: none;
 }

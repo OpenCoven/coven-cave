@@ -1,21 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useTimedStages } from "./use-timed-stages";
 
 /* ─────────────────────────────────────────────────────────
  * DIFF TABLE
  * The proposed edit plays once and rests on the completed diff.
  * ───────────────────────────────────────────────────────── */
 
-function useStage(steps: number[]) {
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    if (stage >= steps.length) return;
-    const t = setTimeout(() => setStage((s) => s + 1), steps[stage]);
-    return () => clearTimeout(t);
-  }, [stage, steps]);
-  return stage;
-}
+const STAGES = [800, 1000, 1000];
 
 const ROWS = [
   { id: "Rocky Road", dept: "Classic", email: "aurora-scoops", removed: true },
@@ -30,8 +22,7 @@ const DOT: Record<string, string> = {
 };
 
 export function DiffTable() {
-  const stage = useStage([800, 1000, 1000]);
-  // 0 plain · 1 red tint · 2 completed diff
+  const stage = useTimedStages(STAGES);
   const tinted = stage >= 2;
   const added = stage >= 3;
 

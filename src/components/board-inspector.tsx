@@ -1,5 +1,9 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { disclosureCount, Disclosure, DisclosureList, DisclosureSection } from "@/components/ui/disclosure";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +19,8 @@ import type {
 import { withAgenticEnhance } from "@/lib/board-list-card";
 import { STATUSES, PRIORITIES } from "@/lib/cave-board-types";
 import type { CaveProject } from "@/lib/cave-projects";
-import { LifecycleBadge, formatTimeoutBadge } from "@/components/ui/lifecycle-badge";
+import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
+import { runningTimeoutBadge } from "@/lib/board-running-timeout";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { assignedDisclosure, isPartial, type AssignedSourcesMeta } from "@/lib/github-assigned-meta";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -47,7 +52,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { HarnessFixActions } from "@/components/harness-fix-actions";
 import { parseHarnessFailure } from "@/lib/harness-failure";
-import { CHAT_OPEN_PROJECTS_EVENT, markProjectsTabPending } from "@/lib/chat-tab-events";
+import { openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { useDateTimePrefs, formatDate, formatClock } from "@/lib/datetime-format";
 import {
   cancelSystemBrowserUrlWindow,
@@ -64,8 +69,10 @@ import { useProjectFamiliars } from "@/lib/use-project-familiars";
 import { useProjects } from "@/lib/use-projects";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { BoardGateReview } from "./board-gate-review";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { caveAgenticRecommendations } from "@/lib/feature-flags";
+import { AGY_SURFACE_UNAVAILABLE } from "@/lib/agy-surfaces";
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
@@ -90,13 +97,9 @@ const NEXT_MOVES: Record<CardLifecycle, LifecycleMove[]> = {
 };
 
 function openProjectsSurface() {
-  // Latch BEFORE the mode flip: a freshly-mounting ChatSurface consumes it on
-  // mount, so the Projects tab opens even when the event loses the race (cave-c2zf).
-  markProjectsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-  window.setTimeout(() => {
-    window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-  }, 0);
+  // Familiar → Projects. The helper latches before the mode flip, so the page
+  // opens its Projects section even when the event loses the race (cave-c2zf).
+  openFamiliarProjects();
 }
 
 type Props = {
@@ -131,14 +134,107 @@ function TimeoutBadge({ runningSince, timeoutMs }: { runningSince?: string; time
   // Re-render once a minute so the relative "running for…" text advances — paused
   // while the tab is hidden, refreshed on return (see usePausablePoll).
   usePausablePoll(() => setTick((n) => n + 1), 60_000);
-  const text = formatTimeoutBadge(runningSince, timeoutMs, DEFAULT_TIMEOUT_MS);
+  const now = Date.now();
+  const timeout = timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const text = runningTimeoutBadge(runningSince, timeout, now);
   if (!text) return null;
-  const over = runningSince ? Date.now() - new Date(runningSince).getTime() > (timeoutMs ?? DEFAULT_TIMEOUT_MS) : false;
+  const over = runningSince ? now - new Date(runningSince).getTime() > timeout : false;
   return (
     <span className={`rounded border px-1.5 py-px text-[length:var(--text-2xs)] uppercase tracking-widest ${over ? "border-[color-mix(in_oklch,var(--color-danger)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-danger)_10%,transparent)] text-[var(--color-danger)]" : "border-border bg-card text-muted-foreground"}`}>
       {text}
     </span>
   );
+}
+
+async function saveGithubPatRequest(body: Record<string, string>): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/github/pat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error ?? "Failed to save." };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Network error — please try again." };
+  }
+}
+
+async function postBoardEnhanceRequest(
+  card: Pick<Card, "id">,
+  payload: Record<string, unknown>,
+): Promise<{ ok: true; card: Card } | { ok: false; code?: string; error?: string; network?: boolean }> {
+  try {
+    const response = await fetch(`/api/board/${card.id}/enhance`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-coven-cave-intent": "board-agentic-enhance",
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      card?: Card;
+      code?: string;
+      error?: string;
+    } | null;
+    if (!response.ok || !body?.ok || !body.card) {
+      return { ok: false, code: body?.code, error: body?.error };
+    }
+    return { ok: true, card: body.card };
+  } catch {
+    return { ok: false, network: true };
+  }
+}
+
+async function postBoardLifecycleRequest(
+  cardId: string,
+  to: CardLifecycle,
+  retry?: boolean,
+): Promise<{ ok: true; card: Card } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/board/${cardId}/lifecycle`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ to, retry }),
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      return { ok: false, error: json.error ?? "failed" };
+    }
+    return { ok: true, card: json.card as Card };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "failed" };
+  }
+}
+
+async function launchBoardFleetRun(boardCardId: string, title: string, familiarId?: string): Promise<void> {
+  const systemBrowserReservation = reserveSystemBrowserUrlWindow();
+  let systemBrowserReservationConsumed = false;
+  try {
+    const { startOmnigentRunFromBrowser } = await import("@/lib/omnigent/browser-run");
+    const result = await startOmnigentRunFromBrowser({
+      prompt: title,
+      familiarId,
+      boardCardId,
+      title,
+      source: "cave-board",
+    });
+    if (!result.ok) {
+      window.alert(result.error);
+      return;
+    }
+    systemBrowserReservationConsumed = true;
+    void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
+  } finally {
+    if (!systemBrowserReservationConsumed) {
+      cancelSystemBrowserUrlWindow(systemBrowserReservation);
+    }
+  }
 }
 
 // ── Inline PAT Setup ─────────────────────────────────────────────────────────
@@ -153,20 +249,16 @@ function InlinePATSetup({ onSaved }: { onSaved: () => void }) {
     const trimmedUser = usernameInput.trim();
     if (!trimmedPat && !trimmedUser) { setError("Enter a GitHub username or PAT."); return; }
     setSaving(true); setError(null);
-    try {
-      const body: Record<string, string> = {};
-      if (trimmedPat) body.pat = trimmedPat;
-      if (trimmedUser) body.username = trimmedUser;
-      const res = await fetch("/api/github/pat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) { setError(data?.error ?? "Failed to save."); return; }
-      onSaved();
-    } catch { setError("Network error — please try again."); }
-    finally { setSaving(false); }
+    const body: Record<string, string> = {};
+    if (trimmedPat) body.pat = trimmedPat;
+    if (trimmedUser) body.username = trimmedUser;
+    const result = await saveGithubPatRequest(body);
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onSaved();
   }
 
   return (
@@ -177,29 +269,24 @@ function InlinePATSetup({ onSaved }: { onSaved: () => void }) {
       </div>
       <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
         <label className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [font-weight:500]!">GitHub username</label>
-        <input type="text" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="your-username"
-          className="[background:var(--bg-base)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_var(--space-2)]! [font-size:var(--text-xs)]! [color:var(--text-primary)]! [outline:none]! [width:100%]! [box-sizing:border-box]!" />
+        <CovenInput density="compact" aria-label="GitHub username" type="text" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="your-username" />
       </div>
       <div className="[display:flex]! [flex-direction:column]! [gap:var(--space-1)]!">
         <label className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [font-weight:500]!">
           Personal Access Token <span className="[font-weight:400]!">(optional)</span>
         </label>
-        <input type="password" value={pat} onChange={(e) => setPat(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="ghp_…"
-          className="[background:var(--bg-base)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_var(--space-2)]! [font-size:var(--text-xs)]! [color:var(--text-primary)]! [outline:none]! [width:100%]! [box-sizing:border-box]!" />
+        <CovenInput density="compact" aria-label="Personal access token" type="password" value={pat} onChange={(e) => setPat(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="ghp_…" />
       </div>
       {error && <p className="[font-size:var(--text-2xs)]! [color:var(--color-danger)]! [margin:0]!">{error}</p>}
       <div className="[display:flex]! [align-items:center]! [justify-content:space-between]! [margin-top:2px]!">
-        <button type="button" onClick={() => void openExternalUrl(GITHUB_PAT_URL)}
-          className="[background:transparent]! [border:0]! [padding:0]! [font-size:var(--text-2xs)]! [color:var(--accent-presence)]! [text-decoration:none]! [cursor:pointer]!">
+        <CovenButton variant="link" density="compact" type="button" onClick={() => void openExternalUrl(GITHUB_PAT_URL)}>
           Generate PAT →
-        </button>
-        <button type="button" disabled={(!pat.trim() && !usernameInput.trim()) || saving} onClick={() => void save()}
-          style={{ background: "var(--accent-presence)", color: "var(--text-primary)", border: "none", borderRadius: 6,
-            padding: "4px 12px", fontSize: 11, fontWeight: 500, cursor: "pointer", opacity: saving ? 0.6 : 1 }}>
+        </CovenButton>
+        <CovenButton variant="presence" density="compact" type="button" disabled={(!pat.trim() && !usernameInput.trim()) || saving} onClick={() => void save()}>
           {saving ? "Verifying…" : "Save"}
-        </button>
+        </CovenButton>
       </div>
     </div>
   );
@@ -335,14 +422,16 @@ function GitHubAttachSection({
           GitHub
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <button
+        <CovenButton data-disclosure-trigger=""
+          variant="outline"
+          density="compact"
+          aria-expanded={open}
           type="button"
-          className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
           onClick={() => setOpen((v) => !v)}
         >
-          <Icon name={open ? "ph:caret-up" : "ph:github-logo"} width={11} />
+          <Icon name="ph:github-logo" width={11} />
           {open ? "Hide" : "Attach"}
-        </button>
+        </CovenButton>
       </div>
 
       {attachedItems.length > 0 && (
@@ -360,14 +449,17 @@ function GitHubAttachSection({
                   {item.repo}{item.number != null ? " #" + item.number : ""} — {item.title}
                 </span>
               </button>
-              <button
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
+                aria-label="Detach"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                 onClick={() => detach(item.url)}
                 title="Detach"
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </div>
           ))}
         </div>
@@ -411,13 +503,14 @@ function GitHubAttachSection({
                   ? "Couldn’t load all GitHub sources — there may be work this list can’t see."
                   : "No open issues, PRs, or review requests assigned to you."}
                 {partial && (
-                  <button
-                    type="button"
-                    className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]! [margin-left:6px]!"
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
+                    type="button" className="ml-1.5"
                     onClick={() => setFetchKey((k) => k + 1)}
                   >
                     Retry
-                  </button>
+                  </CovenButton>
                 )}
               </div>
             )}
@@ -452,28 +545,27 @@ function GitHubAttachSection({
                   </div>
                   <div className="[display:flex]! [gap:var(--space-1)]! [flex-shrink:0]!">
                     {fam && (
-                      <button
+                      <CovenButton
+                        variant="outline"
+                        density="compact"
                         type="button"
-                        className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_7px]!"
                         title={"Assign to " + fam.display_name}
                         onClick={() => assignAgent(item)}
                       >
                         <Icon name="ph:user-bold" width={10} />
                         {fam.display_name}
-                      </button>
+                      </CovenButton>
                     )}
-                    <button
+                    <CovenButton
+                      variant={attached ? "secondary" : "outline"}
+                      density="compact"
+                      aria-pressed={attached}
                       type="button"
-                      className="board-toolbar-btn"
-                      style={{
-                        fontSize: 10, padding: "2px 7px",
-                        ...(attached ? { color: "var(--accent-presence)", borderColor: "var(--accent-presence)" } : {}),
-                      }}
                       onClick={() => attached ? detach(item.url) : attach(item)}
                     >
                       <Icon name={attached ? "ph:check-bold" : "ph:paperclip-bold"} width={10} />
                       {attached ? "Attached" : "Attach"}
-                    </button>
+                    </CovenButton>
                   </div>
                 </div>
               );
@@ -489,13 +581,14 @@ function GitHubAttachSection({
                 <Icon name={partial ? "ph:warning-circle" : "ph:info"} width={11} className="shrink-0" />
                 <span className="[flex:1]! [min-width:0]!">{disclosure}</span>
                 {partial && (
-                  <button
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
                     type="button"
-                    className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                     onClick={() => setFetchKey((k) => k + 1)}
                   >
                     Retry
-                  </button>
+                  </CovenButton>
                 )}
               </div>
             )}
@@ -602,14 +695,16 @@ function AsanaAttachSection({
           Asana
           {attachedItems.length > 0 && <span className="board-drawer-count-pill">{attachedItems.length}</span>}
         </span>
-        <button
+        <CovenButton data-disclosure-trigger=""
+          variant="outline"
+          density="compact"
+          aria-expanded={open}
           type="button"
-          className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
           onClick={() => setOpen((v) => !v)}
         >
-          <Icon name={open ? "ph:caret-up" : "ph:check-circle"} width={11} />
+          <Icon name="ph:check-circle" width={11} />
           {open ? "Hide" : "Attach"}
-        </button>
+        </CovenButton>
       </div>
 
       {attachedItems.length > 0 && (
@@ -627,14 +722,17 @@ function AsanaAttachSection({
                   {item.title}{subtitle(item) ? ` — ${subtitle(item)}` : ""}
                 </span>
               </button>
-              <button
+              <CovenButton
+                variant="ghost"
+                density="compact"
+                size="icon"
+                aria-label="Detach"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:1px_6px]!"
                 onClick={() => detach(item.url)}
                 title="Detach"
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </div>
           ))}
         </div>
@@ -696,18 +794,16 @@ function AsanaAttachSection({
                     </div>
                   </div>
                   <div className="[display:flex]! [gap:var(--space-1)]! [flex-shrink:0]!">
-                    <button
+                    <CovenButton
+                      variant={attached ? "secondary" : "outline"}
+                      density="compact"
+                      aria-pressed={attached}
                       type="button"
-                      className="board-toolbar-btn"
-                      style={{
-                        fontSize: 10, padding: "2px 7px",
-                        ...(attached ? { color: "var(--accent-presence)", borderColor: "var(--accent-presence)" } : {}),
-                      }}
                       onClick={() => attached ? detach(item.url) : attach(item)}
                     >
                       <Icon name={attached ? "ph:check-bold" : "ph:paperclip-bold"} width={10} />
                       {attached ? "Attached" : "Attach"}
-                    </button>
+                    </CovenButton>
                   </div>
                 </div>
               );
@@ -790,14 +886,17 @@ function LinksSection({
                   </span>
                 )}
                 <span className="step-actions [display:flex]! [align-items:center]! [gap:2px]!">
-                  <button
+                  <CovenButton
+                    variant="destructive-ghost"
+                    density="compact"
+                    size="icon"
+                    aria-label="Remove link"
                     type="button"
-                    className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]!"
                     onClick={() => deleteLink(link)}
                     title="Remove link"
                   >
                     <Icon name="ph:x-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 </span>
               </li>
             );
@@ -807,23 +906,25 @@ function LinksSection({
 
       {/* Add link input */}
       <div className="[display:flex]! [gap:6px]! [align-items:center]!">
-        <input
+        <CovenInput
+          density="compact"
+          aria-label="Link URL"
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addLink(); } }}
-          placeholder="Paste a URL…"
-          className="[flex:1]! [background:var(--bg-elevated)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_9px]! [font-size:var(--text-sm)]! [color:var(--text-primary)]! [outline:none]!"
+          placeholder="Paste a URL…" className="flex-1"
         />
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
           onClick={addLink}
           disabled={!draft.trim() || !isValidUrl(draft.trim())}
         >
           <Icon name="ph:plus-bold" width={11} />
           Add
-        </button>
+        </CovenButton>
       </div>
 
       {/* CSS for hover reveal on link actions */}
@@ -861,16 +962,13 @@ function AttachmentsSection({
     const room = Math.max(0, MAX_CARD_ATTACHMENTS - attachments.length);
     if (room === 0) return;
     setBusy(true);
-    try {
-      const picked = Array.from(files).slice(0, room);
-      const converted = await Promise.all(picked.map((file) => fileToAttachment(file)));
-      // Drop the composer-only `id`; the server re-normalizes to the lean shape.
-      onPatch(card.id, {
-        ops: { attachmentOps: [{ op: "add", attachments: converted.map(({ id: _id, ...rest }) => rest) }] },
-      });
-    } finally {
-      setBusy(false);
-    }
+    const picked = Array.from(files).slice(0, room);
+    const converted = await Promise.all(picked.map((file) => fileToAttachment(file)))
+      .finally(() => setBusy(false));
+    // Drop the composer-only `id`; the server re-normalizes to the lean shape.
+    onPatch(card.id, {
+      ops: { attachmentOps: [{ op: "add", attachments: converted.map(({ id: _id, ...rest }) => rest) }] },
+    });
   }
 
   function removeAt(index: number) {
@@ -936,15 +1034,17 @@ function AttachmentsSection({
               <span className="[font-size:var(--text-2xs)]! [color:var(--text-muted)]! [flex-shrink:0]!">
                 {formatAttachmentSize(att.size)}
               </span>
-              <button
+              <CovenButton
+                variant="destructive-ghost"
+                density="compact"
+                size="icon"
                 type="button"
-                className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]! [flex-shrink:0]!"
                 onClick={() => removeAt(i)}
                 title={`Remove ${att.name}`}
                 aria-label={`Remove ${att.name}`}
               >
                 <Icon name="ph:x-bold" width={9} />
-              </button>
+              </CovenButton>
             </li>
           ))}
         </ul>
@@ -956,16 +1056,17 @@ function AttachmentsSection({
         hidden
         onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
       />
-      <button
+      <CovenButton
+        variant="outline"
+        density="compact"
         type="button"
-        className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
         onClick={() => fileInputRef.current?.click()}
         disabled={busy || atCap}
         title={atCap ? `Attachment limit reached (${MAX_CARD_ATTACHMENTS})` : "Attach files to this task — or drop them onto this section"}
       >
         <Icon name="ph:paperclip" width={11} />
         {busy ? "Adding…" : atCap ? "Limit reached" : dropActive ? "Drop files to attach" : "Add files"}
-      </button>
+      </CovenButton>
     </div>
   );
 }
@@ -1106,39 +1207,39 @@ function StepsSection({
               {/* Actions */}
               <span className="step-actions [display:flex]! [gap:2px]! [flex-shrink:0]!">
                 {i > 0 && (
-                  <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]!"
+                  <CovenButton variant="ghost" density="compact" size="icon" aria-label="Move up" type="button"
                     onClick={() => reorderStep(step.id, -1)} title="Move up">
                     <Icon name="ph:arrow-up-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 )}
                 {i < steps.length - 1 && (
-                  <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]!"
+                  <CovenButton variant="ghost" density="compact" size="icon" aria-label="Move down" type="button"
                     onClick={() => reorderStep(step.id, 1)} title="Move down">
                     <Icon name="ph:arrow-down-bold" width={9} />
-                  </button>
+                  </CovenButton>
                 )}
-                <button type="button" className="board-toolbar-btn [padding:1px_var(--space-1)]! [color:var(--color-danger)]!"
+                <CovenButton variant="destructive-ghost" density="compact" size="icon" aria-label="Delete step" type="button"
                   onClick={() => deleteStep(step.id)} title="Delete step">
                   <Icon name="ph:x-bold" width={9} />
-                </button>
+                </CovenButton>
               </span>
 
               {/* Step schedule — places this step on the Gantt under "group by Task". */}
               <div className="[display:flex]! [flex-basis:100%]! [gap:6px]! [align-items:center]! [padding-left:23px]!">
-                <input
+                <CovenInput
+                  density="compact"
                   type="date"
                   aria-label={`Start date for step: ${step.text}`}
                   value={step.startDate ?? ""}
-                  onChange={(e) => setStepDate(step.id, "startDate", e.target.value)}
-                  className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!"
+                  onChange={(e) => setStepDate(step.id, "startDate", e.target.value)} className="w-auto"
                 />
-                <span className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!" aria-hidden>→</span>
-                <input
+                <Icon name="ph:arrow-right" className="[font-size:var(--text-xs)]! [color:var(--text-muted)]!" />
+                <CovenInput
+                  density="compact"
                   type="date"
                   aria-label={`End date for step: ${step.text}`}
                   value={step.endDate ?? ""}
-                  onChange={(e) => setStepDate(step.id, "endDate", e.target.value)}
-                  className="[font-size:var(--text-xs)]! [padding:1px_var(--space-1)]! [border-radius:4px]! [border:1px_solid_var(--border-hairline)]! [background:var(--bg-base)]! [color:var(--text-secondary)]!"
+                  onChange={(e) => setStepDate(step.id, "endDate", e.target.value)} className="w-auto"
                 />
               </div>
             </li>
@@ -1148,23 +1249,25 @@ function StepsSection({
 
       {/* Add step input */}
       <div className="[display:flex]! [gap:6px]! [align-items:center]!">
-        <input
+        <CovenInput
+          density="compact"
+          aria-label="Add a step"
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addStep(); } }}
-          placeholder="Add a step…"
-          className="[flex:1]! [background:var(--bg-elevated)]! [border:1px_solid_var(--border-hairline)]! [border-radius:6px]! [padding:5px_9px]! [font-size:var(--text-sm)]! [color:var(--text-primary)]! [outline:none]!"
+          placeholder="Add a step…" className="flex-1"
         />
-        <button
+        <CovenButton
+          variant="outline"
+          density="compact"
           type="button"
-          className="board-toolbar-btn [padding:var(--space-1)_10px]! [font-size:var(--text-xs)]!"
           onClick={addStep}
           disabled={!draft.trim()}
         >
           <Icon name="ph:plus-bold" width={11} />
           Add
-        </button>
+        </CovenButton>
       </div>
 
       {/* CSS for hover reveal on step actions */}
@@ -1402,7 +1505,9 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
   const previousOpenRef = useRef(open);
   const mutationSequenceRef = useRef(0);
   const currentCardIdRef = useRef(card.id);
-  currentCardIdRef.current = card.id;
+  useEffect(() => {
+    currentCardIdRef.current = card.id;
+  }, [card.id]);
   const proposals = card.agenticEnhance?.proposals ?? [];
   const mutationBusy = activeMutation !== null;
 
@@ -1442,84 +1547,58 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
     } else {
       setGenerationError(null);
     }
-    try {
-      const response = await fetch(`/api/board/${card.id}/enhance`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-coven-cave-intent": "board-agentic-enhance",
-        },
-        body: JSON.stringify({
-          ...(action === "generate"
-            ? {
-              intent: "generate",
-              familiarId: card.familiarId ?? undefined,
-              model: card.modelOverride ?? undefined,
-            }
-            : {
-              intent: "board-agentic-enhance",
-              action,
-              proposalId: proposal?.id,
-              contextFingerprint: proposal?.context.fingerprint,
-            }),
-        }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        card?: Card;
-        error?: string;
-      } | null;
-      if (
-        sequence !== mutationSequenceRef.current
-        || requestCardId !== currentCardIdRef.current
-      ) {
-        return;
-      }
-      if (!response.ok || !body?.ok || !body.card) {
-        const message = action === "generate"
-          ? body?.error === "stale_context"
+    const payload = action === "generate"
+      ? {
+          intent: "generate",
+          familiarId: card.familiarId ?? undefined,
+          model: card.modelOverride ?? undefined,
+        }
+      : {
+          intent: "board-agentic-enhance",
+          action,
+          proposalId: proposal?.id,
+          contextFingerprint: proposal?.context.fingerprint,
+        };
+    const result = await postBoardEnhanceRequest(card, payload);
+    if (
+      sequence === mutationSequenceRef.current
+      && requestCardId === currentCardIdRef.current
+    ) {
+      if (!result.ok) {
+        const message = !result.network && result.code === AGY_SURFACE_UNAVAILABLE && result.error
+          ? result.error
+          : action === "generate"
+          ? !result.network && result.error === "stale_context"
             ? "The task changed before recommendations could be generated. Try Enhance again."
             : "Recommendations could not be generated. Try Enhance again."
-          : body?.error === "stale_context"
+          : !result.network && result.error === "stale_context"
             ? "This proposal is out of date. Refresh the card before applying it."
             : "This proposal could not be updated. Try again.";
         if (proposal) {
           setProposalErrors((current) => ({ ...current, [proposal.id]: message }));
-          if (body?.error === "stale_context") {
+          if (!result.network && result.error === "stale_context") {
             setStaleProposalIds((current) => new Set([...current, proposal.id]));
           }
         } else {
           setGenerationError(message);
         }
         announce(message);
-        return;
-      }
-      onCardReplaced(body.card as Card);
-      if (action === "generate") setOpen(true);
-      const label = action === "generate"
-        ? body.card.agenticEnhance?.proposals.length
-          ? "Recommendations are ready to review."
-          : "No grounded recommendations are available yet."
-        : action === "apply"
-        ? "Applied proposal."
-        : action === "dismiss"
-          ? "Dismissed proposal."
-          : "Reverted normalization.";
-      announce(label);
-    } catch {
-      if (sequence !== mutationSequenceRef.current || requestCardId !== currentCardIdRef.current) return;
-      const message = action === "generate"
-        ? "Recommendations could not be generated. Try Enhance again."
-        : "This proposal could not be updated. Try again.";
-      if (proposal) {
-        setProposalErrors((current) => ({ ...current, [proposal.id]: message }));
       } else {
-        setGenerationError(message);
+        onCardReplaced(result.card);
+        if (action === "generate") setOpen(true);
+        const label = action === "generate"
+          ? result.card.agenticEnhance?.proposals.length
+            ? "Recommendations are ready to review."
+            : "No grounded recommendations are available yet."
+          : action === "apply"
+          ? "Applied proposal."
+          : action === "dismiss"
+            ? "Dismissed proposal."
+            : "Reverted normalization.";
+        announce(label);
       }
-      announce(message);
-    } finally {
-      if (sequence === mutationSequenceRef.current) setActiveMutation(null);
     }
+    if (sequence === mutationSequenceRef.current) setActiveMutation(null);
   };
 
   return (
@@ -1617,15 +1696,16 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
 
                     {proposalPatchRows(card, proposalDisplayPatch(proposal))}
 
-                    <details className="board-agentic-enhance__details">
-                      <summary className="focus-ring">Why this?</summary>
-                      <p>{proposal.recommendation.rationale}</p>
-                      {proposal.recommendation.rankReasons.length > 0 ? (
-                        <ul>
-                          {proposal.recommendation.rankReasons.map((reason) => <li key={reason}>{reason}</li>)}
-                        </ul>
-                      ) : null}
-                    </details>
+                    <Disclosure className="board-agentic-enhance__details" summary="Why this?" preview={disclosureCount(proposal.recommendation.rankReasons.length + 1, "reason")}>
+                      <DisclosureSection>
+                        <p>{proposal.recommendation.rationale}</p>
+                        {proposal.recommendation.rankReasons.length > 0 ? (
+                          <DisclosureList>
+                            {proposal.recommendation.rankReasons.map((reason) => <li key={reason}>{reason}</li>)}
+                          </DisclosureList>
+                        ) : null}
+                      </DisclosureSection>
+                    </Disclosure>
 
                     <div className="board-agentic-enhance__evidence" aria-label="Evidence">
                       <span>Evidence</span>
@@ -1654,14 +1734,13 @@ function BoardAgenticEnhanceSection({ card, onCardReplaced }: BoardAgenticEnhanc
                       </ul>
                     ) : null}
                     {proposal.validation.checks.length > 0 ? (
-                      <details className="board-agentic-enhance__details">
-                        <summary className="focus-ring">Verification details</summary>
-                        <ul>
+                      <Disclosure className="board-agentic-enhance__details" summary="Verification details" preview={proposal.validation.checks.length}>
+                        <DisclosureList>
                           {proposal.validation.checks.map((check) => (
                             <li key={check.id}>{check.state} — {check.detail}</li>
                           ))}
-                        </ul>
-                      </details>
+                        </DisclosureList>
+                      </Disclosure>
                     ) : null}
                     {proposalErrors[proposal.id] ? (
                       <p className="board-agentic-enhance__errors" role="alert">{proposalErrors[proposal.id]}</p>
@@ -1893,13 +1972,6 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(!closing, dialogRef, { onEscape: close });
 
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", h);
-    return () => document.removeEventListener("keydown", h);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const addLabel = () => {
     const l = newLabel.trim();
     if (!l || card.labels.includes(l)) return;
@@ -1909,18 +1981,14 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
 
   const doLifecycle = async (to: CardLifecycle, retry?: boolean) => {
     setLifecycleBusy(to); setLifecycleErr(null);
-    try {
-      const res = await fetch(`/api/board/${card.id}/lifecycle`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ to, retry }),
-      });
-      const json = await res.json();
-      if (!json.ok) { setLifecycleErr(json.error ?? "failed"); return; }
+    const result = await postBoardLifecycleRequest(card.id, to, retry);
+    if (!result.ok) {
+      setLifecycleErr(result.error);
+    } else {
       publishBoardChanged();
-      onCardReplaced(json.card as Card);
-    } catch (err) {
-      setLifecycleErr(err instanceof Error ? err.message : "failed");
-    } finally { setLifecycleBusy(null); }
+      onCardReplaced(result.card);
+    }
+    setLifecycleBusy(null);
   };
 
   if (typeof document === "undefined") return null;
@@ -1932,235 +2000,50 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
   // anchored its `right:0`/`width:480px` to the (narrower, inset) detail panel
   // instead of the window. Symptoms: a right-edge gap on desktop and left-
   // clipped content on narrow viewports. Mirrors the ui/Modal portal pattern.
+  const referenceUrls = new Set([
+    ...(card.links ?? []),
+    ...(card.github ?? []).map(item => item.url),
+    ...(card.asana ?? []).map(item => item.url),
+  ]);
+  const fileCount = card.attachments?.length ?? 0;
+  const referenceSummary = [
+    referenceUrls.size > 0 && disclosureCount(referenceUrls.size, "link"),
+    fileCount > 0 && disclosureCount(fileCount, "file"),
+  ].filter(Boolean).join(" · ");
+
   return createPortal(
     <>
       <div className="board-drawer-backdrop" onClick={close} />
       <div ref={dialogRef} className={`board-drawer${closing ? " board-drawer--closing" : ""}`} role="dialog" aria-modal aria-label="Card inspector" tabIndex={-1}>
         <div className="board-drawer-header">
-          <input
-            className="board-drawer-title-input"
-            defaultValue={card.title}
-            aria-label="Card title"
-            spellCheck={false}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
-            }}
-            onBlur={(e) => {
-              const next = e.target.value.trim();
-              if (next && next !== card.title) onPatch(card.id, { title: next });
-              else e.target.value = card.title;
-            }}
-          />
-          <button type="button" className="board-drawer-close" onClick={close} aria-label="Close">
+          <label className="board-drawer-title-block">
+            <span className="board-drawer-field-label">Task details</span>
+            <CovenInput
+              density="compact" className="board-drawer-title-input"
+              defaultValue={card.title}
+              aria-label="Card title"
+              spellCheck={false}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
+              }}
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next && next !== card.title) onPatch(card.id, { title: next });
+                else e.target.value = card.title;
+              }}
+            />
+          </label>
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="board-drawer-close" onClick={close} aria-label="Close">
             <Icon name="ph:x-bold" width={12} />
-          </button>
+          </CovenButton>
         </div>
 
         <div className="board-drawer-body">
-          <div className="board-drawer-meta-card">
-            <div className="board-drawer-grid-2">
-              <div className="board-drawer-field">
-                <div className="board-drawer-field-label">Status</div>
-                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                  <span className={`board-drawer-status-dot board-drawer-status-dot--${card.status}`} aria-hidden />
-                  <StandardSelect<CardStatus>
-                    label="Status"
-                    className="board-drawer-field-select board-drawer-field-select--styled"
-                    value={card.status}
-                    onChange={(next) => onMoveStatus(card.id, next)}
-                    options={STATUSES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))}
-                    showCaret={false}
-                  />
-                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-                </div>
-              </div>
-              <div className="board-drawer-field">
-                <div className="board-drawer-field-label">Priority</div>
-                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                  <span className={`board-drawer-priority-flag board-drawer-priority-flag--${card.priority}`} aria-hidden />
-                  <StandardSelect<CardPriority>
-                    label="Priority"
-                    className="board-drawer-field-select board-drawer-field-select--styled"
-                    value={card.priority}
-                    onChange={(next) => onPatch(card.id, { priority: next })}
-                    options={PRIORITIES.map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) }))}
-                    showCaret={false}
-                  />
-                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-                </div>
-              </div>
-            </div>
-
-            <div className="board-drawer-field">
-              <div className="board-drawer-field-label board-drawer-field-label--split">
-                <span>Project</span>
-                <button
-                  type="button"
-                  className="board-drawer-inline-link"
-                  onClick={openProjectsSurface}
-                  title="Open Projects"
-                >
-                  <Icon name="ph:folder-open" width={11} />
-                  Open Projects
-                </button>
-              </div>
-              <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                <span className="board-drawer-project-icon" aria-hidden>
-                  <Icon name="ph:folder" width={12} className="text-[var(--text-muted)]" />
-                </span>
-                <StandardSelect
-                  label="Project"
-                  className="board-drawer-field-select board-drawer-field-select--styled"
-                  value={projectPickerReady ? card.projectId ?? "" : ""}
-                  onChange={(next) => {
-                    const selectedProject = (card.familiarId ? accessibleProjects : projects)
-                      .find((project) => project.id === next) ?? null;
-                    // A familiar-first project list is server-scoped to that
-                    // familiar's session-launch access, so keep the valid
-                    // assignment. Its linked session may use another project.
-                    onPatch(card.id, {
-                      projectId: selectedProject?.id ?? null,
-                      cwd: selectedProject?.root ?? null,
-                      sessionId: null,
-                    });
-                  }}
-                  options={projectOptions}
-                  disabled={!projectPickerReady}
-                  showCaret={false}
-                />
-                <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-              </div>
-              {projects.length === 0 ? (
-                <p className="board-drawer-field-hint">
-                  No projects yet. Open Projects to add one, then choose it here.
-                </p>
-              ) : null}
-              {projects.length > 0 && !card.projectId && !card.cwd ? (
-                <p className="board-drawer-field-hint board-drawer-field-hint--nudge">
-                  No project set — task work can't start, and linked sessions won't open in the
-                  right project, until you pick one.
-                </p>
-              ) : null}
-            </div>
-
-            <div className="board-drawer-field">
-              <div className="board-drawer-field-label">Familiar</div>
-              <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                <span className="board-drawer-familiar-avatar" aria-hidden>
-                  {resolvedFamiliar ? (
-                    <FamiliarAvatar familiar={resolvedFamiliar} size="sm" />
-                  ) : (
-                    <Icon name="ph:user" width={12} className="text-[var(--text-muted)]" />
-                  )}
-                </span>
-                <StandardSelect
-                  label="Familiar"
-                  className="board-drawer-field-select board-drawer-field-select--styled"
-                  value={familiarPickerReady ? card.familiarId ?? "" : ""}
-                  onChange={(next) => {
-                    setModelCustomMode(false);
-                    // Rebinding changes the runtime context; its linked session and
-                    // task-specific model cannot safely follow the new familiar.
-                    persistTaskModelPatch({
-                      familiarId: next || null,
-                      sessionId: null,
-                      ...taskModelPatch(null),
-                    });
-                  }}
-                  options={familiarOptions}
-                  disabled={!familiarPickerReady}
-                  showCaret={false}
-                />
-                <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-              </div>
-            </div>
-
-            <div className="board-drawer-field">
-              <div className="board-drawer-field-label">Model · {inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}</div>
-              {runtimeModelInventory.loading ? (
-                <p className="board-drawer-field-hint" role="status">Loading model inventory…</p>
-              ) : (runtimeModelOptions.length > 0 || (taskModelIsCustom && !allowCustomModel)) &&
-                !modelCustomMode &&
-                (!taskModelIsCustom || !allowCustomModel) &&
-                (!hasUnsavedCustomModelDraft || !allowCustomModel) ? (
-                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
-                  <span className="board-drawer-project-icon" aria-hidden>
-                    <Icon name="ph:brain" width={12} className="text-[var(--text-muted)]" />
-                  </span>
-                  <StandardSelect
-                    label="Model"
-                    className="board-drawer-field-select board-drawer-field-select--styled"
-                    value={card.modelOverride ?? ""}
-                    onChange={(next) => {
-                      if (next === "__custom__") {
-                        setModelCustomMode(true);
-                        setCustomModelDraft("");
-                        return;
-                      }
-                      persistTaskModelPatch(taskModelPatch(next || null));
-                    }}
-                    options={taskModelOptions}
-                    disabled={!currentFamiliar || Boolean(card.sessionId)}
-                    title={card.sessionId ? "Unlink work before changing the task model" : undefined}
-                    showCaret={false}
-                  />
-                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
-                </div>
-              ) : allowCustomModel ? (
-                <input
-                  className="board-drawer-field-input"
-                  value={customModelDraft}
-                  onChange={(event) => setCustomModelDraft(event.target.value)}
-                  onBlur={() => {
-                    setModelCustomMode(false);
-                    persistTaskModelPatch(taskModelPatch(customModelDraft || null));
-                  }}
-                  placeholder={currentFamiliar ? "provider/model (optional)" : "Assign a familiar first"}
-                  disabled={!currentFamiliar || Boolean(card.sessionId)}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-              ) : (
-                <p className="board-drawer-field-hint" role="status">
-                  No selectable models are available.
-                </p>
-              )}
-              <p className="board-drawer-field-hint">
-                {card.sessionId
-                  ? "This task's linked work session keeps its current model."
-                  : "Leave blank to use the familiar's configured default."}
-              </p>
-            </div>
-
-            <div className="board-drawer-grid-2">
-              <div className="board-drawer-field">
-                <div className="board-drawer-field-label">Start date</div>
-                <input
-                  className="board-drawer-field-input"
-                  type="date"
-                  value={card.startDate ?? ""}
-                  onChange={(e) => onPatch(card.id, { startDate: e.target.value || null })}
-                />
-              </div>
-              <div className="board-drawer-field">
-                <div className="board-drawer-field-label">End date</div>
-                <input
-                  className="board-drawer-field-input"
-                  type="date"
-                  value={card.endDate ?? ""}
-                  onChange={(e) => onPatch(card.id, { endDate: e.target.value || null })}
-                />
-              </div>
-            </div>
-
-          </div>
-
           <div className="board-drawer-field">
-            <div className="board-drawer-field-label">Work</div>
-            {session ? (
+            <div className="board-drawer-field-label">Conversation</div>
+            {session && !chatLinkError ? (
               <div className="board-drawer-chat-linked-row">
-                <button
+                <CovenButton variant="ghost" density="compact"
                   type="button"
                   className="board-drawer-chat-card board-drawer-chat-card--linked"
                   onClick={() => void onOpenTaskWork?.(card.id)}
@@ -2169,7 +2052,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                     <Icon name="ph:chat-circle-dots" width={14} />
                   </span>
                   <span className="board-drawer-chat-body">
-                    <span className="board-drawer-chat-title">{session.title || "(untitled)"}</span>
+                    <span className="board-drawer-chat-title">{session.title && session.title !== card.title ? session.title : "Open conversation"}</span>
                     {/* cave-32ks: live session state — dot + word — so the
                         drawer answers "is the familiar on it?" at a glance. */}
                     <span className="board-drawer-chat-desc">
@@ -2177,12 +2060,12 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                         className={`board-drawer-chat-status-dot board-drawer-chat-status-dot--${sessionStatusTone(session.status)}`}
                         aria-hidden
                       />
-                      {sessionStatusWord(session.status)} · open work
+                      {sessionStatusWord(session.status)}
                     </span>
                   </span>
                   <Icon name="ph:arrow-right-bold" width={12} className="board-drawer-chat-trail" />
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton variant="ghost" density="compact"
                   type="button"
                   className="board-drawer-chat-unlink"
                   title="Unlink work session"
@@ -2190,7 +2073,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                   onClick={() => onPatch(card.id, { sessionId: null })}
                 >
                   <Icon name="ph:x" width={13} />
-                </button>
+                </CovenButton>
               </div>
             ) : (
               <div className="board-drawer-chat-card board-drawer-chat-card--empty">
@@ -2249,30 +2132,7 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
                       className="board-drawer-chat-cta"
                       title="Run on Omnigent fleet"
                       onClick={() => {
-                        const systemBrowserReservation = reserveSystemBrowserUrlWindow();
-                        void (async () => {
-                          let systemBrowserReservationConsumed = false;
-                          try {
-                            const { startOmnigentRunFromBrowser } = await import("@/lib/omnigent/browser-run");
-                            const result = await startOmnigentRunFromBrowser({
-                              prompt: card.title,
-                              familiarId: card.familiarId ?? undefined,
-                              boardCardId: card.id,
-                              title: card.title,
-                              source: "cave-board",
-                            });
-                            if (!result.ok) {
-                              window.alert(result.error);
-                              return;
-                            }
-                            systemBrowserReservationConsumed = true;
-                            void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
-                          } finally {
-                            if (!systemBrowserReservationConsumed) {
-                              cancelSystemBrowserUrlWindow(systemBrowserReservation);
-                            }
-                          }
-                        })();
+                        void launchBoardFleetRun(card.id, card.title, card.familiarId ?? undefined);
                       }}
                     >
                       Fleet
@@ -2284,24 +2144,140 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
             )}
           </div>
 
+          <BoardGateReview key={card.id + card.updatedAt} card={card} onSaved={onCardReplaced}/>
+          <div className="board-drawer-meta-card">
+            <h3 className="board-drawer-section-title">Properties</h3>
+            <div className="board-drawer-grid-2">
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Status</div>
+                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                  <span className={`board-drawer-status-dot board-drawer-status-dot--${card.status}`} aria-hidden />
+                  <StandardSelect<CardStatus>
+                    label="Status"
+                    className="board-drawer-field-select board-drawer-field-select--styled"
+                    value={card.status}
+                    onChange={(next) => onMoveStatus(card.id, next)}
+                    options={STATUSES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))}
+                    showCaret={false}
+                  />
+                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                </div>
+              </div>
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Priority</div>
+                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                  <span className={`board-drawer-priority-flag board-drawer-priority-flag--${card.priority}`} aria-hidden />
+                  <StandardSelect<CardPriority>
+                    label="Priority"
+                    className="board-drawer-field-select board-drawer-field-select--styled"
+                    value={card.priority}
+                    onChange={(next) => onPatch(card.id, { priority: next })}
+                    options={PRIORITIES.map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) }))}
+                    showCaret={false}
+                  />
+                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                </div>
+              </div>
+            </div>
+
+            <div className="board-drawer-grid-2 board-drawer-assignment">
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label board-drawer-field-label--split">
+                  <span>Project</span>
+                  <button
+                    type="button"
+                    className="board-drawer-inline-link"
+                    onClick={openProjectsSurface}
+                    title="Open Projects"
+                  >
+                    <Icon name="ph:folder-open" width={11} />
+                    Open Projects
+                  </button>
+                </div>
+                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                  <span className="board-drawer-project-icon" aria-hidden>
+                    <Icon name="ph:folder" width={12} className="text-[var(--text-muted)]" />
+                  </span>
+                  <StandardSelect
+                    label="Project"
+                    className="board-drawer-field-select board-drawer-field-select--styled"
+                    value={projectPickerReady ? card.projectId ?? "" : ""}
+                    onChange={(next) => {
+                      const selectedProject = (card.familiarId ? accessibleProjects : projects)
+                        .find((project) => project.id === next) ?? null;
+                      // A familiar-first project list is server-scoped to that
+                      // familiar's session-launch access, so keep the valid
+                      // assignment. Its linked session may use another project.
+                      onPatch(card.id, {
+                        projectId: selectedProject?.id ?? null,
+                        cwd: selectedProject?.root ?? null,
+                        sessionId: null,
+                      });
+                    }}
+                    options={projectOptions}
+                    disabled={!projectPickerReady}
+                    showCaret={false}
+                  />
+                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                </div>
+                {projects.length === 0 ? (
+                  <p className="board-drawer-field-hint">
+                    No projects yet. Open Projects to add one, then choose it here.
+                  </p>
+                ) : null}
+                {projects.length > 0 && !card.projectId && !card.cwd ? (
+                  <p className="board-drawer-field-hint board-drawer-field-hint--nudge">
+                    Choose a project to start work or open its linked session.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Familiar</div>
+                <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                  <span className="board-drawer-familiar-avatar" aria-hidden>
+                    {resolvedFamiliar ? (
+                      <FamiliarAvatar familiar={resolvedFamiliar} size="sm" />
+                    ) : (
+                      <Icon name="ph:user" width={12} className="text-[var(--text-muted)]" />
+                    )}
+                  </span>
+                  <StandardSelect
+                    label="Familiar"
+                    className="board-drawer-field-select board-drawer-field-select--styled"
+                    value={familiarPickerReady ? card.familiarId ?? "" : ""}
+                    onChange={(next) => {
+                      setModelCustomMode(false);
+                      // Rebinding changes the runtime context; its linked session and
+                      // task-specific model cannot safely follow the new familiar.
+                      persistTaskModelPatch({
+                        familiarId: next || null,
+                        sessionId: null,
+                        ...taskModelPatch(null),
+                      });
+                    }}
+                    options={familiarOptions}
+                    disabled={!familiarPickerReady}
+                    showCaret={false}
+                  />
+                  <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                </div>
+              </div>
+            </div>
+          </div>
+
           <BoardAgenticEnhanceSection card={card} onCardReplaced={onCardReplaced} />
 
           <StepsSection card={card} onPatch={onPatch} />
 
-          <LinksSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
-
-          <GitHubAttachSection card={card} familiars={familiars} onPatch={onPatch} onOpenUrl={onOpenUrl} />
-
-          <AsanaAttachSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
-
-          <AttachmentsSection card={card} onPatch={onPatch} />
-
           <div className="board-drawer-field">
             <div className="board-drawer-field-label"><Icon name="ph:note-bold" width={11} /> Notes</div>
-            <textarea
+            <CovenTextarea
+              density="compact"
+              aria-label="Notes"
               className="board-drawer-field-textarea"
               defaultValue={card.notes}
-              placeholder="Context, decisions, things to remember…"
+              placeholder="Add task notes…"
               onBlur={(e) => { if (e.target.value !== card.notes) onPatch(card.id, { notes: e.target.value }); }}
             />
           </div>
@@ -2326,30 +2302,137 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
               </div>
             )}
             <div className="[display:flex]! [gap:6px]!">
-              <input className="board-drawer-field-input [flex:1]!" placeholder="Add label…"
+              <CovenInput density="compact" aria-label="Add label" className="board-drawer-field-input flex-1" placeholder="Add label…"
                 value={newLabel} onChange={(e) => setNewLabel(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLabel(); } }} />
-              <button type="button" className="board-toolbar-btn" onClick={addLabel} disabled={!newLabel.trim()}>
+              <CovenButton variant="outline" density="compact" type="button" onClick={addLabel} disabled={!newLabel.trim()}>
                 <Icon name="ph:plus-bold" width={11} /> Add
-              </button>
+              </CovenButton>
             </div>
           </div>
+
+          <section className="board-drawer-meta-card" aria-label="Schedule">
+            <h3 className="board-drawer-section-title">Schedule</h3>
+            <div className="board-drawer-grid-2">
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Start date</div>
+                <CovenInput
+                  density="compact"
+                  aria-label="Start date"
+                  className="board-drawer-field-input"
+                  type="date"
+                  value={card.startDate ?? ""}
+                  onChange={(e) => onPatch(card.id, { startDate: e.target.value || null })}
+                />
+              </div>
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">End date</div>
+                <CovenInput
+                  density="compact"
+                  aria-label="End date"
+                  className="board-drawer-field-input"
+                  type="date"
+                  value={card.endDate ?? ""}
+                  onChange={(e) => onPatch(card.id, { endDate: e.target.value || null })}
+                />
+              </div>
+            </div>
+          </section>
+
+          <Disclosure summary="Links and files" preview={referenceSummary || "None"} defaultOpen={Boolean(referenceSummary)}>
+            <DisclosureSection>
+              <div className="board-drawer-reference-list">
+                <LinksSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+
+                <GitHubAttachSection card={card} familiars={familiars} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+
+                <AsanaAttachSection card={card} onPatch={onPatch} onOpenUrl={onOpenUrl} />
+
+                <AttachmentsSection card={card} onPatch={onPatch} />
+              </div>
+            </DisclosureSection>
+          </Disclosure>
+
+          <Disclosure summary="Runtime model" preview={card.modelOverride || "Familiar default"}>
+            <DisclosureSection>
+              <div className="board-drawer-field">
+                <div className="board-drawer-field-label">Model · {inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}</div>
+                {runtimeModelInventory.loading ? (
+                  <p className="board-drawer-field-hint" role="status">Loading model inventory…</p>
+                ) : (runtimeModelOptions.length > 0 || (taskModelIsCustom && !allowCustomModel)) &&
+                  !modelCustomMode &&
+                  (!taskModelIsCustom || !allowCustomModel) &&
+                  (!hasUnsavedCustomModelDraft || !allowCustomModel) ? (
+                  <div className="board-drawer-select-shell board-drawer-select-shell--with-leading">
+                    <span className="board-drawer-project-icon" aria-hidden>
+                      <Icon name="ph:brain" width={12} className="text-[var(--text-muted)]" />
+                    </span>
+                    <StandardSelect
+                      label="Model"
+                      className="board-drawer-field-select board-drawer-field-select--styled"
+                      value={card.modelOverride ?? ""}
+                      onChange={(next) => {
+                        if (next === "__custom__") {
+                          setModelCustomMode(true);
+                          setCustomModelDraft("");
+                          return;
+                        }
+                        persistTaskModelPatch(taskModelPatch(next || null));
+                      }}
+                      options={taskModelOptions}
+                      disabled={!currentFamiliar || Boolean(card.sessionId)}
+                      title={card.sessionId ? "Unlink work before changing the task model" : undefined}
+                      showCaret={false}
+                    />
+                    <Icon name="ph:caret-up-down-bold" width={11} className="board-drawer-select-caret" />
+                  </div>
+                ) : allowCustomModel ? (
+                  <CovenInput
+                    density="compact"
+                    aria-label="Custom model"
+                    className="board-drawer-field-input"
+                    value={customModelDraft}
+                    onChange={(event) => setCustomModelDraft(event.target.value)}
+                    onBlur={() => {
+                      setModelCustomMode(false);
+                      persistTaskModelPatch(taskModelPatch(customModelDraft || null));
+                    }}
+                    placeholder={currentFamiliar ? "provider/model (optional)" : "Assign a familiar first"}
+                    disabled={!currentFamiliar || Boolean(card.sessionId)}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  />
+                ) : (
+                  <p className="board-drawer-field-hint" role="status">
+                    No selectable models are available.
+                  </p>
+                )}
+                <p className="board-drawer-field-hint">
+                  {card.sessionId
+                    ? "This task's linked work session keeps its current model."
+                    : "Leave blank to use the familiar's configured default."}
+                </p>
+              </div>
+            </DisclosureSection>
+          </Disclosure>
 
           <div className="board-drawer-field">
             <div className="board-drawer-field-label [display:flex]! [align-items:center]! [justify-content:space-between]!">
               <span className="[display:inline-flex]! [align-items:center]! [gap:5px]!">
                 Lifecycle
               </span>
-              <button
+              <CovenButton data-disclosure-trigger=""
+                variant="outline"
+                density="compact"
                 type="button"
-                className="board-toolbar-btn [font-size:var(--text-2xs)]! [padding:2px_var(--space-2)]!"
                 onClick={() => setLifecycleOpen((v) => !v)}
                 aria-expanded={lifecycleOpen}
                 title={lifecycleOpen ? "Hide lifecycle details" : "Show lifecycle details"}
               >
-                <Icon name={lifecycleOpen ? "ph:caret-up" : "ph:caret-down"} width={11} />
+
                 {lifecycleOpen ? "Hide" : "Show"}
-              </button>
+              </CovenButton>
             </div>
             {lifecycleOpen && (
               <>
@@ -2414,18 +2497,18 @@ export function BoardInspector({ card: listCard, familiars, sessions, projects, 
           {deleteConfirm ? (
             <div className="board-drawer-confirm">
               <span className="board-drawer-confirm-text">Delete this card?</span>
-              <button type="button" className="board-toolbar-btn" onClick={() => setDeleteConfirm(false)}>Cancel</button>
-              <button type="button" className="board-drawer-delete-btn board-drawer-delete-btn--solid"
+              <CovenButton variant="outline" density="compact" type="button" onClick={() => setDeleteConfirm(false)}>Cancel</CovenButton>
+              <CovenButton variant="destructive" density="compact" type="button"
                 onClick={async () => { await onDelete(card.id); close(); }}>
                 <Icon name="ph:trash" width={11} /> Delete
-              </button>
+              </CovenButton>
             </div>
           ) : (
-            <button type="button" className="board-drawer-delete-btn" onClick={() => setDeleteConfirm(true)}>
+            <CovenButton variant="destructive-ghost" density="compact" type="button" onClick={() => setDeleteConfirm(true)}>
               <Icon name="ph:trash" width={11} /> Delete
-            </button>
+            </CovenButton>
           )}
-          <button type="button" className="board-toolbar-btn" onClick={close}>Close</button>
+          <CovenButton variant="outline" density="compact" type="button" onClick={close}>Close</CovenButton>
         </div>
       </div>
     </>,

@@ -8,6 +8,7 @@
  * `cave:familiar-archive:v1` maps familiar id → ISO timestamp of archive.
  */
 
+import { readStoredObject } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const ARCHIVE_KEY = "cave:familiar-archive:v1";
@@ -20,16 +21,7 @@ const listeners = new Set<() => void>();
 function notify() { for (const fn of listeners) fn(); }
 
 function readFromStorage(): ArchiveMap {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(ARCHIVE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as ArchiveMap;
-    }
-  } catch { /* corrupt — discard */ }
-  return {};
+  return readStoredObject<string>(ARCHIVE_KEY) ?? {};
 }
 
 function getMap(): ArchiveMap {

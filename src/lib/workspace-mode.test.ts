@@ -38,8 +38,9 @@ test("isWorkspaceMode accepts the full vocabulary and nothing else", () => {
   }
   // Retired or foreign mode strings must be rejected (the persisted
   // last-surface restore and ?mode= deep links validate through this guard).
-  // Note: "code" left this list when the Code surface returned (cave-k0ua).
-  for (const retired of ["projects", "terminal", "evals", "retro", "workflows", "", "surface:threads", "__proto__", "constructor"]) {
+  // Note: "code" left this list when the Code surface returned (cave-k0ua),
+  // and "projects" when the Projects page arrived (#6811).
+  for (const retired of ["terminal", "evals", "retro", "workflows", "", "surface:threads", "__proto__", "constructor"]) {
     assert.ok(!isWorkspaceMode(retired), `"${retired}" must not validate as a workspace mode`);
   }
 });
@@ -56,8 +57,8 @@ test("resolveWorkspaceModeAlias maps aliases through the table and canonical mod
 test("the documented alias landings hold", () => {
   assert.equal(MODE_ALIASES.groupchat, "chat", "Group Chat is a tab inside Chat");
   assert.equal(MODE_ALIASES.journal, "grimoire", "Journal is a tab inside Memories");
-  assert.equal(MODE_ALIASES.flow, "inbox", "retired Flow lands on Rituals");
-  assert.equal(MODE_ALIASES.calendar, "inbox", "Calendar is a Rituals tab");
+  assert.equal(MODE_ALIASES.flow, "inbox", "retired Flow lands on Routines");
+  assert.equal(resolveWorkspaceModeAlias("calendar"), "calendar", "Calendar has its own destination");
   assert.equal(MODE_ALIASES["familiar-work-queue"], "board", "the Queue is a Tasks tab");
   assert.equal(MODE_ALIASES.roles, "marketplace", "Roles is a Marketplace hub section");
   assert.equal(MODE_ALIASES.capabilities, "marketplace", "Capabilities is a Marketplace hub section");

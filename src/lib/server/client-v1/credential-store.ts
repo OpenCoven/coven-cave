@@ -17,6 +17,7 @@ import {
 import { join, resolve } from "node:path";
 
 import { caveHome } from "../../coven-paths.ts";
+import { createKeyedTransactionLock } from "../keyed-transaction-lock.ts";
 import {
   parseClientV1PairingScopes,
   type ClientV1Scope,
@@ -97,26 +98,7 @@ const BEARER_HASH_RE = /^[a-f0-9]{64}$/;
 const DECOY_BEARER_HASH = createHash("sha256")
   .update("cave-client-v1-credential-decoy")
   .digest("hex");
-const operationTails = new Map<string, Promise<void>>();
-
-async function runExclusive<T>(
-  path: string,
-  operation: () => Promise<T>,
-): Promise<T> {
-  const previous = operationTails.get(path) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolveCurrent) => {
-    release = resolveCurrent;
-  });
-  operationTails.set(path, current);
-  await previous;
-  try {
-    return await operation();
-  } finally {
-    release();
-    if (operationTails.get(path) === current) operationTails.delete(path);
-  }
-}
+const runExclusive = createKeyedTransactionLock();
 
 function hashBearer(bearer: string): string {
   return createHash("sha256").update(bearer).digest("hex");
@@ -375,10 +357,6 @@ async function writeStoreAtomic(
   // consumed pairing, and the client's retry appends a SECOND live bearer for
   // one administrator approval, which no single revocation then clears.
   await chmodCommittedFile(path, 0o600).catch(() => {});
-}
-
-export function clientV1CredentialStorePath(root = caveHome()): string {
-  return join(/* turbopackIgnore: true */ root, CLIENT_V1_CREDENTIAL_STORE_FILE);
 }
 
 export class FileCredentialStore implements CredentialStore {

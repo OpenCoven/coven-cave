@@ -56,11 +56,10 @@ assert.match(
 )
 assert.match(workspace, /onSessionsDeleted=\{handleSessionsDeleted\}/, "nested chat surfaces receive the shared boundary");
 
-assert.equal(
-  chatSurface.match(/onSessionsDeleted=\{onSessionsDeleted\}/g)?.length,
-  2,
-  "ChatSurface threads the boundary to both Projects and ChatRouter",
-);
+for (const component of ["ChatRouter"]) {
+  const invocation = chatSurface.match(new RegExp(`<${component}\\s[\\s\\S]*?/>`))?.[0] ?? "";
+  assert.ok(invocation.includes("onSessionsDeleted={onSessionsDeleted}"), component + " must reconcile deleted sessions");
+}
 assert.equal(
   chatRouter.match(/onSessionsDeleted=\{onSessionsDeleted\}/g)?.length,
   3,
@@ -70,7 +69,6 @@ assert.equal(
 for (const [name, source] of [
   ["ChatView", chatView],
   ["ChatList", chatList],
-  ["ProjectsView", projectsView],
 ]) {
   assert.match(
     source,
@@ -84,13 +82,13 @@ assert.match(chatViewDelete, /if \(!res\.ok \|\| !json\.ok\) \{[\s\S]*?return;[\
 assert.doesNotMatch(chatViewDelete, /invalidateConversation|onSessionsChanged/, "header delete delegates reconciliation only after success");
 
 const chatListDelete = chatList.match(/const deleteSession = async[\s\S]*?\n  \};/)?.[0] ?? "";
-assert.match(chatListDelete, /if \(!res\.ok \|\| !json\.ok\) \{[\s\S]*?return;[\s\S]*?onSessionsDeleted\(\[sessionId\]\)/);
+assert.match(chatListDelete, /if \(!result\.ok\) \{[\s\S]*?setError\(result\.error\);[\s\S]*?\} else \{[\s\S]*?onSessionsDeleted\(\[sessionId\]\)/);
 assert.doesNotMatch(chatListDelete, /invalidateConversation|onSessionsChanged/, "list delete delegates reconciliation only after success");
 
-// The Projects access page no longer deletes sessions itself, but its props
-// contract still requires the shared boundary so a future caller can't omit
-// it; the delete FLOWS live in ChatView/ChatList/Workspace, asserted above.
-assert.doesNotMatch(projectsView, /invalidateConversation/, "Projects delegates cache invalidation to Workspace");
+// The Projects access page never deletes sessions and takes no session props
+// (it is hosted by the Familiar page, #6731); the delete FLOWS live in
+// ChatView/ChatList/Workspace, asserted above.
+assert.doesNotMatch(projectsView, /invalidateConversation|onSessionsDeleted/, "Projects has no part in session deletion");
 assert.match(chatList, /successfulSessionIds\([\s\S]*?if \(deletedIds\.length > 0\) onSessionsDeleted\(deletedIds\)/);
 
 assert.match(

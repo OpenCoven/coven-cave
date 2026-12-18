@@ -1,0 +1,18 @@
+[data-empty-workspace],
+.cave-backdrop-preview[data-style="off"] {
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in oklch, var(--bg-raised) 65%, var(--bg-base)), var(--bg-base) 75%);
+}
+/* Empty chats have no transcript text that needs a glass reading surface. */
+html[data-backdrop-on] .cave-chat-linear [data-empty-workspace] > .cave-chat-thread {
+  background: transparent;
+  backdrop-filter: none;
+}
+@media (forced-colors: active) {
+  [data-empty-workspace] { background-image: none; }
+}
+
+@media (prefers-reduced-transparency: no-preference) {
+  html[data-backdrop-on] [data-empty-workspace] {
+    background: transparent;
+  }
+}

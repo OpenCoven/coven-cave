@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { waitFor } from "../testing/wait-for.ts";
+import { FAMILIAR_WATCH_COALESCE_MS } from "./familiar-roster-watch.ts";
 
 // The board file watch publishes `board` for writes from any process (#5858).
 // It runs against a real temp Cave home with real fs.watch, never ~/.coven.
@@ -23,7 +26,8 @@ test("an outside write to board.json publishes one board invalidation", async ()
     writeFileSync(path.join(home, "board.json"), JSON.stringify({ cards: [] }));
     writeFileSync(path.join(home, "board.json"), JSON.stringify({ cards: [] }));
     writeFileSync(path.join(home, "unrelated.json"), "{}");
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await waitFor(() => seen.length > 0, { timeoutMs: 3_000, describe: "board invalidation" });
+    await wait(FAMILIAR_WATCH_COALESCE_MS);
     assert.deepEqual(seen, ["board"], "coalesced, and unrelated files ignored");
   } finally {
     watch.stop();

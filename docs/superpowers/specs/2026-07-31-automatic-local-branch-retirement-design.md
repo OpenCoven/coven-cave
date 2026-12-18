@@ -1,5 +1,7 @@
 # Automatic local branch and worktree retirement
 
+> **Disposition, 2026-12-09:** Shipped. The Beads-backed lifecycle tooling it designs was removed in #5574, yet the banner says its safety gates remain unchanged. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-07-31
 **Status:** Approved for implementation
 **Bead:** `cave-ox3ky`

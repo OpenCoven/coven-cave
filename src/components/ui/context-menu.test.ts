@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("./context-menu.tsx", import.meta.url), "utf8");
+const sidebar = readFileSync(new URL("../sidebar-minimal.tsx", import.meta.url), "utf8");
 
 // Built on the shared Popover (inherits Escape / outside-click / focus-return).
 assert.match(src, /from "@\/components\/ui\/popover"/, "context menu reuses the Popover primitive");
 assert.match(src, /export function ContextMenu/, "exports ContextMenu");
-assert.match(src, /export function openContextMenuAt/, "exports the onContextMenu helper");
 
 // State is the cursor position or null when closed; open = state !== null.
 assert.match(src, /export type ContextMenuState = \{ x: number; y: number \} \| null/, "state is cursor xy or null");
@@ -22,9 +22,11 @@ assert.doesNotMatch(src, /tabIndex/, "the cursor anchor is not made focusable (a
 assert.match(src, /returnFocusRef\.current = document\.activeElement/, "captures the focused element when the menu opens");
 assert.match(src, /document\.contains\(el\)[\s\S]{0,40}?el\.focus\(\)/, "restores focus to that element on close if it's still in the DOM");
 
-// The helper preventDefaults the native menu and records the click position.
-assert.match(src, /e\.preventDefault\(\)/, "suppresses the browser's native context menu");
-assert.match(src, /set\(\{ x: e\.clientX, y: e\.clientY \}\)/, "reports the cursor position");
+assert.match(
+  sidebar,
+  /onContextMenu=\{canSplit \? \(event\) => \{\s*event\.preventDefault\(\);[\s\S]*?onSplitMenu\?\.\(\{[^}]*x: event\.clientX, y: event\.clientY \}\)/,
+  "the sidebar suppresses the native menu and passes the clicked coordinates",
+);
 
 // The content is a role=menu container (items are role=menuitem via PopoverItem).
 assert.match(src, /role="menu"/, "menu content has role=menu");

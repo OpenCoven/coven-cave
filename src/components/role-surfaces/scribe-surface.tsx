@@ -15,6 +15,9 @@
  * is the real durable write. Panels with nothing to show say so.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Textarea as CovenTextarea } from "@opencoven/ui/components/ui/textarea";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -302,14 +305,16 @@ export function ScribeSurface({ context }: { context: RoleSurfaceContext }) {
           title="Drafts"
           iconName="ph:pencil-line-bold"
           actions={
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               ref={newDraftButtonRef}
               type="button"
-              className="role-surface-chip focus-ring"
+              className="focus-ring"
               onClick={newDraft}
             >
               <Icon name="ph:plus" width={11} height={11} aria-hidden /> New
-            </button>
+            </CovenButton>
           }
         >
           {state.drafts.length === 0 ? (
@@ -390,14 +395,14 @@ export function ScribeSurface({ context }: { context: RoleSurfaceContext }) {
         ) : (
           <div className="role-surface-canvas-stack">
             <div className="role-surface-inline-form">
-              <input
+              <CovenInput
                 value={selected.title}
                 onChange={(e) => updateSelected({ title: e.target.value })}
                 placeholder="Title…"
                 aria-label="Draft title"
               />
             </div>
-            <textarea
+            <CovenTextarea
               className="role-surface-notes"
               value={selected.body}
               onChange={(e) => updateSelected({ body: e.target.value })}
@@ -405,7 +410,7 @@ export function ScribeSurface({ context }: { context: RoleSurfaceContext }) {
               aria-label="Draft body"
             />
             <div className="role-surface-inline-form">
-              <input
+              <CovenInput
                 value={selected.tags}
                 onChange={(e) => updateSelected({ tags: e.target.value })}
                 placeholder="Tags (comma separated)…"
@@ -434,22 +439,28 @@ export function ScribeSurface({ context }: { context: RoleSurfaceContext }) {
             <RailSection title="Publish" iconName="ph:book-open-bold">
               <p className="role-surface-field-label">Visible to</p>
               <div className="role-surface-btn-row" role="group" aria-label="Publish scope">
-                <button
+                <CovenButton
+                  variant={state.scope === "familiar" ? "secondary" : "ghost"}
+                  density="compact"
                   type="button"
-                  className={`role-surface-chip focus-ring${state.scope === "familiar" ? " role-surface-chip--accent" : ""}`}
+                  className="focus-ring"
                   aria-pressed={state.scope === "familiar"}
                   onClick={() => patch({ scope: "familiar" })}
                 >
+                  {state.scope === "familiar" && <Icon name="ph:check" width={12} height={12} aria-hidden />}
                   This familiar
-                </button>
-                <button
+                </CovenButton>
+                <CovenButton
+                  variant={state.scope === "global" ? "secondary" : "ghost"}
+                  density="compact"
                   type="button"
-                  className={`role-surface-chip focus-ring${state.scope === "global" ? " role-surface-chip--accent" : ""}`}
+                  className="focus-ring"
                   aria-pressed={state.scope === "global"}
                   onClick={() => patch({ scope: "global" })}
                 >
+                  {state.scope === "global" && <Icon name="ph:check" width={12} height={12} aria-hidden />}
                   All familiars
-                </button>
+                </CovenButton>
               </div>
               {publishError ? (
                 <p className="role-surface-hint">
@@ -457,23 +468,27 @@ export function ScribeSurface({ context }: { context: RoleSurfaceContext }) {
                 </p>
               ) : null}
               <div className="role-surface-btn-row">
-                <button
+                <CovenButton
+                  variant="presence"
+                  density="compact"
                   type="button"
-                  className="role-surface-chip role-surface-chip--accent focus-ring"
+                  className="focus-ring"
                   disabled={!publishable || publishing}
                   onClick={() => void publishSelected()}
                 >
                   {publishing ? "Publishing…" : selected.publishedId ? "Republish" : "Publish to vault"}
-                </button>
+                </CovenButton>
                 {selected.publishedId && (
-                  <button
+                  <CovenButton
+                    variant="outline"
+                    density="compact"
                     type="button"
-                    className="role-surface-chip focus-ring"
+                    className="focus-ring"
                     onClick={() => openGrimoireDoc("knowledge", selected.publishedId as string)}
                   >
                     Open in Grimoire
                     <Icon name="ph:arrow-square-out" width={12} height={12} aria-hidden />
-                  </button>
+                  </CovenButton>
                 )}
               </div>
               <p className="role-surface-hint">

@@ -96,6 +96,7 @@ try {
   const { clearLocalCodexProbeCache } = await import("@/lib/server/local-codex-backends");
   const { POST } = await import("./route.ts");
   await saveConfig({ familiars: { opal: { harness: "codex-ollama" } } });
+  await writeFile(path.join(home, "familiars.toml"), '[[familiar]]\nid = "opal"\nworkspace = ' + JSON.stringify(familiarWorkspace));
   const project = await createProject({ name: "Local Codex fixture", root: familiarWorkspace });
   await grantProjectToFamiliar({ familiarId: "opal", projectId: project.id, source: "human", access: "write" });
   const send = (body) => POST(new Request("http://localhost/api/chat/send", {
@@ -132,7 +133,7 @@ try {
   process.env.CODEX_OSS_BASE_URL = "http://elsewhere.example:9/v1";
   process.env.CODEX_OSS_PORT = "9";
   clearLocalCodexProbeCache();
-  response = await send({ modelOverride: "ollama/qwen3:8b", modelOverrideScope: "next-message" });
+  response = await send({ projectRoot: undefined, noProject: true, modelOverride: "ollama/qwen3:8b", modelOverrideScope: "next-message" });
   assert.equal(response.status, 200, await response.clone().text());
   const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: ")).map((line) => JSON.parse(line.slice(6)));
   assert.ok(!events.some((event) => event.kind === "error"), JSON.stringify(events.filter((event) => event.kind === "error")));

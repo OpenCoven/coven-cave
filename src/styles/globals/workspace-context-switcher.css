@@ -1,11 +1,4 @@
-/* ══ Workspace context switcher — project + familiar scope controls ═══════════
-   Selector-specific layout for the two context controls that live inside
-   SidebarRailHeader, extracted from rail-header.css so each selector lives
-   in exactly one file.
-
-   Desktop uses one compact segmented project/familiar control. Mobile keeps
-   the two full-size ProjectPicker and FamiliarSwitcher controls. All variants
-   share the rail control height and icon column with the navigation below. */
+/* Familiar scope controls share the rail's icon column and control height. */
 
 .workspace-context-switcher {
   display: grid;
@@ -14,167 +7,12 @@
   min-width: 0;
 }
 
-/* ── Compact desktop sidebar scope selector ──────────────────────────────── */
-.sidebar-scope-selector {
-  width: 100%;
-  min-width: 0;
-}
-
-.sidebar-scope-selector__trigger {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  min-height: calc(var(--rail-control) + var(--space-3));
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-
-.sidebar-scope-selector__trigger:hover,
-.sidebar-scope-selector__trigger:focus-visible,
-.sidebar-scope-selector__trigger[aria-expanded="true"] {
-  background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, var(--border-hairline));
-}
-
-.sidebar-scope-selector__trigger:disabled {
-  cursor: not-allowed;
-  opacity: 0.58;
-}
-
-.sidebar-scope-selector__project {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  border-right: 1px solid var(--border-hairline);
-}
-
-.sidebar-scope-selector__familiar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-}
-
-.sidebar-scope-selector__identity-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--text-secondary);
-}
-
-.sidebar-scope-selector__identity-copy {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  flex-direction: column;
-  gap: calc(var(--space-1) / 2);
-}
-
-.sidebar-scope-selector__identity-copy small {
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-}
-
-.sidebar-scope-selector__identity-copy strong {
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-scope-selector__caret {
-  display: grid;
-  align-self: stretch;
-  place-items: center;
-  padding: 0 var(--space-2);
-  color: var(--text-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.sidebar-scope-selector__trigger[aria-expanded="true"]
-  .sidebar-scope-selector__caret {
-  transform: rotate(180deg);
-}
-
-.sidebar-scope-selector__item-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.sidebar-scope-selector__item-meta {
-  max-width: 220px;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-scope-selector__empty,
-.sidebar-scope-selector__notice {
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
-.sidebar-scope-selector__notice {
-  border-top: 1px solid var(--border-hairline);
-}
-
-.workspace-context-switcher__project,
 .workspace-context-switcher__crew {
   display: flex;
   min-width: 0;
 }
 
-/* ── Project trigger ─────────────────────────────────────────────────────── */
-.workspace-context-switcher__project .cave-project-picker__trigger {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  min-height: var(--rail-control);
-  gap: var(--space-2);
-  padding: 0 calc(var(--rail-lead) - 1px);
-  justify-content: flex-start;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
-}
-
-.workspace-context-switcher__project .cave-project-picker__trigger:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-strong);
-}
-
-.workspace-context-switcher__project .cave-project-picker__trigger-label {
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-
-/* ── Crew / familiar trigger ──────────────────────────────────────────────── */
-/* The crew trigger is bordered like the old scope trigger — same box and icon
-   column — with quiet rail chrome until hover. */
+/* The familiar trigger uses a quiet rail border until hover. */
 .workspace-context-switcher__crew .familiar-switcher__trigger--labeled {
   flex: 1 1 auto;
   width: 100%;
@@ -199,37 +37,13 @@
   font-weight: 600;
 }
 
-/* ── Status / notice rows ────────────────────────────────────────────────── */
-.workspace-context-switcher__error {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--danger-text);
-  font-size: var(--text-xs);
-}
-
-.workspace-context-switcher__empty {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
-.workspace-context-switcher__notice {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-
 /* The title bar is a fixed-height row shared with the window controls, the
    sidebar toggle, the history arrows and the search field. */
 .workspace-titlebar-context {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  /* `flex: 0 0 auto` — this cluster does NOT yield. It shares the row with
-     .menu-bar__search, which claims min(557px, 42vw, …); when the cluster was
-     shrinkable the search took that width and squeezed both selectors down to
-     their floor, so a project called "The Archive" rendered as "T…". The search
-     has a min() of its own and degrades gracefully; the names identify what you
-     are looking at and should not be the thing that collapses. */
+  /* Keep the familiar label readable beside the flexible search field. */
   flex: 0 0 auto;
   min-width: 0;
   margin-inline-end: var(--space-2);
@@ -245,39 +59,9 @@
   border-inline-start: 1px solid var(--border-hairline);
 }
 
-.workspace-context-switcher--titlebar :is(
-  .workspace-context-switcher__empty,
-  .workspace-context-switcher__notice
-) {
-  display: none;
-}
-
-.workspace-context-switcher--titlebar .workspace-context-switcher__error {
-  max-width: 200px;
-  white-space: nowrap;
-}
-
-.workspace-context-switcher--titlebar .workspace-context-switcher__error > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* `min-width: 120px` was the overlap. Two triggers each refusing to go below
-   120px need ~240px plus gaps before the row has spent any budget on the window
-   controls, so in a narrow window they overflowed the cluster and collided with
-   the chrome beside them. They now shrink to a legible floor and ellipsis their
-   labels instead — 72px still fits an icon, a few characters and the caret. */
-.workspace-context-switcher--titlebar .workspace-context-switcher__project .cave-project-picker__trigger,
 .workspace-context-switcher--titlebar .workspace-context-switcher__crew .familiar-switcher__trigger--labeled {
-  /* Hug the label. `max-content` sizes the trigger to its own text so a short
-     name ("Coven") takes a short control and only a genuinely long one reaches
-     the cap — the previous fixed 120-144px band truncated "Choose project" to
-     "Choose pr…" while leaving dead space around shorter names. The cap only
-     bites on very long names, and flex-shrink still lets both yield when the
-     window is narrow. */
+  /* Size to the label and cap long names. */
   width: max-content;
-  /* Size to the label and keep it. The cap is generous so only a genuinely
-     long name elides; short and medium names always render in full. */
   flex: 0 0 auto;
   min-width: 0;
   max-width: 260px;
@@ -290,26 +74,17 @@
   background: transparent;
 }
 
-/* Both selectors share the cluster's width evenly rather than the first one
-   taking what it wants and the second truncating to nothing. */
-.workspace-context-switcher--titlebar :is(
-  .workspace-context-switcher__project,
-  .workspace-context-switcher__crew
-) {
+.workspace-context-switcher--titlebar .workspace-context-switcher__crew {
   min-width: 0;
   flex: 0 1 auto;
 }
 
-.workspace-context-switcher--titlebar .workspace-context-switcher__project .cave-project-picker__trigger:hover,
 .workspace-context-switcher--titlebar .workspace-context-switcher__crew .familiar-switcher__trigger--labeled:hover {
   border-color: var(--border-hairline);
   background: var(--bg-hover);
 }
 
-.workspace-context-switcher--titlebar :is(
-  .cave-project-picker__trigger-label,
-  .familiar-switcher__trigger-label
-) {
+.workspace-context-switcher--titlebar .familiar-switcher__trigger-label {
   font-size: var(--text-sm);
   /* The label is what actually absorbs the shrink; without min-width:0 it holds
      the trigger open at its min-content width and the ellipsis never engages. */
@@ -323,70 +98,7 @@
   .workspace-titlebar-context {
     display: none;
   }
-}
 
-/* ── Collapsed 56px icon rail ─────────────────────────────────────────────── */
-/* Both context controls collapse to --rail-control squares centred on the rail,
-   labels and carets hidden. Status rows are suppressed since there is no room. */
-
-.shell-nav--rail .workspace-context-switcher {
-  justify-items: center;
-}
-
-.shell-nav--rail .sidebar-scope-selector__trigger {
-  justify-content: center;
-  width: var(--rail-control);
-  min-width: var(--rail-control);
-  height: var(--rail-control);
-  min-height: var(--rail-control);
-  padding: 0;
-  margin-inline: auto;
-}
-
-.shell-nav--rail .sidebar-scope-selector__project,
-.shell-nav--rail .sidebar-scope-selector__identity-copy,
-.shell-nav--rail .sidebar-scope-selector__caret {
-  display: none;
-}
-
-.shell-nav--rail .sidebar-scope-selector__familiar {
-  justify-content: center;
-  width: 100%;
-  padding: 0;
-  box-shadow: none;
-}
-
-.shell-nav--rail .workspace-context-switcher__error,
-.shell-nav--rail .workspace-context-switcher__empty,
-.shell-nav--rail .workspace-context-switcher__notice {
-  display: none;
-}
-
-.shell-nav--rail .workspace-context-switcher__project .cave-project-picker__trigger,
-.shell-nav--rail .workspace-context-switcher__crew .familiar-switcher__trigger,
-.shell-nav--rail .workspace-context-switcher__crew .familiar-switcher__trigger--labeled {
-  flex: 0 0 auto;
-  justify-content: center;
-  gap: 0;
-  width: var(--rail-control);
-  min-width: var(--rail-control);
-  height: var(--rail-control);
-  min-height: var(--rail-control);
-  padding: 0;
-  margin-inline: auto;
-}
-
-.shell-nav--rail .workspace-context-switcher__project .cave-project-picker__trigger-label,
-.shell-nav--rail .workspace-context-switcher__project .cave-project-picker__trigger-caret,
-.shell-nav--rail .workspace-context-switcher__crew .familiar-switcher__trigger-label,
-.shell-nav--rail .workspace-context-switcher__crew .familiar-switcher__trigger-caret {
-  display: none;
-}
-
-/* ── Mobile touch targets ────────────────────────────────────────────────── */
-/* No icon rail below 1024px; these apply only in the expanded drawer. */
-@media (max-width: 1023px) {
-  .workspace-context-switcher__project .cave-project-picker__trigger,
   .workspace-context-switcher__crew .familiar-switcher__trigger--labeled {
     min-height: var(--touch-target);
   }

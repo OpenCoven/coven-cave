@@ -675,7 +675,7 @@ async function main() {
     const preferencePatch = {
       appearance: {
         theme: {
-          id: "tide",
+          id: "claymorphism",
           modePreference: "light",
           resolvedMode: "light",
           tokens: { "--background": "#112233", "--foreground": "#f8fafc" },
@@ -706,7 +706,7 @@ async function main() {
           accentSeed: { L: 0.63, a: 0.12, b: -0.08 },
         },
       },
-      general: { stopPhrase: "halt", celebrations: false, quickChatShortcut: true },
+      general: { stopPhrase: "halt", celebrations: false, quickChatShortcut: true, workflowBuilder: true },
       phone: { mobileMode: false },
       voice: {
         defaultProvider: "elevenlabs",

@@ -27,8 +27,18 @@ test("well-known servers render registry facts only — no invented descriptions
   assert.doesNotMatch(src, /Knowledge-graph memory shared across sessions/, "no fake memory blurb");
   assert.doesNotMatch(src, /\bdesc\b\s*:/, "no desc field synthesized for catalog entries");
   assert.match(src, /fetch\("\/api\/mcp"\)/, "catalog comes from the marketplace registry route");
-  assert.match(src, /familiar-mcp__pill">\{server\.transport\}/, "transport pill from registry data");
-  assert.match(src, /title=\{server\.target\}/, "target line is ellipsized with a full tooltip");
+  assert.match(src, /familiar-mcp__server-transport">\{server\.transport\}/, "transport from registry data");
+  assert.match(src, /<SearchInput[\s\S]*?aria-label="Search well-known servers"/, "catalog has a named search field");
+  assert.match(src, /\[server\.id, server\.transport\]\.some/, "search covers identity and transport");
+  assert.match(src, /<Disclosure[\s\S]*?<code className="familiar-mcp__server-target">\{server\.target\}/, "the full raw target is in the disclosure");
+  assert.match(src, /<section aria-label="Installed capabilities">/, "installed capabilities have a separate group");
+});
+
+test("searching for a withdrawn server explains its absence", () => {
+  assert.match(src, /const withdrawnMatches = query\s*\?/, "withdrawn servers appear only in search results");
+  assert.match(src, /\{server\.displayName\} was withdrawn\.<\/strong> \{server\.reason\}/, "the result carries the Marketplace's reason");
+  const route = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8");
+  assert.match(route, /withdrawn: await withdrawnServers\(\)/, "the registry route supplies the reasons");
 });
 
 test("modal primary action is honest: Copy config, not a dead Connect that pretends to persist", () => {
@@ -92,7 +102,7 @@ test("plugin rows mirror the capabilities idiom: disabled dims + marker, mono co
   assert.match(src, /p\.enabled \? "" : " familiar-mcp__row--disabled"/, "disabled rows dim");
   assert.match(src, /\{p\.enabled \? null : <span className="familiar-mcp__disabled-marker">disabled<\/span>\}/, "only the disabled exception gets a marker");
   assert.match(src, /familiar-mcp__row-cmd" title=\{cmd\}/, "command line truncates with a tooltip");
-  assert.match(src, /No plugins or MCP servers yet — connect a well-known server below, or bring your own\./, "design empty copy verbatim");
+  assert.match(src, /Choose a server below or connect a custom server\./, "the empty catalog explains both connection paths");
 });
 
 test("health check is real and on-demand: GET /api/mcp/health, verdict pills, no invented states", () => {
@@ -105,7 +115,7 @@ test("health check is real and on-demand: GET /api/mcp/health, verdict pills, no
   // tooltip with unmet requirement *names* (never values).
   assert.match(src, /familiar-mcp__health--\$\{h\.status\}/, "pill tone rides the doctor's verdict");
   assert.match(src, /requires \$\{h\.requires\.join\(", "\)\}/, "unmet requirement names surface in the tooltip");
-  assert.match(src, /health\?\.\[server\.id\] \? <HealthPill h=\{health\[server\.id\]\} \/> : null/, "no pill until a check has run");
+  assert.match(src, /\{verdict \? <HealthPill h=\{verdict\} \/> : null\}/, "no pill until a check has run");
   assert.match(src, /Health check failed — the cave server did not respond\./, "failure is stated, not swallowed");
   assert.match(src, /Health check returned no servers — is the marketplace registry present\?/, "empty result is stated too");
   // Tones ride the semantic tokens — ready/needs-config/unavailable.

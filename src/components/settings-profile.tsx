@@ -1,5 +1,8 @@
 "use client";
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
 import Link from "next/link";
 import {
   useEffect,
@@ -266,7 +269,6 @@ export function ProfileSection() {
   const baseId = useId();
   const hydratedRef = useRef(false);
   const nextLinkIdRef = useRef(1);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const nameEditRef = useRef<HTMLInputElement>(null);
   const percentEditRef = useRef<HTMLInputElement>(null);
   const saveCommandRef = useRef<() => void>(() => {});
@@ -854,15 +856,18 @@ export function ProfileSection() {
                 )}
               </div>
               <div className="settings-profile__portrait-actions reveal-on-hover">
-                <Button
+                <FilePickerButton
                   variant="secondary"
-                  size="sm"
-                  leadingIcon="ph:camera"
+                  density="compact"
+                  id={`${baseId}-avatar`}
+                  aria-label="Upload portrait"
+                  accept={PROFILE_IMAGE_ACCEPT}
                   disabled={disabled || preparingAvatar || saving}
-                  onClick={() => fileInputRef.current?.click()}
+                  onChange={onAvatarFile}
                 >
+                  <Icon name="ph:camera" />
                   {preparingAvatar ? "Preparing…" : "Upload"}
-                </Button>
+                </FilePickerButton>
                 {pendingAvatar.kind === "remove" ? (
                   <Button
                     variant="ghost"
@@ -883,16 +888,6 @@ export function ProfileSection() {
                   </Button>
                 ) : null}
               </div>
-              <label className="sr-only" htmlFor={`${baseId}-avatar`}>Upload portrait</label>
-              <input
-                ref={fileInputRef}
-                id={`${baseId}-avatar`}
-                type="file"
-                accept={PROFILE_IMAGE_ACCEPT}
-                disabled={disabled || preparingAvatar || saving}
-                onChange={onAvatarFile}
-                className="sr-only"
-              />
             </div>
 
             <div className="settings-profile__identity-fields">
@@ -973,7 +968,7 @@ export function ProfileSection() {
                 ) : null}
               </div>
               <p className="settings-profile__hint">
-                PNG, JPEG, or WebP — hover the portrait to upload or remove.
+                Choose a PNG, JPEG, or WebP. Save changes to apply your portrait.
               </p>
               {legacySvgAvatar ? (
                 <p className="settings-profile__hint">
@@ -1123,14 +1118,14 @@ export function ProfileSection() {
                 <strong>Type</strong>
                 <span>Shapes tone, not content</span>
               </div>
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="settings-profile__picker-toggle focus-ring"
                 aria-expanded={pickerOpen}
                 onClick={() => setPickerOpen((open) => !open)}
                 disabled={disabled || saving}
               >
-                <Icon name="ph:caret-down" aria-hidden />
+
                 {form.personality ? "Change type" : "Choose your type"}
               </button>
               {form.personality ? (
@@ -1209,7 +1204,7 @@ export function ProfileSection() {
             </div>
 
             {pickerOpen ? (
-              <div className="settings-profile__type-picker">
+              <div data-disclosure-content="" className="settings-profile__type-picker">
                 {PROFILE_TYPE_GROUPS.map((group) => (
                   <div key={group.name}>
                     <span>{group.name.toUpperCase()}</span>
@@ -1238,14 +1233,13 @@ export function ProfileSection() {
                 <div className="settings-profile__type-summary">
                   <strong>{PROFILE_TYPE_NAMES[effectiveType as MbtiType]} · {effectiveType}</strong>
                   <span>{mbtiAdaptation(effectiveType)}</span>
-                  <button
+                  <button data-disclosure-trigger=""
                     type="button"
                     className="focus-ring"
                     aria-expanded={tuningOpen}
                     disabled={disabled || saving}
                     onClick={toggleTuning}
                   >
-                    <Icon name="ph:caret-down" aria-hidden />
                     {form.personality.tuned ? "Hide axes" : "Fine-tune axes"}
                   </button>
                 </div>
@@ -1258,8 +1252,8 @@ export function ProfileSection() {
                       return (
                         <label key={axis.key}>
                           <span className={!towardB ? "is-active" : ""}>{axis.a}</span>
-                          <input
-                            type="range"
+                          <RangeInput
+                            density="compact"
                             min="0"
                             max="100"
                             step="1"

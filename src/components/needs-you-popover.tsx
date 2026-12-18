@@ -29,10 +29,12 @@ import {
   needsYouElsewhere,
   needsYouItems,
   unseenNeedsYouItems,
+  consumeNeedsYouRequest,
   NEEDS_YOU_OPEN_EVENT,
   type NeedsYouItem,
 } from "@/lib/needs-you-inbox";
-import { markNeedsYouSeen, readNeedsYouSeen } from "@/lib/needs-you-seen";
+import { markNeedsYouSeen } from "@/lib/needs-you-seen";
+import { useNeedsYouSeen } from "@/lib/use-needs-you-seen";
 import { useMinuteTick } from "@/lib/use-minute-tick";
 import type { Familiar, SessionRow } from "@/lib/types";
 import "@/styles/needs-you-trigger.css";
@@ -41,7 +43,7 @@ import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 /**
  * The panel loads on first open, never on first paint.
  *
- * This trigger is always-mounted menu-bar chrome, so anything it imports
+ * This trigger is mounted with Chat, so anything it imports
  * statically lands in first-load CSS for every route. The panel's stylesheet
  * measured 6.1 KB against a budget that had 20.2 KB of headroom, so eager
  * import spent nearly a third of what was left on markup nobody sees until
@@ -79,7 +81,7 @@ export function NeedsYouPopover({
 }: Props) {
   const keys = useKeySymbols();
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => readNeedsYouSeen());
+  const seen = useNeedsYouSeen();
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const { announce } = useAnnouncer();
   // Waits are drawn in minutes and days; re-read the clock on the same shared
@@ -94,7 +96,7 @@ export function NeedsYouPopover({
 
   /**
    * The footer's running count, across every source — chats, Board tasks,
-   * ritual runs, Flow and Workflow runs.
+   * routine runs, Flow and Workflow runs.
    *
    * This inbox derives its ROWS from sessions, because attention evidence is
    * server-authored per session and nothing else carries it. But the running
@@ -125,7 +127,12 @@ export function NeedsYouPopover({
   // handler (a shortcut has to work from anywhere, including surfaces this
   // component is not on); it asks by event so the open state stays here.
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      consumeNeedsYouRequest();
+      setOpen(true);
+    };
+    // Asked for from another page: Chat mounted after the event went out.
+    if (consumeNeedsYouRequest()) setOpen(true);
     window.addEventListener(NEEDS_YOU_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(NEEDS_YOU_OPEN_EVENT, onOpen);
   }, []);
@@ -133,15 +140,15 @@ export function NeedsYouPopover({
   const markAllSeen = useCallback(() => {
     const keys = rows.map((item) => item.seenKey);
     if (keys.length === 0) return;
-    setSeen(markNeedsYouSeen(seen, keys));
+    markNeedsYouSeen(seen, keys);
     announce(`Marked ${keys.length} ${keys.length === 1 ? "item" : "items"} seen.`);
-  }, [rows, seen, announce, setSeen]);
+  }, [rows, seen, announce]);
 
   const openItem = useCallback(
     (item: NeedsYouItem) => {
       // Opening a session clears it from the count (spec §7) — reading the ask
       // IS the dismissal, so the badge tracks what is genuinely unattended.
-      setSeen(markNeedsYouSeen(seen, [item.seenKey]));
+      markNeedsYouSeen(seen, [item.seenKey]);
       setOpen(false);
       onOpenSession(item.sessionId, item.familiarId);
     },

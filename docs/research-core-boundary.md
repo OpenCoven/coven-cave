@@ -55,5 +55,5 @@ Activation is Cave's as well. One process-local owner starts the runtime once,
 drains it at process shutdown beside the other startup workers, and can disable
 it while the server runs: admission closes before the package stops, and the
 stop outcome is retained. The package-side stop is optional under host
-contract 2 and absent from the shipped 0.2.0 package. See the
+contract 2 and absent from the shipped 0.2.1 package. See the
 [host contract](research-host-contract.md#activation-and-hot-disable) (#6332).

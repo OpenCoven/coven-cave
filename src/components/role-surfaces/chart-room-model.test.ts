@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { leadingFinding } from "./chart-room-briefing.ts";
 
 import {
   CHART_STAGES,
@@ -10,6 +11,9 @@ import {
   chainSummary,
   chartProposals,
   decisionsOwed,
+  earliestDueFollowUp,
+  nextClosingWindow,
+  inactiveProjectSteps,
   dependants,
   dependencyDepth,
   cycleFor,
@@ -19,6 +23,7 @@ import {
   ganttRows,
   gateParent,
   graphLayout,
+  graphStatusLabel,
   laneOrder,
   lockedSteps,
   nextStage,
@@ -224,6 +229,7 @@ test("toChartSteps drops self-edges and edges to cards that are gone", () => {
     "2026-07-31",
   );
   assert.deepEqual(steps[0].needs, []);
+  assert.equal(steps[0].missingPrerequisite, true);
 });
 
 // Acceptance test 5 (I3): a card whose only blocker is external derives without
@@ -431,14 +437,15 @@ test("a pinned primary or human-authored edge is never volunteered for the cut",
   assert.equal(proposal?.action?.type, "trace", "the operator picks inside the cycle card");
 });
 
-test("a backwards edge between pipeline lanes is proposed with the lane to move to", () => {
+test("a dependency in a later lane routes to inspection without proposing a task transition", () => {
   const steps = [
     step("late", { stage: "review" }),
     step("early", { stage: "backlog", needs: ["late"] }),
   ];
   const backwards = chartProposals(steps).find((p) => p.kind === "backwards");
   assert.ok(backwards, "expected a backwards-edge proposal");
-  assert.deepEqual(backwards?.action, { type: "move-stage", stepId: "early", stage: "blocked" });
+  assert.deepEqual(backwards?.action, { type: "trace", stepId: "early" });
+  assert.equal(backwards?.actionLabel, "Inspect dependency");
 });
 
 test("blocked and done never produce backwards advice", () => {
@@ -474,6 +481,15 @@ test("an overdue step with nothing behind it is not a stalled leg", () => {
   assert.deepEqual(stalled?.action, { type: "trace", stepId: "a" });
 });
 
+test("settled dependencies do not generate stalled or backwards proposals", () => {
+  const overdue = step("late", { stage: "review", state: "overdue" });
+  const downstream = (["resolved", "waived"] as const).map(state => step(state, {
+    stage: "backlog",
+    edges: [{ needs: overdue.id, state, origin: "human", primary: false, pinned: false }],
+  }));
+  assert.deepEqual(chartProposals([overdue, ...downstream]), []);
+});
+
 test("a sound chart proposes nothing", () => {
   const steps = [step("a", { stage: "backlog" }), step("b", { stage: "running", needs: ["a"] })];
   assert.deepEqual(chartProposals(steps), []);
@@ -485,6 +501,14 @@ test("a loop recommends cutting the weakest edge, naming it", () => {
   const steps = [step("a", { needs: ["b"] }), step("b", { needs: ["a"] })];
   const rec = stepRecommendation(steps[0], steps);
   assert.deepEqual(rec.action, { type: "cut-dependency", stepId: "a", needs: "b" });
+});
+
+test("cycle findings distinguish recorded links from unresolved dependencies", () => {
+  const steps = [step("a", { needs: ["b"] }), step("b", {
+    edges: [{ needs: "a", origin: "human", state: "resolved", primary: false, pinned: false }],
+  })];
+  assert.match(stepRecommendation(steps[0], steps).text, /1 of 2 links unresolved/);
+  assert.match(chartProposals(steps).find(item => item.kind === "cycle")!.text, /1 of 2 links unresolved/);
 });
 
 test("an overdue blocker outranks everything else the step could be told", () => {
@@ -511,16 +535,31 @@ test("a step is only 'unblocked' once every parent has landed", () => {
   assert.deepEqual(go.action, { type: "move-stage", stepId: "b", stage: "inbox" });
 });
 
+test("a visible completed parent cannot establish completion of an unavailable prerequisite", () => {
+  const landed = step("landed", { stage: "done", state: "done" });
+  for (const task of [
+    step("draft", { needs: ["landed", "outside-scope"] }),
+    step("draft", { needs: ["landed"], missingPrerequisite: true }),
+  ]) {
+    const visible = [landed, task];
+    assert.equal(chartProposals(visible).some(p => p.kind === "unblocked"), false);
+    assert.equal(graphStatusLabel(task, new Set(visible.map(step => step.id))), "Prerequisite unavailable");
+    const recommendation = stepRecommendation(task, visible);
+    assert.match(recommendation.text, /prerequisite is unavailable/);
+    assert.deepEqual(recommendation.action, { type: "review-card", stepId: "draft" });
+  }
+});
+
 test("a step nothing blocks and nothing waits on is left alone, with no action", () => {
   const rec = stepRecommendation(step("a"), [step("a")]);
   assert.equal(rec.action, null);
   assert.equal(rec.actionLabel, null);
-  assert.match(rec.text, /not costing you anything/);
+  assert.match(rec.text, /Recorded stage/);
 });
 
-test("the head of the critical path is called out once two things wait on it", () => {
+test("fan-out reports linked downstream steps", () => {
   const steps = [step("a"), step("b", { needs: ["a"] }), step("c", { needs: ["a"] })];
-  assert.match(stepRecommendation(steps[0], steps).text, /critical path/);
+  assert.match(stepRecommendation(steps[0], steps).text, /2 downstream steps/);
 });
 
 // ── Decisions ────────────────────────────────────────────────────────────────
@@ -530,12 +569,22 @@ test("decisionsOwed reads real needsHuman cards, most-blocking first", () => {
     step("quiet", { needsHuman: true, updatedAt: "2026-07-30T00:00:00.000Z" }),
     step("loud", { needsHuman: true, notes: "  which way?  " }),
     step("waiting", { needs: ["loud"] }),
+    step("finished", { needs: ["quiet"], stage: "done" }),
+    ...(["resolved", "waived"] as const).map(state => step(state, {
+      edges: [{ needs: "quiet", origin: "human", state, primary: false, pinned: false }],
+    })),
     step("normal"),
   ];
   const owed = decisionsOwed(steps);
   assert.deepEqual(owed.map((d) => d.stepId), ["loud", "quiet"]);
+  assert.deepEqual(owed.map(item => item.blocking.map(child => child.id)), [["waiting"], []]);
   assert.equal(owed[0].framing, "which way?");
   assert.equal(owed[1].framing, null, "a card with no notes carries no framing, and says so");
+});
+
+test("a human-authored approval remains visible after the attention flag clears", () => {
+  const owed = decisionsOwed([step("approval", { needsHuman: false, requiresApproval: true })]);
+  assert.deepEqual(owed.map((decision) => decision.stepId), ["approval"]);
 });
 
 test("a finished card is never owed even when the flag is still set", () => {
@@ -674,7 +723,7 @@ test("graphLayout puts a step to the right of what it waits on", () => {
   assert.equal(layout.positions.b.column, 1);
   assert.deepEqual(
     layout.rankLabels.map((rank) => rank.label),
-    ["Can start now", "After 1 step"],
+    ["First steps", "After 1 step"],
   );
 });
 
@@ -683,6 +732,11 @@ test("graphLayout draws the diamond with every edge and max-over-parents columns
     [step("d"), step("b", { needs: ["d"] }), step("c", { needs: ["d"] }), step("a", { needs: ["b", "c"] })],
     { nodeWidth: 100, nodeHeight: 50, columnGap: 40, rowGap: 10, chain: new Set() },
   );
+  const traced = graphLayout(
+    [step("d"), step("b", { needs: ["d"] }), step("c", { needs: ["d"] }), step("a", { needs: ["b", "c"] })],
+    { nodeWidth: 100, nodeHeight: 50, columnGap: 40, rowGap: 10, chain: new Set(["d", "c", "a"]) },
+  );
+  assert.deepEqual(traced.positions, layout.positions);
   assert.equal(layout.positions.a.column, 2);
   assert.equal(layout.edges.length, 4);
 });
@@ -766,3 +820,88 @@ test("chainSummary counts what is idle behind the hold, not the chain length", (
 });
 
 console.log("chart-room-model.test.ts OK");
+
+test("graph labels keep unresolved approval, incomplete blockers and clear dependencies distinct", () => {
+  const steps = toChartSteps([
+    card("gate", { nextStep: { requiresApproval: true } }),
+    card("missing", { status: "blocked" }),
+    card("clear"),
+    card("complete", { status: "done", nextStep: { requiresApproval: true } }),
+  ], "2026-07-31");
+  assert.deepEqual(steps.map(step => graphStatusLabel(step)), ["Awaiting approval", "Blocker details incomplete", "Dependencies clear", "Done"]);
+});
+
+test("a finished parent cannot clear an independent approval or external wait", () => {
+  const parent = step("parent", { stage: "done", state: "done" });
+  const external = { kind: "external" as const, label: "Await vendor receipt", state: "unresolved" as const, primary: true, pinned: false };
+  for (const child of [
+    step("child", { needs: [parent.id], requiresApproval: true }),
+    step("child", { needs: [parent.id], external: [external] }),
+  ]) {
+    const steps = [parent, child];
+    assert.deepEqual(stepRecommendation(child, steps).action, { type: "review-card", stepId: child.id });
+    assert.equal(chartProposals(steps).some(proposal => proposal.kind === "unblocked"), false);
+  }
+});
+
+test("follow-up priority uses the earliest outstanding external wait as of the snapshot", () => {
+  const wait = (id: string, day: string, resolved = false) => step(id, { external: [{
+    kind: "external", label: id, state: resolved ? "resolved" : "unresolved", primary: true, pinned: false,
+    followUpAt: day + "T12:00:00Z",
+  }] });
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const rows = [wait("future", "2026-12-07"), wait("closed", "2026-12-01", true), wait("today", "2026-12-06"), wait("older", "2026-12-03")];
+  assert.equal(earliestDueFollowUp(rows, now)?.step.id, "older");
+  assert.equal(earliestDueFollowUp(rows.slice(0, 2), now), null);
+});
+
+test("inactivity uses each project's threshold at the evaluation time", () => {
+  const asOf = Date.parse("2026-08-07T00:00:00Z");
+  const thresholds = new Map([["weekly", 7], ["monthly", 30]]);
+  const steps = [
+    step("review", { project: "weekly" }), step("other", { project: "monthly" }),
+    step("unknown", { project: "unset" }), step("no-project"),
+    step("closed", { project: "weekly", stage: "done" }),
+    step("undated", { project: "weekly", updatedAt: "" }),
+  ];
+  assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf).map(({ step, ageDays }) => [step.id, ageDays]), [["review", 7]]);
+  assert.deepEqual(inactiveProjectSteps(steps, thresholds, asOf - 1), []);
+});
+
+test("closing windows use seven local calendar dates and stable task ordering", () => {
+  const now = new Date(2026, 11, 30, 23, 59);
+  const rows = [
+    step("done", { endDate: "2026-12-30", stage: "done" }),
+    step("expired", { endDate: "2026-12-29" }),
+    step("later", { endDate: "2027-01-06" }),
+    step("z", { endDate: "2027-01-05" }),
+    step("a", { endDate: "2027-01-05" }),
+  ];
+  assert.equal(nextClosingWindow(rows, now)?.id, "a");
+  assert.equal(nextClosingWindow(rows.slice(0, 3), now), undefined);
+});
+
+test("Astra briefing ranks consequences, distinct transitive impact, time and lexical ID", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const lead = (steps: ChartStep[]) => leadingFinding(steps, chartProposals(steps), [], now, id => id ?? "unassigned");
+  const flag = step("flag", { needsHuman: true });
+  const gate = step("gate", { requiresApproval: true });
+  const wait = step("wait", { external: [{ kind: "external", label: "Reply", state: "unresolved", primary: true, pinned: false, followUpAt: now.toISOString() }] });
+  const cycle = [step("loop-a", { needs: ["loop-b"] }), step("loop-b", { needs: ["loop-a"] })];
+  assert.equal(lead([flag, wait])?.step.id, "wait");
+  assert.equal(lead([flag, ...cycle, wait])?.tier, 2);
+  assert.equal(lead([...cycle].reverse())?.step.id, "loop-a");
+  assert.equal(lead([cycle[0], { ...cycle[1], updatedAt: "2019-01-01" }])?.step.id, "loop-b");
+  assert.equal(lead([...cycle, wait, gate])?.step.id, "gate");
+  const urgent = step("soon", { endDate: "2026-12-08" });
+  const later = step("later", { endDate: "2026-12-09" });
+  assert.equal(lead([flag, urgent, later])?.step.id, "soon");
+  assert.equal(lead([flag, later])?.step.id, "flag");
+  const older = step("older", { requiresApproval: true, updatedAt: "2020-01-01" });
+  const diamond = [step("left", { needs: ["gate"] }), step("right", { needs: ["gate"] }), step("end", { needs: ["left", "right"] })];
+  assert.deepEqual(lead([older, gate, ...diamond])?.affected.map(step => step.id), ["left", "right", "end"]);
+  assert.equal(lead([older, gate, ...diamond])?.downstream, 3);
+  assert.equal(lead([older, gate, ...diamond])?.step.id, "gate");
+  assert.equal(lead([gate, older])?.step.id, "older");
+  assert.equal(lead([gate, { ...gate, id: "aaa" }])?.step.id, "aaa");
+});

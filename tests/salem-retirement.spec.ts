@@ -13,7 +13,7 @@ for (const entry of ["primary", "split", "event"] as const) {
       if (path.startsWith("/api/salem") || path === "/api/chat/send") requests.push(path);
     });
     const mode = entry === "split" ? "light" : "dark";
-    const theme = entry === "event" ? "tide" : "coven";
+    const theme = entry === "event" ? "claymorphism" : "coven";
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(({ key, raw, mode, theme }) => {
       // Seed once so reloads cannot hide an accidental write by the application.

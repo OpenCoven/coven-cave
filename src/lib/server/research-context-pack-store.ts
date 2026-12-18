@@ -34,6 +34,7 @@ import {
 } from "../research-context-pack.ts";
 import { assertExclusivePathOwnershipSync } from "./client-v1/path-ownership.ts";
 import { withProcessIntentLock } from "./process-intent-lock.ts";
+import { syncDirectory } from "./atomic-write.ts";
 
 export const MAX_CONTEXT_PACK_BLOB_BYTES = 512 * 1024 * 1024;
 export const MAX_CONTEXT_PACK_RECORDS = 100_000;
@@ -152,19 +153,6 @@ function readFlags(): number {
 
 function exclusiveWriteFlags(): number {
   return constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | noFollowFlag();
-}
-
-async function syncDirectory(directory: string): Promise<void> {
-  let handle: FileHandle | null = null;
-  try {
-    handle = await open(directory, constants.O_RDONLY);
-    await handle.sync();
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "";
-    if (!["EINVAL", "EISDIR", "ENOTSUP"].includes(code)) throw error;
-  } finally {
-    await handle?.close().catch(() => {});
-  }
 }
 
 async function ensureRealDirectory(
@@ -643,15 +631,6 @@ export async function reconcileRestoredContextPacks(options: {
     }
   }
   return { validated, invalid };
-}
-
-export function withContextPackMaintenanceLock<T>(
-  rootInput: string,
-  operation: () => Promise<T>,
-): Promise<T> {
-  return openLayout(rootInput).then((layout) =>
-    withProcessIntentLock({ intentsDirectory: layout.locksDir, label: "context-pack-maintenance" }, operation),
-  );
 }
 
 export { validatePackId };

@@ -27,7 +27,7 @@ describe("SessionTraceOverlay", () => {
     assert.match(source, /traceEventTone\(event\.kind\)/, "each event derives a tone");
     assert.match(source, /trace-kind trace-kind--\$\{tone\}/, "kind chip carries the tone class");
     assert.match(source, /summarizeTracePayload\(event\.payload_json\)/, "payloads are distilled to one line");
-    assert.match(source, /<details className="trace-item__raw">/, "full payloads stay reachable via disclosure");
+    assert.match(source, /<Disclosure className="trace-item__raw" summary="Payload" preview=\{disclosureCount\(raw.length, "character"\)\}>/, "full payloads stay reachable via disclosure");
     assert.match(traceCss, /\.trace-kind--error\s*\{/, "error tone style exists");
     assert.match(traceCss, /\.trace-item__marker\s*\{/, "timeline markers are styled");
   });

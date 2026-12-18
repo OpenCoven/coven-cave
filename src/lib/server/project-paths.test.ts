@@ -1,28 +1,19 @@
 // @ts-nocheck
+import { captureTestEnv } from "../testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-const originalEnv = {
-  COVEN_HOME: process.env.COVEN_HOME,
-  COVEN_WORKSPACES_ROOT: process.env.COVEN_WORKSPACES_ROOT,
-  COVEN_WORKSPACE_ROOT: process.env.COVEN_WORKSPACE_ROOT,
-  WORKSPACE_ROOT: process.env.WORKSPACE_ROOT,
-  NEXT_PUBLIC_WORKSPACE_ROOT: process.env.NEXT_PUBLIC_WORKSPACE_ROOT,
-  OPENCLAW_WORKSPACE_ROOT: process.env.OPENCLAW_WORKSPACE_ROOT,
-  CAVE_PROJECTS_PATH_OVERRIDE: process.env.CAVE_PROJECTS_PATH_OVERRIDE,
-};
-
-function restoreEnv() {
-  for (const [key, value] of Object.entries(originalEnv)) {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-  }
-}
+const restoreEnv = captureTestEnv(
+  "COVEN_HOME",
+  "COVEN_WORKSPACES_ROOT",
+  "COVEN_WORKSPACE_ROOT",
+  "WORKSPACE_ROOT",
+  "NEXT_PUBLIC_WORKSPACE_ROOT",
+  "OPENCLAW_WORKSPACE_ROOT",
+  "CAVE_PROJECTS_PATH_OVERRIDE",
+);
 
 const tmp = await mkdtemp(path.join(tmpdir(), "coven-project-paths-"));
 

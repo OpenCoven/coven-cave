@@ -1,3 +1,4 @@
+import { runProcessWrite } from "./server/keyed-transaction-lock.ts";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -89,16 +90,8 @@ export async function loadSubscriptions(): Promise<GithubSubscriptions> {
 
 // Serialize read-modify-write sequences (same rationale as withInboxLock).
 // Attached to globalThis so the chain survives Next.js dev hot-reloads.
-declare global {
-  // eslint-disable-next-line no-var
-  var __githubSubsWriteChain: Promise<unknown> | undefined;
-}
-
 export function withSubscriptionsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalThis.__githubSubsWriteChain ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  globalThis.__githubSubsWriteChain = next.catch(() => undefined);
-  return next;
+  return runProcessWrite("__githubSubsWriteChain", fn);
 }
 
 export async function saveSubscriptions(subs: GithubSubscriptions): Promise<void> {

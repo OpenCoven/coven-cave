@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 const tab = await readFile(new URL("./familiar-studio-memory-tab.tsx", import.meta.url), "utf8");
 assert.match(tab, /FamiliarsMemoryView/, "memory tab embeds the memory view");
 assert.match(tab, /lockToFamiliar/, "memory tab scopes to one familiar");
-// The standalone studio drawer was removed; Settings → Familiars (the inline
-// panel) is the single source of truth and registers the tabs.
-const studio = await readFile(new URL("./familiar-studio-inline.tsx", import.meta.url), "utf8");
-assert.match(studio, /id: "memory"/, "the Settings familiar panel registers a memory tab");
+const settings = await readFile(new URL("./familiar-tab-settings.tsx", import.meta.url), "utf8");
+assert.match(settings, /id: "memory"/, "Familiar Settings registers a Memory tab");
+assert.match(settings, /<FamiliarStudioMemoryTab familiar=\{familiar\} allFamiliars=\{familiars\}/);
+assert.match(tab, /<FamiliarDailyNotes familiar=\{familiar\} \/>/, "Add note uses the real per-familiar notes editor");
+assert.match(tab, />\s*Add note\s*</, "Memory exposes the handoff's Add note action");
+assert.match(tab, /breadcrumb=\{\["Familiars", familiar\.display_name, "Add note"\]\}/, "Notes open in the shared modal");
 console.log("familiar-studio-memory-tab.test: ok");

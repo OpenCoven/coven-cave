@@ -11,9 +11,13 @@ import {
 import { CLIENT_V1_LIMITS } from "@/lib/server/client-v1/contract.ts";
 import { encodeClientV1Cursor } from "@/lib/server/client-v1/pagination.ts";
 import type { ClientV1ReadSources } from "@/lib/server/client-v1/read-sources.ts";
-import { createClientV1Runtime, type ClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
+import { createClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
 import { createClientV1HpkeTestClient } from "@/lib/server/client-v1/testing/hpke-client.ts";
-import { withClientV1HpkeRouteTestAuthority } from "@/lib/server/client-v1/testing/route-authority.ts";
+import {
+  clientV1RouteRuntimeFixture,
+  withClientV1HpkeRouteTestAuthority,
+} from "@/lib/server/client-v1/testing/route-authority.ts";
+import { clientV1ReadSourcesFixture } from "@/lib/server/client-v1/testing/read-sources.ts";
 import { LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
 
 import { createClientV1ConversationMessagesGetHandler } from "./route.ts";
@@ -52,18 +56,10 @@ const BRANCHED: ConversationFile = {
 };
 
 function sources(overrides: Partial<ClientV1ReadSources> = {}): ClientV1ReadSources {
-  const unsupported = async (): Promise<never> => {
-    throw new Error("unsupported read source for this route");
-  };
-  return {
-    listFamiliars: unsupported,
-    listProjects: unsupported,
-    listConversations: unsupported,
+  return clientV1ReadSourcesFixture({
     loadConversation: async (id) => (id === "conversation-1" ? BRANCHED : null),
-    loadFamiliarContract: unsupported,
-    readFamiliarAnalytics: unsupported,
     ...overrides,
-  };
+  });
 }
 
 function request(id: string, headers: Record<string, string> = {}, query = ""): Request {
@@ -77,23 +73,7 @@ function context(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
-async function withRuntime<T>(
-  scopes: ("chat:read" | "chat:write")[],
-  body: (runtime: ClientV1Runtime, bearer: string) => Promise<T>,
-): Promise<T> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    const runtime = createClientV1Runtime({ credentialRoot: root, loopbackSecret: STAMP });
-    const issued = await runtime.credentialStore.issue({
-      appName: "OpenCoven Chat",
-      installationId: "chat-install-1",
-      scopes,
-    });
-    return await body(runtime, issued.bearer);
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
-}
+const withRuntime = clientV1RouteRuntimeFixture(scratchPrefix, STAMP);
 
 test("messages are the live branch in chronological order, not the stored array", async () => {
   await withRuntime(["chat:read"], async (runtime, bearer) => {

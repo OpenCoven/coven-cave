@@ -4,11 +4,7 @@
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
-.update-release-notes > summary {
-  cursor: pointer;
-  border-radius: var(--radius-control);
-}
-.update-release-notes[open] {
+.update-release-notes[data-expanded="true"] {
   flex-basis: 100%;
   order: 1;
 }

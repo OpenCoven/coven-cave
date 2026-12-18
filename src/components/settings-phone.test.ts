@@ -111,8 +111,7 @@ test("Phone preserves production pairing and settings behavior", () => {
   assert.match(component, /fetch\("\/api\/mobile-permissions"/);
   assert.match(component, /method: "PATCH"/);
   assert.match(component, /useAnnouncer/);
-  assert.match(component, /className=\{`settings-switch focus-ring/);
-  assert.match(component, /settings-switch__knob/);
+  assert.match(component, /<Switch\s+checked=\{checked\}[\s\S]*?disabled=\{disabled\}[\s\S]*?onCheckedChange=\{onChange\}/);
 });
 
 test("Phone never promotes prototype-only device facts to production UI", () => {

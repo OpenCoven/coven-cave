@@ -44,3 +44,11 @@ test("page deep links support supplemental primary and secondary pages", () => {
     assert.equal(readSplitSideParam(), "left");
   });
 });
+
+test("legacy Home deep links normalize before opening primary or split panes", () => {
+  withSearch("?mode=home&split=home&splitSide=left", () => {
+    assert.equal(readModeParam(), "chat");
+    assert.equal(readSplitPageParam(), "chat");
+    assert.equal(readSplitSideParam(), "left");
+  });
+});

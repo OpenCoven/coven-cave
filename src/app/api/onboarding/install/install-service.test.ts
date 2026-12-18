@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { MANAGED_NODE_VERSION, nodeArchiveFor } from "@/lib/onboarding-prerequisites";
+import { detectedCovenNpmLauncher } from "@/lib/opencoven-tools-status";
 import { globalNpmInstallOwner } from "@/lib/server/global-npm-install-lane";
 import { installManagedNodeToolchain, managedNodePaths } from "@/lib/server/managed-node-toolchain";
 import { ensureOnboardingCoreTools } from "@/lib/server/onboarding-core-tools";
 import {
-  canRepairDetectedCovenWithHostNpm,
   classifyOnboardingInstallFailure,
   installerErrorCode,
   installStartErrorMessage,
@@ -99,11 +99,34 @@ test("cancellation during final Node verification stops setup even if reinspecti
   }
 });
 
-test("Coven CLI repair uses host npm only for Windows npm command shims", () => {
-  assert.equal(canRepairDetectedCovenWithHostNpm("C:\\Users\\coven.cmd", "win32"), true);
-  assert.equal(canRepairDetectedCovenWithHostNpm("C:\\Users\\coven.bat", "win32"), true);
-  assert.equal(canRepairDetectedCovenWithHostNpm("C:\\Program Files\\Coven\\coven.exe", "win32"), false);
-  assert.equal(canRepairDetectedCovenWithHostNpm("/usr/local/bin/coven", "linux"), true);
+test("Windows native executables use the managed lane and npm shims retain their prefix", async () => {
+  for (const shim of [String.raw`C:\Users\coven.cmd`, String.raw`C:\Users\coven.bat`]) {
+    assert.equal(await detectedCovenNpmLauncher(shim, "win32"), shim);
+  }
+  assert.equal(await detectedCovenNpmLauncher(String.raw`C:\Program Files\Coven\coven.exe`, "win32"), null);
+});
+
+test("a standalone Coven installed by Chat keeps its executable during Cave setup", { skip: process.platform === "win32" }, async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), "cave-existing-cli-"));
+  try {
+    const prefix = await realpath(temp);
+    const launcher = path.join(prefix, "bin", "coven");
+    const pkg = path.join(prefix, "lib", "node_modules", "@opencoven", "cli");
+    const entry = path.join(pkg, "bin", "coven.js");
+    await mkdir(path.dirname(launcher), { recursive: true });
+    await writeFile(launcher, "standalone executable");
+    assert.equal(await detectedCovenNpmLauncher(launcher), null);
+    await mkdir(path.dirname(entry), { recursive: true });
+    await writeFile(entry, "package entry");
+    await writeFile(path.join(pkg, "package.json"), JSON.stringify({ name: "@opencoven/cli", bin: { coven: "bin/coven.js" } }));
+    assert.equal(await detectedCovenNpmLauncher(entry), null, "the public launcher is still a separate binary");
+    await rm(launcher);
+    await symlink(entry, launcher);
+    assert.equal(await detectedCovenNpmLauncher(launcher), launcher);
+    assert.equal(await detectedCovenNpmLauncher(entry), launcher);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
 });
 
 const cases = [

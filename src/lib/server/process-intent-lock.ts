@@ -13,10 +13,10 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 const INTENT_NAME =
-  /^(\d{24})-(\d+)-([a-f0-9]{16})-([a-f0-9]+)\.lock$/;
+  /^\d{24}-(\d+)-([a-f0-9]{16})-[a-f0-9]+\.lock$/;
 // Lamport's "choosing" marker. It carries no order field on purpose: it exists
 // only during the window in which its owner has not yet published one.
-const CHOOSING_NAME = /^(\d+)-([a-f0-9]{16})-([a-f0-9]+)\.choosing$/;
+const CHOOSING_NAME = /^(\d+)-([a-f0-9]{16})-[a-f0-9]+\.choosing$/;
 const execFileAsync = promisify(execFile);
 const pendingIntentRemovals = new Map<
   string,
@@ -146,26 +146,11 @@ function identityHash(identity: string): string {
   return createHash("sha256").update(identity).digest("hex").slice(0, 16);
 }
 
-function intentOwner(
-  name: string,
-): { pid: number; startIdentityHash: string } | null {
-  const match = INTENT_NAME.exec(name);
-  if (!match) return null;
-  const pid = Number(match[2]);
-  return Number.isSafeInteger(pid) && pid > 0
-    ? { pid, startIdentityHash: match[3] }
-    : null;
-}
-
-function choosingOwner(
-  name: string,
-): { pid: number; startIdentityHash: string } | null {
-  const match = CHOOSING_NAME.exec(name);
+function lockOwner(name: string, pattern: RegExp): { pid: number; startIdentityHash: string } | null {
+  const match = pattern.exec(name);
   if (!match) return null;
   const pid = Number(match[1]);
-  return Number.isSafeInteger(pid) && pid > 0
-    ? { pid, startIdentityHash: match[2] }
-    : null;
+  return Number.isSafeInteger(pid) && pid > 0 ? { pid, startIdentityHash: match[2] } : null;
 }
 
 export type ProcessIntentLockOptions = {
@@ -327,7 +312,7 @@ export async function acquireProcessIntentLock(
         let chooserIsLive = false;
         for (const entry of entries) {
           if (entry === choosingName) continue;
-          const chooser = choosingOwner(entry);
+          const chooser = lockOwner(entry, CHOOSING_NAME);
           if (!chooser) continue;
           const chooserIdentity = await processStartIdentity(chooser.pid);
           assertBeforeDeadline(deadline, options.label);
@@ -354,7 +339,7 @@ export async function acquireProcessIntentLock(
           continue;
         }
         const names = entries
-          .filter((name) => intentOwner(name) !== null)
+          .filter((name) => lockOwner(name, INTENT_NAME) !== null)
           .sort();
         assertBeforeDeadline(deadline, options.label);
         const oldest = names[0];
@@ -367,7 +352,7 @@ export async function acquireProcessIntentLock(
           };
         }
         if (oldest) {
-          const owner = intentOwner(oldest)!;
+          const owner = lockOwner(oldest, INTENT_NAME)!;
           const currentIdentity = await processStartIdentity(owner.pid);
           assertBeforeDeadline(deadline, options.label);
           // Never infer death from age: only a dead PID or a demonstrably

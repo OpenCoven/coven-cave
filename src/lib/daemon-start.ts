@@ -1,3 +1,4 @@
+import { MOBILE_GATEWAY_RECOVERY, mobileGatewayFailureFromStderr, type MobileGatewayFailure } from "./daemon-mobile-gateway-failure.ts";
 import { execFile, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { promisify } from "node:util";
 import { callDaemonTarget, localDaemonTarget, socketPath } from "./coven-daemon.ts";
@@ -82,6 +83,7 @@ export type DaemonStartResult =
     code:
       | "spawn_failed"
       | "runner_exited"
+      | MobileGatewayFailure
       | "readiness_timeout"
       | "runtime_incompatible"
       | "restart_throttled"
@@ -963,12 +965,13 @@ async function runLocalDaemonStartCore({
   // evidence that cleanup worked, not that the launcher exited before its
   // readiness deadline.
   const runnerExitedBeforeCleanup = exitCode !== undefined;
+  const gatewayFailure = runnerExitedBeforeCleanup ? mobileGatewayFailureFromStderr(stderr) : undefined;
   const cleanup = await terminateLaunchTree(child);
   // The preflight above cannot close the window between its probe and the
   // daemon's bind, and it never runs at all for `restart`. When the launcher
   // itself blames the address, that is a better answer than the exit it caused:
   // "the launcher exited" describes the symptom, this describes the cause.
-  if (reportsDaemonAddressInUse(stdout, stderr)) {
+  if (!gatewayFailure && reportsDaemonAddressInUse(stdout, stderr)) {
     return {
       ok: false,
       code: "address_in_use",
@@ -985,7 +988,9 @@ async function runLocalDaemonStartCore({
   }
   if (runnerExitedBeforeCleanup) {
     return {
-      ok: false, code: "runner_exited", error: "daemon launcher exited before health became ready",
+      ok: false,
+      code: gatewayFailure ?? "runner_exited",
+      error: gatewayFailure ? MOBILE_GATEWAY_RECOVERY[gatewayFailure] : "daemon launcher exited before health became ready",
       stdout: sanitizeDaemonStartDiagnostic(stdout), stderr: sanitizeDaemonStartDiagnostic(stderr),
       status: 500, readinessAttempts: readiness.attempts + 1, elapsedMs: Date.now() - startedAt, launchMode, exitCode, cleanup,
     };

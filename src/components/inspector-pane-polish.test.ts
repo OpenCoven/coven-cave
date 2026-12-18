@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(resolve(here, "./inspector-pane.tsx"), "utf8");
+const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const chatSurface = readFileSync(resolve(here, "./chat-surface.tsx"), "utf8");
 
 test("the pane is memory-only — the familiar section moved to its own surface", () => {
@@ -17,8 +18,8 @@ test("the pane is memory-only — the familiar section moved to its own surface"
   assert.doesNotMatch(src, /FamiliarIdentityHero|FamiliarCapabilityPanel/, "no familiar-tab rendering remains in the pane");
   assert.doesNotMatch(src, /FamiliarAnalyticsView|InboxTab|SnoozeMenu/, "no analytics or automations rendering remains");
   assert.match(
-    chatSurface,
-    /<ChatFamiliarView[\s\S]*?familiar=\{activeFamiliar\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{startFamiliarHeroChat\}/,
+    workspace,
+    /mode === "familiar"[\s\S]*?<ChatFamiliarView familiar=\{active\}[\s\S]*?daemonRunning=\{daemonRunning\}[\s\S]*?onStartChat=\{familiarId => startWorkspaceChat\(\{ familiarId \}\)\}/,
     "the chat surface's Familiar tab mounts the purpose-built view (presence threaded)",
   );
   assert.doesNotMatch(chatSurface, /INSPECTOR_SECTIONS/, "the promoted right-panel section strip is gone");

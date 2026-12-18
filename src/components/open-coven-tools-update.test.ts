@@ -32,6 +32,8 @@ assert.match(src, /tool\.outdated/, "tool state still distinguishes available up
 assert.match(src, /tool\.compatible/, "tool state still distinguishes Cave compatibility");
 assert.match(src, /tool\.minimumVersion/, "tool state includes the minimum compatible version");
 assert.match(src, /tool\.installCommand/, "tool rows expose a copyable install/update command");
+assert.match(src, /confirmInstall: true, updateCli: true/, "Settings explicitly requests the published CLI instead of the setup pin");
+assert.match(src, /Check and update/, "current installations expose the in-app update check");
 assert.match(src, /Copy command/, "tool rows can copy the exact update command");
 assert.match(src, /import \{[\s\S]*toolStatusText,[\s\S]*\} from "@\/lib\/opencoven-tools-status-display"/, "tool status text is centralized in the shared verification-state helper");
 assert.doesNotMatch(src, /latestCheckText\(tool, stale\)/, "freshness appears once in the footer");

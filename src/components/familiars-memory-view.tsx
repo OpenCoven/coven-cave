@@ -28,6 +28,7 @@ import {
   PopoverLabel,
 } from "@/components/ui/popover";
 import {
+  formatClock,
   formatTimestamp,
   readDateTimePrefs,
   useDateTimePrefs,
@@ -42,6 +43,8 @@ import {
   buildMemoryRows,
   groupMemoryRows,
   memoryListPresentation,
+  memoryTimelineDays,
+  memoryUsesTimeline,
   reconcileMemorySelection,
   type FileMemoryRow,
   type MemoryRow,
@@ -103,7 +106,7 @@ export function FamiliarsMemoryView({
   compact,
   feed,
 }: Props) {
-  useDateTimePrefs();
+  const dateTimePrefs = useDateTimePrefs();
   const [filesState, setFilesState] = useState<FilesState>({
     state: "loading",
     entries: [],
@@ -141,6 +144,7 @@ export function FamiliarsMemoryView({
   const [fileLimit, setFileLimit] = useState(FILE_PAGE);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const sourceSummaryId = useId();
+  const timelineId = useId();
   const filtersTriggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mountedRef = useRef(true);
@@ -398,9 +402,15 @@ export function FamiliarsMemoryView({
     [fileLimit, unifiedRows],
   );
 
-  const renderRow = (row: MemoryRow) => {
+  const renderRow = (row: MemoryRow, onTimeline = false) => {
     const common = {
       age: age(row.sortTime),
+      timeline: onTimeline
+        ? {
+            time: formatClock(row.sortTime, dateTimePrefs),
+            stamp: `${formatTimestamp(row.sortTime, dateTimePrefs)} · ${age(row.sortTime)}`,
+          }
+        : undefined,
       selected: selectedRowId === row.rowId,
       onSelect: () => selectMemoryRow(row.rowId),
       onExpand: () => setExpandRow(row),
@@ -823,9 +833,29 @@ export function FamiliarsMemoryView({
                     icon="ph:brain"
                     headline="No memories match this view."
                   />
-                ) : listPresentation === "unavailable" ? null : groupMode === "none" ? (
+                ) : listPresentation === "unavailable" ? null : memoryUsesTimeline(sortMode, groupMode) ? (
+                  // In date order the memories read as days on a line (#7095).
+                  <ol className="fm-timeline" aria-label="Memory timeline">
+                    {memoryTimelineDays(pagedRows, dateTimePrefs).map((day) => {
+                      const headingId = `${timelineId}-${day.key}`;
+                      return (
+                        <li key={day.key} className="fm-timeline__day">
+                          <h4 id={headingId} className="fm-timeline__day-label">
+                            {day.label}
+                            <span className="fm-timeline__day-count">
+                              {day.rows.length === 1 ? "1 memory" : `${day.rows.length} memories`}
+                            </span>
+                          </h4>
+                          <ul className="fm-timeline__entries" aria-labelledby={headingId}>
+                            {day.rows.map((row) => renderRow(row, true))}
+                          </ul>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : groupMode === "none" ? (
                   <ul className="divide-y divide-[var(--border-hairline)]">
-                    {pagedRows.map(renderRow)}
+                    {pagedRows.map((row) => renderRow(row))}
                   </ul>
                 ) : (
                   <div>
@@ -838,21 +868,22 @@ export function FamiliarsMemoryView({
                           </span>
                         </h4>
                         <ul className="divide-y divide-[var(--border-hairline)]">
-                          {group.rows.map(renderRow)}
+                          {group.rows.map((row) => renderRow(row))}
                         </ul>
                       </div>
                     ))}
                   </div>
                 )}
                 {unifiedRows.length > fileLimit ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    fullWidth
+                    leadingIcon="ph:caret-down"
                     onClick={() => setFileLimit((current) => current + FILE_PAGE)}
-                    className="focus-ring flex w-full items-center justify-center gap-1.5 border-t border-[var(--border-hairline)] px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
                   >
-                    <Icon name="ph:caret-down" width={11} />
                     Show more · {fileLimit} of {unifiedRows.length}
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </section>

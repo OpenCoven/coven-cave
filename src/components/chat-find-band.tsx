@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { FamiliarIcon } from "@/components/familiar-icon";
-import { Icon } from "@/lib/icon";
+import { SearchField } from "@opencoven/ui/components/search-field";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import type { TranscriptHit } from "@/lib/transcript-find";
 import type { Familiar } from "@/lib/types";
@@ -93,12 +95,16 @@ export function ChatFindBand({
     inputRef.current?.select();
   }, [open, focusNonce]);
 
-  // Keep the active row visible as Enter / arrows walk the list. `nearest`
-  // so a row already on screen doesn't yank the list around under the reader.
+  // Move only the results list. Scrolling every ancestor can hide the query beneath the mobile header.
   useEffect(() => {
     if (!open) return;
-    const row = listRef.current?.querySelector<HTMLElement>('[data-active="true"]');
-    row?.scrollIntoView({ block: "nearest", behavior: "auto" });
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!list || !row) return;
+    const bounds = list.getBoundingClientRect();
+    const hit = row.getBoundingClientRect();
+    if (hit.top < bounds.top) list.scrollTop += hit.top - bounds.top;
+    else if (hit.bottom > bounds.bottom) list.scrollTop += hit.bottom - bounds.bottom;
   }, [open, activeIndex, hits.length, activeHitKey]);
 
   if (!open) return null;
@@ -123,10 +129,8 @@ export function ChatFindBand({
       }}
     >
       <div className="cave-find-band__controls">
-        <Icon name="ph:magnifying-glass" width={12} className="cave-find-band__glyph" aria-hidden />
-        <input
+        <SearchField
           ref={inputRef}
-          type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => {
@@ -150,61 +154,61 @@ export function ChatFindBand({
           }}
           placeholder="Find in chat…"
           aria-label="Find in conversation"
-          className="cave-find-band__input"
+          className="cave-find-band__query"
         />
-        <button
-          type="button"
-          className="cave-find-band__toggle focus-ring"
-          aria-pressed={matchCase}
-          title="Match case"
-          aria-label="Match case"
-          onClick={onToggleMatchCase}
-        >
-          Aa
-        </button>
-        <button
-          type="button"
-          className="cave-find-band__toggle focus-ring"
-          aria-pressed={wholeWord}
-          title="Whole word"
-          aria-label="Whole word"
-          onClick={onToggleWholeWord}
-        >
-          ab|
-        </button>
-        {/* Tabular so the count does not jitter the controls as it changes. */}
-        <span className="cave-find-band__count" aria-live="polite">
-          {hits.length > 0 ? `${activeIndex + 1}/${hits.length}` : hasQuery ? "0/0" : ""}
-        </span>
-        <button
-          type="button"
-          className="cave-find-band__nav focus-ring"
-          aria-label="Previous match"
-          title="Previous match (shift+enter)"
-          disabled={hits.length === 0}
-          onClick={onPrev}
-        >
-          <Icon name="ph:caret-up" width={10} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="cave-find-band__nav focus-ring"
-          aria-label="Next match"
-          title="Next match (enter)"
-          disabled={hits.length === 0}
-          onClick={onNext}
-        >
-          <Icon name="ph:caret-down" width={10} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="cave-find-band__nav focus-ring"
-          aria-label="Close find"
-          title="Close find (esc)"
-          onClick={onClose}
-        >
-          <Icon name="ph:x" width={10} aria-hidden />
-        </button>
+        <div className="cave-find-band__group" role="group" aria-label="Match options">
+          <CovenButton
+            type="button"
+            density="compact"
+            variant={matchCase ? "secondary" : "ghost"}
+            aria-pressed={matchCase}
+            title="Match case"
+            aria-label="Match case"
+            onClick={onToggleMatchCase}
+          >
+            Aa
+          </CovenButton>
+          <CovenButton
+            type="button"
+            density="compact"
+            variant={wholeWord ? "secondary" : "ghost"}
+            aria-pressed={wholeWord}
+            title="Whole word"
+            aria-label="Whole word"
+            onClick={onToggleWholeWord}
+          >
+            ab|
+          </CovenButton>
+        </div>
+        <div className="cave-find-band__group" role="group" aria-label="Match navigation">
+          {/* Tabular so the count does not jitter the controls as it changes. */}
+          <span className="cave-find-band__count" aria-live="polite">
+            {hits.length > 0 ? `${activeIndex + 1}/${hits.length}` : hasQuery ? "0/0" : ""}
+          </span>
+          <IconButton
+            icon="ph:caret-up"
+            size="sm"
+            aria-label="Previous match"
+            title="Previous match (shift+enter)"
+            disabled={hits.length === 0}
+            onClick={onPrev}
+          />
+          <IconButton
+            icon="ph:caret-down"
+            size="sm"
+            aria-label="Next match"
+            title="Next match (enter)"
+            disabled={hits.length === 0}
+            onClick={onNext}
+          />
+          <IconButton
+            icon="ph:x"
+            size="sm"
+            aria-label="Close find"
+            title="Close find (esc)"
+            onClick={onClose}
+          />
+        </div>
       </div>
 
       {hasQuery ? (
@@ -219,9 +223,11 @@ export function ChatFindBand({
                     aria-posinset={index + 1}
                     aria-setsize={hits.length}
                   >
-                    <button
+                    <CovenButton
                       type="button"
-                      className="cave-find-hit focus-ring"
+                      variant={index === activeIndex ? "secondary" : "ghost"}
+                      density="compact"
+                      className="cave-find-hit"
                       data-active={index === activeIndex ? "true" : undefined}
                       aria-current={index === activeIndex ? "true" : undefined}
                       onClick={() => onSelectHit(index)}
@@ -256,7 +262,7 @@ export function ChatFindBand({
                           </span>
                         ) : null}
                       </span>
-                    </button>
+                    </CovenButton>
                   </li>
                 );
               })}
@@ -303,15 +309,15 @@ export function ChatFindBand({
                 <>
                   Try turning off{" "}
                   {matchCase ? (
-                    <button type="button" className="cave-find-band__link focus-ring" onClick={onToggleMatchCase}>
+                    <CovenButton type="button" variant="link" density="compact" onClick={onToggleMatchCase}>
                       Match case
-                    </button>
+                    </CovenButton>
                   ) : null}
                   {matchCase && wholeWord ? " or " : null}
                   {wholeWord ? (
-                    <button type="button" className="cave-find-band__link focus-ring" onClick={onToggleWholeWord}>
+                    <CovenButton type="button" variant="link" density="compact" onClick={onToggleWholeWord}>
                       Whole word
-                    </button>
+                    </CovenButton>
                   ) : null}
                   , or search every session with <kbd className="cave-find-band__kbd">{platformizeHint("⌘K", keys)}</kbd>.
                 </>

@@ -155,6 +155,8 @@ function operationRequestDetails(operation: ClientV1Operation): {
         method: "GET",
         url: "http://127.0.0.1:3020/api/client/v1/conversations/conversation-1",
       };
+    case "watch.access.read":
+      return { method: "GET", url: "http://127.0.0.1:3020/api/client/v1/watch/access" };
     case "messages.list":
       return {
         method: "GET",

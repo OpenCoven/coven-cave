@@ -115,6 +115,29 @@ completion time. The scope control on the page uses the same four ids
 - **Slices** sort by attempt count descending, then key ascending — a stable
   order that does not reshuffle as ties appear.
 
+### How the section draws them
+
+The charts follow the [chart rules](coven-design-language.md#charts) and plot
+only what the window carries
+(`src/components/familiar-runtime-charts.tsx`, numbers and summaries in
+`src/lib/familiar-runtime-chart-data.ts`).
+
+- **Runs per day** is a stacked bar of completed, failed and cancelled runs per
+  UTC day. Only `7d` and `14d` carry a day series; on `8w` and `all` the chart
+  says so and offers the 14-day window instead of drawing a made-up one.
+  Cancelled runs are hatched as well as grey, so the stack does not depend on
+  colour.
+- **Success rate per day** is a second plot on the same day axis, with its own
+  0 to 100% scale. A count and a percentage do not share a y-axis. A day with
+  no completed or failed run has no rate: the line breaks and no point is
+  drawn, which is different from a 0% day.
+- **Models** and **Harnesses and versions** are one bar per slice, every bar
+  measured against the same 100% track. A slice with no settled attempt shows
+  "Unreported" and no bar. Fewer than five attempts is drawn lighter and
+  labelled "small sample".
+- Every chart has a text summary, keyboard access to each value, and a
+  **Data table** with the same numbers.
+
 `recentAttempts` is capped at 100 (default 50) via `?recent=` on
 `GET /api/familiars/<id>/execution-analytics`, and the section renders the
 first 8 that fall inside the selected window.

@@ -2,7 +2,7 @@
 // #5663: remounting components share familiar-independent JSON.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearSharedJsonFetch, sharedJsonFetch, SHARED_JSON_FRESH_MS } from "./shared-json-fetch.ts";
+import { clearSharedJsonFetch, fetchUncachedJsonOrNull, sharedJsonFetch, SHARED_JSON_FRESH_MS } from "./shared-json-fetch.ts";
 
 function stub(status = 200, body = { ok: true }) {
   const calls = [];
@@ -51,4 +51,22 @@ test("force and expiry ask again; failures are not kept", async () => {
   retry.release();
   await sharedJsonFetch("/api/queue/readiness", { now: () => now });
   assert.equal(retry.calls.length, 1, "a failed answer is asked again");
+});
+
+test("live reads reach the server each time and resolve failures to null", async (t) => {
+  const responses = [Response.json({ revision: 1 }), Response.json({ revision: 2 }),
+    new Response("unavailable", { status: 503 }), new Response("invalid JSON")];
+  const fetchMock = t.mock.method(globalThis, "fetch", async (_url, init) => {
+    assert.deepEqual(init, { cache: "no-store" });
+    const next = responses.shift();
+    if (!next) throw new Error("transport closed");
+    return next;
+  });
+  const read = () => fetchUncachedJsonOrNull("/api/live");
+  assert.deepEqual(await read(), { revision: 1 });
+  assert.deepEqual(await read(), { revision: 2 });
+  assert.equal(await read(), null);
+  assert.equal(await read(), null);
+  assert.equal(await read(), null);
+  assert.equal(fetchMock.mock.callCount(), 5);
 });

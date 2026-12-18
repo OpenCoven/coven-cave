@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  BoardRevisionConflict,
   deleteCard,
   loadBoard,
   OrchestrationValidationError,
@@ -116,8 +117,10 @@ export async function PATCH(
   ) as CardPatch;
   let card;
   try {
-    card = await updateCard(id, patch);
+    const expectedUpdatedAt = req.headers.get("x-cave-expected-updated-at");
+    card = await updateCard(id, patch, expectedUpdatedAt === null ? {} : { expectedUpdatedAt });
   } catch (error) {
+    if (error instanceof BoardRevisionConflict) return NextResponse.json({ ok: false, error: error.message }, { status: 409 });
     if (error instanceof OrchestrationValidationError) {
       return NextResponse.json(
         { ok: false, error: "orchestration_invalid", errors: error.errors },

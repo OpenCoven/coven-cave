@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { parseHarnessAuthFailure, parseHarnessUsageLimit } from "./harness-failure.ts";
+import { createKeyedTransactionLock } from "./server/keyed-transaction-lock.ts";
 import { upstreamFetch } from "./server/upstream-fetch.ts";
 
 const execFileAsync = promisify(execFile);
@@ -382,22 +383,7 @@ function compareSchemaDocumentFreshness(left: CodexSchemaDocument, right: CodexS
   return 0;
 }
 
-const cacheWriteQueues = new Map<string, Promise<void>>();
-
-async function serializeCacheWrite<T>(cachePath: string, action: () => Promise<T>): Promise<T> {
-  const previous = cacheWriteQueues.get(cachePath) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => { release = resolve; });
-  const queued = previous.then(() => current);
-  cacheWriteQueues.set(cachePath, queued);
-  await previous;
-  try {
-    return await action();
-  } finally {
-    release();
-    if (cacheWriteQueues.get(cachePath) === queued) cacheWriteQueues.delete(cachePath);
-  }
-}
+const serializeCacheWrite = createKeyedTransactionLock();
 
 async function waitForCacheLock(ms: number): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, ms));

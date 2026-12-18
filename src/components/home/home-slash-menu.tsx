@@ -1,5 +1,7 @@
 "use client";
 
+import "@/styles/composer-slash-menu.css";
+
 /**
  * HomeSlashMenu — the home composer's inline suggestion popover, shared by
  * the slash-command, /model, and /skill menus. Purely presentational: the

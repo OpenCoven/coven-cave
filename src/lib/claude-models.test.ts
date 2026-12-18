@@ -4,9 +4,8 @@ import {
   CLAUDE_OPUS_5_NATIVE_MODEL,
   claudeOpus5Available,
   claudeOpus55Available,
-  withClaudeOpus55,
   parseClaudeCodeVersion,
-  withClaudeOpus5,
+  withClaudeOpusModels,
 } from "./claude-models.ts";
 
 assert.equal(CLAUDE_OPUS_5_CAVE_ID, "anthropic/claude-opus-5");
@@ -132,7 +131,7 @@ const seed = [
   { id: "anthropic/claude-sonnet-5", label: "Claude Sonnet 5" },
 ];
 assert.deepEqual(
-  withClaudeOpus5(seed, { versionOutput: "2.1.219 (Claude Code)", env: {} }),
+  withClaudeOpusModels(seed, { versionOutput: "2.1.219 (Claude Code)", env: {} }),
   [
     { id: CLAUDE_OPUS_5_CAVE_ID, label: "Claude Opus 5" },
     ...seed,
@@ -140,12 +139,12 @@ assert.deepEqual(
   "a verified runtime puts Opus 5 first without mutating the seed",
 );
 assert.deepEqual(
-  withClaudeOpus5(seed, { versionOutput: "2.1.218 (Claude Code)", env: {} }),
+  withClaudeOpusModels(seed, { versionOutput: "2.1.218 (Claude Code)", env: {} }),
   seed,
   "an unsupported runtime receives the unchanged fallback seed",
 );
 assert.deepEqual(
-  withClaudeOpus5(
+  withClaudeOpusModels(
     [{ id: CLAUDE_OPUS_5_CAVE_ID, label: "Already present" }, ...seed],
     { versionOutput: "2.1.219 (Claude Code)", env: {} },
   ).filter((model) => model.id === CLAUDE_OPUS_5_CAVE_ID),
@@ -183,13 +182,26 @@ assert.equal(
 {
   const seed = [{ id: "anthropic/claude-opus-4-8", label: "Claude Opus 4.8" }];
   assert.deepEqual(
-    withClaudeOpus55(seed, { versionOutput: "2.1.281 (Claude Code)", env: {} }).map((m) => m.id),
+    withClaudeOpusModels(seed, { versionOutput: "2.1.281 (Claude Code)", env: {} }).map((m) => m.id),
     ["anthropic/claude-opus-5-5", "anthropic/claude-opus-4-8"],
     "a supporting install prepends Opus 5.5",
   );
   assert.deepEqual(
-    withClaudeOpus55(seed, { versionOutput: "2.1.279 (Claude Code)", env: {} }).map((m) => m.id),
-    ["anthropic/claude-opus-4-8"],
-    "an older install leaves the seed alone",
+    withClaudeOpusModels(seed, { versionOutput: "2.1.279 (Claude Code)", env: {} }).map((m) => m.id),
+    [CLAUDE_OPUS_5_CAVE_ID, "anthropic/claude-opus-4-8"],
+    "before 2.1.280 the alias maps to Opus 5",
   );
 }
+
+assert.deepEqual(
+  withClaudeOpusModels(
+    [{ id: CLAUDE_OPUS_5_CAVE_ID, label: "Old label" }, ...seed],
+    { versionOutput: "2.1.281 (Claude Code)", env: { ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-5" } },
+  ),
+  [
+    { id: "anthropic/claude-opus-5-5", label: "Claude Opus 5.5" },
+    { id: CLAUDE_OPUS_5_CAVE_ID, label: "Claude Opus 5" },
+    ...seed,
+  ],
+  "a provider that supports both choices keeps Opus 5.5 first and replaces the seed duplicate",
+);

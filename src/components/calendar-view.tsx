@@ -17,21 +17,25 @@ import {
   runDensityBands,
 } from "@/lib/calendar-run-density";
 
-import { useCallback, useContext, useId, useMemo, useState, useRef, useEffect, type SetStateAction } from "react";
+import { createContext, useCallback, useContext, useId, useMemo, useState, useRef, useEffect, type SetStateAction } from "react";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { familiarAccent } from "@/lib/familiar-color";
 import { Icon } from "@/lib/icon";
 import { formatClock, formatDate } from "@/lib/datetime-format";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { CalendarPlanningRail } from "./calendar-planning-rail";
+import { SurfaceFocusButton, useSurfaceExpanded } from "./ui/surface-focus";
+import "@/styles/calendar-page.css";
+import { PageTabs, type TabItem } from "@/components/ui/tabs";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { Popover, PopoverBody, PopoverItem } from "@/components/ui/popover";
-import { itemDate, packEventColumnsWithOverflow, WEEK_MAX_LANES, DAY_MAX_LANES, type PlacedOverflow } from "@/lib/calendar-layout";
+import { calendarSlot, isAllDay, itemDate, packEventColumnsWithOverflow, WEEK_MAX_LANES, DAY_MAX_LANES, type PlacedOverflow } from "@/lib/calendar-layout";
 import { familiarInScope } from "@/lib/familiar-multiselect";
 import {
   projectCronRuns,
@@ -41,11 +45,16 @@ import {
 } from "@/lib/calendar-cron-projection";
 import type { CodexAutomation } from "@/lib/codex-automations-types";
 import { readSurfaceResource } from "@/lib/surface-warmup-registry";
-import { useIsMobile } from "@/lib/use-viewport";
+import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useSyncedDetailSelection } from "@/lib/use-synced-detail-selection";
 import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import {
   AgendaDeadlineRow,
+  calendarAgendaEntries,
+  deadlineDate,
+  calendarEntryKey,
+  type CalendarAgendaEntry,
   FamiliarColorContext,
   FamiliarNameContext,
   ItemChip,
@@ -82,12 +91,41 @@ export type { CalendarDeadline } from "./calendar-view-primitives";
  * Views that render projected cron runs.
  *
  * Membership is a promise that the view DRAWS them — the footer note and the
- * "ritual runs" toggle both key off this, so adding a view here without a
+ * "routine runs" toggle both key off this, so adding a view here without a
  * renderer makes the surface claim a projection it does not show.
  */
 const PROJECTING_VIEWS = new Set<ViewMode>(["agenda", "day", "week", "month"]);
 
+const RoutineContext = createContext<Props["onOpenRoutine"]>(undefined);
+
+function RoutineMarker({ runs, minutes }: { runs: ProjectedCronRun[]; minutes: number }) {
+  const openRoutine = useContext(RoutineContext);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const first = runs[0];
+  const label = clusterLabel({ minutes, runs });
+  return <div className="cal-run-mark" style={{ top: minutes / 60 * HOUR_HEIGHT }}>
+    <Button ref={trigger} size="xs" variant="ghost" className="calendar-run-trigger" data-calendar-event="true"
+      data-calendar-keys={runs.map(run => calendarEntryKey("Projected run", run.automationId, run.atIso)).join(" ")}
+      aria-label={`Projected run, ${runs.map(run => run.name).join(", ")}, ${fmtTime(first.atIso)}`}
+      onClick={event => {
+        event.stopPropagation();
+        if (runs.length === 1) openRoutine?.(first.automationId);
+        else setOpen(true);
+      }}>
+      <span aria-hidden className="cal-run-mark__dot" /><span className="cal-run-mark__label">{label}</span>
+    </Button>
+    <span aria-hidden className="cal-run-mark__tick" />
+    <Popover open={open} onOpenChange={setOpen} anchorRef={trigger} ariaLabel="Projected routines">
+      <PopoverBody role="menu" ariaLabel="Projected routines">
+        {runs.map(run => <PopoverItem key={run.automationId + run.atIso} onSelect={() => { setOpen(false); openRoutine?.(run.automationId); }}>{run.name}</PopoverItem>)}
+      </PopoverBody>
+    </Popover>
+  </div>;
+}
+
 function AgendaView({
+  incomplete = false,
   items,
   itemsLoadFailed = false,
   onRetryItems,
@@ -99,6 +137,7 @@ function AgendaView({
   onOpenDeadline,
 }: {
   items: InboxItem[];
+  incomplete?: boolean;
   itemsLoadFailed?: boolean;
   onRetryItems?: () => void;
   deadlines?: CalendarDeadline[];
@@ -109,49 +148,24 @@ function AgendaView({
   onOpenItem?: (item: InboxItem) => void;
   onOpenDeadline?: (id: string) => void;
 }) {
+  const openRoutine = useContext(RoutineContext);
   const [showPast, setShowPast] = useState(false);
   const now = useNow();
 
-  const pastCount = useMemo(
-    () => items.filter((it) => {
-      const d = itemDate(it);
-      return d && d < startOfDay(anchor);
-    }).length,
-    [items, anchor],
-  );
-
-  // Group items by date, then filter / sort based on showPast.
+  const entries = useMemo(() => calendarAgendaEntries(items, deadlines, projectedRuns), [items, deadlines, projectedRuns]);
+  const dayStart = startOfDay(anchor).getTime();
+  const pastCount = entries.filter(entry => entry.date.getTime() < dayStart).length;
   const groups = useMemo(() => {
-    const map = new Map<string, { date: Date; items: InboxItem[]; deadlines: CalendarDeadline[]; runs: ProjectedCronRun[] }>();
-    const ensure = (d: Date) => {
-      const key = startOfDay(d).toISOString();
-      if (!map.has(key)) map.set(key, { date: startOfDay(d), items: [], deadlines: [], runs: [] });
-      return map.get(key)!;
-    };
-    for (const item of items) {
-      const d = itemDate(item);
-      if (!d) continue;
-      ensure(d).items.push(item);
+    const days = new Map<number, { date: Date; entries: CalendarAgendaEntry[] }>();
+    for (const entry of entries) {
+      const date = startOfDay(entry.date);
+      if (!showPast && date.getTime() < dayStart) continue;
+      const group = days.get(+date) ?? { date, entries: [] };
+      group.entries.push(entry);
+      days.set(+date, group);
     }
-    for (const dl of deadlines ?? []) {
-      const d = deadlineDate(dl);
-      if (!d) continue;
-      ensure(d).deadlines.push(dl);
-    }
-    // Projected cron runs join the same day buckets as items and deadlines —
-    // that is the point of the spec's fix: the agenda stops being 80% void
-    // because the crons that WILL fire are on it.
-    for (const run of projectedRuns ?? []) {
-      const d = new Date(run.atIso);
-      if (Number.isNaN(d.getTime())) continue;
-      ensure(d).runs.push(run);
-    }
-    return Array.from(map.values())
-      .filter((g) => showPast ? true : g.date >= startOfDay(anchor))
-      // Always chronological: revealing past prepends older groups above
-      // today instead of flipping the whole agenda to future-first.
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [items, deadlines, projectedRuns, anchor, showPast]);
+    return [...days.values()];
+  }, [entries, dayStart, showPast]);
 
   // The single soonest still-pending item — highlighted as "Next" so the agenda
   // answers "what's up next" without the user scanning for it.
@@ -182,7 +196,7 @@ function AgendaView({
             ) : null}
           </>
         ) : (
-          <div>Nothing upcoming.</div>
+          <div>{incomplete ? "No entries from available sources." : "Nothing upcoming."}</div>
         )}
         {pastCount > 0 && !showPast ? (
           <Button
@@ -235,8 +249,8 @@ function AgendaView({
           </Button>
         </div>
       ) : null}
-      {groups.map(({ date, items: groupItems, deadlines: groupDeadlines, runs: groupRuns }) => {
-        const total = groupItems.length + groupDeadlines.length + groupRuns.length;
+      {groups.map(({ date, entries: dayEntries }) => {
+        const total = dayEntries.length;
         const isToday = !!now && isSameDay(date, now);
         const relWord = now ? relDayWord(date, now) : null;
         return (
@@ -257,40 +271,22 @@ function AgendaView({
             <span className="cal-agenda-count" title={`${total} item${total !== 1 ? "s" : ""}`}>{total}</span>
           </div>
           <div className="cal-agenda-list">
-            {groupDeadlines.map((d) => (
-              <AgendaDeadlineRow key={d.id} deadline={d} onOpen={onOpenDeadline} />
-            ))}
-            {[...groupItems]
-              // Order by the same key the day bucket uses (itemDate: fireAt ??
-              // firedAt ?? createdAt) so fired items with no fireAt stay in
-              // chronological order instead of falling back to createdAt.
-              .sort((a, b) => (itemDate(a)?.getTime() ?? 0) - (itemDate(b)?.getTime() ?? 0))
-              .map((item) => (
-                <ItemChip
-                  key={item.id}
-                  item={item}
-                  isNext={item.id === nextId}
-                  now={now}
-                  onClick={() => onOpenItem?.(item)}
-                />
-              ))}
-            {/* Projected cron runs, drawn as quieter dashed rows than real
-                items: they are a forecast of what the schedule WILL do, not
-                something that has happened, and the surface should not let the
-                two read alike. */}
-            {[...groupRuns]
-              .sort((a, b) => a.atIso.localeCompare(b.atIso))
-              .map((run) => (
-                <div
-                  key={`${run.automationId}-${run.atIso}`}
-                  className="cal-agenda-run"
-                  title={`${run.name} — scheduled run`}
-                >
-                  <span className="cal-agenda-run__time">{formatClock(run.atIso)}</span>
-                  <span className="cal-agenda-run__name">{run.name}</span>
-                  <span className="cal-agenda-run__kind">cron</span>
-                </div>
-              ))}
+            {dayEntries.map(entry => {
+              if (entry.kind === "Deadline") {
+                return <AgendaDeadlineRow key={entry.key} deadline={entry.item} onOpen={onOpenDeadline} />;
+              }
+              if (entry.kind === "Reminder") {
+                const item = entry.item;
+                return <ItemChip key={entry.key} item={item} isNext={item.id === nextId} now={now} onClick={() => onOpenItem?.(item)} />;
+              }
+              const run = entry.item;
+              return <Button key={entry.key} variant="ghost" size="sm" className="cal-agenda-run" onClick={() => openRoutine?.(run.automationId)}>
+                <time className="cal-agenda-run__time" dateTime={run.atIso}>{formatClock(run.atIso)}</time>
+                <Icon name="ph:repeat" width={14} aria-hidden />
+                <span className="cal-agenda-run__name">{run.name}</span>
+                <span className="cal-agenda-run__kind">Projected run</span>
+              </Button>;
+            })}
           </div>
         </div>
         );
@@ -333,7 +329,7 @@ function RunDensityStrip({
     <div className="flex shrink-0 overflow-x-auto border-b border-[var(--border-hairline)] bg-[var(--bg-panel)]">
       <div className="sticky left-0 z-10 flex w-12 shrink-0 items-center justify-end border-r border-[var(--border-hairline)] bg-[var(--bg-panel)] py-1 pr-1.5">
         <span className="text-[length:var(--text-2xs)] uppercase tracking-wider text-[var(--text-secondary)] leading-tight text-right">
-          Ritual
+          Routine
           <br />
           runs
         </span>
@@ -352,7 +348,7 @@ function RunDensityStrip({
           const partial = projectionCompleteness
             ? dayProjectionIsPartial(projectionCompleteness, col.date)
             : false;
-          const label = runCountLabel(count, "ritual runs", partial);
+          const label = runCountLabel(count, "routine runs", partial);
           if (!label) return <div key={i} className="flex-1 min-w-[80px] max-w-[320px] p-1" />;
           const Cell = onOpenDay ? "button" : "div";
           return (
@@ -369,7 +365,7 @@ function RunDensityStrip({
                       type: "button" as const,
                       onClick: () => onOpenDay(col.date),
                       "aria-label": partial
-                        ? `at least ${count} ritual runs on ${fmtDateHeading(col.date)}, projection truncated — open day`
+                        ? `at least ${count} routine runs on ${fmtDateHeading(col.date)}, projection truncated — open day`
                         : `${label} on ${fmtDateHeading(col.date)} — open day`,
                     }
                   : {})}
@@ -438,6 +434,7 @@ function AllDayStrip({
             {col.items.slice(0, cap).map((item) => (
               <button
                 key={item.id}
+                data-calendar-keys={calendarEntryKey("Reminder", item.id)}
                 onClick={() => onOpenItem?.(item)}
                 title={item.title}
                 className="focus-ring-inset flex items-center gap-1 rounded px-1.5 py-0.5 text-[length:var(--text-2xs)] bg-[var(--accent-presence)]/15 border border-[var(--accent-presence)]/30 hover:bg-[var(--accent-presence)]/25 transition-colors w-full text-left truncate"
@@ -465,18 +462,13 @@ function AllDayStrip({
 
 /** Parse a board deadline date ("YYYY-MM-DD") as LOCAL midnight so it lands on
  *  the intended calendar day regardless of timezone. */
-function deadlineDate(d: CalendarDeadline): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.date);
-  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const dt = new Date(d.date);
-  return Number.isNaN(dt.getTime()) ? null : dt;
-}
-
 function DeadlineChip({
   deadline,
   onOpen,
   size = "sm",
+  tabIndex,
 }: {
+  tabIndex?: number;
   deadline: CalendarDeadline;
   onOpen?: (id: string) => void;
   size?: "sm" | "xs";
@@ -488,6 +480,8 @@ function DeadlineChip({
     <button
       type="button"
       data-calendar-deadline="true"
+      data-calendar-keys={calendarEntryKey("Deadline", deadline.id)}
+      tabIndex={tabIndex}
       onClick={(e) => {
         e.stopPropagation();
         onOpen?.(deadline.id);
@@ -555,32 +549,22 @@ function DeadlineStrip({
   );
 }
 
-function isAllDay(item: InboxItem): boolean {
-  const iso = item.fireAt ?? item.firedAt;
-  if (!iso) return true; // no time → all-day
-  const d = new Date(iso);
-  return d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
-}
+
 
 // ─── TimeGrid ─────────────────────────────────────────────────────────────────
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_HEIGHT = 56;
-// Timed-grid interactions snap to 15-min slots. Floor to the first slot (and
-// cap at the last) so an event placed / dragged / nudged to the very top of the
-// day never lands on exact local midnight — isAllDay() treats 00:00:00 as an
-// all-day marker, which would yank the event out of the hourly grid into the
-// all-day strip.
+// The last grid slot starts at 23:45. An explicit 00:00 is a timed reminder.
 const SNAP_MIN = 15;
-const MAX_TIMED_MIN = 24 * 60 - SNAP_MIN;
-const clampTimedMinutes = (min: number) =>
-  Math.min(MAX_TIMED_MIN, Math.max(SNAP_MIN, min));
+const clampTimedMinutes = (minutes: number) => Math.min(24 * 60 - SNAP_MIN, Math.max(0, minutes));
 
 function TimeGrid({
   columns,
   onOpenItem,
   onAddEntry,
   onReschedule,
+  highlightTodayColumn = false,
   maxLanes = WEEK_MAX_LANES,
 }: {
   columns: { label: string; date: Date; items: InboxItem[]; projectedRuns?: readonly ProjectedCronRun[] }[];
@@ -589,6 +573,7 @@ function TimeGrid({
   onReschedule?: (id: string, fireAtIso: string) => void;
   /** Lane cap before concurrent events roll up into a "+N" pill. */
   maxLanes?: number;
+  highlightTodayColumn?: boolean;
 }) {
   // Read the per-familiar accent fn once (events render in a loop, so we can't
   // call the hook per item).
@@ -610,10 +595,15 @@ function TimeGrid({
   // later manual scroll or the per-minute tick.
   useEffect(() => {
     if (now && !scrolledRef.current && nowRef.current) {
-      nowRef.current.scrollIntoView({ block: "center" });
+      const grid = gridRef.current;
+      if (!grid) return;
+      const times = columns.flatMap(column => column.items.map(itemDate)).filter((time): time is Date => time !== null);
+      const first = times.reduce((hour, time) => Math.min(hour, time.getHours()), 24);
+      if (times.length && now.getHours() < first - 2) grid.scrollTop = Math.max(0, first - 1) * HOUR_HEIGHT;
+      else grid.scrollTop = Math.max(0, nowRef.current.offsetTop - grid.clientHeight / 2);
       scrolledRef.current = true;
     }
-  }, [now]);
+  }, [now, columns]);
 
   useRovingTabIndex({
     containerRef: gridRef,
@@ -663,9 +653,8 @@ function TimeGrid({
         {columns.map((col, ci) => (
           <div
             key={ci}
-            className={`flex-1 relative min-w-[80px] ${
-              now && isSameDay(col.date, now) ? "bg-[color-mix(in_oklch,var(--accent-presence)_6%,transparent)]" : ""
-            } ${onAddEntry ? "cursor-pointer" : ""}`}
+            data-current-day-column={highlightTodayColumn && now && isSameDay(col.date, now) || undefined}
+            className={`flex-1 relative min-w-[80px] ${onAddEntry ? "cursor-pointer" : ""}`}
             style={{ height: totalHeight }}
             title={onAddEntry ? "Click an empty slot to add an event" : undefined}
             onClick={
@@ -674,9 +663,9 @@ function TimeGrid({
                     // Clicking an existing event opens it; only empty slots create.
                     if ((e.target as HTMLElement).closest("[data-calendar-event]")) return;
                     const rect = e.currentTarget.getBoundingClientRect();
-                    const hour = Math.max(0, Math.min(23, Math.floor((e.clientY - rect.top) / HOUR_HEIGHT)));
+                    const minutes = Math.floor((e.clientY - rect.top) / HOUR_HEIGHT * 4) * 15;
                     const slot = new Date(col.date);
-                    slot.setHours(0, clampTimedMinutes(hour * 60), 0, 0);
+                    slot.setHours(0, clampTimedMinutes(minutes), 0, 0);
                     onAddEntry({ fireAt: slot.toISOString() });
                   }
                 : undefined
@@ -700,12 +689,9 @@ function TimeGrid({
                     // Snap the block's start to the nearest 15 minutes at the drop.
                     const topPx = e.clientY - rect.top - drag.grabY;
                     const minutes = clampTimedMinutes(Math.round((topPx / HOUR_HEIGHT) * 4) * 15);
-                    const slot = new Date(col.date);
-                    slot.setHours(0, minutes, 0, 0);
+                    const dragged = columns.flatMap((column) => column.items).find((item) => item.id === drag.id);
+                    const slot = calendarSlot(col.date, minutes, dragged && itemDate(dragged));
                     onReschedule(drag.id, slot.toISOString());
-                    // Cross-day drags land in a different column than the one
-                    // that owns the item — search every column for the title.
-                    const dragged = columns.flatMap((c) => c.items).find((it) => it.id === drag.id);
                     announce(`Rescheduled "${dragged?.title ?? "event"}" to ${col.label}, ${fmtTime(slot.toISOString())}`);
                   }
                 : undefined
@@ -725,31 +711,9 @@ function TimeGrid({
                 point in time and AutomationRunRecord records no duration; a
                 block would imply one. Outside the lane packer for the same
                 reason, so a forecast never displaces a real event. */}
-            {clusterRunsByMinute(col.projectedRuns ?? [], col.date).map((cluster) => {
-              const first = cluster.runs[0];
-              const names = cluster.runs.map((r) => r.name).join(", ");
-              return (
-                <div
-                  key={cluster.minutes}
-                  className="cal-run-mark"
-                  style={{ top: (cluster.minutes / 60) * HOUR_HEIGHT }}
-                >
-                  <span className="sr-only">
-                    {cluster.runs.length === 1 ? "Projected run" : `${cluster.runs.length} projected runs`},{" "}
-                    {names}, {fmtTime(first.atIso)}
-                  </span>
-                  {/* Label FIRST, beside the hour gutter (cave-25914). The
-                      dashed rule used to take the flexible width with the
-                      label pinned to the far end, so on a wide day the time
-                      and the name it belongs to sat most of the viewport
-                      apart, joined only by a hairline the eye had to track.
-                      The rule now trails the label as a continuation. */}
-                  <span aria-hidden className="cal-run-mark__dot" />
-                  <span aria-hidden className="cal-run-mark__label">{clusterLabel(cluster)}</span>
-                  <span aria-hidden className="cal-run-mark__tick" />
-                </div>
-              );
-            })}
+            {clusterRunsByMinute(col.projectedRuns ?? [], col.date).map(cluster => (
+              <RoutineMarker key={cluster.minutes} minutes={cluster.minutes} runs={cluster.runs} />
+            ))}
 
             {/* Current time indicator (today's column only, once `now` resolves) */}
             {now && isSameDay(col.date, now) && (
@@ -768,12 +732,13 @@ function TimeGrid({
             {packedColumns[ci].events.map((ev) => {
               const widthPct = 100 / ev.lanes;
               const leftPct = ev.lane * widthPct;
-              const height = Math.max(18, ((ev.end - ev.start) / 60) * HOUR_HEIGHT - 2);
+              const height = Math.max(1, ((ev.end - ev.start) / 60) * HOUR_HEIGHT - 2);
               const done = ev.item.status === "done";
               const familiarName = nameFor(ev.item.familiarId);
               return (
                 <button
                   key={ev.item.id}
+                  data-calendar-keys={calendarEntryKey("Reminder", ev.item.id)}
                   type="button"
                   data-calendar-event="true"
                   draggable={Boolean(onReschedule)}
@@ -800,8 +765,7 @@ function TimeGrid({
                           const step = (e.shiftKey ? 60 : 15) * (e.key === "ArrowDown" ? 1 : -1);
                           const minutes = clampTimedMinutes(ev.start + step);
                           if (minutes === ev.start) return;
-                          const slot = new Date(col.date);
-                          slot.setHours(0, minutes, 0, 0);
+                          const slot = calendarSlot(col.date, minutes, itemDate(ev.item));
                           onReschedule(ev.item.id, slot.toISOString());
                           announce(`Rescheduled "${ev.item.title}" to ${fmtTime(slot.toISOString())}`);
                         }
@@ -827,7 +791,7 @@ function TimeGrid({
                   {done
                     ? <Icon name="ph:check" width={9} className="shrink-0 text-[var(--text-muted)]" />
                     : <span role="img" aria-label={urgencyLabel(ev.item)} title={urgencyLabel(ev.item)} className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${urgencyColor(ev.item)}`} />}
-                  <span className={`truncate ${done ? "line-through" : ""}`}>{ev.item.title}</span>
+                  <span className="calendar-event-text"><strong className={done ? "line-through" : ""}>{ev.item.title}</strong><time>{fmtTime((ev.item.fireAt ?? ev.item.firedAt)!)}</time></span>
                 </button>
               );
             })}
@@ -842,6 +806,7 @@ function TimeGrid({
                 <button
                   key={`ov-${oi}`}
                   type="button"
+                  data-calendar-keys={ov.items.map(item => calendarEntryKey("Reminder", item.id)).join(" ")}
                   data-calendar-event="true"
                   aria-haspopup="menu"
                   aria-expanded={open}
@@ -1053,12 +1018,13 @@ function WeekView({
     return days.map((day) => ({
       label: `${WEEKDAYS[day.getDay()]} ${day.getDate()}`,
       date: day,
+      projectedRuns: projectedRuns?.filter(run => isSameDay(new Date(run.atIso), day)),
       items: items.filter((it) => {
         const d = itemDate(it);
         return d && isSameDay(d, day) && !isAllDay(it);
       }),
     }));
-  }, [items, days]);
+  }, [items, days, projectedRuns]);
 
   const allDayColumns = useMemo(() => {
     return days.map((day) => ({
@@ -1138,13 +1104,13 @@ function WeekView({
       {/* Cron density — a forecast band, above the grid so it does not scroll
           away from the columns it describes. Self-guards: renders nothing when
           the week has no projected runs. */}
-      <RunDensityStrip
+      {(projectionCompleteness?.truncated || columns.some(column => (column.projectedRuns?.length ?? 0) > 12)) && <RunDensityStrip
         columns={densityColumns}
         onOpenDay={onOpenDay}
         projectionCompleteness={projectionCompleteness}
-      />
+      />}
       <div className="relative flex flex-1 overflow-hidden">
-        <TimeGrid columns={columns} onOpenItem={onOpenItem} onAddEntry={onAddEntry} onReschedule={onReschedule} />
+        <TimeGrid columns={columns} onOpenItem={onOpenItem} onAddEntry={onAddEntry} onReschedule={onReschedule} highlightTodayColumn />
       </div>
     </div>
   );
@@ -1184,10 +1150,24 @@ function MonthView({
   // 6 weeks × 7 days grid
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const weeks = Array.from({ length: 6 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+  const highlightedWeekday = now && cells.some((day) => isSameDay(day, now)) ? now.getDay() : null;
 
   // 2-D roving focus over the day cells (←/→ = day, ↑/↓ = week), per the
   // WAI-ARIA grid pattern. The tab stop follows the anchor day — the roving
   // default of "first cell" would land on the previous month's tail.
+  const openRoutine = useContext(RoutineContext);
+  const [moreDay, setMoreDay] = useState<Date | null>(null);
+  const moreAnchor = useRef<HTMLElement>(null);
+  const gridInstructionsId = useId();
+  const [dayList, setDayList] = useState<"overflow" | "runs" | "all">("overflow");
+  const originCell = useRef<HTMLElement>(null);
+  const showDayItems = (event: React.SyntheticEvent<HTMLElement>, day: Date, list: typeof dayList = "overflow") => {
+    setDayList(list);
+    event.stopPropagation();
+    moreAnchor.current = event.currentTarget;
+    originCell.current = event.currentTarget.closest('[role="gridcell"]');
+    setMoreDay(day);
+  };
   const gridRef = useRef<HTMLDivElement | null>(null);
   const { setActiveIndex } = useRovingTabIndex({
     containerRef: gridRef,
@@ -1228,13 +1208,22 @@ function MonthView({
     return map;
   }, [deadlines]);
 
+  const dayKey = moreDay && startOfDay(moreDay).toISOString();
+  const listDeadlines = dayKey ? deadlinesByDay.get(dayKey) ?? [] : [];
+  const listItems = dayKey ? byDay.get(dayKey) ?? [] : [];
+  const hiddenDeadlineStart = dayList === "overflow" ? 2 : 0;
+  const hiddenItemStart = dayList === "overflow" ? Math.max(0, 2 - listDeadlines.length) : 0;
+  const listRuns = moreDay && dayList !== "overflow" ? (projectedRuns ?? []).filter(run => isSameDay(new Date(run.atIso), moreDay)) : [];
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden px-2 pb-3 sm:px-4 sm:pb-4">
+      <p id={gridInstructionsId} className="sr-only">Use the arrow keys to choose a date. Press F2 for its items or Shift+Enter to open Day.</p>
       {/* Weekday headers */}
       <div className="min-h-0 flex-1 overflow-x-auto">
         <div
           ref={gridRef}
           role="grid"
+          aria-describedby={gridInstructionsId}
           aria-label={`${MONTHS[anchor.getMonth()]} ${anchor.getFullYear()}`}
           className="flex h-full min-w-[560px] flex-col"
         >
@@ -1258,6 +1247,9 @@ function MonthView({
               const key = startOfDay(day).toISOString();
               const dayItems = byDay.get(key) ?? [];
               const dayDeadlines = deadlinesByDay.get(key) ?? [];
+              const visibleDeadlines = dayDeadlines.slice(0, 2);
+              const visibleItems = dayItems.slice(0, 2 - visibleDeadlines.length);
+              const remaining = dayItems.length + dayDeadlines.length - visibleDeadlines.length - visibleItems.length;
               const isCurrentMonth = day.getMonth() === anchor.getMonth();
               const isToday = now ? isSameDay(day, now) : false;
               const isAnchor = isSameDay(day, anchor);
@@ -1275,12 +1267,20 @@ function MonthView({
                   key={key}
                   role="gridcell"
                   data-month-cell="true"
+                  data-current-day-column={day.getDay() === highlightedWeekday || undefined}
                   tabIndex={-1}
+                  aria-keyshortcuts="Shift+Enter F2"
                   aria-selected={isAnchor || undefined}
                   aria-current={isToday ? "date" : undefined}
                   aria-label={`${canAdd ? `Add a reminder on ${fmtDateHeading(day)}` : fmtDateHeading(day)}${itemsSuffix}${isAnchor ? ", selected" : ""}`}
                   onClick={onCell}
                   onKeyDown={(e) => {
+                    if (e.currentTarget !== e.target) return;
+                    if (e.key === "F2") {
+                      e.preventDefault();
+                      showDayItems(e, day, "all");
+                      return;
+                    }
                     // Shift+Enter opens the day — the keyboard path for what
                     // the (tab-skipped) date-number button does on click.
                     if (e.key === "Enter" && e.shiftKey) {
@@ -1319,28 +1319,16 @@ function MonthView({
                     {day.getDate()}
                   </button>
                   <div className="flex flex-col gap-0.5 overflow-hidden">
-                    {dayDeadlines.slice(0, 2).map((d) => (
-                      <DeadlineChip key={d.id} deadline={d} onOpen={onOpenDeadline} size="xs" />
+                    {visibleDeadlines.map((d) => (
+                      <DeadlineChip tabIndex={-1} key={d.id} deadline={d} onOpen={onOpenDeadline} size="xs" />
                     ))}
-                    {dayDeadlines.length > 2 && (
-                      <button
-                        tabIndex={-1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDayClick?.(day);
-                        }}
-                        className="focus-ring w-full rounded px-1 text-left text-[length:var(--text-2xs)] text-[var(--text-muted)] transition-colors hover:text-[var(--color-warning)]"
-                        title={`${dayDeadlines.length - 2} more deadlines — click to see all`}
-                      >
-                        +{dayDeadlines.length - 2} due
-                      </button>
-                    )}
-                    {dayItems.slice(0, 3).map((item) => {
+                    {visibleItems.map((item) => {
                       const done = item.status === "done";
                       const accent = accentFor(item.familiarId);
                       const familiarName = nameFor(item.familiarId);
                       return (
                       <button
+                        tabIndex={-1}
                         key={item.id}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1358,18 +1346,11 @@ function MonthView({
                       </button>
                       );
                     })}
-                    {dayItems.length > 3 && (
-                      <button
-                        tabIndex={-1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDayClick?.(day);
-                        }}
-                        className="focus-ring w-full rounded px-1 text-left text-[length:var(--text-2xs)] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-presence)]"
-                        title={`${dayItems.length - 3} more items — click to see all`}
-                      >
-                        +{dayItems.length - 3} more
-                      </button>
+                    {remaining > 0 && (
+                      <Button tabIndex={-1} size="xs" variant="ghost" className="calendar-month-more" aria-haspopup="menu"
+                        aria-expanded={!!moreDay && isSameDay(moreDay, day)} onClick={event => showDayItems(event, day)}>
+                        +{remaining} more
+                      </Button>
                     )}
                     {/* Projected cron runs. A count, not a list — a month cell
                         has no room for one row per run, and the bar is neutral
@@ -1382,7 +1363,7 @@ function MonthView({
                       const label = runCountLabel(runs, "runs", partial);
                       if (!label) return null;
                       return (
-                        <span
+                        <Button tabIndex={-1} size="xs" variant="ghost" onClick={event => showDayItems(event, day, "runs")}
                           className="cal-month-runs"
                           title={
                             partial
@@ -1397,7 +1378,7 @@ function MonthView({
                             className="cal-month-runs__bar"
                             data-level={Math.min(runs, RUN_DENSITY_MAX_LEVEL)}
                           />
-                        </span>
+                        </Button>
                       );
                     })()}
                   </div>
@@ -1409,6 +1390,21 @@ function MonthView({
           </div>
         </div>
       </div>
+      <Popover open={!!moreDay} anchorRef={moreAnchor} ariaLabel="Items for this day" onOpenChange={open => {
+        if (!open) { setMoreDay(null); requestAnimationFrame(() => originCell.current?.focus()); }
+      }}>
+        <PopoverBody role="menu" ariaLabel="Items for this day">
+          {moreDay && <>
+            {dayList === "all" && !listDeadlines.length && !listItems.length && !listRuns.length && <p className="calendar-read-status">No items on this day.</p>}
+            {dayList !== "runs" && listDeadlines.slice(hiddenDeadlineStart).map(d =>
+              <PopoverItem key={d.id} onSelect={() => {setMoreDay(null); onOpenDeadline?.(d.id);}}>Deadline · {d.title}</PopoverItem>)}
+            {dayList !== "runs" && listItems.slice(hiddenItemStart).map(item =>
+              <PopoverItem key={item.id} onSelect={() => {setMoreDay(null); onOpenItem?.(item);}}>{item.fireAt ? fmtTime(item.fireAt) + " · " : ""}{item.title}</PopoverItem>)}
+            {listRuns.map(run =>
+              <PopoverItem key={run.automationId + run.atIso} onSelect={() => {setMoreDay(null); openRoutine?.(run.automationId);}}>Projected · {fmtTime(run.atIso)} · {run.name}</PopoverItem>)}
+          </>}
+        </PopoverBody>
+      </Popover>
     </div>
   );
 }
@@ -1431,13 +1427,7 @@ function MiniMonthPopover({
   // Trap focus + Escape + restore focus to the trigger on close. Previously
   // Tab fell straight through to the calendar behind this dialog.
   useFocusTrap(true, ref, { onEscape: onClose });
-  useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener("mousedown", onClick);
-    return () => window.removeEventListener("mousedown", onClick);
-  }, [onClose]);
+  useOutsidePress(ref, onClose);
 
   const monthStart = view;
   const gridStart = startOfWeek(monthStart);
@@ -1451,22 +1441,23 @@ function MiniMonthPopover({
       tabIndex={-1}
       className="absolute top-full left-0 z-20 mt-2 w-[260px] rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 shadow-2xl"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center gap-1">
+        <span className="mr-auto text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
+          {MONTHS[view.getMonth()]} {view.getFullYear()}
+        </span>
         <IconButton
-          icon="ph:arrow-left-bold"
+          icon="ph:caret-left"
           aria-label="Previous month"
           size="sm"
           onClick={() => setView((d) => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; })}
         />
-        <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
-          {MONTHS[view.getMonth()]} {view.getFullYear()}
-        </span>
         <IconButton
-          icon="ph:arrow-right-bold"
+          icon="ph:caret-right"
           aria-label="Next month"
           size="sm"
           onClick={() => setView((d) => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; })}
         />
+        <IconButton size="sm" icon="ph:calendar-blank" aria-label="Today" title="Go to today" onClick={() => onPick(today)} />
       </div>
       <div className="mb-1 grid grid-cols-7 gap-px text-[length:var(--text-2xs)] uppercase tracking-widest text-[var(--text-muted)]">
         {WEEKDAYS.map((wd) => <div key={wd} className="text-center">{wd.slice(0, 1)}</div>)}
@@ -1498,15 +1489,6 @@ function MiniMonthPopover({
           );
         })}
       </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        fullWidth
-        onClick={() => onPick(today)}
-        className="mt-2"
-      >
-        Today
-      </Button>
     </div>
   );
 }
@@ -1666,11 +1648,22 @@ function ItemDetailPanel({
 
 // ─── Main CalendarView ────────────────────────────────────────────────────────
 
-export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, familiars, activeFamiliarId, scopeFamiliarIds, deadlines, onAddEntry, onOpenItem, onReschedule, onComplete, onDismiss, onSnooze, onOpenDeadline }: Props) {
-  const isMobile = useIsMobile();
-  // SSR returns false from useIsMobile, so initial render is always "week"
-  // on the server; the effect below snaps to agenda on mount when the
-  // viewport actually matches mobile. Keeps server/client markup in sync.
+export function CalendarView({ itemsLoading = false, deadlineRead = "ready", onRetryDeadlines, onOpenRoutine, items, itemsLoadFailed = false, onRetryItems, familiars, activeFamiliarId, scopeFamiliarIds, deadlines, onAddEntry, onOpenItem, onReschedule, onComplete, onDismiss, onSnooze, onOpenDeadline }: Props) {
+  const expanded = useSurfaceExpanded();
+  const [railState, setRailState] = useSurfacePreference(surfacePreferenceSpecs.calendar.railState);
+  const expandAgenda = useRef<HTMLButtonElement>(null);
+  const agendaHeader = useRef<HTMLButtonElement>(null);
+  const [compactRailOpen, setCompactRailOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [phoneView, setPhoneView] = useState<"day" | "agenda" | null>(null);
+  const headingId = useId();
+  const panelId = useId();
+  const railOpen = compact ? compactRailOpen : railState !== "closed";
+  const toggleAgenda = (open: boolean) => {
+    if (compact) setCompactRailOpen(open);
+    else setRailState(open ? "open" : "closed");
+    requestAnimationFrame(() => (open ? agendaHeader : expandAgenda).current?.focus({ preventScroll: true }));
+  };
   const [storedViewMode, setStoredViewMode] = useSurfacePreference(surfacePreferenceSpecs.calendar.viewMode);
   const [storedAnchorDate, setStoredAnchorDate] = useSurfacePreference(surfacePreferenceSpecs.calendar.anchorDate);
   const [deepLinkViewMode, setDeepLinkViewMode] = useState<ViewMode | null>(null);
@@ -1678,21 +1671,33 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
   const viewMode = deepLinkViewMode ?? storedViewMode;
   // Cron occurrences projected onto whatever window is on screen.
   //
-  // Read from the SHARED `schedules:automations` resource the Rituals surface
+  // Read from the SHARED `schedules:automations` resource the Routines surface
   // already warms rather than adding a fetch: this is the same data
   // AutomationsView loads, and a second request would race it for no gain.
   const [cronAutomations, setCronAutomations] = useState<CodexAutomation[]>([]);
   const [showRuns, setShowRuns] = useState(true);
+  const [scheduleAttempt, retrySchedules] = useState(0);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
+  const [scheduleError, setScheduleError] = useState(false);
   useEffect(() => {
     let live = true;
-    void readSurfaceResource<{ ok?: boolean; automations?: CodexAutomation[] }>("schedules:automations")
+    void readSurfaceResource<{ ok?: boolean; automations?: CodexAutomation[] }>("schedules:automations", scheduleAttempt > 0)
       .then((result) => {
         if (!live) return;
-        const next = result.data?.automations ?? [];
-        setCronAutomations((prev) => (prev.length === next.length && prev.every((a, i) => a.id === next[i]?.id && a.rrule === next[i]?.rrule && a.status === next[i]?.status) ? prev : next));
+        if (!Array.isArray(result.data?.automations) || result.data.ok === false) throw new Error("Schedules unavailable");
+        setScheduleError(false);
+        setCronAutomations(result.data.automations);
       })
-      .catch(() => { /* the calendar still works without a projection */ });
+      .catch(() => { if (live) setScheduleError(true); })
+      .finally(() => { if (live) setSchedulesLoading(false); });
     return () => { live = false; };
+  }, [scheduleAttempt]);
+
+  usePausablePoll(() => retrySchedules(attempt => attempt + 1), 60_000, { pauseWhileInputActive: true });
+  useEffect(() => {
+    const reload = () => retrySchedules(attempt => attempt + 1);
+    window.addEventListener("cave:schedules:reload", reload);
+    return () => window.removeEventListener("cave:schedules:reload", reload);
   }, []);
 
   const fallbackAnchorRef = useRef(new Date());
@@ -1712,7 +1717,6 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
       setStoredAnchorDate(resolved.toISOString());
     }
   }, [anchor, setStoredAnchorDate]);
-  const [mobileRibbonDayOpen, setMobileRibbonDayOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<InboxItem | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1722,12 +1726,14 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
       const next = new Date(`${date}T12:00:00`);
       if (Number.isNaN(next.getTime())) return;
       setDeepLinkAnchor(next);
-      setMobileRibbonDayOpen(true);
+      setPhoneView("day");
       setDeepLinkViewMode("day");
     };
     const openDate = (event: Event) => {
       openDateValue((event as CustomEvent<{ date?: string }>).detail?.date);
     };
+    const link = new URLSearchParams(window.location.search);
+    if (link.get("mode") === "calendar") openDateValue(link.get("date"));
     const pendingDate = window.sessionStorage.getItem("cave:calendar:pending-open-date");
     if (pendingDate) {
       window.sessionStorage.removeItem("cave:calendar:pending-open-date");
@@ -1736,58 +1742,30 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
     window.addEventListener("cave:calendar:open-date", openDate);
     return () => window.removeEventListener("cave:calendar:open-date", openDate);
   }, []);
-  // Week view needs ~7 usable columns; inside a narrow split tile (~360px)
-  // they floor at ~40px each. Below 560px of CONTAINER width, week renders
-  // with the day presentation instead — the user's stored week choice is
-  // untouched and returns the moment the pane widens (cave-87zv).
+  // A phone-sized pane starts in Agenda or Day. Focusing it keeps the visible
+  // view until the user explicitly chooses a different one.
   const [narrowPane, setNarrowPane] = useState(false);
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? el.clientWidth;
-      setNarrowPane(w > 0 && w < 560);
+      if (!expanded) setNarrowPane(w > 0 && w < 600);
+      setCompact(w > 0 && w < 960);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  const effectiveView: ViewMode = viewMode === "week" && narrowPane ? "day" : viewMode;
-
-  // Keep the open event detail panel in sync with live updates. `selectedItem`
-  // is a snapshot captured at click; without this, an SSE update/delete (or a
-  // mutation from elsewhere) leaves the panel showing stale status/fireAt/body,
-  // and a deleted item's panel lingers over a dead id — acting on it (Done /
-  // Snooze / Dismiss) fires a mutation against nothing. Mirrors the reconciler
-  // in automations-view.tsx: adopt the fresh item when it differs, else close.
-  useEffect(() => {
-    if (!selectedItem) return;
-    const fresh = items.find((it) => it.id === selectedItem.id);
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedItem)) setSelectedItem(fresh);
-    } else {
-      setSelectedItem(null);
+  }, [expanded]);
+  const effectiveView: ViewMode = narrowPane ? (phoneView ?? (viewMode === "day" ? "day" : "agenda")) : viewMode;
+  function chooseView(next: ViewMode) {
+    if (expanded && narrowPane && (containerRef.current?.clientWidth ?? 0) >= 600) {
+      setNarrowPane(false);
+      setViewMode(next);
+      return;
     }
-  }, [items, selectedItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Force agenda on phone-class viewports: the day/week/month grids all
-  // have a `min-w-[560px]` floor, which would overflow a 360px screen.
-  // Lets the user swap back to a grid once they're on a tablet+.
-  useEffect(() => {
-    if (isMobile && viewMode !== "agenda" && !(mobileRibbonDayOpen && viewMode === "day")) {
-      setMobileRibbonDayOpen(false);
-      // Phone layout must use Agenda, but that is a viewport constraint rather
-      // than a user preference. Keep it out of the durable registry so a
-      // desktop view choice (for example Month) comes back on the next visit.
-      setDeepLinkViewMode("agenda");
-    }
-    // A responsive mobile override must also yield as soon as this surface is
-    // widened again; otherwise Agenda remains pinned for the rest of the mount
-    // even though the stored desktop choice was never changed.
-    if (!isMobile && deepLinkViewMode === "agenda") setDeepLinkViewMode(null);
-  }, [isMobile, mobileRibbonDayOpen, viewMode, deepLinkViewMode]);
-  useEffect(() => {
-    if (viewMode !== "day" && mobileRibbonDayOpen) setMobileRibbonDayOpen(false);
-  }, [mobileRibbonDayOpen, viewMode]);
+    if (narrowPane && (next === "day" || next === "agenda")) setPhoneView(next);
+    else setViewMode(next);
+  }
 
   // Hard-scope: filter every downstream view (agenda/day/week/month) to the
   // active familiar. Defensive null escape: bypass the filter entirely.
@@ -1810,6 +1788,21 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
     [items, inScope],
   );
 
+  useSyncedDetailSelection(scopedItems, selectedItem?.id, setSelectedItem);
+
+  const linkedItemOpened = useRef(false);
+  useEffect(() => {
+    if (linkedItemOpened.current) return;
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("mode") !== "calendar") return;
+    const item = scopedItems.find(candidate => candidate.id === query.get("item"));
+    if (!item) return;
+    linkedItemOpened.current = true;
+    const date = itemDate(item);
+    if (date) setDeepLinkAnchor(date);
+    setSelectedItem(item);
+  }, [scopedItems]);
+
   // The window the current view actually shows, so a month view projects a
   // month and an agenda projects the fortnight it renders — projecting a fixed
   // span would either under-fill the month or over-compute the agenda.
@@ -1818,8 +1811,12 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
   // not tidiness: while it was absent, the footer read "13 active crons project
   // onto this calendar" over a Week view rendering none of them, which is the
   // surface lying about itself. Widen this only alongside a renderer.
+  const scopedAutomations = useMemo(() => cronAutomations.filter(auto =>
+    scopeFamiliarIds ? !scopeFamiliarIds.size || auto.familiars?.some(id => scopeFamiliarIds.has(id)) :
+    !activeFamiliarId || auto.familiars?.includes(activeFamiliarId)
+  ), [cronAutomations, scopeFamiliarIds, activeFamiliarId]);
   const projection: CronProjection = useMemo(() => {
-    if (!showRuns || !PROJECTING_VIEWS.has(effectiveView) || cronAutomations.length === 0) {
+    if (!showRuns || !PROJECTING_VIEWS.has(effectiveView) || scopedAutomations.length === 0) {
       return { runs: [], projectedCount: 0, truncated: false, completeThroughMs: 0 };
     }
     const start =
@@ -1841,36 +1838,35 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
     // being drawn, but projectionSummary still counts its cron, so the footer
     // overstates what the view shows — the exact dishonesty PROJECTING_VIEWS
     // exists to prevent.
-    return projectCronRuns(cronAutomations, start.getTime(), end.getTime() - 1);
-  }, [showRuns, cronAutomations, anchor, effectiveView]);
+    return projectCronRuns(scopedAutomations, start.getTime(), end.getTime() - 1);
+  }, [showRuns, scopedAutomations, anchor, effectiveView]);
 
   // The toolbar owns the day's relative word and its runs summary, so it needs
   // its own clock and per-day count. Both were previously read inside DayView,
   // which is why the date and the runs band each had a second home.
   const toolbarNow = useNow();
+  const loading = itemsLoading || schedulesLoading || deadlineRead === "loading";
+  const incomplete = itemsLoadFailed || scheduleError || deadlineRead === "failed";
   const projectionNote = projectionSummary(projection);
-  const dayRunCount = useMemo(
-    () =>
-      effectiveView === "day"
-        ? projection.runs.filter((r) => {
-            const d = new Date(r.atIso);
-            return !Number.isNaN(d.getTime()) && isSameDay(d, anchor);
-          }).length
-        : 0,
-    [effectiveView, projection, anchor],
-  );
-
-  // Pending count for the header pill (computed once, not twice inline).
-  const pendingCount = useMemo(
-    () => scopedItems.filter((i) => i.status === "pending").length,
-    [scopedItems],
-  );
-
   // Open a specific day in the single-day view (from a month cell or an
   // all-day "+N more" overflow).
+  const [reveal, setReveal] = useState<CalendarAgendaEntry | null>(null);
+  useEffect(() => {
+    if (!reveal || loading || effectiveView !== "day") return;
+    const frame = requestAnimationFrame(() => {
+      const node = containerRef.current?.querySelector<HTMLElement>(`[data-calendar-keys~="${CSS.escape(reveal.key)}"]`);
+      if (node) {
+        node.focus({ preventScroll: true });
+        node.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      setReveal(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal, effectiveView, loading]);
   const goToDay = (day: Date) => {
     setAnchor(day);
     setViewMode("day");
+    setPhoneView("day");
   };
 
   // Mirror the items hard-scope for deadlines, so a scoped familiar's calendar
@@ -1914,16 +1910,10 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedItem(null);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
       // Don't fire when focus is inside an editable field (incl. contenteditable).
       const target = e.target as HTMLElement;
+      if (e.defaultPrevented || selectedItem || pickerOpen || target.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
+      if (!containerRef.current?.contains(target) && (target !== document.body || document.querySelectorAll(".workspace-pane-page").length > 1)) return;
       const tag = target.tagName.toLowerCase();
       if (["input", "textarea", "select"].includes(tag) || target.isContentEditable) return;
       switch (e.key) {
@@ -1932,10 +1922,10 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
         case "ArrowLeft":  if (target.closest('[data-calendar-event="true"], [data-month-cell="true"], [role="tablist"]')) break; e.preventDefault(); navigate(-1); break;
         case "ArrowRight": if (target.closest('[data-calendar-event="true"], [data-month-cell="true"], [role="tablist"]')) break; e.preventDefault(); navigate(1);  break;
         case "t": case "T": if (e.metaKey || e.ctrlKey || e.altKey) break; setAnchor(new Date()); break;
-        case "d": case "D": if (e.metaKey || e.ctrlKey || e.altKey) break; setViewMode("day");    break;
-        case "w": case "W": if (e.metaKey || e.ctrlKey || e.altKey) break; setViewMode("week");   break;
-        case "m": case "M": if (e.metaKey || e.ctrlKey || e.altKey) break; setViewMode("month");  break;
-        case "a": case "A": if (e.metaKey || e.ctrlKey || e.altKey) break; setViewMode("agenda"); break;
+        case "d": case "D": if (e.metaKey || e.ctrlKey || e.altKey) break; chooseView("day");    break;
+        case "w": case "W": if (e.metaKey || e.ctrlKey || e.altKey) break; chooseView("week");   break;
+        case "m": case "M": if (e.metaKey || e.ctrlKey || e.altKey) break; chooseView("month");  break;
+        case "a": case "A": if (e.metaKey || e.ctrlKey || e.altKey) break; chooseView("agenda"); break;
         case "n": case "N":
           if (e.metaKey || e.ctrlKey || e.altKey) break;
           if (onAddEntry) { e.preventDefault(); onAddEntry({ fireAt: defaultEntryFireAt(anchor) }); }
@@ -1947,8 +1937,8 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
     // re-bind when viewMode/anchor changes so navigate() and the new-entry
     // shortcut close over the current values.
     // effectiveView folds in narrowPane, so the handlers re-bind when the
-    // week→day fallback engages and navigate() steps by the visible unit.
-  }, [effectiveView, anchor, onAddEntry]);
+    // pane changes size and navigate() steps by the visible unit.
+  }, [effectiveView, anchor, onAddEntry, pickerOpen, selectedItem, narrowPane, expanded]);
 
   function navigate(dir: -1 | 1) {
     setAnchor((prev) => {
@@ -1988,7 +1978,7 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
     if (effectiveView === "month") {
       return `${MONTHS[anchor.getMonth()]} ${anchor.getFullYear()}`;
     }
-    return "Upcoming";
+    return anchor.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " – " + addDays(anchor, 13).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
 
   const VIEW_MODES = [
@@ -2013,119 +2003,43 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
   return (
     <FamiliarColorContext.Provider value={accentFor}>
     <FamiliarNameContext.Provider value={nameFor}>
-    <div ref={containerRef} className="relative flex h-full min-w-0 flex-col bg-[var(--bg-base)]">
-      {/* Header */}
-      <div className="calendar-toolbar flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] px-3 py-1 sm:px-4">
-        <div className="flex shrink-0 items-center gap-1">
-          {/* Nav arrows */}
-          <IconButton
-            icon="ph:arrow-left-bold"
-            aria-label="Previous"
-            onClick={() => navigate(-1)}
-            className="calendar-toolbar-icon"
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setAnchor(new Date())}
-            className="calendar-toolbar-button"
-          >
-            Today
-          </Button>
-          <IconButton
-            icon="ph:arrow-right-bold"
-            aria-label="Next"
-            onClick={() => navigate(1)}
-            className="calendar-toolbar-icon"
-          />
+    <RoutineContext.Provider value={onOpenRoutine}>
+    <div ref={containerRef} className="calendar-page" data-compact={compact} data-rail={railOpen}>
+      {railOpen && <CalendarPlanningRail loading={loading} incomplete={incomplete} anchor={anchor} items={scopedItems} deadlines={scopedDeadlines} runs={projection.runs}
+        showRuns={showRuns} onToggleRuns={scopedAutomations.some(a => a.status === "ACTIVE") ? () => setShowRuns(!showRuns) : undefined}
+        headerRef={agendaHeader} onCollapse={() => toggleAgenda(false)}
+        pinned={railState === "pinned"} onPin={compact ? undefined : () => setRailState(railState === "pinned" ? "open" : "pinned")} onReveal={entry => {
+          goToDay(entry.date);
+          if (compact) setCompactRailOpen(false);
+          else if (railState !== "pinned") setRailState("closed");
+          setReveal(entry);
+        }} />}
+      <div className="calendar-canvas">
+      <header className="calendar-toolbar">
+        <div className="calendar-toolbar-start">
+        {!railOpen && <IconButton icon="ph:sidebar-simple" ref={expandAgenda} aria-label="Expand agenda" aria-expanded={false} onClick={() => toggleAgenda(true)} />}
+        <div className="calendar-period">
+          <Button variant="ghost" size="sm" onClick={() => setPickerOpen((v) => !v)} aria-expanded={pickerOpen}
+            aria-haspopup="dialog" className="calendar-heading-button" trailingIcon="ph:caret-down">{headingLabel()}</Button>
+          {pickerOpen && <MiniMonthPopover anchor={anchor} onPick={d => {setAnchor(d);setPickerOpen(false);}} onClose={() => setPickerOpen(false)} />}
         </div>
-
-        {/* Heading + pending pill + jump-to-date popover */}
-        <div className="relative flex min-w-[120px] flex-1 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPickerOpen((v) => !v)}
-            aria-expanded={pickerOpen}
-            aria-haspopup="dialog"
-            className="calendar-heading-button focus-ring truncate text-sm font-semibold text-[var(--text-primary)] transition-colors hover:text-[var(--accent-presence)]"
-          >
-            {headingLabel()}
-          </button>
-          {pendingCount > 0 && (
-            <span className="shrink-0 rounded-full bg-[var(--bg-raised)] border border-[var(--border-hairline)] px-2 py-0.5 text-[length:var(--text-2xs)] text-[var(--text-muted)] font-medium tabular-nums">
-              {pendingCount} pending
-            </span>
-          )}
-          {pickerOpen ? (
-            <MiniMonthPopover
-              anchor={anchor}
-              onPick={(d) => { setAnchor(d); setPickerOpen(false); }}
-              onClose={() => setPickerOpen(false)}
-            />
-          ) : null}
         </div>
-
-        {/* View mode toggle — hidden on phones (only agenda is usable
-            there; see the useEffect that pins viewMode to "agenda"). */}
-        <Tabs
-          items={VIEW_MODES}
-          value={viewMode}
-          onChange={setViewMode}
-          ariaLabel="Calendar view"
-          idPrefix="calendar-view"
-          size="sm"
-          variant="segment"
-          bordered={false}
-          className="calendar-view-switcher hidden max-w-full shrink-0 lg:flex"
-        />
-
-        {/* Only offered when there is something to project. A dead toggle
-            teaches a reader to ignore part of the toolbar.
-
-            Separated from the view switcher by its own group: this toggles a
-            data OVERLAY, while the tabs beside it switch views. Sitting flush
-            against them in matching pill chrome, it read as a fifth view —
-            and it was the one lowercase label in a Title Case row
-            (cave-25914). */}
-        {PROJECTING_VIEWS.has(effectiveView) && cronAutomations.some((a) => a.status === "ACTIVE") ? (
-          <div className="cal-runs-group shrink-0">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={showRuns}
-              title="Project cron occurrences onto the calendar"
-              onClick={() => setShowRuns((v) => !v)}
-              className={`calendar-toolbar-button shrink-0 cal-runs-toggle${showRuns ? " is-on" : ""}`}
-            >
-              Ritual runs
-            </Button>
-            {/* Day only, by design. Week draws a per-column density strip where
-                the comparison between days is the point; a single number in the
-                toolbar would say less than that chart, not more. In Day there
-                is only one column, so the band spent a full row on one capped
-                chart with the rest of the width empty — the count belongs
-                beside the control that produces it. */}
-            {effectiveView === "day" && showRuns && dayRunCount > 0 ? (
-              <span className="cal-runs-count" aria-live="polite">
-                {dayRunCount} run{dayRunCount === 1 ? "" : "s"}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
-        {onAddEntry ? (
-          <Button
-            variant="primary"
-            size="sm"
-            leadingIcon="ph:plus-bold"
-            onClick={() => onAddEntry({ fireAt: defaultEntryFireAt(anchor) })}
-            className="calendar-toolbar-button shrink-0"
-          >
-            Add event
-          </Button>
-        ) : null}
-      </div>
-
+        <PageTabs items={VIEW_MODES.filter(view => !narrowPane || view.id === "day" || view.id === "agenda").map(view => ({ ...view, controlsId: panelId }))}
+          value={effectiveView} onChange={chooseView} ariaLabel="Calendar view" idPrefix={headingId} />
+        <div className="calendar-toolbar-end">
+        <div className="calendar-date-actions">
+          <IconButton icon="ph:caret-left" className="calendar-toolbar-icon" aria-label="Previous" onClick={() => navigate(-1)} />
+          <IconButton icon="ph:caret-right" className="calendar-toolbar-icon" aria-label="Next" onClick={() => navigate(1)} />
+          <IconButton icon="ph:calendar-blank" className="calendar-toolbar-icon" aria-label="Today" title="Go to today (T)" onClick={() => setAnchor(new Date())} />
+        </div>
+        {onAddEntry && <IconButton icon="ph:calendar-plus" className="calendar-toolbar-icon calendar-new-event" aria-label="Add event" title="New event" onClick={() => onAddEntry({fireAt:defaultEntryFireAt(anchor)})} />}
+        <SurfaceFocusButton />
+        </div>
+      </header>
+      {deadlineRead === "failed" && <div role="status" className="calendar-read-status">Task deadlines unavailable. <Button size="xs" variant="ghost" onClick={onRetryDeadlines}>Retry deadlines</Button></div>}
+      {loading && <div role="status" className="calendar-read-status">Loading calendar…</div>}
+      {scheduleError && <div role="status" className="calendar-read-status">Scheduled routines unavailable. <Button size="xs" variant="ghost" onClick={() => retrySchedules(n => n + 1)}>Retry schedules</Button></div>}
+      {itemsLoadFailed && (effectiveView !== "agenda" || scopedItems.length > 0 || scopedDeadlines.length > 0 || projection.runs.length > 0) && <div role="status" className="calendar-read-status">Reminders unavailable. {onRetryItems && <Button size="xs" onClick={onRetryItems}>Retry</Button>}</div>}
       {/* Per-familiar colour legend — only when ≥2 familiars own items in view,
           so a single-familiar scope shows no noise. */}
       {legendFamiliars.length >= 2 && (
@@ -2145,16 +2059,18 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
       {/* View body */}
       <div
         role="tabpanel"
-        id="calendar-view-panel"
-        aria-labelledby={`calendar-view-tab-${viewMode}`}
+        id={panelId}
+        aria-labelledby={compact ? undefined : `${headingId}-tab-${effectiveView}`}
+        aria-label={compact ? `${effectiveView} calendar` : undefined}
         className="flex flex-1 flex-col overflow-hidden"
       >
         {/* The frame's footer: the calendar says how many crons reach it, and
             offers the way back to the surface that owns them. Rendered only
             when something projects — see projectionSummary. */}
-        {effectiveView === "agenda" && (
+        {effectiveView === "agenda" && !loading && (
           <AgendaView
             items={scopedItems}
+            incomplete={incomplete}
             itemsLoadFailed={itemsLoadFailed}
             onRetryItems={onRetryItems}
             deadlines={scopedDeadlines}
@@ -2213,18 +2129,7 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
         <div className="cal-projection-note">
           <span aria-hidden className="cal-projection-note__dot" />
           <span>{projectionNote}</span>
-          <button
-            type="button"
-            className="cal-projection-note__link focus-ring"
-            onClick={() => {
-              // The Crons tab lives in AutomationsView, which owns this slot;
-              // the same event/sessionStorage handoff the week ribbon already
-              // uses in the opposite direction.
-              window.dispatchEvent(new CustomEvent("cave:rituals:open-crons"));
-            }}
-          >
-            manage crons →
-          </button>
+          {onOpenRoutine && <Button size="xs" variant="ghost" onClick={() => onOpenRoutine()}>Manage scheduled jobs</Button>}
         </div>
       ) : null}
       {/* Keyboard hints moved to the canonical ⌘/ Shortcuts sheet (§8 chrome
@@ -2241,6 +2146,8 @@ export function CalendarView({ items, itemsLoadFailed = false, onRetryItems, fam
         />
       )}
     </div>
+    </div>
+    </RoutineContext.Provider>
     </FamiliarNameContext.Provider>
     </FamiliarColorContext.Provider>
   );

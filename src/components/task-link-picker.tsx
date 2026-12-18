@@ -3,6 +3,8 @@
 import "@/styles/cave-composer.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOutsidePress } from "@/lib/use-outside-press";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { Icon } from "@/lib/icon";
 import type { Card } from "@/lib/cave-board-types";
 import { createTaskFromChat, type ChatHandoffContext } from "@/lib/chat-task-handoff";
@@ -59,19 +61,13 @@ export function TaskLinkPicker({
     };
   }, []);
 
+  useOutsidePress(ref, onClose, { target: "document" });
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const results = useMemo(() => {
@@ -133,17 +129,14 @@ export function TaskLinkPicker({
       data-embedded={embedded || undefined}
       className={`task-link-picker ${embedded ? "task-link-picker--embedded" : "task-link-picker--floating"}`}
     >
-      <div className="flex items-center gap-1.5 border-b border-[var(--border-hairline)] px-2.5 py-2">
-        <Icon name="ph:magnifying-glass" width={13} className="shrink-0 text-[var(--text-muted)]" />
-        <input
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Link a task…"
-          aria-label="Search tasks to link"
-          className="min-w-0 flex-1 bg-transparent text-[length:var(--text-sm)] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
-        />
-      </div>
+      <SearchField
+        autoFocus
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Link a task…"
+        aria-label="Search tasks to link"
+        className="m-2"
+      />
       {error ? (
         <div className="px-2.5 py-1.5 text-[length:var(--text-xs)] text-[var(--color-danger)]">{error}</div>
       ) : null}

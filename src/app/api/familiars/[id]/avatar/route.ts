@@ -1,3 +1,4 @@
+import { setNewestMapEntry, trimOldestMapEntries } from "@/lib/ordered-map-cache";
 import { NextResponse } from "next/server";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
@@ -41,19 +42,14 @@ function cacheGet(key: string): RenderedAvatar | undefined {
   const hit = renderCache.get(key);
   if (hit) {
     // Refresh LRU recency.
-    renderCache.delete(key);
-    renderCache.set(key, hit);
+    setNewestMapEntry(renderCache, key, hit);
   }
   return hit;
 }
 
 function cacheSet(key: string, value: RenderedAvatar): void {
   renderCache.set(key, value);
-  while (renderCache.size > MAX_CACHE_ENTRIES) {
-    const oldest = renderCache.keys().next().value;
-    if (oldest === undefined) break;
-    renderCache.delete(oldest);
-  }
+  trimOldestMapEntries(renderCache, MAX_CACHE_ENTRIES);
 }
 
 /**

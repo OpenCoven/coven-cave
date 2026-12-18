@@ -694,8 +694,19 @@ test.describe("Research Studio media honesty and playback", () => {
       "An extracted finding for the podcast.",
     );
     await expect(review).toContainText("ElevenLabs");
-    await expect(review).toContainText(ELEVENLABS_GUEST_VOICE_ID);
+    // Voices read by their catalog names; no provider voice id is printed
+    // anywhere on the sheet (Cave #6919).
+    const reviewConfig = review.locator(".research-studio-review__config");
+    await expect(reviewConfig).toContainText("Rachel");
+    await expect(reviewConfig).toContainText("Domi");
+    await expect(review).not.toContainText(ELEVENLABS_VOICE_ID);
+    await expect(review).not.toContainText(ELEVENLABS_GUEST_VOICE_ID);
     await expect(review).toContainText("debate");
+    // The transcript names the narrator's voice by its catalog name, never
+    // by the provider voice id (Cave #6919).
+    const cast = review.locator(".podcast-transcript__cast");
+    await expect(cast).toContainText("Rachel");
+    await expect(cast).not.toContainText(ELEVENLABS_VOICE_ID);
     await review.getByRole("button", { name: "Keep draft" }).click();
     const row = studio.locator(".research-studio-row").first();
     await row.getByRole("button", { name: "Review draft" }).click();
@@ -937,7 +948,7 @@ test("blog directions keep keyboard focus and submit all editorial choices", asy
   await expect(config.getByRole("button", { name: /Generate Blog/ })).toBeDisabled();
   await expect(config.getByRole("alert")).toContainText("5,000");
   await config.getByLabel("Directions (optional)", { exact: true }).fill("Keep citations.");
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

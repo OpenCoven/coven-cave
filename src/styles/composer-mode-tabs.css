@@ -1,0 +1,51 @@
+/* A single recessed track keeps the mode switch distinct from the add action. */
+.hc-modes {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-sunken);
+}
+.hc-modes > [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  gap: 0;
+  min-inline-size: var(--space-8);
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.hc-modes > [role="tab"] svg { width: var(--icon-md); height: var(--icon-md); flex: none; }
+.hc-modes .cv-tab-label { max-inline-size: 0; overflow: hidden; }
+
+.hc-modes > [role="tab"][aria-selected="true"] {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.hc-modes > [role="tab"][aria-selected="true"] svg { color: var(--accent-presence); }
+.hc-modes > [role="tab"][aria-selected="true"] .cv-tab-label,
+.hc-modes > [role="tab"]:focus-visible .cv-tab-label { max-inline-size: none; margin-inline-start: var(--space-1); }
+@media (hover: hover) {
+  .hc-modes > [role="tab"]:enabled:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .hc-modes > [role="tab"]:enabled:hover .cv-tab-label { max-inline-size: none; margin-inline-start: var(--space-1); }
+}
+.hc-modes > [role="tab"]:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: 0; }
+.hc-modes > [role="tab"]:disabled { opacity: var(--opacity-disabled); }
+@container (max-width: 620px) {
+  .hc-modes > [role="tab"] { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+}
+@media (pointer: coarse) {
+  .hc-modes > [role="tab"] { min-height: var(--touch-target); min-inline-size: var(--touch-target); }
+}

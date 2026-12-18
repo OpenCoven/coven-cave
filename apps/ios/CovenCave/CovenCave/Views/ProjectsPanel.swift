@@ -200,7 +200,7 @@ private struct ProjectTasksView: View {
     }
 }
 
-private struct ProjectsRefreshBanner: View {
+struct ProjectsRefreshBanner: View {
     @Environment(\.chrome) private var chrome
     let label: String
     let retry: () -> Void

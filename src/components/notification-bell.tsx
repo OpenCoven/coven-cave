@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import "@/styles/notification-bell.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
@@ -22,6 +23,7 @@ import {
 import { normalizeInboxTitle } from "@/lib/inbox-title";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import type { IconName } from "@/lib/icon";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { isMacDesktopShell } from "@/lib/tauri-platform";
 import { DEFAULT_SNOOZE_OPTIONS, snoozedUntilLabel } from "@/lib/snooze-options";
@@ -33,11 +35,16 @@ type Props = {
   prefs: InboxPrefs;
   badgeCount?: number;
   onOpenInbox: () => void;
-  /** Opens what a row is about. The host decides where: Rituals for most
+  /** Opens what a row is about. The host decides where: Routines for most
    *  items, the report page for a daily report, the chat for a waiting reply. */
   onOpenItem?: (item: InboxItem) => void;
   onPrefsChanged: () => void;
 };
+
+type BellPrefsPatch =
+  | { toggleMuteFor: string }
+  | { toggleMuteKind: MutableKind }
+  | { sound: { mode: SoundMode; name?: string } };
 
 type KindFilter = "all" | "past-due" | ItemKind;
 
@@ -59,7 +66,7 @@ const MUTABLE_KIND_LABELS: Record<MutableKind, string> = {
 /** How long Undo stays offered after a dismiss. */
 const UNDO_WINDOW_MS = 8_000;
 
-/** Rows the popover shows; the rest are a click away in Rituals. */
+/** Rows the popover shows; the rest are a click away in Routines. */
 const MAX_ROWS = 30;
 
 function notificationIcon(kind: ItemKind): IconName {
@@ -74,7 +81,7 @@ function notificationIcon(kind: ItemKind): IconName {
 function openDestination(kind: ItemKind): string {
   if (kind === "response-needed") return "Opens the chat";
   if (kind === "daily-summary") return "Opens the report";
-  return "Opens in Rituals";
+  return "Opens in Routines";
 }
 
 function plural(count: number, one: string, many = `${one}s`): string {
@@ -134,9 +141,13 @@ export function NotificationBell({
   // silent no-op (the click did nothing and the rejection was unhandled).
   // Route them through one guard that verifies res.ok and announces failures.
   const mutate = useCallback(
-    async (run: () => Promise<Response>, failureMessage: string): Promise<boolean> => {
+    async (url: string, method: "POST" | "PATCH", body: object, failureMessage: string): Promise<boolean> => {
       try {
-        const res = await run();
+        const res = await fetch(url, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
         if (!res.ok) throw new Error(String(res.status));
         return true;
       } catch {
@@ -147,60 +158,18 @@ export function NotificationBell({
     [announce],
   );
 
-  // Trap focus while the popover is open: Escape closes, Tab cycles inside,
-  // and closing restores focus to whatever opened it (the bell trigger for
-  // keyboard users). Same pattern as github-action-popover.
-  useFocusTrap(open, popoverRef, { onEscape: () => setOpen(false) });
-
   const familiarName = useCallback(
     (id: string | null | undefined) =>
       id ? familiars.find((f) => f.id === id)?.display_name ?? id : null,
     [familiars],
   );
 
-  const toggleMute = useCallback(
-    async (familiarId: string) => {
-      const ok = await mutate(
-        () =>
-          fetch("/api/inbox/prefs", {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ toggleMuteFor: familiarId }),
-          }),
-        "Mute change failed — check your connection.",
-      );
-      if (ok) onPrefsChanged();
-    },
-    [mutate, onPrefsChanged],
-  );
-
-  const toggleKindMute = useCallback(
-    async (kind: MutableKind) => {
-      const ok = await mutate(
-        () =>
-          fetch("/api/inbox/prefs", {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ toggleMuteKind: kind }),
-          }),
-        "Mute change failed — check your connection.",
-      );
-      if (ok) onPrefsChanged();
-    },
-    [mutate, onPrefsChanged],
-  );
-
-  const setSound = useCallback(
-    async (mode: SoundMode, name?: string) => {
-      const ok = await mutate(
-        () =>
-          fetch("/api/inbox/prefs", {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ sound: { mode, name } }),
-          }),
-        "Sound change failed — check your connection.",
-      );
+  const changePrefs = useCallback(
+    async (patch: BellPrefsPatch) => {
+      const failureMessage = "sound" in patch
+        ? "Sound change failed — check your connection."
+        : "Mute change failed — check your connection.";
+      const ok = await mutate("/api/inbox/prefs", "PATCH", patch, failureMessage);
       if (ok) onPrefsChanged();
     },
     [mutate, onPrefsChanged],
@@ -236,8 +205,10 @@ export function NotificationBell({
   // is handled, the chip disappears — fall back to All instead of an empty
   // list with no way out.
   useEffect(() => {
-    if (kindFilter === "past-due" && pastDueGroups.length === 0) setKindFilter("all");
-  }, [kindFilter, pastDueGroups.length]);
+    if (kindFilter === "all") return;
+    const available = kindFilter === "past-due" ? pastDueGroups.length > 0 : grouped.some((group) => group.latest.kind === kindFilter);
+    if (!available) setKindFilter("all");
+  }, [kindFilter, grouped, pastDueGroups.length]);
 
   const filteredGroups = useMemo(
     () =>
@@ -278,36 +249,13 @@ export function NotificationBell({
   // listed until dismissed/done. Takes the whole id set of a series row — one
   // atomic bulk POST, not a per-occurrence fan-out. Ephemeral response-needed
   // rows (eph:*) are client-synthesized and have nothing to mark server-side.
-  const markRead = useCallback(
-    async (ids: string[]) => {
+  const setReadState = useCallback(
+    async (ids: string[], action: "read" | "unread") => {
       const real = ids.filter((id) => !id.startsWith("eph:"));
       if (real.length === 0) return;
       await mutate(
-        () =>
-          fetch("/api/inbox/bulk", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "read", ids: real }),
-          }),
-        "Mark read failed — check your connection.",
-      );
-    },
-    [mutate],
-  );
-
-  // The way back from an accidental Read: the row lights up again.
-  const markUnread = useCallback(
-    async (ids: string[]) => {
-      const real = ids.filter((id) => !id.startsWith("eph:"));
-      if (real.length === 0) return;
-      await mutate(
-        () =>
-          fetch("/api/inbox/bulk", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "unread", ids: real }),
-          }),
-        "Mark unread failed — check your connection.",
+        "/api/inbox/bulk", "POST", { action, ids: real },
+        action === "read" ? "Mark read failed — check your connection." : "Mark unread failed — check your connection.",
       );
     },
     [mutate],
@@ -315,26 +263,18 @@ export function NotificationBell({
 
   const markAllRead = useCallback(async () => {
     const ok = await mutate(
-      () =>
-        fetch("/api/inbox/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "read", all: true }),
-        }),
+      "/api/inbox/bulk", "POST", { action: "read", all: true },
       "Mark all read failed — check your connection.",
     );
     if (ok) announce("All notifications marked read");
   }, [announce, mutate]);
 
-  // Close on outside click.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useOutsidePress(wrapRef, close, {
+    enabled: open,
+    event: "pointerdown",
+    closeWhenDetached: true,
+  });
 
   useEffect(() => () => window.clearTimeout(undoTimerRef.current), []);
   useEffect(() => {
@@ -403,12 +343,7 @@ export function NotificationBell({
           : `Dismissed ${plural(real.length, "notification")}`,
       );
       const ok = await mutate(
-        () =>
-          fetch("/api/inbox/bulk", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "dismiss", ids: real }),
-          }),
+        "/api/inbox/bulk", "POST", { action: "dismiss", ids: real },
         "Dismiss failed — check your connection.",
       );
       if (ok) offerUndo(offer);
@@ -428,12 +363,7 @@ export function NotificationBell({
     // One atomic bulk dismiss (single file write + broadcast server-side) —
     // replaces the old N-fetch fan-out that raced its own SSE reconciles.
     const ok = await mutate(
-      () =>
-        fetch("/api/inbox/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "dismiss", all: true }),
-        }),
+      "/api/inbox/bulk", "POST", { action: "dismiss", all: true },
       "Notifications could not be dismissed — check your connection.",
     );
     if (ok) offerUndo(offer);
@@ -447,23 +377,13 @@ export function NotificationBell({
     window.clearTimeout(undoTimerRef.current);
     setUndo(null);
     const restored = await mutate(
-      () =>
-        fetch("/api/inbox/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "restore", ids: offer.ids }),
-        }),
+      "/api/inbox/bulk", "POST", { action: "restore", ids: offer.ids },
       "Undo failed — check your connection.",
     );
     if (!restored) return;
     if (offer.unreadIds.length > 0) {
       await mutate(
-        () =>
-          fetch("/api/inbox/bulk", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action: "unread", ids: offer.unreadIds }),
-          }),
+        "/api/inbox/bulk", "POST", { action: "unread", ids: offer.unreadIds },
         "Undo failed — check your connection.",
       );
     }
@@ -473,12 +393,7 @@ export function NotificationBell({
   const snooze = useCallback(
     async (id: string, minutes: number) => {
       const ok = await mutate(
-        () =>
-          fetch(`/api/inbox/${id}/snooze`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ minutes }),
-          }),
+        `/api/inbox/${id}/snooze`, "POST", { minutes },
         "Snooze failed — check your connection.",
       );
       if (ok) announce(snoozedUntilLabel(Date.now() + minutes * 60_000));
@@ -497,11 +412,11 @@ export function NotificationBell({
         .filter(isInboxItemUnread)
         .map((m) => m.id)
         .filter((id) => id !== latest.id);
-      if (others.length > 0) void markRead(others);
+      if (others.length > 0) void setReadState(others, "read");
       setOpen(false);
       onOpenItem(latest);
     },
-    [markRead, onOpenItem],
+    [setReadState, onOpenItem],
   );
 
   const closeSnooze = useCallback(
@@ -520,6 +435,14 @@ export function NotificationBell({
     [focusShown],
   );
 
+  useFocusTrap(open, popoverRef, {
+    onEscape: () => {
+      if (snoozingRowId) closeSnooze(snoozingRowId);
+      else if (actionsRowId) closeActions(actionsRowId);
+      else setOpen(false);
+    },
+  });
+
   // The first choice takes focus when a row's choices open.
   useEffect(() => {
     if (!snoozingRowId) return;
@@ -535,6 +458,7 @@ export function NotificationBell({
     const members = notificationRowItems(row);
     const count = members.length;
     const title = normalizeInboxTitle(latest.title);
+    const missionName = latest.kind === "milestone" && title.startsWith("Mission complete — ") ? title.slice("Mission complete — ".length).trim() : "";
     const unreadIdsInRow = members.filter(isInboxItemUnread).map((m) => m.id);
     const unread = unreadIdsInRow.length > 0;
     const waiting = latest.kind === "response-needed";
@@ -546,9 +470,9 @@ export function NotificationBell({
     const snoozing = snoozingRowId === row.id;
     const actionsOpen = actionsRowId === row.id;
     const destination = openDestination(latest.kind);
-    const toggleRead = () => void (unread ? markRead(unreadIdsInRow) : markUnread([latest.id]));
+    const toggleRead = () => void (unread ? setReadState(unreadIdsInRow, "read") : setReadState([latest.id], "unread"));
     const dismissRow = () => void dismiss(members.map((m) => m.id));
-    const toggleRowMute = () => void toggleMute(latest.familiarId!);
+    const toggleRowMute = () => void changePrefs({ toggleMuteFor: latest.familiarId! });
     // Escape closes a row's choices, not the whole popover.
     const closeOnEscape = (close: () => void) => (event: KeyboardEvent<HTMLDivElement>) => {
       if (event.key !== "Escape") return;
@@ -558,9 +482,9 @@ export function NotificationBell({
     };
 
     return (
-      <li
+      <ListRow
         key={row.id}
-        className={`notification-row reveal-scope${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
+        className={`notification-row reveal-scope flex-col items-stretch gap-0${unread ? " notification-row--unread" : ""}${isReports ? " notification-row--reports" : ""}`}
         data-kind={latest.kind}
       >
         <div className="notification-row__main">
@@ -593,7 +517,7 @@ export function NotificationBell({
                         <span className="sr-only">Unread: </span>
                       </>
                     ) : null}
-                    <span className="notification-row__title">{title}</span>
+                    <span className="notification-row__title">{missionName || title}</span>
                     {row.kind === "group" && count > 1 ? (
                       <span
                         className="notification-bell__series-count notification-row__tag"
@@ -611,6 +535,7 @@ export function NotificationBell({
                   </span>
                   {latest.body ? <span className="notification-row__text">{latest.body}</span> : null}
                   <span className="notification-row__meta">
+                    {missionName && <span className="notification-row__familiar">Mission complete</span>}
                     {fname ? <span className="notification-row__familiar">{fname}</span> : null}
                     <BellItemTime iso={latest.status === "fired" ? latest.firedAt : latest.updatedAt} waiting={waiting} />
                   </span>
@@ -695,51 +620,55 @@ export function NotificationBell({
             className="notification-row__sheet"
             onKeyDown={closeOnEscape(() => closeActions(row.id))}
           >
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="secondary"
+              size="xs"
+              className="notification-row__choice"
               data-actions-first=""
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 toggleRead();
               }}
             >
               {unread ? (count > 1 ? `Mark all ${count} read` : "Mark read") : "Mark unread"}
-            </button>
+            </Button>
             {canSnooze ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 onClick={() => {
                   setActionsRowId(null);
                   setSnoozingRowId(row.id);
                 }}
               >
                 Snooze…
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice focus-ring"
+            <Button
+              variant="danger-ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => {
-                setActionsRowId(null);
+                closeActions(row.id);
                 dismissRow();
               }}
             >
               {count > 1 ? `Dismiss all ${count}` : "Dismiss"}
-            </button>
+            </Button>
             {latest.familiarId && fname ? (
-              <button
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+              <Button
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 aria-pressed={muted}
                 onClick={() => {
-                  setActionsRowId(null);
+                  closeActions(row.id);
                   toggleRowMute();
                 }}
               >
                 {muted ? `Unmute ${fname}` : `Mute ${fname}`}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -755,10 +684,11 @@ export function NotificationBell({
               Snooze for
             </span>
             {DEFAULT_SNOOZE_OPTIONS.map((option, index) => (
-              <button
+              <Button
                 key={option.label}
-                type="button"
-                className="notification-bell__action notification-row__choice focus-ring"
+                variant="secondary"
+                size="xs"
+                className="notification-row__choice"
                 data-snooze-first={index === 0 ? "" : undefined}
                 onClick={() => {
                   setSnoozingRowId(null);
@@ -766,18 +696,19 @@ export function NotificationBell({
                 }}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
-            <button
-              type="button"
-              className="notification-bell__action notification-row__choice notification-row__choice--quiet focus-ring"
+            <Button
+              variant="ghost"
+              size="xs"
+              className="notification-row__choice"
               onClick={() => closeSnooze(row.id)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         ) : null}
-      </li>
+      </ListRow>
     );
   };
 
@@ -828,7 +759,7 @@ export function NotificationBell({
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="notification-bell__popover glass-overlay absolute right-0 top-full z-50 mt-1 w-[400px] rounded-xl border border-[var(--border-strong)] shadow-2xl"
+          className="notification-bell__popover absolute right-0 top-full z-50 mt-1 rounded-[var(--radius-panel)] border border-[var(--border-strong)] shadow-2xl"
         >
           <div className="notification-bell__header">
             <div className="notification-bell__heading">
@@ -849,17 +780,6 @@ export function NotificationBell({
                   title={`Mark all ${plural(unreadIds.length, "unread notification")} as read`}
                 >
                   Mark all read
-                </Button>
-              ) : null}
-              {dismissableIds.length > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => void dismissAll()}
-                  className="notification-bell__clear-all"
-                  title={`Dismiss all ${plural(dismissableIds.length, "notification")} — you can undo`}
-                >
-                  Clear all
                 </Button>
               ) : null}
               <IconButton
@@ -900,7 +820,7 @@ export function NotificationBell({
                       key={opt.label}
                       type="button"
                       onClick={() =>
-                        setSound(opt.mode, "name" in opt ? opt.name : undefined)
+                        changePrefs({ sound: { mode: opt.mode, name: "name" in opt ? opt.name : undefined } })
                       }
                       aria-pressed={active}
                       className="notification-bell__toggle focus-ring"
@@ -919,7 +839,7 @@ export function NotificationBell({
                     <button
                       key={kind}
                       type="button"
-                      onClick={() => void toggleKindMute(kind)}
+                      onClick={() => void changePrefs({ toggleMuteKind: kind })}
                       aria-pressed={muted}
                       title={
                         muted
@@ -946,7 +866,7 @@ export function NotificationBell({
                       <span className="truncate" title={f.display_name}>{f.display_name}</span>
                       <button
                         type="button"
-                        onClick={() => toggleMute(f.id)}
+                        onClick={() => changePrefs({ toggleMuteFor: f.id })}
                         aria-pressed={muted}
                         aria-label={`${muted ? "Unmute" : "Mute"} ${f.display_name}`}
                         className="notification-bell__toggle notification-bell__toggle--quiet focus-ring"
@@ -979,7 +899,7 @@ export function NotificationBell({
                     aria-pressed={active}
                     className="notification-bell__chip focus-ring"
                   >
-                    {label} <span aria-hidden className="opacity-60">{count}</span>
+                    {label} <span aria-hidden className="notification-bell__filter-count">{count}</span>
                   </button>
                 );
               })}
@@ -993,7 +913,7 @@ export function NotificationBell({
                   title="Only reminders whose time has passed and are still waiting on you"
                   className="notification-bell__past-due-chip notification-bell__chip notification-bell__chip--warning focus-ring"
                 >
-                  Past due <span aria-hidden className="opacity-70">{pastDueGroups.length}</span>
+                  Past due <span aria-hidden className="notification-bell__filter-count">{pastDueGroups.length}</span>
                 </button>
               ) : null}
             </div>
@@ -1031,7 +951,7 @@ export function NotificationBell({
             {sections.updates.map((day) => (
               <section key={day.day} className="notification-bell__section" aria-labelledby={`${titleId}-${day.day}`}>
                 <h3 id={`${titleId}-${day.day}`} className="notification-bell__section-title">
-                  {day.label}
+                  {day.label} <span className="notification-bell__section-count">{day.rows.length}</span>
                 </h3>
                 <ul className="notification-bell__rows">{day.rows.map(renderRow)}</ul>
               </section>
@@ -1053,20 +973,33 @@ export function NotificationBell({
                 </Button>
               </div>
             ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onOpenInbox();
-              }}
-              className="notification-bell__open-inbox focus-ring"
-            >
-              Open Rituals
-              {sections.hidden > 0 ? (
-                <span className="notification-bell__more-count">· {sections.hidden} more</span>
+            <div className="notification-bell__footer-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenInbox();
+                }}
+                className="notification-bell__open-inbox focus-ring"
+              >
+                Open Routines
+                {sections.hidden > 0 ? (
+                  <span className="notification-bell__more-count">· {sections.hidden} more</span>
+                ) : null}
+                <Icon name="ph:arrow-right" width={12} height={12} aria-hidden />
+              </button>
+              {dismissableIds.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => void dismissAll()}
+                  className="notification-bell__clear-all"
+                  title={`Dismiss all ${plural(dismissableIds.length, "notification")} — you can undo`}
+                >
+                  Clear all
+                </Button>
               ) : null}
-              <Icon name="ph:arrow-right" width={12} height={12} aria-hidden />
-            </button>
+            </div>
           </div>
         </div>
       ) : null}

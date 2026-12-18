@@ -1,3 +1,5 @@
+import { setNewestMapEntry, trimOldestMapEntries } from "./ordered-map-cache.ts";
+
 const RENDER_CACHE_MAX = 200;
 const renderCache = new Map<string, string>();
 
@@ -36,19 +38,14 @@ export function createMarkdownRenderGate(): MarkdownRenderGate {
 export function getRenderedMarkdown(key: string): string | undefined {
   const value = renderCache.get(key);
   if (value !== undefined) {
-    renderCache.delete(key);
-    renderCache.set(key, value);
+    setNewestMapEntry(renderCache, key, value);
   }
   return value;
 }
 
 export function cacheRenderedMarkdown(key: string, value: string): void {
-  if (renderCache.has(key)) renderCache.delete(key);
-  renderCache.set(key, value);
-  if (renderCache.size > RENDER_CACHE_MAX) {
-    const oldest = renderCache.keys().next().value;
-    if (oldest !== undefined) renderCache.delete(oldest);
-  }
+  setNewestMapEntry(renderCache, key, value);
+  trimOldestMapEntries(renderCache, RENDER_CACHE_MAX);
 }
 
 /** Close an incomplete streaming fence only for the transient render. */

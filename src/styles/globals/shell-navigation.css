@@ -18,7 +18,6 @@
 .shell-nav-panel,
 .shell-list-panel,
 .shell-detail-panel,
-.shell-right-chat-panel,
 .shell-bottom-panel {
   height: 100%;
   min-width: 0;
@@ -41,17 +40,8 @@
   flex-direction: column;
 }
 
-/* Home composer spans the viewport width when one or both side panels are
- * open; it needs overflow: visible on the detail panel to paint outside its
- * bounds when translateX shifts the composer. */
-.shell-detail-panel:has(> .shell-detail > .cave-mode-fade > .workspace-detail-content > .home-composer-root) {
-  overflow: visible !important;
-}
-
-/* Keep chrome above the centered Home composer when it paints outside detail. */
 .shell-nav-panel,
-.shell-list-panel,
-.shell-right-chat-panel {
+.shell-list-panel {
   position: relative;
   z-index: 1;
 }
@@ -119,30 +109,12 @@
   background: var(--ring-focus);
 }
 
-/* The rail's THREE geometry constants. Both sections read them; neither
-   declares its own, so the header cannot sit at a different inset per
-   section (it used to: 6px in Home, 10px in Chat).
-
-   They also make the collapsed 56px rail and the expanded panel share ONE icon
-   column, which is what issue 4351 is about: hovering the rail peeks the panel
-   open, and every control used to slide 8px right because the rail centres its
-   squares while the panel left-aligns its rows. The three values are not free —
-   they solve for the same icon centre in both states:
-
-     rail  icon centre = --space-2 + (56 - 2*--space-2 - --rail-control)/2
-                         + --rail-control/2          = 8 + 4 + 16 = 28px
-     panel icon centre = --space-2 + --rail-pad + --rail-lead + --icon-md/2
-                                                     = 8 + 4 + 8 + 8  = 28px
-
-   so --rail-pad === (56 - 2*--space-2 - --rail-control)/2. Change one and the
-   column splits again; sidebar-rail-header.test.ts pins the constants and
-   tests/sidebar-rail-peek-parity.spec.ts measures the rendered result.
-   Design note: docs/superpowers/specs/2026-08-14-siderail-rail-peek-parity-design.md */
+/* Shared geometry keeps the sidebar header and destination rows aligned. */
 .shell-nav {
   --rail-pad: 4px;
   /* Leading padding inside an expanded control, before its icon. */
   --rail-lead: 8px;
-  /* The collapsed rail's square control box — one size for every control. */
+  /* Shared control height for the navigation and its header. */
   --rail-control: 32px;
   padding: var(--space-3) var(--space-2);
   display: flex;
@@ -153,24 +125,28 @@
   overflow-y: auto;
 }
 
-/* Inset-shell layout: the sidepanel and the main content are both elevated
-   cards floating on the shell floor. The navigation sits INSET around the
-   content — a tokenized margin, rounded corners, the same hairline border, and
-   the same restrained elevation as the detail card — instead of flush
-   edge-to-edge. The collapsed rail stays flush and square (see the rail guard
-   in shell-inset-layout.test.ts). */
+/* One frame, one canvas. The familiar column, the title bar and the sidebar
+   are the window's frame: one tone (--shell-floor), no borders of their own.
+   Only the content is raised, as a single inset card. A second card for the
+   sidebar read as three separate boxes side by side. */
 @media (min-width: 1024px) {
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail) {
-    margin: var(--space-2);
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-panel);
-    box-shadow: 0 14px 36px -28px var(--shadow-color);
-    overflow-x: hidden;
+  .shell-frame,
+  .shell-body,
+  .shell-root {
+    background: var(--shell-floor);
   }
 
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail, .shell-nav--peek) {
+  .shell-nav-panel > .shell-nav {
     flex: 1 1 auto;
     width: 100%;
+    margin: var(--space-2) 0 var(--space-2) var(--space-1);
+    padding-top: var(--space-1);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+    overflow-x: hidden;
   }
 
   .shell-detail-panel {
@@ -184,67 +160,15 @@
   .shell-detail {
     border: 1px solid var(--border-hairline);
     border-radius: var(--radius-panel);
-    box-shadow: 0 14px 36px -28px var(--shadow-color);
+    /* Layered depth: a faint top light on the card's edge, a tight contact
+       shadow, and a long soft one, so the canvas lifts off the frame
+       without a hard drop. */
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--text-primary) 4%, transparent),
+      0 1px 2px color-mix(in oklch, var(--shadow-color) 22%, transparent),
+      0 18px 40px -24px color-mix(in oklch, var(--shadow-color) 60%, transparent);
     overflow-x: hidden;
   }
-}
-/* Peel-reveal (cave-3vgd): progressive-enhancement page-curl around the
-   detail pane, revealing the sidebar when the collapsed rail is armed.
-   Plain mode (every browser without experimental HTML-in-canvas, and any
-   reduced-motion user) renders no wrapper elements at all, keeping the
-   `.shell-detail > .cave-mode-fade` direct-child contracts intact. Live mode
-   becomes the box the vendored Peel canvases fill; .shell-peel-scroll
-   reproduces .shell-detail's scroll contract because the vendor's content
-   wrapper is overflow: hidden. The under sheet is opaque (--bg-raised) and
-   232px wide to hand off seamlessly into the .shell-nav--peek overlay. */
-.shell-peel-reveal--live {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-}
-.shell-peel-reveal--live .shell-peel-fill {
-  height: 100%;
-}
-.shell-peel-reveal--live .shell-peel-scroll {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-.shell-peel-under {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 232px;
-  background: var(--bg-raised);
-  border-right: 1px solid var(--border-hairline);
-}
-
-/* Code sidebar collapsed rail — when the nav panel collapses to the 56px rail,
-   show a vertical "Sessions" label instead of a bare clipped icon (mirrors the
-   comux Details/Preview rails). The full sidebar is hidden; the rail reopens the
-   panel on click. The peek overlay drops the `--rail` class, so the full sidebar
-   still shows on hover. */
-.code-sidebar__rail {
-  display: none;
-}
-.shell-nav--rail .code-sidebar__rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  height: 100%;
-  padding: var(--space-3) 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: color 0.13s ease, background 0.13s ease;
-}
-.shell-nav--rail .code-sidebar__rail:hover {
-  color: var(--text-primary);
-  background: color-mix(in oklch, var(--bg-hover) 60%, transparent);
 }
 
 /* ══ Conversation navigator — shared world-class UI for the Chat + Code left
@@ -298,14 +222,19 @@
      to supply their own horizontal inset were zeroed in the same change. */
   padding-inline: var(--rail-pad);
   padding-bottom: var(--space-2);
+  /* Quiet at rest: the thumb appears while the list is pointed at or
+     focused, so a resting window shows content, not scroll chrome. */
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklch, var(--foreground) 13%, transparent) transparent;
+  scrollbar-color: transparent transparent;
+}
+.cnav__scroll:is(:hover, :focus-within) {
+  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
 }
 .cnav__scroll::-webkit-scrollbar {
   width: 9px;
 }
 .cnav__scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+  background: transparent;
   border-radius: var(--radius-pill);
   border: 3px solid transparent;
   background-clip: padding-box;
@@ -1062,163 +991,6 @@
 /* The detail wrapper provides the shell floor around the inset content. */
 .shell-detail-panel {
   background: var(--shell-floor);
-}
-
-.shell-right-chat-panel {
-  background: var(--bg-panel);
-}
-
-.shell-right-chat {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-}
-
-.right-chat {
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  background: color-mix(in oklch, var(--bg-raised) 88%, transparent);
-  container-type: inline-size;
-}
-
-.right-chat__rail {
-  display: flex;
-  flex: 0 0 var(--touch-target);
-  width: var(--touch-target);
-  align-items: center;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-  border-right: 1px solid var(--border-hairline);
-  background: var(--bg-panel);
-}
-
-.right-chat__rail-mark {
-  display: grid;
-  width: 100%;
-  min-height: var(--touch-target);
-  place-items: center;
-  color: var(--text-secondary);
-}
-
-.right-chat__rail-spacer {
-  flex: 1 1 auto;
-}
-
-/* The thread switcher is a StandardSelect, whose trigger hard-codes
-   `inline-flex … justify-between … text-left` utilities. Those are the same
-   specificity as this rule and land later in the cascade, so they won: with
-   `showCaret={false}` the trigger holds a single child, and `justify-between`
-   put that lone glyph at flex-start — left of the avatar above it and the
-   plus below it, both of which centre correctly. The two-class selector below
-   outranks the utilities and restores the column's shared centre line
-   (cave-fh9so). */
-.right-chat__rail .right-chat__thread-switcher,
-.right-chat__thread-switcher {
-  display: grid;
-  flex: 0 0 var(--touch-target);
-  width: 100%;
-  height: var(--touch-target);
-  place-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.right-chat__icon-button {
-  display: inline-grid;
-  flex: 0 0 var(--touch-target);
-  width: 100%;
-  height: var(--touch-target);
-  place-items: center;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.right-chat__thread-switcher:hover,
-.right-chat__icon-button:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.right-chat__body {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.right-chat__content {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* The full new-session launcher belongs to the primary Chat surface. In the
-   narrow auxiliary panel, identity already lives in the control rail and the
-   useful action is composing, so keep only the brief instead of crushing the
-   hero and work launcher into an unreadable column. */
-.right-chat .home-dash__board {
-  padding: 0 var(--space-3);
-}
-
-.right-chat .cave-chat-linear .cave-chat-transcript {
-  padding-inline: var(--space-2);
-}
-
-/* The auxiliary pane has one useful column; the skills list must not compete
-   with the full-chat detail preview for its narrow composer width. */
-.right-chat .cave-composer-popover .skill-preview {
-  display: none;
-}
-
-.right-chat .home-dash__board-inner {
-  padding: var(--space-3) 0;
-  gap: 0;
-}
-
-/* Existing empty threads use the full-page welcome view. Keep its project and
-   linked-work context, but let the auxiliary pane read as a chat. */
-.right-chat .cave-chat-empty {
-  min-height: 0;
-  padding: var(--space-3);
-}
-
-.right-chat .cave-chat-empty-shell {
-  gap: var(--space-2);
-}
-
-.right-chat .cave-chat-empty-greeting,
-.right-chat .cave-chat-empty-hero,
-.right-chat .cave-chat-empty-familiar,
-.right-chat .cave-chat-empty-prompts,
-.right-chat .cave-chat-empty-task-tile,
-.right-chat .cave-chat-empty-hint {
-  display: none;
-}
-
-.right-chat .home-dash__board-head,
-.right-chat .home-dash__composer-trail,
-.right-chat .cave-sf,
-.right-chat .home-dash__work-empty {
-  display: none;
-}
-
-.right-chat__loading,
-.right-chat__familiar-grid {
-  padding: var(--space-4);
 }
 
 /* Presence dot used by familiar rail and status chips. */

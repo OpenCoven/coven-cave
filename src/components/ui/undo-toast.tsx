@@ -1,5 +1,9 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
+import { Notice } from "@opencoven/ui/components/ui/notice";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Icon, type IconName } from "@/lib/icon";
@@ -57,24 +61,24 @@ export function UndoToast({
   }, [durationMs, autoDismiss]);
 
   return (
-    <div className="ui-undo-toast" role="status" aria-live="polite" aria-atomic="true">
+    <Notice className="ui-undo-toast" role="status" aria-live="polite" aria-atomic="true">
       <div className="ui-undo-toast__content">
         <Icon name={icon} className="ui-undo-toast__icon" aria-hidden />
         <span className="ui-undo-toast__label">{message}</span>
-        <button className="ui-undo-toast__undo" onClick={onUndo} aria-label={undoAriaLabel}>
+        <CovenButton variant="ghost" className="ui-undo-toast__undo" onClick={onUndo} aria-label={undoAriaLabel}>
           Undo
           {/* The same action is bound to ⌘Z while the toast is up (useUndoDelete). */}
           <kbd className="ui-undo-toast__kbd" aria-hidden>{platformizeHint("⌘Z", keys)}</kbd>
-        </button>
-        <button className="ui-undo-toast__dismiss" onClick={onDismiss} aria-label="Dismiss">
+        </CovenButton>
+        <CovenButton variant="ghost" className="ui-undo-toast__dismiss" onClick={onDismiss} aria-label="Dismiss">
           <Icon name="ph:x-bold" aria-hidden />
-        </button>
+        </CovenButton>
       </div>
       <div
         className="ui-undo-toast__progress"
         style={{ width: collapsed ? "0%" : "100%", transitionDuration: `${durationMs}ms` }}
         aria-hidden
       />
-    </div>
+    </Notice>
   );
 }

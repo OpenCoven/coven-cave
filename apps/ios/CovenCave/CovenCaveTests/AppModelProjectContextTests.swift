@@ -1,6 +1,19 @@
 import XCTest
 @testable import CovenCave
 
+private var projectContextFixtureTheme: ThemeSnapshot {
+    ThemeSnapshot(
+        themeId: "cave",
+        mode: "dark",
+        tokens: ["--bg-base": "#101014"],
+        updatedAt: "2026-08-19T00:00:00Z"
+    )
+}
+
+private var projectContextFixtureProfile: OperatorProfile {
+    OperatorProfile(name: "Val", pronouns: nil, avatarPresent: false, avatarUpdatedAt: nil)
+}
+
 private final class QueuedAccessURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var capturedRequests: [URLRequest] = []
@@ -179,18 +192,8 @@ private final class ControlledCoreClient: AppModelCoreResourceClient, TaskSessio
         tasksResult: Result<[BoardCard], Error>? = nil,
         taskSessionUpdateError: Error? = nil,
         taskProjectUpdateError: Error? = nil,
-        theme: ThemeSnapshot = ThemeSnapshot(
-            themeId: "cave",
-            mode: "dark",
-            tokens: ["--bg-base": "#101014"],
-            updatedAt: "2026-08-19T00:00:00Z"
-        ),
-        profile: OperatorProfile = OperatorProfile(
-            name: "Val",
-            pronouns: nil,
-            avatarPresent: false,
-            avatarUpdatedAt: nil
-        ),
+        theme: ThemeSnapshot = projectContextFixtureTheme,
+        profile: OperatorProfile = projectContextFixtureProfile,
         contextStarted: Gate? = nil,
         contextRelease: Gate? = nil,
         historyStarted: Gate? = nil,
@@ -354,18 +357,8 @@ private final class SequencedHistoryCoreClient: AppModelCoreResourceClient, @unc
         familiars: [Familiar],
         sessionSteps: [SequencedHistoryStep<[SessionRow]>] = [],
         taskSteps: [SequencedHistoryStep<[BoardCard]>] = [],
-        theme: ThemeSnapshot = ThemeSnapshot(
-            themeId: "cave",
-            mode: "dark",
-            tokens: ["--bg-base": "#101014"],
-            updatedAt: "2026-08-19T00:00:00Z"
-        ),
-        profile: OperatorProfile = OperatorProfile(
-            name: "Val",
-            pronouns: nil,
-            avatarPresent: false,
-            avatarUpdatedAt: nil
-        )
+        theme: ThemeSnapshot = projectContextFixtureTheme,
+        profile: OperatorProfile = projectContextFixtureProfile
     ) {
         self.projectsValue = projects
         self.grantsValue = grants
@@ -433,18 +426,8 @@ private final class RetryingProjectContextCoreClient: AppModelCoreResourceClient
         tasks: [BoardCard] = [],
         failuresRemaining: Int,
         failure: Error,
-        theme: ThemeSnapshot = ThemeSnapshot(
-            themeId: "cave",
-            mode: "dark",
-            tokens: ["--bg-base": "#101014"],
-            updatedAt: "2026-08-19T00:00:00Z"
-        ),
-        profile: OperatorProfile = OperatorProfile(
-            name: "Val",
-            pronouns: nil,
-            avatarPresent: false,
-            avatarUpdatedAt: nil
-        )
+        theme: ThemeSnapshot = projectContextFixtureTheme,
+        profile: OperatorProfile = projectContextFixtureProfile
     ) {
         self.projectsValue = projects
         self.familiarsValue = familiars
@@ -480,18 +463,8 @@ private actor InterleavingTaskMutationClient: AppModelCoreResourceClient, TaskFi
     private let projectUpdateResult: Result<BoardCard, Error>
     private let projectUpdateStarted: Gate?
     private let projectUpdateRelease: Gate?
-    private let themeValue = ThemeSnapshot(
-        themeId: "cave",
-        mode: "dark",
-        tokens: ["--bg-base": "#101014"],
-        updatedAt: "2026-08-19T00:00:00Z"
-    )
-    private let profileValue = OperatorProfile(
-        name: "Val",
-        pronouns: nil,
-        avatarPresent: false,
-        avatarUpdatedAt: nil
-    )
+    private let themeValue = projectContextFixtureTheme
+    private let profileValue = projectContextFixtureProfile
 
     init(
         baseCard: BoardCard,
@@ -627,18 +600,8 @@ private actor SequencedTaskMutationClient: AppModelCoreResourceClient, TaskField
     private let familiarsValue: [Familiar]
     private var controls: [Operation: [Control]]
     private var calls: [Call] = []
-    private let themeValue = ThemeSnapshot(
-        themeId: "cave",
-        mode: "dark",
-        tokens: ["--bg-base": "#101014"],
-        updatedAt: "2026-08-19T00:00:00Z"
-    )
-    private let profileValue = OperatorProfile(
-        name: "Val",
-        pronouns: nil,
-        avatarPresent: false,
-        avatarUpdatedAt: nil
-    )
+    private let themeValue = projectContextFixtureTheme
+    private let profileValue = projectContextFixtureProfile
 
     init(
         baseCard: BoardCard,
@@ -883,35 +846,6 @@ final class AppModelProjectContextTests: XCTestCase {
         )
     }
 
-    private func project(_ id: String, _ name: String, root: String? = nil) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: name,
-            root: root ?? "/repos/\(id)",
-            color: nil,
-            updatedAt: nil,
-            access: nil
-        )
-    }
-
-    private func familiar(_ id: String, _ name: String) -> Familiar {
-        Familiar(
-            id: id,
-            displayName: name,
-            role: nil,
-            description: nil,
-            pronouns: nil,
-            color: nil,
-            status: nil,
-            harness: nil,
-            model: nil,
-            icon: nil,
-            avatarUrl: nil,
-            activeSessions: nil,
-            memoryFreshness: nil
-        )
-    }
-
     private func thread(
         _ id: String,
         familiarIds: [String],
@@ -929,20 +863,8 @@ final class AppModelProjectContextTests: XCTestCase {
         projectRoot: String?,
         updatedAt: String? = nil
     ) -> SessionRow {
-        SessionRow(
-            id: id,
-            title: id,
-            harness: nil,
-            model: nil,
-            runtime: nil,
-            status: nil,
-            familiarId: familiarId,
-            createdAt: nil,
-            updatedAt: updatedAt,
-            archivedAt: nil,
-            projectRoot: projectRoot,
-            origin: nil,
-            generated: false
+        makeSession(
+            id, familiarId: familiarId, projectRoot: projectRoot, updatedAt: updatedAt, generated: false
         )
     }
 
@@ -965,7 +887,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testFlowExecutionListsAndCountsExcludeServerAndPreviouslyOpenedThreads() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectContext = .project(alpha)
         var execution = session("execution", familiarId: "nova", projectRoot: alpha.root)
@@ -1010,7 +932,7 @@ final class AppModelProjectContextTests: XCTestCase {
     func testUnassignedChatFamiliarsExcludeExecutionOnlyOwnership() {
         let app = makeApp()
         app.projectContext = .unassigned
-        app.familiars = [familiar("nova", "Nova"), familiar("sage", "Sage")]
+        app.familiars = [makeFamiliar("nova", "Nova"), makeFamiliar("sage", "Sage")]
         var execution = session("flow-only", familiarId: "nova", projectRoot: nil)
         execution.origin = "flow"
         app.serverSessions = [execution, session("chat", familiarId: "sage", projectRoot: nil)]
@@ -1022,7 +944,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testFlowSessionRefreshRetainsOwnershipForAnExistingLocalThread() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectContext = .project(alpha)
         let existing = thread("cached", familiarIds: ["nova"], projectRoot: alpha.root)
@@ -1039,38 +961,6 @@ final class AppModelProjectContextTests: XCTestCase {
         app.serverSessions = []
         XCTAssertTrue(app.globalDirectThreads(for: "nova").isEmpty)
         XCTAssertEqual(app.threads.count, 1)
-    }
-
-    private func card(
-        _ id: String,
-        familiarId: String?,
-        projectId: String?,
-        sessionId: String? = nil,
-        createdAt: String? = nil,
-        updatedAt: String? = nil
-    ) -> BoardCard {
-        BoardCard(
-            id: id,
-            title: id,
-            notes: nil,
-            statusRaw: "backlog",
-            priorityRaw: "medium",
-            familiarId: familiarId,
-            projectId: projectId,
-            sessionId: sessionId,
-            labels: nil,
-            startDate: nil,
-            endDate: nil,
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-            needsHuman: nil,
-            steps: nil,
-            github: nil
-        )
-    }
-
-    private func iso(_ seconds: TimeInterval) -> String {
-        PermissionModels.isoFormatter.string(from: Date(timeIntervalSince1970: seconds))
     }
 
     private func grants(
@@ -1229,9 +1119,9 @@ final class AppModelProjectContextTests: XCTestCase {
             userInfo: [NSLocalizedDescriptionKey: message]
         )
         return StubProjectContextClient(
-            projectsResult: .success([project("alpha", "Alpha")]),
+            projectsResult: .success([makeProject("alpha", "Alpha")]),
             grantsResult: .failure(error),
-            familiarsResult: .success([familiar("nova", "Nova")])
+            familiarsResult: .success([makeFamiliar("nova", "Nova")])
         )
     }
 
@@ -1304,8 +1194,8 @@ final class AppModelProjectContextTests: XCTestCase {
         let connection = connect(app)
         persistProjectContextSelection("project:docs", for: connection)
         let projects = [
-            project("alpha", "Alpha"),
-            project("docs", "Docs", root: "/repos/docs-current"),
+            makeProject("alpha", "Alpha"),
+            makeProject("docs", "Docs", root: "/repos/docs-current"),
         ]
 
         await app.loadProjectContext(using: client(
@@ -1313,10 +1203,10 @@ final class AppModelProjectContextTests: XCTestCase {
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "docs", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         ))
 
-        XCTAssertEqual(app.projectContext, .project(project("docs", "Docs", root: "/repos/docs-current")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("docs", "Docs", root: "/repos/docs-current")))
         XCTAssertEqual(app.activeProject?.id, "docs")
         XCTAssertEqual(defaults.string(forKey: projectContextStorageKey(for: connection)), "project:docs")
     }
@@ -1336,22 +1226,22 @@ final class AppModelProjectContextTests: XCTestCase {
 
         await app.loadProjectContext(using: client(
             projects: [
-                project("alpha", "Alpha"),
-                project("beta", "Beta"),
+                makeProject("alpha", "Alpha"),
+                makeProject("beta", "Beta"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         ))
 
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(defaults.string(forKey: projectContextStorageKey(for: connection)), "project:alpha")
     }
 
     func testProjectContextSelectionIsScopedPerConnectionAndIgnoresLegacyGlobalKey() async {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
 
         let appA = makeApp()
         let connectionA = connect(appA, host: "https://cave-alpha.example.ts.net")
@@ -1387,16 +1277,16 @@ final class AppModelProjectContextTests: XCTestCase {
     func testLoadProjectContextRestoresRealProjectIDNamedUnassigned() async {
         let app = makeApp()
         let connection = connect(app)
-        let actualUnassigned = project("unassigned", "Zulu Project")
+        let actualUnassigned = makeProject("unassigned", "Zulu Project")
         app.projects = [
-            project("alpha", "Alpha"),
+            makeProject("alpha", "Alpha"),
             actualUnassigned,
         ]
         app.switchProject(to: .project(actualUnassigned))
 
         await app.loadProjectContext(using: client(
             projects: [
-                project("alpha", "Alpha"),
+                makeProject("alpha", "Alpha"),
                 actualUnassigned,
             ],
             grants: grants(),
@@ -1422,26 +1312,26 @@ final class AppModelProjectContextTests: XCTestCase {
             session("ghost-session", familiarId: "moss", projectRoot: "/repos/ghost"),
         ]
         app.tasks = [
-            card("alpha-task", familiarId: "nova", projectId: "alpha"),
-            card("alpha-rogue-task", familiarId: "sage", projectId: "alpha"),
-            card("unassigned-task", familiarId: "ember", projectId: nil),
+            makeCard("alpha-task", familiarId: "nova", projectId: "alpha"),
+            makeCard("alpha-rogue-task", familiarId: "sage", projectId: "alpha"),
+            makeCard("unassigned-task", familiarId: "ember", projectId: nil),
         ]
 
         await app.loadProjectContext(using: client(
             projects: [
-                project("alpha", "Alpha"),
-                project("beta", "Beta"),
+                makeProject("alpha", "Alpha"),
+                makeProject("beta", "Beta"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "sage", projectId: "beta", access: .read),
             ]),
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
-                familiar("lyra", "Lyra"),
-                familiar("moss", "Moss"),
-                familiar("ember", "Ember"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
+                makeFamiliar("lyra", "Lyra"),
+                makeFamiliar("moss", "Moss"),
+                makeFamiliar("ember", "Ember"),
             ]
         ))
 
@@ -1463,8 +1353,8 @@ final class AppModelProjectContextTests: XCTestCase {
     }
 
     func testDerivedProjectCollectionsDoNotDuplicateNestedRegisteredProjectOwnership() {
-        let parent = project("parent", "Parent", root: "/repos/cave")
-        let nested = project("nested", "Nested", root: "/repos/cave/.worktrees/feature")
+        let parent = makeProject("parent", "Parent", root: "/repos/cave")
+        let nested = makeProject("nested", "Nested", root: "/repos/cave/.worktrees/feature")
         let app = makeApp()
         app.projects = [parent, nested]
         app.threads = [
@@ -1567,17 +1457,17 @@ final class AppModelProjectContextTests: XCTestCase {
         persistProjectContextSelection("project:alpha", for: connection)
 
         await app.loadProjectContext(using: client(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         ))
 
         await app.loadProjectContext(using: StubProjectContextClient(
             projectsResult: .success([
-                project("alpha", "Alpha"),
-                project("beta", "Beta"),
+                makeProject("alpha", "Alpha"),
+                makeProject("beta", "Beta"),
             ]),
             grantsResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
@@ -1585,12 +1475,12 @@ final class AppModelProjectContextTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "Grant refresh failed"]
             )),
             familiarsResult: .success([
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ])
         ))
 
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(app.projectContextError, "Grant refresh failed")
         XCTAssertFalse(app.projectMembershipLoaded)
         XCTAssertEqual(app.projects.map(\.id), ["alpha"])
@@ -1602,27 +1492,27 @@ final class AppModelProjectContextTests: XCTestCase {
         let connection = CaveConnection(host: "http://127.0.0.1:1")
         persistProjectContextSelection("project:alpha", for: connection)
         let controlledClient = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         )
         let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
         app.connection = connection
-        app.projects = [project("stale", "Stale")]
+        app.projects = [makeProject("stale", "Stale")]
         app.projectsLoaded = true
-        app.familiars = [familiar("stale", "Stale")]
+        app.familiars = [makeFamiliar("stale", "Stale")]
         app.familiarsLoaded = true
         app.projectMembershipLoaded = true
-        app.projectContext = .project(project("stale", "Stale"))
+        app.projectContext = .project(makeProject("stale", "Stale"))
         app.projectContextError = "stale error"
         app.projectsError = "stale projects error"
         app.familiarsError = "stale familiars error"
 
         await app.loadFamiliars()
 
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(app.projects.map(\.id), ["alpha"])
         XCTAssertEqual(app.familiars.map(\.id), ["nova"])
         XCTAssertTrue(app.projectMembershipLoaded)
@@ -1643,20 +1533,20 @@ final class AppModelProjectContextTests: XCTestCase {
         let app = makeApp()
         let connection = connect(app)
         app.projects = [
-            project("alpha", "Alpha"),
-            project("beta", "Beta"),
+            makeProject("alpha", "Alpha"),
+            makeProject("beta", "Beta"),
         ]
         app.projectsLoaded = true
         app.selectedTab = .tasks
         app.threadToOpen = thread("pending-thread", familiarIds: ["nova"], projectRoot: "/repos/alpha")
-        app.cardToOpen = card("pending-card", familiarId: "nova", projectId: "alpha")
+        app.cardToOpen = makeCard("pending-card", familiarId: "nova", projectId: "alpha")
         app.newChatRequested = true
         app.chatSearchRequested = true
 
-        app.switchProject(to: .project(project("beta", "Beta")))
+        app.switchProject(to: .project(makeProject("beta", "Beta")))
 
         XCTAssertEqual(app.selectedTab, .tasks)
-        XCTAssertEqual(app.projectContext, .project(project("beta", "Beta")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("beta", "Beta")))
         XCTAssertEqual(defaults.string(forKey: projectContextStorageKey(for: connection)), "project:beta")
         XCTAssertNil(app.threadToOpen)
         XCTAssertNil(app.cardToOpen)
@@ -1667,8 +1557,8 @@ final class AppModelProjectContextTests: XCTestCase {
     func testSwitchProjectDoesNotClearPendingProjectNavigationIntent() {
         let app = makeApp()
         app.projects = [
-            project("alpha", "Alpha"),
-            project("beta", "Beta"),
+            makeProject("alpha", "Alpha"),
+            makeProject("beta", "Beta"),
         ]
         app.projectsLoaded = true
         let expectedIntent = ProjectNavigationIntent(
@@ -1678,15 +1568,15 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.pendingProjectNavigationIntent = expectedIntent
 
-        app.switchProject(to: .project(project("beta", "Beta")))
+        app.switchProject(to: .project(makeProject("beta", "Beta")))
 
         XCTAssertEqual(app.pendingProjectNavigationIntent, expectedIntent)
     }
 
     func testRequestOpenPreservesAmbientProjectBeforeOpening() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let destination = thread("beta-thread", familiarIds: ["nova"], projectRoot: beta.root)
         // `requestOpen` records an id-based `ProjectNavigationIntent` and
         // re-resolves the thread from `threads` — deliberately, so an intent
@@ -1712,7 +1602,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenPreservesAmbientProjectForProjectlessThread() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let destination = thread("legacy-thread", familiarIds: ["nova"], projectRoot: nil)
         app.threads = [destination]
         app.projects = [alpha]
@@ -1730,8 +1620,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenCanonicalizesNestedWorktreeRootToRegisteredProject() {
         let app = makeApp()
-        let parent = project("parent", "Parent", root: "/repos/cave")
-        let nested = project("nested", "Nested", root: "/repos/cave/.worktrees/feature")
+        let parent = makeProject("parent", "Parent", root: "/repos/cave")
+        let nested = makeProject("nested", "Nested", root: "/repos/cave/.worktrees/feature")
         let destination = thread(
             "nested-thread",
             familiarIds: ["nova"],
@@ -1752,7 +1642,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenTreatsUnknownAndDeletedRootsAsUnassigned() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
@@ -1775,9 +1665,9 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenTaskRejectsDesktopOnlyDestination() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let destination = card("beta-task", familiarId: "nova", projectId: beta.id)
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let destination = makeCard("beta-task", familiarId: "nova", projectId: beta.id)
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.tasks = [destination]
@@ -1796,8 +1686,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenProjectlessTaskDoesNotRescope() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let destination = card("legacy-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let destination = makeCard("legacy-task", familiarId: "nova", projectId: nil)
         app.projects = [alpha]
         app.projectsLoaded = true
         app.tasks = [destination]
@@ -1815,8 +1705,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRetiredProjectSearchResultDoesNotRescopeDestination() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
@@ -1832,8 +1722,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRetiredProjectSearchResultPreservesSettings() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
@@ -1849,12 +1739,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenServerSessionPreservesAmbientProjectBeforeOpening() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let destination = session("beta-session", familiarId: "nova", projectRoot: beta.root)
         app.projects = [alpha, beta]
         app.projectsLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .project(alpha)
         app.selectedTab = .tasks
 
@@ -1870,8 +1760,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenTaskRejectsUnknownProjectWithoutRecoveryNavigation() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let destination = card("ghost-task", familiarId: "nova", projectId: "ghost")
+        let alpha = makeProject("alpha", "Alpha")
+        let destination = makeCard("ghost-task", familiarId: "nova", projectId: "ghost")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.tasks = [destination]
@@ -1890,8 +1780,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenTaskFailsExplicitlyWhenProjectIDIsMalformed() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let destination = card("invalid-task", familiarId: "nova", projectId: " ghost ")
+        let alpha = makeProject("alpha", "Alpha")
+        let destination = makeCard("invalid-task", familiarId: "nova", projectId: " ghost ")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.tasks = [destination]
@@ -1914,12 +1804,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testLegacyTaskMovePreservesNavigationWhileUpdatingBackendOwnership() async {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task]
         )
         let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
@@ -1949,12 +1839,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectRevertsOnGenericFailure() async {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task],
             taskProjectUpdateError: NSError(
                 domain: "AppModelProjectContextTests",
@@ -1988,12 +1878,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectSurfacesDeletedProjectServerErrorAndReverts() async {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task],
             taskProjectUpdateError: CaveError.serverResponse(
                 status: 409,
@@ -2025,29 +1915,38 @@ final class AppModelProjectContextTests: XCTestCase {
         )
     }
 
+    private func makeTaskMoveApp(
+        client: ControlledCoreClient,
+        projects: [ProjectInfo],
+        task: BoardCard
+    ) async -> AppModel {
+        let app = makeApp(coreResourceClientFactory: { _ in client })
+        _ = connect(app, host: "http://127.0.0.1:1")
+        await app.loadProjectContext(using: client)
+        app.projects = projects
+        app.projectsLoaded = true
+        app.projectMembership = ProjectMembershipIndex(
+            familiarIDsByProjectID: Dictionary(uniqueKeysWithValues: projects.map { ($0.id, Set(["nova"])) })
+        )
+        app.projectMembershipLoaded = true
+        app.familiars = [makeFamiliar("nova", "Nova")]
+        app.tasks = [task]
+        app.tasksLoaded = true
+        return app
+    }
+
     @MainActor
     func testMoveTaskToProjectClearsProjectlessLocalChatLink() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let legacyThread = thread("legacy-thread", familiarIds: ["nova"], projectRoot: nil)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        await app.loadProjectContext(using: controlledClient)
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.tasks = [task]
-        app.tasksLoaded = true
+        let app = await makeTaskMoveApp(client: controlledClient, projects: [alpha], task: task)
         app.threads = [legacyThread]
         app.cardThreadLinks[task.id] = legacyThread.id
         app.switchProject(to: .unassigned)
@@ -2073,29 +1972,18 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectPreservesCompatibleLocalChatLink() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let linked = thread("alpha-thread", familiarIds: ["nova"], projectRoot: nil)
         linked.sessionIds["nova"] = "alpha-session"
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("alpha-session", familiarId: "nova", projectRoot: alpha.root)],
             tasks: [task]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        await app.loadProjectContext(using: controlledClient)
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.tasks = [task]
-        app.tasksLoaded = true
+        let app = await makeTaskMoveApp(client: controlledClient, projects: [alpha], task: task)
         app.threads = [linked]
         app.cardThreadLinks[task.id] = linked.id
         app.switchProject(to: .unassigned)
@@ -2120,33 +2008,19 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectUnlinksMismatchedServerBackedChat() async throws {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let task = card("recover-task", familiarId: "nova", projectId: nil, sessionId: "beta-session")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil, sessionId: "beta-session")
         let legacyThread = thread("beta-thread", familiarIds: ["nova"], projectRoot: beta.root)
         legacyThread.sessionIds["nova"] = "beta-session"
         let controlledClient = ControlledCoreClient(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("beta-session", familiarId: "nova", projectRoot: beta.root)],
             tasks: [task]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        await app.loadProjectContext(using: controlledClient)
-        app.projects = [alpha, beta]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: [
-                "alpha": Set(["nova"]),
-                "beta": Set(["nova"]),
-            ]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.tasks = [task]
-        app.tasksLoaded = true
+        let app = await makeTaskMoveApp(client: controlledClient, projects: [alpha, beta], task: task)
         app.threads = [legacyThread]
         app.cardThreadLinks[task.id] = legacyThread.id
         app.switchProject(to: .unassigned)
@@ -2178,15 +2052,15 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectKeepsLinkStateWhenServerUnlinkFails() async throws {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let task = card("recover-task", familiarId: "nova", projectId: nil, sessionId: "beta-session")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil, sessionId: "beta-session")
         let legacyThread = thread("beta-thread", familiarIds: ["nova"], projectRoot: beta.root)
         legacyThread.sessionIds["nova"] = "beta-session"
         let controlledClient = ControlledCoreClient(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("beta-session", familiarId: "nova", projectRoot: beta.root)],
             tasks: [task],
             taskSessionUpdateError: NSError(
@@ -2195,21 +2069,7 @@ final class AppModelProjectContextTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "Session patch failed"]
             )
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        await app.loadProjectContext(using: controlledClient)
-        app.projects = [alpha, beta]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: [
-                "alpha": Set(["nova"]),
-                "beta": Set(["nova"]),
-            ]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.tasks = [task]
-        app.tasksLoaded = true
+        let app = await makeTaskMoveApp(client: controlledClient, projects: [alpha, beta], task: task)
         app.threads = [legacyThread]
         app.cardThreadLinks[task.id] = legacyThread.id
         app.switchProject(to: .unassigned)
@@ -2243,26 +2103,15 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testLegacyTaskMoveDoesNotImplicitlyAuthorizeANewChat() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        await app.loadProjectContext(using: controlledClient)
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.tasks = [task]
-        app.tasksLoaded = true
+        let app = await makeTaskMoveApp(client: controlledClient, projects: [alpha], task: task)
         app.switchProject(to: .unassigned)
         app.selectedTab = .tasks
 
@@ -2281,43 +2130,57 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertEqual(app.projectContext, .unassigned)
     }
 
-    @MainActor
-    func testMoveTaskToProjectSuccessKeepsNewerStatusAndSteps() async throws {
-        let alpha = project("alpha", "Alpha")
-        var task = card("recover-task", familiarId: "nova", projectId: nil)
-        task.steps = [CardStep(id: "step-1", text: "Check", done: false, doneAt: nil)]
+    private func moveWhileUpdatingTask(
+        _ task: BoardCard,
+        to project: ProjectInfo,
+        result: Result<BoardCard, Error>
+    ) async throws -> AppModel {
         let projectUpdateStarted = Gate()
         let projectUpdateRelease = Gate()
-        var movedResponse = task
-        movedResponse.projectId = alpha.id
         let interleavingClient = InterleavingTaskMutationClient(
             baseCard: task,
-            projects: [alpha],
+            projects: [project],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
-            projectUpdateResult: .success(movedResponse),
+            familiars: [makeFamiliar("nova", "Nova")],
+            projectUpdateResult: result,
             projectUpdateStarted: projectUpdateStarted,
             projectUpdateRelease: projectUpdateRelease
         )
         let app = makeApp(coreResourceClientFactory: { _ in interleavingClient })
         _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
+        app.projects = [project]
         app.projectsLoaded = true
         app.tasks = [task]
         app.tasksLoaded = true
         app.projectContext = .unassigned
 
-        let move = Task { await app.moveTaskToProject(task, project: alpha) }
+        let move = Task { await app.moveTaskToProject(task, project: project) }
         await projectUpdateStarted.wait()
 
-        let afterOptimisticMove = try XCTUnwrap(app.tasks.first)
-        await app.setTaskStatus(afterOptimisticMove, .running)
-        let afterStatus = try XCTUnwrap(app.tasks.first)
-        await app.toggleStep(afterStatus, stepId: "step-1")
+        do {
+            let afterOptimisticMove = try XCTUnwrap(app.tasks.first)
+            await app.setTaskStatus(afterOptimisticMove, .running)
+            let afterStatus = try XCTUnwrap(app.tasks.first)
+            await app.toggleStep(afterStatus, stepId: "step-1")
+        } catch {
+            await projectUpdateRelease.open()
+            await move.value
+            throw error
+        }
 
         await projectUpdateRelease.open()
         await move.value
+        return app
+    }
 
+    @MainActor
+    func testMoveTaskToProjectSuccessKeepsNewerStatusAndSteps() async throws {
+        let alpha = makeProject("alpha", "Alpha")
+        var task = makeCard("recover-task", familiarId: "nova", projectId: nil)
+        task.steps = [CardStep(id: "step-1", text: "Check", done: false, doneAt: nil)]
+        var movedResponse = task
+        movedResponse.projectId = alpha.id
+        let app = try await moveWhileUpdatingTask(task, to: alpha, result: .success(movedResponse))
         let final = try XCTUnwrap(app.tasks.first)
         XCTAssertEqual(final.projectId, alpha.id)
         XCTAssertEqual(final.status, .running)
@@ -2328,43 +2191,15 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testMoveTaskToProjectFailureRevertsOnlyProjectIdWhenNewerStatusAndStepsLand() async throws {
-        let alpha = project("alpha", "Alpha")
-        var task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        var task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         task.steps = [CardStep(id: "step-1", text: "Check", done: false, doneAt: nil)]
-        let projectUpdateStarted = Gate()
-        let projectUpdateRelease = Gate()
-        let interleavingClient = InterleavingTaskMutationClient(
-            baseCard: task,
-            projects: [alpha],
-            grants: grants(),
-            familiars: [familiar("nova", "Nova")],
-            projectUpdateResult: .failure(NSError(
-                domain: "AppModelProjectContextTests",
-                code: 92,
-                userInfo: [NSLocalizedDescriptionKey: "Network dropped"]
-            )),
-            projectUpdateStarted: projectUpdateStarted,
-            projectUpdateRelease: projectUpdateRelease
+        let error = NSError(
+            domain: "AppModelProjectContextTests",
+            code: 92,
+            userInfo: [NSLocalizedDescriptionKey: "Network dropped"]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in interleavingClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.tasks = [task]
-        app.tasksLoaded = true
-        app.projectContext = .unassigned
-
-        let move = Task { await app.moveTaskToProject(task, project: alpha) }
-        await projectUpdateStarted.wait()
-
-        let afterOptimisticMove = try XCTUnwrap(app.tasks.first)
-        await app.setTaskStatus(afterOptimisticMove, .running)
-        let afterStatus = try XCTUnwrap(app.tasks.first)
-        await app.toggleStep(afterStatus, stepId: "step-1")
-
-        await projectUpdateRelease.open()
-        await move.value
-
+        let app = try await moveWhileUpdatingTask(task, to: alpha, result: .failure(error))
         let final = try XCTUnwrap(app.tasks.first)
         XCTAssertNil(final.projectId)
         XCTAssertEqual(final.status, .running)
@@ -2380,8 +2215,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testStepDoubleToggleKeepsTheLatestOptimisticState() async throws {
-        let alpha = project("alpha", "Alpha")
-        var task = card("checklist-task", familiarId: "nova", projectId: alpha.id)
+        let alpha = makeProject("alpha", "Alpha")
+        var task = makeCard("checklist-task", familiarId: "nova", projectId: alpha.id)
         task.steps = [CardStep(id: "step-1", text: "Check", done: false, doneAt: nil)]
         let firstStarted = Gate()
         let firstRelease = Gate()
@@ -2390,7 +2225,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             controls: [
                 .steps: [
                     .init(started: firstStarted, release: firstRelease),
@@ -2430,8 +2265,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testPriorityDoubleChangeKeepsTheLatestOptimisticState() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("priority-task", familiarId: "nova", projectId: alpha.id)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("priority-task", familiarId: "nova", projectId: alpha.id)
         let firstStarted = Gate()
         let firstRelease = Gate()
         let secondStarted = Gate()
@@ -2439,7 +2274,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             controls: [
                 .priority: [
                     .init(started: firstStarted, release: firstRelease),
@@ -2479,9 +2314,9 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testProjectDoubleMoveKeepsTheLatestOptimisticState() async throws {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let firstStarted = Gate()
         let firstRelease = Gate()
         let secondStarted = Gate()
@@ -2489,7 +2324,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             controls: [
                 .project: [
                     .init(started: firstStarted, release: firstRelease),
@@ -2531,8 +2366,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testSessionUnlinkRelinkKeepsTheLatestOptimisticState() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("linked-task", familiarId: "nova", projectId: alpha.id, sessionId: "session-old")
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("linked-task", familiarId: "nova", projectId: alpha.id, sessionId: "session-old")
         let oldThread = thread("old-thread", familiarIds: ["nova"], projectRoot: alpha.root)
         oldThread.sessionIds["nova"] = "session-old"
         let newThread = thread("new-thread", familiarIds: ["nova"], projectRoot: alpha.root)
@@ -2544,7 +2379,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             controls: [
                 .session: [
                     .init(started: firstStarted, release: firstRelease),
@@ -2590,8 +2425,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testDifferentFieldEditsCanRunConcurrently() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("mixed-task", familiarId: "nova", projectId: alpha.id)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("mixed-task", familiarId: "nova", projectId: alpha.id)
         let priorityStarted = Gate()
         let priorityRelease = Gate()
         let statusStarted = Gate()
@@ -2599,7 +2434,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             controls: [
                 .priority: [.init(started: priorityStarted, release: priorityRelease)],
                 .status: [.init(started: statusStarted)],
@@ -2637,7 +2472,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testValidatedOpenContextTreatsUnknownRootsAsOpenableUnassignedThreads() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let destination = thread("ghost-thread", familiarIds: ["nova"], projectRoot: "/repos/ghost")
         app.projects = [alpha]
         app.projectsLoaded = true
@@ -2663,7 +2498,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testValidatedOpenContextRejectsMalformedDotSegmentRoots() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let destination = thread(
             "invalid-thread",
             familiarIds: ["nova"],
@@ -2682,7 +2517,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenFailsExplicitlyWhenProjectMetadataIsInvalid() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let destination = thread(
             "invalid-thread",
             familiarIds: ["nova"],
@@ -2709,9 +2544,9 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenDoesNotSwitchProjectWhenContextAlreadyMatches() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let destination = thread("alpha-thread", familiarIds: ["nova"], projectRoot: alpha.root)
-        let pendingCard = card("pending-card", familiarId: "nova", projectId: alpha.id)
+        let pendingCard = makeCard("pending-card", familiarId: "nova", projectId: alpha.id)
         app.threads = [destination]
         app.projects = [alpha]
         app.projectsLoaded = true
@@ -2730,8 +2565,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testEntityMetadataWinsWhenAdvisoryProjectDisagrees() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let destination = thread("beta-thread", familiarIds: ["nova"], projectRoot: beta.root)
         app.projects = [alpha, beta]
         app.projectsLoaded = true
@@ -2754,7 +2589,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testProjectDeepLinkFailsExplicitlyWhenProjectIsUnknown() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.selectedTab = .settings
@@ -2775,8 +2610,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRetiredProjectChatsDeepLinkDoesNotSwitchProjectOrDestination() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
@@ -2813,8 +2648,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenGlobalFamiliarLandingThreadPrefersMostRecentLocalLandingAcrossContexts() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let alphaPinned = thread(
             "alpha-pinned",
             familiarIds: ["nova"],
@@ -2848,8 +2683,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenGlobalFamiliarLandingThreadMaterializesMostRecentServerOnlySessionAcrossContexts() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
@@ -2882,10 +2717,10 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testGlobalFamiliarWithoutHistoryRequiresChatLocalConfiguration() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["nova"])]
         )
@@ -2902,11 +2737,11 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testRequestOpenGlobalFamiliarLandingThreadShowsGuidanceWhenFamiliarBelongsToDifferentProject() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["beta": Set(["nova"])]
         )
@@ -2927,8 +2762,8 @@ final class AppModelProjectContextTests: XCTestCase {
     func testSwitchProjectRepublishesWidgetSnapshotWithNewContextIdentity() throws {
         let app = makeApp(widgetSnapshotDefaults: defaults)
         app.projects = [
-            project("alpha", "Alpha"),
-            project("beta", "Beta"),
+            makeProject("alpha", "Alpha"),
+            makeProject("beta", "Beta"),
         ]
         app.tasks = [BoardCard(
             id: "running-task",
@@ -2949,10 +2784,10 @@ final class AppModelProjectContextTests: XCTestCase {
             github: nil
         )]
 
-        app.switchProject(to: .project(project("alpha", "Alpha")))
+        app.switchProject(to: .project(makeProject("alpha", "Alpha")))
         let first = try XCTUnwrap(WidgetSnapshotStore.read(defaults: defaults))
 
-        app.switchProject(to: .project(project("beta", "Beta")))
+        app.switchProject(to: .project(makeProject("beta", "Beta")))
         let second = try XCTUnwrap(WidgetSnapshotStore.read(defaults: defaults))
 
         XCTAssertEqual(first.projectContextID, "project:alpha")
@@ -2963,7 +2798,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testProjectSwitcherStateIncludesRecoverableUnassignedContext() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -2972,16 +2807,16 @@ final class AppModelProjectContextTests: XCTestCase {
         app.projectMembershipLoaded = true
         app.projectContext = .project(alpha)
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("lyra", "Lyra"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("lyra", "Lyra"),
         ]
         app.threads = [
             thread("alpha-thread", familiarIds: ["nova"], projectRoot: "/repos/alpha"),
             thread("ghost-thread", familiarIds: ["lyra"], projectRoot: "/repos/ghost"),
         ]
         app.tasks = [
-            card("alpha-task", familiarId: "nova", projectId: "alpha"),
-            card("ghost-task", familiarId: "lyra", projectId: nil),
+            makeCard("alpha-task", familiarId: "nova", projectId: "alpha"),
+            makeCard("ghost-task", familiarId: "lyra", projectId: nil),
         ]
 
         guard case .loaded(let rows, let cachedError) = app.projectSwitcherState else {
@@ -3001,12 +2836,12 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testDeletedProjectTasksExposeUnassignedRecoveryContext() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
         app.projectContext = .project(alpha)
-        app.tasks = [card("deleted-task", familiarId: "nova", projectId: "deleted-project")]
+        app.tasks = [makeCard("deleted-task", familiarId: "nova", projectId: "deleted-project")]
         app.tasksLoaded = true
 
         guard case .loaded(let rows, _) = app.projectSwitcherState else {
@@ -3024,11 +2859,11 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testSwitchProjectChangesVisibleChatTaskAndRecentSources() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let nova = familiar("nova", "Nova")
-        let shared = familiar("shared", "Shared")
-        let lyra = familiar("lyra", "Lyra")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let nova = makeFamiliar("nova", "Nova")
+        let shared = makeFamiliar("shared", "Shared")
+        let lyra = makeFamiliar("lyra", "Lyra")
 
         app.projects = [alpha, beta]
         app.projectsLoaded = true
@@ -3083,8 +2918,8 @@ final class AppModelProjectContextTests: XCTestCase {
             ),
         ]
         app.tasks = [
-            card("alpha-task", familiarId: "nova", projectId: alpha.id),
-            card("beta-task", familiarId: "lyra", projectId: beta.id),
+            makeCard("alpha-task", familiarId: "nova", projectId: alpha.id),
+            makeCard("beta-task", familiarId: "lyra", projectId: beta.id),
         ]
 
         app.switchProject(to: .project(alpha))
@@ -3113,9 +2948,9 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testSharedFamiliarThreadsAndUnreadStayScopedPerProject() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let shared = familiar("shared", "Shared")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let shared = makeFamiliar("shared", "Shared")
 
         app.projects = [alpha, beta]
         app.projectsLoaded = true
@@ -3175,13 +3010,13 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testFamiliarsListPresentationKeepsGlobalRosterWithoutImplyingAccess() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectContext = .project(alpha)
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.familiarsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -3219,16 +3054,16 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testFamiliarChatHistoryIgnoresLegacyTaskAnalyticsAndAmbientProject() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
-        let shared = familiar("shared", "Shared")
-        let quiet = familiar("quiet", "Quiet")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
+        let shared = makeFamiliar("shared", "Shared")
+        let quiet = makeFamiliar("quiet", "Quiet")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.familiars = [shared, quiet]
         app.tasks = [
-            card("alpha-task", familiarId: "shared", projectId: alpha.id),
-            card("beta-task", familiarId: "shared", projectId: beta.id),
+            makeCard("alpha-task", familiarId: "shared", projectId: alpha.id),
+            makeCard("beta-task", familiarId: "shared", projectId: beta.id),
         ]
         app.tasksLoaded = true
         app.threads = [
@@ -3263,8 +3098,8 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         XCTAssertEqual(TasksView.normalizedGroupByRaw("Project"), TasksView.GroupBy.familiar.rawValue)
 
-        let alpha = card("alpha-task", familiarId: "nova", projectId: "alpha")
-        let beta = card("beta-task", familiarId: "nova", projectId: "beta")
+        let alpha = makeCard("alpha-task", familiarId: "nova", projectId: "alpha")
+        let beta = makeCard("beta-task", familiarId: "nova", projectId: "beta")
 
         XCTAssertEqual(
             TasksView.requestedCardToOpen(beta, in: [alpha]),
@@ -3279,22 +3114,22 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testProjectLinkedTasksAndAssignableTasksFilterByThreadProjectFirst() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.tasks = [
-            card("alpha-linked", familiarId: "nova", projectId: alpha.id, sessionId: "alpha-session"),
-            card("alpha-unassigned", familiarId: nil, projectId: alpha.id),
-            card("alpha-other-familiar", familiarId: "sage", projectId: alpha.id),
-            card("beta-mismatch", familiarId: "nova", projectId: beta.id, sessionId: "alpha-session"),
-            card(
+            makeCard("alpha-linked", familiarId: "nova", projectId: alpha.id, sessionId: "alpha-session"),
+            makeCard("alpha-unassigned", familiarId: nil, projectId: alpha.id),
+            makeCard("alpha-other-familiar", familiarId: "sage", projectId: alpha.id),
+            makeCard("beta-mismatch", familiarId: "nova", projectId: beta.id, sessionId: "alpha-session"),
+            makeCard(
                 "deleted-project-link",
                 familiarId: "nova",
                 projectId: "deleted-project",
                 sessionId: "alpha-session"
             ),
-            card("projectless", familiarId: "nova", projectId: nil),
+            makeCard("projectless", familiarId: "nova", projectId: nil),
         ]
         let thread = ChatThread(
             title: "Alpha",
@@ -3332,7 +3167,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenFamiliarLandingThreadPrefersExistingLocalThreadOverServerOnlySession() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let existing = thread(
             "local-thread",
             familiarIds: ["nova"],
@@ -3363,7 +3198,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenFamiliarLandingThreadMaterializesServerOnlyProjectSession() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.serverSessions = [
             session(
@@ -3388,7 +3223,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenFamiliarLandingThreadMaterializesServerOnlyProjectSessionForImmediateSend() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["sage"])]
@@ -3422,9 +3257,9 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenFamiliarLandingThreadCreatesFreshProjectThreadWhenNoHistoryExists() throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["nova"])]
         )
@@ -3444,7 +3279,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenFamiliarLandingThreadBlocksFreshProjectThreadWhenFamiliarCannotAccessProject() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["sage"])]
@@ -3470,9 +3305,7 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertTrue(app.threads.isEmpty)
     }
 
-    @MainActor
-    func testLoadSessionsBackfillsLegacyRestoredThreadAndReclassifiesUnassigned() async {
-        let alpha = project("alpha", "Alpha")
+    private func makeRestoredUnassignedApp() -> (AppModel, CaveConnection) {
         let app = makeApp(
             restoreLocalState: true,
             threadSnapshotLoader: {
@@ -3495,13 +3328,20 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         let connection = connect(app)
         persistProjectContextSelection("unassigned", for: connection)
+        return (app, connection)
+    }
+
+    @MainActor
+    func testLoadSessionsBackfillsLegacyRestoredThreadAndReclassifiesUnassigned() async {
+        let alpha = makeProject("alpha", "Alpha")
+        let (app, _) = makeRestoredUnassignedApp()
 
         await app.loadProjectContext(using: client(
             projects: [alpha],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: []
         ))
 
@@ -3511,7 +3351,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadSessions(using: client(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("session-1", familiarId: "nova", projectRoot: alpha.root)]
         ))
 
@@ -3521,14 +3361,14 @@ final class AppModelProjectContextTests: XCTestCase {
     }
 
     func testLoadProjectContextBackfillsLegacyRestoredThreadBeforeFetchingTaskHistory() async {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let message = "Recent tasks unavailable"
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("session-1", familiarId: "nova", projectRoot: alpha.root)],
             tasksResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
@@ -3536,28 +3376,7 @@ final class AppModelProjectContextTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: message]
             ))
         )
-        let app = makeApp(
-            restoreLocalState: true,
-            threadSnapshotLoader: {
-                [
-                    ThreadSnapshot(
-                        id: "legacy-thread",
-                        title: "Legacy",
-                        familiarIds: ["nova"],
-                        sessionIds: ["nova": "session-1"],
-                        projectRoot: nil,
-                        messages: [],
-                        pendingModelOverride: nil,
-                        updatedAt: Date(timeIntervalSince1970: 10),
-                        archived: false,
-                        pinned: false,
-                        muted: false
-                    ),
-                ]
-            }
-        )
-        let connection = connect(app)
-        persistProjectContextSelection("unassigned", for: connection)
+        let (app, connection) = makeRestoredUnassignedApp()
 
         await app.loadProjectContext(using: controlledClient)
 
@@ -3580,7 +3399,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testExplicitUserUnassignedSelectionIsNotOverriddenBySessionBackfill() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let connection = connect(app)
         app.projects = [alpha]
         app.projectsLoaded = true
@@ -3596,7 +3415,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadSessions(using: client(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("session-1", familiarId: "nova", projectRoot: alpha.root)]
         ))
 
@@ -3611,8 +3430,8 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatCreatesDirectTaskThreadInTaskProject() async throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -3622,10 +3441,10 @@ final class AppModelProjectContextTests: XCTestCase {
             ]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .project(beta)
 
-        let task = card("alpha-task", familiarId: "nova", projectId: alpha.id)
+        let task = makeCard("alpha-task", familiarId: "nova", projectId: alpha.id)
         let opened = await app.openChat(for: task)
         let unwrapped = try XCTUnwrap(opened)
 
@@ -3641,17 +3460,17 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatUsesChosenFamiliarForProjectScopedTaskThread() async throws {
         let app = makeApp()
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         app.projects = [beta]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["beta": Set(["sage"])]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("sage", "Sage")]
+        app.familiars = [makeFamiliar("sage", "Sage")]
         app.projectContext = .project(beta)
 
-        let task = card("beta-task", familiarId: nil, projectId: beta.id)
+        let task = makeCard("beta-task", familiarId: nil, projectId: beta.id)
         let opened = await app.openChat(for: task, familiarId: "sage")
         let unwrapped = try XCTUnwrap(opened)
 
@@ -3665,17 +3484,17 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatFromTaskBlocksInUnassignedRecoveryContext() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["nova"])]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .unassigned
 
-        let task = card("alpha-task", familiarId: "nova", projectId: alpha.id)
+        let task = makeCard("alpha-task", familiarId: "nova", projectId: alpha.id)
 
         let opened = await app.openChat(for: task)
         XCTAssertNil(opened)
@@ -3692,19 +3511,19 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatFromTaskBlocksWhenTaskProjectIsMissingOrDeleted() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["alpha": Set(["nova"])]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .project(alpha)
 
         for task in [
-            card("missing-task", familiarId: "nova", projectId: nil),
-            card("deleted-task", familiarId: "nova", projectId: "deleted"),
+            makeCard("missing-task", familiarId: "nova", projectId: nil),
+            makeCard("deleted-task", familiarId: "nova", projectId: "deleted"),
         ] {
             app.toast = nil
 
@@ -3724,18 +3543,18 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatFromTaskBlocksWhenFamiliarCannotAccessTaskProject() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
             familiarIDsByProjectID: ["beta": Set(["sage"])]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("sage", "Sage")]
+        app.familiars = [makeFamiliar("sage", "Sage")]
         app.projectContext = .project(beta)
 
-        let task = card("alpha-task", familiarId: nil, projectId: alpha.id)
+        let task = makeCard("alpha-task", familiarId: nil, projectId: alpha.id)
 
         let opened = await app.openChat(for: task, familiarId: "sage")
         XCTAssertNil(opened)
@@ -3749,29 +3568,50 @@ final class AppModelProjectContextTests: XCTestCase {
         )
     }
 
-    @MainActor
-    func testOpenChatForTaskSessionFetchesAuthoritativeSessionWhenCacheIsEmpty() async throws {
-        let beta = project("beta", "Beta")
-        let controlledClient = ControlledCoreClient(
-            projects: [beta],
+    private func makeTaskSessionClient(
+        project: ProjectInfo,
+        sessions: [SessionRow] = [],
+        sessionsResult: Result<[SessionRow], Error>? = nil
+    ) -> ControlledCoreClient {
+        ControlledCoreClient(
+            projects: [project],
             grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: beta.id, access: .write),
+                ProjectGrant(familiarId: "nova", projectId: project.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: [session("session-1", familiarId: "nova", projectRoot: beta.root)]
+            familiars: [makeFamiliar("nova", "Nova")],
+            sessions: sessions,
+            sessionsResult: sessionsResult
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
+    }
+
+    private func makeTaskSessionApp(project: ProjectInfo, client: ControlledCoreClient) -> AppModel {
+        let app = makeApp(coreResourceClientFactory: { _ in client })
         _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [beta]
+        seedTaskSessionProject(project, in: app)
+        return app
+    }
+
+    private func seedTaskSessionProject(_ project: ProjectInfo, in app: AppModel) {
+        app.projects = [project]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["beta": Set(["nova"])]
+            familiarIDsByProjectID: [project.id: Set(["nova"])]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(beta)
+        app.familiars = [makeFamiliar("nova", "Nova")]
+        app.projectContext = .project(project)
+    }
 
-        let task = card(
+    @MainActor
+    func testOpenChatForTaskSessionFetchesAuthoritativeSessionWhenCacheIsEmpty() async throws {
+        let beta = makeProject("beta", "Beta")
+        let controlledClient = makeTaskSessionClient(
+            project: beta,
+            sessions: [session("session-1", familiarId: "nova", projectRoot: beta.root)]
+        )
+        let app = makeTaskSessionApp(project: beta, client: controlledClient)
+
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -3792,8 +3632,8 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testOpenChatForTaskSessionOpensAuthoritativeSessionWhenProjectDisagrees() async throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         app.projects = [alpha, beta]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -3803,16 +3643,16 @@ final class AppModelProjectContextTests: XCTestCase {
             ]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .project(alpha)
         await app.loadSessions(using: client(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("session-1", familiarId: "nova", projectRoot: beta.root)]
         ))
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -3836,10 +3676,10 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testAuthoritativeTaskSessionPreviewRemainsVisibleWhenTaskProjectDisagrees() async throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let staleLocal = thread("alpha-local", familiarIds: ["nova"], projectRoot: alpha.root)
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -3854,7 +3694,7 @@ final class AppModelProjectContextTests: XCTestCase {
             ]
         )
         app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectContext = .project(alpha)
         app.tasks = [task]
         app.tasksLoaded = true
@@ -3863,7 +3703,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadSessions(using: client(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("session-1", familiarId: "nova", projectRoot: beta.root)]
         ))
 
@@ -3887,27 +3727,11 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForMissingTaskSessionReturnsNilWithoutMaterializingLocalThread() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: []
-        )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(project: alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -3930,31 +3754,18 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForTaskSessionLoadFailureReturnsNilWithoutMaterializingLocalThread() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(
+            project: alpha,
             sessionsResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
                 code: 87,
                 userInfo: [NSLocalizedDescriptionKey: "Session history is offline"]
             ))
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -3978,29 +3789,16 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForTaskSessionLoadFailurePreservesExistingLocalThreadWithoutDowngrading() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(
+            project: alpha,
             sessionsResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
                 code: 88,
                 userInfo: [NSLocalizedDescriptionKey: "Session history is offline"]
             ))
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
         let existing = ChatThread(
             title: "Recovered local copy",
@@ -4010,7 +3808,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4038,27 +3836,14 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForTaskSessionMissingProjectRootReturnsNilWithoutMaterializingLocalThread() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(
+            project: alpha,
             sessions: [session("projectless-session", familiarId: "nova", projectRoot: nil)]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4082,27 +3867,11 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testRepeatedTaskSessionRecoveryFailuresDoNotGrowThreadsOrLinks() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: []
-        )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(project: alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4123,25 +3892,9 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForUnresolvedTaskSessionOpensExistingLocalThreadAsRecoveryOnly() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: []
-        )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(project: alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
         let existing = ChatThread(
             title: "Recovered local copy",
@@ -4151,7 +3904,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4181,25 +3934,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForTaskSessionMissingProjectRootOpensExistingLocalThreadAsRecoveryOnly() async throws {
-        let alpha = project("alpha", "Alpha")
-        let controlledClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let controlledClient = makeTaskSessionClient(
+            project: alpha,
             sessions: [session("projectless-session", familiarId: "nova", projectRoot: nil)]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let app = makeTaskSessionApp(project: alpha, client: controlledClient)
 
         let existing = ChatThread(
             title: "Recovered local copy",
@@ -4209,7 +3949,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4237,35 +3977,15 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForMissingTaskSessionOpensAuthoritativeSessionAfterRefresh() async throws {
-        let alpha = project("alpha", "Alpha")
-        let initialClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: []
-        )
-        let refreshedClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let initialClient = makeTaskSessionClient(project: alpha)
+        let refreshedClient = makeTaskSessionClient(
+            project: alpha,
             sessions: [session("missing-session", familiarId: "nova", projectRoot: alpha.root)]
         )
-        let app = makeApp(coreResourceClientFactory: { _ in initialClient })
-        _ = connect(app, host: "http://127.0.0.1:1")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        let app = makeTaskSessionApp(project: alpha, client: initialClient)
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4300,34 +4020,16 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForMissingTaskSessionRestoresExistingRecoveryThreadAfterRefresh() async throws {
-        let alpha = project("alpha", "Alpha")
-        let initialClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
-            sessions: []
-        )
-        let refreshedClient = ControlledCoreClient(
-            projects: [alpha],
-            grants: grants(grants: [
-                ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
-            ]),
-            familiars: [familiar("nova", "Nova")],
+        let alpha = makeProject("alpha", "Alpha")
+        let initialClient = makeTaskSessionClient(project: alpha)
+        let refreshedClient = makeTaskSessionClient(
+            project: alpha,
             sessions: [session("missing-session", familiarId: "nova", projectRoot: alpha.root)]
         )
         let app = makeApp(coreResourceClientFactory: { _ in initialClient })
         _ = connect(app, host: "http://127.0.0.1:1")
         await app.loadProjectContext(using: initialClient)
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.familiars = [familiar("nova", "Nova")]
-        app.projectContext = .project(alpha)
+        seedTaskSessionProject(alpha, in: app)
         let baselineInitialCalls = await initialClient.callLog.snapshot()
 
         let existing = ChatThread(
@@ -4338,7 +4040,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "alpha-task",
             familiarId: "nova",
             projectId: alpha.id,
@@ -4376,16 +4078,16 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForTaskSessionUsesAuthoritativeSessionFamiliarOverTaskAndCaller() async throws {
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         let controlledClient = ControlledCoreClient(
             projects: [beta],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "sage", projectId: beta.id, access: .write),
             ]),
             familiars: [
-                familiar("ember", "Ember"),
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("ember", "Ember"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ],
             sessions: [session("session-1", familiarId: "sage", projectRoot: beta.root)]
         )
@@ -4398,13 +4100,13 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("ember", "Ember"),
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("ember", "Ember"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(beta)
 
-        let task = card(
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -4425,7 +4127,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForExistingTaskGroupThreadPreservesRosterWhenOnlyOneParticipantHasABoundSession() async throws {
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         let controlledClient = ControlledCoreClient(
             projects: [beta],
             grants: grants(grants: [
@@ -4433,8 +4135,8 @@ final class AppModelProjectContextTests: XCTestCase {
                 ProjectGrant(familiarId: "sage", projectId: beta.id, access: .write),
             ]),
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ],
             sessions: [session("session-1", familiarId: "nova", projectRoot: beta.root)]
         )
@@ -4447,8 +4149,8 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(beta)
 
@@ -4459,7 +4161,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -4484,7 +4186,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForExistingTaskGroupThreadPreservesRosterWhenSeveralParticipantsHaveBoundSessions() async throws {
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         let controlledClient = ControlledCoreClient(
             projects: [beta],
             grants: grants(grants: [
@@ -4493,9 +4195,9 @@ final class AppModelProjectContextTests: XCTestCase {
                 ProjectGrant(familiarId: "ember", projectId: beta.id, access: .write),
             ]),
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
-                familiar("ember", "Ember"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
+                makeFamiliar("ember", "Ember"),
             ],
             sessions: [session("session-2", familiarId: "sage", projectRoot: beta.root)]
         )
@@ -4508,9 +4210,9 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
-            familiar("ember", "Ember"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
+            makeFamiliar("ember", "Ember"),
         ]
         app.projectContext = .project(beta)
 
@@ -4524,7 +4226,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -4552,15 +4254,15 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testOpenChatForExistingDirectTaskThreadRepairsStaleSessionFamiliarBinding() async throws {
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         let controlledClient = ControlledCoreClient(
             projects: [beta],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "sage", projectId: beta.id, access: .write),
             ]),
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ],
             sessions: [session("session-1", familiarId: "sage", projectRoot: beta.root)]
         )
@@ -4573,8 +4275,8 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(beta)
 
@@ -4585,7 +4287,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.threads = [existing]
 
-        let task = card(
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -4610,7 +4312,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testConcurrentTaskChatOpensReuseOneAuthoritativeThread() async throws {
-        let beta = project("beta", "Beta")
+        let beta = makeProject("beta", "Beta")
         let historyStarted = Gate()
         let historyRelease = Gate()
         let controlledClient = ControlledCoreClient(
@@ -4619,8 +4321,8 @@ final class AppModelProjectContextTests: XCTestCase {
                 ProjectGrant(familiarId: "sage", projectId: beta.id, access: .write),
             ]),
             familiars: [
-                familiar("nova", "Nova"),
-                familiar("sage", "Sage"),
+                makeFamiliar("nova", "Nova"),
+                makeFamiliar("sage", "Sage"),
             ],
             sessions: [session("session-1", familiarId: "sage", projectRoot: beta.root)],
             historyStarted: historyStarted,
@@ -4635,12 +4337,12 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(beta)
 
-        let task = card(
+        let task = makeCard(
             "beta-task",
             familiarId: "nova",
             projectId: beta.id,
@@ -4680,12 +4382,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testBindThreadSessionReconcilesVoiceFirstTaskLinkExactlyOnce() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("alpha-task", familiarId: "nova", projectId: alpha.id)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("alpha-task", familiarId: "nova", projectId: alpha.id)
         let controlledClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [task]
         )
         let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
@@ -4728,7 +4430,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testStartFreshThreadInActiveProjectCreatesThreadForValidRoster() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -4736,8 +4438,8 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(alpha)
 
@@ -4755,8 +4457,8 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testChatLocalLaunchSurvivesAmbientChangeAndAccessRefresh() async throws {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let launch = try XCTUnwrap(NewChatImportLaunchContext(
             selectedProject: alpha,
             selectedFamiliarIds: ["nova"]
@@ -4767,7 +4469,7 @@ final class AppModelProjectContextTests: XCTestCase {
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         )
 
         await app.loadProjectContext(using: accessClient, preservingSelection: true)
@@ -4793,7 +4495,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testBoundThreadLaunchFailsClosedAfterGrantRefreshFailure() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(familiarIDsByProjectID: ["alpha": ["nova"]])
@@ -4811,8 +4513,8 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testChatWriteAccessUsesBoundProjectAndExactRosterNotReadability() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let cached = thread("cached-access", familiarIds: ["nova"], projectRoot: alpha.root)
         XCTAssertNil(app.threadOpenFailure(for: cached))
         XCTAssertFalse(app.chatAccessIsCurrent(projectRoot: alpha.root, familiarIds: ["nova"]))
@@ -4859,7 +4561,7 @@ final class AppModelProjectContextTests: XCTestCase {
         let app = makeApp()
         _ = connect(app)
         app.connectionState = .connected
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let pending = thread("revoked-queue", familiarIds: ["nova"], projectRoot: alpha.root)
         pending.enqueue("Keep the original recipient")
         pending.familiarIds = ["sage"]
@@ -4890,7 +4592,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testQueuedAccessPreservesLegacyRunRecipientFallback() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -4911,7 +4613,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testSuccessfulGrantRefreshRevocationLeavesQueuedRecipientUnsent() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -4923,7 +4625,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadProjectContext(using: client(
             projects: [alpha],
             grants: grants(grants: [ProjectGrant(familiarId: "sage", projectId: alpha.id, access: .write)]),
-            familiars: [familiar("nova", "Nova"), familiar("sage", "Sage")]
+            familiars: [makeFamiliar("nova", "Nova"), makeFamiliar("sage", "Sage")]
         ), preservingSelection: true)
         XCTAssertTrue(app.chatAccessIsCurrent)
         XCTAssertTrue(app.chatAccessIsCurrent(projectRoot: alpha.root, familiarIds: ["sage"]))
@@ -4942,7 +4644,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testFrozenQueuedGroupSkipsRevokedTargetWithoutStarvingAllowedRecipient() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -4968,7 +4670,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testCompletedQueuedDeliveryClearsItsOriginalContext() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -5008,7 +4710,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testGrantRevocationDuringQueuedPersistenceRollsBackWithoutPost() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -5023,7 +4725,7 @@ final class AppModelProjectContextTests: XCTestCase {
             await app.loadProjectContext(using: self.client(
                 projects: [alpha],
                 grants: self.grants(),
-                familiars: [self.familiar("nova", "Nova")]
+                familiars: [makeFamiliar("nova", "Nova")]
             ), preservingSelection: true)
             return true
         }, persistAfterRollback: {
@@ -5040,7 +4742,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testQueuedGrantRevocationAtNetworkPreflightPreservesPendingLeg() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -5080,7 +4782,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testQueuedFinalPreflightRefusalDoesNotStarveAllowedSibling() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -5121,7 +4823,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testQueuedCheckpointRefusalDoesNotStarveAllowedSibling() async {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembershipLoaded = true
@@ -5151,7 +4853,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testQueuedConnectionRevocationStillStopsAllRecipients() async {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let pending = thread("connection-revoked-group", familiarIds: ["nova", "sage"], projectRoot: alpha.root)
         pending.enqueue("Wait for the original connection")
         let transport = queuedAccessClient()
@@ -5204,7 +4906,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testStartFreshThreadInActiveProjectBlocksRosterOutsideActiveProject() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -5212,8 +4914,8 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.familiars = [
-            familiar("nova", "Nova"),
-            familiar("sage", "Sage"),
+            makeFamiliar("nova", "Nova"),
+            makeFamiliar("sage", "Sage"),
         ]
         app.projectContext = .project(alpha)
 
@@ -5232,7 +4934,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testRecoveryOnlyThreadRequiresEstablishedUnassignedSession() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
 
@@ -5260,7 +4962,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testProjectSwitcherStateOmitsUnassignedWhenNothingNeedsRecovery() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -5268,7 +4970,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.projectMembershipLoaded = true
         app.projectContext = .project(alpha)
-        app.familiars = [familiar("nova", "Nova")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.threads = [
             thread("alpha-thread", familiarIds: ["nova"], projectRoot: "/repos/alpha")
         ]
@@ -5283,7 +4985,7 @@ final class AppModelProjectContextTests: XCTestCase {
     @MainActor
     func testProjectSwitcherStateKeepsCachedRowsWhenRefreshFails() {
         let app = makeApp()
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         app.projects = [alpha]
         app.projectsLoaded = true
         app.projectMembership = ProjectMembershipIndex(
@@ -5332,11 +5034,11 @@ final class AppModelProjectContextTests: XCTestCase {
         let message = "Choose a project in Cave before opening it on this device."
         let foundURL = URL(string: "http://cave.test:3000")!
         let retryingClient = RetryingProjectContextCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             failuresRemaining: 1,
             failure: projectAccessDeniedError(message)
         )
@@ -5409,11 +5111,11 @@ final class AppModelProjectContextTests: XCTestCase {
         let message = "Choose a project in Cave before opening it on this device."
         let foundURL = URL(string: "http://cave.test:3000")!
         let retryingClient = RetryingProjectContextCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             failuresRemaining: 1,
             failure: projectAccessDeniedError(message)
         )
@@ -5430,7 +5132,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.connectWithRetry()
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertTrue(app.projectMembershipLoaded)
         XCTAssertNil(app.projectContextError)
     }
@@ -5439,11 +5141,11 @@ final class AppModelProjectContextTests: XCTestCase {
         let contextStarted = Gate()
         let contextRelease = Gate()
         let controlledClient = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             contextStarted: contextStarted,
             contextRelease: contextRelease
         )
@@ -5465,7 +5167,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await refresh.value
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         let calls = await controlledClient.callLog.snapshot()
         XCTAssertEqual(calls.projects, 1)
         XCTAssertEqual(calls.grants, 1)
@@ -5486,13 +5188,13 @@ final class AppModelProjectContextTests: XCTestCase {
         ).snapshot
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("beta", "Beta"),
+                makeProject("alpha", "Alpha"),
+                makeProject("beta", "Beta"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [
                 session(
                     "beta-session",
@@ -5524,7 +5226,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await refresh.value
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(app.projectThreads.map(\.id), ["alpha-thread"])
         XCTAssertFalse(app.sessionsLoaded)
         XCTAssertFalse(app.tasksLoaded)
@@ -5540,13 +5242,13 @@ final class AppModelProjectContextTests: XCTestCase {
         let foundURL = URL(string: "http://cave.test:3000")!
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "zulu", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [
                 session(
                     "zulu-session",
@@ -5567,7 +5269,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.refreshConnection()
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("zulu", "Zulu")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("zulu", "Zulu")))
         XCTAssertTrue(app.sessionsLoaded)
         XCTAssertFalse(app.tasksLoaded)
         XCTAssertEqual(app.projectServerSessions.map(\.id), ["zulu-session"])
@@ -5584,13 +5286,13 @@ final class AppModelProjectContextTests: XCTestCase {
         let foundURL = URL(string: "http://cave.test:3000")!
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("zulu", "Zulu"),
-                project("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessionsResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
                 code: 6,
@@ -5608,7 +5310,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.refreshConnection()
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertTrue(app.projectMembershipLoaded)
         XCTAssertTrue(app.projectsLoaded)
         XCTAssertTrue(app.familiarsLoaded)
@@ -5628,18 +5330,18 @@ final class AppModelProjectContextTests: XCTestCase {
         let foundURL = URL(string: "http://cave.test:3000")!
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "nova", projectId: "zulu", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
             tasks: [
-                card("alpha-task", familiarId: "nova", projectId: "alpha", updatedAt: iso(10)),
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(20)),
+                makeCard("alpha-task", familiarId: "nova", projectId: "alpha", updatedAt: fixtureISO(10)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(20)),
             ]
         )
         let app = makeApp(
@@ -5653,7 +5355,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.refreshConnection()
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertTrue(app.sessionsLoaded)
         XCTAssertFalse(app.tasksLoaded)
         XCTAssertEqual(app.serverSessions, [])
@@ -5670,17 +5372,17 @@ final class AppModelProjectContextTests: XCTestCase {
         let sessionRelease = Gate()
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "nova", projectId: "zulu", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
             tasks: [
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(20)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(20)),
             ],
             sessionStarted: sessionStarted,
             sessionRelease: sessionRelease
@@ -5700,7 +5402,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await sessionRelease.open()
         await loadTask.value
 
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         let historyOrder = await controlledClient.callLog.historyOrderSnapshot()
         XCTAssertEqual(historyOrder, [.sessions])
     }
@@ -5708,17 +5410,17 @@ final class AppModelProjectContextTests: XCTestCase {
     func testLoadProjectContextSkipsTaskHistoryWhenLocalThreadAlreadyDeterminesContext() async {
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "nova", projectId: "zulu", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
             tasks: [
-                card("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: iso(20)),
+                makeCard("zulu-task", familiarId: "nova", projectId: "zulu", updatedAt: fixtureISO(20)),
             ]
         )
         let app = makeApp(coreResourceClientFactory: { _ in controlledClient })
@@ -5734,7 +5436,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
         await app.loadProjectContext(using: controlledClient)
 
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         let calls = await controlledClient.callLog.snapshot()
         XCTAssertEqual(calls.sessions, 0)
         XCTAssertEqual(calls.tasks, 0)
@@ -5745,13 +5447,13 @@ final class AppModelProjectContextTests: XCTestCase {
         let foundURL = URL(string: "http://cave.test:3000")!
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("zulu", "Zulu"),
-                project("alpha", "Alpha"),
+                makeProject("zulu", "Zulu"),
+                makeProject("alpha", "Alpha"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
             tasksResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
@@ -5770,7 +5472,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.refreshConnection()
 
         XCTAssertEqual(app.connectionState, .connected)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertTrue(app.projectMembershipLoaded)
         XCTAssertTrue(app.projectsLoaded)
         XCTAssertTrue(app.familiarsLoaded)
@@ -5791,14 +5493,14 @@ final class AppModelProjectContextTests: XCTestCase {
         let historyRelease = Gate()
         let controlledClient = ControlledCoreClient(
             projects: [
-                project("alpha", "Alpha"),
-                project("beta", "Beta"),
+                makeProject("alpha", "Alpha"),
+                makeProject("beta", "Beta"),
             ],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "nova", projectId: "beta", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [
                 session(
                     "alpha-session",
@@ -5815,12 +5517,12 @@ final class AppModelProjectContextTests: XCTestCase {
 
         let loadTask = Task { await app.loadProjectContext(using: controlledClient) }
         await historyStarted.wait()
-        app.switchProject(to: .project(project("beta", "Beta")))
+        app.switchProject(to: .project(makeProject("beta", "Beta")))
 
         await historyRelease.open()
         await loadTask.value
 
-        XCTAssertEqual(app.projectContext, .project(project("beta", "Beta")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("beta", "Beta")))
         XCTAssertEqual(app.projects.map(\.id), ["alpha", "beta"])
         XCTAssertEqual(defaults.string(forKey: projectContextStorageKey(for: connection)), "project:beta")
         let calls = await controlledClient.callLog.snapshot()
@@ -5830,11 +5532,11 @@ final class AppModelProjectContextTests: XCTestCase {
 
     func testReconnectReloadsProjectContextWhenSurfaceReloadIsRequested() async {
         let controlledClient = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         )
         let foundURL = URL(string: "http://cave.test:3000")!
         let app = makeApp(
@@ -5845,12 +5547,12 @@ final class AppModelProjectContextTests: XCTestCase {
         persistProjectContextSelection("project:alpha", for: connection)
         app.connection = connection
         app.connectionState = .connected
-        app.projects = [project("stale", "Stale")]
-        app.familiars = [familiar("stale", "Stale")]
+        app.projects = [makeProject("stale", "Stale")]
+        app.familiars = [makeFamiliar("stale", "Stale")]
         app.projectsLoaded = true
         app.familiarsLoaded = true
         app.projectMembershipLoaded = true
-        app.projectContext = .project(project("stale", "Stale"))
+        app.projectContext = .project(makeProject("stale", "Stale"))
         app.projectsError = "stale projects error"
         app.familiarsError = "stale familiars error"
 
@@ -5862,7 +5564,7 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertEqual(calls.familiars, 1)
         XCTAssertEqual(calls.sessions, 0)
         XCTAssertEqual(calls.tasks, 0)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(app.projects.map(\.id), ["alpha"])
         XCTAssertEqual(app.familiars.map(\.id), ["nova"])
         XCTAssertNil(app.projectsError)
@@ -5872,11 +5574,11 @@ final class AppModelProjectContextTests: XCTestCase {
     func testReconnectRefreshFailureMirrorsCachedProjectContextErrorToLoadedSurfaces() async {
         let message = "Grant refresh failed"
         let controlledClient = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             grantsResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
                 code: 3,
@@ -5892,12 +5594,12 @@ final class AppModelProjectContextTests: XCTestCase {
         persistProjectContextSelection("project:alpha", for: connection)
         app.connection = connection
         app.connectionState = .connected
-        app.projects = [project("alpha", "Alpha")]
-        app.familiars = [familiar("nova", "Nova")]
+        app.projects = [makeProject("alpha", "Alpha")]
+        app.familiars = [makeFamiliar("nova", "Nova")]
         app.projectsLoaded = true
         app.familiarsLoaded = true
         app.projectMembershipLoaded = true
-        app.projectContext = .project(project("alpha", "Alpha"))
+        app.projectContext = .project(makeProject("alpha", "Alpha"))
 
         await app.refreshConnection(reloadLoadedSurfaces: true, quiet: true)
 
@@ -5907,7 +5609,7 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertEqual(calls.familiars, 1)
         XCTAssertEqual(calls.sessions, 0)
         XCTAssertEqual(calls.tasks, 0)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertEqual(app.projectContextError, message)
         XCTAssertEqual(app.projectsError, message)
         XCTAssertEqual(app.familiarsError, message)
@@ -5922,7 +5624,7 @@ final class AppModelProjectContextTests: XCTestCase {
         let retryingClient = RetryingProjectContextCoreClient(
             projects: [],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             failuresRemaining: 1,
             failure: NSError(
                 domain: "AppModelProjectContextTests",
@@ -5938,7 +5640,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadProjectContext(using: client(
             projects: [],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")]
+            familiars: [makeFamiliar("nova", "Nova")]
         ))
         app.serverSessions = []
         app.sessionsLoaded = false
@@ -5971,7 +5673,7 @@ final class AppModelProjectContextTests: XCTestCase {
         let message = "Grant refresh failed"
         let foundURL = URL(string: "http://cave.test:3000")!
         let retryingClient = RetryingProjectContextCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(),
             familiars: [],
             failuresRemaining: 1,
@@ -5987,7 +5689,7 @@ final class AppModelProjectContextTests: XCTestCase {
         )
         app.connection = CaveConnection(host: foundURL.absoluteString)
         await app.loadProjectContext(using: client(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(),
             familiars: []
         ))
@@ -5997,7 +5699,7 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertTrue(app.projectsLoaded)
         XCTAssertTrue(app.familiarsLoaded)
         XCTAssertTrue(app.familiars.isEmpty)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
         XCTAssertNil(app.familiarsError)
 
         await app.loadProjectContext(using: retryingClient, mirrorFailuresTo: [.projects, .familiars])
@@ -6008,7 +5710,7 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertTrue(app.projectsLoaded)
         XCTAssertTrue(app.familiarsLoaded)
         XCTAssertTrue(app.familiars.isEmpty)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
 
         await app.loadProjectContext(using: retryingClient, mirrorFailuresTo: [.projects, .familiars])
 
@@ -6017,12 +5719,12 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertNil(app.familiarsError)
         XCTAssertTrue(app.familiarsLoaded)
         XCTAssertTrue(app.familiars.isEmpty)
-        XCTAssertEqual(app.projectContext, .project(project("alpha", "Alpha")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("alpha", "Alpha")))
     }
 
     func testRetiredTaskIntentIsRejectedBeforeRelocatedBootstrap() async throws {
-        let alpha = project("alpha", "Alpha")
-        let target = card("relocated-task", familiarId: "nova", projectId: alpha.id)
+        let alpha = makeProject("alpha", "Alpha")
+        let target = makeCard("relocated-task", familiarId: "nova", projectId: alpha.id)
         let historyStarted = Gate()
         let historyRelease = Gate()
         let foundURL = try XCTUnwrap(URL(string: "http://cave.test:4000"))
@@ -6031,7 +5733,7 @@ final class AppModelProjectContextTests: XCTestCase {
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [target],
             historyStarted: historyStarted,
             historyRelease: historyRelease
@@ -6084,7 +5786,7 @@ final class AppModelProjectContextTests: XCTestCase {
     }
 
     func testRetiredTaskIntentFailsWithoutWaitingForCurrentGenerationLoad() async throws {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let historyStarted = Gate()
         let historyRelease = Gate()
         let foundURL = try XCTUnwrap(URL(string: "http://cave.test:3000"))
@@ -6093,7 +5795,7 @@ final class AppModelProjectContextTests: XCTestCase {
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             tasks: [],
             historyStarted: historyStarted,
             historyRelease: historyRelease
@@ -6142,7 +5844,7 @@ final class AppModelProjectContextTests: XCTestCase {
                 userInfo: [NSLocalizedDescriptionKey: "Task history is offline"]
             ))
         )
-        let recoveredTask = card("retry-task", familiarId: "nova", projectId: nil)
+        let recoveredTask = makeCard("retry-task", familiarId: "nova", projectId: nil)
         let retryClient = ControlledCoreClient(
             projects: [],
             grants: grants(),
@@ -6244,7 +5946,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testReconnectPendingSessionHydrationSupersedesStaleGenerationWithoutRetryLoop() async throws {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let staleStarted = Gate()
         let staleRelease = Gate()
         let currentStarted = Gate()
@@ -6257,7 +5959,7 @@ final class AppModelProjectContextTests: XCTestCase {
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessionSteps: [
                 .init(
                     result: .success([stale]),
@@ -6320,20 +6022,20 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testReconnectDoesNotHydrateOrReopenRetiredTaskIntent() async throws {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let staleStarted = Gate()
         let staleRelease = Gate()
         let currentStarted = Gate()
         let currentRelease = Gate()
-        let reopened = card("reopened-task", familiarId: "nova", projectId: alpha.id)
-        let stale = card("stale-task", familiarId: "nova", projectId: alpha.id)
+        let reopened = makeCard("reopened-task", familiarId: "nova", projectId: alpha.id)
+        let stale = makeCard("stale-task", familiarId: "nova", projectId: alpha.id)
         let foundURL = try XCTUnwrap(URL(string: "http://cave.test:3000"))
         let client = SequencedHistoryCoreClient(
             projects: [alpha],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             taskSteps: [
                 .init(
                     result: .success([stale]),
@@ -6394,7 +6096,7 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testCachedChatCanOpenWhenProjectHydrationFailsWithoutRescoping() async throws {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let failingClient = ControlledCoreClient(
             projects: [],
             grants: grants(),
@@ -6460,11 +6162,11 @@ final class AppModelProjectContextTests: XCTestCase {
         app.connection = CaveConnection(host: "http://cave.test:3000")
 
         let staleLoad = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [
                 session(
                     "alpha-session",
@@ -6498,11 +6200,11 @@ final class AppModelProjectContextTests: XCTestCase {
         app.connection = CaveConnection(host: "http://cave.test:3000")
 
         let staleLoad = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             contextStarted: contextStarted,
             contextRelease: contextRelease
         )
@@ -6530,11 +6232,11 @@ final class AppModelProjectContextTests: XCTestCase {
         persistProjectContextSelection("project:beta", for: connection)
 
         let staleLoad = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             contextStarted: contextStarted,
             contextRelease: contextRelease
         )
@@ -6543,17 +6245,17 @@ final class AppModelProjectContextTests: XCTestCase {
         await contextStarted.wait()
 
         await app.loadProjectContext(using: client(
-            projects: [project("beta", "Beta")],
+            projects: [makeProject("beta", "Beta")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "sage", projectId: "beta", access: .write),
             ]),
-            familiars: [familiar("sage", "Sage")]
+            familiars: [makeFamiliar("sage", "Sage")]
         ))
 
         await contextRelease.open()
         await staleTask.value
 
-        XCTAssertEqual(app.projectContext, .project(project("beta", "Beta")))
+        XCTAssertEqual(app.projectContext, .project(makeProject("beta", "Beta")))
         XCTAssertEqual(app.projects.map(\.id), ["beta"])
         XCTAssertEqual(app.familiars.map(\.id), ["sage"])
         XCTAssertEqual(app.projectMembership.familiarIDs(forProjectID: "beta"), Set(["sage"]))
@@ -6564,11 +6266,11 @@ final class AppModelProjectContextTests: XCTestCase {
         let sessionStarted = Gate()
         let sessionRelease = Gate()
         let client = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("alpha-session", familiarId: "nova", projectRoot: "/repos/alpha")],
             sessionStarted: sessionStarted,
             sessionRelease: sessionRelease
@@ -6595,12 +6297,12 @@ final class AppModelProjectContextTests: XCTestCase {
         let taskStarted = Gate()
         let taskRelease = Gate()
         let client = ControlledCoreClient(
-            projects: [project("alpha", "Alpha")],
+            projects: [makeProject("alpha", "Alpha")],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
-            tasks: [card("alpha-task", familiarId: "nova", projectId: "alpha")],
+            familiars: [makeFamiliar("nova", "Nova")],
+            tasks: [makeCard("alpha-task", familiarId: "nova", projectId: "alpha")],
             taskStarted: taskStarted,
             taskRelease: taskRelease
         )
@@ -6623,14 +6325,14 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testTaskLoadsRemainSingleFlightPerScopeWhenScopesInterleave() async {
-        let alpha = project("alpha", "Alpha")
+        let alpha = makeProject("alpha", "Alpha")
         let standaloneStarted = Gate()
         let standaloneRelease = Gate()
         let standaloneClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
-            tasks: [card("standalone-task", familiarId: "nova", projectId: alpha.id)],
+            familiars: [makeFamiliar("nova", "Nova")],
+            tasks: [makeCard("standalone-task", familiarId: "nova", projectId: alpha.id)],
             taskStarted: standaloneStarted,
             taskRelease: standaloneRelease
         )
@@ -6639,9 +6341,9 @@ final class AppModelProjectContextTests: XCTestCase {
         let contextClient = ControlledCoreClient(
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
-            tasks: [card("context-task", familiarId: "nova", projectId: alpha.id)],
+            tasks: [makeCard("context-task", familiarId: "nova", projectId: alpha.id)],
             contextStarted: contextStarted,
             contextRelease: contextRelease
         )
@@ -6674,8 +6376,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testNewerStandaloneSessionsLoadWinsOverOlderSuccessfulSessionSnapshotFallback() async {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let taskStarted = Gate()
         let taskRelease = Gate()
         let staleLoad = ControlledCoreClient(
@@ -6684,7 +6386,7 @@ final class AppModelProjectContextTests: XCTestCase {
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
                 ProjectGrant(familiarId: "nova", projectId: beta.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
             tasksResult: .failure(NSError(
                 domain: "AppModelProjectContextTests",
@@ -6703,7 +6405,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadSessions(using: client(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("beta-session", familiarId: "nova", projectRoot: beta.root)]
         ))
 
@@ -6720,8 +6422,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testNewerStandaloneSessionsLoadWinsOverOlderProjectContextSnapshot() async {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let taskStarted = Gate()
         let taskRelease = Gate()
         let staleLoad = ControlledCoreClient(
@@ -6730,9 +6432,9 @@ final class AppModelProjectContextTests: XCTestCase {
                 ProjectGrant(familiarId: "nova", projectId: "alpha", access: .write),
                 ProjectGrant(familiarId: "nova", projectId: "beta", access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
-            tasks: [card("alpha-task", familiarId: "nova", projectId: alpha.id)],
+            tasks: [makeCard("alpha-task", familiarId: "nova", projectId: alpha.id)],
             sessionStarted: taskStarted,
             sessionRelease: taskRelease
         )
@@ -6745,7 +6447,7 @@ final class AppModelProjectContextTests: XCTestCase {
         await app.loadSessions(using: client(
             projects: [alpha, beta],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [session("beta-session", familiarId: "nova", projectRoot: beta.root)]
         ))
 
@@ -6760,17 +6462,17 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testProjectBootstrapNeverFetchesLegacyTaskSnapshots() async {
-        let alpha = project("alpha", "Alpha")
-        let beta = project("beta", "Beta")
+        let alpha = makeProject("alpha", "Alpha")
+        let beta = makeProject("beta", "Beta")
         let bootstrap = ControlledCoreClient(
             projects: [alpha, beta],
             grants: grants(grants: [
                 ProjectGrant(familiarId: "nova", projectId: alpha.id, access: .write),
                 ProjectGrant(familiarId: "nova", projectId: beta.id, access: .write),
             ]),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             sessions: [],
-            tasks: [card("alpha-task", familiarId: "nova", projectId: alpha.id)]
+            tasks: [makeCard("alpha-task", familiarId: "nova", projectId: alpha.id)]
         )
         let app = makeApp(coreResourceClientFactory: { _ in bootstrap })
         _ = connect(app, host: "http://127.0.0.1:1")
@@ -6788,8 +6490,8 @@ final class AppModelProjectContextTests: XCTestCase {
 
     @MainActor
     func testLoadTasksPreservesInFlightMutationStateAcrossRefresh() async throws {
-        let alpha = project("alpha", "Alpha")
-        let task = card("recover-task", familiarId: "nova", projectId: nil)
+        let alpha = makeProject("alpha", "Alpha")
+        let task = makeCard("recover-task", familiarId: "nova", projectId: nil)
         let projectUpdateStarted = Gate()
         let projectUpdateRelease = Gate()
         var movedResponse = task
@@ -6798,7 +6500,7 @@ final class AppModelProjectContextTests: XCTestCase {
             baseCard: task,
             projects: [alpha],
             grants: grants(),
-            familiars: [familiar("nova", "Nova")],
+            familiars: [makeFamiliar("nova", "Nova")],
             projectUpdateResult: .success(movedResponse),
             projectUpdateStarted: projectUpdateStarted,
             projectUpdateRelease: projectUpdateRelease

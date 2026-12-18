@@ -82,7 +82,8 @@ export type CaveBackdropImageMetadata = {
  *  "off" is the explicit no-backdrop choice (cave-kbh1): it always pairs with
  *  enabled:false (normalize coerces), while keeping the stored image and
  *  accent seed intact so switching back restores the previous look. */
-export const BACKDROP_STYLES = ["off", "image", "blaze"] as const;
+export const BACKDROP_STYLES = ["off", "image", "waves", "letter-glitch"] as const;
+const retiredBackdropStyles = new Set<unknown>(["blaze", "galaxy", "ripple"]);
 export type CaveBackdropStyle = (typeof BACKDROP_STYLES)[number];
 
 export type CaveBackdropPreferences = {
@@ -90,7 +91,7 @@ export type CaveBackdropPreferences = {
   intensity: number;
   matchAccent: boolean;
   accentSeed: CaveBackdropAccentSeed | null;
-  /** Which visual fills the layer: the stored image or the Blaze effect. */
+  /** The selected workspace backdrop style. */
   style: CaveBackdropStyle;
   /** Explicit per-familiar enablement (cave-kf8p); absent id = image-presence default. */
   familiars: Record<string, boolean>;
@@ -110,6 +111,7 @@ export type CavePreferences = {
     reading: CaveReadingPreferences;
     datetime: CaveDateTimePreferences;
     recentColors: string[];
+    splashCursor: boolean;
     cornerRadius: "sharp" | "default" | "round";
     backdrop: CaveBackdropPreferences;
   };
@@ -131,6 +133,12 @@ export type CavePreferences = {
      * takes that key away from every other app while it is on (#5980).
      */
     quickChatShortcut: boolean;
+    /**
+     * Opt-in: the "Build a workflow with your familiar" studio (#6821) in
+     * Routines and ⌘K. Off by default while the Smaller Cave MVP keeps new
+     * surfaces behind an explicit choice (#6396).
+     */
+    workflowBuilder: boolean;
   };
   phone: {
     mobileMode: boolean;
@@ -142,6 +150,11 @@ export type CavePreferences = {
      * restricts the surface to just those orgs.
      */
     orgScope: string[];
+    /**
+     * Offer your own open pull requests in the new-session launcher's Reviews
+     * group (#5930). Default ON, normalized with `!== false`.
+     */
+    reviewOwnPrs: boolean;
   };
   voice: CaveVoicePreferences;
   /**
@@ -178,6 +191,7 @@ export type CavePreferencesPatch = {
     reading?: Partial<CaveReadingPreferences>;
     datetime?: Partial<CaveDateTimePreferences>;
     recentColors?: string[];
+    splashCursor?: boolean;
     cornerRadius?: CavePreferences["appearance"]["cornerRadius"];
     backdrop?: Partial<Omit<CaveBackdropPreferences, "image">> & {
       image?: Partial<CaveBackdropImageMetadata>;
@@ -279,20 +293,21 @@ export function createDefaultPreferences(initialized = false): CavePreferences {
       },
       datetime: { clock: "12h", date: "mmdd", density: "compact" },
       recentColors: [],
+      splashCursor: false,
       cornerRadius: "default",
       backdrop: {
         enabled: false,
         intensity: 50,
         matchAccent: true,
         accentSeed: null,
-        style: "image",
+        style: "off",
         familiars: {},
         image: { present: false, mime: null, updatedAt: "" },
       },
     },
-    general: { stopPhrase: DEFAULT_STOP_PHRASE, celebrations: true, quickChatShortcut: false },
+    general: { stopPhrase: DEFAULT_STOP_PHRASE, celebrations: true, quickChatShortcut: false, workflowBuilder: false },
     phone: { mobileMode: true },
-    github: { orgScope: [] },
+    github: { orgScope: [], reviewOwnPrs: true },
     voice: { defaultProvider: "", defaultModel: "", defaultVoice: "" },
     daemon: DEFAULT_DAEMON_AUTOMATION,
   };
@@ -309,7 +324,7 @@ type UnknownRecord = Record<string, unknown>;
 
 const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   "mood-c": "coven",
-  sky: "tide",
+  sky: "coven",
   orchid: "coven",
   midnight: "slate",
   openai: "codex",
@@ -322,6 +337,12 @@ const LEGACY_THEME_RENAME: Record<string, CaveThemeId> = {
   beacon: "coven",
   trucker: "coven",
   meatseeks: "coven",
+  // Retired 7 December 2026 (#6724): a saved pick falls back to the default.
+  tide: "coven",
+  "pastel-dreams": "coven",
+  snow: "coven",
+  contrast: "coven",
+  solstice: "coven",
 };
 
 const THEME_ID_SET = new Set<string>([...THEME_IDS, "custom"]);
@@ -492,6 +513,9 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
   const datetime = record(appearance.datetime);
   const backdrop = record(appearance.backdrop);
   const image = record(backdrop.image);
+  const backdropStyle = retiredBackdropStyles.has(backdrop.style) ? "off" : oneOf(
+    backdrop.style, BACKDROP_STYLES, backdrop.style === undefined && !backdrop.enabled && !image.present ? "off" : "image",
+  );
   const general = record(source.general);
   const phone = record(source.phone);
   const github = record(source.github);
@@ -554,17 +578,18 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
           .filter((value, index, values) => values.indexOf(value) === index)
           .slice(0, 6)
         : [],
+      splashCursor: appearance.splashCursor === true,
       cornerRadius: oneOf(appearance.cornerRadius, CORNER_RADII, "default"),
       backdrop: {
         // The explicit "off" style always reads back disabled — a stale or
         // hand-edited {style:"off", enabled:true} would otherwise paint an
-        // empty scrim (no image fetch, no Blaze) over every surface.
-        enabled: backdrop.enabled === true && oneOf(backdrop.style, BACKDROP_STYLES, "image") !== "off",
+        // empty scrim over every surface.
+        enabled: backdrop.enabled === true && backdropStyle !== "off",
         intensity: typeof backdrop.intensity === "number" && Number.isFinite(backdrop.intensity)
           ? Math.min(100, Math.max(0, backdrop.intensity)) : 50,
         matchAccent: backdrop.matchAccent !== false,
         accentSeed: normalizeAccentSeed(backdrop.accentSeed),
-        style: oneOf(backdrop.style, BACKDROP_STYLES, "image"),
+        style: backdropStyle,
         familiars: normalizeFamiliarBackdrops(backdrop.familiars),
         image: {
           present: image.present === true,
@@ -577,9 +602,13 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
       stopPhrase: normalizeStopPhrase(general.stopPhrase),
       celebrations: general.celebrations !== false,
       quickChatShortcut: general.quickChatShortcut === true,
+      workflowBuilder: general.workflowBuilder === true,
     },
     phone: { mobileMode: phone.mobileMode !== false },
-    github: { orgScope: normalizeOrgScope(github.orgScope) },
+    github: {
+      orgScope: normalizeOrgScope(github.orgScope),
+      reviewOwnPrs: github.reviewOwnPrs !== false,
+    },
     voice: normalizeVoicePreferences(voice),
     daemon: normalizeDaemonAutomation(daemon),
   };
@@ -624,28 +653,14 @@ function strictVoicePreferenceId(value: unknown, path: string): string {
   return normalized;
 }
 
-function strictTokens(value: unknown, path: string): Record<string, string> {
-  const input = strictRecord(value, path);
-  const entries = Object.entries(input);
-  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} tokens`);
-  const output: Record<string, string> = {};
-  for (const [name, token] of entries) {
-    if (!name.startsWith("--") || !CSS_VAR_RE.test(name)) fail(`${path}.${name}`, "is not a CSS variable name");
-    if (typeof token !== "string" || token.length > MAX_CSS_VALUE_LENGTH) {
-      fail(`${path}.${name}`, `must be a string of at most ${MAX_CSS_VALUE_LENGTH} characters`);
-    }
-    output[name] = token;
-  }
-  return output;
-}
-
-function strictCssGroup(value: unknown, path: string): Record<string, string> {
-  const input = strictRecord(value, path);
-  const entries = Object.entries(input);
-  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} variables`);
+function strictCssGroup(value: unknown, path: string, kind: "tokens" | "variables"): Record<string, string> {
+  const entries = Object.entries(strictRecord(value, path));
+  if (entries.length > MAX_THEME_TOKENS) fail(path, `may contain at most ${MAX_THEME_TOKENS} ${kind}`);
   const output: Record<string, string> = {};
   for (const [name, cssValue] of entries) {
-    if (!CSS_VAR_RE.test(name)) fail(`${path}.${name}`, "is not a CSS variable name");
+    if (!CSS_VAR_RE.test(name) || (kind === "tokens" && !name.startsWith("--"))) {
+      fail(`${path}.${name}`, "is not a CSS variable name");
+    }
     if (typeof cssValue !== "string" || cssValue.length > MAX_CSS_VALUE_LENGTH) {
       fail(`${path}.${name}`, `must be a string of at most ${MAX_CSS_VALUE_LENGTH} characters`);
     }
@@ -665,7 +680,7 @@ function strictCustomTheme(value: unknown, path: string): CustomThemeData | null
   assertAllowedKeys(cssVars, ["theme", "light", "dark"], `${path}.cssVars`);
   const result: CustomThemeData["cssVars"] = {};
   for (const group of ["theme", "light", "dark"] as const) {
-    if (Object.hasOwn(cssVars, group)) result[group] = strictCssGroup(cssVars[group], `${path}.cssVars.${group}`);
+    if (Object.hasOwn(cssVars, group)) result[group] = strictCssGroup(cssVars[group], `${path}.cssVars.${group}`, "variables");
   }
   if (Object.keys(result).length === 0) fail(`${path}.cssVars`, "must contain a theme, light, or dark group");
   return { name: input.name.trim(), cssVars: result };
@@ -695,7 +710,7 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
     const appearance = strictRecord(input.appearance, "appearance");
     assertAllowedKeys(
       appearance,
-      ["theme", "fonts", "screenScale", "reading", "datetime", "recentColors", "cornerRadius", "backdrop"],
+      ["theme", "fonts", "screenScale", "reading", "datetime", "recentColors", "cornerRadius", "backdrop", "splashCursor"],
       "appearance",
     );
     const next: NonNullable<CavePreferencesPatch["appearance"]> = {};
@@ -716,7 +731,7 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
         themePatch.resolvedMode = strictChoice(theme.resolvedMode, MODES, "appearance.theme.resolvedMode");
       }
       if (Object.hasOwn(theme, "custom")) themePatch.custom = strictCustomTheme(theme.custom, "appearance.theme.custom");
-      if (Object.hasOwn(theme, "tokens")) themePatch.tokens = strictTokens(theme.tokens, "appearance.theme.tokens");
+      if (Object.hasOwn(theme, "tokens")) themePatch.tokens = strictCssGroup(theme.tokens, "appearance.theme.tokens", "tokens");
       next.theme = themePatch;
     }
 
@@ -771,6 +786,9 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
       });
       if (new Set(colors).size !== colors.length) fail("appearance.recentColors", "must not contain duplicates");
       next.recentColors = colors;
+    }
+    if (Object.hasOwn(appearance, "splashCursor")) {
+      next.splashCursor = strictBoolean(appearance.splashCursor, "appearance.splashCursor");
     }
     if (Object.hasOwn(appearance, "cornerRadius")) {
       next.cornerRadius = strictChoice(appearance.cornerRadius, CORNER_RADII, "appearance.cornerRadius");
@@ -831,13 +849,16 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
 
   if (Object.hasOwn(input, "general")) {
     const general = strictRecord(input.general, "general");
-    assertAllowedKeys(general, ["stopPhrase", "celebrations", "quickChatShortcut"], "general");
+    assertAllowedKeys(general, ["stopPhrase", "celebrations", "quickChatShortcut", "workflowBuilder"], "general");
     const generalPatch: NonNullable<CavePreferencesPatch["general"]> = {};
     if (Object.hasOwn(general, "celebrations")) {
       generalPatch.celebrations = strictBoolean(general.celebrations, "general.celebrations");
     }
     if (Object.hasOwn(general, "quickChatShortcut")) {
       generalPatch.quickChatShortcut = strictBoolean(general.quickChatShortcut, "general.quickChatShortcut");
+    }
+    if (Object.hasOwn(general, "workflowBuilder")) {
+      generalPatch.workflowBuilder = strictBoolean(general.workflowBuilder, "general.workflowBuilder");
     }
     if (Object.hasOwn(general, "stopPhrase")) {
       if (typeof general.stopPhrase !== "string") fail("general.stopPhrase", "must be a string");
@@ -854,12 +875,16 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
   }
   if (Object.hasOwn(input, "github")) {
     const github = strictRecord(input.github, "github");
-    assertAllowedKeys(github, ["orgScope"], "github");
+    assertAllowedKeys(github, ["orgScope", "reviewOwnPrs"], "github");
     const githubPatch: NonNullable<CavePreferencesPatch["github"]> = {};
     if (Object.hasOwn(github, "orgScope")) {
       if (!Array.isArray(github.orgScope)) fail("github.orgScope", "must be an array of strings");
       githubPatch.orgScope = normalizeOrgScope(github.orgScope);
     }
+    if (Object.hasOwn(github, "reviewOwnPrs")) {
+      githubPatch.reviewOwnPrs = strictBoolean(github.reviewOwnPrs, "github.reviewOwnPrs");
+    }
+
     patch.github = githubPatch;
   }
   if (Object.hasOwn(input, "voice")) {
@@ -970,6 +995,8 @@ export function applyPreferencesPatch(
       datetime: { ...current.appearance.datetime, ...(appearancePatch?.datetime ?? {}) },
       backdrop: {
         ...current.appearance.backdrop,
+        // Older clients enabled an uploaded image without specifying a style.
+        ...(current.appearance.backdrop.style === "off" && appearancePatch?.backdrop?.enabled && !appearancePatch.backdrop.style ? { style: "image" as const } : {}),
         ...(appearancePatch?.backdrop ?? {}),
         image: {
           ...current.appearance.backdrop.image,
@@ -1157,7 +1184,10 @@ export function legacyStorageToPreferencesPatch(values: Record<string, unknown>)
     if (typeof backdropRaw.matchAccent === "boolean") backdrop.matchAccent = backdropRaw.matchAccent;
     const accentSeed = normalizeAccentSeed(backdropRaw.accentSeed);
     if (accentSeed) backdrop.accentSeed = accentSeed;
-    if (typeof backdropRaw.style === "string" && BACKDROP_STYLES.includes(backdropRaw.style as never)) {
+    if (retiredBackdropStyles.has(backdropRaw.style)) {
+      backdrop.style = "off";
+      backdrop.enabled = false;
+    } else if (typeof backdropRaw.style === "string" && BACKDROP_STYLES.includes(backdropRaw.style as never)) {
       backdrop.style = backdropRaw.style as CaveBackdropStyle;
     }
     if (Object.keys(backdrop).length > 0) appearance.backdrop = backdrop;

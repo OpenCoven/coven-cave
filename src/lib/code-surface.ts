@@ -68,12 +68,14 @@ export const CODE_ROOM_RAIL_MIN_WIDTH_PX =
   CODE_ROOM_RAIL_WIDTH_PX + CODE_ROOM_SPLIT_MIN_WIDTH_PX;
 
 /**
- * The narrow workbench's three steps (cave-0rcku). `source` is the landing
- * step: this is a reading surface, and the file you opened is what you came
- * for. The terminal is NOT a step — it is the drawer, present at every width,
- * so narrowing the room never takes the shell away.
+ * The narrow workbench's steps (cave-0rcku). `source` is the landing step:
+ * this is a reading surface, and the file you opened is what you came for.
+ * The terminal is the last step (#6915, decision 1 on #6910): as a drawer
+ * stacked over the step you were reading it left that step about 60px on a
+ * phone. It is still the desk's one drawer, which never unmounts, so the
+ * shell and its scrollback survive every step change.
  */
-export const CODE_WORKBENCH_STEPS = ["files", "source", "review"] as const;
+export const CODE_WORKBENCH_STEPS = ["files", "source", "review", "terminal"] as const;
 export type CodeWorkbenchStep = (typeof CODE_WORKBENCH_STEPS)[number];
 
 /** Live-region copy per step, so the announcement can't drift from the label. */
@@ -81,7 +83,11 @@ export const CODE_STEP_ANNOUNCEMENT: Record<CodeWorkbenchStep, string> = {
   files: "Files shown.",
   source: "Source shown.",
   review: "Review shown.",
+  terminal: "Terminal shown.",
 };
+
+/** Keep aligned with the Coding Desk inspector container query. */
+export const CODE_TRACKER_DETAIL_MIN_WIDTH_PX = 768;
 
 /**
  * Does a measured box have room for a zone that needs `minWidth`?
@@ -117,6 +123,24 @@ export function codeWorkbenchFitsSplit(
   fallbackNarrow: boolean,
 ): boolean {
   return codeRoomFits(width, CODE_ROOM_SPLIT_MIN_WIDTH_PX, fallbackNarrow);
+}
+
+/**
+ * At or under this width the desk is on a phone held upright (#6915,
+ * decision 16 on #6910): the session row's chips and actions move into the
+ * session menu, and the follow-up field rests on one line, so each step keeps
+ * half the screen. The page header's own phone rule uses the same 48rem
+ * (code-tracker.css). A tablet, a phone on its side and a narrow desktop
+ * window wider than this keep the full row.
+ */
+export const CODE_ROOM_PHONE_MAX_WIDTH_PX = 768;
+
+/** Does the desk fold its session row and dock for a phone? */
+export function codeWorkbenchPhoneChrome(
+  width: number | null | undefined,
+  fallbackNarrow: boolean,
+): boolean {
+  return !codeRoomFits(width, CODE_ROOM_PHONE_MAX_WIDTH_PX + 1, fallbackNarrow);
 }
 
 /** Top-level surface tabs: the session workbench plus Activity (the former

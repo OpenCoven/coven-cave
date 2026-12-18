@@ -53,16 +53,6 @@ export const MARKETPLACE_STATUS_FILTERS: ReadonlyArray<{ id: MarketplaceStatusFi
 /** Explore's card layout toggle — a grid of cards vs. a single-column list. */
 export type MarketplaceViewMode = "grid" | "rows";
 
-export const MARKETPLACE_KIND_TABS: ReadonlyArray<{ id: KindFilter; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "api", label: "APIs" },
-  { id: "mcp", label: "MCP servers" },
-  { id: "skill", label: "Skills" },
-  { id: "prompt", label: "Prompts" },
-  { id: "knowledge-pack", label: "Knowledge packs" },
-  ...(caveCrafts() ? [{ id: "craft", label: "Crafts" } satisfies { id: KindFilter; label: string }] : []),
-];
-
 export const MARKETPLACE_SORT_OPTIONS: ReadonlyArray<{ id: SortKey; label: string }> = [
   { id: "recommended", label: "Recommended" },
   { id: "name", label: "Name (A–Z)" },

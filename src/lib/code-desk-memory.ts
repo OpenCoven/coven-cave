@@ -17,6 +17,7 @@
  * to answer to fix the round trip.
  */
 
+import { trimOldestMapEntries } from "./ordered-map-cache.ts";
 import type { CodeOpenFiles } from "@/lib/code-open-files";
 import type { CodeRailViewedState } from "@/lib/code-side-rail";
 
@@ -60,11 +61,7 @@ export function createCodeDeskMemoryStore(limit = CODE_DESK_MEMORY_LIMIT): CodeD
       // Nothing worth remembering: drop the entry rather than hold a blank.
       if (isEmpty(next)) return;
       entries.set(sessionId, next);
-      while (entries.size > Math.max(1, limit)) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) break;
-        entries.delete(oldest);
-      }
+      trimOldestMapEntries(entries, Math.max(1, limit));
     },
     forget(sessionId) {
       entries.delete(sessionId);

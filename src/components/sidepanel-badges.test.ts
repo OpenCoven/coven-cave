@@ -11,7 +11,7 @@ assert.match(sidebar, /boardOpenCount\?: number/, "sidebar accepts a board count
 assert.match(sidebar, /scheduleNeedsCount\?: number/, "sidebar accepts a schedules count");
 assert.doesNotMatch(sidebar, /githubAssignedCount\?: number/, "sidebar no longer accepts a standalone github count");
 assert.match(sidebar, /board: \(props\) => badgeText\(props\.boardOpenCount\)/, "Board nav badge wired");
-assert.match(sidebar, /inbox: \(props\) => badgeText\(props\.scheduleNeedsCount\)/, "Rituals nav badge wired");
+assert.match(sidebar, /inbox: \(props\) => badgeText\(props\.scheduleNeedsCount\)/, "Routines nav badge wired");
 assert.doesNotMatch(sidebar, /github: \(props\) => badgeText\(props\.githubAssignedCount\)/, "GitHub nav badge removed with the standalone row");
 assert.match(
   sidebar,

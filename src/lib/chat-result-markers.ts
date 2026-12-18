@@ -1,4 +1,4 @@
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { hasUnquotedTagClose, isInMarkdownCodeRange, lastIndexOutsideMarkdownCode, markdownCodeRanges } from "./github-blocks.ts";
 
 export type TurnResultState = "pending" | "running" | "passed" | "attention" | "failed";
 export type TurnResult = {
@@ -35,7 +35,7 @@ export function extractChatResultMarkers(
   MARKER_RE.lastIndex = 0;
 
   let visible = text.replace(MARKER_RE, (marker, rawAttrs: string, index: number) => {
-    if (inRanges(codeRanges, index)) return marker;
+    if (isInMarkdownCodeRange(codeRanges, index)) return marker;
     const parsed = parseResultMarker(rawAttrs ?? "");
     if (parsed) byId.set(parsed.id, parsed);
     return "";
@@ -75,23 +75,14 @@ function parseResultMarker(rawAttrs: string): TurnResult | null {
 
 function stripIncompleteResultTail(text: string): string {
   const codeRanges = resultMarkerAwareCodeRanges(text);
-  const tail = lastIndexOutsideRanges(text, "<coven:r", codeRanges);
+  const tail = lastIndexOutsideMarkdownCode(text, "<coven:r", codeRanges);
   if (tail === -1) return text;
 
   const fragment = text.slice(tail);
-  if (RESULT_MARKER_START.startsWith(fragment) || !hasUnquotedGt(fragment)) {
+  if (RESULT_MARKER_START.startsWith(fragment) || !hasUnquotedTagClose(fragment)) {
     return text.slice(0, tail);
   }
   return text;
-}
-
-function hasUnquotedGt(text: string): boolean {
-  let inQuote = false;
-  for (const char of text) {
-    if (char === '"') inQuote = !inQuote;
-    else if (char === ">" && !inQuote) return true;
-  }
-  return false;
 }
 
 function isResultAttrName(name: string): name is ResultAttrName {
@@ -109,20 +100,4 @@ function maskCompleteResultMarkers(text: string): string {
 
 function maskMarker(text: string): string {
   return text.replace(/[^\r\n]/g, " ");
-}
-
-function inRanges(ranges: Array<[number, number]>, index: number): boolean {
-  return ranges.some(([start, end]) => index >= start && index < end);
-}
-
-function lastIndexOutsideRanges(
-  text: string,
-  token: string,
-  ranges: Array<[number, number]>,
-): number {
-  let index = text.lastIndexOf(token);
-  while (index !== -1 && inRanges(ranges, index)) {
-    index = text.lastIndexOf(token, index - 1);
-  }
-  return index;
 }

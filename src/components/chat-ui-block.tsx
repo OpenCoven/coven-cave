@@ -17,6 +17,8 @@
  *   UiBlockHostContext. Nothing here sends a message, fetches, or links.
  */
 
+import { RangeInput } from "@opencoven/ui/components/ui/range-input";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import "@/styles/chat-ui-block.css";
 
 import {
@@ -114,6 +116,8 @@ type RenderContext = {
 const CHART_HEIGHT = { sm: 120, md: 160, lg: 220 } as const;
 const SPARK_HEIGHT = { sm: 24, md: 32, lg: 48 } as const;
 const DONUT_SIZE = { sm: 120, md: 160, lg: 200 } as const;
+/** The next step when a chart block arrives with nothing to plot. */
+const CHART_EMPTY_HINT = "Ask for this chart again when there is data to show.";
 
 /** Default slice tones, distinct hue families first (info shares accent's hue in some palettes). */
 const DONUT_TONES = ["accent", "success", "warning", "danger", "muted", "info"] as const;
@@ -540,6 +544,9 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
                   data={slices.map((slice) => ({ label: slice.label, value: slice.value, color: TONE_FILL[slice.tone] ?? TONE_FILL.accent }))}
                   size={DONUT_SIZE[size] ?? DONUT_SIZE.md}
                   ariaLabel={`${label}: ${slices.map((slice) => `${slice.label} ${amount(slice.value)}`).join(", ")}`}
+                  formatValue={(value) => formatUiValue(value)}
+                  subject="donut chart"
+                  emptyHint={CHART_EMPTY_HINT}
                 />
               </div>
               <ul className="chat-ui-donut__legend" role="list">
@@ -580,16 +587,16 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
       return (
         <figure className="chat-ui-chart" data-tone={tone}>
           <figcaption className="chat-ui-chart__label">{text(props.label)}</figcaption>
+          {/* The chart is one image to assistive technology; its label carries every value. */}
           <BarChart
             data={data}
             height={CHART_HEIGHT[text(props.height) as keyof typeof CHART_HEIGHT] ?? CHART_HEIGHT.md}
             defaultColor={TONE_FILL[tone] ?? TONE_FILL.accent}
+            ariaLabel={`${text(props.label)}: ${data.map((datum) => `${datum.label} ${formatUiValue(datum.value)}`).join(", ")}`}
+            formatValue={(value) => formatUiValue(value)}
+            subject="bar chart"
+            emptyHint={CHART_EMPTY_HINT}
           />
-          <ul className="sr-only">
-            {data.map((datum) => (
-              <li key={datum.label}>{`${datum.label}: ${formatUiValue(datum.value)}`}</li>
-            ))}
-          </ul>
         </figure>
       );
     }
@@ -604,10 +611,9 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
             <label htmlFor={`${id}-input`} className="chat-ui-field__label">{text(props.label)}</label>
             <output htmlFor={`${id}-input`} className="chat-ui-field__value">{formatted}</output>
           </div>
-          <input
+          <RangeInput
             id={`${id}-input`}
-            type="range"
-            className="chat-ui-range focus-ring"
+            density="compact"
             min={props.min as number}
             max={props.max as number}
             step={props.step as number}
@@ -644,18 +650,12 @@ function UiComponentView({ node, ctx }: { node: UiComponentNode; ctx: RenderCont
       const bind = String(props.bind);
       const on = ctx.values[bind] === true;
       return (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          className="chat-ui-toggle focus-ring"
-          onClick={() => ctx.setValue(bind, !on)}
+        <Switch
+          checked={on}
+          onCheckedChange={(next) => ctx.setValue(bind, next)}
         >
-          <span className="chat-ui-toggle__track" data-on={on ? "true" : "false"} aria-hidden>
-            <span className="chat-ui-toggle__knob" />
-          </span>
-          <span className="chat-ui-toggle__label">{text(props.label)}</span>
-        </button>
+          {text(props.label)}
+        </Switch>
       );
     }
     case "Button": {

@@ -1,0 +1,89 @@
+.hc-slash-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 10;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--glass-elevated);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow:
+    0 14px 32px -16px color-mix(in oklch, var(--accent-presence) 22%, transparent),
+    0 4px 18px -6px rgb(0 0 0 / 0.35);
+}
+
+/* Frosted glass needs a live blur behind it — restore the opaque surface
+   wherever backdrop-filter is unavailable or the OS asked for less
+   transparency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hc-slash-menu {
+    background: var(--bg-base);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hc-slash-menu {
+    background: var(--bg-base);
+    backdrop-filter: none;
+  }
+}
+/* Skills picker: option list + detail preview side by side. */
+.hc-slash-body { display: flex; align-items: stretch; min-height: 0; }
+.hc-slash-body .hc-slash-list { flex: 1 1 auto; min-width: 0; }
+.hc-slash-body .skill-preview { max-height: 260px; }
+.hc-slash-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.hc-slash-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.hc-slash-row:hover,
+.hc-slash-row.active {
+  background: color-mix(in oklch, var(--bg-raised) 70%, transparent);
+}
+.hc-slash-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  min-width: 110px;
+}
+.hc-slash-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hc-slash-arg {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-raised);
+}
+.hc-slash-footer {
+  border-top: 1px solid var(--border-hairline);
+  padding: 6px var(--space-3);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}

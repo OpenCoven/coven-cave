@@ -2,33 +2,15 @@
 
 import "@/styles/cave-composer.css";
 
-// ComposerGitChip — the chat composer's git context strip: when the chat's
-// project root is a git repo, show the current branch, a dirty-file count, a
-// linked-worktree marker, and (when one exists) the branch's pull request —
-// the same at-a-glance context a modern coding CLI prints in its status line.
-//
-// Branch / worktree / dirty count ride the existing /api/changes status poll
-// via useChangesSummary (5s, visibility-gated, single-flight). The PR lookup
-// is network-bound (`gh pr view`), so it's fetched per (root, branch) through
-// the separate `?pr=1` query instead of riding the poll, then again after a
-// desk action changes the PR and on a slow poll (#5795). Chats whose root
-// isn't a repo (or have no project root at all) render nothing.
-//
-// The branch segment is also a menu: it lists the repo's local branches
-// (?branches=1), switches the checkout with POST action=switch-branch, and can
-// provision a `.worktrees/<branch>` checkout (action=create-worktree) that
-// opens as a fresh chat rooted in the new worktree — the same
-// `cave:agents-new-chat` hand-off the GitHub safe-merge flow uses.
+// Shared branch and worktree menu for the live composer context controls.
+// PR details are fetched per repository and branch, separate from the
+// changes-status poll. Creating a worktree hands off to a new rooted chat.
 
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { Icon } from "@/lib/icon";
-import { useChangesSummary } from "@/lib/use-changes-summary";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import {
@@ -409,113 +391,5 @@ export function GitBranchMenuPopover({
         ) : null}
       </PopoverBody>
     </Popover>
-  );
-}
-
-export function ComposerGitChip({
-  projectRoot,
-  onOpenUrl,
-}: {
-  /** The chat's active project root ("" / undefined when no project). */
-  projectRoot: string | undefined;
-  /** Opens the PR in the app's browser pane; falls back to window.open. */
-  onOpenUrl?: (url: string) => void;
-}) {
-  const root = projectRoot?.trim() ? projectRoot : undefined;
-  const { loaded, notARepo, branch, count, worktree, reload } = useChangesSummary(root, Boolean(root));
-  const pr = useBranchPr(root, branch);
-  const branchButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  // Git-less chats (no project, or a non-repo root) show nothing — the chip
-  // only appears once the repo status has actually loaded.
-  if (!root || !loaded || notARepo || !branch) return null;
-
-  const dirtyLabel = count > 0 ? `${count} uncommitted change${count === 1 ? "" : "s"}` : "clean";
-  const title = [
-    `Branch: ${branch}`,
-    worktree ? `Worktree: ${worktree}` : null,
-    dirtyLabel,
-    pr ? `PR #${pr.number} (${pr.isDraft ? "draft" : pr.state.toLowerCase()})` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const openChanges = () => {
-    window.dispatchEvent(new CustomEvent("cave:changes-open"));
-  };
-  const onChipKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    openChanges();
-  };
-
-  return (
-    <div
-      className="cave-composer-git-chip focus-ring"
-      title={`${title} · Open Git changes`}
-      data-testid="composer-git-chip"
-      role="button"
-      tabIndex={0}
-      aria-label="Open Git changes for this chat"
-      onClick={() => openChanges()}
-      onKeyDown={onChipKeyDown}
-    >
-      <span className="cave-composer-git-chip__branch">
-        <Icon name="ph:git-branch" width={12} aria-hidden />
-        <button
-          type="button"
-          ref={branchButtonRef}
-          className="cave-composer-git-chip__branch-button focus-ring"
-          aria-label={`Branch: ${branch} — switch branch or create a worktree`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          title={`Branch: ${branch} · Switch branch / new worktree`}
-          onClick={(event) => {
-            event.stopPropagation();
-            setMenuOpen((open) => !open);
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <span className="cave-composer-git-chip__label">{branch}</span>
-          <Icon name="ph:caret-down" width={9} aria-hidden />
-        </button>
-        {count > 0 ? (
-          <span className="cave-composer-git-chip__dirty" aria-label={dirtyLabel}>
-            +{count}
-          </span>
-        ) : null}
-      </span>
-      {worktree ? (
-        <span className="cave-composer-git-chip__worktree" aria-label={`Worktree: ${worktree}`}>
-          <Icon name="ph:tree-structure" width={11} aria-hidden />
-          <span className="cave-composer-git-chip__label">{worktree}</span>
-        </span>
-      ) : null}
-      {pr ? (
-        <button
-          type="button"
-          className="cave-composer-git-chip__pr"
-          data-pr-state={pr.isDraft ? "draft" : pr.state.toLowerCase()}
-          title={`Open PR #${pr.number} (${pr.isDraft ? "draft" : pr.state.toLowerCase()})`}
-          aria-label={`Open pull request #${pr.number}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (onOpenUrl) onOpenUrl(pr.url);
-            else window.open(pr.url, "_blank", "noopener,noreferrer");
-          }}
-        >
-          <Icon name="ph:git-pull-request" width={11} aria-hidden />
-          <span>#{pr.number}</span>
-        </button>
-      ) : null}
-      <GitBranchMenuPopover
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        anchorRef={branchButtonRef}
-        projectRoot={root}
-        onSwitched={reload}
-      />
-    </div>
   );
 }

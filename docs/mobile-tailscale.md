@@ -284,13 +284,16 @@ Verified: the signature, the server-minted single-use challenge, the origin and
 RP ID, the user-verification flag, the signature counter when the authenticator
 implements one, and that the credential is bound to the presenting tailnet node.
 
-**Not** verified: the attestation statement. Checking it means walking a
-certificate chain to Apple's root, which proves the authenticator *model* — that
-the key really is in a Secure Enclave rather than a software authenticator that
-can simply assert the UV flag. The gap is narrow, because registration is
-already reachable only from an allowlisted device, but it is real and it is
-filed as `cave-01v4u`. The stored credential records the attestation format so
-the gap is visible in state rather than implied.
+Also verified since #5168 (`cave-01v4u`): the attestation statement. Cave walks
+the certificate chain to a pinned root, which proves the authenticator *model* —
+that the key really is in a Secure Enclave rather than a software authenticator
+that can simply assert the UV flag. The `apple` format must chain to the Apple
+WebAuthn Root CA; `packed` is accepted as basic or self attestation. A remote
+peer cannot enrol with format `none`; a direct loopback peer can, because
+loopback already means "someone at this machine", and that credential is
+recorded as model-unproven. The stored credential records the format, whether
+the model was verified and the trust path, so the state is visible rather than
+implied.
 
 Presence tokens are keyed by a secret minted per boot, so restarting the server
 invalidates every outstanding proof. That is intended: "the process that saw

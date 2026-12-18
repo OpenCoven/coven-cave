@@ -20,11 +20,8 @@ const WINDOWS_OWNER_RIGHTS_SID = "S-1-3-4";
 const WINDOWS_WRITABLE_RIGHTS_MASK = 0x500d_0156;
 
 // ── The unverified-ownership waiver ─────────────────────────────────────────
-// The four constants below, `resolveUnverifiedOwnershipWaiver`, and the three
-// message builders after it are duplicated verbatim in server.ts, for the same
-// reason the PowerShell above is (`build:server` runs esbuild with
-// `--bundle=false`, so server.mjs cannot import this module). discovery.test.ts
-// compares each of those regions byte-for-byte and fails if they drift.
+// The custom bootstrap and web request checks use the same waiver, PowerShell
+// probe, result checks, and diagnostics.
 //
 // This exists because reading the DACL is not possible on every Windows host.
 // Measured on Windows 11: PowerShell under Constrained Language Mode answers
@@ -40,9 +37,9 @@ const WINDOWS_WRITABLE_RIGHTS_MASK = 0x500d_0156;
 // admitting it is exactly the "reads as protection, provides none" defect
 // #4842 was filed about. Nor does it cover a POSIX uid mismatch, or a platform
 // with neither a uid nor an ACL.
-const UNVERIFIED_OWNERSHIP_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP";
-const UNVERIFIED_OWNERSHIP_REASON_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP_REASON";
-const UNVERIFIED_OWNERSHIP_TOKEN = "i-accept-unverified-path-ownership";
+export const UNVERIFIED_OWNERSHIP_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP";
+export const UNVERIFIED_OWNERSHIP_REASON_ENV = "COVEN_CAVE_UNVERIFIED_PATH_OWNERSHIP_REASON";
+export const UNVERIFIED_OWNERSHIP_TOKEN = "i-accept-unverified-path-ownership";
 const UNVERIFIED_OWNERSHIP_MIN_REASON = 12;
 
 export type UnverifiedOwnershipWaiver =
@@ -111,7 +108,7 @@ export function resolveUnverifiedOwnershipWaiver(
 }
 
 /** The refusal an unreadable DACL earns when no waiver is in force. */
-function unverifiableOwnershipRefusal(
+export function unverifiableOwnershipRefusal(
   subject: string,
   path: string,
   cause: Error,
@@ -122,7 +119,7 @@ function unverifiableOwnershipRefusal(
 }
 
 /** The disclosure a waived path earns — once per path, never suppressed. */
-function unverifiedOwnershipDisclosure(
+export function unverifiedOwnershipDisclosure(
   subject: string,
   path: string,
   cause: Error,
@@ -143,7 +140,7 @@ function unverifiedOwnershipDisclosure(
  * apply: this path has a remedy the operator can run, and admitting it would
  * be the unconditional pass #4842 was filed about wearing an env var.
  */
-function sharedOwnershipRefusal(
+export function sharedOwnershipRefusal(
   subject: string,
   path: string,
   findings: string[],
@@ -227,7 +224,7 @@ export interface ClientV1PathOwnershipOptions {
  * The resulting owner and DACL are re-read below. A repair that cannot make
  * both exclusive remains a finding and is refused rather than trusted.
  */
-const WINDOWS_ACL_SCRIPT = `
+export const WINDOWS_ACL_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 [Console]::Error.WriteLine('acl-probe:start')
 # Cmdlets are off limits in this script. Whichever cmdlet came first (the
@@ -388,10 +385,10 @@ function windowsPowerShellPath(): string {
   return join(/* turbopackIgnore: true */ windowsSystemRoot(), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 }
 
-const WINDOWS_ACL_PROBE_TIMEOUT_MS = 12_000;
-const WINDOWS_ACL_PROBE_MAX_ATTEMPTS = 2;
+export const WINDOWS_ACL_PROBE_TIMEOUT_MS = 12_000;
+export const WINDOWS_ACL_PROBE_MAX_ATTEMPTS = 2;
 
-function windowsAclProbeTimedOut(error: unknown): boolean {
+export function windowsAclProbeTimedOut(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const failure = error as { code?: unknown; killed?: unknown; signal?: unknown };
   return failure.code === "ETIMEDOUT"
@@ -412,7 +409,11 @@ const WINDOWS_ACL_PROBE_STAGES = new Set([
 ]);
 const windowsAclProbeTimeoutStages = new WeakMap<object, string>();
 
-function sanitizedWindowsAclProbeTimeout(error: unknown): NodeJS.ErrnoException {
+export function windowsAclProbeTimeoutStage(error: object): string | undefined {
+  return windowsAclProbeTimeoutStages.get(error);
+}
+
+export function sanitizedWindowsAclProbeTimeout(error: unknown): NodeJS.ErrnoException {
   const stderr =
     error && typeof error === "object" && "stderr" in error
       ? Buffer.isBuffer(error.stderr)
@@ -592,7 +593,7 @@ export const probeWindowsAcl = createClientV1WindowsAclProbe();
 /**
  * Findings that make a path unusable, or an empty list when it is exclusive.
  */
-function exclusivityFindings(report: ClientV1WindowsAclReport): string[] {
+export function exclusivityFindings(report: ClientV1WindowsAclReport): string[] {
   const findings: string[] = [];
   const trusted = new Set([report.self, WINDOWS_SYSTEM_SID, WINDOWS_ADMINISTRATORS_SID]);
   if (report.owner !== report.self) {

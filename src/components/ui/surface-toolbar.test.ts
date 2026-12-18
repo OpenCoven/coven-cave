@@ -1,9 +1,12 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
-import test from "node:test";
+import { readFileSync } from "node:fs";
+import { test } from "vitest";
+import { SurfaceToolbar } from "./surface-toolbar";
+import { Button } from "./button";
+import { OverflowMenu } from "./overflow-menu";
+import { PopoverItem } from "./popover";
+import { ViewHeader } from "./view-header";
 import { Children, createElement } from "react";
 import { act, create } from "react-test-renderer";
 
@@ -11,36 +14,6 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const source = readFileSync(new URL("./surface-toolbar.tsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../../styles/globals/primitives.css", import.meta.url), "utf8");
-
-const require = createRequire(import.meta.url);
-const originalSucraseOptions = process.env.SUCRASE_OPTIONS;
-process.env.SUCRASE_OPTIONS = JSON.stringify({ jsxRuntime: "automatic" });
-require("sucrase/register/tsx");
-if (originalSucraseOptions === undefined) delete process.env.SUCRASE_OPTIONS;
-else process.env.SUCRASE_OPTIONS = originalSucraseOptions;
-const Module = require("node:module");
-const originalResolveFilename = Module._resolveFilename;
-const suffixes = ["", ".ts", ".tsx", ".js", ".mjs", "/index.ts", "/index.tsx"];
-Module._resolveFilename = function resolveTypeScript(request, parent, isMain, options) {
-  let base = null;
-  if (request.startsWith("@/")) {
-    base = path.join(process.cwd(), "src", request.slice(2));
-  } else if ((request.startsWith("./") || request.startsWith("../")) && parent?.filename) {
-    base = path.resolve(path.dirname(parent.filename), request);
-  }
-  if (base) {
-    for (const suffix of suffixes) {
-      if (existsSync(base + suffix)) return base + suffix;
-    }
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
-};
-const { SurfaceToolbar } = require("./surface-toolbar.tsx");
-const { Button } = require("./button.tsx");
-const { OverflowMenu } = require("./overflow-menu.tsx");
-const { PopoverItem } = require("./popover.tsx");
-const { ViewHeader } = require("./view-header.tsx");
-Module._resolveFilename = originalResolveFilename;
 
 assert.match(source, /from "\.\/view-header"/, "SurfaceToolbar composes the shared ViewHeader");
 assert.match(source, /from "\.\/button"/, "SurfaceToolbar reuses the shared Button primitive");

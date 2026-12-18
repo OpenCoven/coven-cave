@@ -27,6 +27,7 @@ beforeEach(() => {
   requests = [];
   mappings = [];
   saveFails = false;
+  vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("fetch", vi.fn(async (url, init) => {
     requests.push({ url, method: init?.method ?? "GET", body: init?.body });
     if (url !== "/api/vault") throw new Error(`Unexpected request: ${url}`);
@@ -69,7 +70,8 @@ test("empty setup offers manual entry without connecting or reading the clipboar
   expect(input().props.value).toBe("");
   expect(value().props.value).toBe("");
   expect(value().props.autoComplete).toBe("off");
-  expect(renderer.root.findByType("details").props.open).toBeFalsy();
+  const storageOptions = renderer.root.find(node => node.type === "button" && nodeText(node).includes("Storage and other options"));
+  expect(storageOptions.props["aria-expanded"]).toBe(false);
   expect(clipboardRead).not.toHaveBeenCalled();
   expect(requests).toEqual([{ url: "/api/vault", method: "GET", body: undefined }]);
   await act(async () => buttons("Cancel")[0].props.onClick());
@@ -78,6 +80,8 @@ test("empty setup offers manual entry without connecting or reading the clipboar
 });
 
 test("manual entry saves an encrypted variable only after Save variable", async () => {
+  const vaultChanged = vi.fn();
+  window.addEventListener("cave:vault-changed", vaultChanged);
   await renderVault();
   await openForm();
   await act(async () => {
@@ -87,6 +91,7 @@ test("manual entry saves an encrypted variable only after Save variable", async 
   expect(buttons("Save variable")).toHaveLength(1);
   expect(requests).toHaveLength(1);
   await submit();
+  expect(vaultChanged).toHaveBeenCalledTimes(1);
   const post = requests.find((request) => request.method === "POST");
   expect(JSON.parse(post.body)).toEqual({ key: "MY_API_KEY", storage: "encrypted", value: "fixture-manual-value", required: false });
   expect(renderer.root.findAllByType("textarea")).toHaveLength(0);

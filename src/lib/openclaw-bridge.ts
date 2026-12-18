@@ -1,3 +1,4 @@
+import { asciiSlug } from "./ascii-slug.ts";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -648,10 +649,7 @@ export function readTomlString(block: string, key: string): string | null {
 }
 
 export function slugifyOpenClawAgentName(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return asciiSlug(value);
 }
 
 export function parseOpenClawAgentList(value: unknown): OpenClawAgentSummary[] {

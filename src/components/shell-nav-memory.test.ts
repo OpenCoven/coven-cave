@@ -49,7 +49,7 @@ assert.deepEqual(
   "first-run minimization never overwrites an existing user preference",
 );
 
-// Leaving Chat for a remembered destination (Home, Tasks, Rituals, …) must not
+// Leaving Chat for a remembered destination (Home, Tasks, Routines, …) must not
 // collapse the sidebar the user is looking at. Chat never maintains
 // cave:shell:nav-open, and first-run minimization seeds it false, so the
 // remembered path would otherwise read a `false` nobody chose.
@@ -435,7 +435,7 @@ assert.match(
 );
 assert.match(
   shell,
-  /const \[preferredNavWidth, setPreferredNavWidth\] = useState\(\(\) =>\s*resolveShellNavWidth\(readNavWidthPref\(\)\),\s*\);/,
+  /const \[savedNavWidth, setSavedNavWidth\] = useState\(readNavWidthPref\);\s*const preferredNavWidth = savedNavWidth === null \? defaultOpenNavWidth : resolveShellNavWidth\(savedNavWidth\);/,
   "the active shared width is resolved through the validated Task 2 helper",
 );
 
@@ -464,7 +464,7 @@ assert.match(
 );
 
 const destinationLayoutEffect =
-  shell.match(/const navPrefArmedGroupRef = useRef<string \| null>\(null\);[\s\S]*?\}, \[\s*mounted,[\s\S]*?preferredRightChatWidth,\s*rightChatOpen,\s*\]\);/)?.[0] ?? "";
+  shell.match(/const navPrefArmedGroupRef = useRef<string \| null>\(null\);[\s\S]*?\}, \[\s*mounted,[\s\S]*?\]\);/)?.[0] ?? "";
 assert.ok(destinationLayoutEffect.length > 0, "the destination group restoration effect exists");
 assert.match(
   destinationLayoutEffect,
@@ -483,7 +483,7 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /resolveShellDestinationLayout\(\{[\s\S]*?savedLayout: defaultLayout,[\s\S]*?defaultPanelPixels: \{[\s\S]*?\.\.\.\(!twoPane && \{ list: 260 \}\),[\s\S]*?\.\.\.\(desktopRightChat && \{ "right-chat": rightChatOpen \? preferredRightChatWidth : 0 \}\),[\s\S]*?\},[\s\S]*?preferredNavPixels: navOpenWidth,[\s\S]*?collapsedNavPixels: NAV_COLLAPSED_PX,[\s\S]*?isMobile,/,
+  /resolveShellDestinationLayout\(\{[\s\S]*?savedLayout: defaultLayout,[\s\S]*?defaultPanelPixels: \{[\s\S]*?\.\.\.\(!twoPane && \{ list: 260 \}\),[\s\S]*?\},[\s\S]*?preferredNavPixels: navOpenWidth,[\s\S]*?collapsedNavPixels: NAV_COLLAPSED_PX,[\s\S]*?isMobile,/,
   "every desktop group transition resolves its own saved/default layout with the active shared nav width",
 );
 assert.match(
@@ -503,12 +503,12 @@ assert.match(
 );
 assert.match(
   destinationLayoutEffect,
-  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*desktopRightChat,\s*preferredNavWidth,\s*navOpenWidth,\s*preferredRightChatWidth,\s*rightChatOpen,\s*\]\);/,
-  "destination restoration reruns with the active nav policy, shared nav width, and right chat width",
+  /\}, \[\s*mounted,\s*isMobile,\s*groupId,\s*chatContextual,\s*defaultLayout,\s*twoPane,\s*navPolicy,\s*preferredNavWidth,\s*navOpenWidth,\s*\]\);/,
+  "destination restoration reruns with the active nav policy, and shared nav width",
 );
 assert.match(
   shell,
-  /onLayoutChanged=\{\(layout, meta\) => \{\s*if \(layoutPersistenceGroupRef\.current !== groupId\) return;[\s\S]*?onLayoutChanged\(persistedLayout, meta\);[\s\S]*?const pixelWidth = navRef\.current\?\.getSize\(\)\.inPixels;[\s\S]*?!isMobile &&\s*!iconRail &&\s*meta\.isUserInteraction &&\s*!navCollapsed &&\s*Number\.isFinite\(pixelWidth\) &&\s*!railAutoCollapsedNavRef\.current[\s\S]*?writeNavWidthPref\(normalizedWidth\);[\s\S]*?setPreferredNavWidth\(normalizedWidth\);/,
+  /onLayoutChanged=\{\(layout, meta\) => \{\s*if \(layoutPersistenceGroupRef\.current !== groupId\) return;[\s\S]*?onLayoutChanged\(persistedLayout, meta\);[\s\S]*?const pixelWidth = navRef\.current\?\.getSize\(\)\.inPixels;[\s\S]*?!isMobile &&\s*meta\.isUserInteraction &&\s*!navCollapsed &&\s*Number\.isFinite\(pixelWidth\) &&\s*!railAutoCollapsedNavRef\.current[\s\S]*?writeNavWidthPref\(normalizedWidth\);[\s\S]*?setSavedNavWidth\(String\(normalizedWidth\)\);/,
   "nav width persists only after a completed user separator interaction and retains group, desktop, open, and code-rail guards",
 );
 const navResizeHandler =
@@ -630,8 +630,8 @@ assert.match(
 
 assert.doesNotMatch(
   shell,
-  /navPeeking|navPeekEnabled|navPeekVisible|shell-nav--peek|shell-nav--rail/,
-  "closed navigation has no hover overlay or icon rail",
+  /navPeeking|navPeekEnabled|navPeekVisible|shell-nav--peek/,
+  "collapsed navigation has no competing hover overlay",
 );
 assert.match(
   shell,

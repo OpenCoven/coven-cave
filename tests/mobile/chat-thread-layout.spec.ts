@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "../fixtures/first-use";
 
 // Phone chat layout contracts from the interface review (#5527). Each one was
 // observed broken on origin/main 426f3d812 at 390×844:
@@ -54,6 +55,9 @@ async function openThread(page: Page) {
     localStorage.setItem("cave:workspace:project-scope:v1", "null");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
     localStorage.setItem("cave:onboarding:dismissed", "1");
+    // Keep this layout contract independent of the first-use Explore default.
+    localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "full" }));
+    localStorage.setItem("cave:first-use:suppressed", "1");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({
@@ -91,6 +95,13 @@ async function openThread(page: Page) {
   await page.route("**/api/chat/conversation/**", (route) =>
     route.fulfill({ json: { ok: true, conversation: { activeLeafId: "a-3", turns: turns() } } }),
   );
+  await installCompletedFirstUse(page, {
+    project: { id: "p-phone-layout", name: "Phone layout", root: "/tmp/coven-cave" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+    permissionMode: "full",
+    harness: "claude",
+  });
   await page.goto("/");
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
   // Same entry as tests/mobile/code-rail-sheet.spec.ts: re-dispatch inside the
@@ -124,6 +135,11 @@ async function box(locator: Locator) {
 
 test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, "phone layout contract");
+});
+
+test("a short chat pane can scroll past the filters to open its first thread", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 390 });
+  await openThread(page);
 });
 
 test("an opened thread lands on its last turn, not on reserved blank space", async ({ page }) => {
@@ -188,16 +204,13 @@ test("at rest the action strip folds into Tools; with the keyboard up it clears 
   expect(overlaps, `Tools ${JSON.stringify(a)} vs Auto ${JSON.stringify(b)}`).toBe(false);
 });
 
-test("phone chat toggles meet the 44px touch target", async ({ page }) => {
+test("the phone chat-list toggle meets the 44px touch target", async ({ page }) => {
   await openThread(page);
-  // #5529: with a thread open the chat-list toggle lives in the chat header.
-  for (const selector of [".cave-mobile-header-threads", ".shell-top > .shell-top-toggle--right"]) {
-    const toggle = page.locator(selector).first();
-    await expect(toggle, selector).toBeVisible();
-    const rect = await box(toggle);
-    expect(rect.width, `${selector} width`).toBeGreaterThanOrEqual(44);
-    expect(rect.height, `${selector} height`).toBeGreaterThanOrEqual(44);
-  }
+  const toggle = page.getByRole("button", { name: "Show chat list" });
+  await expect(toggle).toBeVisible();
+  const rect = await box(toggle);
+  expect(rect.width).toBeGreaterThanOrEqual(44);
+  expect(rect.height).toBeGreaterThanOrEqual(44);
 });
 
 // Measured at rest (#5529 folds + #5546 composer): 57.7% on iPhone 13
@@ -211,8 +224,8 @@ test("an open thread folds the phone chrome so the transcript gets the height", 
   );
   await openThread(page);
   const chat = page.locator(".chat-surface");
-  // The section tabs strip and the action strip are folded; the familiar
-  // picker lives only in the top bar (#5565) and the tabs in the chat-list sheet.
+  // The header row and the action strip are folded; the familiar picker lives
+  // only in the top bar (#5565) and the Group button in the chat-list sheet.
   await expect(chat.locator(".chat-familiar-context")).toHaveCount(0);
   await expect(chat.locator(".chat-scope-tabs")).toBeHidden();
   await expect(chat.locator(".cave-mobile-action-strip")).toBeHidden();
@@ -223,6 +236,31 @@ test("an open thread folds the phone chrome so the transcript gets the height", 
   const share = transcript.height / viewportHeight;
   testInfo.annotations.push({ type: "transcript", description: `${Math.round(transcript.height)}px of ${viewportHeight}px (${(share * 100).toFixed(1)}%)` });
   expect(share, "transcript share of the viewport").toBeGreaterThanOrEqual(TRANSCRIPT_FLOOR);
+});
+
+test("the chat-list sheet has no section tabs and carries the Group button on a phone (#6731)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/daemon/connection**", (route) =>
+    route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }),
+  );
+  await openThread(page);
+  await page.getByRole("button", { name: "Show chat list" }).click();
+  const sheet = page.getByRole("dialog", { name: "Chat threads" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("tablist")).toHaveCount(0);
+  const group = sheet.getByRole("button", { name: /^Group chat/ });
+  await expect(group).toBeVisible();
+  await expect(group).toHaveAttribute("aria-pressed", "false");
+  const box = await group.boundingBox();
+  expect(box!.x + box!.width, "the button stays inside the sheet").toBeLessThanOrEqual(390);
+
+  // It closes the sheet and opens Group; the header row's copy leaves it.
+  await group.click();
+  await expect(sheet).toHaveCount(0);
+  const header = page.locator(".chat-surface .chat-scope-tabs").getByRole("button", { name: /^Group chat/ });
+  await expect(header).toHaveAttribute("aria-pressed", "true");
+  await header.click();
+  await expect(header).toHaveAttribute("aria-pressed", "false");
 });
 
 test("at 390×844 the transcript gets at least half the screen", async ({ page }) => {
@@ -407,10 +445,14 @@ test("phone composer options expand and return focus without losing the draft", 
   const thinking = main.getByRole("button", { name: /change thinking/ });
   await expect(thinking).toBeInViewport();
   await thinking.click();
-  const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-  await expect(menu).toBeVisible();
+  // Thinking opens as a slider in its own panel, above the composer options.
+  const panel = page.getByRole("dialog", { name: "Thinking", exact: true });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeFocused();
+  // Escape closes the panel alone: the options stay open behind it.
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(thinking).toBeVisible();
   await expect(thinking).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(thinking).toBeHidden();

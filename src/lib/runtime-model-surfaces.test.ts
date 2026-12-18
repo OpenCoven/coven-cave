@@ -6,7 +6,6 @@ function source(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-const home = source("../components/home-composer.tsx");
 const chat = source("../components/chat-view.tsx");
 const quick = source("../components/quick-chat-controls.tsx");
 const hero = source("../components/chat-familiar-capabilities.tsx");
@@ -16,7 +15,6 @@ const modelState = source("../app/api/chat/model-state/route.ts");
 const summoning = source("../components/familiar-summoning-circle.tsx");
 
 for (const [name, contents, options] of [
-  ["home composer", home, "runtimeModelOptions"],
   ["chat composer", chat, "composerModelOptions"],
   ["quick chat", quick, "runtimeModelOptions"],
 ]) {
@@ -46,11 +44,6 @@ assert.match(
   quick,
   /resolveModelArg\(\s*args,\s*modelHarness,\s*runtimeModelOptions,\s*runtimeModelInventory\.allowCustom,\s*\)/,
   "quick-chat /model resolution uses the live runtime inventory and its custom-id capability",
-);
-assert.match(
-  home,
-  /resolveModelArg\(\s*args,\s*modelHarness,\s*runtimeModelOptions,\s*runtimeModelInventory\.allowCustom,\s*\)/,
-  "home /model resolution honors the full inventory custom-id capability",
 );
 assert.match(
   chat,

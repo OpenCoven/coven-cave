@@ -17,8 +17,8 @@ assert.match(
 assert.doesNotMatch(src, /aria-pressed/, "the opener row does not claim toggle semantics");
 assert.match(
   src,
-  /onKeyDown=\{\(e\) => \{\s*if \(e\.key === "Enter" \|\| e\.key === " "\) \{ e\.preventDefault\(\); onSelect\(\); \}/,
-  "the card body activates on Enter/Space",
+  /onKeyDown=\{\(e\) => \{\s*if \(e\.target !== e\.currentTarget\) return;\s*if \(e\.key === "Enter" \|\| e\.key === " "\) \{ e\.preventDefault\(\); onSelect\(\); \}/,
+  "the card body handles its own Enter/Space without intercepting nested actions",
 );
 
 // The Open / Start actions are real, focusable <button>s — keyboard and screen
@@ -30,12 +30,12 @@ assert.doesNotMatch(
 );
 assert.match(
   src,
-  /<button\s+type="button"\s+className="board-card-stack__row-action board-card-stack__row-action--chat"\s+aria-label=\{`Open linked session/,
+  /<Button\s+type="button"\s+size="xs"\s+variant="ghost"\s+leadingIcon="ph:arrow-square-out"\s+className="ms-auto"\s+aria-label=\{`Open linked session/,
   "the Open-session action is a real labelled button",
 );
 assert.match(
   src,
-  /<button\s+type="button"\s+className="board-card-stack__row-action board-card-stack__row-action--chat"\s+disabled=\{chatLinking\}[\s\S]*?aria-label=\{`Start work/,
+  /<Button\s+type="button"\s+size="xs"\s+variant="ghost"\s+leadingIcon="ph:chat-circle-dots"\s+className="ms-auto"\s+disabled=\{chatLinking\}[\s\S]*?aria-label=\{`Start work/,
   "the Start-work action is a real labelled button that disables while linking",
 );
 

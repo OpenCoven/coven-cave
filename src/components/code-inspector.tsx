@@ -178,7 +178,7 @@ export function CodeInspector({ row, onChanged }: { row: SessionRow; onChanged?:
                   <Icon name="ph:git-branch" width={10} height={10} />
                   <span className="min-w-0 flex-1 truncate font-mono">{b.name}</span>
                   {busyBranch === b.name ? <span className="shrink-0">…</span> : null}
-                  {b.current ? <span aria-hidden className="shrink-0 text-[var(--color-success)]">✓</span> : null}
+                  {b.current ? <Icon name="ph:check-bold" className="shrink-0 text-[var(--color-success)]" /> : null}
                   {/* Said, not only ticked (#5781). */}
                   {b.current ? <span className="sr-only">, checked out here</span> : null}
                   {b.worktree ? (

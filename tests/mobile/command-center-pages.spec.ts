@@ -56,8 +56,8 @@ async function expectNoHorizontalOverflow(page: Page, label: string) {
 
 async function startScopedSession(page: Page) {
   const surface = page.locator(".chat-surface");
-  // The list can render before the saved project and familiar finish restoring.
-  await expect(surface.getByRole("button", { name: "Filter chats: Queue · Nova", exact: true })).toBeVisible();
+  // Wait for the saved familiar filter before opening a new session.
+  await expect(surface.getByRole("button", { name: "Filter chats: Nova", exact: true })).toBeVisible();
   await surface.getByRole("button", { name: "New session", exact: true }).click();
 }
 
@@ -89,8 +89,66 @@ test.describe("mobile command center pages", () => {
     // not project selection.
     await page.route("**/api/projects**", (route) =>
       route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Queue", root: "/repo/queue", access: "write" }] } }));
+    await page.route("**/api/daemon/connection**", route => route.fulfill({
+      json: { running: false, availability: "unreachable", reason: "ECONNREFUSED", target: { mode: "local" } },
+    }));
     await page.goto("/");
     await page.waitForSelector(".mobile-bottom-tabs");
+  });
+
+  test("tab labels are readable in full and the search field is never cut mid-word (#6778)", async ({ page }) => {
+    const tabs = page.locator(".mobile-bottom-tabs");
+    const measure = () => page.evaluate(() => {
+      const labels = [...document.querySelectorAll<HTMLElement>(".mobile-bottom-tabs .mobile-bottom-tab__label")].map((label) => ({
+        text: label.textContent ?? "",
+        cut: label.scrollWidth - label.clientWidth,
+        fontPx: Number.parseFloat(getComputedStyle(label).fontSize),
+        tabHeight: Math.round(label.closest("button")!.getBoundingClientRect().height),
+      }));
+      const input = [...document.querySelectorAll<HTMLInputElement>(".top-bar__search-input")].find((el) => el.closest(".top-bar")!.getBoundingClientRect().width > 0)!;
+      const style = getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const form = input.closest("form")!.getBoundingClientRect();
+      return {
+        labels,
+        search: {
+          inputWidth: input.getBoundingClientRect().width,
+          collapsed: style.opacity === "0",
+          // A tap in the middle of the field must land on the input itself.
+          tapTarget: document.elementFromPoint(form.left + form.width / 2, form.top + form.height / 2) === input,
+          placeholderWidth: context.measureText(input.placeholder).width,
+          formWidth: Math.round(form.width),
+          formHeight: Math.round(form.height),
+        },
+      };
+    });
+    const expectFits = async (where: string) => {
+      const { labels, search } = await measure();
+      expect(labels.length, where).toBeGreaterThanOrEqual(5);
+      for (const label of labels) {
+        expect(label.cut, `${where}: "${label.text}" is shown in full`).toBeLessThanOrEqual(0);
+        expect(label.fontPx, `${where}: "${label.text}" stays within the label floor`).toBeGreaterThanOrEqual(10);
+        expect(label.tabHeight, `${where}: "${label.text}" keeps its touch target`).toBeGreaterThanOrEqual(44);
+      }
+      // Either the placeholder fits, or the field has collapsed to its icon.
+      if (!search.collapsed) expect(search.inputWidth, `${where}: placeholder fits`).toBeGreaterThanOrEqual(Math.ceil(search.placeholderWidth));
+      expect(search.tapTarget, `${where}: a tap on the field reaches its input`).toBe(true);
+      expect(search.formHeight, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
+      expect(search.formWidth, `${where}: search keeps its touch target`).toBeGreaterThanOrEqual(44);
+    };
+
+    // Chat is the tight case: the terminal button takes a slot beside the tabs.
+    await tabs.getByRole("tab", { name: "Chat", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: "Chat", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expectFits("Chat");
+    await tabs.getByRole("tab", { name: "Calendar", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: "Calendar", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expectFits("Calendar");
+
+    // Tapping the field, collapsed or not, opens search.
+    await page.getByRole("searchbox", { name: "Search Cave", exact: true }).click();
+    await expect(page.getByRole("dialog").first()).toBeVisible();
   });
 
   test("Chat index and new chat detail keep stable mobile geometry", async ({ page }) => {
@@ -104,9 +162,6 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat index");
 
-    // The standalone Chat page no longer renders a `.chat-scope-tabs` header
-    // strip (the Chat/Code toggle was removed) — it's just the conversation, so
-    // there's no toggle-row geometry to assert here.
     const topBar = await box(page, ".top-bar");
 
     // cave-n3jg2: the two conditional "+ Session" CTAs (identity row, filter
@@ -121,12 +176,23 @@ test.describe("mobile command center pages", () => {
 
     await expectNoHorizontalOverflow(page, "Chat detail");
 
-    const header = await box(page, ".cave-chat-linear-header");
+    await expect(page.locator(".cave-chat-linear-header")).toHaveCount(0);
+    const chat = await box(page, ".cave-chat-linear");
     const composer = await box(page, ".cave-composer-dock");
     const detailTabs = await box(page, ".mobile-bottom-tabs");
 
-    expect(header.top, "Chat detail header should stay below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
+    expect(chat.top, "New chat begins below the app top bar").toBeGreaterThanOrEqual(topBar.bottom - 1);
     expect(composer.bottom, "Composer should stay above the mobile bottom tabs").toBeLessThanOrEqual(detailTabs.top + 1);
+    const terminal = page.getByRole("button", { name: "Terminal", exact: true });
+    const trigger = await terminal.boundingBox();
+    expect(trigger!.width).toBeGreaterThanOrEqual(44);
+    expect(trigger!.height).toBeGreaterThanOrEqual(44);
+    expect(trigger!.y).toBeGreaterThanOrEqual(detailTabs.top);
+    expect(trigger!.y + trigger!.height).toBeLessThanOrEqual(detailTabs.bottom + 1);
+    await terminal.click();
+    await expect(page.getByRole("region", { name: "Chat terminal" })).toBeVisible();
+    await page.keyboard.press("Control+Backquote");
+    await expect(terminal).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Auto selects autonomous mission mode and gives the chat a visible aura", async ({ page }) => {
@@ -153,7 +219,10 @@ test.describe("mobile command center pages", () => {
     await keyboard(false);
     await expect(auto).toBeHidden();
 
-    // At rest Auto is in the Tools menu.
+    // The daemon status control must leave the new chat's inline Tools menu reachable.
+    // Unreachable status is announced only after consecutive failed health checks.
+    await expect(page.getByRole("button", { name: "Connection status — Can’t reach the Coven daemon" })).toBeVisible({ timeout: 30_000 });
+    await expect(chat).toHaveAttribute("data-new-chat", "true");
     await chat.locator(".cave-composer-tools-tab").first().click();
     const autoItem = page.getByRole("menu", { name: "Tools" }).getByRole("menuitemcheckbox", { name: "Select Auto mode" });
     await expect(autoItem).toHaveAttribute("aria-checked", "false");

@@ -1,14 +1,20 @@
-import { useContext, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DocumentReader } from "@/components/document-reader";
 import { ImageCarousel } from "@/components/image-carousel";
 import { MarkdownReaderBlock } from "@/components/document-reader-markdown";
 import { AuthedImage } from "@/components/ui/authed-image";
 import { useAuthedImageState } from "@/lib/authed-image";
-import { attachmentIcon, attachmentMediaKind, chatAttachmentSrc, type ChatAttachment } from "@/lib/chat-attachments";
+import { attachmentIcon, attachmentKindLabel, attachmentMediaKind, chatAttachmentSrc, formatAttachmentBytes, type ChatAttachment } from "@/lib/chat-attachments";
 import { parseMarkdownReaderDocument } from "@/lib/document-reader";
+import { IconButton } from "@/components/ui/icon-button";
+import { Button as CaveAction } from "@/components/ui/button";
+import { useAnnouncer } from "@/components/ui/live-region";
+import { copyText } from "@/lib/clipboard";
+import { readingStats } from "@/lib/reader-outline";
 import { Icon } from "@/lib/icon";
 import {
+  createFocusTrapPortalLayers,
   FocusTrapPortalLayersContext,
   PortalLayerDepthContext,
   PortalLayerRootContext,
@@ -17,17 +23,7 @@ import {
 } from "@/lib/use-focus-trap";
 import "@/styles/chat-attachment-reader.css";
 
-export function formatAttachmentBytes(size?: number): string {
-  if (size == null) return "unknown";
-  if (size < 1024) return `${size} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = size / 1024;
-  for (const unit of units) {
-    if (value < 1024 || unit === "GB") return `${value.toFixed(value >= 10 ? 0 : 1)} ${unit}`;
-    value /= 1024;
-  }
-  return `${size} B`;
-}
+export { formatAttachmentBytes };
 
 const MARKDOWN_ATTACHMENT_EXTENSION = /\.(?:md|mdown|markdown)$/i;
 
@@ -40,7 +36,86 @@ function attachmentTitle(name: string): string {
   return name.replace(MARKDOWN_ATTACHMENT_EXTENSION, "") || name;
 }
 
-function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachment; onClose: () => void }) {
+/** Who attached a file: you, or a named familiar. Unknown reads "Attachment". */
+export type AttachmentOrigin = { kind: "you" } | { kind: "familiar"; name: string };
+
+function originLabel(origin: AttachmentOrigin | undefined): string {
+  if (!origin) return "Attachment";
+  return origin.kind === "you" ? "Your attachment" : `From ${origin.name}`;
+}
+
+/** Bytes the preview actually holds, as UTF-8. */
+function previewBytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** "Markdown · 6.8 KB · 8 sections · Preview shortened": what a card says
+ *  under the file name. Sections count only the ones the reader lists. */
+export function attachmentDetails(attachment: ChatAttachment): string {
+  const parts = [attachmentKindLabel(attachment)];
+  if (attachment.size != null) parts.push(formatAttachmentBytes(attachment.size));
+  if (attachment.text && isMarkdownAttachment(attachment)) {
+    const named = parseMarkdownReaderDocument(attachment.text, attachmentTitle(attachment.name))
+      .sections.filter((section) => section.heading).length;
+    if (named > 0) parts.push(`${named} section${named === 1 ? "" : "s"}`);
+  }
+  if (attachment.truncated) parts.push("Preview shortened");
+  return parts.join(" · ");
+}
+
+function ShortenedPreviewNote({ attachment, text }: { attachment: ChatAttachment; text: string }) {
+  return (
+    <p className="chat-attachment-note" role="note">
+      <Icon name="ph:info" width={14} aria-hidden className="shrink-0" />
+      <span>
+        {attachment.size != null
+          ? `Cave kept the first ${formatAttachmentBytes(previewBytes(text))} of this ${formatAttachmentBytes(attachment.size)} file, so the preview ends early.`
+          : "Cave kept only part of this file, so the preview ends early."}
+      </span>
+    </p>
+  );
+}
+
+function AttachmentActions({ attachment, text }: { attachment: ChatAttachment; text: string }) {
+  const { announce } = useAnnouncer();
+  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const timerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+  const copy = async () => {
+    const ok = await copyText(text);
+    setCopied(ok ? "copied" : "failed");
+    announce(ok ? `${attachment.name} copied.` : `${attachment.name} could not be copied.`, ok ? "polite" : "assertive");
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied("idle"), 2000);
+  };
+  const save = () => {
+    const blob = new Blob([text], { type: `${attachment.mimeType ?? attachment.type ?? "text/plain"};charset=utf-8` });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = attachment.name;
+    link.click();
+    window.requestAnimationFrame(() => URL.revokeObjectURL(url));
+    announce(attachment.truncated ? `Saved the preview of ${attachment.name}.` : `Saved ${attachment.name}.`, "polite");
+  };
+  const saveLabel = attachment.truncated ? "Save preview" : "Download";
+  return (
+    <>
+      <CaveAction type="button" variant="ghost" size="sm" className="focus-ring" data-state={copied} aria-label={`Copy ${attachment.name}`} onClick={() => void copy()}>
+        <Icon name={copied === "copied" ? "ph:check" : "ph:copy"} width={14} aria-hidden />
+        <span className="chat-attachment-action__label">{copied === "copied" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}</span>
+      </CaveAction>
+      <CaveAction type="button" variant="ghost" size="sm" className="focus-ring" aria-label={`${saveLabel}: ${attachment.name}`} onClick={save}>
+        <Icon name="ph:download-simple" width={14} aria-hidden />
+        <span className="chat-attachment-action__label">{saveLabel}</span>
+      </CaveAction>
+    </>
+  );
+}
+
+function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatAttachment; origin?: AttachmentOrigin; onClose: () => void }) {
   const isImage = (attachment.mimeType ?? attachment.type)?.startsWith("image/");
   const imageSrc = chatAttachmentSrc(attachment);
   const markdownDocument = useMemo(
@@ -50,32 +125,15 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
         : null,
     [attachment],
   );
+  const namedSections = markdownDocument?.sections.filter((section) => section.heading).length ?? 0;
+  const stats = useMemo(() => (markdownDocument && attachment.text ? readingStats(attachment.text) : null), [attachment.text, markdownDocument]);
+  const shortenedNote = attachment.truncated && attachment.text
+    ? <ShortenedPreviewNote attachment={attachment} text={attachment.text} />
+    : null;
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const portalLayerElementsRef = useRef<Map<HTMLElement, number>>(new Map());
   const ownerLayerDepth = useContext(PortalLayerDepthContext);
   const portalLayerRootId = usePortalLayerRootId();
-  const portalLayers = useMemo(
-    () => ({
-      register: (el: HTMLElement) => {
-        portalLayerElementsRef.current.set(
-          el,
-          (portalLayerElementsRef.current.get(el) ?? 0) + 1,
-        );
-        return () => {
-          const next = (portalLayerElementsRef.current.get(el) ?? 1) - 1;
-          if (next === 0) portalLayerElementsRef.current.delete(el);
-          else portalLayerElementsRef.current.set(el, next);
-        };
-      },
-      contains: (node: Node | null) => {
-        if (!node) return false;
-        for (const el of portalLayerElementsRef.current.keys()) if (el.contains(node)) return true;
-        return false;
-      },
-      elements: () => Array.from(portalLayerElementsRef.current.keys()),
-    }),
-    [],
-  );
+  const [portalLayers] = useState(createFocusTrapPortalLayers);
   // This component only mounts while open: trap Tab/Shift+Tab and restore the
   // chip trigger on dismissal, including Escape.
   useFocusTrap(true, dialogRef, {
@@ -112,34 +170,34 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
         <FocusTrapPortalLayersContext.Provider value={portalLayers}>
           <PortalLayerRootContext.Provider value={portalLayerRootId}>
             <PortalLayerDepthContext.Provider value={ownerLayerDepth + 1}>
-              <div className="flex items-center gap-2 border-b border-[var(--border-hairline)]/60 px-4 py-2.5">
-                <Icon name={attachmentIcon(attachment)} width={13} className="shrink-0 text-[var(--text-muted)]" />
-                <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-secondary)]">{attachment.name}</span>
-                <span className="shrink-0 text-[length:var(--text-xs)] text-[var(--text-muted)]">{formatAttachmentBytes(attachment.size)}</span>
-                {attachment.truncated ? <span className="shrink-0 rounded bg-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] px-1.5 py-0.5 text-[length:var(--text-2xs)] text-[var(--color-warning)]">truncated</span> : null}
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="focus-ring ml-2 flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-raised)]/60 hover:text-[var(--text-primary)]"
-                  aria-label="Close"
-                >
-                  <Icon name="ph:x-bold" width={11} />
-                </button>
+              <div className="chat-attachment-header">
+                <Icon name={attachmentGlyph(attachment)} width={14} className="shrink-0 text-[var(--text-muted)]" />
+                <span className="chat-attachment-header__name">{attachment.name}</span>
+                <span className="chat-attachment-header__meta">
+                  {attachmentKindLabel(attachment)} · {formatAttachmentBytes(attachment.size, "size unknown")}
+                </span>
+                {attachment.truncated ? <span className="chat-attachment-header__shortened">Preview shortened</span> : null}
+                {attachment.text ? <AttachmentActions attachment={attachment} text={attachment.text} /> : null}
+                <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
               </div>
               {markdownDocument ? (
                 <div className="chat-attachment-reader">
                   <DocumentReader
                     document={markdownDocument}
                     navigation="rail"
-                    kicker="Markdown attachment"
+                    kicker={originLabel(origin)}
+                    context={shortenedNote}
                     collapsibleSections={false}
                     tocMeta={
                       <>
-                        <span>{formatAttachmentBytes(attachment.size)}</span>
                         <span>
-                          {markdownDocument.sections.length} section
-                          {markdownDocument.sections.length === 1 ? "" : "s"}
+                          {namedSections} section{namedSections === 1 ? "" : "s"}
                         </span>
+                        {stats ? (
+                          <span>
+                            {stats.words.toLocaleString()} word{stats.words === 1 ? "" : "s"} · {stats.minutes} min read
+                          </span>
+                        ) : null}
                       </>
                     }
                     renderLede={(block) => (
@@ -155,7 +213,10 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
                   <AuthedImage src={imageSrc} alt={attachment.name} className="rounded-lg object-contain block [max-height:75vh]! [max-width:min(85vw,_100%)]! [width:auto]! [height:auto]!" />
                 </div>
               ) : attachment.text ? (
-                <pre className="max-h-[70vh] overflow-auto p-4 font-mono text-[length:var(--text-sm)] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap">{attachment.text}</pre>
+                <div className="flex min-h-0 flex-col">
+                  {shortenedNote ? <div className="px-4 pt-4">{shortenedNote}</div> : null}
+                  <pre className="max-h-[70vh] overflow-auto p-4 font-mono text-[length:var(--text-sm)] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap">{attachment.text}</pre>
+                </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 px-8 py-10 text-[var(--text-muted)]">
                   <Icon name="ph:file-code" width={32} />
@@ -171,27 +232,56 @@ function AttachmentLightbox({ attachment, onClose }: { attachment: ChatAttachmen
   );
 }
 
-export function AttachmentList({ attachments }: { attachments: ChatAttachment[] }) {
+/** A document's glyph: Markdown reads as a text document even without a MIME. */
+function attachmentGlyph(attachment: ChatAttachment) {
+  return isMarkdownAttachment(attachment) ? "ph:file-text" : attachmentIcon(attachment);
+}
+
+function AttachmentCard({ attachment, onOpen }: { attachment: ChatAttachment; onOpen: () => void }) {
+  const details = useMemo(() => attachmentDetails(attachment), [attachment]);
+  return (
+    <button
+      type="button"
+      className="chat-attachment-card focus-ring"
+      title={`View ${attachment.name}`}
+      onClick={onOpen}
+    >
+      <span className="chat-attachment-card__icon" aria-hidden>
+        <Icon name={attachmentGlyph(attachment)} width={16} />
+      </span>
+      <span className="chat-attachment-card__text">
+        <span className="chat-attachment-card__name">{attachment.name}</span>
+        <span className="chat-attachment-card__meta">{details}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Files a turn carries that have nothing to show inline: one card each, with
+ * the name and what the file is. A familiar's files line up under its reply
+ * (`align="start"`); your own stay on your side (#7073).
+ */
+export function AttachmentList({
+  attachments,
+  origin,
+  align = "end",
+}: {
+  attachments: ChatAttachment[];
+  origin?: AttachmentOrigin;
+  align?: "start" | "end";
+}) {
   const [selected, setSelected] = useState<ChatAttachment | null>(null);
   return (
     <>
-      <div className="mt-2 flex flex-wrap justify-end gap-1.5">
+      <ul className="chat-attachment-cards" data-align={align} aria-label={origin?.kind === "familiar" ? `Files from ${origin.name}` : "Attached files"}>
         {attachments.map((attachment, index) => (
-          <button
-            type="button"
-            key={`${attachment.name}-${index}`}
-            className="focus-ring inline-flex max-w-72 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-presence)]/40 hover:bg-[var(--bg-raised)]/70"
-            title={`View ${attachment.name}`}
-            onClick={() => setSelected(attachment)}
-          >
-            <Icon name={attachmentIcon(attachment)} width={12} className="shrink-0 text-[var(--text-muted)]" />
-            <span className="truncate">{attachment.name}</span>
-            <span className="shrink-0 text-[var(--text-muted)]">{formatAttachmentBytes(attachment.size)}</span>
-            {attachment.truncated ? <span className="shrink-0 text-[var(--text-muted)]">truncated</span> : null}
-          </button>
+          <li key={`${attachment.name}-${index}`}>
+            <AttachmentCard attachment={attachment} onOpen={() => setSelected(attachment)} />
+          </li>
         ))}
-      </div>
-      {selected ? <AttachmentLightbox attachment={selected} onClose={() => setSelected(null)} /> : null}
+      </ul>
+      {selected ? <AttachmentLightbox attachment={selected} origin={origin} onClose={() => setSelected(null)} /> : null}
     </>
   );
 }

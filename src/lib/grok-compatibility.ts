@@ -5,6 +5,7 @@
  * registry can add a tool envelope only after a local capability probe has
  * established that the installed launcher advertises that protocol.
  */
+import { readRegistryResponse } from "./registry-response-deadline.ts";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -100,12 +101,71 @@ function terminateGrokProbeTree(child: ChildProcessWithoutNullStreams): Promise<
   });
 }
 
+const MAX_GROK_CAPABILITY_CACHE = 16;
+const grokCapabilityCache = new Map<string, Promise<GrokRunCapabilities>>();
+
+async function resolveGrokStatKey(
+  launch: { command: string; fixedArgs: string[] },
+  env: NodeJS.ProcessEnv,
+): Promise<string | null> {
+  try {
+    const hasSep = launch.command.includes("/") || launch.command.includes("\\");
+    let candidate: string | null = null;
+    if (hasSep) {
+      candidate = launch.command;
+    } else {
+      const pathValue = env.PATH ?? env.Path ?? "";
+      for (const dir of pathValue.split(path.delimiter)) {
+        if (!dir) continue;
+        const p = path.join(/* turbopackIgnore: true */ dir, launch.command);
+        try {
+          const st = await fs.stat(/* turbopackIgnore: true */ p);
+          if (st.isFile()) { candidate = p; break; }
+        } catch { /* continue */ }
+      }
+    }
+    if (!candidate) return null;
+    const resolved = await fs.realpath(/* turbopackIgnore: true */ candidate);
+    const info = await fs.stat(/* turbopackIgnore: true */ resolved);
+    if (!info.isFile()) return null;
+    // Skip caching freshly written binaries/scripts (<2s old) or env-switched
+    // test fixtures so upgrades and fixture toggles always re-probe cleanly.
+    const now = Date.now();
+    if (now - info.mtimeMs < 2_000 || env.GROK_TEST_MODE) return null;
+    const argParts: string[] = [];
+    for (const arg of launch.fixedArgs) {
+      if (arg.includes("/") || arg.includes("\\")) {
+        try {
+          const argReal = await fs.realpath(/* turbopackIgnore: true */ arg);
+          const argStat = await fs.stat(/* turbopackIgnore: true */ argReal);
+          if (argStat.isFile()) {
+            if (now - argStat.mtimeMs < 2_000) return null;
+            argParts.push(`${argReal}\0${argStat.size}\0${argStat.mtimeMs}\0${argStat.ctimeMs}\0${argStat.ino}`);
+            continue;
+          }
+        } catch {
+          /* non-file arg */
+        }
+      }
+      argParts.push(arg);
+    }
+    return `${resolved}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.ino}\0${argParts.join("\0")}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Bounded, credential-free local contract probe. It never invokes a run. */
 export async function probeGrokRunCapabilities(
   launch: { command: string; fixedArgs: string[] },
   env: NodeJS.ProcessEnv,
   timeoutMs = process.platform === "win32" ? 6_000 : 2_500,
 ): Promise<GrokRunCapabilities> {
+  const cacheKey = await resolveGrokStatKey(launch, env);
+  if (cacheKey) {
+    const existing = grokCapabilityCache.get(cacheKey);
+    if (existing) return existing;
+  }
   const probe = (args: string[]): Promise<string | null> => new Promise((resolve) => {
     let output = ""; let settled = false;
     const finish = (value: string | null) => { if (!settled) { settled = true; resolve(value); } };
@@ -128,9 +188,26 @@ export async function probeGrokRunCapabilities(
       child.once("close", (code) => { clearTimeout(timer); finish(code === 0 && !overflowed ? output : null); });
     } catch { finish(null); }
   });
-  const [help, versionOutput] = await Promise.all([probe(["--help"]), probe(["--version"])]);
-  const version = versionOutput?.match(/\d+(?:\.\d+){1,3}(?:[-+][\w.-]+)?/)?.[0] ?? null;
-  return help ? grokRunCapabilitiesFromHelp(help, version) : { version, streamingJson: false, options: [], valueOptions: [] };
+  const run = Promise.all([probe(["--help"]), probe(["--version"])]).then(([help, versionOutput]) => {
+    const version = versionOutput?.match(/\d+(?:\.\d+){1,3}(?:[-+][\w.-]+)?/)?.[0] ?? null;
+    if (!help) {
+      if (cacheKey && grokCapabilityCache.get(cacheKey) === run) grokCapabilityCache.delete(cacheKey);
+      return { version, streamingJson: false, options: [], valueOptions: [] };
+    }
+    return grokRunCapabilitiesFromHelp(help, version);
+  }, (error: unknown) => {
+    if (cacheKey && grokCapabilityCache.get(cacheKey) === run) grokCapabilityCache.delete(cacheKey);
+    throw error;
+  });
+  if (cacheKey) {
+    grokCapabilityCache.set(cacheKey, run);
+    while (grokCapabilityCache.size > MAX_GROK_CAPABILITY_CACHE) {
+      const oldest = grokCapabilityCache.keys().next().value;
+      if (oldest === undefined) break;
+      grokCapabilityCache.delete(oldest);
+    }
+  }
+  return run;
 }
 
 export type GrokRegistryKeyring = Record<string, string>;
@@ -720,41 +797,25 @@ function trustedBundle(bundle: GrokSchemaBundle, checkpoint?: GrokRegistryCheckp
   return !checkpoint || bundle.sequence > checkpoint.sequence || (bundle.sequence === checkpoint.sequence && grokSchemaBundlePayloadHash(bundle) === checkpoint.payloadHash);
 }
 
-/** The refresh deadline covers headers and an indefinitely open response body. */
-async function fetchGrokSchemaBundle(
+function fetchGrokSchemaBundle(
   url: string,
   fetcher: typeof globalThis.fetch,
   timeoutMs: number,
 ): Promise<string> {
-  const controller = new AbortController();
-  let response: Response | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-      void response?.body?.cancel().catch(() => undefined);
-      reject(new Error("registry refresh timed out"));
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([
-      (async () => {
-        response = await fetcher(url, {
-          signal: controller.signal,
-          credentials: "omit",
-          redirect: "error",
-          headers: { accept: "application/json" },
-        });
-        if (timedOut || !response.ok) throw new Error("untrusted registry response");
-        return readBoundedRegistryBody(response);
-      })(),
-      deadline,
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  return readRegistryResponse(
+    (signal) => fetcher(url, {
+      signal,
+      credentials: "omit",
+      redirect: "error",
+      headers: { accept: "application/json" },
+    }),
+    (response) => {
+      if (!response.ok) throw new Error("untrusted registry response");
+      return readBoundedRegistryBody(response);
+    },
+    timeoutMs,
+    "registry refresh timed out",
+  );
 }
 
 export async function resolveGrokCompatibility(capabilities: GrokRunCapabilities, source: RegistrySource = configuredGrokRegistrySource()): Promise<GrokCompatibility> {

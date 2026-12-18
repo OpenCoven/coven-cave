@@ -1,13 +1,4 @@
-// Pure logic for rendering GitHub unified-diff hunks as structured HTML.
-//
-// GitHub review threads (and `\`\`\`diff` code fences in PR bodies, comments, and
-// READMEs) carry raw unified-diff text. This module turns that text into
-// classified, line-numbered rows so the React surface (gh-diff-view.tsx) and the
-// markdown post-processor (wireDiffBlocks) can render a real reviewer-style diff
-// — green additions, red deletions, hunk headers — instead of a flat `<pre>`.
-//
-// Framework-free so it can be unit-tested directly; the DOM helper at the bottom
-// is the only browser-touching part and is guarded to be idempotent.
+// Classify unified GitHub diff hunks for the React review surface.
 
 export type DiffLineType = "add" | "del" | "context" | "meta";
 
@@ -85,38 +76,4 @@ const DIFF_LINE_CLASS: Record<DiffLineType, string> = {
 /** CSS class for a diff row of the given type. */
 export function diffLineClass(type: DiffLineType): string {
   return DIFF_LINE_CLASS[type];
-}
-
-/**
- * Post-process rendered markdown: turn every `\`\`\`diff` fenced block
- * (`<code class="language-diff">`) into a colorized, line-classified diff. Each
- * line becomes a `<span class="gh-diff__line gh-diff__line--*">`, and the parent
- * `<pre>` gains the `gh-diff` class so the same stylesheet drives both surfaces.
- *
- * Idempotent: a processed block is tagged `data-gh-diff-wired` and skipped on
- * re-runs, so it composes with the markdown MutationObserver without looping.
- */
-export function wireDiffBlocks(container: HTMLElement): void {
-  if (typeof document === "undefined") return;
-  const blocks = container.querySelectorAll<HTMLElement>('code[class*="language-diff"]');
-  blocks.forEach((code) => {
-    if (code.dataset.ghDiffWired === "1") return;
-    code.dataset.ghDiffWired = "1";
-    const lines = parseDiff(code.textContent ?? "");
-    if (lines.length === 0) return;
-    const frag = document.createDocumentFragment();
-    for (const line of lines) {
-      const span = document.createElement("span");
-      span.className = diffLineClass(line.type);
-      // Keep blank lines visible (zero-width space) so the row keeps its height.
-      span.textContent = line.text.length > 0 ? line.text : "​";
-      frag.appendChild(span);
-    }
-    code.replaceChildren(frag);
-    const pre = code.closest("pre");
-    if (pre) {
-      pre.classList.add("gh-diff", "gh-diff--md");
-      pre.dataset.ghDiff = "1";
-    }
-  });
 }

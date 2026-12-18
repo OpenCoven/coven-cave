@@ -1,6 +1,8 @@
 // Pure selection logic for the automation familiar filter / picker. The empty
 // set is the canonical "All" state. No React — unit-tested in isolation.
 
+import { toggleSetMember } from "./toggle-set-member.ts";
+
 /**
  * Plain click (`multi=false`) selects only `id`. ⌘/Ctrl click (`multi=true`)
  * toggles `id` in/out of the current set; emptying the set returns the "All"
@@ -12,10 +14,20 @@ export function toggleFamiliarSelection(
   multi: boolean,
 ): Set<string> {
   if (!multi) return new Set([id]);
-  const next = new Set(current);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next;
+  return toggleSetMember(current, id);
+}
+
+/**
+ * The selection once a chat with `familiarId` is open, so the chat on screen is
+ * always one the selection includes (#7057). One selected familiar switches to
+ * the chat's; several keep their places and gain it. "All" already includes it.
+ */
+export function selectionForOpenedChat(
+  current: Set<string>,
+  familiarId: string,
+): Set<string> {
+  if (current.size === 0 || current.has(familiarId)) return current;
+  return current.size === 1 ? new Set([familiarId]) : new Set([...current, familiarId]);
 }
 
 /** The canonical "All" selection (empty set). */

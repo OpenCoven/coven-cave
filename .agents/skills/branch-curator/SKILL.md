@@ -41,7 +41,7 @@ protected infrastructure. Removing Beads does not authorize their deletion.
 ## Prevent accumulation
 Use [GitHub work tracking](../../../docs/workflows/github-work-tracking.md)
 for issue ownership, Cave Project 9, and worktree creation. Reuse an existing
-authorized unit. Review ownership and the 28-worktree budget, counting the
+authorized unit. Review ownership and the 50-worktree budget, counting the
 primary checkout, before authorized `git worktree add --no-track`.
 Raw Git does not enforce that budget.
 

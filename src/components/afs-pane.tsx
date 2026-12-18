@@ -14,6 +14,7 @@
  * `afsCommit: false` disables commit while showing why.
  */
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
@@ -535,19 +536,18 @@ function TimelineRow({ entry, onTrace }: { entry: AfsTimelineEntry; onTrace: () 
       {entry.toolCallId == null ? (
         <p className="pl-12 text-[var(--color-warning)]">unlinked</p>
       ) : entry.toolCall ? (
-        <details className="mt-1 pl-12 text-[var(--text-secondary)]">
-          <summary className="focus-ring cursor-pointer rounded-[var(--radius-control)]">
-            Tool: {entry.toolCall.name}
-          </summary>
-          <div className="mt-1 grid gap-1">
-            <ToolField label="Parameters" value={entry.toolCall.parameters} />
-            <ToolField label="Result" value={entry.toolCall.result} />
-            <ToolField label="Error" value={entry.toolCall.error} />
-            <p>
-              {entry.toolCall.durationMs} ms · {entry.toolCall.startedAt}–{entry.toolCall.completedAt}
-            </p>
-          </div>
-        </details>
+        <Disclosure className="mt-1 pl-12 text-[var(--text-secondary)]" summary={entry.toolCall.name} preview={`${entry.toolCall.durationMs} ms`}>
+          <DisclosureSection>
+            <div className="mt-1 grid gap-1">
+              <ToolField label="Parameters" value={entry.toolCall.parameters} />
+              <ToolField label="Result" value={entry.toolCall.result} />
+              <ToolField label="Error" value={entry.toolCall.error} />
+              <p>
+                {entry.toolCall.durationMs} ms · {entry.toolCall.startedAt}–{entry.toolCall.completedAt}
+              </p>
+            </div>
+          </DisclosureSection>
+        </Disclosure>
       ) : (
         <p className="pl-12 text-[var(--color-warning)]">Linked tool details unavailable</p>
       )}

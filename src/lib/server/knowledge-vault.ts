@@ -27,6 +27,7 @@
  *     Body markdown…
  */
 
+import { asciiSlug } from "../ascii-slug.ts";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
@@ -55,15 +56,7 @@ export function isValidCollectionId(id: unknown): id is string {
 
 /** Derive a safe id from a free-form title (best-effort; may be empty). */
 export function slugifyKnowledgeId(title: string): string {
-  // Cap length first, then collapse non-slug runs. The leading/trailing dashes
-  // are trimmed with index walks rather than an anchored `/-+$/` regex, which
-  // backtracks quadratically on long dash runs (ReDoS).
-  const collapsed = title.slice(0, 200).toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  let start = 0;
-  let end = collapsed.length;
-  while (start < end && collapsed[start] === "-") start += 1;
-  while (end > start && collapsed[end - 1] === "-") end -= 1;
-  return collapsed.slice(start, end).slice(0, 64);
+  return asciiSlug(title.slice(0, 200)).slice(0, 64);
 }
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -355,6 +348,42 @@ function collectionMetaPath(collection: string): string {
   return path.join(/* turbopackIgnore: true */ collectionPath(collection), "collection.yml");
 }
 
+const KNOWLEDGE_ENTRY_CACHE_MAX = 512;
+const entryFileCache = new Map<string, { mtimeMs: number; size: number; entry: KnowledgeEntry }>();
+const collectionMetaCache = new Map<string, { mtimeMs: number; size: number; meta: KnowledgeCollectionMeta | null }>();
+
+function cacheSetBounded<K, V>(map: Map<K, V>, key: K, value: V, max: number): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > max) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
+async function readCachedKnowledgeFile(
+  fullPath: string,
+  id: string,
+  entryCollection?: string,
+): Promise<KnowledgeEntry | null> {
+  try {
+    const st = await stat(/* turbopackIgnore: true */ fullPath);
+    const cached = entryFileCache.get(fullPath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+      return cached.entry;
+    }
+    const raw = await readFile(/* turbopackIgnore: true */ fullPath, "utf8");
+    const entry = parseKnowledgeFile(id, raw, entryCollection);
+    entry.modified = st.mtime.toISOString();
+    cacheSetBounded(entryFileCache, fullPath, { mtimeMs: st.mtimeMs, size: st.size, entry }, KNOWLEDGE_ENTRY_CACHE_MAX);
+    return entry;
+  } catch {
+    entryFileCache.delete(fullPath);
+    return null;
+  }
+}
+
 /** List every vault entry on disk. Returns [] when the directory is absent or
  *  unreadable — the vault is an optional add-on, never a hard dependency. */
 export async function listKnowledgeEntries(collection?: string): Promise<KnowledgeEntry[]> {
@@ -367,68 +396,51 @@ export async function listKnowledgeEntries(collection?: string): Promise<Knowled
   } catch {
     return [];
   }
-  const entries: KnowledgeEntry[] = [];
-  const scanRootEntries = async (dir: string, entryCollection?: string) => {
+  const scanDirEntries = async (dir: string, entryCollection?: string): Promise<KnowledgeEntry[]> => {
     let dirNames: string[];
     try {
       dirNames = await readdir(/* turbopackIgnore: true */ dir);
     } catch {
-      return;
+      return [];
     }
-    for (const name of dirNames.sort()) {
-      if (name === "collection.yml" || !name.endsWith(".md")) continue;
-      const id = name.slice(0, -3);
-      if (!isValidKnowledgeId(id)) continue;
-      try {
-        const raw = await readFile(path.join(/* turbopackIgnore: true */ dir, name), "utf8");
-        const entry = parseKnowledgeFile(id, raw, entryCollection);
-        try {
-          const st = await stat(path.join(/* turbopackIgnore: true */ dir, name));
-          entry.modified = st.mtime.toISOString();
-        } catch {
-          // Recency is best-effort — a raced delete just omits it.
-        }
-        entries.push(entry);
-      } catch {
-        // Skip unreadable entries rather than failing the whole list.
-      }
-    }
+    const targets = dirNames
+      .sort()
+      .filter((name) => name !== "collection.yml" && name.endsWith(".md"))
+      .map((name) => ({ name, id: name.slice(0, -3) }))
+      .filter(({ id }) => isValidKnowledgeId(id));
+    const loaded = await Promise.all(
+      targets.map(({ name, id }) =>
+        readCachedKnowledgeFile(path.join(/* turbopackIgnore: true */ dir, name), id, entryCollection),
+      ),
+    );
+    return loaded.filter((e): e is KnowledgeEntry => e !== null);
   };
 
   if (collection) {
-    await scanRootEntries(collectionPath(collection), collection);
-    return entries;
+    return scanDirEntries(collectionPath(collection), collection);
   }
 
-  for (const name of names.sort()) {
-    const full = path.join(/* turbopackIgnore: true */ root, name);
-    if (name.endsWith(".md")) {
-      const id = name.slice(0, -3);
-      if (!isValidKnowledgeId(id)) continue;
+  const sortedNames = names.sort();
+  const rootGroups = await Promise.all(
+    sortedNames.map(async (name): Promise<KnowledgeEntry[]> => {
+      const full = path.join(/* turbopackIgnore: true */ root, name);
+      if (name.endsWith(".md")) {
+        const id = name.slice(0, -3);
+        if (!isValidKnowledgeId(id)) return [];
+        const entry = await readCachedKnowledgeFile(full, id);
+        return entry ? [entry] : [];
+      }
+      if (!isValidCollectionId(name)) return [];
       try {
-        const raw = await readFile(/* turbopackIgnore: true */ full, "utf8");
-        const entry = parseKnowledgeFile(id, raw);
-        try {
-          const st = await stat(/* turbopackIgnore: true */ full);
-          entry.modified = st.mtime.toISOString();
-        } catch {
-          // Recency is best-effort — a raced delete just omits it.
-        }
-        entries.push(entry);
+        const st = await stat(/* turbopackIgnore: true */ full);
+        if (st.isDirectory()) return await scanDirEntries(full, name);
       } catch {
         // Skip unreadable entries rather than failing the whole list.
       }
-      continue;
-    }
-    if (!isValidCollectionId(name)) continue;
-    try {
-      const st = await stat(/* turbopackIgnore: true */ full);
-      if (st.isDirectory()) await scanRootEntries(full, name);
-    } catch {
-      // Skip unreadable entries rather than failing the whole list.
-    }
-  }
-  return entries;
+      return [];
+    }),
+  );
+  return rootGroups.flat();
 }
 
 export async function readKnowledgeEntry(id: string, collection?: string): Promise<KnowledgeEntry | null> {
@@ -449,30 +461,46 @@ export async function writeKnowledgeEntry(entry: KnowledgeEntry): Promise<Knowle
   }
   const root = covenKnowledgeRoot();
   await mkdir(/* turbopackIgnore: true */ (entry.collection ? collectionPath(entry.collection) : root), { recursive: true });
-  await writeFile(/* turbopackIgnore: true */ entryPath(entry.id, entry.collection), serializeKnowledgeEntry(entry), "utf8");
+  const targetPath = entryPath(entry.id, entry.collection);
+  await writeFile(/* turbopackIgnore: true */ targetPath, serializeKnowledgeEntry(entry), "utf8");
+  entryFileCache.delete(targetPath);
   return entry;
 }
 
 export async function deleteKnowledgeEntry(id: string, collection?: string): Promise<boolean> {
   if (!isValidKnowledgeId(id)) return false;
   if (collection !== undefined && !isValidCollectionId(collection)) return false;
+  const targetPath = entryPath(id, collection);
   try {
-    await stat(/* turbopackIgnore: true */ entryPath(id, collection));
+    await stat(/* turbopackIgnore: true */ targetPath);
   } catch {
     return false;
   }
-  await rm(/* turbopackIgnore: true */ entryPath(id, collection), { force: true });
+  await rm(/* turbopackIgnore: true */ targetPath, { force: true });
+  entryFileCache.delete(targetPath);
   return true;
 }
 
 export async function readCollectionMeta(collection: string): Promise<KnowledgeCollectionMeta | null> {
   if (!isValidCollectionId(collection)) return null;
+  const metaPath = collectionMetaPath(collection);
   try {
-    const raw = await readFile(/* turbopackIgnore: true */ collectionMetaPath(collection), "utf8");
+    const st = await stat(/* turbopackIgnore: true */ metaPath);
+    const cached = collectionMetaCache.get(metaPath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+      return cached.meta;
+    }
+    const raw = await readFile(/* turbopackIgnore: true */ metaPath, "utf8");
     const parsed = parseYaml(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      cacheSetBounded(collectionMetaCache, metaPath, { mtimeMs: st.mtimeMs, size: st.size, meta: null }, KNOWLEDGE_ENTRY_CACHE_MAX);
+      return null;
+    }
     const meta = parsed as Record<string, unknown>;
-    if (typeof meta.name !== "string" || !meta.name.trim()) return null;
+    if (typeof meta.name !== "string" || !meta.name.trim()) {
+      cacheSetBounded(collectionMetaCache, metaPath, { mtimeMs: st.mtimeMs, size: st.size, meta: null }, KNOWLEDGE_ENTRY_CACHE_MAX);
+      return null;
+    }
     // collection.yml is hand-editable YAML, so every optional field is coerced
     // at this single chokepoint: a stray `summary: 2026` (YAML number) must
     // degrade to "field absent", not throw `.trim is not a function` in the
@@ -489,7 +517,7 @@ export async function readCollectionMeta(collection: string): Promise<KnowledgeC
       isPlainRecord(meta.pack) && typeof meta.pack.id === "string" && typeof meta.pack.version === "string"
         ? { id: meta.pack.id, version: meta.pack.version }
         : undefined;
-    return {
+    const result: KnowledgeCollectionMeta = {
       name: meta.name,
       ...(str(meta.description) ? { description: str(meta.description) } : {}),
       ...(str(meta.entityType) ? { entityType: str(meta.entityType) } : {}),
@@ -498,7 +526,10 @@ export async function readCollectionMeta(collection: string): Promise<KnowledgeC
       ...(pack ? { pack } : {}),
       ...(str(meta.summary) ? { summary: str(meta.summary) } : {}),
     };
+    cacheSetBounded(collectionMetaCache, metaPath, { mtimeMs: st.mtimeMs, size: st.size, meta: result }, KNOWLEDGE_ENTRY_CACHE_MAX);
+    return result;
   } catch {
+    collectionMetaCache.delete(metaPath);
     return null;
   }
 }
@@ -516,7 +547,9 @@ export async function collectionMetaExists(collection: string): Promise<boolean>
 export async function writeCollectionMeta(collection: string, meta: KnowledgeCollectionMeta): Promise<void> {
   if (!isValidCollectionId(collection)) throw new Error("invalid knowledge collection");
   await mkdir(/* turbopackIgnore: true */ collectionPath(collection), { recursive: true });
-  await writeFile(/* turbopackIgnore: true */ collectionMetaPath(collection), stringifyYaml(meta), "utf8");
+  const metaPath = collectionMetaPath(collection);
+  await writeFile(/* turbopackIgnore: true */ metaPath, stringifyYaml(meta), "utf8");
+  collectionMetaCache.delete(metaPath);
 }
 
 /** Count valid `*.md` entry files in a collection directory without reading
@@ -544,23 +577,24 @@ export async function listCollections(): Promise<{ id: string; meta: KnowledgeCo
   } catch {
     return [];
   }
-  const collections: { id: string; meta: KnowledgeCollectionMeta | null; count: number }[] = [];
-  for (const name of names.sort()) {
-    if (!isValidCollectionId(name)) continue;
-    try {
-      const full = path.join(/* turbopackIgnore: true */ root, name);
-      const st = await stat(/* turbopackIgnore: true */ full);
-      if (!st.isDirectory()) continue;
-      collections.push({
-        id: name,
-        meta: await readCollectionMeta(name),
-        count: await countCollectionEntries(name),
-      });
-    } catch {
-      // Skip unreadable collection directories.
-    }
-  }
-  return collections;
+  const candidates = names.sort().filter((name) => isValidCollectionId(name));
+  const resolved = await Promise.all(
+    candidates.map(async (name) => {
+      try {
+        const full = path.join(/* turbopackIgnore: true */ root, name);
+        const st = await stat(/* turbopackIgnore: true */ full);
+        if (!st.isDirectory()) return null;
+        const [meta, count] = await Promise.all([
+          readCollectionMeta(name),
+          countCollectionEntries(name),
+        ]);
+        return { id: name, meta, count };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return resolved.filter((item): item is { id: string; meta: KnowledgeCollectionMeta | null; count: number } => item !== null);
 }
 
 /** Convenience for the prompt-construction layer: load the vault and select the

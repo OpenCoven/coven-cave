@@ -21,7 +21,6 @@
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 
 const REGISTRY_REPO = "OpenCoven/coven-runtimes";
@@ -34,7 +33,7 @@ const SUPPORTED_INDEX_FORMAT = "1";
 // choice — harness-adapters.test.ts pins the same stance for summoning.
 export const CAVE_EXCLUDED_RUNTIME_IDS = new Set(["coven-code"]);
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const scriptDir = import.meta.dirname;
 const OUTPUT_PATH = path.join(scriptDir, "..", "src", "lib", "runtime-registry.gen.ts");
 
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -309,7 +308,7 @@ export async function main(argv = process.argv.slice(2)) {
   return 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (import.meta.main) {
   main().then(
     (code) => process.exit(code),
     (err) => {

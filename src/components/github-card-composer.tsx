@@ -23,6 +23,7 @@
  * the textarea for the user to edit, and only their own submit writes.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readGitHubWriteAnswer, isUncertainGitHubWrite } from "@/lib/github-write-answer";
 import { Icon, type IconName } from "@/lib/icon";
@@ -32,7 +33,7 @@ import { FamiliarSection } from "@/components/github-card/familiar-section";
 import { GateSection } from "@/components/github-card/gate-section";
 import { MergeSection } from "@/components/github-card/merge-section";
 import { MetaSection } from "@/components/github-card/meta-section";
-import { METHOD_LABEL, seg, segTight, type Method } from "@/components/github-card/shared";
+import { METHOD_LABEL, pickerRowClass, seg, segTight, type Method } from "@/components/github-card/shared";
 import {
   buildCommandTree,
   parseCommand,
@@ -42,6 +43,7 @@ import {
 import { copyText } from "@/lib/clipboard";
 import { clearDraft, readDraft, writeDraft } from "@/lib/gh-card-draft";
 import { generateReviewDraft, type GhDraftScopes } from "@/lib/gh-review-draft";
+import { OWN_PR_REVIEW_NOTE } from "@/lib/own-pr-review";
 import "@/styles/gh-card-composer.css";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 
@@ -63,6 +65,9 @@ export type GhComposerItem = {
     baseRef: string | null;
     commits: number | null;
     reviews: { approved: number; changesRequested: number } | null;
+    /** You wrote this PR (#5930): GitHub refuses the author's approve and
+     *  request-changes, so only Comment (and merge) is offered. */
+    viewerIsAuthor?: boolean | null;
   } | null;
 };
 
@@ -211,7 +216,14 @@ export function GitHubCardComposer({
 
   const open = item.state === "open" && !item.merged;
   const mergeable = item.isPull && open;
+  // Your own PR (#5930): GitHub rejects the author's approve and
+  // request-changes, so neither is offered and the sheet says why.
+  const ownPull = item.isPull && item.pull?.viewerIsAuthor === true;
   const unresolved = (threads ?? []).filter((t) => !t.isResolved);
+
+  useEffect(() => {
+    if (ownPull && (mode === "approve" || mode === "request")) setMode("comment");
+  }, [ownPull, mode]);
 
   // ── draft persistence ─────────────────────────────────────────────────────
 
@@ -358,6 +370,7 @@ export function GitHubCardComposer({
         })),
         familiars: familiar ? [{ id: familiar.id, name: familiar.name }] : [],
         commitCount: item.pull?.commits ?? null,
+        viewerIsAuthor: item.pull?.viewerIsAuthor ?? null,
       }),
     [repo, number, item, checks, unresolved, palette, labels, familiar],
   );
@@ -862,9 +875,11 @@ export function GitHubCardComposer({
             {failure.uncertain ? " This may have gone through. Refresh to check before sending again." : null}
           </span>
           {failure.uncertain ? (
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               type="button"
-              className="ghc-mini focus-ring"
+              className="focus-ring"
               onClick={() => {
                 setFailure(null);
                 setPhase("open");
@@ -872,15 +887,17 @@ export function GitHubCardComposer({
               }}
             >
               Refresh to check
-            </button>
+            </CovenButton>
           ) : mode !== "comment" ? (
-            <button type="button" className="ghc-mini focus-ring" onClick={() => void send(true)}>
+            <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={() => void send(true)}>
               Send as comment instead
-            </button>
+            </CovenButton>
           ) : null}
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
-            className="ghc-mini focus-ring"
+            className="focus-ring"
             onClick={() => {
               setFailure(null);
               setPhase("open");
@@ -888,7 +905,7 @@ export function GitHubCardComposer({
             }}
           >
             Back to draft
-          </button>
+          </CovenButton>
         </div>
       </div>
     );
@@ -918,9 +935,11 @@ export function GitHubCardComposer({
             </div>
           </div>
           {merged.sha ? (
-            <button
+            <CovenButton
+              variant="outline"
+              density="compact"
               type="button"
-              className="ghc-mini focus-ring"
+              className="focus-ring"
               onClick={() => {
                 void copyText(merged.sha ?? "").then((ok) =>
                   announce(ok ? "Commit sha copied." : "Could not copy the commit sha."),
@@ -929,7 +948,7 @@ export function GitHubCardComposer({
             >
               <Icon name="ph:copy" width={11} aria-hidden />
               Copy sha
-            </button>
+            </CovenButton>
           ) : null}
         </div>
       </div>
@@ -1062,18 +1081,18 @@ export function GitHubCardComposer({
                 ) : (
                   <div className="ghc-pal__crumb">
                     <span className="ghc-pal__crumb-cmd">{slash.crumb}</span>
-                    <span aria-hidden className="ghc-sec__caret">
-                      <Icon name="ph:caret-right" width={9} />
-                    </span>
+                    <Icon aria-hidden name="ph:caret-right" width={9} />
                     <span className="ghc-pal__label">SUBCOMMAND</span>
                   </div>
                 )}
                 <div className="ghc-pal__rows">
                   {slash.rows.map((row, i) => (
-                    <button
+                    <CovenButton
                       key={row.command}
-                      type="button"
-                      className={`ghc-pal__row focus-ring${i === 0 ? " ghc-pal__row--active" : ""}`}
+                      variant="ghost"
+                      density="compact"
+                      className={pickerRowClass}
+                      data-suggested={i === 0 || undefined}
                       onClick={() => {
                         if (row.isGroup) {
                           commitText(row.command);
@@ -1086,7 +1105,7 @@ export function GitHubCardComposer({
                       <span className="ghc-pal__cmd">{row.label}</span>
                       <span className="ghc-pal__desc">{row.desc}</span>
                       <span className="ghc-pal__hint">{row.hint}</span>
-                    </button>
+                    </CovenButton>
                   ))}
                   {slash.noMatch ? (
                     <div className="ghc-pal__nomatch">
@@ -1111,10 +1130,12 @@ export function GitHubCardComposer({
                 <div className="ghc-pal__label">MENTION</div>
                 <div className="ghc-pal__rows">
                   {mentionRoster.map((p, i) => (
-                    <button
+                    <CovenButton
                       key={p.login}
-                      type="button"
-                      className={`ghc-pal__row ghc-pal__row--person focus-ring${i === 0 ? " ghc-pal__row--active" : ""}`}
+                      variant="ghost"
+                      density="compact"
+                      className={pickerRowClass}
+                      data-suggested={i === 0 || undefined}
                       onClick={() => {
                         commitText(`${text}${p.login} `);
                         focusInput();
@@ -1125,7 +1146,7 @@ export function GitHubCardComposer({
                       </span>
                       <span className="ghc-pal__name">{p.login}</span>
                       <span className="ghc-pal__role">{p.role}</span>
-                    </button>
+                    </CovenButton>
                   ))}
                 </div>
               </div>
@@ -1231,10 +1252,17 @@ export function GitHubCardComposer({
           />
         ) : null}
 
+        {ownPull && mergeable ? <p className="ghc-own-note">{OWN_PR_REVIEW_NOTE}</p> : null}
+
         {/* ── footer ── */}
         <div className="ghc-foot">
           <div className="ghc-seg ghc-seg--sunken">
-            {(mergeable ? (["comment", "approve", "request", "merge"] as Mode[]) : (["comment"] as Mode[])).map((m) => (
+            {(mergeable
+              ? ownPull
+                ? (["comment", "merge"] as Mode[])
+                : (["comment", "approve", "request", "merge"] as Mode[])
+              : (["comment"] as Mode[])
+            ).map((m) => (
               <button
                 key={m}
                 type="button"

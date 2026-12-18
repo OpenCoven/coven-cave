@@ -1,0 +1,132 @@
+/* The failure card above the message box (#7062). One calm surface aligned with
+   the box: amber marks the problem, it doesn't flood the row. */
+.cave-chat-error-strip {
+  /* A long card scrolls in its own space; it never slides under the composer
+     or takes the whole transcript. */
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 70%;
+  overflow-y: auto;
+  /* The composer dock's own inset, so the two edges line up. */
+  padding: var(--space-2) clamp(16px, 3vw, 34px);
+  container: chat-error / inline-size;
+}
+
+.cave-chat-error-card {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--cave-chat-measure);
+  margin-inline: auto;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--color-warning) 26%, var(--border-hairline));
+  border-radius: var(--radius-panel);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.cave-chat-error-card__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.cave-chat-error-card__mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--color-warning) 14%, transparent);
+  color: var(--color-warning);
+}
+
+.cave-chat-error-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cave-chat-error-card .cave-chat-error-card__title {
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.cave-chat-error-card .cave-chat-error-card__note {
+  margin-block-start: var(--space-1);
+  color: var(--text-muted);
+}
+
+.cave-chat-error-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cave-chat-error-card__actions button {
+  min-height: var(--space-8);
+}
+
+/* Everything below the head lines up with the text, not the mark. */
+.cave-chat-error-card__actions,
+.cave-chat-error-card__fix,
+.cave-chat-error-card__details {
+  margin-inline-start: calc(2rem + var(--space-3));
+}
+
+/* Shared fix rows bring their own inset for the surfaces they came from. */
+.cave-chat-error-card__fix > * {
+  padding: 0;
+}
+
+.cave-chat-error-card__details {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border-hairline);
+}
+
+.cave-chat-error-card__label {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.cave-chat-error-card__details ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+}
+
+.cave-chat-error-card__details code {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+@container chat-error (max-width: 30rem) {
+  .cave-chat-error-card__actions,
+  .cave-chat-error-card__fix,
+  .cave-chat-error-card__details {
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .cave-chat-error-strip {
+    padding-inline: clamp(12px, 3vw, 18px);
+    /* Tools and the mode switch float above the phone composer's edge. */
+    padding-block-end: calc(var(--touch-target) / 2 + var(--space-2));
+  }
+}
+
+@media (pointer: coarse) {
+  .cave-chat-error-card button {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+}

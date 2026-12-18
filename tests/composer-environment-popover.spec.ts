@@ -1,3 +1,4 @@
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import { expect, test, type Page } from "@playwright/test";
 
 // The composer's Environment popover (#5958): the branch chip opens the chat's
@@ -39,6 +40,9 @@ const CHANGED_FILES = [
 ];
 
 async function seed(page: Page) {
+  await installCompletedFirstUse(page, {
+    project: PROJECT, familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+  });
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));

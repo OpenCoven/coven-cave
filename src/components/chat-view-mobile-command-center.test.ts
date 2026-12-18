@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+].join("\n");
 const styles = [
   "../styles/cave-md/prose.css",
   "../styles/cave-composer.css",
@@ -16,7 +19,7 @@ const styles = [
 
 assert.match(
   source,
-  /function MobileChatContextMenu[\s\S]*<details className="cave-mobile-context"/,
+  /function MobileChatContextMenu[\s\S]*<DisclosurePanel className="cave-mobile-context"/,
   "Mobile chat should expose session/task/runtime context in a compact disclosure",
 );
 
@@ -88,7 +91,7 @@ assert.match(
 
 assert.match(
   styles,
-  /\.cave-mobile-context\[open\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
+  /\.cave-mobile-context\[data-expanded="true"\] \.cave-mobile-context-panel[\s\S]*max-height\s*:\s*min\(52vh, 360px\)/,
   "Mobile context drawer should expand to a bounded, scrollable panel",
 );
 
@@ -197,8 +200,8 @@ assert.match(
 
 assert.match(
   source,
-  /\{linkedContext\?\.task \? \(\s*<MobileHeaderTask task=\{linkedContext\.task\} onOpenTask=\{onOpenTask\} \/>/,
-  "Mobile chat header should render the linked task chip when the chat is tied to a task",
+  /\{!taskTitle && linkedContext\?\.task \? \(\s*<MobileHeaderTask task=\{linkedContext\.task\} onOpenTask=\{onOpenTask\} \/>/,
+  "Mobile chat shows its linked task unless the cockpit already provides the task title",
 );
 
 assert.match(

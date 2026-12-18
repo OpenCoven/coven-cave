@@ -18,18 +18,15 @@ assert.match(
 
 assert.match(
   src,
-  /const mutate = useCallback\(\s*\n\s*async \(run: \(\) => Promise<Response>, failureMessage: string\): Promise<boolean> => \{[\s\S]*?if \(!res\.ok\) throw new Error\(String\(res\.status\)\);[\s\S]*?announce\(failureMessage, "assertive"\);/,
+  /const mutate = useCallback\(\s*\n\s*async \(url: string, method: "POST" \| "PATCH", body: object, failureMessage: string\): Promise<boolean> => \{[\s\S]*?const res = await fetch\(url,[\s\S]*?if \(!res\.ok\) throw new Error\(String\(res\.status\)\);[\s\S]*?announce\(failureMessage, "assertive"\);/,
   "all bell mutations route through one guard that checks res.ok and announces failures assertively",
 );
 
 // Each mutation goes through the guard — no bare fire-and-forget fetch remains.
 for (const [name, message] of [
-  ["toggleMute", "Mute change failed"],
-  ["toggleKindMute", "Mute change failed"],
-  ["setSound", "Sound change failed"],
   ["dismiss", "Dismiss failed"],
   ["snooze", "Snooze failed"],
-  ["markRead", "Mark read failed"],
+  ["setReadState", "Mark read failed"],
   ["markAllRead", "Mark all read failed"],
   ["dismissAll", "Notifications could not be dismissed"],
 ]) {
@@ -43,7 +40,7 @@ for (const [name, message] of [
 // Prefs mutations only refresh prefs after a confirmed success.
 assert.match(
   src,
-  /const ok = await mutate\([\s\S]{0,400}?if \(ok\) onPrefsChanged\(\);/,
+  /const ok = await mutate\("\/api\/inbox\/prefs", "PATCH", patch, failureMessage\);\s*if \(ok\) onPrefsChanged\(\);/,
   "prefs refresh only fires after the server accepted the change",
 );
 
@@ -70,8 +67,8 @@ assert.doesNotMatch(
 // full id set of a collapsed series row and still issues ONE bulk POST.
 assert.match(
   src,
-  /const markRead = useCallback\(\s*\n\s*async \(ids: string\[\]\) => \{\s*\n\s*const real = ids\.filter\(\(id\) => !id\.startsWith\("eph:"\)\);\s*\n\s*if \(real\.length === 0\) return;/,
-  "markRead skips ephemeral response-needed rows",
+  /const setReadState = useCallback\(\s*\n\s*async \(ids: string\[\], action: "read" \| "unread"\) => \{\s*\n\s*const real = ids\.filter\(\(id\) => !id\.startsWith\("eph:"\)\);\s*\n\s*if \(real\.length === 0\) return;/,
+  "read and unread both skip ephemeral response-needed rows",
 );
 
 // Dismissing a collapsed repeating-schedule row clears the WHOLE series in one

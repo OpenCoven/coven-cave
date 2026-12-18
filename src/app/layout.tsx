@@ -1,20 +1,20 @@
+import { FirstFamiliarAccess } from "@/components/first-familiar-access";
 import type { Metadata, Viewport } from "next";
+import { THEME_META } from "@/lib/theme-palettes";
 import { fontFamilyStyle, fontVariables } from "./fonts";
-import "./globals.css";
+import "@/app/globals.css";
+import { LinkedStyleRefresh } from "./linked-style-refresh";
+import "@opencoven/ui/coven.css";
+import { DocumentBootScripts } from "@/components/document-boot-scripts";
 import { SidecarAuthBridge } from "@/components/security/sidecar-auth-bridge";
 import { SidecarAuthMonitor } from "@/components/security/sidecar-auth-monitor";
 import { ScreenMagnificationController } from "@/components/screen-magnification-controller";
 import { ReadingSizeController } from "@/components/reading-size-controller";
-import { ReadingLeadingController } from "@/components/reading-leading-controller";
-import { ReadingTrackingController } from "@/components/reading-tracking-controller";
-import { ReadingAlignController } from "@/components/reading-align-controller";
-import { ReadingWidthController } from "@/components/reading-width-controller";
-import { ReadingWeightController } from "@/components/reading-weight-controller";
-import { ReadingHyphensController } from "@/components/reading-hyphens-controller";
-import { CornerRadiusController } from "@/components/corner-radius-controller";
+import { SplashCursorController } from "@/components/splash-cursor-controller";
 import { RemoteThemeController } from "@/components/remote-theme-controller";
 import { TauriTitlebarMarker } from "@/components/tauri-titlebar-marker";
 import { TauriWindowsTheme } from "@/components/tauri-windows-theme";
+import { CaveIcons } from "@/components/ui/coven-icons";
 import { ThemeScript } from "@/components/theme-script";
 import { ShellBannersProvider } from "@/lib/shell-banners";
 import { LiveRegionProvider } from "@/components/ui/live-region";
@@ -25,7 +25,7 @@ import { DevCacheResetScript } from "@/components/dev-cache-reset-script";
 import { DevShellRecovery } from "@/components/dev-shell-recovery";
 import { WebVitalsReporter } from "@/components/perf/web-vitals-reporter";
 import { PerfOverlay } from "@/components/perf/perf-overlay";
-import { PreferencesBootstrapController } from "@/components/preferences-bootstrap-controller";
+import { AppearancePreferencesController, PreferencesBootstrapController } from "@/components/preferences-bootstrap-controller";
 import { DaemonReleaseAlignmentTrigger } from "@/components/update-available";
 import { createDefaultPreferences } from "@/lib/preferences-schema";
 import { SettingsSaveToast } from "@/components/ui/settings-save-toast";
@@ -56,8 +56,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: THEME_META.coven.bgDark },
+    { media: "(prefers-color-scheme: light)", color: THEME_META.coven.bgLight },
   ],
 };
 
@@ -85,12 +85,18 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <ThemeScript preferences={preferences} authoritative={false} />
+        <DocumentBootScripts>
+          <ThemeScript preferences={preferences} authoritative={false} />
+          <DevCacheResetScript />
+          <SidecarAuthBridge />
+        </DocumentBootScripts>
       </head>
       <body className="h-full flex flex-col">
-        <DevCacheResetScript />
+        {process.env.NODE_ENV === "development" && process.env.COVEN_UI_PREVIEW === "1" && (
+          <LinkedStyleRefresh />
+        )}
         <DevShellRecovery />
-        <SidecarAuthBridge />
+        <CaveIcons>
         <ShellBannersProvider>
           <DaemonReleaseAlignmentTrigger />
           <LiveRegionProvider>
@@ -99,13 +105,8 @@ export default function RootLayout({
             <SidecarAuthMonitor />
             <ScreenMagnificationController />
             <ReadingSizeController />
-            <ReadingLeadingController />
-            <ReadingTrackingController />
-            <ReadingAlignController />
-            <ReadingWidthController />
-            <ReadingWeightController />
-            <ReadingHyphensController />
-            <CornerRadiusController />
+            <AppearancePreferencesController />
+            <SplashCursorController />
             <RemoteThemeController />
             <TauriTitlebarMarker />
             <TauriWindowsTheme />
@@ -113,11 +114,12 @@ export default function RootLayout({
             <FileEditDraftGuard />
             <WebVitalsReporter />
             <PerfOverlay />
-            {children}
+            <FirstFamiliarAccess>{children}</FirstFamiliarAccess>
             <SettingsSaveToast />
             </ConfirmProvider>
           </LiveRegionProvider>
         </ShellBannersProvider>
+        </CaveIcons>
       </body>
     </html>
   );

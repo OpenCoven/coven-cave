@@ -32,6 +32,22 @@ async function writePersistedScreenScale(request: APIRequestContext, scale: numb
   expect(body.preferences.appearance.screenScale).toBe(scale);
 }
 
+function shellViewportMetrics() {
+  const frame = document.querySelector(".shell-frame")?.getBoundingClientRect();
+  const root = document.documentElement;
+  const rootStyle = getComputedStyle(root);
+  return {
+    // Magnification uses the root rem scale, so geometry stays in CSS pixels.
+    scale: root.getAttribute("data-screen-scale"),
+    scaleVar: rootStyle.getPropertyValue("--cave-screen-scale").trim(),
+    rootFontSize: rootStyle.fontSize,
+    documentOverflow: root.scrollHeight - root.clientHeight,
+    bodyOverflow: document.body.scrollHeight - document.body.clientHeight,
+    frameBottom: frame?.bottom ?? 0,
+    viewportHeight: window.innerHeight,
+  };
+}
+
 test.describe("mobile foundations", () => {
   test.beforeEach(async ({ page }) => {
     // On a fresh profile (CI) the onboarding overlay covers the app and
@@ -102,16 +118,7 @@ test.describe("mobile foundations", () => {
     await page.goto("/");
     await page.waitForSelector(".shell-frame");
 
-    const metrics = await page.evaluate(() => {
-      const frame = document.querySelector(".shell-frame");
-      const frameRect = frame?.getBoundingClientRect();
-      return {
-        documentOverflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-        bodyOverflow: document.body.scrollHeight - document.body.clientHeight,
-        frameBottom: frameRect?.bottom ?? 0,
-        viewportHeight: window.innerHeight,
-      };
-    });
+    const metrics = await page.evaluate(shellViewportMetrics);
 
     expect(metrics.documentOverflow, "document should not be vertically scrollable").toBeLessThanOrEqual(1);
     expect(metrics.bodyOverflow, "body should not be vertically scrollable").toBeLessThanOrEqual(1);
@@ -155,16 +162,7 @@ test.describe("mobile foundations", () => {
 
       await expect(page.locator(".top-bar"), `desktop top bar should stay hidden on ${surface}`).toBeHidden();
 
-      const metrics = await page.evaluate(() => {
-        const frame = document.querySelector(".shell-frame");
-        const frameRect = frame?.getBoundingClientRect();
-        return {
-          documentOverflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-          bodyOverflow: document.body.scrollHeight - document.body.clientHeight,
-          frameBottom: frameRect?.bottom ?? 0,
-          viewportHeight: window.innerHeight,
-        };
-      });
+      const metrics = await page.evaluate(shellViewportMetrics);
 
       expect(metrics.documentOverflow, `${surface} should not create document vertical scroll`).toBeLessThanOrEqual(1);
       expect(metrics.bodyOverflow, `${surface} should not create body vertical scroll`).toBeLessThanOrEqual(1);
@@ -205,22 +203,7 @@ test.describe("mobile foundations", () => {
         { timeout: 5000 },
       );
 
-      const metrics = await page.evaluate(() => {
-        const frame = document.querySelector(".shell-frame");
-        const frameRect = frame?.getBoundingClientRect();
-        return {
-          scale: document.documentElement.getAttribute("data-screen-scale"),
-          // Magnification is rem-based root font scaling (not an app-wide zoom,
-          // which broke getBoundingClientRect math): :root sets --cave-screen-scale
-          // and html font-size = calc(16px * var). 125% → 20px root font.
-          scaleVar: getComputedStyle(document.documentElement).getPropertyValue("--cave-screen-scale").trim(),
-          rootFontSize: getComputedStyle(document.documentElement).fontSize,
-          documentOverflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
-          bodyOverflow: document.body.scrollHeight - document.body.clientHeight,
-          frameBottom: frameRect?.bottom ?? 0,
-          viewportHeight: window.innerHeight,
-        };
-      });
+      const metrics = await page.evaluate(shellViewportMetrics);
 
       expect(metrics.scale).toBe("125");
       expect(metrics.scaleVar).toBe("1.25");

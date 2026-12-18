@@ -1,7 +1,9 @@
 "use client";
 
+import { toggleSetMember } from "@/lib/toggle-set-member";
 import "@/styles/thread-signal-launch.css";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ import {
 } from "@/lib/thread-signal-dismissals";
 import { launchSignalSweep } from "@/lib/signal-sweep-launch";
 import { useSignalSweepAccess } from "@/lib/use-signal-sweep-access";
+import { SignalFixStarted } from "@/components/signal-fix-started";
 import { canonicalSignalSweepItem, signalReportScope, signalSweepSource } from "@/lib/signal-sweep-identity";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import {
@@ -31,6 +34,7 @@ import {
   buildThreadSignalReviewQueue,
   buildThreadSignalResolutionPrompt,
   REVIEW_KIND_LABEL,
+  selfReportSourceSessionId,
   THREAD_SIGNALS_EMPTY_STATE,
   type ThreadSignalsAggregate,
   type ThreadSignalReviewItem,
@@ -177,8 +181,9 @@ function launchResolutionThread(familiarId: string, item: ThreadSignalReviewItem
   if (!source) return Promise.resolve({ ok: false as const, error: "This signal is not in its current source report. Refresh thread signals before requesting a fix." });
   item = canonicalSignalSweepItem(item, source);
   const analyticsPath = `/dashboard/familiars/${encodeURIComponent(familiarId)}/analytics`;
+  const sourceSessionId = selfReportSourceSessionId(source);
   return launchSignalSweep(familiarId, [item], {
-    destination: "right-panel",
+    ...(sourceSessionId ? { sourceSessionId } : {}),
     origin: "chat" as const,
   }, () => `${buildThreadSignalResolutionPrompt(item)}\n\nAnalytics source: ${analyticsPath}`, retry, canDispatch, signalReportScope(source), source.id);
 }
@@ -196,10 +201,10 @@ function resolveRow(familiarId: string, row: ThreadSignalTableRow, retry = false
   return launchResolutionThread(familiarId, item, retry, canDispatch, signalSweepSource(item, reports));
 }
 
-function SignalFixAccessNotice({ access }: { access: ReturnType<typeof useSignalSweepAccess> }) {
+function SignalFixAccessNotice({ access, fixSessionId }: { access: ReturnType<typeof useSignalSweepAccess>; fixSessionId: string | null }) {
   return <div className="tsc-launch-status">
     {access.checking ? <p role="status">Checking signal fix access…</p> : access.available
-      ? <p>Signal fixes start a Build thread. Current project access is checked again before sending.</p>
+      ? fixSessionId ? <SignalFixStarted sessionId={fixSessionId} /> : <p>Fixes start in Build, in their own chat. Project access is checked again before sending.</p>
       : <><p role="alert"><strong>Signal fix unavailable. </strong>{access.error}</p>
         <Button size="xs" variant="secondary" onClick={() => void access.refresh()}>Check again</Button></>}
   </div>;
@@ -256,13 +261,14 @@ function ThreadSignalsTable({
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [fixSessionId, setFixSessionId] = useState<string | null>(null);
   const access = useSignalSweepAccess(familiarId);
   const [lastRow, setLastRow] = useState<ThreadSignalTableRow | null>(null);
   const liveFamiliar = useRef<string | null>(familiarId);
   liveFamiliar.current = familiarId;
   const [renderedFamiliarId, setRenderedFamiliarId] = useState(familiarId);
   if (renderedFamiliarId !== familiarId) {
-    setRenderedFamiliarId(familiarId); setLastRow(null); setLaunchError(null);
+    setRenderedFamiliarId(familiarId); setLastRow(null); setLaunchError(null); setFixSessionId(null);
   }
   useEffect(() => { liveFamiliar.current = familiarId; return () => { liveFamiliar.current = null; }; }, [familiarId]);
   const resolve = async (row: ThreadSignalTableRow, retry = false) => {
@@ -272,7 +278,8 @@ function ThreadSignalsTable({
     if (liveFamiliar.current !== familiarId) return;
     if (!result) return;
     setLaunchError(result.ok ? null : result.error);
-    announce(result.ok ? "Requested a Chat panel thread." : result.error, result.ok ? "polite" : "assertive");
+    setFixSessionId(result.ok ? result.sessionId ?? null : null);
+    announce(result.ok ? "Started the fix in its own chat." : result.error, result.ok ? "polite" : "assertive");
   };
 
   const allRows = useMemo(() => sections.flatMap((section) => section.rows), [sections]);
@@ -282,8 +289,8 @@ function ThreadSignalsTable({
   }, [allRows, sortKey, sortDir]);
 
   const selectableIds = useMemo(
-    () => allRows.map((row) => row.id).filter((id) => !added.has(id)),
-    [allRows, added],
+    () => allRows.map((row) => row.id).filter((id) => !added.has(id) && !pending.has(id)),
+    [allRows, added, pending],
   );
   const selectedCount = selectableIds.filter((id) => selected.has(id)).length;
   const allSelected = selectableIds.length > 0 && selectedCount === selectableIds.length;
@@ -302,16 +309,18 @@ function ThreadSignalsTable({
   }
 
   function toggleRow(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setSelected((prev) => toggleSetMember(prev, id));
   }
 
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableIds));
+  function toggleAll(checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of selectableIds) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }
 
   async function createTasks(rows: ThreadSignalTableRow[]) {
@@ -362,11 +371,11 @@ function ThreadSignalsTable({
         className={[alt ? "board-table-row--alt" : "", isAdded ? "fa-thread-table__row--added" : ""].filter(Boolean).join(" ") || undefined}
       >
         <td className="fa-thread-table__select">
-          <input
-            type="checkbox"
+          <Checkbox
+            density="compact"
             checked={selected.has(row.id)}
             disabled={isAdded || isPending}
-            onChange={() => toggleRow(row.id)}
+            onCheckedChange={() => toggleRow(row.id)}
             aria-label={`Select ${row.signal}`}
           />
         </td>
@@ -454,16 +463,15 @@ function ThreadSignalsTable({
   return (
     <div className="fa-thread-table-shell">
       <div className="fa-thread-table-toolbar">
-        <label className="fa-thread-table__select-all">
-          <input
-            type="checkbox"
-            checked={allSelected}
-            disabled={selectableIds.length === 0}
-            onChange={toggleAll}
-            aria-label="Select all signals"
-          />
+        <Checkbox
+          checked={allSelected}
+          indeterminate={selectedCount > 0 && !allSelected}
+          disabled={selectableIds.length === 0}
+          onCheckedChange={toggleAll}
+          aria-label="Select all signals"
+        >
           {selectedCount > 0 ? `${selectedCount} selected` : "Select signals"}
-        </label>
+        </Checkbox>
         <Button
           variant="secondary"
           size="xs"
@@ -472,12 +480,12 @@ function ThreadSignalsTable({
           onClick={() => void createTasks(allRows.filter((row) => selected.has(row.id)))}
           title="Create task cards in Tasks from the selected signals"
         >
-          Add {selectedCount > 0 ? selectedCount : ""} as tasks
+          {selectedCount === 0 ? "Add tasks" : `Add ${selectedCount} ${selectedCount === 1 ? "task" : "tasks"}`}
         </Button>
       </div>
       <div className="fa-thread-table-wrap">
-        <SignalFixAccessNotice access={access} />
-        {launchError ? <ErrorState compact headline="Couldn't open the Chat panel" subtitle={launchError} /> : null}
+        <SignalFixAccessNotice access={access} fixSessionId={launchError ? null : fixSessionId} />
+        {launchError ? <ErrorState compact headline="Couldn't start the fix" subtitle={launchError} /> : null}
         {access.available && lastRow ? <Button className="tsc-launch-retry" size="xs" variant="secondary" onClick={() => void resolve(lastRow, true)}>Retry fix after changes</Button> : null}
         <table className="board-table board-table--grid fa-thread-table" aria-label="Thread signal summary">
           <colgroup>
@@ -580,7 +588,7 @@ export function ThreadSignalsSection({ familiarId, reports }: { familiarId: stri
       {/* The metric averages + context-pressure mix live in the "Confidence
           from thread analysis" panel (fa-confidence) — this section stays
           focused on the actionable review queue and the signal table. */}
-      <ThreadSignalsTable familiarId={familiarId} sections={sections} reports={reports} />
+      <ThreadSignalsTable key={familiarId} familiarId={familiarId} sections={sections} reports={reports} />
     </div>
   );
 }
@@ -632,13 +640,14 @@ function ThreadSignalReviewQueue({
   const { announce } = useAnnouncer();
   const listRef = useRef<HTMLUListElement>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [fixSessionId, setFixSessionId] = useState<string | null>(null);
   const access = useSignalSweepAccess(familiarId);
   const [lastItem, setLastItem] = useState<ThreadSignalReviewItem | null>(null);
   const liveFamiliar = useRef<string | null>(familiarId);
   liveFamiliar.current = familiarId;
   const [renderedFamiliarId, setRenderedFamiliarId] = useState(familiarId);
   if (renderedFamiliarId !== familiarId) {
-    setRenderedFamiliarId(familiarId); setLastItem(null); setLaunchError(null);
+    setRenderedFamiliarId(familiarId); setLastItem(null); setLaunchError(null); setFixSessionId(null);
   }
   useEffect(() => { liveFamiliar.current = familiarId; return () => { liveFamiliar.current = null; }; }, [familiarId]);
   const resolve = async (item: ThreadSignalReviewItem, retry = false) => {
@@ -647,7 +656,8 @@ function ThreadSignalReviewQueue({
     const result = await launchResolutionThread(familiarId, item, retry, () => liveFamiliar.current === familiarId, signalSweepSource(item, reports));
     if (liveFamiliar.current !== familiarId) return;
     setLaunchError(result.ok ? null : result.error);
-    announce(result.ok ? "Requested a Chat panel thread." : result.error, result.ok ? "polite" : "assertive");
+    setFixSessionId(result.ok ? result.sessionId ?? null : null);
+    announce(result.ok ? "Started the fix in its own chat." : result.error, result.ok ? "polite" : "assertive");
   };
   const [kindFilter, setKindFilter] = useState<ThreadSignalReviewItem["kind"] | null>(null);
   // Dismissals load after mount — localStorage isn't SSR-safe.
@@ -722,8 +732,8 @@ function ThreadSignalReviewQueue({
 
   return (
     <div className="fa-thread-review">
-      <SignalFixAccessNotice access={access} />
-      {launchError ? <ErrorState compact headline="Couldn't open the Chat panel" subtitle={launchError} /> : null}
+      <SignalFixAccessNotice access={access} fixSessionId={launchError ? null : fixSessionId} />
+      {launchError ? <ErrorState compact headline="Couldn't start the fix" subtitle={launchError} /> : null}
       {access.available && lastItem ? <Button className="tsc-launch-retry" size="xs" variant="secondary" onClick={() => void resolve(lastItem, true)}>Retry fix after changes</Button> : null}
       <div className="fa-thread-review-head">
         <div>

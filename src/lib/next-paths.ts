@@ -6,7 +6,7 @@
  * suggestions ride along on the normal turn.
  */
 
-import { markdownCodeRanges } from "./github-blocks.ts";
+import { isInMarkdownCodeRange, lastIndexOutsideMarkdownCode, markdownCodeRanges } from "./github-blocks.ts";
 import type { AgenticEvidenceRef } from "./agentic-recommendations.ts";
 import { containsSecretText } from "./secret-redaction.ts";
 
@@ -143,10 +143,6 @@ function nextPathFor(
   };
 }
 
-function inFencedRange(ranges: Array<[number, number]>, index: number): boolean {
-  return ranges.some(([start, end]) => index >= start && index < end);
-}
-
 function isIncompleteMarkerAt(
   text: string,
   index: number,
@@ -174,7 +170,7 @@ function stripIncompleteNextPathsMarker(text: string): string {
     let markerStart = text.indexOf(prefix);
     while (markerStart !== -1) {
       if (
-        !inFencedRange(codeRanges, markerStart)
+        !isInMarkdownCodeRange(codeRanges, markerStart)
         && isIncompleteMarkerAt(text, markerStart, prefix, marker)
       ) {
         cutAt = Math.min(cutAt, markerStart);
@@ -185,18 +181,6 @@ function stripIncompleteNextPathsMarker(text: string): string {
   return cutAt === text.length ? text : text.slice(0, cutAt);
 }
 
-function lastIndexOutsideFences(
-  text: string,
-  token: string,
-  ranges: Array<[number, number]>,
-): number {
-  let index = text.lastIndexOf(token);
-  while (index !== -1 && inFencedRange(ranges, index)) {
-    index = text.lastIndexOf(token, index - 1);
-  }
-  return index;
-}
-
 function nextIndexOutsideFences(
   text: string,
   token: string,
@@ -204,7 +188,7 @@ function nextIndexOutsideFences(
   ranges: Array<[number, number]>,
 ): number {
   let index = text.indexOf(token, from);
-  while (index !== -1 && inFencedRange(ranges, index)) {
+  while (index !== -1 && isInMarkdownCodeRange(ranges, index)) {
     index = text.indexOf(token, index + token.length);
   }
   return index;
@@ -284,7 +268,7 @@ export function extractNextPaths(text: string): { visible: string; suggestions: 
   if (!text) return { visible: text, suggestions: [] };
   const markerSafeText = stripIncompleteNextPathsMarker(text);
   const codeRanges = markdownCodeRanges(markerSafeText);
-  const open = lastIndexOutsideFences(markerSafeText, OPEN, codeRanges);
+  const open = lastIndexOutsideMarkdownCode(markerSafeText, OPEN, codeRanges);
   if (open === -1) return { visible: markerSafeText, suggestions: [] };
   const closeAt = nextIndexOutsideFences(markerSafeText, CLOSE, open, codeRanges);
   const innerEnd = closeAt === -1 ? markerSafeText.length : closeAt;

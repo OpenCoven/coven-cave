@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/lib/icon";
+import { Modal } from "@/components/ui/modal";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useFocusTrap } from "@/lib/use-focus-trap";
 
 /**
  * Event subscriptions modal for the GitHub surface: pick repos to watch and
@@ -31,18 +32,22 @@ export function GithubSubscriptionsModal({ hasPat, onConnectPat, onClose }: Prop
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [repoInput, setRepoInput] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const descriptionId = useId();
   const { announce } = useAnnouncer();
 
-  useFocusTrap(true, dialogRef, { onEscape: onClose });
-
   useEffect(() => {
+    if (!hasPat) return;
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch("/api/github/subscriptions");
         const data = await res.json().catch(() => null);
-        if (!cancelled && data?.ok) setPrefs(data.prefs as Prefs);
+        if (cancelled) return;
+        if (res.ok && data?.ok) setPrefs(data.prefs as Prefs);
+        else setError(data?.error ?? "Could not load subscription settings.");
       } catch {
         if (!cancelled) setError("Could not load subscription settings.");
       }
@@ -50,10 +55,13 @@ export function GithubSubscriptionsModal({ hasPat, onConnectPat, onClose }: Prop
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasPat, loadAttempt]);
 
   const patch = useCallback(
-    async (body: Record<string, unknown>): Promise<boolean> => {
+    async (body: Record<string, unknown>, confirmation?: string): Promise<boolean> => {
+      if (savingRef.current) return false;
+      savingRef.current = true;
+      setSaving(true);
       setError(null);
       try {
         const res = await fetch("/api/github/subscriptions", {
@@ -67,13 +75,17 @@ export function GithubSubscriptionsModal({ hasPat, onConnectPat, onClose }: Prop
           return false;
         }
         setPrefs(data.prefs as Prefs);
+        if (confirmation) announce(confirmation, "polite");
         return true;
       } catch {
         setError("Network error — please try again.");
         return false;
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
       }
     },
-    [],
+    [announce],
   );
 
   const addRepo = useCallback(async () => {
@@ -96,134 +108,116 @@ export function GithubSubscriptionsModal({ hasPat, onConnectPat, onClose }: Prop
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      role="presentation"
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="github-subs-modal-title"
-        onClick={(event) => event.stopPropagation()}
-        className="gh-pat-dialog"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Icon name="ph:bell-ringing" width={18} className="text-[var(--text-secondary)]" />
-            <h3 id="github-subs-modal-title" className="text-[length:var(--text-md)] font-semibold">
-              Event subscriptions
-            </h3>
-          </div>
-          <IconButton icon="ph:x" size="sm" aria-label="Close" onClick={onClose} />
-        </div>
+    <Modal open onClose={onClose} breadcrumb={["Event subscriptions"]} ariaDescribedBy={descriptionId} cycleTabFocus>
+      <p id={descriptionId} className="mb-4 text-sm text-muted-foreground">
+        Cave checks watched repositories every minute and sends matching events to your inbox.
+      </p>
 
-        <p className="mb-4 text-[length:var(--text-sm)] text-[var(--text-muted)]">
-          Get a Cave notification when things happen in repos you watch — new PRs
-          opened, CI runs finishing. Checked every minute, delivered to the bell.
-        </p>
-
-        {!hasPat ? (
-          <div className="mb-4 flex flex-col gap-2">
-            <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-              Watching repos needs a GitHub PAT — polling spends API quota the
-              public rate limit can’t cover.
-            </p>
-            <Button size="xs" variant="primary" leadingIcon="ph:key" onClick={onConnectPat}>
-              Connect PAT first
-            </Button>
-          </div>
-        ) : !prefs ? (
-          <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">Loading…</p>
-        ) : (
-          <>
-            <label className="mb-3 flex items-center gap-2 text-[length:var(--text-base)]">
-              <input
-                type="checkbox"
-                checked={prefs.enabled}
-                onChange={(e) => void patch({ enabled: e.target.checked })}
-              />
-              <span>Subscriptions on</span>
-            </label>
-
-            <div className="mb-4 flex flex-col gap-1.5 pl-1">
-              <label className="flex items-center gap-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
-                  disabled={!prefs.enabled}
-                  checked={prefs.events.prOpened}
-                  onChange={(e) => void patch({ events: { prOpened: e.target.checked } })}
-                />
-                <span>PRs opened</span>
-              </label>
-              <label className="flex items-center gap-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
-                  disabled={!prefs.enabled}
-                  checked={prefs.events.ciCompleted}
-                  onChange={(e) => void patch({ events: { ciCompleted: e.target.checked } })}
-                />
-                <span>CI completed (success or failure)</span>
-              </label>
-            </div>
-
-            <div className="mb-2 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)]">
-              Watched repos
-            </div>
-            <form
-              className="mb-2 flex items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void addRepo();
-              }}
-            >
-              <input
-                type="text"
-                value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
-                placeholder="owner/repo"
-                aria-label="Repository to watch"
-                className="gh-input"
-              />
-              <Button size="xs" variant="secondary" type="submit" disabled={!repoInput.trim()}>
-                Watch
-              </Button>
-            </form>
-
-            {prefs.repos.length === 0 ? (
-              <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                No repos watched yet — add one above.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {prefs.repos.map((repo) => (
-                  <li
-                    key={repo}
-                    className="flex items-center justify-between gap-2 text-[length:var(--text-sm)]"
-                  >
-                    <span className="truncate font-mono">{repo}</span>
-                    <IconButton
-                      icon="ph:x"
-                      size="sm"
-                      aria-label={`Stop watching ${repo}`}
-                      title={`Stop watching ${repo}`}
-                      onClick={() => void removeRepo(repo)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-
-        {error && (
-          <p role="alert" className="mt-3 text-[length:var(--text-sm)] text-[var(--color-danger)]">
-            {error}
+      {!hasPat ? (
+        <div className="mb-4 flex flex-col gap-2">
+          <p className="text-[length:var(--text-sm)] text-[var(--text-secondary)]">
+            Sign in with GitHub to watch repositories.
           </p>
-        )}
-      </div>
-    </div>
+          <Button size="xs" variant="primary" leadingIcon="ph:key" onClick={onConnectPat}>
+            Sign in with GitHub
+          </Button>
+        </div>
+      ) : !prefs ? (
+        error ? null : <p role="status" className="text-sm text-muted-foreground">Loading subscriptions…</p>
+      ) : (
+        <>
+          <Switch
+            className="mb-3"
+            checked={prefs.enabled}
+            readOnly={saving}
+            aria-busy={saving}
+            onCheckedChange={(enabled) => void patch({ enabled }, enabled ? "Subscriptions enabled." : "Subscriptions disabled.")}
+          >
+            Enable subscriptions
+          </Switch>
+
+          <div role="group" aria-label="Notification events" className="mb-4 flex flex-col items-start gap-1">
+            <Switch
+              density="compact"
+              disabled={!prefs.enabled}
+              readOnly={saving}
+              checked={prefs.events.prOpened}
+              onCheckedChange={(prOpened) => void patch({ events: { prOpened } }, "Pull request preference saved.")}
+            >
+              Pull requests opened
+            </Switch>
+            <Switch
+              density="compact"
+              disabled={!prefs.enabled}
+              readOnly={saving}
+              checked={prefs.events.ciCompleted}
+              onCheckedChange={(ciCompleted) => void patch({ events: { ciCompleted } }, "CI run preference saved.")}
+            >
+              CI runs completed
+            </Switch>
+          </div>
+
+          <h3 className="mb-2 border-t border-border pt-4 text-sm font-medium">Watched repositories</h3>
+          <form
+            className="mb-2 flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addRepo();
+            }}
+          >
+            <Input
+              type="text"
+              value={repoInput}
+              onChange={(e) => setRepoInput(e.target.value)}
+              placeholder="owner/repo"
+              aria-label="Repository to watch"
+              className="min-w-0 flex-1"
+            />
+            <Button size="xs" variant="secondary" type="submit" disabled={saving || !repoInput.trim()}>
+              Watch
+            </Button>
+          </form>
+
+          {prefs.repos.length === 0 ? (
+            <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
+              No repositories watched.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {prefs.repos.map((repo) => (
+                <li
+                  key={repo}
+                  className="flex items-center justify-between gap-2 text-[length:var(--text-sm)]"
+                >
+                  <span className="truncate font-mono">{repo}</span>
+                  <IconButton
+                    icon="ph:x"
+                    size="sm"
+                    aria-label={`Stop watching ${repo}`}
+                    title={`Stop watching ${repo}`}
+                    disabled={saving}
+                    onClick={() => void removeRepo(repo)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {error && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>
+          {!prefs && hasPat && (
+            <Button size="sm" variant="secondary" onClick={() => {
+              setError(null);
+              setLoadAttempt(attempt => attempt + 1);
+            }}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }

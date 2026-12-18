@@ -195,7 +195,7 @@ function parseStrictTomlAssignment(line: string, key: "id" | "workspace"): strin
   return value;
 }
 
-function parseFamiliarWorkspacesStrict(raw: string): Map<string, string> {
+export function parseFamiliarWorkspacesStrict(raw: string): Map<string, string> {
   const workspaces = new Map<string, string>();
   let inFamiliar = false;
   let familiarId: string | null = null;

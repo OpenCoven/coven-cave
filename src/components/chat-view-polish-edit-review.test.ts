@@ -14,22 +14,6 @@ import {
 // The composer stays minimal: recommendation cards are neither transcript
 // history nor an attached footer band.
 assert.doesNotMatch(source, /FollowUpCards|FollowUpTaskReview|cave-chat-followups/);
-assert.match(
-  styles,
-  /\.cave-followup-cards__grid \{[\s\S]*?grid-auto-flow: column;[\s\S]*?grid-auto-columns: minmax\(0, 1fr\)/,
-  "cards use equal shares in one row",
-);
-assert.match(
-  styles,
-  /@media \(max-width: 40rem\) \{[\s\S]*?\.cave-followup-cards__grid \{[\s\S]*?grid-auto-flow: row;[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/,
-  "cards stack in a single column in narrow panes",
-);
-assert.match(
-  styles,
-  /\.cave-followup-card__recommended/,
-  "recommended cards retain a visible non-color marker",
-);
-
 // File picker resets its value synchronously so re-selecting the same file (or
 // re-attaching after the CSV / 10-cap early returns) still fires onChange.
 assert.ok(
@@ -74,7 +58,7 @@ assert.match(
 assert.match(styles, /\.cave-review-modal/, "review modal styling exists");
 assert.match(
   source,
-  /if \(isEditTool\) \{[\s\S]*<details className="cave-tool-block cave-edit-card"[\s\S]*Edit \{base\}[\s\S]*<DurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/details>/,
+  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*Edit \{base\}[\s\S]*<DurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
   "edit cards should use the same expandable tool details pattern and include the code diff in chat",
 );
 

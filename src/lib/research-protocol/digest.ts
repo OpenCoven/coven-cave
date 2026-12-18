@@ -204,10 +204,6 @@ export function copyCanonicalJsonValue<T>(value: T): T {
   return copyCanonicalJsonValueAtPath(value, "$", new WeakSet<object>()) as T;
 }
 
-export function copyCanonicalJson(value: unknown): unknown {
-  return copyCanonicalJsonValue(value);
-}
-
 function stringifyJsonPrimitive(value: string | number): string {
   const serialized = JSON.stringify(value);
   if (typeof serialized !== "string") {

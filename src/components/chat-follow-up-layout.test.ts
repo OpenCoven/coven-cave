@@ -10,12 +10,7 @@ const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8
 const nextPaths = readFileSync(new URL("../lib/next-paths.ts", import.meta.url), "utf8");
 
 assert.doesNotMatch(styles, /\.cave-chat-followups/, "composer-only recommendation layout is removed");
-assert.match(
-  styles,
-  /\.cave-followup-card__separator \{[\s\S]*?display: none;/,
-  "historical cards keep the separator hidden and retain their full detail layout",
-);
-assert.match(styles, /\.cave-followup-cards__grid \{[\s\S]*?grid-auto-flow: column;/, "the shared card component retains its independent layout");
+assert.doesNotMatch(styles, /\.cave-followup-cards?\b/, "retired cards leave no transcript styling");
 assert.doesNotMatch(
   chatView,
   /extractNextPaths\([^;]+\.suggestions\.slice\(0,\s*4\)/,

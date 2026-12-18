@@ -72,11 +72,11 @@ assert.equal("source" in githubTransport, false, "API identities omit generator-
 const expectedAssets = [...new Set(Object.values(registry.entries)
   .filter((logo) => logo.kind === "brand")
   .map((logo) => path.basename(logo.assetPath)))].sort();
-assert.deepEqual(
-  await readFile(path.join(root, "public/marketplace-logos/opencoven.png")),
-  await readFile(path.join(root, "assets/brand/coven-logo.png")),
-  "Coven listings reuse the canonical OpenCoven logo without modification",
-);
+for (const [name, logo] of Object.entries(registry.entries)) {
+  if (!/^(?:open)?coven-/.test(name)) continue;
+  assert.equal(logo.assetPath, "/marketplace-logos/opencoven.png");
+  assert.equal(logo.source, "public/marketplace-logos/opencoven.png");
+}
 const actualAssets = (await readdir(path.join(root, "public/marketplace-logos")))
   .filter((name) => name.endsWith(".png"))
   .sort();
@@ -112,12 +112,16 @@ assert.match(
   /\{ \.\.\.bundled, \.\.\.logo, assetPath: logo\.assetPath \?\? bundled\.assetPath \}/,
 );
 
+for (const name of ["marketplace-card", "skill-explore-card"]) {
+  const source = await readFile(path.join(root, "src/components/marketplace", name + ".tsx"), "utf8");
+  assert.match(source, /<MarketplaceEntryButton\b/, `${name} opens details through the shared entry`);
+}
+
 for (const file of [
-  "src/components/marketplace/marketplace-card.tsx",
+  "src/components/marketplace/marketplace-entry-button.tsx",
   "src/components/marketplace/marketplace-detail.tsx",
   "src/components/marketplace/craft-detail.tsx",
   "src/components/marketplace/knowledge-pack-detail.tsx",
-  "src/components/marketplace/skill-explore-card.tsx",
   "src/components/marketplace/skill-explore-drawer.tsx",
 ]) {
   const source = await readFile(path.join(root, file), "utf8");

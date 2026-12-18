@@ -462,4 +462,23 @@ assert.equal(
   assert.match(withGitHub, /\nhello$/, "the user prompt still closes the block");
 }
 
+// The workflow builder directive (#6821) rides only on a chat attached to the
+// builder, and never on projectless generation surfaces.
+{
+  const workflowBuilder = {
+    flowId: "draft-1",
+    name: "Digest",
+    revision: 2,
+    status: "draft" as const,
+    nodes: [{ id: "manual", type: "trigger.manual", name: "Manual Trigger", params: {} }],
+    edges: [],
+    humanEdits: [],
+  };
+  assert.doesNotMatch(buildPromptWithResponseControls("hello", {}), /<workflow_builder>|coven:flow-ops/);
+  const attached = buildPromptWithResponseControls("hello", { workflowBuilder });
+  assert.match(attached, /<workflow_builder>[\s\S]*coven:flow-ops[\s\S]*<\/workflow_builder>\n\n<next_paths>/);
+  assert.match(attached, /\nhello$/);
+  assert.equal(buildPromptWithResponseControls("hi", { workflowBuilder }, { origin: "canvas" }), "hi");
+}
+
 console.log("chat-send-models.test.ts: ok");

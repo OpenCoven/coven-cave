@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   lstat,
-  mkdtemp,
   readFile,
   readdir,
   rm,
@@ -13,6 +12,7 @@ import { join, resolve } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import test, { type TestContext } from "node:test";
 import { runInNewContext } from "node:vm";
+import { exclusivityFindings, sanitizedWindowsAclProbeTimeout, windowsAclProbeTimedOut, windowsAclProbeTimeoutStage } from "./path-ownership.ts";
 
 import {
   CLIENT_V1_DISCOVERY_FILE,
@@ -21,18 +21,9 @@ import {
   removeClientV1DiscoveryRecord,
   validateClientV1DiscoveryRecord,
 } from "./discovery.ts";
+import { ownedScratchRoot } from "./testing/owned-scratch-root.ts";
 
-const scratchPrefix = resolve(process.cwd(), ".scratch-client-v1-discovery-");
-
-async function withOwnedRoot(run: (root: string) => Promise<void>): Promise<void> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    await run(root);
-  } finally {
-    assert.equal(resolve(root).startsWith(scratchPrefix), true);
-    await rm(root, { recursive: true, force: true });
-  }
-}
+const withOwnedRoot = ownedScratchRoot(".scratch-client-v1-discovery-");
 
 function record(overrides: Record<string, unknown> = {}) {
   return {
@@ -414,8 +405,16 @@ test("refuses to publish or remove a discovery record a foreign Windows principa
   });
 });
 
+async function readStandaloneServerSource(): Promise<string> {
+  const [discoverySrc, serverSrc] = await Promise.all([
+    readFile(resolve(process.cwd(), "src/lib/server/standalone-client-v1-discovery.ts"), "utf8"),
+    readFile(resolve(process.cwd(), "server.ts"), "utf8"),
+  ]);
+  return `${discoverySrc}\n${serverSrc}`;
+}
+
 test("server lifecycle publishes only from listener readiness and performs nonce-safe shutdown cleanup", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   const listen = source.indexOf("server.listen(port, hostname");
   const publish = source.indexOf("publishStandaloneClientV1DiscoveryRecord", listen);
 
@@ -462,7 +461,7 @@ test("server lifecycle publishes only from listener readiness and performs nonce
 });
 
 test("server refuses to replace a live foreign discovery record and records its publication outcome (#5517)", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   assert.match(source, /\| "target-owned-by-live-instance";/u, "the refusal has its own failure category");
   const publish = source.indexOf("function publishStandaloneClientV1DiscoveryRecord(");
   const occupantCheck = source.indexOf("readLiveForeignDiscoveryOccupant(path)", publish);
@@ -493,7 +492,7 @@ test("server refuses to replace a live foreign discovery record and records its 
 });
 
 test("standalone authority boot is default-off, one-key, public-only, and fail-closed", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
   const prepare = source.indexOf("await app.prepare()");
   const parse = source.indexOf("parseStandaloneClientV1AuthorityMode(");
   const generate = source.indexOf("suite.kem.generateKeyPair()");
@@ -571,11 +570,8 @@ test("standalone authority boot is default-off, one-key, public-only, and fail-c
 });
 
 test("the standalone server enforces ownership on Windows with this module's script", async () => {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
 
-  // `--bundle=false` keeps server.mjs from importing path-ownership.ts, so the
-  // guard is inlined; these assertions are what stops the copy rotting back
-  // into the version that passed unconditionally on win32.
   assert.doesNotMatch(
     source,
     /typeof process\.getuid === "function" && metadata\.uid !== process\.getuid\(\)/,
@@ -596,59 +592,14 @@ test("the standalone server enforces ownership on Windows with this module's scr
     "utf8",
   );
 
-  // Compare every part of the copy that can drift, not just the PowerShell.
-  // The script text alone leaves three holes, each of which silently disarms
-  // the standalone server while this test stays green: the trusted-SID
-  // constants (the script names them by IDENTIFIER, so changing a value in one
-  // file only is invisible to a text compare), the JS-side verification that
-  // turns the report into a refusal, and the ACE filter inside it.
   const region = (text: string, what: string, pattern: RegExp): string => {
     const match = pattern.exec(text);
     assert.ok(match, `${what} must define ${pattern.source.slice(0, 40)}…`);
     return (match![1] ?? match![0])!;
   };
-  const parts: [string, RegExp][] = [
-    ["the inlined ACL script", /const WINDOWS_ACL_SCRIPT = `([\s\S]*?)`;/],
-    ["the trusted SYSTEM SID", /const WINDOWS_SYSTEM_SID = "([^"]+)";/],
-    ["the trusted Administrators SID", /const WINDOWS_ADMINISTRATORS_SID = "([^"]+)";/],
-    ["the OWNER RIGHTS SID", /const WINDOWS_OWNER_RIGHTS_SID = "([^"]+)";/],
-    ["the writable-rights mask", /const WINDOWS_WRITABLE_RIGHTS_MASK = ([^;]+);/],
-    ["the ACL subprocess timeout", /const WINDOWS_ACL_PROBE_TIMEOUT_MS = ([^;]+);/],
-    ["the ACL subprocess attempt bound", /const WINDOWS_ACL_PROBE_MAX_ATTEMPTS = ([^;]+);/],
-    ["the ACL diagnostic stages", /const WINDOWS_ACL_PROBE_STAGES = new Set\(\[[\s\S]*?\]\);/],
-    [
-      "the ACL timeout-stage registry",
-      /const windowsAclProbeTimeoutStages = new WeakMap<object, string>\(\);/,
-    ],
-    [
-      "the ACL timeout sanitizer",
-      /function sanitized(?:Standalone)?WindowsAclProbeTimeout\([\s\S]*?\n\}/,
-    ],
-    ["the trusted-principal set", /const trusted = new Set\(\[[^\]]*\]\);/],
-    [
-      "the exclusivity findings",
-      /if \(report\.owner !== report\.self\) \{[\s\S]*?if \(foreign\.length > 0\) \{[\s\S]*?\n {2}\}/,
-    ],
-    // The waiver (cave-37fxr) is the one thing in here that can ADMIT a path,
-    // so a copy that drifts is a copy that opts out on terms the module never
-    // agreed to — a laxer token, a shorter reason, a note that forgets to say
-    // a read-and-shared DACL is not covered.
-    ["the waiver variable", /const UNVERIFIED_OWNERSHIP_ENV = "([^"]+)";/],
-    ["the waiver reason variable", /const UNVERIFIED_OWNERSHIP_REASON_ENV = "([^"]+)";/],
-    ["the waiver token", /const UNVERIFIED_OWNERSHIP_TOKEN = "([^"]+)";/],
-    ["the minimum reason length", /const UNVERIFIED_OWNERSHIP_MIN_REASON = (\d+);/],
-    ["the waiver resolver", /function resolveUnverifiedOwnershipWaiver\([\s\S]*?\n\}/],
-    ["the unreadable-DACL refusal", /function unverifiableOwnershipRefusal\([\s\S]*?\n\}/],
-    ["the waived-path disclosure", /function unverifiedOwnershipDisclosure\([\s\S]*?\n\}/],
-    ["the shared-DACL refusal", /function sharedOwnershipRefusal\([\s\S]*?\n\}/],
-  ];
-  for (const [what, pattern] of parts) {
-    assert.equal(
-      region(source, "server.ts", pattern),
-      region(moduleSource, "path-ownership.ts", pattern),
-      `${what} must stay identical to the module server.mjs cannot import`,
-    );
-  }
+  assert.match(source, /import \{[\s\S]*?WINDOWS_ACL_SCRIPT,[\s\S]*?\} from "\.\/client-v1\/path-ownership\.ts"/);
+  assert.match(source, /const findings = exclusivityFindings\(report\)/);
+  assert.doesNotMatch(source, /const WINDOWS_ACL_SCRIPT =/);
   const windowsAclScript = region(
     moduleSource,
     "path-ownership.ts",
@@ -710,7 +661,7 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
   // is the only surface the record serves, and the request-side guard refuses
   // every client v1 call on such a host anyway, so withholding the record
   // costs exactly the surface that cannot be secured and nothing else.
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readStandaloneServerSource();
 
   const listenBlock = /server\.listen\(port, hostname, \(\) => \{[\s\S]*?\n\}\);/.exec(source);
   assert.ok(listenBlock, "server.ts must define the listener-readiness callback");
@@ -746,7 +697,7 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
   );
   assert.match(
     reporter![0],
-    /CLIENT V1 DISABLED/,
+    /CLIENT V1 DISCOVERY UNAVAILABLE/,
     "the banner must name what is off, not merely that something failed",
   );
   assert.match(
@@ -757,7 +708,10 @@ test("a client-v1 discovery failure degrades that surface instead of killing the
 });
 
 async function standalonePublisher(overrides: Record<string, unknown> = {}) {
-  const source = await readFile(resolve(process.cwd(), "server.ts"), "utf8");
+  const source = await readFile(
+    resolve(process.cwd(), "src/lib/server/standalone-client-v1-discovery.ts"),
+    "utf8",
+  );
   const start = source.indexOf("const standaloneVerifiedWindowsPaths");
   const end = source.indexOf("function removeStandaloneClientV1DiscoveryRecord");
   const reporter = /function reportClientV1DiscoveryUnavailable\([\s\S]*?\n\}/.exec(source);
@@ -790,6 +744,7 @@ async function standalonePublisher(overrides: Record<string, unknown> = {}) {
       warn: (...args: unknown[]) => messages.push(args.join(" ")),
     },
     clientV1DiscoveryFile: () => target,
+    standaloneCaveHome: () => root,
     mkdirSync: () => {},
     lstatSync: metadata,
     realpathSync: () => root,
@@ -813,10 +768,10 @@ async function standalonePublisher(overrides: Record<string, unknown> = {}) {
     WINDOWS_ACL_PROBE_TIMEOUT_MS: 12_000,
     WINDOWS_ACL_PROBE_MAX_ATTEMPTS: 2,
     WINDOWS_ACL_PUBLICATION_BUDGET_MS: 24_000,
-    WINDOWS_SYSTEM_SID: "system",
-    WINDOWS_ADMINISTRATORS_SID: "admins",
-    WINDOWS_OWNER_RIGHTS_SID: "owner-rights",
-    WINDOWS_WRITABLE_RIGHTS_MASK: 0x500d_0156,
+    exclusivityFindings,
+    windowsAclProbeTimedOut,
+    windowsAclProbeTimeoutStage,
+    sanitizedWindowsAclProbeTimeout,
     UNVERIFIED_OWNERSHIP_ENV: "COVEN_CAVE_ALLOW_UNVERIFIED_CLIENT_V1_OWNERSHIP",
     UNVERIFIED_OWNERSHIP_TOKEN: "test-waiver-token",
     UNVERIFIED_OWNERSHIP_REASON_ENV: "COVEN_CAVE_UNVERIFIED_CLIENT_V1_OWNERSHIP_REASON",
@@ -838,9 +793,9 @@ test("standalone Windows discovery enforces OWNER RIGHTS access masks", async ()
     removed: [],
     aces: [
       { sid: "self", type: "Allow", rights: 0x001f_01ff },
-      { sid: "system", type: "Allow", rights: 0x001f_01ff },
-      { sid: "admins", type: "Allow", rights: 0x001f_01ff },
-      { sid: "owner-rights", type: "Allow", rights },
+      { sid: "S-1-5-18", type: "Allow", rights: 0x001f_01ff },
+      { sid: "S-1-5-32-544", type: "Allow", rights: 0x001f_01ff },
+      { sid: "S-1-3-4", type: "Allow", rights },
     ],
   });
   const process = {
@@ -923,8 +878,35 @@ test("standalone publication reports fixed refusal categories without raw cause 
       `[cave] client-v1 discovery publication refused: ${category}`,
     );
     assert.doesNotMatch(runtime.messages.join("\n"), /private/i);
-    assert.match(runtime.messages.join("\n"), /CLIENT V1 DISABLED/);
-    assert.match(runtime.messages.join("\n"), /Everything else on this server is running normally/);
+    assert.match(runtime.messages.join("\n"), /CLIENT V1 DISCOVERY UNAVAILABLE/);
+    assert.match(runtime.messages.join("\n"), /web UI remains available/);
+    assert.doesNotMatch(runtime.messages.join("\n"), /DACL/);
+  }
+});
+
+test("a live owner keeps its record and only a validated destination reaches the banner", async () => {
+  for (const [endpoint, expected] of [
+    ["http://[::1]:3020", "Paired clients find http://[::1]:3020"],
+    ["http://localhost:3020/", "Paired clients find http://localhost:3020"],
+    ["http://private@127.0.0.1:3020", "no valid loopback endpoint"],
+    ["http://private.example:3020", "no valid loopback endpoint"],
+    ["http://127.0.0.1:3020/?private=value", "no valid loopback endpoint"],
+  ] as const) {
+    const runtime = await standalonePublisher({
+      process: { pid: 4310, platform: "darwin", getuid: () => 1001, kill: () => true, env: {} },
+      readFileSync: () => JSON.stringify(record({ pid: 3020, endpoint })),
+    });
+    assert.throws(() => runtime.publish("http://127.0.0.1:4310"), (error) => {
+      runtime.report(error);
+      return true;
+    });
+    const banner = runtime.messages.join("\n");
+    assert.ok(banner.includes(expected), banner);
+    assert.match(banner, /pid 3020/);
+    assert.match(banner, /COVEN_CAVE_HOME=.*cave-4310.* COVEN_CAVE_PORT=4310 node --experimental-strip-types server.ts/);
+    assert.doesNotMatch(banner, /DACL|waiver|private|Repair the path/);
+    assert.equal(runtime.published(), false);
+    assert.deepEqual(runtime.writes, []);
   }
 });
 
@@ -957,6 +939,7 @@ test("standalone Windows owner observations distinguish unreadable and shared wi
       assert.ok(runtime.messages.includes(
         `[cave] client-v1 discovery publication refused: ${label}-owner-${verdict}`,
       ));
+      assert.equal(runtime.messages.join("\n").includes("test-waiver-token"), verdict === "unverified");
       assert.doesNotMatch(runtime.messages.join("\n"), /private|foreign/);
     }
   }
@@ -1097,7 +1080,7 @@ test("standalone Windows discovery attributes repeated timeouts without leaking 
   assert.equal((failure.cause as NodeJS.ErrnoException).code, "ETIMEDOUT");
   assert.equal("cmd" in failure.cause, false);
   assert.equal("stderr" in failure.cause, false);
-  assert.doesNotMatch(failure.cause.stack ?? "", /private/u);
+  assert.doesNotMatch(failure.cause.stack ?? "", /private repeated timeout|private command|private stderr/u);
   runtime.report(failure);
   assert.equal(attempts, 2);
   assert.equal(runtime.published(), false);

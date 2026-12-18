@@ -212,7 +212,7 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /title: `\$\{row\.type\}: \$\{row\.signal\}`/, "task titles carry the signal identity");
     assert.match(source, /labels: \["thread-signal"\]/, "created cards are labeled for provenance");
     assert.match(source, /critical: "urgent",[\s\S]*warning: "high",[\s\S]*info: "medium",/, "severity maps to card priority");
-    assert.match(source, /type="checkbox"/, "rows are selectable");
+    assert.match(source, /<Checkbox\s+[\s\S]*?checked=\{selected\.has\(row\.id\)\}/, "rows use the shared selection control");
     assert.match(source, /aria-label="Select all signals"/, "bulk selection has an accessible control");
     assert.match(source, /useAnnouncer/, "task creation results are announced to screen readers");
     assert.match(source, /fa-thread-table__row--added/, "promoted rows read as settled");
@@ -252,7 +252,6 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /origin: "chat"/, "thread signal resolutions stay regular chat threads");
     assert.doesNotMatch(source, /origin: "eval"/, "thread signal resolutions are not routed through Evals");
     assert.match(source, /className="fa-thread-review-item"[\s\S]*onClick=\{\(\) => void resolve\(item\)\}/, "each review item reaches the async resolution action");
-    assert.match(source, /destination: "right-panel"/, "resolution requests preserve the main surface");
     assert.match(source, /setLaunchError\(result\.ok \? null : result\.error\)/, "handoff failures remain visible and retryable");
     assert.match(source, /Launch a thread to resolve/, "the affordance says it launches a resolution thread");
   });

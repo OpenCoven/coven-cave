@@ -1,11 +1,16 @@
-import { rename, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 
 import { invalidateCachedStore } from "./store-read-cache.ts";
 
 const TRANSIENT_RENAME_ERRORS = new Set(["EACCES", "EBUSY", "EPERM"]);
 
-async function renameReplacing(source: string, target: string): Promise<void> {
+export async function renameWithTransientRetry(
+  source: string,
+  target: string,
+  move: (source: string, target: string) => Promise<void> = rename,
+): Promise<void> {
   // Windows can transiently return EPERM/EBUSY when several unique temp files
   // race to replace the same destination. The source remains intact after that
   // failure, so retrying the same atomic rename is safe. Persistent failures
@@ -13,7 +18,7 @@ async function renameReplacing(source: string, target: string): Promise<void> {
   // bounded retry window and are cleaned up by the caller.
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await rename(source, target);
+      await move(source, target);
       return;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code ?? "";
@@ -44,7 +49,7 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array): 
     // byte-for-byte. Keeping the binary path here lets image/file stores share
     // the same unique-temp + rename safety as JSON stores.
     await writeFile(tmp, data);
-    await renameReplacing(tmp, path);
+    await renameWithTransientRetry(tmp, path);
     // Any cached read of this path is stale by construction now. The stat key
     // in store-read-cache would catch the change on the next read regardless;
     // dropping it here is what makes a same-process write-then-read exact
@@ -62,4 +67,42 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array): 
 /** {@link writeFileAtomic} for JSON values — pretty-printed with 2-space indent. */
 export async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
   await writeFileAtomic(path, JSON.stringify(value, null, 2));
+}
+
+/** Finish a byte write to an already-open file, including partial writes. */
+export async function writeAllFileBytes(
+  handle: FileHandle,
+  bytes: Uint8Array,
+  noProgressMessage: string,
+): Promise<void> {
+  let offset = 0;
+  while (offset < bytes.byteLength) {
+    const { bytesWritten } = await handle.write(bytes, offset, bytes.byteLength - offset, null);
+    if (bytesWritten <= 0) throw new Error(noProgressMessage);
+    offset += bytesWritten;
+  }
+}
+
+// Preserve directory durability where the filesystem supports it.
+export async function syncDirectory(directory: string): Promise<void> {
+  let handle: FileHandle | null = null;
+  try {
+    handle = await open(directory, constants.O_RDONLY);
+    await handle.sync();
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (!["EINVAL", "EISDIR", "ENOTSUP"].includes(code)) throw error;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
+/** A private FIFO for one store that stays usable after a failed write. */
+export function createTransactionQueue() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = tail.then(operation);
+    tail = next.catch(() => undefined);
+    return next;
+  };
 }

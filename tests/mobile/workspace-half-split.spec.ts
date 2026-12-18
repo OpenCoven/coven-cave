@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BUILT_IN_WORKSPACE_PAGE_IDS } from "../../src/lib/workspace-page-registry";
+import { BUILT_IN_WORKSPACE_PAGE_IDS, workspacePageDefinition } from "../../src/lib/workspace-page-registry";
 
 for (const pageId of BUILT_IN_WORKSPACE_PAGE_IDS) {
   test(`${pageId} uses the container-width tab fallback`, async ({ page }) => {
@@ -14,7 +14,7 @@ for (const pageId of BUILT_IN_WORKSPACE_PAGE_IDS) {
       window.localStorage.setItem("cave:onboarding:dismissed", "1");
     });
 
-    const reference = pageId === "home" ? "board" : "home";
+    const reference = workspacePageDefinition(pageId)?.canonicalId === "board" ? "inbox" : "board";
     await page.goto(
       `/?demo=1&mode=${encodeURIComponent(pageId)}&split=${encodeURIComponent(reference)}&splitSide=right`,
       { waitUntil: "domcontentloaded", timeout: 60_000 },

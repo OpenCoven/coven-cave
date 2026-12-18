@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
-const chat = read("./chat-view.tsx");
-const home = read("./home-composer.tsx");
+const chat = [read("./chat-view.tsx"), read("./chat-view-error-strip.tsx")].join("\n");
 const sessionHeader = read("./chat-session-header.tsx");
 const emptyState = read("./chat-empty-state.tsx");
 
@@ -20,7 +19,7 @@ assert.match(
 );
 assert.match(
   chat,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
+  /const activeProjectRoot = explicitNoProject \? "" :\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
   "an authorized worktree should keep its runtime root while the parent project stays selected",
 );
 assert.match(
@@ -87,7 +86,7 @@ assert.match(
 );
 assert.match(
   chat,
-  /\{onConfirmFolder \? \([\s\S]{0,400}onClick=\{onConfirmFolder\}[\s\S]{0,100}disabled=\{confirmingFolder \|\| busy\}[\s\S]{0,700}"Confirm folder"/,
+  /\{onConfirmFolder \? \(\s*<Button [^>]*loading=\{confirmingFolder\} disabled=\{busy\} onClick=\{onConfirmFolder\}>[\s\S]{0,120}"Confirm folder"/,
   "the strip's Confirm folder disables while the prompt is open or a send is running",
 );
 // The Touch ID prompt can stay open while the person keeps working: the
@@ -102,11 +101,7 @@ assert.match(
 assert.match(chat, /const projectRootForRequest = requestedProjectRoot;\s*sendGenerationRef\.current \+= 1;\s*setBusy\(true\);/, "every send bumps the generation");
 const resets = chat.match(/setProjectsFixNeeded\(false\);\s*setFolderConfirm\(null\);/g) ?? [];
 assert.ok(resets.length >= 2, "a new send and Dismiss should both clear the confirm target");
-assert.doesNotMatch(
-  chat,
-  /\ballowNoProject\b/,
-  "Chat project pickers should not offer a project-free launch",
-);
+assert.match(chat, /allowNoProject=\{false\}/, "chat requires a project");
 assert.doesNotMatch(
   sessionHeader,
   /\ballowNoProject\b/,
@@ -128,34 +123,6 @@ assert.match(
   "the voice control should be disabled without a launchable project",
 );
 
-assert.match(
-  home,
-  /project: CaveProject \| null;[\s\S]*actingFamiliarId: string \| null;[\s\S]*onRequestActingFamiliar:[\s\S]*onValidateActingFamiliar:/,
-  "Home should consume shell-owned project and acting-familiar authority",
-);
-assert.doesNotMatch(
-  home,
-  /projectsLoading|projectsError|projectsLoadedSuccessfully|projectLaunchReady/,
-  "Home should not recreate shell-owned project loading or eligibility state",
-);
-assert.doesNotMatch(home, /\ballowNoProject\b/, "Home should not offer No project for Chat launch");
-assert.doesNotMatch(
-  home,
-  /noProjectId:\s*NO_PROJECT_ID/,
-  "Home's alternate project menu should not offer No project",
-);
-assert.match(
-  home,
-  /if \(!isOmnigentRun && !project\) \{[\s\S]{0,300}?return;\s*\}[\s\S]{0,300}?const actionFamiliar = await resolveActionFamiliar/,
-  "Home project-bound submits should fail before requesting an actor or clearing the draft",
-);
-assert.match(
-  home,
-  // The no-project block also asks the shell for a project (#5982), so the
-  // window before `return` allows for that one extra call.
-  /if \(!project\) \{[\s\S]{0,220}?return;\s*\}[\s\S]{0,260}?resolveActionFamiliar\("Start voice call"\)[\s\S]{0,300}?onValidateActingFamiliar[\s\S]{0,180}?setVoiceCallPending\(true\)/,
-  "Home voice should require the shell project and validated actor before setting mint state",
-);
 
 
 console.log("chat-project-launch-gate.test.ts: ok");

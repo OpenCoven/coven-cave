@@ -63,9 +63,9 @@ update it whenever SSL.com reissues or renews the certificate.
 
 GitHub's [secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
 and [variable](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables)
-guides cover the repository settings UI. Do not merge the signing gate or start
+guides cover the repository settings UI. The signing gate is on `main` (#5986). Do not start
 a release until all five inputs are present and the validated publisher name
-is confirmed. Check presence by name only:
+is confirmed; the Windows leg fails before its build otherwise. Check presence by name only:
 
 ```bash
 gh api repos/OpenCoven/coven-cave/actions/secrets --jq '.secrets[].name'
@@ -88,7 +88,7 @@ row above and still builds and measures the unsigned MSI.
 
 ## Activate and prove
 
-After enrollment, merge the reviewed signing-gate PR. First run the Windows
+After enrollment, first run the Windows
 diagnostics-only release dispatch to check the build budget without publishing;
 that mode intentionally skips signing. Then perform a controlled signed release
 through the existing candidate and final release sequence. The Windows job

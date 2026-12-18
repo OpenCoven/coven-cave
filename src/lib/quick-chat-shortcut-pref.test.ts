@@ -45,6 +45,6 @@ test("the Settings toggle is desktop-only and goes through the shell", () => {
   const toggle = settings.slice(settings.indexOf("function QuickChatShortcutToggle"), settings.indexOf("// Stop phrases are a safety valve"));
   assert.match(toggle, /const desktop = useIsTauriDesktop\(\);[\s\S]*if \(!desktop\) return null;/, "the browser and phone never show it");
   assert.match(toggle, /await setQuickChatShortcutEnabled\(next\)/, "the toggle asks the shell before saving");
-  assert.match(toggle, /role="switch"[\s\S]*aria-checked=\{enabled\}/, "it is an accessible switch");
+  assert.match(toggle, /<Switch\b[\s\S]*checked=\{enabled\}/, "it is an accessible switch");
   assert.match(settings, /<StopPhraseField \/>\s*<QuickChatShortcutToggle \/>/, "it sits in the Chat group");
 });

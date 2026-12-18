@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ProjectPicker } from "@/components/project-picker";
-import { NO_PROJECT_ID } from "@/lib/chat-projects";
+import { Button } from "@/components/ui/button";
 import { useProjects } from "@/lib/use-projects";
 import { publishQueueProjectSelection } from "@/lib/queue-project-selection";
 
@@ -26,7 +26,7 @@ export function QueueProjectSetup({
   selectedProjectId?: string | null;
   onSelected?: (readiness: QueueReadinessView) => void;
 }) {
-  const { projects, loading, createProject, createProjectOrThrow } = useProjects();
+  const { projects, loading, error: projectsError, reload, createProject, createProjectOrThrow } = useProjects();
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestGeneration = useRef(0);
@@ -62,16 +62,24 @@ export function QueueProjectSetup({
   };
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="fwq-project-setup">
       <ProjectPicker
         projects={projects}
-        value={selectedProjectId ?? NO_PROJECT_ID}
+        value={selectedProjectId ?? null}
+        defaultToFirst={false}
         onChange={(projectId) => void selectProject(projectId)}
         createProject={createProject}
         createProjectOrThrow={createProjectOrThrow}
         disabled={loading || selecting}
         ariaLabel="Choose Queue project"
       />
+      {loading || selecting ? <p role="status">{selecting ? "Checking repository…" : "Loading projects…"}</p> : null}
+      {projectsError ? (
+        <div role="alert">
+          <p>{projectsError}</p>
+          <Button size="sm" variant="ghost" leadingIcon="ph:arrow-clockwise" onClick={reload}>Retry project list</Button>
+        </div>
+      ) : !loading && !projects.length ? <p>Choose “Add project” in the picker to select a repository folder.</p> : null}
       {error ? (
         <p className="text-[length:var(--text-xs)] text-[var(--color-danger)]" role="alert">
           {error}

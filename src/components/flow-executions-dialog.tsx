@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure, DisclosureSection } from "@/components/ui/disclosure";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -181,40 +182,39 @@ export function FlowExecutionsDialog({
                 {group.runs.map((run) => {
                   const runSessions = sessionsByRun.get(run.id) ?? [];
                   return (
-                  <details key={run.id} open={selectedRunId === run.id || undefined} className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-3">
-                    <summary className="focus-ring cursor-pointer text-[length:var(--text-sm)] text-[var(--text-primary)]">
-                      {run.iteration != null ? `Iteration ${run.iteration}` : run.flowName || run.flowId}
-                      {" · "}{run.status}{" · "}<time dateTime={run.startedAt}>{run.startedAt}</time>
-                    </summary>
-                    <div className="mt-3 flex flex-col gap-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
-                      <p className="break-words">Run {run.id}</p>
-                      {run.summary ? <p className="whitespace-pre-wrap">{run.summary}</p> : null}
-                      {run.steps.length ? (
-                        <ol className="flex flex-col gap-2" aria-label="Execution steps">
-                          {run.steps.map((step, index) => (
-                            <li key={`${step.id}:${index}`}>
-                              <span>{step.id} · {step.status}</span>
-                              {step.detail ? <p className="whitespace-pre-wrap">{step.detail}</p> : null}
-                            </li>
-                          ))}
-                        </ol>
-                      ) : <p>{run.redacted ? "Step details were not retained." : "No step details reported."}</p>}
-                      {runSessions.length ? runSessions.map((execution) => (
-                        <div key={execution.id} className="flex flex-col gap-2">
-                          <p className="break-words">
-                            {execution.title || `Execution ${execution.id}`}
-                            {execution.familiarId ? ` · ${execution.familiarId}` : ""}
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="xs" onClick={() => setSelectedSessionId(execution.id)}>View transcript</Button>
-                            <Button size="xs" variant="ghost" loading={discussion.busy} onClick={() => void discussion.discuss(execution.id)}>
-                              Discuss in Chat
-                            </Button>
+                  <Disclosure key={`${run.id}-${selectedRunId === run.id}`} defaultOpen={selectedRunId === run.id || undefined} className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-3" summary={<>{run.iteration != null ? `Iteration ${run.iteration}` : run.flowName || run.flowId}
+                      </>} preview={<>{run.status} · <time dateTime={run.startedAt}>{run.startedAt}</time></>}>
+                    <DisclosureSection>
+                      <div className="mt-3 flex flex-col gap-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
+                        <p className="break-words">Run {run.id}</p>
+                        {run.summary ? <p className="whitespace-pre-wrap">{run.summary}</p> : null}
+                        {run.steps.length ? (
+                          <ol className="flex flex-col gap-2" aria-label="Execution steps">
+                            {run.steps.map((step, index) => (
+                              <li key={`${step.id}:${index}`}>
+                                <span>{step.id} · {step.status}</span>
+                                {step.detail ? <p className="whitespace-pre-wrap">{step.detail}</p> : null}
+                              </li>
+                            ))}
+                          </ol>
+                        ) : <p>{run.redacted ? "Step details were not retained." : "No step details reported."}</p>}
+                        {runSessions.length ? runSessions.map((execution) => (
+                          <div key={execution.id} className="flex flex-col gap-2">
+                            <p className="break-words">
+                              {execution.title || `Execution ${execution.id}`}
+                              {execution.familiarId ? ` · ${execution.familiarId}` : ""}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button size="xs" onClick={() => setSelectedSessionId(execution.id)}>View transcript</Button>
+                              <Button size="xs" variant="ghost" loading={discussion.busy} onClick={() => void discussion.discuss(execution.id)}>
+                                Discuss in Chat
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      )) : <p>No transcript session recorded.</p>}
-                    </div>
-                  </details>
+                        )) : <p>No transcript session recorded.</p>}
+                      </div>
+                    </DisclosureSection>
+                  </Disclosure>
                   );
                 })}
               </section>

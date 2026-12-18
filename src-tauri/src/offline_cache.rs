@@ -59,6 +59,7 @@
 //! cache then reads as undecryptable, purges itself, and refills — degraded,
 //! but never wrong. macOS and Windows use their persistent native stores.
 
+use super::wall_clock::{now_unix_ms, unix_millis_saturated};
 use super::*;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
@@ -68,7 +69,7 @@ use sha2::Sha256;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use tauri::Webview;
 use zeroize::Zeroizing;
 
@@ -224,14 +225,6 @@ pub(super) struct OfflineCacheContext {
     root: PathBuf,
     instance_id: String,
     secret: Zeroizing<[u8; KEY_BYTES]>,
-}
-
-fn now_unix_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .min(u128::from(u64::MAX)) as u64
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -641,13 +634,7 @@ fn collect_entries(context: &OfflineCacheContext) -> Result<Vec<EntryFile>, Stri
             files.push(EntryFile {
                 path: entry.path(),
                 bytes: metadata.len(),
-                modified_unix_ms: metadata
-                    .modified()
-                    .unwrap_or(UNIX_EPOCH)
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis()
-                    .min(u128::from(u64::MAX)) as u64,
+                modified_unix_ms: unix_millis_saturated(metadata.modified().unwrap_or(UNIX_EPOCH)),
             });
         }
     }
@@ -734,13 +721,10 @@ fn sweep_staging_files(context: &OfflineCacheContext) {
 }
 
 fn modified_unix_ms(path: &Path) -> u64 {
-    std::fs::metadata(path)
+    let modified = std::fs::metadata(path)
         .and_then(|metadata| metadata.modified())
-        .unwrap_or(UNIX_EPOCH)
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
-        .min(u128::from(u64::MAX)) as u64
+        .unwrap_or(UNIX_EPOCH);
+    unix_millis_saturated(modified)
 }
 
 /// How recently anything under an instance's tree changed.
@@ -1090,7 +1074,7 @@ impl OfflineCacheState {
 }
 
 #[tauri::command]
-pub(super) fn offline_cache_read(
+pub(super) async fn offline_cache_read(
     webview: Webview,
     state: tauri::State<'_, Arc<OfflineCacheState>>,
     scope: String,
@@ -1099,15 +1083,20 @@ pub(super) fn offline_cache_read(
     crate::pty::ensure_trusted_main_caller(&webview, "Offline cache")?;
     validate_name(&scope, "scope")?;
     validate_name(&key, "key")?;
-    let result = state.with_context(|context| Ok(read_entry(context, &scope, &key)))?;
-    if let Some(fault) = result.fault {
-        state.record_fault(fault);
-    }
-    Ok(result)
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = state.with_context(|context| Ok(read_entry(context, &scope, &key)))?;
+        if let Some(fault) = result.fault {
+            state.record_fault(fault);
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|_| "offline cache read task failed".to_string())?
 }
 
 #[tauri::command]
-pub(super) fn offline_cache_write(
+pub(super) async fn offline_cache_write(
     webview: Webview,
     state: tauri::State<'_, Arc<OfflineCacheState>>,
     scope: String,
@@ -1121,12 +1110,17 @@ pub(super) fn offline_cache_write(
     if revision.len() > MAX_REVISION_LEN {
         return Err("offline cache revision is too long".to_string());
     }
+    let state = Arc::clone(state.inner());
     let now = now_unix_ms();
-    state.with_context(|context| write_entry(context, &scope, &key, &payload, &revision, now))
+    tauri::async_runtime::spawn_blocking(move || {
+        state.with_context(|context| write_entry(context, &scope, &key, &payload, &revision, now))
+    })
+    .await
+    .map_err(|_| "offline cache write task failed".to_string())?
 }
 
 #[tauri::command]
-pub(super) fn offline_cache_clear(
+pub(super) async fn offline_cache_clear(
     webview: Webview,
     state: tauri::State<'_, Arc<OfflineCacheState>>,
     scope: Option<String>,
@@ -1135,11 +1129,16 @@ pub(super) fn offline_cache_clear(
     if let Some(scope) = scope.as_deref() {
         validate_name(scope, "scope")?;
     }
-    state.with_context(|context| clear_entries(context, scope.as_deref()))
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        state.with_context(|context| clear_entries(context, scope.as_deref()))
+    })
+    .await
+    .map_err(|_| "offline cache clear task failed".to_string())?
 }
 
 #[tauri::command]
-pub(super) fn offline_cache_delete(
+pub(super) async fn offline_cache_delete(
     webview: Webview,
     state: tauri::State<'_, Arc<OfflineCacheState>>,
     scope: String,
@@ -1148,28 +1147,38 @@ pub(super) fn offline_cache_delete(
     crate::pty::ensure_trusted_main_caller(&webview, "Offline cache")?;
     validate_name(&scope, "scope")?;
     validate_name(&key, "key")?;
-    state.with_context(|context| delete_entry(context, &scope, &key))
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        state.with_context(|context| delete_entry(context, &scope, &key))
+    })
+    .await
+    .map_err(|_| "offline cache delete task failed".to_string())?
 }
 
 #[tauri::command]
-pub(super) fn offline_cache_status(
+pub(super) async fn offline_cache_status(
     webview: Webview,
     state: tauri::State<'_, Arc<OfflineCacheState>>,
 ) -> Result<OfflineCacheStatus, String> {
     crate::pty::ensure_trusted_main_caller(&webview, "Offline cache")?;
-    let (entries, bytes) = state.with_context(|context| {
-        let files = collect_entries(context)?;
-        Ok((files.len(), files.iter().map(|file| file.bytes).sum::<u64>()))
-    })?;
-    Ok(OfflineCacheStatus {
-        schema_version: OFFLINE_CACHE_SCHEMA_VERSION,
-        entries,
-        bytes,
-        max_entries: MAX_ENTRIES,
-        max_entry_bytes: MAX_ENTRY_BYTES,
-        max_total_bytes: MAX_TOTAL_BYTES,
-        faults: state.faults(),
+    let state = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let (entries, bytes) = state.with_context(|context| {
+            let files = collect_entries(context)?;
+            Ok((files.len(), files.iter().map(|file| file.bytes).sum::<u64>()))
+        })?;
+        Ok(OfflineCacheStatus {
+            schema_version: OFFLINE_CACHE_SCHEMA_VERSION,
+            entries,
+            bytes,
+            max_entries: MAX_ENTRIES,
+            max_entry_bytes: MAX_ENTRY_BYTES,
+            max_total_bytes: MAX_TOTAL_BYTES,
+            faults: state.faults(),
+        })
     })
+    .await
+    .map_err(|_| "offline cache status task failed".to_string())?
 }
 
 #[cfg(test)]

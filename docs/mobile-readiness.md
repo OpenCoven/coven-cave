@@ -1,5 +1,8 @@
 # Mobile Readiness — Per-Surface Acceptance Checklist
 
+> **Historical.** `feat/mobile-readiness` merged as #334 on 2026-06-09. This
+> checklist is the pre-merge gate as it was written.
+
 Manual dogfood checklist for the mobile-readiness rollout. Run this on
 a real iPhone (iOS Safari) and a real Pixel (Chrome) before merging
 `feat/mobile-readiness` to `main`, and again after any phase 4–7

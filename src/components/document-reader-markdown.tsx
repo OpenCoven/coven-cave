@@ -1,14 +1,18 @@
 "use client";
 
+import "@/styles/document-reader.css";
+
 import {
   Fragment,
   createContext,
   createElement,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { parse, type Block, type TextSpan } from "@create-markdown/core";
+import { parse, parseInlineContent, type Block, type TextSpan } from "@create-markdown/core";
 import { copyText } from "@/lib/clipboard";
 import { useAnnouncer } from "@/components/ui/live-region";
 
@@ -188,6 +192,16 @@ export function ReaderCodeBlock({
   );
 }
 
+/** A cell holding one name, path or ID with no spaces ("OpenCoven/coven-cave",
+ *  "v0.5.25"). It stays on one line rather than splitting at its hyphens or
+ *  slashes; a longer token still wraps so a runaway value can't widen the
+ *  table without limit (#7073). */
+const SINGLE_TERM_MAX = 40;
+function isSingleTerm(cell: string): boolean {
+  const text = cell.trim();
+  return text.length > 0 && text.length <= SINGLE_TERM_MAX && !/\s/.test(text);
+}
+
 export function ReaderTable({
   headers,
   rows,
@@ -195,19 +209,47 @@ export function ReaderTable({
   headers: string[];
   rows: string[][];
 }) {
+  const wiki = useContext(ReaderWikiLinkContext);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = useState({ before: false, after: false });
+  // A table wider than the column fades at each edge that has more to scroll
+  // to, so cut-off columns read as "keep going" rather than missing (#7073).
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const update = () => {
+      const hidden = frame.scrollWidth - frame.clientWidth;
+      const before = frame.scrollLeft > 1;
+      const after = hidden - frame.scrollLeft > 1;
+      setMore((current) => (current.before === before && current.after === after ? current : { before, after }));
+    };
+    update();
+    frame.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(frame);
+    const table = frame.querySelector("table");
+    if (table) observer?.observe(table);
+    return () => {
+      frame.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, []);
   return (
     <div
+      ref={frameRef}
       className="document-reader__table-frame document-reader__wide-block focus-ring"
       role="region"
       aria-label="Scrollable table"
       tabIndex={0}
+      data-more-before={more.before ? "" : undefined}
+      data-more-after={more.after ? "" : undefined}
     >
       <table>
         <thead>
           <tr>
             {headers.map((header, index) => (
               <th key={`header:${index}`} scope="col">
-                {header}
+                {renderInline(parseInlineContent(header), `header:${index}`, wiki)}
               </th>
             ))}
           </tr>
@@ -216,7 +258,7 @@ export function ReaderTable({
           {rows.map((row, rowIndex) => (
             <tr key={`row:${rowIndex}`}>
               {row.map((cell, cellIndex) => (
-                <td key={`cell:${rowIndex}:${cellIndex}`}>{cell}</td>
+                <td key={`cell:${rowIndex}:${cellIndex}`} data-single-term={isSingleTerm(cell) ? "" : undefined}>{renderInline(parseInlineContent(cell), `cell:${rowIndex}:${cellIndex}`, wiki)}</td>
               ))}
             </tr>
           ))}

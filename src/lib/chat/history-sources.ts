@@ -4,6 +4,7 @@ import {
   offlineConversationWriteNeeded,
   readConversationForPaint,
   recordOfflineConversationWrite,
+  waitForConversationSettlement,
 } from "../conversation-cache.ts";
 import { deleteOfflineCacheEntry, readOfflineCache, writeOfflineCache } from "../offline-cache.ts";
 import type { ConversationHistoryPayload } from "../chat-turn-state.ts";
@@ -37,6 +38,7 @@ export const chatHistorySources: Omit<ChatHistorySources, "subscribeInvalidation
     });
     return pending;
   },
+  waitForSettlement: waitForConversationSettlement,
   loadDurable: async (sessionId) => {
     const cached = await readOfflineCache<ConversationHistoryPayload>("conversation", sessionId);
     return cached?.data.ok && cached.data.conversation ? cached.data : null;

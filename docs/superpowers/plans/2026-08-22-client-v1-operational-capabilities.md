@@ -1,5 +1,7 @@
 # Client v1 Operational Capability Semantics Plan
 
+> **Disposition, 2026-12-09:** Shipped. Capability discovery work merged 2026-08-23 and its tracking issue is closed; operations.ts cites this plan. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 - **Status:** Proposed implementation plan
 - **Date:** 2026-08-22
 - **Cave base audited:** `dbc63f49ab60b7f065ff0d101bd50e37d6f8ff98`

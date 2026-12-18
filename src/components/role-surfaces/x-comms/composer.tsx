@@ -11,6 +11,7 @@
  * a post into a thread without losing what is already there.
  */
 
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -107,7 +108,7 @@ export function Composer({
                   />
                 </span>
                 <span className="x-comms-target-label">{targetRule.label}</span>
-                <input
+                <CovenInput
                   className="x-comms-bare-input"
                   value={draft.target}
                   readOnly={!editable}
@@ -166,7 +167,7 @@ export function Composer({
         >
           notes · local only
         </span>
-        <input
+        <CovenInput
           value={draft.notes}
           placeholder="context for future you — never posted"
           aria-label="Notes, local only"

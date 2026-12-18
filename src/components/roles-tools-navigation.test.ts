@@ -160,10 +160,10 @@ assert.match(
 );
 assert.match(
   marketplaceView,
-  /<SurfaceToolbar[\s\S]*className="surface-compact-header"[\s\S]*filters=\{[\s\S]*<Tabs[\s\S]*search=\{/,
+  /<SurfaceToolbar[\s\S]*className="surface-compact-header"[\s\S]*filters=\{[\s\S]*<PageTabs[\s\S]*search=\{/,
   "Marketplace routes its section filter and scoped search through SurfaceToolbar",
 );
-assert.match(marketplaceView, /<Tabs\s*\n\s*items=\{sectionTabs\}/, "the section bar delegates to the shared Tabs primitive");
+assert.match(marketplaceView, /<PageTabs\s*\n\s*items=\{sectionTabs\}/, "the section bar delegates to the shared Tabs primitive");
 assert.match(marketplaceView, /ariaLabel="Marketplace sections"/, "the section tablist keeps its accessible name");
 assert.match(marketplaceView, /idPrefix="marketplace"/, "idPrefix wires marketplace-tab-* ids + aria-controls to the panels");
 assert.match(marketplaceView, /const sectionTabs = useMemo/, "the header derives live per-section counts for the tab badges");
@@ -320,8 +320,8 @@ const shell = await readFile(new URL("./shell.tsx", import.meta.url), "utf8");
 
 assert.match(
   workspace,
-  /<h1 className="sr-only">\{primaryDefinition\?\.title \?\? "CovenCave"\}<\/h1>/,
-  "Workspace detail must render a visually-hidden h1 naming the active surface (axe page-has-heading-one) — including Role Surface rooms",
+  /<WorkspacePageHeading\s+title=\{primaryDefinition\?\.title \?\? "CovenCave"\}\s+surfaceOwnsHeading=\{primaryDefinition\?\.heading === "surface" && !firstProjectGateOpen\}\s*>/,
+  "Workspace detail must render a visually-hidden h1 naming the active surface (axe page-has-heading-one) — including Role Surface rooms — unless the surface draws its own (#6781)",
 );
 assert.match(
   workspacePageRegistry,

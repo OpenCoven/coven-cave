@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -74,14 +75,6 @@ if (process.platform === "win32") {
   process.env.OPENCLAW_BIN = shimExecutable;
 }
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const events = (await response.text())
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return events;
-}
 
 try {
   const { loadState, saveConfig } = await import("@/lib/cave-config");

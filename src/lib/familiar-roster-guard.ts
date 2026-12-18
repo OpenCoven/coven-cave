@@ -1,3 +1,5 @@
+import { asciiSlug } from "./ascii-slug.ts";
+
 export const INTERNAL_COVEN_FAMILIAR_IDS = new Set([
   "nova",
   "kitty",
@@ -35,11 +37,7 @@ function normalizeName(value: string | null | undefined): string {
 }
 
 function slugName(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+  return asciiSlug(value.trim());
 }
 
 export function isInternalCovenFamiliarName(value: string): boolean {

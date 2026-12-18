@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
   runtimeModelInventoryFreshness,
@@ -36,6 +37,27 @@ const FAMILIAR_BASE = {
 
 const CODEX_MODEL = { id: "openai/gpt-6.1-sol", label: "GPT-6.1 Sol" };
 const CLAUDE_MODEL = { id: "claude-sonnet-5", label: "Claude Sonnet 5" };
+// The Antigravity CLI lists families, each with its own efforts (#6851).
+const AGY_MODELS = [
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", efforts: ["low", "medium", "high"] },
+  { id: "gemini-pro-orchestrator", label: "Orchestrator (Carbon)", efforts: [] },
+];
+const AGY_EFFORT_LABELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high" };
+
+// What /api/chat/model-state reports for a local AGY binding: the selected
+// family's own efforts as `--effort`, and nothing for the runtime default.
+function agyControls(model: string) {
+  const efforts = AGY_MODELS.find((family) => family.id === model)?.efforts ?? [];
+  return efforts.length === 0 ? [] : [{
+    family: "reasoning",
+    label: "Reasoning",
+    delivery: "runtime-cli",
+    parameter: "--effort",
+    values: efforts.map((value) => ({ value, label: AGY_EFFORT_LABELS[value] })),
+    validation: {},
+  }];
+}
 
 // The shape /api/chat/model-state reports for a local Claude binding whose
 // installed coven CLI advertises `--speed` (see model-control-capabilities).
@@ -85,7 +107,28 @@ const CLAUDE_CONTROLS = [
   },
 ];
 
+// A local Claude binding whose Claude Code reports per-model levels: Thinking
+// is applied by the runtime (CLAUDE_CODE_EFFORT_LEVEL) and Speed is gone.
+const CLAUDE_LEVELS: Record<string, string[]> = {
+  "claude-sonnet-5": ["low", "medium", "high", "xhigh", "max"],
+  "claude-sonnet-4-6": ["low", "medium", "high", "max"],
+};
+const LEVEL_LABELS: Record<string, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
+function claudeNativeControls(model: string) {
+  const levels = CLAUDE_LEVELS[model] ?? [];
+  return levels.length === 0 ? [] : [{
+    family: "reasoning",
+    label: "Reasoning",
+    delivery: "runtime-cli",
+    parameter: "CLAUDE_CODE_EFFORT_LEVEL",
+    values: levels.map((value) => ({ value, label: LEVEL_LABELS[value] })),
+    validation: {},
+  }];
+}
+
 type Mutable = {
+  /** Serve Claude's per-model native levels instead of guidance + Speed. */
+  claudeNative?: boolean;
   harness: string;
   /** Opt the Codex fixture into reporting its Thinking control (#5905). */
   codexControls?: boolean;
@@ -111,7 +154,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
   });
   await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: { running: true, availability: "online", target: { mode: "local" } } }));
-  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "p1", name: "Cave", root: "/tmp/cave-models-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "home", name: "Nova workspace", access: "write", root: "/tmp/nova", workspaceFamiliarIds: ["nova"] }, { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture", access: "full", familiarIds: ["nova"], defaultFamiliarId: "nova" }] } }));
   await page.route("**/api/familiars**", (route) => {
     state.familiarsServed += 1;
     return route.fulfill({
@@ -125,7 +168,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     const url = new URL(route.request().url());
     const runtime = decodeURIComponent(url.pathname.split("/").pop() ?? "");
     const models = inventoryAvailable
-      ? runtime === "codex" ? [CODEX_MODEL] : runtime === "claude" ? [CLAUDE_MODEL] : []
+      ? runtime === "codex" ? [CODEX_MODEL] : runtime === "claude" ? [CLAUDE_MODEL] : runtime === "agy" ? AGY_MODELS : []
       : [];
     const provenance = models.length > 0 ? "live" : "unavailable";
     return route.fulfill({
@@ -151,7 +194,7 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as { model?: string };
       if (state.modelSaveGate) await state.modelSaveGate;
-      if (body?.model) state.effectiveModel = body.model;
+      if (typeof body?.model === "string") state.effectiveModel = body.model;
     } else {
       state.modelStateServed += 1;
     }
@@ -171,7 +214,11 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
         // the runtime Speed flag; Codex reports its native reasoning level only
         // when the test opts in (the real route gates it on the direct
         // transport), so the default Codex fixture shows no chips.
-        controls: state.harness === "claude" ? CLAUDE_CONTROLS : state.harness === "codex" && state.codexControls ? CODEX_CONTROLS : [],
+        controls: state.harness === "claude" && state.claudeNative ? claudeNativeControls(state.effectiveModel)
+          : state.harness === "claude" ? CLAUDE_CONTROLS
+          : state.harness === "codex" && state.codexControls ? CODEX_CONTROLS
+          : state.harness === "agy" ? agyControls(state.effectiveModel)
+          : [],
       },
     });
   });
@@ -198,17 +245,22 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
     state.sendBodies.push(route.request().postDataJSON() as Record<string, unknown>);
     return route.fulfill({ status: 403, json: { ok: false, error: "Synthetic send forbidden" } });
   });
+  await installCompletedFirstUse(page, {
+    familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+    project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
+  });
   return state;
 }
 
 async function openModelChat(page: Page, isMobile: boolean) {
-  if (isMobile) {
+  const startsOnList = isMobile || (page.viewportSize()?.width ?? 1024) <= 767;
+  if (startsOnList) {
     // Phone starts on the list. Its New session action requires an explicit
     // project, matching the fixture's authorized crew and send permission.
     await page.addInitScript(() => localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1")));
   }
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (startsOnList) await page.getByRole("button", { name: "New session", exact: true }).click();
 }
 
 test.describe("composer runtime picker (context chips)", () => {
@@ -216,7 +268,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const runtimeChip = main.getByRole("button", { name: /change runtime/ });
+    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
     const modelChip = main.getByRole("button", { name: /change model/ });
     await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
     await expect(runtimeChip).toContainText("Codex");
@@ -225,7 +277,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(modelChip).not.toContainText("Codex");
 
     await runtimeChip.click();
-    const runtimeMenu = page.getByRole("menu", { name: "Runtime", exact: true });
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await expect(runtimeMenu).toBeVisible();
     for (const name of ["Codex", "Claude Code", "Hermes", "OpenClaw"]) {
       await expect(runtimeMenu.getByRole("menuitemradio", { name, exact: true })).toBeVisible();
@@ -247,25 +299,38 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
   });
 
+  test("the harness picker is singular, and its Tools row says it opens a picker (#6772)", async ({ page }) => {
+    await seed(page);
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    await expect(main.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 45_000 });
+    await main.getByRole("button", { name: "Tools" }).click();
+    const tools = page.getByRole("menu", { name: "Tools" });
+    const harnessRow = tools.getByRole("menuitem", { name: /^Harness…/ });
+    await expect(harnessRow).toBeVisible();
+    await expect(tools.getByRole("menuitem", { name: /Harnesses/ })).toHaveCount(0);
+    await expect(tools.getByRole("menuitem", { name: "Model & tuning…" })).toBeVisible();
+    await harnessRow.click();
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
+    await expect(runtimeMenu).toBeVisible();
+    await expect(runtimeMenu.getByText("Harness", { exact: true })).toBeVisible();
+    await expect(runtimeMenu.getByRole("menuitemradio", { name: "Codex", exact: true })).toHaveAttribute("aria-checked", "true");
+  });
+
   test("picking a runtime rebinds via /api/config, chains into the Model menu, refreshes the roster, and reveals the reported control chips", async ({ page }) => {
     const state = await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const runtimeChip = main.getByRole("button", { name: /change runtime/ });
+    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
     const modelChip = main.getByRole("button", { name: /change model/ });
     await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
     await expect(modelChip).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
-    // The landing identity line reads the roster's familiar.harness. Scoped
-    // to the primary chat panel — the shell also mounts a persistent,
-    // closed-by-default auxiliary Chat panel (data-testid="right-chat") that
-    // renders its own copy of this same `.home-dash__meta` element while
-    // unopened, so an unscoped page-wide locator now matches two elements.
-    await expect(main.locator(".home-dash__meta")).toContainText("codex");
+    await expect(runtimeChip).toContainText("Codex");
     const servedBefore = state.familiarsServed;
     const modelStateGetsBefore = state.modelStateServed;
 
     await runtimeChip.click();
-    const runtimeMenu = page.getByRole("menu", { name: "Runtime", exact: true });
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await runtimeMenu.getByRole("menuitemradio", { name: "Claude Code", exact: true }).click();
 
     // The runtime menu closes and the Model menu opens on the model chip —
@@ -292,9 +357,7 @@ test.describe("composer runtime picker (context chips)", () => {
 
     // cave:familiars-refresh refetched the roster…
     await expect(() => expect(state.familiarsServed).toBeGreaterThan(servedBefore)).toPass({ timeout: 10_000 });
-    // …so the identity line catches up without a reload. Scoped to the
-    // primary chat panel — see the earlier assertion in this test for why.
-    await expect(main.locator(".home-dash__meta")).toContainText("claude", { timeout: 10_000 });
+    expect(state.harness).toBe("claude");
 
     // Let the runtime pick's reconciling model-state refetch land before the
     // model pick, so a stale in-flight GET can't overwrite the model PATCH.
@@ -304,6 +367,10 @@ test.describe("composer runtime picker (context chips)", () => {
     await modelMenu.getByRole("menuitemradio", { name: `${CLAUDE_MODEL.label} · ${CLAUDE_MODEL.id}`, exact: true }).click();
     await expect(modelMenu).not.toBeVisible();
     await expect(modelChip).toContainText(CLAUDE_MODEL.id, { timeout: 10_000 });
+
+    await modelChip.click();
+    await expect(modelMenu.getByRole("menuitemradio", { name: new RegExp(CLAUDE_MODEL.label) })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
 
     // The model-state report for Claude carries controls, so the Thinking and
     // Speed chips appear on their own, unset (Auto) until picked.
@@ -333,9 +400,105 @@ test.describe("composer runtime picker (context chips)", () => {
     await composer.fill("Run with the thorough speed");
     await composer.press("Enter");
     await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+    expect(state.sendBodies).toHaveLength(1);
+    expect(state.sendBodies[0].familiarId).toBe("nova");
+    expect(state.harness).toBe("claude");
+    expect(state.sendBodies[0].modelOverride ?? state.effectiveModel).toBe(CLAUDE_MODEL.id);
     const sent = state.sendBodies.at(-1) as { modelControls?: Record<string, string>; responseSpeed?: unknown };
     expect(sent.modelControls).toEqual({ performance: "thorough" });
     expect(sent.responseSpeed).toBeUndefined();
+  });
+
+  test("Chat context pickers preserve the draft and keyboard focus", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    await seed(page);
+    await installCompletedFirstUse(page, { familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true, project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" } });
+    await openModelChat(page, isMobile);
+    const main = page.getByTestId("chat-main");
+    const draft = main.locator("textarea:visible").first();
+    await draft.fill("Keep this draft while inspecting context");
+    const runtime = main.getByRole("button", { name: /Choose harness, current selection/ });
+    await expect(runtime).toBeVisible();
+    await expect(runtime).toHaveAttribute("data-slot", "button");
+    await expect(runtime).toHaveAttribute("data-variant", "ghost");
+    await expect(runtime).toHaveAttribute("data-density", "compact");
+    const project = main.getByRole("button", { name: /change project/ });
+    await expect(project).toContainText("Nova workspace");
+    await project.click();
+    const filter = page.getByRole("textbox", { name: "Filter projects" });
+    await expect(filter).toBeFocused();
+    await page.keyboard.type("Cave");
+    await expect(filter).toHaveValue("Cave");
+    await filter.press("Enter");
+    await expect(project).toContainText("Cave");
+    await expect(project).toBeFocused();
+    // Chat stores drafts per familiar and project. Moving to Cave loads
+    // its draft; returning to the familiar workspace restores the first.
+    await expect(draft).toHaveValue("");
+    await draft.fill("Project-specific draft");
+    await runtime.focus();
+    await runtime.press("Enter");
+    const menu = page.getByRole("menu", { name: "Harness", exact: true });
+    await expect(menu.getByRole("menuitemradio", { checked: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(runtime).toBeFocused();
+    if (isMobile) {
+      const target = await runtime.boundingBox();
+      expect(target).not.toBeNull();
+      expect(Math.round(target!.height * 1000) / 1000).toBeGreaterThanOrEqual(44);
+    }
+    await expect(draft).toHaveValue("Project-specific draft");
+    await project.focus();
+    await project.press("Enter");
+    await expect(filter).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(project).toBeFocused();
+    await project.press("Enter");
+    await expect(filter).toBeFocused();
+    await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
+    await expect(draft).toHaveValue("Keep this draft while inspecting context");
+  });
+
+  test("Chat response options wrap a saved model missing from inventory", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    const state = await seed(page, false);
+    await installCompletedFirstUse(page, {
+      familiarIds: ["nova"], actingFamiliarId: "nova", seedWorkspaceScope: true,
+      project: { id: "p1", name: "Cave", root: "/tmp/cave-models-fixture" },
+    });
+    const model = "provider/" + "uninterruptedmodelidentifier".repeat(5);
+    state.effectiveModel = model;
+    await openModelChat(page, isMobile);
+    await page.getByTestId("chat-main").getByRole("button", { name: "Tools" }).click();
+    const options = page.getByRole("menuitem", { name: /Response options/ });
+    if (isMobile) await options.tap();
+    else await options.hover();
+    const panel = page.getByRole("dialog", { name: "Response options", exact: true });
+    const group = panel.getByRole("radiogroup", { name: /^Model/ });
+    const saved = group.getByRole("radio", { name: `Current selection · ${model} (not in current inventory)`, exact: true });
+    await expect(saved).toBeChecked();
+    expect(await saved.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const panel = element.closest('[role="dialog"]')!.getBoundingClientRect();
+      return element.scrollWidth <= element.clientWidth + 1 && bounds.left >= panel.left - 1 &&
+        bounds.right <= Math.min(panel.right, innerWidth) + 1;
+    })).toBe(true);
+    expect(await panel.evaluate(element => {
+      const sample = document.createElement("span");
+      sample.style.backgroundColor = "var(--popover)";
+      element.appendChild(sample);
+      const expected = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return getComputedStyle(element).backgroundColor === expected;
+    })).toBe(true);
+    expect(state.configPatches).toHaveLength(0);
+    const reset = page.waitForRequest(request => request.method() === "PATCH" &&
+      new URL(request.url()).pathname === "/api/chat/model-state");
+    await saved.press("End");
+    expect((await reset).postDataJSON()).toMatchObject({ familiarId: "nova", model: "", scope: "familiar-default" });
+    const runtimeDefault = group.getByRole("radio", { name: "Harness default", exact: true });
+    await expect(runtimeDefault).toBeFocused();
+    await expect(runtimeDefault).toBeChecked();
+    await expect.poll(() => state.effectiveModel).toBe("");
   });
 
   test("unavailable inventory preserves the stored ID without offering it as a model", async ({ page }) => {
@@ -354,56 +517,133 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(menu.getByRole("menuitemradio", {
       name: `${CODEX_MODEL.label} · ${CODEX_MODEL.id}`, exact: true,
     })).toHaveCount(0);
-    await expect(menu.getByRole("menuitemradio", { name: "Runtime default", exact: true })).toBeEnabled();
+    await expect(menu.getByRole("menuitemradio", { name: "Harness default", exact: true })).toBeEnabled();
   });
-  test("Home shows the same Thinking and Speed chips and carries a pick into the first chat send (#5902)", async ({ page }) => {
+  test("switching onto the Antigravity CLI offers its families, and Thinking holds only the picked family's efforts (#6855)", async ({ page }) => {
+    const state = await seed(page);
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
+    const modelChip = main.getByRole("button", { name: /change model/ });
+    await expect(runtimeChip).toContainText("Codex", { timeout: 45_000 });
+
+    await runtimeChip.click();
+    const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
+    await runtimeMenu.getByRole("menuitemradio", { name: "Antigravity CLI", exact: true }).click();
+    const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
+    await expect(modelMenu).toBeVisible();
+    await expect(() => {
+      const fam = state.configPatches.at(-1)?.familiars as Record<string, { harness?: string; model?: string }> | undefined;
+      expect(fam?.nova?.harness).toBe("agy");
+      expect(fam?.nova?.model).toBe("");
+    }).toPass({ timeout: 10_000 });
+    await expect(runtimeChip).toContainText("Antigravity CLI", { timeout: 10_000 });
+
+    // Each family appears once: no effort-suffixed ids in the menu.
+    for (const family of AGY_MODELS) {
+      await expect(modelMenu.getByRole("menuitemradio", { name: `${family.label} · ${family.id}`, exact: true })).toBeVisible();
+    }
+    await expect(modelMenu.getByRole("menuitemradio", { name: /gemini-4-neon-low/ })).toHaveCount(0);
+    await modelMenu.getByRole("menuitemradio", { name: "Gemini 4 Neon · gemini-4-neon", exact: true }).click();
+    await expect(modelChip).toContainText("gemini-4-neon", { timeout: 10_000 });
+
+    await main.getByRole("button", { name: "More composer options", exact: true }).click();
+    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
+    await expect(thinkingChip).toBeVisible({ timeout: 10_000 });
+    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    // AGY has no Speed control.
+    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
+    await thinkingChip.click();
+    // The slider's stops are Auto plus only this family's efforts: End lands
+    // on Extra high, never a Max the family does not list.
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toBeFocused();
+    await expect(slider).toHaveAttribute("aria-valuemax", "4");
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
+    await expect(thinkingChip).toContainText("Thinking · Extra high");
+    await slider.press("Enter");
+    await expect(slider).toHaveCount(0);
+    await expect(thinkingChip).toBeFocused();
+
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Plan the release");
+    await composer.press("Enter");
+    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+    const sent = state.sendBodies.at(-1) as { modelControls?: Record<string, string> };
+    expect(state.harness).toBe("agy");
+    expect(sent.modelControls).toEqual({ reasoning: "xhigh" });
+  });
+
+  test("an AGY chat's Response options list its families and only the selected family's efforts (#6855)", { tag: "@composer-options" }, async ({ page, isMobile }) => {
+    const state = await seed(page, true, "agy");
+    state.effectiveModel = "gemini-4-carbon";
+    await openModelChat(page, isMobile);
+    const main = page.getByTestId("chat-main");
+    await main.getByRole("button", { name: "Tools" }).click();
+    const options = page.getByRole("menuitem", { name: /Response options/ });
+    if (isMobile) await options.tap();
+    else await options.hover();
+    const panel = page.getByRole("dialog", { name: "Response options", exact: true });
+    const models = panel.getByRole("radiogroup", { name: /^Model/ });
+    for (const family of AGY_MODELS) {
+      await expect(models.getByRole("radio", { name: family.label, exact: true })).toBeVisible();
+    }
+    await expect(models.getByRole("radio", { name: "Gemini 4 Carbon", exact: true })).toBeChecked();
+    // Carbon lists Low to High: no Extra high, which Neon has.
+    const efforts = panel.getByRole("radiogroup", { name: /^Reasoning/ });
+    for (const name of ["Not set", "Low", "Medium", "High"]) {
+      await expect(efforts.getByRole("radio", { name, exact: true })).toBeVisible();
+    }
+    await expect(efforts.getByRole("radio", { name: "Extra high", exact: true })).toHaveCount(0);
+  });
+
+  test("Claude's Thinking slider offers the model's own levels, applies them, and carries a pick to the next model's nearest level", async ({ page }) => {
     const state = await seed(page, true, "claude");
-    // This case inspects controls after an authorized send. The shared capture
-    // fixture returns 403, which correctly revokes access and removes them.
-    await page.route("**/api/chat/send", (route) => {
-      state.sendBodies.push(route.request().postDataJSON() as Record<string, unknown>);
-      return route.fulfill({ contentType: "text/event-stream", body: [
-        { kind: "assistant_chunk", text: "Controlled Home speed response." },
-        { kind: "done" },
-      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
-    });
-    const PROJECT = { id: "p1", name: "Cave", root: "/repo/cave", access: "write" };
-    await page.addInitScript(() => {
-      window.localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1"));
-    });
-    await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
-    await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
-    await page.route("**/api/chat/conversation/**", (route) => route.fulfill({
-      json: { ok: true, conversation: { turns: [] }, context: { task: null, github: [] } },
+    state.claudeNative = true;
+    state.effectiveModel = "claude-sonnet-5";
+    await page.route("**/api/runtime-models/claude**", (route) => route.fulfill({
+      json: {
+        ok: true, runtime: "claude", models: [CLAUDE_MODEL, { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" }],
+        provenance: "live", freshness: runtimeModelInventoryFreshness("live"), refreshState: runtimeModelInventoryRefreshState("live"),
+        availability: runtimeModelInventoryAvailability("live"), defaultOwner: "runtime", allowCustom: false,
+        scope: runtimeModelInventoryScope("claude", "nova"),
+      },
     }));
-    await page.goto("/?mode=home");
-    const home = page.locator(".home-composer-root");
-    const toolbar = home.locator(".home-composer-toolbar");
-    const speedChip = toolbar.getByRole("button", { name: /change speed/ });
-    const thinkingChip = toolbar.getByRole("button", { name: /change thinking/ });
-    await toolbar.getByRole("button", { name: "More composer options", exact: true }).click();
-    await expect(speedChip).toBeVisible({ timeout: 45_000 });
-    await expect(speedChip).toContainText("Speed · Auto");
-    await expect(thinkingChip).toContainText("Thinking · Auto");
+    await page.goto("/?mode=chat");
+    const main = page.getByTestId("chat-main");
+    await main.getByRole("button", { name: "More composer options", exact: true }).click();
+    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
+    await expect(thinkingChip).toBeVisible({ timeout: 45_000 });
+    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
 
-    await speedChip.click();
-    const speedMenu = page.getByRole("menu", { name: "Speed", exact: true });
-    await speedMenu.getByRole("menuitemradio", { name: "Thorough", exact: true }).click();
-    await expect(speedChip).toContainText("Speed · Thorough");
+    await thinkingChip.click();
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toHaveAttribute("aria-valuemax", "5");
+    // A pointer drag across the bars picks the stop under the pointer.
+    const box = (await slider.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
+    await expect(page.getByText("Deeper reasoning, slower replies")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(thinkingChip).toContainText("Thinking · Extra high");
 
-    await home.getByRole("textbox", { name: "Chat message" }).fill("Start thorough from home");
-    await home.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 15_000 });
-    const sent = state.sendBodies.at(-1) as { prompt?: string; modelControls?: Record<string, string> };
-    expect(sent.prompt).toBe("Start thorough from home");
-    expect(sent.modelControls).toEqual({ performance: "thorough" });
+    // Sonnet 4.6 has no Extra high: the pick moves to High, never up to Max.
+    await main.getByRole("button", { name: /change model/ }).click();
+    await page.getByRole("menuitemradio", { name: /Claude Sonnet 4\.6/ }).click();
+    await expect(thinkingChip).toContainText("Thinking · High", { timeout: 10_000 });
 
-    // The opened chat's chips start from the same pick after the response.
-    const chat = page.getByTestId("chat-main");
-    await expect(chat.getByText("Controlled Home speed response.", { exact: true })).toBeVisible();
-    await chat.getByRole("button", { name: "More composer options", exact: true }).click();
-    await expect(chat.getByRole("button", { name: /change speed/ })).toContainText("Speed · Thorough", { timeout: 15_000 });
+    const composer = main.getByRole("textbox", { name: "Message", exact: true });
+    await composer.fill("Think hard");
+    await composer.press("Enter");
+    await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+    expect((state.sendBodies.at(-1) as { modelControls?: Record<string, string> }).modelControls).toEqual({ reasoning: "high" });
   });
+
   test("Codex gets a Thinking chip when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
     const state = await seed(page);
     state.codexControls = true;
@@ -418,10 +658,14 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
 
     await thinkingChip.click();
-    const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-    await expect(menu.getByRole("menuitemradio", { name: "Extra high", exact: true })).toBeVisible();
-    await menu.getByRole("menuitemradio", { name: "High", exact: true }).click();
+    const slider = page.getByRole("slider", { name: "Thinking", exact: true });
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Auto/);
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
+    await slider.press("ArrowLeft");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^High/);
     await expect(thinkingChip).toContainText("Thinking · High");
+    await page.keyboard.press("Escape");
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Think it through");
@@ -468,7 +712,7 @@ for (const [runtime, modelId] of [
     const menu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(menu.getByText(/Couldn’t load .* models/)).toBeVisible();
     if (runtime === "codex") {
-      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+      for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
         await page.evaluate(({ theme, mode }) => {
           document.documentElement.dataset.theme = theme;
           document.documentElement.dataset.mode = mode;
@@ -508,5 +752,79 @@ test("OpenClaw explains managed models without claiming local discovery", async 
   const menu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(menu.getByText(/OpenClaw manages its own models/)).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Retry model discovery" })).toHaveCount(0);
-  await expect(menu.getByRole("menuitemradio", { name: "Runtime default", exact: true })).toBeEnabled();
+  await expect(menu.getByRole("menuitemradio", { name: "Harness default", exact: true })).toBeEnabled();
+});
+
+test("refresh retains scoped models on transport failure and accepts an authoritative empty list", async ({ page }) => {
+  await seed(page);
+  await openModelChat(page, false);
+  await page.getByTestId("chat-main").getByRole("button", { name: /change model/ }).click();
+  const menu = page.getByRole("menu", { name: "Model", exact: true });
+  const model = menu.getByRole("menuitemradio", { name: CODEX_MODEL.label, exact: false });
+  await expect(model).toBeVisible();
+  // Background reads share this route and carry no refresh flag, so record
+  // what arrives and assert after the click, not inside the handler.
+  const refreshFlags: (string | null)[] = [];
+  await page.route("**/api/runtime-models/codex?*", route => {
+    refreshFlags.push(new URL(route.request().url()).searchParams.get("refresh"));
+    return route.fulfill({ status: 503, json: { ok: false } });
+  });
+  await menu.getByRole("menuitem", { name: "Refresh models", exact: true }).click();
+  await expect(menu.getByRole("status")).toContainText(/cached/i);
+  expect(refreshFlags).toContain("1");
+  await expect(model).toBeVisible();
+  await page.route("**/api/runtime-models/codex?*", route => route.fulfill({ json: {
+    ok: true, runtime: "codex", models: [], provenance: "runtime-managed", freshness: "runtime-managed", availability: "degraded", discoveryIssue: "no-models",
+    refreshState: "degraded", defaultOwner: "runtime", allowCustom: true, scope: runtimeModelInventoryScope("codex", "nova"),
+  } }));
+  await menu.getByRole("menuitem", { name: /refresh models|retry model discovery/i }).click();
+  await expect(menu.getByRole("status")).toContainText(/reported no models/i);
+  // #6772: the menu owns only items, so the explanation rides inside the one
+  // disabled current-selection item instead of a paragraph that repeats it.
+  const saved = menu.getByRole("menuitemradio", {
+    name: /^Current selection · .+ \(not in current inventory\)\s*Still selected for the next message\. Choose another model to change it\.$/,
+  });
+  await expect(saved).toBeVisible();
+  await expect(saved).toBeDisabled();
+  await expect(saved).toHaveAttribute("aria-checked", "true");
+  // The item grows to hold its second line instead of spilling onto its neighbours.
+  expect(await saved.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  await expect(menu.getByText(/still selected for the next message/i)).toHaveCount(1);
+  await expect(menu.locator(":scope > p:not([role=status])")).toHaveCount(0);
+  await expect(model).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const chip = page.getByRole("button", { name: /change model/ });
+  await expect(chip).toHaveAccessibleDescription(/still selected for the next message/);
+  // aria-describedby to visually hidden text, not the draft aria-description.
+  await expect(chip).not.toHaveAttribute("aria-description", /.*/);
+  const describedBy = await chip.getAttribute("aria-describedby");
+  expect(describedBy).toBeTruthy();
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveClass(/\bsr-only\b/);
+});
+
+test("switching back during discovery keeps the current harness and model options", async ({ page }) => {
+  await seed(page);
+  let release!: () => void;
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/runtime-models/claude?*", async route => {
+    await slow;
+    await route.fallback();
+  });
+  await openModelChat(page, false);
+  const main = page.getByTestId("chat-main");
+  const harness = main.getByRole("button", { name: /Choose harness, current selection/ });
+  const menu = page.getByRole("menu", { name: "Model", exact: true });
+  try {
+    await harness.click();
+    await page.getByRole("menuitemradio", { name: "Claude Code", exact: true }).click();
+    await expect(menu.getByRole("status")).toContainText("Loading");
+    await page.keyboard.press("Escape");
+    await harness.click();
+    await page.getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+    await expect(menu.getByRole("menuitemradio", { name: new RegExp(CODEX_MODEL.label) })).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(harness).toHaveAccessibleName("Choose harness, current selection Codex");
+  await expect(menu.getByRole("menuitemradio", { name: new RegExp(CLAUDE_MODEL.label) })).toHaveCount(0);
 });

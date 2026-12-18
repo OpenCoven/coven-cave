@@ -32,23 +32,12 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  * pointless — they cost no requests).
  */
 const RAW_INTERVAL_ALLOWLIST = new Map([
-  ["components/ui/thinking-indicator.tsx", "elapsed-time ticker while a turn is pending; no network"],
-  ["components/automations/live-run-card.tsx", "elapsed-time ticker for a run in flight; no network — the runs poll itself is usePausablePoll in automations-view"],
-  ["components/voice-call-overlay.tsx", "live call-duration ticker; pausing it would misreport the call"],
-  ["components/home/home-feed.tsx", "minute ticker for relative timestamps; no network"],
   ["components/calendar-view-primitives.tsx", "wall-clock minute ticker for the now-line; no network"],
-  ["components/chat-view.tsx", "1s elapsed ticker on the streaming meta line; no network"],
-  ["components/chat-run-rail.tsx", "run-rail elapsed + session-age ticker (1s while a call runs, 60s idle); no network"],
-  ["components/coven-run-header.tsx", "1s elapsed ticker on the coven run header, mounted only while the run is active; reads the clock only, issues no request"],
-  ["components/status-bar.tsx", "1s elapsed ticker on the coven run pill, armed only while a run is genuinely live; reads the clock only, issues no request"],
-  ["components/familiar-studio-projects-tab.tsx", "30s grant-undo countdown while an accepting row is visible; no network"],
-  ["components/role-surfaces/x-comms-surface.tsx", "two local tickers, no network: a 60s clock so the room's slot labels and countdowns age honestly, and the 8s undo countdown on the toast — the same shapes calendar-view-primitives.tsx and familiar-studio-projects-tab.tsx carry above. The room issues no requests at all; its drafts are demo fixtures held in component state"],
+  ["components/role-surfaces/x-comms-surface.tsx", "two local tickers, no network: a 60s clock so the room's slot labels and countdowns age honestly, and the 8s undo countdown on the toast — the same shape calendar-view-primitives.tsx carries above. The room issues no requests at all; its drafts are demo fixtures held in component state"],
   ["components/update-available.tsx", "6-hour recheck cadence; a hidden-tab skip would defer updates for days"],
-  ["components/onboarding-overlay.tsx", "modal-scoped 2s install polls; only run while the overlay is open mid-setup"],
   ["components/familiar-x-section.tsx", "attempt-scoped X OAuth completion poll; the user is necessarily in ANOTHER window authorizing, so this is the one poll that must keep running while our tab is hidden — it is bounded by the attempt deadline and cancelled on unmount"],
-  ["components/github-view.tsx", "15s re-render tick so the GitHub freshness pill's \"synced Nm ago\" ages honestly between polls; reads the clock only, issues no request"],
-  ["lib/use-pausable-poll.ts", "the shared hook's own interval (it self-guards via document.hidden)"],
-  ["components/ui/beautiful/LoadingState.tsx", "elapsed-time ticker on the vendored Beautiful UI loader, same shape as ui/thinking-indicator.tsx above; counts tenths of a second and issues no request"],
+  ["lib/use-pausable-poll.ts", "the shared hook's own interval (it self-guards via document.hidden and clears while hidden)"],
+  ["components/ui/beautiful/LoadingState.tsx", "elapsed-time ticker on the vendored Beautiful UI loader, same shape as ui/thinking-indicator.tsx; counts tenths of a second and issues no request"],
   ["components/ui/beautiful/atoms.tsx", "word-reveal timer for the vendored StreamText atom; it advances an index through a local string and issues no request, and it already resolves the whole string immediately under prefers-reduced-motion"],
 ]);
 

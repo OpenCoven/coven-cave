@@ -6,7 +6,6 @@ const helper = await readFile(new URL("./open-external.ts", import.meta.url), "u
 const about = await readFile(new URL("../components/settings-about.tsx", import.meta.url), "utf8");
 const boardInspector = await readFile(new URL("../components/board-inspector.tsx", import.meta.url), "utf8");
 const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
-const homeComposer = await readFile(new URL("../components/home-composer.tsx", import.meta.url), "utf8");
 const openExternalModule = await import("./open-external.ts");
 
 assert.match(
@@ -146,7 +145,6 @@ if (typeof openExternalModule.openSystemBrowserUrl === "function") {
 for (const [surface, source] of [
   ["task inspector", boardInspector],
   ["chat", chatView],
-  ["home composer", homeComposer],
 ] as const) {
   assert.match(
     source,

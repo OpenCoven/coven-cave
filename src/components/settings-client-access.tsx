@@ -63,7 +63,7 @@ export type ClientAccessAction = {
 
 // Operational state of the client v1 surface itself (cave-6rwq0), as answered
 // by GET /api/client/v1/admin/status. The two degraded states — the discovery
-// record not published (the CLIENT V1 DISABLED boot banner) and the
+// record not published (the CLIENT V1 DISCOVERY UNAVAILABLE boot banner) and the
 // unverified-ownership waiver in force (the SECURITY WAIVER line) — previously
 // existed only on stderr; this is the same state, read from the admin surface
 // this Settings screen already uses for pairing and credentials.
@@ -189,7 +189,7 @@ function requestTone(status: ClientAccessRequestStatus): AccessTone {
 
 function ScopeList({ scopes, label }: { scopes: string[]; label: string }) {
   return (
-    <ul className="settings-client-access__scopes" aria-label={label}>
+    <ul className="access-ledger__tags" aria-label={label}>
       {scopes.map((scope) => (
         <li key={scope}>{scope}</li>
       ))}
@@ -197,26 +197,27 @@ function ScopeList({ scopes, label }: { scopes: string[]; label: string }) {
   );
 }
 
-function parsePairingRequests(payload: unknown): ClientAccessPairingRequest[] | null {
+function clientAccessData(payload: unknown): Record<string, unknown> | null {
   if (!isRecord(payload) || typeof payload.apiVersion !== "string") return null;
-  if (!isRecord(payload.data) || !Array.isArray(payload.data.pairingRequests)) {
-    return null;
-  }
-  return payload.data.pairingRequests as ClientAccessPairingRequest[];
+  return isRecord(payload.data) ? payload.data : null;
 }
 
-function parseCredentials(payload: unknown): ClientAccessCredential[] | null {
-  if (!isRecord(payload) || typeof payload.apiVersion !== "string") return null;
-  if (!isRecord(payload.data) || !Array.isArray(payload.data.credentials)) {
-    return null;
-  }
-  return payload.data.credentials as ClientAccessCredential[];
+type ClientAccessLists = {
+  pairingRequests: ClientAccessPairingRequest[];
+  credentials: ClientAccessCredential[];
+};
+
+function parseClientAccessList<Key extends keyof ClientAccessLists>(
+  payload: unknown,
+  key: Key,
+): ClientAccessLists[Key] | null {
+  const items = clientAccessData(payload)?.[key];
+  return Array.isArray(items) ? items as ClientAccessLists[Key] : null;
 }
 
 function parseStatus(payload: unknown): ClientV1Status | null {
-  if (!isRecord(payload) || typeof payload.apiVersion !== "string") return null;
-  if (!isRecord(payload.data) || !isRecord(payload.data.status)) return null;
-  const status = payload.data.status;
+  const status = clientAccessData(payload)?.status;
+  if (!isRecord(status)) return null;
   if (!isRecord(status.discovery) || typeof status.discovery.available !== "boolean") {
     return null;
   }
@@ -259,19 +260,13 @@ async function fetchClientV1Status(signal: AbortSignal): Promise<ClientV1Status 
 }
 
 function parsePairingRequest(payload: unknown): ClientAccessPairingRequest | null {
-  if (!isRecord(payload) || typeof payload.apiVersion !== "string") return null;
-  if (!isRecord(payload.data) || !isRecord(payload.data.pairingRequest)) {
-    return null;
-  }
-  return payload.data.pairingRequest as ClientAccessPairingRequest;
+  const request = clientAccessData(payload)?.pairingRequest;
+  return isRecord(request) ? request as ClientAccessPairingRequest : null;
 }
 
 function parseCredential(payload: unknown): ClientAccessCredential | null {
-  if (!isRecord(payload) || typeof payload.apiVersion !== "string") return null;
-  if (!isRecord(payload.data) || !isRecord(payload.data.credential)) {
-    return null;
-  }
-  return payload.data.credential as ClientAccessCredential;
+  const credential = clientAccessData(payload)?.credential;
+  return isRecord(credential) ? credential as ClientAccessCredential : null;
 }
 
 async function parseJson(response: Response): Promise<unknown | null> {
@@ -605,13 +600,11 @@ function ClientV1StatusSection({ status }: { status: ClientV1Status }) {
         <div
           className="settings-client-access__alert"
           role="alert"
-          aria-label="Client v1 is disabled"
+          aria-label="Client v1 discovery unavailable"
         >
-          <h3>Client v1 is disabled</h3>
+          <h3>Client v1 discovery unavailable</h3>
           <p>
-            This server has no published client v1 discovery record, so paired
-            clients cannot find this server and every client v1 request stays
-            refused. Everything else on this server is running normally.
+            Paired clients cannot find this server through discovery. The web UI remains available.
           </p>
           {status.discovery.reason ? (
             <p className="settings-client-access__alert-detail">
@@ -889,8 +882,8 @@ function ManagedSettingsClientAccess({ active = true }: ManagedClientAccessProps
           parseJson(pairingResponse),
           parseJson(credentialResponse),
         ]);
-        const parsedPending = parsePairingRequests(pairingPayload);
-        const nextCredentials = parseCredentials(credentialPayload);
+        const parsedPending = parseClientAccessList(pairingPayload, "pairingRequests");
+        const nextCredentials = parseClientAccessList(credentialPayload, "credentials");
         if (
           !pairingResponse.ok
           || !credentialResponse.ok

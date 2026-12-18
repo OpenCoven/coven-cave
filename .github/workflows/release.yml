@@ -147,6 +147,7 @@ jobs:
   authorize-release-promotion:
     name: Authorize release promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
@@ -222,6 +223,7 @@ jobs:
     name: Verify available Coven daemon package
     needs: authorize-release-promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Validate Windows diagnostics mode
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.windows_diagnostics_only }}
@@ -264,10 +266,13 @@ jobs:
     name: Verify tag matches stamped source
     needs: authorize-release-promotion
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
       release-commit: ${{ steps.release.outputs.commit }}
+      candidate-tag: ${{ needs.authorize-release-promotion.outputs.candidate-tag }}
+      candidate-run-id: ${{ needs.authorize-release-promotion.outputs.candidate-run-id }}
     steps:
       - name: Resolve stable release tag
         id: release
@@ -389,67 +394,23 @@ jobs:
     needs:
       - daemon-package
       - source-version
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          ref: ${{ needs.source-version.outputs.release-commit }}
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/check-conflict-markers.mjs
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm check:tests-wired
-      - run: pnpm test:app
-      - run: pnpm test:api
-      - run: pnpm test:mobile
-      - name: Build release web bundle
-        # Retries Turbopack flakes; a build-gate failure (exit 78) is not retried (#6087).
-        run: node scripts/build-with-retry.mjs
-
-      # Client v1 compatibility gates (Chat v1 Phase 7, Task 2). External
-      # clients read /api/client/v1/health before they pair; a release whose
-      # committed contract fixture drifted from source, or whose built server
-      # answers that route wrongly, must never reach the installer builds.
-      - name: Client v1 contract fixture matches source
-        run: node scripts/export-client-v1-contract.mjs --check
-      - name: Client v1 release smoke against the built server
-        shell: bash
-        env:
-          COVEN_CAVE_E2E: "1"
-          COVEN_CAVE_PORT: "3123"
-        run: |
-          set -euo pipefail
-          node server.mjs > client-v1-release-smoke-server.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 90); do
-            if curl -fsS "http://127.0.0.1:${COVEN_CAVE_PORT}/api/client/v1/health" >/dev/null 2>&1; then
-              break
-            fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              echo "::error::the built Cave server exited before answering /api/client/v1/health"
-              cat client-v1-release-smoke-server.log
-              exit 1
-            fi
-            sleep 1
-          done
-          node scripts/client-v1-release-smoke.mjs --origin "http://127.0.0.1:${COVEN_CAVE_PORT}"
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/validate-web.yml
+    with:
+      candidate-run: ${{ needs.source-version.outputs.candidate-run-id }}
+      candidate-tag: ${{ needs.source-version.outputs.candidate-tag }}
+      ref: ${{ needs.source-version.outputs.release-commit }}
 
   release-e2e:
     name: Validate release E2E (${{ matrix.shard }}/6)
     needs:
       - daemon-package
       - source-version
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -476,7 +437,8 @@ jobs:
       # a stalled apt mirror can no longer cancel a release shard (#6290). The
       # pull is bounded and retried.
       - run: bash scripts/playwright-ci-image.sh pull
-      - name: Load evidence checker from the workflow revision
+      - &load-playwright-evidence
+        name: Load evidence checker from the workflow revision
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -486,10 +448,20 @@ jobs:
           timeout --kill-after=5s 60s gh api \
             "repos/$GITHUB_REPOSITORY/contents/scripts/playwright-ci-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" \
             --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
+      - id: candidate
+        name: Verify candidate browser evidence
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse shard-${{ matrix.shard }}
+
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" --shard=${{ matrix.shard }}/6 --workers=1
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Preserve Playwright execution evidence
-        if: always()
+        if: always() && steps.candidate.outputs.verified != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-evidence-shard-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -502,6 +474,10 @@ jobs:
     needs:
       - daemon-package
       - source-version
+    permissions:
+      actions: read
+      contents: read
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -526,20 +502,21 @@ jobs:
       # a stalled apt mirror can no longer cancel a release shard (#6290). The
       # pull is bounded and retried.
       - run: bash scripts/playwright-ci-image.sh pull
-      - name: Load evidence checker from the workflow revision
+      - *load-playwright-evidence
+      - id: candidate
+        name: Verify candidate browser evidence
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
-          timeout --kill-after=5s 60s gh api \
-            "repos/$GITHUB_REPOSITORY/contents/scripts/playwright-ci-evidence.mjs?ref=$GITHUB_WORKFLOW_SHA" \
-            --jq .content | base64 --decode > "$RUNNER_TEMP/playwright-ci-evidence.mjs"
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse agentic
+
       - run: node "$RUNNER_TEMP/playwright-ci-evidence.mjs" tests/agentic-enhance.spec.ts tests/research-desk-tabs.spec.ts --project=desktop --workers=1 --no-deps
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Preserve Playwright execution evidence
-        if: always()
+        if: always() && steps.candidate.outputs.verified != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-evidence-agentic-${{ github.run_id }}-${{ github.run_attempt }}
@@ -555,6 +532,7 @@ jobs:
       - release-e2e
       - release-e2e-agentic
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Require every web validation job
         env:
@@ -649,9 +627,13 @@ jobs:
 
   release-windows-native:
     name: Validate release Windows native behavior
+    if: github.event_name == 'push'
     needs:
       - daemon-package
       - source-version
+    permissions:
+      contents: read
+      actions: read
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -660,103 +642,31 @@ jobs:
           ref: ${{ needs.source-version.outputs.release-commit }}
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-03-27
-
-      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - name: Load Windows tooling from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          workspaces: src-tauri -> target
+          ref: ${{ github.workflow_sha }}
+          path: .workflow-tooling
+          sparse-checkout: .github/actions/validate-windows-native
+          persist-credentials: false
 
-      - shell: bash
-        run: |
-          mkdir -p src-tauri/resources/server src-tauri/resources/node
-          touch src-tauri/resources/server/.cargo-test-placeholder
-          touch src-tauri/resources/node/.cargo-test-placeholder
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+        if: github.event_name == 'push'
 
-      - name: Test Windows native Browser lifecycle reducer
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib browser::lifecycle_tests -- --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. [1-9][0-9]* passed;') {
-            throw 'Browser lifecycle filter completed without running any tests.'
-          }
+      - id: candidate
+        name: Verify candidate native evidence
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ needs.source-version.outputs.candidate-run-id }}
+          CANDIDATE_TAG: ${{ needs.source-version.outputs.candidate-tag }}
+        run: node scripts/release-lane-evidence.mjs reuse windows-native
 
-      - name: Test Windows PTY callback isolation
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib pty::tests::pty_start_worker_returns_dependency_panics_as_errors -- --exact --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. 1 passed; 0 failed;') {
-            throw 'PTY callback-isolation filter did not run exactly one test.'
-          }
-
-      - name: Test Windows owned-process Job Object lifecycle
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib windows_process_job::tests -- --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. [1-9][0-9]* passed;') {
-            throw 'Job Object lifecycle filter completed without running any tests.'
-          }
-
-      - name: Test Windows raw main close fallback
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib app_lifecycle_tests::raw_main_close_fallback_recognizes_only_native_close_messages -- --exact --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. 1 passed; 0 failed;') {
-            throw 'Raw main close fallback filter did not run exactly one test.'
-          }
-
-      - name: Test Windows close hard deadline
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib app_lifecycle_tests::close_hard_deadline_terminates_the_exact_stalled_process -- --exact --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. 1 passed; 0 failed;') {
-            throw 'Close hard-deadline filter did not run exactly one test.'
-          }
-
-      - name: Test Windows idempotent sidecar cleanup
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib app_lifecycle_tests::sidecar_cleanup_is_idempotent_when_no_child_is_running -- --exact --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. 1 passed; 0 failed;') {
-            throw 'Idempotent sidecar cleanup filter did not run exactly one test.'
-          }
-
-      - name: Test Windows sidecar descendant cleanup
-        shell: pwsh
-        run: |
-          $testOutput = @(& cargo test --color never --manifest-path src-tauri/Cargo.toml --locked --lib app_lifecycle_tests::sidecar_state_terminates_root_and_descendant_within_deadline -- --exact --nocapture 2>&1)
-          $testExitCode = $LASTEXITCODE
-          $testOutput | ForEach-Object { Write-Host $_ }
-          if ($testExitCode -ne 0) { exit $testExitCode }
-          $testSummary = $testOutput -join "`n"
-          if ($testSummary -notmatch '(?m)^test result: ok\. 1 passed; 0 failed;') {
-            throw 'Sidecar descendant cleanup filter did not run exactly one test.'
-          }
+      - uses: ./.workflow-tooling/.github/actions/validate-windows-native
+        if: steps.candidate.outputs.verified != 'true'
 
       - name: Test Windows upgrade diagnostics fixture
+        if: steps.candidate.outputs.verified != 'true'
         shell: powershell
         run: .\scripts\windows-upgrade-diagnostics.test.ps1
 
@@ -1262,6 +1172,7 @@ jobs:
             arch_suffix: ""
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 120
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -2217,7 +2128,8 @@ jobs:
           git diff --check
           echo "Using the reviewed recovery provenance renderer from workflow commit $RECOVERY_TOOLING_SHA against tag source."
 
-      - name: Resolve release tag
+      - &resolve-release-tag
+        name: Resolve release tag
         shell: bash
         env:
           RAW_RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -2320,7 +2232,7 @@ jobs:
   partial-release-notes:
     name: Describe partial desktop release
     needs: [build, source-version, checksums]
-    if: ${{ always() && needs.source-version.result == 'success' && needs.checksums.result != 'success' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'ios' && !inputs.windows_diagnostics_only)) }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && needs.build.result != 'cancelled' && needs.source-version.result == 'success' && needs.checksums.result != 'success' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'ios' && !inputs.windows_diagnostics_only)) }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -2372,6 +2284,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # cave-ef6f: `if: success()` skipped this job whenever ANY platform leg
     # flaked (3 of 4 cuts on 2026-07-08), publishing a release with NO
     # latest.json — the in-app updater then 404s for every install until
@@ -2392,18 +2305,7 @@ jobs:
           ref: ${{ needs.source-version.outputs.release-commit }}
           persist-credentials: false
 
-      - name: Resolve release tag
-        shell: bash
-        env:
-          RAW_RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          TAG="$RAW_RELEASE_TAG"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid release tag. Expected format: vMAJOR.MINOR.PATCH[-PRERELEASE]"
-            exit 1
-          fi
-          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+      - *resolve-release-tag
 
       - name: Generate latest.json
         shell: bash
@@ -2500,6 +2402,7 @@ jobs:
     name: Notify Homebrew tap
     needs: checksums
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     # Belt for the in-script swallow below: even an unforeseen step failure
     # must not fail the release run — the tap's 6-hourly schedule recovers.
     continue-on-error: true

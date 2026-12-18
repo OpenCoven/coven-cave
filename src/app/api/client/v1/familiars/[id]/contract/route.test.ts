@@ -7,9 +7,13 @@ import {
   CLIENT_V1_HPKE_RESPONSE_MEDIA_TYPE,
 } from "@/lib/server/client-v1/authority-contract.ts";
 import type { ClientV1ReadSources } from "@/lib/server/client-v1/read-sources.ts";
-import { createClientV1Runtime, type ClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
+import { createClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
 import { createClientV1HpkeTestClient } from "@/lib/server/client-v1/testing/hpke-client.ts";
-import { withClientV1HpkeRouteTestAuthority } from "@/lib/server/client-v1/testing/route-authority.ts";
+import {
+  clientV1RouteRuntimeFixture,
+  withClientV1HpkeRouteTestAuthority,
+} from "@/lib/server/client-v1/testing/route-authority.ts";
+import { clientV1ReadSourcesFixture } from "@/lib/server/client-v1/testing/read-sources.ts";
 import type { LoadedContractFiles } from "@/lib/server/familiar-contract-files.ts";
 import type { VisibleFamiliarRosterEntry } from "@/lib/server/familiar-roster.ts";
 import { LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
@@ -93,23 +97,16 @@ function roster(...ids: string[]): VisibleFamiliarRosterEntry[] {
 }
 
 function sources(overrides: Partial<ClientV1ReadSources> = {}): ClientV1ReadSources {
-  const unsupported = async (): Promise<never> => {
-    throw new Error("unsupported read source for this route");
-  };
-  return {
+  return clientV1ReadSourcesFixture({
     listFamiliars: async () => ({
       ok: true,
       config: {} as never,
       target: {} as never,
       roster: roster("mote", "scribe"),
     }),
-    listProjects: unsupported,
-    listConversations: unsupported,
-    loadConversation: unsupported,
     loadFamiliarContract: async () => loaded(),
-    readFamiliarAnalytics: unsupported,
     ...overrides,
-  };
+  });
 }
 
 function request(id: string, headers: Record<string, string> = {}, query = ""): Request {
@@ -123,23 +120,7 @@ function context(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
-async function withRuntime<T>(
-  scopes: ("chat:read" | "chat:write")[],
-  body: (runtime: ClientV1Runtime, bearer: string) => Promise<T>,
-): Promise<T> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    const runtime = createClientV1Runtime({ credentialRoot: root, loopbackSecret: STAMP });
-    const issued = await runtime.credentialStore.issue({
-      appName: "OpenCoven Chat",
-      installationId: "chat-install-1",
-      scopes,
-    });
-    return await body(runtime, issued.bearer);
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
-}
+const withRuntime = clientV1RouteRuntimeFixture(scratchPrefix, STAMP);
 
 test("a paired credential reads the familiar's ward, identity, presence, and report", async () => {
   await withRuntime(["chat:read"], async (runtime, bearer) => {

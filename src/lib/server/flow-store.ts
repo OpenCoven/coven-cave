@@ -9,8 +9,8 @@ import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { covenHome } from "../coven-paths.ts";
 import path from "node:path";
-import { writeJsonAtomic } from "./atomic-write.ts";
-import { FLOW_SCHEMA_VERSION, normalizeNodeSettings, type FlowDoc, type FlowEdge, type FlowNodeSettings } from "../flow/flow-doc.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./atomic-write.ts";
+import { sameDoc, FLOW_SCHEMA_VERSION, normalizeNodeSettings, type FlowDoc, type FlowEdge, type FlowNodeSettings } from "../flow/flow-doc.ts";
 import type { FlowRunRecord } from "../flows.ts";
 import { loadState, recordFlowSessionReferences, type CaveState } from "../cave-config.ts";
 import { flowSessionCompletions, flowSessionOwnership } from "../flow-session.ts";
@@ -189,23 +189,65 @@ export async function loadFlow(id: string): Promise<FlowDoc | null> {
   }
 }
 
-export async function saveFlow(input: FlowDoc): Promise<FlowDoc> {
-  const doc = coerceDoc(input);
-  if (!doc) throw new Error("invalid flow document");
-  const now = new Date().toISOString();
-  const saved: FlowDoc = { ...doc, updatedAt: now };
-  await mkdir(/* turbopackIgnore: true */ flowsDir(), { recursive: true });
-  await writeJsonAtomic(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(saved.id)), saved);
-  return saved;
+// Next can bundle the flow and automation routes separately.
+const shared = globalThis as typeof globalThis & { caveFlowQueue?: ReturnType<typeof createTransactionQueue> };
+export const withFlowLock = shared.caveFlowQueue ??= createTransactionQueue();
+
+// A backlink only. Lifecycle and run state always come from Coven.
+function linkPath(id: string) {
+  return path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id) + ".automation");
 }
 
-export async function deleteFlow(id: string): Promise<boolean> {
+export async function linkAutomation(id: string, automationId: string) {
+  await writeJsonAtomic(linkPath(id), { automationId });
+}
+
+async function linkedAutomation(id: string): Promise<string | null> {
   try {
-    await rm(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id)), { force: true });
-    return true;
-  } catch {
-    return false;
+    const link = JSON.parse(await readFile(linkPath(id), "utf8"));
+    if (typeof link?.automationId !== "string" || !link.automationId) throw new FlowConflict("Cannot verify the linked automation.");
+    return link.automationId;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
   }
+}
+
+export class FlowConflict extends Error {}
+
+export function saveFlow(input: FlowDoc, expectedUpdatedAt?: string | null): Promise<FlowDoc> {
+  return withFlowLock(async () => {
+    const doc = coerceDoc(input);
+    if (!doc) throw new Error("invalid flow document");
+    const current = await loadFlow(doc.id);
+    // Existing editor clients omit the precondition. Builder creates expect no file.
+    if (expectedUpdatedAt !== undefined && (current?.updatedAt ?? null) !== expectedUpdatedAt) {
+      if (current && sameDoc(current, doc)) return current;
+      throw new FlowConflict("The saved workflow changed or was deleted. Reopen it from Routines or keep your edits as a copy.");
+    }
+    const previous = Date.parse(current?.updatedAt ?? "");
+    const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
+    const saved: FlowDoc = { ...doc, updatedAt };
+    await mkdir(/* turbopackIgnore: true */ flowsDir(), { recursive: true });
+    await writeJsonAtomic(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(saved.id)), saved);
+    return saved;
+  });
+}
+
+export function deleteFlow(id: string, canDelete?: (automationId: string) => Promise<boolean>): Promise<boolean> {
+  return withFlowLock(async () => {
+    const linked = await linkedAutomation(id);
+    if (linked && !await canDelete?.(linked)) {
+      throw new FlowConflict("Open the workflow and deactivate its automation before deleting it.");
+    }
+    try {
+      await rm(path.join(/* turbopackIgnore: true */ flowsDir(), flowFileName(id)), { force: true });
+      if (linked) await rm(linkPath(id), { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // ---- Run history -----------------------------------------------------------
@@ -225,12 +267,7 @@ async function loadRunsFile(strict = false): Promise<RunsFile> {
   return { version: 1, runs: [] };
 }
 
-let runsWriteChain: Promise<unknown> = Promise.resolve();
-function withRunsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = runsWriteChain.then(fn, fn);
-  runsWriteChain = next.catch(() => undefined);
-  return next;
-}
+const withRunsLock = createTransactionQueue();
 
 async function retainFlowSessions(runs: readonly FlowRunRecord[]): Promise<void> {
   const completed = Object.entries(flowSessionCompletions(runs))

@@ -9,12 +9,11 @@ import { isLocalOrigin } from "./local-origin.ts";
  *
  * 1. OWNERSHIP. Run records are executor/daemon owned in production. The
  *    daemon is the authoritative writer of production status transitions and
-  *    it presents the first-party sidecar token, so only a request that passes
-  *    `isLocalOrigin` may claim `source: "daemon"` (this implicitly requires the
-  *    token when `COVEN_CAVE_AUTH_TOKEN` is configured). Mobile/tailnet callers
-  *    are always pinned to `source: "cave"`. Client POSTs remain allowed for editor preview / dry-run
-  *    snapshots, but they cannot forge daemon provenance.
- *    snapshots, but they cannot forge daemon provenance.
+ *    it presents the first-party sidecar token, so only a request that passes
+ *    `isLocalOrigin` may claim `source: "daemon"` (this implicitly requires the
+ *    token when `COVEN_CAVE_AUTH_TOKEN` is configured). Mobile/tailnet callers
+ *    are always pinned to `source: "cave"`. Editor preview and dry-run
+ *    snapshots cannot claim daemon provenance.
  *
  * 2. DESKTOP-ONLY MUTATION. All mutators are gated by `isLocalOrigin`, which
  *    rejects mobile/tailnet requests even when the Host header is spoofed to
@@ -75,18 +74,20 @@ export function resolveRunSource(req: Request, claimed: unknown): "cave" | "daem
   return "cave";
 }
 
-/**
- * Decide whether a DELETE is a scoped clear (by id) or a full wipe, and
- * whether a full wipe is authorized. Full wipes require `?all=1`.
- */
-export function resolveWipe(
-  scopeId: string | undefined,
-  searchParams: URLSearchParams,
-): { ok: true; scopeId: string | undefined } | { ok: false; error: string } {
-  if (scopeId) return { ok: true, scopeId };
-  if (searchParams.get("all") === "1") return { ok: true, scopeId: undefined };
-  return {
-    ok: false,
-    error: "full run-history wipe requires ?all=1 (or pass an id to scope the clear)",
-  };
+/** Clear one run history scope or require confirmation for a full wipe. */
+export async function clearRunHistory(
+  request: Request,
+  scopeParam: "flowId" | "workflowId",
+  clear: (scopeId?: string) => Promise<number>,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const id = params.get(scopeParam) || undefined;
+  if (id === undefined && params.get("all") !== "1") {
+    return Response.json({
+      ok: false,
+      error: "full run-history wipe requires ?all=1 (or pass an id to scope the clear)",
+    }, { status: 400 });
+  }
+  const cleared = await clear(id);
+  return Response.json({ ok: true, cleared });
 }

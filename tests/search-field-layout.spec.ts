@@ -119,7 +119,7 @@ test("Tasks search stays on one row in narrow fields and phone layouts", async (
 });
 
 
-test("shared search contains its input and clears by button or Escape", async ({ page }) => {
+test("shared search contains its input and clears by button or Escape", { tag: "@canonical-search" }, async ({ page }) => {
   const search = page.getByRole("searchbox", { name: "Search resources" });
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -131,6 +131,7 @@ test("shared search contains its input and clears by button or Escape", async ({
     expect(inner!.y).toBeGreaterThanOrEqual(outer!.y);
     expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height);
     await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(search).toBeFocused();
     await expect(search).toHaveValue("");
     await search.fill("again");
     await search.press("Escape");
@@ -142,8 +143,6 @@ test("shared search contains its input and clears by button or Escape", async ({
 test("specialized native search fields retain touch sizing over surface styles", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const fields = [
-    "journal-list__filter",
-    "drd-ship-search-input",
     "familiar-switcher__search",
     "cave-project-picker__filter",
     ...(researchStyles.length ? ["research-quick-saves__search"] : []),

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // cave-hlxn: subscribing/unsubscribing to GitHub events is one click away
-// everywhere the events surface — the Rituals overview (manager + per-row
+// everywhere the events surface — the Routines overview (manager + per-row
 // unwatch) and the GitHub surface (watch chip for the repo you're viewing).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const githubView = [
   readFileSync(new URL("./github-view-data.ts", import.meta.url), "utf8"),
 ].join("\n");
 
-// ── Rituals: the Subscriptions manager stays in the overview options menu ────
+// ── Routines: the Subscriptions manager stays in the overview options menu ────
 assert.match(
   automations,
   /<PopoverItem icon="ph:github-logo"[\s\S]{0,200}Subscriptions/,
@@ -38,7 +38,7 @@ assert.match(
   "PAT status is resolved on open (not polled with the feed)",
 );
 
-// ── Rituals Inbox: one-click unwatch on GitHub-event rows ────────────────────
+// ── Routines Inbox: one-click unwatch on GitHub-event rows ────────────────────
 assert.match(
   automations,
   /const watchedRepo = repoFromGithubSubTag\(item\.auto\);/,

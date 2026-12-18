@@ -19,8 +19,7 @@ test("sidebar nav rows are draggable and emit the page-drag protocol", () => {
 
 test("DetailSplitHost renders drop zones + a snapping divider", () => {
   const src = read("./detail-split-host.tsx");
-  assert.match(src, /split-dropzone__half--left/, "left snap target");
-  assert.match(src, /split-dropzone__half--right/, "right snap target");
+  assert.match(src, /\["left", "right"\] as const[\s\S]*onDrop=\{handleDrop\(side\)\}/, "both drop regions place a page on the requested side");
   assert.match(src, /onDropPage\(drag\.mode, side\)/, "drop opens the page on a side");
   // Snapping on divider release goes through the pure resolver.
   assert.match(src, /resolveSplitRelease\(ratioRef\.current\)/);
@@ -66,7 +65,7 @@ test("DetailSplitHost can pin one pane and hover-preview the rest from a right c
   assert.match(src, /const \[pinnedTileId, setPinnedTileId\] = React\.useState<string \| null>\(null\)/);
   assert.match(src, /const \[previewTileId, setPreviewTileId\] = React\.useState<string \| null>\(null\)/);
   assert.match(src, /const focusVisibleTileId = previewTileId \?\? pinnedTileId/);
-  assert.match(src, /aria-label=\{pinnedTileId \? "Show all panes" : "Focus current pane"\}/);
+  assert.match(src, /const focusLabel = pinnedTileId \? "Show all panes" :[\s\S]*?"Focus current pane"/);
   assert.match(src, /className="split-host__carousel"[\s\S]*role="listbox"/);
   assert.match(
     src,
@@ -83,7 +82,7 @@ test("DetailSplitHost can pin one pane and hover-preview the rest from a right c
   );
   assert.match(
     css,
-    /\.split-host__group\[data-focus-mode="true"\] \.split-host__tile-panel:not\(\[data-focus-visible="true"\]\) \{[\s\S]*?visibility: hidden;/,
+    /\.split-host__group\[data-focus-mode="true"\] > \[data-panel\]:not\(\[data-focus-visible="true"\]\) \{[\s\S]*?visibility: hidden;/,
     "unfocused panes stay mounted but hidden",
   );
   assert.match(
@@ -106,7 +105,7 @@ test("workspace owns normalized split state and renders every registered request
   assert.match(src, /const \[splitTargets, setSplitTargets\] = useState<WorkspacePaneRequest\[\]>\(\[\]\)/);
   assert.match(src, /normalizeWorkspacePaneRequest\(nextPaneInstanceId\(\), m\)/);
   assert.match(src, /addSecondaryWorkspaceTile\(prev, target, workspacePaneRequestKey\)/);
-  assert.match(src, /function splitTargetRendersMode\(target: WorkspacePaneRequest, mode: WorkspaceMode\): boolean \{[\s\S]*target\.pageId === mode/);
+  assert.match(src, /content: renderPaneRequest\(request, \(\) => closeSplitTile\(workspacePaneRequestKey\(request\)\)\)/);
   assert.match(src, /const openSplitPage = useCallback/);
   assert.match(src, /if \(!request \|\| \(primary && workspacePaneRequestKey\(request\) === workspacePaneRequestKey\(primary\)\)\)/, "split drops reject unknown and exact duplicate pages");
   assert.match(src, /const renderSurface = \(\s*mode: CaveMode,/);

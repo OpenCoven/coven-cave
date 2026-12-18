@@ -1,19 +1,19 @@
+import { escapeRegExp } from "../string-literals.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  chmodSync,
-  closeSync,
   existsSync,
-  fsyncSync,
   lstatSync,
-  mkdirSync,
-  openSync,
   readdirSync,
   renameSync,
   rmSync,
+  watch,
+  type FSWatcher,
 } from "node:fs";
 import path from "node:path";
 
 import { caveHome } from "../coven-paths.ts";
+import { createResearchIndexFileAccess } from "./research-resource-index-files.ts";
+import { fsyncResearchRestoreDirectorySync } from "./research-resource-restore-durability.ts";
 import { MAX_RESEARCH_RESOURCE_MANIFESTS } from "./research-resource-store.ts";
 
 export const RESEARCH_LEXICAL_SCHEMA_VERSION = 1;
@@ -22,8 +22,6 @@ export const RESEARCH_LEXICAL_CHUNK_BYTES = 16 * 1024;
 export const MAX_RESEARCH_LEXICAL_BYTES = 64 * 1024 * 1024;
 export const RESEARCH_LEXICAL_RESTORE_MARKER = ".restore-in-progress";
 
-const DIRECTORY_MODE = 0o700;
-const FILE_MODE = 0o600;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const WINDOWS_DEVICE_IDS = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -230,41 +228,8 @@ function lexicalIndexPath(): string {
   return path.join(/* turbopackIgnore: true */ caveHome(), "research-resources", "index", "research-resources.sqlite");
 }
 
-function assertOwner(metadata: { uid?: number }, label: string): void {
-  if (process.platform === "win32" || typeof process.getuid !== "function") return;
-  if (metadata.uid !== process.getuid()) {
-    throw new ResearchResourceLexicalIndexError("unsafe-path", `${label} is not owned by the current user`);
-  }
-}
-
-function ensureDirectory(directory: string): void {
-  mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
-  const metadata = lstatSync(directory);
-  if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-    throw new ResearchResourceLexicalIndexError("unsafe-path", "lexical index directory is unsafe");
-  }
-  assertOwner(metadata, "lexical index directory");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== DIRECTORY_MODE) {
-    throw new ResearchResourceLexicalIndexError("unsafe-path", "lexical index directory must be private");
-  }
-}
-
-function ensurePrivateFile(file: string): boolean {
-  if (!existsSync(file)) {
-    const descriptor = openSync(file, "wx", FILE_MODE);
-    closeSync(descriptor);
-    return true;
-  }
-  const metadata = lstatSync(file);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-    throw new ResearchResourceLexicalIndexError("unsafe-path", "lexical index file is unsafe");
-  }
-  assertOwner(metadata, "lexical index file");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-    throw new ResearchResourceLexicalIndexError("unsafe-path", "lexical index file must be private");
-  }
-  return false;
-}
+const { assertOwner, ensureDirectory, ensurePrivateFile, hardenSqliteFiles } =
+  createResearchIndexFileAccess("lexical", ResearchResourceLexicalIndexError);
 
 function canonicalRestoreMarker(file: string): string | null {
   return path.basename(file) === "research-resources.sqlite"
@@ -292,34 +257,6 @@ export function closeCanonicalResearchResourceLexicalHandlesForRestore(fileInput
   if (firstError) throw firstError;
 }
 
-function hardenSqliteFiles(file: string): void {
-  for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
-    if (!existsSync(/* turbopackIgnore: true */ candidate)) continue;
-    const metadata = lstatSync(candidate);
-    if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-      throw new ResearchResourceLexicalIndexError("unsafe-path", "lexical SQLite sidecar is unsafe");
-    }
-    assertOwner(metadata, "lexical SQLite sidecar");
-    if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-      chmodSync(candidate, FILE_MODE);
-    }
-  }
-}
-
-function syncDirectory(directory: string): void {
-  if (process.platform === "win32") return;
-  const descriptor = openSync(directory, "r");
-  try {
-    fsyncSync(descriptor);
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function purgeResidualFiles(file: string): void {
   const directory = path.dirname(file);
   const base = escapeRegExp(path.basename(file));
@@ -340,7 +277,7 @@ function purgeResidualFiles(file: string): void {
     rmSync(candidate);
     removed = true;
   }
-  if (removed) syncDirectory(directory);
+  if (removed) fsyncResearchRestoreDirectorySync(directory);
 }
 
 function publicationFromRow(row: Record<string, unknown> | undefined): ResearchLexicalAuthority | null {
@@ -439,7 +376,23 @@ async function openAt(
   const restoreMarker = options.observeRestoreMarker ? canonicalRestoreMarker(file) : null;
   const openedIdentity = restoreMarker ? lstatSync(file) : null;
   let closedForRestore = false;
-  let watcher: ReturnType<typeof setInterval> | null = null;
+  let fsWatcher: FSWatcher | null = null;
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  const stopWatcher = (): void => {
+    if (fsWatcher) {
+      try { fsWatcher.close(); } catch { /* ignore */ }
+      fsWatcher = null;
+    }
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+  const checkRestoreMarker = (): void => {
+    if (restoreMarker && existsSync(restoreMarker)) {
+      try { controller?.closeForRestore(); } catch { /* the next operation reports unavailability */ }
+    }
+  };
   const controller: CanonicalHandleController | null = restoreMarker ? {
     closeForRestore() {
       if (!database) return;
@@ -448,8 +401,7 @@ async function openAt(
         database.close();
       } finally {
         database = null;
-        if (watcher) clearInterval(watcher);
-        watcher = null;
+        stopWatcher();
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller!);
         if (controllers?.size === 0) canonicalHandleControllers.delete(file);
@@ -460,12 +412,19 @@ async function openAt(
     const controllers = canonicalHandleControllers.get(file) ?? new Set<CanonicalHandleController>();
     controllers.add(controller);
     canonicalHandleControllers.set(file, controllers);
-    watcher = setInterval(() => {
-      if (restoreMarker && existsSync(restoreMarker)) {
-        try { controller.closeForRestore(); } catch { /* the next operation reports unavailability */ }
-      }
-    }, 25);
-    watcher.unref();
+    try {
+      fsWatcher = watch(/* turbopackIgnore: true */ path.dirname(file), { persistent: false }, () => {
+        checkRestoreMarker();
+      });
+      fsWatcher.on("error", () => {
+        stopWatcher();
+        fallbackTimer = setInterval(checkRestoreMarker, 1_000);
+        fallbackTimer.unref();
+      });
+    } catch {
+      fallbackTimer = setInterval(checkRestoreMarker, 1_000);
+      fallbackTimer.unref();
+    }
     if (restoreMarker && existsSync(restoreMarker)) {
       controller.closeForRestore();
       throw unavailableDuringRestore();
@@ -692,8 +651,7 @@ async function openAt(
 
     close() {
       if (!database) return;
-      if (watcher) clearInterval(watcher);
-      watcher = null;
+      stopWatcher();
       if (controller) {
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller);
@@ -734,11 +692,11 @@ export async function rebuildResearchResourceLexicalIndex(
     candidate = await openAt(temporary);
     candidate.close();
     candidate = null;
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   } catch (error) {
     try { candidate?.close(); } catch { /* reconstruction error wins */ }
     for (const suffix of ["", "-wal", "-shm"]) rmSync(`${temporary}${suffix}`, { force: true });
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
     throw error;
   }
 
@@ -752,15 +710,15 @@ export async function rebuildResearchResourceLexicalIndex(
         renameSync(`${file}${suffix}`, `${quarantinePath}${suffix}`);
       }
     }
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   }
   try {
     renameSync(temporary, file);
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   } catch (error) {
     if (quarantinePath && !existsSync(/* turbopackIgnore: true */ file)) {
       renameSync(quarantinePath, file);
-      syncDirectory(path.dirname(file));
+      fsyncResearchRestoreDirectorySync(path.dirname(file));
     }
     throw error;
   }

@@ -1597,7 +1597,7 @@ test("Windows ACL access masks preserve signed generic-rights bits", async (t) =
   // FileSystemRights uses a signed Int32, including when generic access bits
   // arrive from inherited ACLs. Enum.ToObject models those unnamed enum bits.
   const cases = [-536805376, -2147483648, -1, 0, 131072, 268435456];
-  for (const file of ["src/lib/server/client-v1/path-ownership.ts", "server.ts"]) {
+  for (const file of ["src/lib/server/client-v1/path-ownership.ts"]) {
     const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
     const script = /const WINDOWS_ACL_SCRIPT = `([\s\S]*?)`;/u.exec(source)?.[1];
     assert.ok(script, `${file}: ACL script exists`);

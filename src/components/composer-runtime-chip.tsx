@@ -11,9 +11,8 @@ import "@/styles/cave-composer.css";
 //
 // Runtime picks are familiar-level (the same /api/config contract the home
 // composer's selectRuntime uses) and apply from the next send — the send route
-// re-resolves the binding from current config per turn. The menus mirror
-// ComposerHostChip's Popover conventions; the chips themselves live in
-// ComposerContextChips (composer-context-pill.tsx).
+// re-resolves the binding from current config per turn. The triggers live
+// in ComposerContextChips (composer-context-pill.tsx).
 
 import { ModelInventoryFeedback, type ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Icon, type IconName } from "@/lib/icon";
@@ -25,18 +24,20 @@ import {
   PopoverSeparator,
 } from "@/components/ui/popover";
 import {
-  RUNTIME_MODEL_CATALOG,
+  runtimePickerCatalogs,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
 import type {
   ModelControlCapability,
   ModelControlFamily,
 } from "@/lib/model-control-capabilities";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useAnnouncer } from "@/components/ui/live-region";
 import "@/styles/composer-runtime-chip.css";
+import { ThinkingLevelControl, ThinkingMeter } from "@/components/thinking-level-control";
 
 const HarnessAuthTerminal = dynamic(
   () => import("./harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
@@ -142,6 +143,7 @@ export function ComposerRuntimePopover({
   runtime,
   onPickRuntime,
   executionRuntime,
+  neutralRuntimeIcon,
   disabled = false,
 }: {
   open: boolean;
@@ -151,6 +153,7 @@ export function ComposerRuntimePopover({
   runtime: string;
   onPickRuntime: (runtime: string) => void;
   executionRuntime?: string | null;
+  neutralRuntimeIcon?: boolean;
   disabled?: boolean;
 }) {
   const [switchingAccount, setSwitchingAccount] = useState(false);
@@ -167,16 +170,16 @@ export function ComposerRuntimePopover({
         anchorRef={anchorRef}
         placement={placement}
         minWidth={200}
-        ariaLabel="Runtime"
+        ariaLabel="Harness"
       >
-        <PopoverBody role="menu" ariaLabel="Runtime">
-          <PopoverLabel>Runtime</PopoverLabel>
-          {Object.values(RUNTIME_MODEL_CATALOG).map((catalog) => (
+        <PopoverBody role="menu" ariaLabel="Harness">
+          <PopoverLabel>Harness</PopoverLabel>
+          {runtimePickerCatalogs().map((catalog) => (
             <PopoverItem
               key={catalog.runtime}
               leading={
                 <span className="cave-runtime-chip__logo" aria-hidden>
-                  <RuntimeLogo runtime={catalog.runtime} size={13} />
+                  <RuntimeLogo runtime={catalog.runtime} size={13} neutral={neutralRuntimeIcon} />
                 </span>
               }
               checked={catalog.runtime === runtime}
@@ -225,6 +228,14 @@ export function ComposerRuntimePopover({
 
 // ── Model menu ───────────────────────────────────────────────────────────────
 
+export function selectedModelMissingFromInventory(
+  selected: string, options: readonly RuntimeModelOption[], inventory?: ComposerModelInventory,
+): boolean {
+  return Boolean(selected && inventory && !inventory.loading &&
+    (inventory.provenance === "live" || inventory.discoveryIssue === "no-models") &&
+    !options.some(option => option.id === selected));
+}
+
 /** Controlled Model popover for the active runtime's reported inventory. */
 export function ComposerModelPopover({
   open,
@@ -269,19 +280,29 @@ export function ComposerModelPopover({
     >
       <PopoverBody role="menu" ariaLabel="Model">
         <PopoverLabel>Model · {runtimeDisplayName(runtime)}</PopoverLabel>
-        <PopoverItem
-          checked={!modelValue}
-          onSelect={() => {
-            if (modelValue) onPickModel(null);
-            onOpenChange(false);
-          }}
-        >
-          Runtime default
-        </PopoverItem>
+        {!localCodexBackendInfo(runtime) && (
+          <PopoverItem
+            checked={!modelValue}
+            onSelect={() => {
+              if (modelValue) onPickModel(null);
+              onOpenChange(false);
+            }}
+          >
+            Harness default
+          </PopoverItem>
+        )}
         <ModelInventoryFeedback runtime={runtime} modelInventory={modelInventory} modelCount={modelOptions.length} menu />
+        {/* A role="menu" owns only items, groups and separators, so a saved
+            model that live discovery no longer lists is explained inside
+            this one disabled item rather than in a paragraph beside it (#6772). */}
         {modelIsOutsideInventory ? (
           <PopoverItem checked disabled title={modelValue}>
             Current selection · {modelValue} (not in current inventory)
+            {selectedModelMissingFromInventory(modelValue, modelOptions, modelInventory) ? (
+              <span className="composer-model-missing-note">
+                Still selected for the next message. Choose another model to change it.
+              </span>
+            ) : null}
           </PopoverItem>
         ) : null}
         {modelOptions.map((m) => (
@@ -344,6 +365,33 @@ export function ComposerModelControlPopover({
   onChange: (value: string | null) => void;
 }) {
   const label = controlChipLabel(capability);
+  // Thinking is a scale, so it gets the motion slider: Auto plus exactly the
+  // levels this model reports, applied as they are picked.
+  if (capability.family === "reasoning") {
+    return (
+      <Popover
+        open={open}
+        onOpenChange={onOpenChange}
+        anchorRef={anchorRef}
+        placement={placement}
+        minWidth={260}
+        ariaLabel={label}
+      >
+        <ThinkingLevelControl
+          capability={capability}
+          value={value}
+          onChange={onChange}
+          deliveryNote={controlDeliveryNote(capability)}
+          label={label}
+          autoFocus
+          onCommit={() => {
+            onOpenChange(false);
+            anchorRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      </Popover>
+    );
+  }
   return (
     <Popover
       open={open}
@@ -383,6 +431,7 @@ export function ComposerModelControlPopover({
 }
 
 /** Shared chip leading mark for a control chip. */
-export function ControlChipIcon({ capability }: { capability: ModelControlCapability }) {
+export function ControlChipIcon({ capability, value }: { capability: ModelControlCapability; value?: string }) {
+  if (capability.family === "reasoning") return <ThinkingMeter capability={capability} value={value} />;
   return <Icon name={controlChipIcon(capability)} width={13} aria-hidden />;
 }

@@ -1,10 +1,12 @@
 "use client";
 
+import { CodeRailToggle } from "@/components/code-rail-toggle";
+
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { readProjectsRetryRoute, discardProjectsRetry } from "@/components/chat-view";
 import type { ProjectsRetryRoute } from "@/lib/chat-projects-retry";
@@ -12,19 +14,17 @@ import { ChatRouter, type ChatRouterHandle } from "@/components/chat-router";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { CHAT_SESSION_LEVEL, registerSurfaceHistoryGate } from "@/lib/surface-history";
 import {
-  ChatFamiliarView,
   GroupChatView,
-  ProjectsView,
   WorkspaceRail,
 } from "@/components/lazy-surfaces";
-import { CHAT_OPEN_PROJECTS_EVENT, CHAT_OPEN_COVEN_EVENT, CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_SKILLS_EVENT, consumeCovenTabPending, consumeProjectsTabPending, consumeSkillsTabPending, hasFamiliarSettingsPending } from "@/lib/chat-tab-events";
+import { CHAT_OPEN_COVEN_EVENT, CHAT_OPEN_CONVERSATION_EVENT, consumeCovenTabPending, hasFamiliarSettingsPending } from "@/lib/chat-tab-events";
+import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { requestDebugOpen, useChatDebugSnapshot } from "@/lib/chat-debug-store";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
-import { Tabs } from "@/components/ui/tabs";
 import { Icon } from "@/lib/icon";
 import { WorkspaceRailSheet } from "@/components/workspace-rail-sheet";
 import { ChatThreadsSheet } from "@/components/chat-threads-sheet";
-import { ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
+import { ChatGroupChatButton, ChatPhoneHeaderControlsContext, type ChatPhoneHeaderControlsValue } from "@/components/chat-phone-header-controls";
 import { ChatThreadRail } from "@/components/chat-thread-rail";
 import { useMeasuredWidth } from "@/lib/use-measured-width";
 import { SidebarChatsSection } from "@/components/workspace-sidebar";
@@ -32,15 +32,14 @@ import {
   CHAT_RAIL_TOGGLE_EVENT,
   emitChatRailVisibility,
   readChatRailOpen,
-  requestChatRailToggle,
   writeChatRailOpen,
 } from "@/lib/chat-rail-toggle";
 import "@/styles/chat-inner-rail.css";
+import { CollapsedInnerRail } from "@/components/ui/collapsed-inner-rail";
 import { useWorkspaceRailController } from "@/lib/use-workspace-rail-controller";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import type { Familiar, SessionRow } from "@/lib/types";
 import type { PendingChatAction } from "@/lib/pending-chat-action";
-import { requestSummonFamiliar } from "@/lib/summon-events";
 import type { AgentsNewChatRequest } from "@/lib/agents-new-chat";
 import { CodeRailReopen } from "@/components/code-rail-reopen";
 import { effectiveChatBrowseScope, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
@@ -76,19 +75,20 @@ const chatStorage = {
 
 // Memory is deliberately absent: familiar memory lives in the Familiars
 // surface and the Grimoire editor, not as a chat scope (cave-liut).
-// "familiar" is the active familiar's capability panel, promoted from the
-// retired inspector sidepanel to a first-class chat tab.
-type FamiliarsScope = "conversation" | "projects" | "coven" | "familiar";
+// Familiar and Projects are the Familiar page now. Their scopes stay readable
+// so a restored value redirects there instead of rendering nothing.
+type FamiliarsScope = "conversation" | "coven" | "familiar" | "projects";
 
 type Props = {
   familiars: Familiar[];
   sessions: SessionRow[];
   browseScope?: ChatBrowseScope;
   browseFilter?: ReactNode;
+  /** The needs-you inbox, shown at the top of the docked chat list. */
+  needsYou?: ReactNode;
   composeProjectRoot?: string | null;
   activeFamiliar: Familiar | null;
   activeFamiliarId: string | null;
-  selectedFamiliarIds: ReadonlySet<string>;
   daemonRunning: boolean;
   routerRef: RefObject<ChatRouterHandle | null>;
   sessionsLoaded?: boolean;
@@ -104,7 +104,6 @@ type Props = {
   pendingProjectRoot: string | null;
   pendingChatAction?: PendingChatAction;
   onSetActiveFamiliar: (id: string | null) => void;
-  onFamiliarScopeChange: (id: string | null, opts?: { multi?: boolean; preserveSurface?: boolean }) => void;
   onPendingChatActionHandled: () => void;
   onSessionStarted: () => void;
   onSlashFromChat: (command: string, args: string) => boolean;
@@ -119,6 +118,8 @@ type Props = {
   /** Forwarded to ChatRouter: reports the session its chat view is showing so
    *  the Workspace can keep the sidebar highlight in sync as state. */
   onActiveSessionChange?: (sessionId: string | null) => void;
+  /** See ChatRouter: the familiar of a chat the person just opened. */
+  onChatFamiliarOpened?: (familiarId: string) => void;
   /** Drop the in-surface project/thread rail. Set when the outer contextual
    *  Shell nav/sidebar already owns the project-grouped chat list, so the
    *  in-surface rail would duplicate it. */
@@ -130,22 +131,15 @@ type Props = {
 // ── Main view ─────────────────────────────────────────────────────────────────
 
 
-/** The chat section tabs, shared by the strip and the phone chat-list sheet. */
-const CHAT_SECTION_ITEMS: Array<{ id: FamiliarsScope; label: string }> = [
-  { id: "conversation", label: "Chats" },
-  { id: "projects", label: "Projects" },
-  { id: "familiar", label: "Familiar" },
-];
-
 export function ChatSurface({
   familiars,
   sessions,
   browseScope,
   browseFilter,
+  needsYou,
   composeProjectRoot,
   activeFamiliar,
   activeFamiliarId,
-  selectedFamiliarIds,
   daemonRunning,
   routerRef,
   sessionsLoaded,
@@ -158,7 +152,6 @@ export function ChatSurface({
   pendingProjectRoot,
   pendingChatAction,
   onSetActiveFamiliar,
-  onFamiliarScopeChange,
   onPendingChatActionHandled,
   onSessionStarted,
   onSlashFromChat,
@@ -169,6 +162,7 @@ export function ChatSurface({
   onOpenUrl,
   onOpenPreview,
   onActiveSessionChange,
+  onChatFamiliarOpened,
   hideThreadRail = false,
   initialScope = "conversation",
   scopeHistoryId = "chat:scope",
@@ -199,6 +193,17 @@ export function ChatSurface({
   // preference is applied after mount, so server and client markup match —
   // reading storage during render would mismatch for anyone who collapsed it.
   const [railOpen, setRailOpen] = useState(true);
+  const railButton = useRef<HTMLButtonElement>(null);
+  const restoreRailFocus = useRef(false);
+  function toggleDockedRail() {
+    restoreRailFocus.current = true;
+    setRailOpen(open => !open);
+  }
+  useLayoutEffect(() => {
+    if (!restoreRailFocus.current) return;
+    restoreRailFocus.current = false;
+    railButton.current?.focus({ preventScroll: true });
+  }, [railOpen]);
   // Hydration gate. Without it the persist effect below fires on the first
   // render with the `true` default and overwrites a stored `false` before the
   // read ever happens.
@@ -261,9 +266,10 @@ export function ChatSurface({
     },
     [onSessionsDeleted],
   );
-  // The scope strip is a navigation level, not view state: Back from Familiar
-  // should land on Projects, not leave Chat entirely. `select` records an
-  // entry (the tab strip itself); `show` lands without one, which is what
+  // The scope is a navigation level, not view state. Chats is the only
+  // section, so there is no tab strip (#6731); the level is still needed for
+  // one move: leaving Group with the Group button. `select` records that
+  // entry, so Back returns to Group. `show` lands without one, which is what
   // every cross-surface handoff below wants — those already push an entry on
   // a level the Workspace tracks, so recording a second here would cost the
   // user two Back presses for one action.
@@ -276,8 +282,8 @@ export function ChatSurface({
     initial: initialScope,
   });
 
-  // The rail only exists on the conversation tab; Projects/Familiar are
-  // full-width surfaces of their own.
+  // The rail only exists on the conversation tab; Group is a full-width
+  // surface of its own.
   const railAvailable = !hideThreadRail && scope === "conversation";
   // Tell the title-bar button what to render. `available` is what keeps the
   // toggle off surfaces that have no rail, so it must be re-emitted whenever
@@ -291,9 +297,14 @@ export function ChatSurface({
   const setScope = showScope;
   // The Workspace traverses its chat-session stack before any registered level.
   // That ordering is right on the Sessions tab, where the session is what the
-  // user sees, and wrong everywhere else: from Projects or Familiar the Back
-  // press would walk an invisible session trail and leave the strip alone.
-  const [projectsRetryRoute, setProjectsRetryRoute] = useState<ProjectsRetryRoute | null>(null);
+  // user sees, and wrong everywhere else: from Group the Back press would walk
+  // an invisible session trail and leave the strip alone.
+  //
+  // A refused send is fixed on Familiar → Projects, which unmounts this
+  // surface. The retry carry is in memory and survives that, so coming back
+  // (the sidebar, Back, or a link) reopens the same chat with Retry intact.
+  // Read once per mount: a later carry belongs to the next visit.
+  const [projectsRetryRoute, setProjectsRetryRoute] = useState<ProjectsRetryRoute | null>(() => readProjectsRetryRoute());
   const previousRetryFamiliarRef = useRef(activeFamiliarId);
   useEffect(() => {
     if (previousRetryFamiliarRef.current !== activeFamiliarId) {
@@ -317,20 +328,50 @@ export function ChatSurface({
   const railProjectRoot = activeSession?.project_root ?? null;
   const sessionRunning = activeSession?.status === "running";
   const activateConversation = useCallback(() => setScope("conversation"), []);
+  // Group is a toggle. Opening it goes through the Workspace, which records
+  // the entry; pressed again it returns to the chat list, the job the Chats
+  // tab had while there was a strip.
+  const toggleGroupChat = useCallback((trigger?: HTMLElement | null) => {
+    if (scopeRef.current === "coven") {
+      selectScope("conversation");
+      window.setTimeout(() => {
+        routerRef.current?.goToList();
+        // The router remounts on its launcher, whose composer takes focus, and
+        // the list then unmounts that composer: focus would end on the page
+        // body. Hand it back to the button that was pressed, if it is still
+        // there and nothing else has claimed focus. On desktop the strip that
+        // held it folds away here, and Group chat moves to the list's header
+        // (chat-list.css): focus follows to whichever copy is showing.
+        const frame = window.requestAnimationFrame;
+        if (!trigger || typeof frame !== "function") return;
+        frame(() => frame(() => {
+          const active = document.activeElement;
+          if (active && active !== document.body) return;
+          // Something that cannot report its boxes counts as showing.
+          const showing = (el: Element) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0;
+          const target = trigger.isConnected && showing(trigger)
+            ? trigger
+            : Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>(".chat-scope-group-btn") ?? []).find(showing);
+          target?.focus({ preventScroll: true });
+        }));
+      }, 0);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
+  }, [routerRef, selectScope]);
   // Coven "Debug thread": a participant's pinned session is a regular resumable
   // daemon session, so debugging it = opening it as a conversation with the
   // debug modal latched (same S1 latch the rail's Debug action uses). The
   // latch survives until the ChatView mounts, so ordering is forgiving.
   const debugGroupSession = useCallback(
     (sessionId: string, familiarId: string) => {
-      onSetActiveFamiliar(familiarId);
       setScope("conversation");
       window.setTimeout(() => {
-        routerRef.current?.openSession(sessionId);
+        routerRef.current?.openSession(sessionId, undefined, undefined, familiarId);
         requestDebugOpen();
       }, 0);
     },
-    [onSetActiveFamiliar, routerRef],
+    [routerRef],
   );
   const railController = useWorkspaceRailController({
     // Measure the room left AFTER the resizable threads rail.
@@ -372,11 +413,6 @@ export function ChatSurface({
   useEffect(() => {
     const onNewChat = (e: Event) => {
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
-      if (onRequestNewChat) {
-        setScope("conversation");
-        onRequestNewChat(d ?? {});
-        return;
-      }
       if (d?.familiarId) onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
       window.setTimeout(
@@ -393,7 +429,6 @@ export function ChatSurface({
     const onOpenSession = (e: Event) => {
       const d = (e as CustomEvent<{ sessionId?: string; familiarId?: string | null }>).detail;
       if (!d?.sessionId) return;
-      if (d.familiarId) onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
       window.setTimeout(() => routerRef.current?.openSession(d.sessionId!, undefined, undefined, d.familiarId ?? null), 0);
     };
@@ -413,7 +448,7 @@ export function ChatSurface({
     };
     // (cave-nwi8) "cave:agents-list" had zero dispatchers repo-wide — its
     // listener is gone so no future emitter half-works against it.
-    window.addEventListener("cave:agents-new-chat", onNewChat);
+    if (!onRequestNewChat) window.addEventListener("cave:agents-new-chat", onNewChat);
     window.addEventListener("cave:agents-open-session", onOpenSession);
     window.addEventListener("cave:familiar-select", onFamiliarSelect);
     return () => {
@@ -431,12 +466,12 @@ export function ChatSurface({
   useEffect(() => {
     // Inspect only moves this level, so it records an entry of its own —
     // unlike the handoffs below, which ride a mode or session change.
-    const onInspectorOpen = () => selectScope("familiar");
+    const onInspectorOpen = () => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
     window.addEventListener("cave:inspector-open", onInspectorOpen);
     return () => {
       window.removeEventListener("cave:inspector-open", onInspectorOpen);
     };
-  }, [selectScope]);
+  }, []);
 
   useEffect(() => {
     const open = () => setScope("conversation");
@@ -449,15 +484,23 @@ export function ChatSurface({
   // target must select the Familiar scope before its nested consumer can open
   // Settings; otherwise the first Chat mount stays on generic Sessions.
   useEffect(() => {
-    if (hasFamiliarSettingsPending()) setScope("familiar");
-  }, [setScope]);
+    if (scope === "projects") {
+      setScope("conversation");
+      openFamiliarProjects();
+      return;
+    }
+    // A pending Projects latch is left for the Familiar page to consume.
+    if (hasFamiliarSettingsPending() || hasFamiliarProjectsPending() || scope === "familiar") {
+      setScope("conversation");
+      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
+    }
+  }, [scope, setScope]);
 
   useEffect(() => {
     if (!pendingChatAction) return;
     if (consumedPendingActionNonce.current === pendingChatAction.nonce) return;
     consumedPendingActionNonce.current = pendingChatAction.nonce;
     if (pendingChatAction.kind === "new") {
-      if (pendingChatAction.familiarId) onSetActiveFamiliar(pendingChatAction.familiarId);
       setScope("conversation");
       window.setTimeout(
         () => routerRef.current?.newChat(
@@ -475,7 +518,6 @@ export function ChatSurface({
       return;
     }
     if (pendingChatAction.kind === "open") {
-      if (pendingChatAction.familiarId) onSetActiveFamiliar(pendingChatAction.familiarId);
       setScope("conversation");
       const findQuery = pendingChatAction.findQuery;
       const autoVoice = pendingChatAction.autoVoice;
@@ -495,38 +537,6 @@ export function ChatSurface({
     onPendingChatActionHandled();
   }, [onPendingChatActionHandled, onSetActiveFamiliar, pendingChatAction, routerRef]);
 
-  function startProjectChat(projectRoot: string) {
-    setScope("conversation");
-    window.setTimeout(() => routerRef.current?.newChat(projectRoot), 0);
-  }
-
-  // Hero "New chat" bridge: land on the conversation tab with a fresh session
-  // for this familiar (same latch-then-route shape as the handlers above).
-  function startFamiliarHeroChat(familiarId: string) {
-    if (onRequestNewChat) {
-      onRequestNewChat({ familiarId });
-      return;
-    }
-    onSetActiveFamiliar(familiarId);
-    setScope("conversation");
-    window.setTimeout(() => routerRef.current?.newChat(undefined, undefined, familiarId), 0);
-  }
-
-  useEffect(() => {
-    // Board→Projects handoffs fire the event from a surface where this
-    // listener isn't mounted yet — consume the retained latch on mount so the
-    // Projects tab opens even when the event loses the race (cave-c2zf; same
-    // shape as the coven-tab latch below).
-    const open = () => {
-      consumeProjectsTabPending();
-      setProjectsRetryRoute(readProjectsRetryRoute());
-      setScope("projects");
-    };
-    if (consumeProjectsTabPending()) open();
-    window.addEventListener(CHAT_OPEN_PROJECTS_EVENT, open);
-    return () => window.removeEventListener(CHAT_OPEN_PROJECTS_EVENT, open);
-  }, []);
-
   // The retired standalone `groupchat` mode now lands here as a tab: the
   // Workspace redirects it to chat and fires this event so the Group tab opens.
   // On a fresh mount (redirect from another surface) the event can beat this
@@ -538,32 +548,74 @@ export function ChatSurface({
     return () => window.removeEventListener(CHAT_OPEN_COVEN_EVENT, open);
   }, []);
 
-  // Composer "+" menu → "Manage skills" lands on the Familiar scope (Skills
-  // section), including from Home where this surface mounts fresh (latch).
-  useEffect(() => {
-    if (consumeSkillsTabPending()) setScope("familiar");
-    // Consume in the live path too: when chat is already mounted the
-    // navigate-mode hop doesn't remount this surface, so a latch left set
-    // here would hijack a LATER fresh mount onto the Familiar scope.
-    const open = () => {
-      consumeSkillsTabPending();
-      setScope("familiar");
-    };
-    window.addEventListener(CHAT_OPEN_SKILLS_EVENT, open);
-    return () => window.removeEventListener(CHAT_OPEN_SKILLS_EVENT, open);
-  }, []);
-
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  // #5529: on a phone an open thread folds the section tabs strip away; its
+  // #5529: on a phone an open thread folds the header row away; its
   // chat-list and code-rail toggles move into the chat header through this.
   const phoneHeaderControls: ChatPhoneHeaderControlsValue = {
     threads: railAvailable ? { open: threadsSheetOpen, onOpen: () => setThreadsSheetOpen(true) } : null,
     codeRail: mobileRail && scope === "conversation"
       ? { open: mobileRailOpen, changeCount: changeCount ?? 0, onToggle: () => setMobileRailOpen((v) => !v) }
       : null,
+    group: { active: scope === "coven", onToggle: toggleGroupChat },
   };
 
+  // On desktop the strip folds away when Group chat is all it would show
+  // (Group then lives in the chat list's or the Chats rail's header,
+  // chat-list.css). It stays while it carries the code rail's sheet toggle.
+  const foldSectionHeader = scope !== "coven" && !(mobileRail && scope === "conversation");
+  const sectionHeader = (
+    <div className={`chat-scope-tabs chat-scope-tabs--minimal${foldSectionHeader ? " chat-scope-tabs--fold-desktop" : ""} flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4`}>
+      {/* Mobile route to the thread list. Rendered on every viewport and
+          hidden by CSS above 1024px, where the docked rail and its spine
+          take over — one breakpoint, declared in the same stylesheet as
+          the rail it stands in for, rather than a second JS media query
+          that could drift from it. */}
+      {railAvailable && (
+        <button
+          type="button"
+          className="mobile-threads-toggle focus-ring"
+          aria-label="Show chat list"
+          aria-haspopup="dialog"
+          aria-expanded={threadsSheetOpen}
+          onClick={() => setThreadsSheetOpen(true)}
+        >
+          <Icon name="ph:sidebar-simple" width={16} aria-hidden />
+        </button>
+      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {/* At 1024px and up the title bar carries these selectors, as on
+            every other page; this copy is for narrower windows (#6478). */}
+        <div className="chat-browse-filter__inline">{browseFilter}</div>
+        {/* Group demoted from a co-equal tab (cave-xsq.5): the default chat
+            surface reads as a conversation, and Group
+            — broadcast one prompt to a coven — is a quiet icon here instead.
+            Still one click, still activated by CHAT_OPEN_COVEN_EVENT; pressed
+            again it returns to the chat list. */}
+        <button
+          type="button"
+          className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
+          aria-label="Group chat — broadcast one prompt to a coven of familiars"
+          aria-pressed={scope === "coven"}
+          title="Group chat — broadcast one prompt to a coven of familiars"
+          onClick={(event) => toggleGroupChat(event.currentTarget)}
+        >
+          <Icon name="ph:users-three" width={16} aria-hidden />
+        </button>
+        {/* Mobile / narrow-pane code-rail toggle. On desktop the rail is a
+            third column; below the breakpoint there's no room, so it opens
+            as a right-edge slide-over sheet (below). Scoped to the
+            conversation tab so it doesn't hover over Group chat. */}
+        {mobileRail && scope === "conversation" && (
+          <CodeRailToggle
+            open={mobileRailOpen}
+            changeCount={changeCount ?? 0}
+            onToggle={() => setMobileRailOpen((v) => !v)}
+          />
+        )}
+      </div>
+    </div>
+  );
   return (
     <ChatPhoneHeaderControlsContext.Provider value={phoneHeaderControls}>
     <section ref={surfaceRef} className="chat-surface relative flex h-full min-w-0 bg-[var(--bg-base)]">
@@ -586,21 +638,18 @@ export function ChatSurface({
           no way to bring it back — the same reason the Coding Desk's review
           rail keeps a spine when closed. */}
       {railAvailable && !railOpen ? (
-        <button
-          type="button"
-          className="chat-inner-rail__spine focus-ring"
-          aria-label="Expand chat list"
-          aria-expanded={false}
-          title="Expand chat list"
-          onClick={() => requestChatRailToggle()}
-        >
-          <Icon name="ph:sidebar-simple" width={15} className="chat-inner-rail__spine-icon" aria-hidden />
-          <span className="chat-inner-rail__spine-label" aria-hidden>Chats</span>
-        </button>
+        <div className="chat-inner-rail__spine-stack">
+          <CollapsedInnerRail ref={railButton} action="Expand chat list" onOpen={toggleDockedRail} />
+          <ChatGroupChatButton />
+          {needsYou}
+        </div>
       ) : null}
       {railAvailable && railOpen ? (
         <ChatThreadRail availableWidth={surfaceWidth}>
           <SidebarChatsSection
+            headerRef={railButton}
+            headerAction={<>{needsYou}<ChatGroupChatButton /></>}
+            onCollapse={toggleDockedRail}
             sessions={browseSessions}
             reflectionSourceSessions={sessions}
             sessionsError={sessionsError}
@@ -620,114 +669,19 @@ export function ChatSurface({
       <div ref={contentRef} className="chat-surface__content flex min-h-0 min-w-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ── Header ──────────────────────────────────────────────────────
-            Chat keeps Projects discoverable as a first-class tab. The optional
-            browse filter lives here; acting-familiar and project choices for
-            a new chat remain in the launch/composer flow. */}
-        <div className="chat-scope-tabs chat-scope-tabs--minimal flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4">
-          {/* Mobile route to the thread list. Rendered on every viewport and
-              hidden by CSS above 1024px, where the docked rail and its spine
-              take over — one breakpoint, declared in the same stylesheet as
-              the rail it stands in for, rather than a second JS media query
-              that could drift from it. */}
-          {railAvailable && (
-            <button
-              type="button"
-              className="mobile-threads-toggle focus-ring"
-              aria-label="Show chat list"
-              aria-haspopup="dialog"
-              aria-expanded={threadsSheetOpen}
-              onClick={() => setThreadsSheetOpen(true)}
-            >
-              <Icon name="ph:sidebar-simple" width={16} aria-hidden />
-            </button>
-          )}
-          <Tabs<FamiliarsScope>
-            bordered={false}
-            ariaLabel="Chat sections"
-            className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            value={scope}
-            onChange={(s) => {
-              selectScope(s);
-              if (s === "conversation" && !(scope === "projects" && projectsRetryRoute && readProjectsRetryRoute() === projectsRetryRoute)) {
-                window.setTimeout(() => routerRef.current?.goToList(), 0);
-              }
-            }}
-            items={CHAT_SECTION_ITEMS}
-          />
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* At 1024px and up the title bar carries these selectors, as on
-                every other page; this copy is for narrower windows (#6478). */}
-            <div className="chat-browse-filter__inline">{browseFilter}</div>
-            {/* Group demoted from a co-equal tab (cave-xsq.5): the default chat
-                surface reads as a conversation (Sessions / Projects), and Group
-                — broadcast one prompt to a coven — is a quiet icon here instead.
-                Still one click, still activated by CHAT_OPEN_COVEN_EVENT. */}
-            <button
-              type="button"
-              className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
-              aria-label="Group chat — broadcast one prompt to a coven of familiars"
-              aria-pressed={scope === "coven"}
-              title="Group chat — broadcast one prompt to a coven of familiars"
-              onClick={() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }))}
-            >
-              <Icon name="ph:users-three" width={16} aria-hidden />
-            </button>
-            {/* Mobile / narrow-pane code-rail toggle. On desktop the rail is a
-                third column; below the breakpoint there's no room, so it opens
-                as a right-edge slide-over sheet (below). Scoped to the
-                conversation tab so it doesn't hover over the Projects list. */}
-            {mobileRail && scope === "conversation" && (
-              <button
-                type="button"
-                className="mobile-code-rail-toggle focus-ring"
-                aria-label={mobileRailOpen ? "Hide code rail" : "Show code rail"}
-                aria-haspopup="dialog"
-                aria-expanded={mobileRailOpen}
-                onClick={() => {
-                  setMobileRailOpen((v) => !v);
-                }}
-              >
-                <Icon name="ph:code" width={16} aria-hidden />
-                {(changeCount ?? 0) > 0 ? (
-                  <span className="mobile-code-rail-toggle__badge">{changeCount}</span>
-                ) : null}
-              </button>
-            )}
-          </div>
-        </div>
+            Projects lives on the Familiar page. The optional browse filter
+            lives here; acting-familiar and project choices for a new chat
+            remain in the launch/composer flow. */}
+        {sectionHeader}
 
-        {scope === "projects" ? (
-          <ProjectsView sessions={sessions} familiars={familiars} onNewChat={startProjectChat} onSessionsChanged={onSessionsChanged} onSessionsDeleted={onSessionsDeleted} activeFamiliarId={activeFamiliarId} />
-        ) : scope === "familiar" ? (
-          // The active familiar's identity + capability surface (hero, role,
-          // skills, tools) — a purpose-built first-class chat tab, since it
-          // describes who you're chatting with. It spans the full pane like
-          // the Chats and Projects tabs rather than a centered column.
-          <div className="flex min-h-0 min-w-0 flex-1">
-            <div className="h-full w-full min-w-0">
-              <ChatFamiliarView
-                familiar={activeFamiliar}
-                familiars={familiars}
-                selectedFamiliarIds={selectedFamiliarIds}
-                familiarsLoaded={familiarsLoaded}
-                familiarsError={familiarsError}
-                daemonRunning={daemonRunning}
-                onRetryFamiliars={onRetryFamiliars}
-                onCreateFamiliar={requestSummonFamiliar}
-                onOpenOnboarding={onOpenOnboarding}
-                onFamiliarScopeChange={onFamiliarScopeChange}
-                onStartChat={startFamiliarHeroChat}
-                onRosterChanged={onRetryFamiliars}
-              />
-            </div>
-          </div>
-        ) : scope === "coven" ? (
+        {scope === "coven" ? (
           // Group Chat ("coven") lives here as a first-class chat tab instead of
           // a standalone surface. It broadcasts one prompt to several familiars,
           // each answering in its own resumable session (see GroupChatView).
           <div className="flex min-h-0 min-w-0 flex-1">
             <GroupChatView
               familiars={resolvedFamiliars}
+              selectedFamiliarId={activeFamiliarId}
               onSessionStarted={onSessionStarted}
               onOpenUrl={onOpenUrl}
               onDebugSession={debugGroupSession}
@@ -769,6 +723,7 @@ export function ChatSurface({
                   onOpenUrl={onOpenUrl}
                   onOpenPreview={onOpenPreview}
                   onActiveSessionChange={handleActiveSessionChange}
+                  onChatFamiliarOpened={onChatFamiliarOpened}
                   syncUrlHash
                   enableSplitPanes
                 />
@@ -787,6 +742,7 @@ export function ChatSurface({
                   maxSize="480px"
                 >
                   <WorkspaceRail
+                    terminalInFooter
                     changeCount={changeCount ?? 0}
                     activeTab={rail.activeTab}
                     pinned={rail.pinned}
@@ -821,6 +777,7 @@ export function ChatSurface({
           overlay"). The pin control is hidden — pinning a transient sheet open
           is meaningless. */}
       <WorkspaceRailSheet
+        terminalInFooter
         controller={railController}
         familiar={snapshot.familiar}
         sessionId={snapshot.sessionId ?? null}
@@ -842,38 +799,26 @@ export function ChatSurface({
         onSessionsChanged={onSessionsChanged}
         onOpenUrl={onOpenUrl}
         sections={
-          <>
-          <div className="chat-threads-sheet__sections">
-            <Tabs<FamiliarsScope>
-              bordered={false}
-              ariaLabel="Chat sections"
-              className="min-w-0 flex-1"
-              value={scope}
-              onChange={(s) => {
-                setThreadsSheetOpen(false);
-                selectScope(s);
-                if (s === "conversation" && !(scope === "projects" && projectsRetryRoute && readProjectsRetryRoute() === projectsRetryRoute)) {
-                  window.setTimeout(() => routerRef.current?.goToList(), 0);
-                }
-              }}
-              items={CHAT_SECTION_ITEMS}
-            />
-            <button
-              type="button"
-              className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
-              aria-label="Group chat — broadcast one prompt to a coven of familiars"
-              aria-pressed={scope === "coven"}
-              title="Group chat — broadcast one prompt to a coven of familiars"
-              onClick={() => {
-                setThreadsSheetOpen(false);
-                window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
-              }}
-            >
-              <Icon name="ph:users-three" width={16} aria-hidden />
-            </button>
+          <div className="chat-browse-filter__sheet">
+            {browseFilter}
+            {/* Phones fold the header row away while a conversation is open,
+                so the sheet carries its Group button (hidden from 768px). */}
+            <span className="chat-threads-sheet__group">
+              <button
+                type="button"
+                className={`chat-scope-group-btn focus-ring${scope === "coven" ? " is-active" : ""}`}
+                aria-label="Group chat — broadcast one prompt to a coven of familiars"
+                aria-pressed={scope === "coven"}
+                title="Group chat — broadcast one prompt to a coven of familiars"
+                onClick={() => {
+                  setThreadsSheetOpen(false);
+                  toggleGroupChat();
+                }}
+              >
+                <Icon name="ph:users-three" width={16} aria-hidden />
+              </button>
+            </span>
           </div>
-          <div className="chat-browse-filter__sheet">{browseFilter}</div>
-          </>
         }
       />
     </section>

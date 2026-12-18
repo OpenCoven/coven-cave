@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import postcss from "postcss";
 
 const src = readFileSync(new URL("./settings-fonts.tsx", import.meta.url), "utf8");
 const shell = readFileSync(new URL("./settings-appearance.tsx", import.meta.url), "utf8");
@@ -71,16 +72,23 @@ assert.match(
 );
 {
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(
-    globals,
-    /\.settings-segment\[aria-pressed="true"\] \{\s*\n\s*background: var\(--accent-presence\) !important;\s*\n\s*color: var\(--accent-presence-foreground\) !important;/,
-    "the pressed segment's accent fill is unlayered CSS — Button/ghost's unlayered transparent background beats Tailwind utilities, so utilities alone cannot express the selected state",
-  );
-  assert.match(
-    globals,
-    /\.settings-segment\[aria-pressed="true"\]:hover \{/,
-    "hover on the selected segment keeps the accent fill (ghost's own hover would repaint it)",
-  );
+  const { nodes } = postcss.parse(globals);
+  const pressed = '.settings-segment[aria-pressed="true"]';
+  const declarations = [
+    ["background", "var(--accent-presence)"],
+    ["color", "var(--accent-presence-foreground)"],
+  ];
+  for (const selector of [pressed, `${pressed}:hover`]) {
+    const rule = nodes.some((node) =>
+      node.type === "rule" && node.selectors.includes(selector) &&
+      declarations.every(([prop, value]) =>
+        node.nodes.some((entry) =>
+          entry.type === "decl" && entry.prop === prop && entry.value === value && entry.important,
+        ),
+      ),
+    );
+    assert.ok(rule, `${selector} uses the unlayered accent fill and foreground over Button/ghost`);
+  }
 }
 
 // The component applies the bootstrapped pair on mount but does not write an

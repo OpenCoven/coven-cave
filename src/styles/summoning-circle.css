@@ -7,7 +7,10 @@
 .summoning-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* The shared modal layer (.ui-modal-backdrop): above app drawers and the
+     phone's bottom tab bar (150), below portaled popovers (400). At 50 the tab
+     bar covered the footer and Cancel could not be pressed on a phone. */
+  z-index: 350;
   display: flex;
   align-items: center;
   justify-content: center;

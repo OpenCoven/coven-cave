@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import "@/styles/md-editor.css";
 
 /**
@@ -31,7 +32,16 @@ const AUTOSAVE_DEBOUNCE_MS = 1200;
 import { Icon } from "@/lib/icon";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { shouldFlare } from "@/lib/flare-cooldown";
-import { CodeEditor } from "@/components/code-editor";
+const CodeEditor = dynamic(() => import("@/components/code-editor").then((m) => m.CodeEditor), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2.5 p-4" aria-label="Loading editor" aria-busy="true">
+      {["92%", "85%", "97%", "70%"].map((w, i) => (
+        <Skeleton key={i} variant="text" width={w} />
+      ))}
+    </div>
+  ),
+});
 import {
   normalizeMdTags,
   joinLeadingMdComments,
@@ -379,7 +389,7 @@ export function MdEditor({
               ))}
             </div>
             {showHeader && mode === "visual" ? (
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 aria-expanded={metadataOpen}
                 onClick={() => setMetadataOpen((open) => !open)}
@@ -387,7 +397,6 @@ export function MdEditor({
               >
                 <Icon name="ph:tag" width={11} aria-hidden />
                 Metadata
-                <Icon name={metadataOpen ? "ph:caret-up" : "ph:caret-down"} width={9} aria-hidden />
               </button>
             ) : null}
           </div>
@@ -673,38 +682,25 @@ function MdEditorConflictPanel({
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] px-3 py-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          leadingIcon="ph:floppy-disk-bold"
+          className="border-[var(--color-warning)]/40 text-[var(--color-warning)] hover:bg-[var(--color-warning)]/10"
           onClick={onKeepMine}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--color-warning)]/40 px-2 text-[length:var(--text-xs)] text-[var(--color-warning)] hover:bg-[var(--color-warning)]/10"
         >
-          <Icon name="ph:floppy-disk-bold" width={11} aria-hidden />
           Keep my draft
-        </button>
-        <button
-          type="button"
-          onClick={onTakeTheirs}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
-          <Icon name="ph:arrow-counter-clockwise" width={11} aria-hidden />
+        </Button>
+        <Button variant="secondary" size="sm" leadingIcon="ph:arrow-counter-clockwise" onClick={onTakeTheirs}>
           Take disk version
-        </button>
-        <button
-          type="button"
-          onClick={onMerge}
-          className="focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
-          <Icon name="ph:git-merge" width={11} aria-hidden />
+        </Button>
+        <Button variant="secondary" size="sm" leadingIcon="ph:git-merge" onClick={onMerge}>
           Merge both
-        </button>
+        </Button>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="focus-ring inline-flex h-7 items-center rounded-md px-2 text-[length:var(--text-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
           Back to editing
-        </button>
+        </Button>
       </div>
     </div>
   );

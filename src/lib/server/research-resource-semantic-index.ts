@@ -1,28 +1,28 @@
 import {
-  chmodSync,
   closeSync,
   existsSync,
   fstatSync,
-  fsyncSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readdirSync,
   realpathSync,
   rmSync,
+  watch,
+  type FSWatcher,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { rename as renameFile } from "node:fs/promises";
 import path from "node:path";
 
 import { caveHome } from "../coven-paths.ts";
+import { createResearchIndexFileAccess } from "./research-resource-index-files.ts";
+import { fsyncResearchRestoreDirectorySync } from "./research-resource-restore-durability.ts";
 // Persisted index format; offline recovery must not import an embedding HTTP client.
 const RESEARCH_VECTOR_ENCODING_VERSION = "float32le-v1";
 import type { ResearchLexicalAuthority, ResearchLexicalChunk } from "./research-resource-lexical-index.ts";
 import { RESEARCH_LEXICAL_CHUNKER_VERSION } from "./research-resource-lexical-index.ts";
 
 export const RESEARCH_SEMANTIC_SCHEMA_VERSION = 1;
-const DIRECTORY_MODE = 0o700;
 const FILE_MODE = 0o600;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const SAFE_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/;
@@ -170,36 +170,81 @@ function sameAuthority(left: ResearchSemanticAuthority, right: ResearchSemanticA
 
 function encodeVector(vector: readonly number[], dimensions: number): Buffer {
   if (vector.length !== dimensions) failInput("vector dimensions do not match");
-  if (vector.some((value) => typeof value !== "number" || !Number.isFinite(value))) {
-    failInput("vector contains a non-finite value");
+  const encoded = Buffer.allocUnsafe(dimensions * 4);
+  const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+  let hasNonZero = false;
+  let hasNonZeroFloat32 = false;
+  for (let index = 0; index < dimensions; index += 1) {
+    const value = vector[index];
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      failInput("vector contains a non-finite value");
+    }
+    if (value !== 0) hasNonZero = true;
+    const f32 = Math.fround(value);
+    if (!Number.isFinite(f32)) {
+      failInput("vector is not representable as a finite non-zero float32 vector");
+    }
+    if (f32 !== 0) hasNonZeroFloat32 = true;
+    view.setFloat32(index * 4, f32, true);
   }
-  if (!vector.some((value) => value !== 0)) failInput("zero vectors are not usable");
-  const encoded = Buffer.alloc(dimensions * 4);
-  vector.forEach((value, index) => encoded.writeFloatLE(value, index * 4));
-  const roundTripped = Array.from({ length: dimensions }, (_, index) => encoded.readFloatLE(index * 4));
-  if (roundTripped.some((value) => !Number.isFinite(value))
-      || !roundTripped.some((value) => value !== 0)) {
+  if (!hasNonZero) failInput("zero vectors are not usable");
+  if (!hasNonZeroFloat32) {
     failInput("vector is not representable as a finite non-zero float32 vector");
   }
   return encoded;
 }
 
-function decodeVector(value: unknown, dimensions: number): number[] {
+function validateEncodedVector(value: unknown, dimensions: number): DataView {
   if (!(value instanceof Uint8Array) || value.byteLength !== dimensions * 4) {
     throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector encoding is invalid");
   }
-  const buffer = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-  const vector = Array.from({ length: dimensions }, (_, index) => buffer.readFloatLE(index * 4));
-  if (vector.some((item) => !Number.isFinite(item)) || !vector.some((item) => item !== 0)) {
+  const view = new DataView(value.buffer, value.byteOffset, value.byteLength);
+  let hasNonZero = false;
+  for (let index = 0; index < dimensions; index += 1) {
+    const item = view.getFloat32(index * 4, true);
+    if (!Number.isFinite(item)) {
+      throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+    }
+    if (item !== 0) hasNonZero = true;
+  }
+  if (!hasNonZero) {
     throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
   }
-  return vector;
+  return view;
 }
 
-function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: number): void {
+function cosineWithEncoded(
+  query: readonly number[],
+  queryNorm: number,
+  encoded: unknown,
+  dimensions: number,
+): number {
+  if (!(encoded instanceof Uint8Array) || encoded.byteLength !== dimensions * 4) {
+    throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector encoding is invalid");
+  }
+  const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+  let dot = 0;
+  let rightNorm = 0;
+  for (let index = 0; index < dimensions; index += 1) {
+    const rightVal = view.getFloat32(index * 4, true);
+    if (!Number.isFinite(rightVal)) {
+      throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+    }
+    dot += query[index] * rightVal;
+    rightNorm += rightVal * rightVal;
+  }
+  if (rightNorm === 0) {
+    throw new ResearchResourceSemanticIndexError("corrupt", "semantic vector values are invalid");
+  }
+  return dot / (queryNorm * Math.sqrt(rightNorm));
+}
+
+function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: number): Buffer[] {
   const ids = new Set<string>();
+  const encoded: Buffer[] = new Array(vectors.length);
   let previousEnd = 0;
-  vectors.forEach((item, index) => {
+  for (let index = 0; index < vectors.length; index += 1) {
+    const item = vectors[index];
     if (!SHA256.test(item.id) || ids.has(item.id)) failInput("chunk id is invalid or duplicated");
     ids.add(item.id);
     if (item.ordinal !== index) failInput("chunk ordinals must be consecutive");
@@ -208,8 +253,9 @@ function assertVectors(vectors: readonly ResearchSemanticVector[], dimensions: n
       failInput("chunk byte boundaries are invalid");
     }
     previousEnd = item.byteEnd;
-    encodeVector(item.vector, dimensions);
-  });
+    encoded[index] = encodeVector(item.vector, dimensions);
+  }
+  return encoded;
 }
 
 function semanticIndexPath(): string {
@@ -222,24 +268,8 @@ export function researchResourceSemanticIndexPath(root?: string): string {
     : semanticIndexPath();
 }
 
-function assertOwner(metadata: { uid?: number }, label: string): void {
-  if (process.platform === "win32" || typeof process.getuid !== "function") return;
-  if (metadata.uid !== process.getuid()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} is not owned by the current user`);
-  }
-}
-
-function ensureDirectory(directory: string): void {
-  mkdirSync(directory, { recursive: true, mode: DIRECTORY_MODE });
-  const metadata = lstatSync(directory);
-  if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index directory is unsafe");
-  }
-  assertOwner(metadata, "semantic index directory");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== DIRECTORY_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index directory must be private");
-  }
-}
+const { assertOwner, assertPrivateDirectory, ensureDirectory, ensurePrivateFile, hardenSqliteFiles } =
+  createResearchIndexFileAccess("semantic", ResearchResourceSemanticIndexError);
 
 type StableDirectoryIdentity = {
   path: string;
@@ -256,13 +286,7 @@ function inspectPrivateDirectory(directory: string, label: string): StableDirect
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return null;
     throw error;
   }
-  if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} is unsafe`);
-  }
-  assertOwner(metadata, label);
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== DIRECTORY_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", `${label} must be private`);
-  }
+  assertPrivateDirectory(metadata, label);
   const descriptor = openSync(directory, "r");
   try {
     const opened = fstatSync(descriptor);
@@ -324,38 +348,6 @@ function assertStableDeletionLayout(
   }
 }
 
-function ensurePrivateFile(file: string): boolean {
-  if (!existsSync(file)) {
-    closeSync(openSync(file, "wx", FILE_MODE));
-    return true;
-  }
-  const metadata = lstatSync(file);
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index file is unsafe");
-  }
-  assertOwner(metadata, "semantic index file");
-  if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-    throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic index file must be private");
-  }
-  return false;
-}
-
-function hardenSqliteFiles(file: string, safetyCheck: () => void = () => {}): void {
-  for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
-    safetyCheck();
-    if (!existsSync(/* turbopackIgnore: true */ candidate)) continue;
-    const metadata = lstatSync(/* turbopackIgnore: true */ candidate);
-    if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1) {
-      throw new ResearchResourceSemanticIndexError("unsafe-path", "semantic SQLite sidecar is unsafe");
-    }
-    assertOwner(metadata, "semantic SQLite sidecar");
-    if (process.platform !== "win32" && (metadata.mode & 0o777) !== FILE_MODE) {
-      safetyCheck();
-      chmodSync(/* turbopackIgnore: true */ candidate, FILE_MODE);
-    }
-  }
-}
-
 function rebuildMarkerPrefix(file: string): string {
   return `.${path.basename(file)}.rebuild-`;
 }
@@ -394,7 +386,7 @@ function hasActiveRebuildMarker(file: string): boolean {
       removed = true;
     }
   }
-  if (removed) syncDirectory(directory);
+  if (removed) fsyncResearchRestoreDirectorySync(directory);
   return active;
 }
 
@@ -404,7 +396,7 @@ function beginRebuild(file: string): string {
     `${rebuildMarkerPrefix(file)}${process.pid}-${randomBytes(12).toString("hex")}`,
   );
   closeSync(openSync(marker, "wx", FILE_MODE));
-  syncDirectory(path.dirname(file));
+  fsyncResearchRestoreDirectorySync(path.dirname(file));
   for (const controller of [...(canonicalHandleControllers.get(file) ?? [])]) {
     controller.closeForRebuild();
   }
@@ -419,17 +411,11 @@ function finishRebuild(marker: string): void {
   }
   assertOwner(metadata, "semantic rebuild marker");
   rmSync(marker);
-  syncDirectory(path.dirname(marker));
+  fsyncResearchRestoreDirectorySync(path.dirname(marker));
 }
 
 function staleIndex(message = "Research semantic index was replaced"): ResearchResourceSemanticIndexError {
   return new ResearchResourceSemanticIndexError("stale", message);
-}
-
-function syncDirectory(directory: string): void {
-  if (process.platform === "win32") return;
-  const descriptor = openSync(directory, "r");
-  try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
 }
 
 async function renameWithRetry(source: string, destination: string): Promise<void> {
@@ -476,7 +462,7 @@ function purgeResidualFiles(
   }
   if (removed) {
     safetyCheck();
-    syncDirectory(directory);
+    fsyncResearchRestoreDirectorySync(directory);
   }
 }
 
@@ -501,7 +487,7 @@ function purgeOrphanedCanonicalSidecars(
   }
   if (removed) {
     safetyCheck();
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   }
 }
 
@@ -607,17 +593,13 @@ async function loadSqlite(): Promise<{ DatabaseSync: new (file: string) => Datab
   return (await import("node:sqlite")) as unknown as { DatabaseSync: new (file: string) => Database };
 }
 
-function cosine(left: readonly number[], right: readonly number[]): number {
-  let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-  for (let index = 0; index < left.length; index += 1) {
-    dot += left[index] * right[index];
-    leftNorm += left[index] * left[index];
-    rightNorm += right[index] * right[index];
+function vectorNorm(vector: readonly number[]): number {
+  let sum = 0;
+  for (let index = 0; index < vector.length; index += 1) {
+    sum += vector[index] * vector[index];
   }
-  if (leftNorm === 0 || rightNorm === 0) failInput("zero vectors are not usable");
-  return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm));
+  if (sum === 0) failInput("zero vectors are not usable");
+  return Math.sqrt(sum);
 }
 
 export async function openResearchResourceSemanticIndex(
@@ -651,7 +633,25 @@ export async function openResearchResourceSemanticIndex(
   }
   const openedIdentity = lstatSync(file);
   let closedForRebuild = false;
-  let watcher: ReturnType<typeof setInterval> | null = null;
+  let fsWatcher: FSWatcher | null = null;
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  const stopWatcher = (): void => {
+    if (fsWatcher) {
+      try { fsWatcher.close(); } catch { /* ignore */ }
+      fsWatcher = null;
+    }
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+  const checkRebuildMarker = (): void => {
+    try {
+      if (hasActiveRebuildMarker(file)) controller.closeForRebuild();
+    } catch {
+      controller.closeForRebuild();
+    }
+  };
   const controller: CanonicalHandleController = {
     closeForRebuild() {
       if (!database) return;
@@ -660,8 +660,7 @@ export async function openResearchResourceSemanticIndex(
         database.close();
       } finally {
         database = null;
-        if (watcher) clearInterval(watcher);
-        watcher = null;
+        stopWatcher();
         const controllers = canonicalHandleControllers.get(file);
         controllers?.delete(controller);
         if (controllers?.size === 0) canonicalHandleControllers.delete(file);
@@ -671,14 +670,19 @@ export async function openResearchResourceSemanticIndex(
   const controllers = canonicalHandleControllers.get(file) ?? new Set<CanonicalHandleController>();
   controllers.add(controller);
   canonicalHandleControllers.set(file, controllers);
-  watcher = setInterval(() => {
-    try {
-      if (hasActiveRebuildMarker(file)) controller.closeForRebuild();
-    } catch {
-      controller.closeForRebuild();
-    }
-  }, 25);
-  watcher.unref();
+  try {
+    fsWatcher = watch(/* turbopackIgnore: true */ path.dirname(file), { persistent: false }, () => {
+      checkRebuildMarker();
+    });
+    fsWatcher.on("error", () => {
+      stopWatcher();
+      fallbackTimer = setInterval(checkRebuildMarker, 1_000);
+      fallbackTimer.unref();
+    });
+  } catch {
+    fallbackTimer = setInterval(checkRebuildMarker, 1_000);
+    fallbackTimer.unref();
+  }
   if (hasActiveRebuildMarker(file)) {
     controller.closeForRebuild();
     throw staleIndex("Research semantic index is rebuilding");
@@ -724,7 +728,7 @@ export async function openResearchResourceSemanticIndex(
     replace(authority, vectors) {
       assertCurrentFile();
       assertAuthority(authority);
-      assertVectors(vectors, authority.dimensions);
+      const encodedVectors = assertVectors(vectors, authority.dimensions);
       checkedSqlite("semantic vector publication failed", () => {
         database!.exec("BEGIN IMMEDIATE");
         try {
@@ -770,9 +774,12 @@ export async function openResearchResourceSemanticIndex(
                resource_id, snapshot_id, chunk_id, ordinal, byte_start, byte_end, vector
              ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           );
-          for (const item of vectors) insert.run(authority.resourceId, authority.snapshotId,
-            item.id, item.ordinal, item.byteStart, item.byteEnd,
-            encodeVector(item.vector, authority.dimensions));
+          for (let index = 0; index < vectors.length; index += 1) {
+            const item = vectors[index];
+            insert.run(authority.resourceId, authority.snapshotId,
+              item.id, item.ordinal, item.byteStart, item.byteEnd,
+              encodedVectors[index]);
+          }
           database!.exec("COMMIT");
         } catch (error) {
           try { database!.exec("ROLLBACK"); } catch { /* original error wins */ }
@@ -847,7 +854,7 @@ export async function openResearchResourceSemanticIndex(
             || Number(row.byte_end) !== expected.byteEnd) {
           throw new ResearchResourceSemanticIndexError("corrupt", "semantic chunk authority is inconsistent");
         }
-        decodeVector(row.vector, authority.dimensions);
+        validateEncodedVector(row.vector, authority.dimensions);
       });
       assertCurrentFile();
       return true;
@@ -858,6 +865,7 @@ export async function openResearchResourceSemanticIndex(
       assertAuthority(authority);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) failInput("probe limit is invalid");
       encodeVector(queryVector, authority.dimensions);
+      const queryNorm = vectorNorm(queryVector);
       const current = currentPublication(authority.resourceId);
       if (!current || !sameAuthority(current, authority)) {
         assertCurrentFile();
@@ -872,7 +880,7 @@ export async function openResearchResourceSemanticIndex(
         ordinal: Number(row.ordinal),
         byteStart: Number(row.byte_start),
         byteEnd: Number(row.byte_end),
-        score: cosine(queryVector, decodeVector(row.vector, authority.dimensions)),
+        score: cosineWithEncoded(queryVector, queryNorm, row.vector, authority.dimensions),
       })).sort((left, right) => right.score - left.score || left.ordinal - right.ordinal)
         .slice(0, limit)
         .map((row, index) => ({ ...row, rank: index + 1 }));
@@ -896,8 +904,7 @@ export async function openResearchResourceSemanticIndex(
 
     close() {
       if (!database) return;
-      if (watcher) clearInterval(watcher);
-      watcher = null;
+      stopWatcher();
       const controllers = canonicalHandleControllers.get(file);
       controllers?.delete(controller);
       if (controllers?.size === 0) canonicalHandleControllers.delete(file);
@@ -1020,7 +1027,7 @@ export async function removeResearchResourceSemanticPublication(input: {
     assertStableDeletionLayout(deletionLayout);
     purgeResidualFiles(file, () => assertStableDeletionLayout(deletionLayout));
     assertStableDeletionLayout(deletionLayout);
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
     assertStableDeletionLayout(deletionLayout);
   }
 }
@@ -1043,11 +1050,11 @@ export async function rebuildResearchResourceSemanticIndex(
     candidate = await openResearchResourceSemanticIndex({ file: temporary });
     candidate.close();
     candidate = null;
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
   } catch (error) {
     try { candidate?.close(); } catch { /* reconstruction error wins */ }
     for (const suffix of ["", "-wal", "-shm"]) rmSync(`${temporary}${suffix}`, { force: true });
-    syncDirectory(path.dirname(file));
+    fsyncResearchRestoreDirectorySync(path.dirname(file));
     throw error;
   }
   const marker = beginRebuild(file);
@@ -1065,7 +1072,7 @@ export async function rebuildResearchResourceSemanticIndex(
         && currentIdentity.ino === expectedIdentity.ino;
     if (!sameFile) {
       for (const suffix of ["", "-wal", "-shm"]) rmSync(`${temporary}${suffix}`, { force: true });
-      syncDirectory(path.dirname(file));
+      fsyncResearchRestoreDirectorySync(path.dirname(file));
       lostRace = true;
     } else {
       quarantinePath = existsSync(/* turbopackIgnore: true */ file)
@@ -1085,15 +1092,15 @@ export async function rebuildResearchResourceSemanticIndex(
             }
           }
         }
-        syncDirectory(path.dirname(file));
+        fsyncResearchRestoreDirectorySync(path.dirname(file));
       }
       try {
         await renameWithRetry(temporary, file);
-        syncDirectory(path.dirname(file));
+        fsyncResearchRestoreDirectorySync(path.dirname(file));
       } catch (error) {
         if (quarantinePath && !existsSync(/* turbopackIgnore: true */ file)) {
           await renameWithRetry(quarantinePath, file);
-          syncDirectory(path.dirname(file));
+          fsyncResearchRestoreDirectorySync(path.dirname(file));
         }
         throw error;
       }

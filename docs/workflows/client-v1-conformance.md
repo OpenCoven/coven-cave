@@ -179,10 +179,12 @@ a claim about *which bytes* answered, and one that cannot say which has not made
 the claim.
 
 The current record is
-[`2026-08-23-v0.3.9-win32-cave-wbxcu.json`](../client-v1-conformance-results/2026-08-23-v0.3.9-win32-cave-wbxcu.json):
-**104 passed, 0 failed, 0 skipped** at `d64ab964` on `win32-x64`, run with
-`--include-ttl`. It is the first record taken after the keyless tail block was
-made immutable in the write and store paths, so it carries all twelve mid-walk
+[`2026-08-23-v0.3.9-win32-cave-ma00l.json`](../client-v1-conformance-results/2026-08-23-v0.3.9-win32-cave-ma00l.json):
+**105 passed, 0 failed, 0 skipped** at `87ebf780` on `win32-x64`, run with
+`--include-ttl`. The record before it,
+[`2026-08-23-v0.3.9-win32-cave-wbxcu.json`](../client-v1-conformance-results/2026-08-23-v0.3.9-win32-cave-wbxcu.json)
+(104 passed at `d64ab964`), is the first taken after the keyless tail block was
+made immutable in the write and store paths, so both carry all twelve mid-walk
 assertions.
 
 The record before it is
@@ -319,7 +321,7 @@ actual `startCave` function body with fixture executables, real Node child
 processes/pipes, the production environment builder, HTTP polling, and
 `stopCave`. These zero/nonzero/missing-module controls do not boot packaged
 Cave or reproduce the protected Windows user's environment. The file belongs
-to the app test suite, not `pnpm test:conformance`. Ordinary `.github/workflows/ci.yml`
+to the `api` test suite (`pnpm test:api`), not `pnpm test:conformance`. Ordinary `.github/workflows/ci.yml`
 therefore runs it explicitly in `Frontend validation (Windows startup controls)`
 on `windows-latest`, under the existing frontend path selection and recovery
 SHA guards. The job has read-only contents permission, no protected environment,

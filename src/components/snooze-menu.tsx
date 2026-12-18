@@ -2,7 +2,8 @@
 
 import "@/styles/dash-act.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useOutsidePress } from "@/lib/use-outside-press";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { DEFAULT_SNOOZE_OPTIONS, type SnoozeOption } from "@/lib/snooze-options";
 
@@ -48,16 +49,9 @@ export function SnoozeMenu({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(open, menuRef, { onEscape: () => setOpen(false) });
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useFocusTrap(open, menuRef, { onEscape: close });
+  useOutsidePress(wrapRef, close, { enabled: open, closeWhenDetached: true });
 
   const btnCls =
     triggerClassName ??

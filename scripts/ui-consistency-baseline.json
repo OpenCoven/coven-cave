@@ -18,7 +18,7 @@
   "findings": [
     {
       "rule": "components/no-native-select",
-      "path": "src/components/chat-view.tsx",
+      "path": "src/components/chat-view-error-strip.tsx",
       "excerpt": "<select className=\"focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]\" defaultValue=\"\" disabled={busy} aria-label=\"Pick a project to run this chat in\" onChange={(event) => { if (event.target.value) onPickProject(event.target.value); }} >"
     },
     {
@@ -35,11 +35,6 @@
       "rule": "components/no-native-select",
       "path": "src/components/stitch-intake.tsx",
       "excerpt": "<select value={sessionId} onChange={(e) => setSessionId(e.target.value)} aria-label=\"Chat session to pin\" className=\"focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-transparent px-2 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)]\" >"
-    },
-    {
-      "rule": "components/no-native-select",
-      "path": "src/components/weave-rail.tsx",
-      "excerpt": "<select className=\"wv-select focus-ring\" value={scope.familiar ?? \"\"} onChange={(e) => onScope({ ...scope, familiar: e.target.value === \"\" ? null : e.target.value }) } >"
     }
   ]
 }

@@ -12,6 +12,7 @@
  * familiars (follow-up PR), the store can opt into syncing.
  */
 
+import { readStoredObject, readStoredStringArray } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const OVERRIDES_KEY = "cave:glyph-overrides:v1";
@@ -33,31 +34,11 @@ function notify() {
 }
 
 function readOverridesFromStorage(): OverrideMap {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(OVERRIDES_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as OverrideMap;
-    }
-  } catch {
-    /* corrupt — discard */
-  }
-  return {};
+  return readStoredObject<string>(OVERRIDES_KEY) ?? {};
 }
 
 function readRecentFromStorage(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === "string");
-  } catch {
-    /* corrupt — discard */
-  }
-  return [];
+  return readStoredStringArray(RECENT_KEY);
 }
 
 function getOverrides(): OverrideMap {

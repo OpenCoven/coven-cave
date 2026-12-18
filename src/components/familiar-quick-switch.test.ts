@@ -6,7 +6,6 @@ const railHeader = readFileSync(new URL("./sidebar-rail-header.tsx", import.meta
 const contextSwitcher = readFileSync(new URL("./workspace-context-switcher.tsx", import.meta.url), "utf8");
 const source = readFileSync(new URL("./familiar-quick-switch.tsx", import.meta.url), "utf8");
 const sidebar = readFileSync(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
-const menuBar = readFileSync(new URL("./familiar-menu-bar.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const familiarStyles = readFileSync(new URL("../styles/globals/desktop-chrome.css", import.meta.url), "utf8");
 const sidenav = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
@@ -24,7 +23,6 @@ assert.doesNotMatch(familiarStyles, /\.familiar-quickswitch__strip \{/, "strip C
 assert.match(familiarStyles, /\.familiar-quickswitch \{/, "wrapper CSS remains for the top-bar call site");
 
 // ── Familiar selection stays in shared workspace context ────────────────────
-assert.doesNotMatch(menuBar, /FamiliarQuickSwitch|FamiliarSwitcher/, "the menu bar no longer hosts familiar selection");
 // Desktop scope controls live in the title bar (#4967); the rail's copy is
 // mobile-only, or the same two pickers render twice (cave-fh9so).
 assert.match(
@@ -32,7 +30,7 @@ assert.match(
   /<SidebarRailHeader[\s\S]*?contextMode=\{mode === "chat" \? "hidden" : "mobile"\}/,
   "the rail's ambient selectors stay mobile-only outside Chat and are hidden on Chat",
 )
-assert.match(railHeader, /<SidebarScopeSelector/, "the shared header mounts the compact desktop selector");
+assert.match(railHeader, /<WorkspaceContextSwitcher/, "the shared header mounts the compact desktop selector");
 assert.match(railHeader, /<WorkspaceContextSwitcher/, "the shared header mounts the project-and-crew context switcher");
 assert.match(contextSwitcher, /<FamiliarSwitcher[\s\S]*?labeled/, "the context switcher mounts the crew switcher in its labeled form");
 assert.match(

@@ -24,7 +24,6 @@
 .home-dash--embed {
   flex: 1;
   min-height: 0;
-  background: var(--bg-base);
   overflow: hidden;
   container: chat-entry / inline-size;
 }
@@ -36,53 +35,12 @@
   display: flex;
   align-items: stretch;
 }
-.home-dash__section-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: 600 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-/* Chat.dc.html 2b: each launcher group states how much of its source is on
-   screen ("3 of 12"), so a capped strip never reads as the whole set. */
-.home-dash__section-count {
-  display: inline-flex;
-  align-items: center;
-  height: 15px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: color-mix(in oklch, var(--foreground) 10%, transparent);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-}
-
-/* The band that turns the board into a launcher: a mono label, a rule out to
-   the edge, and the promise the tiles keep. */
-.home-dash__startfrom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 600 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.home-dash__startfrom-rule {
-  flex: 1 1 auto;
-  height: 1px;
-  background: var(--border-hairline);
-}
-
-
 /* ── Work board ─────────────────────────────────────────────────────────── */
 .home-dash__board {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
   padding: 0 var(--space-6);
@@ -92,9 +50,13 @@
 }
 .home-dash__board-inner {
   width: 100%;
-  max-width: min(calc(var(--space-10) * 24), 100%);
-  margin: 0 auto;
-  padding: var(--space-5) 0;
+  max-width: 56rem;
+  /* Centred in a tall pane, with more room below than above so the stack
+     sits at the eye line instead of hugging the top and leaving half the
+     pane empty. Auto margins collapse to zero when the board overflows, so
+     a short pane still scrolls from the top. */
+  margin: auto;
+  padding: clamp(var(--space-5), 6cqh, var(--space-12)) 0 clamp(var(--space-5), 14cqh, calc(var(--space-12) * 2));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -111,25 +73,15 @@
   flex-direction: column;
   gap: 6px;
 }
-.home-dash__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: 600 10.5px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  flex-wrap: wrap;
-}
 /* The serif heading is the only expressive gesture; the composer owns focus. */
 .home-dash__board-head {
   position: relative;
-  padding: var(--space-4) 0 var(--space-2);
+  padding: 0;
 }
 
 .home-dash__headline {
   margin: 0;
-  font-family: var(--font-eb-garamond), "EB Garamond", serif;
+  font-family: var(--font-serif), "EB Garamond", serif;
   font-weight: 500;
   font-size: var(--text-display);
   line-height: 1.08;
@@ -147,30 +99,16 @@
   color: var(--text-muted);
   text-wrap: pretty;
 }
-/* Identity meta under the headline — harness · model, quiet mono text. */
-.home-dash__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  line-height: 1.2;
-}
-.home-dash__meta span {
-  min-width: 0;
-  max-width: 240px;
+/* The familiar's role, one quiet line under its name. Long roles clamp
+   rather than push the composer down. */
+.home-dash__lede--role {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--text-sm);
 }
-.home-dash__meta span + span::before {
-  content: "·";
-  margin-right: var(--space-2);
-}
-
 /* ── Inline composer (Chat.dc.html 2b) ──────────────────────────────────── */
 /* The brief sits under the hero on a brand-new chat, where the mock puts it.
    It is ChatView's OWN composer handed down, so this only undoes the dock
@@ -180,6 +118,20 @@
   padding: 0;
   border-top: 0;
   background: none;
+}
+
+/* The undo above lost two specificity fights: the desktop dock padding
+   (.cave-chat-linear .cave-composer-dock:not(:has(…)), 0-4-0) and the
+   backdrop-image glass fill (html[data-backdrop-on] … .cave-composer-dock,
+   0-3-1). With a backdrop on, a square, 46%-dark blurred band showed 12px
+   above and around the rounded composer. The composer panel is the only
+   surface here; the dock must contribute nothing. */
+.cave-chat-linear .home-dash--embed .home-dash__composer > .cave-composer-dock.cave-composer-dock {
+  padding: 0;
+  border-top: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 /* The dashboard root carries `select-none` — the launcher is chrome, not prose,
@@ -194,6 +146,14 @@
 .home-dash__composer {
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* Where Tools floats on the composer's top edge (phones, or a linked task),
+   the tab is lifted by half its height. The docked composer keeps headroom
+   for it in the dock's top padding, which this page removes, so the tab sat
+   on the heading. Reserve the overhang here instead. */
+.home-dash__composer:has(.cave-composer-edge-actions:not(:empty)) {
+  padding-top: calc(var(--touch-target) / 2 + var(--space-2));
 }
 
 /* The board scrolls and is a size container. Neither reaches
@@ -255,6 +215,19 @@
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
+  /* A reminder, not a control: it recedes until you are writing. */
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.home-dash__composer:focus-within .home-dash__start-hint {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-dash__start-hint {
+    transition: none;
+  }
 }
 
 .home-dash__start-hint kbd {
@@ -264,13 +237,20 @@
   font: inherit;
 }
 
-/* Empty board — the one state with no band to show. */
-.home-dash__work-empty {
-  margin: 0;
-  padding: var(--space-3) 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  text-align: center;
+/* Wide launchers fit the source switch beside its heading, leaving the full
+   reading width to the cards. Narrow panes retain the stacked controls. */
+@container chat-entry (min-width: 44rem) {
+  .home-dash--embed .cave-sf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+  .home-dash--embed .cave-sf__deck-frame { grid-column: 1 / -1; }
+  /* Beside the framed source switch the hairline only adds a third line of
+     chrome between the heading and the tabs. */
+  .home-dash--embed .cave-sf__head-rule { display: none; }
 }
 
 /* ── Compact-height fit tiers ───────────────────────────────────────────── */
@@ -297,10 +277,6 @@
 }
 
 @container (max-height: 540px) {
-  .home-dash__meta {
-    display: none;
-  }
-
   .home-dash__headline {
     font-size: var(--text-xl);
   }
@@ -314,10 +290,15 @@
   .home-dash__save-default {
     min-height: var(--touch-target);
   }
+}
 
-  .home-dash__eyebrow {
-    font-size: var(--text-2xs);
-    letter-spacing: 0.08em;
+@container chat-entry (max-width: 30rem) {
+  .home-dash--embed .cave-sf__deck[data-count] { grid-template-columns: minmax(0, 1fr); }
+  .home-dash--embed .cave-sf__tile {
+    min-height: var(--touch-target);
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
   }
 }
 

@@ -17,11 +17,16 @@ const styles = [
 
 const assistantTurnRule = styles.match(/\.cave-turn-assistant\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 const assistantContentRule = styles.match(/\.cave-turn-content\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 
-assert.match(source, /const offlineReadOnly = historyState === "offline" \|\| flowBackedSession/,
-  "Bookmarked Flow transcripts must use the same mutation gate as offline copies, not merely hide the composer");
+assert.match(source, /const offlineReadOnly = historyState === "offline" \|\| historyDenied \|\| flowBackedSession/,
+  "Flow transcripts, offline copies, and denied history all use the same mutation gate");
 assert.match(source, /<TranscriptRows[\s\S]*?readOnly=\{offlineReadOnly\}/,
   "Flow transcript rows must not expose edit, reply, or regenerate actions");
 
@@ -249,7 +254,7 @@ assert.doesNotMatch(
 // supplies the authorization and visible access level.
 assert.match(
   source,
-  /const activeProjectRoot =\s*projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
+  /const activeProjectRoot =\s*explicitNoProject \? "" : projectSelection\.unregisteredRoot \?\?\s*selectedProject\?\.root/,
   "ChatView should keep an authorized worktree hand-off as the active root",
 );
 
@@ -397,7 +402,7 @@ function stopFixture(fetchResponse: Promise<Response>) {
   const earlierRunErrorVersionRef = { current: 0 };
   const stop = new Function(
     "fetch", "earlierRunSessionId", "currentSessionRef", "setEarlierRunSessionId", "setError", "announce",
-    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef",
+    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef", "runWithCatch",
     `${stripTypeScriptTypes(stopHandlerSource)}; return stopEarlierRun;`,
   )(
     async (_url: string, init: RequestInit) => {
@@ -408,6 +413,13 @@ function stopFixture(fetchResponse: Promise<Response>) {
     (value: string) => { state.error = value; },
     (value: string) => { state.announcements.push(value); },
     state.runId, (value: string | null) => { state.runId = value; }, earlierRunErrorVersionRef,
+    async (fn: () => Promise<unknown>, onError: (err: unknown) => unknown) => {
+      try {
+        return await fn();
+      } catch (err) {
+        return onError(err);
+      }
+    },
   );
   return { state, currentSessionRef, earlierRunErrorVersionRef, stop };
 }

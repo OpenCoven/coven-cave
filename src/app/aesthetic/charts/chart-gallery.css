@@ -1,0 +1,185 @@
+/* /aesthetic/charts: the chart gallery. Imported by the gallery component, so
+   only that route pays for it. Tokens only. */
+.chart-gallery {
+  /* The body does not scroll (the app shell is viewport-locked), so this
+     reference page owns its scrolling. */
+  height: 100dvh;
+  overflow-y: auto;
+  padding: var(--space-12) var(--space-8);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  container-type: inline-size;
+}
+.chart-gallery__inner {
+  display: grid;
+  gap: var(--space-10);
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.chart-gallery__header h1 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.chart-gallery__header p {
+  max-width: 64ch;
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.chart-gallery__header a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chart-gallery__header a:focus-visible {
+  outline: 2px solid var(--ring-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.chart-gallery__section {
+  display: grid;
+  gap: var(--space-4);
+}
+.chart-gallery__section > h2 {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.chart-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: var(--space-4);
+}
+.chart-gallery__card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+.chart-gallery__card h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.chart-gallery__card header p {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.chart-gallery__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+.chart-gallery__figure {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.chart-gallery__figure figcaption {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* Dashed hairline: an empty plot is an invitation, not content. */
+.chart-gallery__empty {
+  border: 1px dashed var(--border-hairline);
+  border-radius: var(--radius-control);
+}
+.chart-gallery__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.chart-gallery__table th,
+.chart-gallery__table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: left;
+}
+.chart-gallery__table th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.chart-gallery__table td:not(:first-child),
+.chart-gallery__table th:not(:first-child) {
+  text-align: right;
+}
+.chart-gallery__tooltips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.chart-gallery__tooltips figure {
+  min-width: 0;
+  margin: 0;
+}
+.chart-gallery__tooltips figcaption {
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.chart-gallery__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.chart-gallery__swatches li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chart-gallery__swatches i {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+/* One swatch per series token, in assignment order. */
+.chart-gallery__swatches li:nth-child(1) i { background: var(--chart-1); }
+.chart-gallery__swatches li:nth-child(2) i { background: var(--chart-2); }
+.chart-gallery__swatches li:nth-child(3) i { background: var(--chart-3); }
+.chart-gallery__swatches li:nth-child(4) i { background: var(--chart-4); }
+.chart-gallery__swatches li:nth-child(5) i { background: var(--chart-5); }
+/* Holds the page still while the Recharts variants load. */
+.chart-gallery__card--loading {
+  height: 20rem;
+}
+.chart-gallery__centre-value {
+  fill: var(--text-primary);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.chart-gallery__centre-label {
+  fill: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Narrow panes and phones: one column, the empty twin under its chart. */
+@container (max-width: 640px) {
+  .chart-gallery__pair,
+  .chart-gallery__tooltips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .chart-gallery {
+    padding: var(--space-6) var(--space-4);
+  }
+}

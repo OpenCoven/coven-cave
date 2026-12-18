@@ -1,12 +1,17 @@
 "use client";
 
+import "@/styles/automations-rituals.css";
+
+import { SurfaceFocusButton } from "@/components/ui/surface-focus";
+
 import { pendingIntentSession } from "@/lib/automations/pending-intent-store";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+
 import type { Familiar } from "@/lib/types";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useSyncedDetailSelection } from "@/lib/use-synced-detail-selection";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { InboxItem, LinkRef } from "@/lib/cave-inbox";
 import {
@@ -25,13 +30,14 @@ import type { AutomationRunRecord } from "@/lib/automation-runs";
 import { Icon } from "@/lib/icon";
 import { useDaemonShellBannerVisible } from "@/lib/shell-banners";
 import { formatTimestamp, readDateTimePrefs, useDateTimePrefs } from "@/lib/datetime-format";
+import { SavedWorkflows } from "./workflow-builder/saved-workflows";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { useUndoDelete } from "@/lib/use-undo-delete";
 import { SearchInput } from "@/components/ui/search-input";
-import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { PageTabs, type TabItem } from "@/components/ui/tabs";
 import { SelectionToolbar } from "@/components/ui/selection-toolbar";
 import { Popover, PopoverBody, PopoverItem } from "@/components/ui/popover";
 import { useMultiSelect } from "@/lib/use-multi-select";
@@ -66,6 +72,9 @@ import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
 import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { invalidateSurfaceResources, readSurfaceResource } from "@/lib/surface-warmup-registry";
+import { useWorkflowBuilderEnabled } from "@/lib/workflow-builder-pref";
+import { useMediaQuery } from "@/lib/use-viewport";
+import { useOwnPageHeading } from "@/components/page-heading";
 // Component-imported, not added to the globals.css facade: this sheet then
 // ships with the dynamically-imported AutomationsView chunk instead of the
 // root bundle every route downloads (#3264 pattern). On the facade it put the
@@ -82,29 +91,29 @@ import "@/styles/rituals-crons.css";
 type Props = {
   familiars: Familiar[];
   onNewReminder?: () => void;
+  /** Opens the workflow builder studio (#6821); listed only while its preference is on. */
+  onBuildWorkflow?: (flow?: import("@/lib/flow/flow-doc").FlowDoc) => void;
   onEdit?: (item: InboxItem) => void;
   onOpenLink?: (link: LinkRef) => void;
-  /** When provided, adds a "Calendar" tab that renders this node full-height.
-   *  Lets the Calendar surface live inside Automations as one schedule page
-   *  without coupling this view to CalendarView's prop shape. */
-  calendarSlot?: ReactNode;
-  /** Tab to open on mount (deep-link target — e.g. the Calendar nav button). */
+  routineTarget?: { id?: string } | null;
+  onRoutineTargetHandled?: () => void;
   initialTab?: AutomationTab;
   /** An inbox item to open, from the bell (#6483). Its detail opens on the
    *  Overview tab once the item has loaded; a new nonce opens it again. */
   focusItem?: { id: string; nonce: number } | null;
   /** Called once focusItem has been opened, or found not to exist. */
   onFocusItemConsumed?: () => void;
+  /** The notification bell, at the end of the header (desktop). */
+  notifications?: React.ReactNode;
 };
 
-// The active Rituals surface: Inbox (the full feed, mostly reminders) plus
+// The active Routines surface: Inbox (the full feed, mostly reminders) plus
 // Calendar and Crons. The broader Automations/Flow experience lives on
 // feature/automations-flow.
-type AutomationTab = "overview" | "calendar" | "crons";
+type AutomationTab = "overview" | "crons";
 
 const RITUAL_TABS = [
   { id: "overview", label: "Overview" },
-  { id: "calendar", label: "Calendar" },
   { id: "crons", label: "Scheduled jobs" },
 ] satisfies ReadonlyArray<TabItem<AutomationTab>>;
 
@@ -114,10 +123,10 @@ function navigateToMode(mode: string) {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode } }));
 }
 
-// ── Ritual overview ──────────────────────────────────────────────────────────
+// ── Routine overview ──────────────────────────────────────────────────────────
 
 // ── Root ──────────────────────────────────────────────────────────────────────
-export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, calendarSlot, initialTab, focusItem, onFocusItemConsumed }: Props) {
+export function AutomationsView({ familiars, onNewReminder, onBuildWorkflow, onEdit, onOpenLink, routineTarget, onRoutineTargetHandled, initialTab, focusItem, onFocusItemConsumed, notifications }: Props) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const ritualNow = useRitualNow();
   const confirm = useConfirm(); // still used by "Run now" (a non-delete action)
@@ -143,7 +152,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   const { announce } = useAnnouncer();
   // Focus lands here after a delete unmounts the detail panel that held it —
   // otherwise it falls to <body> and keyboard users lose their place. The
-  // overview "New" button and the crons "New cron" button are mounted on
+  // overview "New" button and the crons "New scheduled job" button are mounted on
   // different tabs, so deletes focus whichever header action exists.
   const newBtnRef = useRef<HTMLButtonElement | null>(null);
   const newCronBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -154,14 +163,15 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   const overviewSwipeStartRef = useRef<number | null>(null);
   const [storedActiveTab, setStoredActiveTab] = useSurfacePreference(surfacePreferenceSpecs.schedules.activeTab);
   const [deepLinkTab, setDeepLinkTab] = useState<AutomationTab | null>(
-    initialTab === "calendar" && calendarSlot ? "calendar" : initialTab === "crons" ? "crons" : null,
+    initialTab === "crons" ? "crons" : null,
   );
-  const activeTab = deepLinkTab ?? storedActiveTab;
+  const activeTab = deepLinkTab ?? (storedActiveTab === "crons" ? "crons" : "overview");
   const setActiveTab = useCallback((tab: AutomationTab) => {
     setDeepLinkTab(null);
     setStoredActiveTab(tab);
   }, [setStoredActiveTab]);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const [manageMenuOpen, setManageMenuOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(true);
   const [overviewPane, setOverviewPane] = useState<RitualOverviewPane>("log");
@@ -344,31 +354,8 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     );
   }, [selectedItem]);
 
-  // Keep the open reminder detail panel in sync after polls — without this it
-  // renders the snapshot captured at selection time until reselected.
-  useEffect(() => {
-    if (!selectedItem) return;
-    const fresh = items.find((it) => it.id === selectedItem.id);
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedItem)) setSelectedItem(fresh);
-    } else {
-      setSelectedItem(null);
-    }
-  }, [items, selectedItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Keep selectedCodex in sync after reload
-  useEffect(() => {
-    if (!selectedCodex) return;
-    const fresh = codexAutos.find((a) => a.id === selectedCodex.id);
-    // Adopt the fresh object only when its content actually changed —
-    // a new-but-identical reference re-fires CodexDetailPanel's form reset
-    // and wipes whatever the user is typing.
-    if (fresh) {
-      if (JSON.stringify(fresh) !== JSON.stringify(selectedCodex)) setSelectedCodex(fresh);
-    } else {
-      setSelectedCodex(null);
-    }
-  }, [codexAutos, selectedCodex?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSyncedDetailSelection(items, selectedItem?.id, setSelectedItem);
+  useSyncedDetailSelection(codexAutos, selectedCodex?.id, setSelectedCodex);
 
   // Refresh runs for the selected automation when it changes
   useEffect(() => {
@@ -765,6 +752,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   // Normalized text filter applied to whichever tab is active (title/name).
   const q = query.trim().toLowerCase();
 
+  const jobSearchRef = useRef<HTMLInputElement>(null);
   const resolvedFamiliars = useResolvedFamiliars(familiars);
   const familiarsById = useMemo(
     () => new Map(resolvedFamiliars.map((f) => [f.id, f])),
@@ -939,7 +927,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
       } finally { await reloadAfterMutation(); }
     });
   };
-  const automationsEmpty = codexAutos.length === 0;
+  const automationsEmpty = liveAutos.length === 0;
   const selectedAutomationId = selectedCodex?.id ?? null;
   const detailOpen = Boolean(selectedItem || selectedCodex);
   // The cron detail can grow from its side rail into the full page width —
@@ -948,6 +936,11 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
   // hides the list until collapsed again. Reminder details keep the rail.
   const [detailExpanded, setDetailExpanded] = useState(false);
   const cronDetailExpanded = detailExpanded && Boolean(selectedCodex);
+  // The "Routines" h1 sits in the list column. An open detail hides that
+  // column below md and whenever a cron detail is expanded; otherwise the
+  // title is on screen and the workspace shell drops its hidden h1 (#6781).
+  const listColumnBesideDetail = useMediaQuery("(min-width: 48rem)");
+  useOwnPageHeading(!detailOpen || (!cronDetailExpanded && listColumnBesideDetail));
 
   // At-a-glance operational summary for the header: how many automations are
   // live vs paused. Crons fire server-side, so they don't contribute a next-fire
@@ -985,6 +978,15 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     { enabled: Boolean(liveRunFor && liveRun && !liveRun.settled) },
   );
 
+  useEffect(() => {
+    // Migrate the retired Calendar tab once. Keep Routines usable on the next visit.
+    if (storedActiveTab !== "calendar") return;
+    setStoredActiveTab("overview");
+    if (!routineTarget && !deepLinkTab && !focusItem) {
+      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "calendar" } }));
+    }
+  }, [storedActiveTab, setStoredActiveTab, routineTarget, deepLinkTab, focusItem]);
+
   const selectTab = (tab: AutomationTab) => {
     setActiveTab(tab);
     setQuery(""); // the filter is scoped to one tab at a time
@@ -993,27 +995,30 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
     setSelectedItem(null);
     setSelectedCodex(null);
   };
-  // Overview/Calendar/Crons are destinations — ?mode=calendar lands straight on
-  // one, so Back has to have somewhere to return to.
+  // Preserve Back navigation between Overview and Scheduled jobs.
   const selectTabTracked = useTrackedSurfaceValue<AutomationTab>({
     id: "rituals:tab",
     value: activeTab,
     onRestore: selectTab,
   });
 
-  // The calendar's projection footer offers "manage crons →". The calendar is
-  // a slot inside this view and does not own the tabs, so it asks by event —
-  // the mirror of the week ribbon's sessionStorage handoff in the other
-  // direction.
   useEffect(() => {
-    const openCrons = () => selectTab("crons");
-    window.addEventListener("cave:rituals:open-crons", openCrons);
-    return () => window.removeEventListener("cave:rituals:open-crons", openCrons);
-  });
+    if (!routineTarget || !initialLoadDone) return;
+    setDeepLinkTab("crons");
+    const routine = codexAutos.find(auto => auto.id === routineTarget.id);
+    if (routine) {
+      setSelectedCodex(routine);
+      setSelectedItem(null);
+    } else if (routineTarget.id) {
+      if (loadError) return;
+      setError("This scheduled routine is no longer available.");
+    }
+    onRoutineTargetHandled?.();
+  }, [routineTarget, initialLoadDone, codexAutos, loadError, onRoutineTargetHandled]);
 
   const openCalendarDay = (day: RitualDay) => {
     window.sessionStorage.setItem("cave:calendar:pending-open-date", day.key);
-    selectTab("calendar");
+    window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "calendar" } }));
   };
 
   const finishOverviewSwipe = (clientX: number) => {
@@ -1049,15 +1054,14 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
           ) : (
             <Icon name="ph:moon" width={15} className="rituals-overview__moon" aria-hidden />
           )}
-          <h1 className="surface-compact-title">Rituals</h1>
-          <Tabs
+          <h1 className="surface-compact-title">Routines</h1>
+          <PageTabs
             items={RITUAL_TABS}
             value={activeTab}
             onChange={selectTabTracked}
-            ariaLabel="Rituals sections"
+            ariaLabel="Routines sections"
             idPrefix="automations"
-            size="sm"
-            bordered={false}
+
             className="rituals-command-tabs"
           />
           {activeTab === "overview" ? (
@@ -1093,25 +1097,26 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
               )}
             </div>
           )}
-          <div className={`surface-compact-actions${activeTab !== "calendar" ? " rituals-search-actions" : ""}`}>
+          <div className="surface-compact-actions rituals-search-actions">
             {activeTab === "overview" ? (
               <SearchInput
                 containerClassName="surface-compact-search"
                 value={query}
                 onValueChange={setQuery}
                 onClear={() => setQuery("")}
-                placeholder="Filter rituals…"
-                aria-label="Filter rituals"
+                placeholder="Filter routines…"
+                aria-label="Filter routines"
               />
             ) : null}
             {activeTab === "crons" ? (
               <SearchInput
+                ref={jobSearchRef}
                 containerClassName="surface-compact-search"
                 value={query}
                 onValueChange={setQuery}
                 onClear={() => setQuery("")}
-                placeholder="Filter crons…"
-                aria-label="Filter crons"
+                placeholder="Filter jobs…"
+                aria-label="Filter jobs"
               />
             ) : null}
             {activeTab === "overview" ? (
@@ -1133,22 +1138,27 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                   anchorRef={newBtnRef}
                   placement="bottom-end"
                   minWidth={190}
-                  ariaLabel="Create ritual"
+                  ariaLabel="Create routine"
                 >
-                  <PopoverBody role="menu" ariaLabel="Create ritual">
+                  <PopoverBody role="menu" ariaLabel="Create routine">
                     <PopoverItem icon="ph:bell" disabled={!onNewReminder} onSelect={() => { setNewMenuOpen(false); onNewReminder?.(); }}>
                       New reminder
                     </PopoverItem>
                     <PopoverItem icon="ph:clock-countdown" onSelect={() => { setNewMenuOpen(false); setCreateOpen(true); }}>
-                      New cron
+                      New scheduled job
                     </PopoverItem>
+                    {workflowBuilderEnabled && onBuildWorkflow ? (
+                      <PopoverItem icon="ph:tree-structure" onSelect={() => { setNewMenuOpen(false); onBuildWorkflow(); }}>
+                        Build a workflow with a familiar
+                      </PopoverItem>
+                    ) : null}
                   </PopoverBody>
                 </Popover>
                 <Button
                   ref={manageBtnRef}
                   size="sm"
                   variant="ghost"
-                  aria-label="More Rituals options"
+                  aria-label="More Routines options"
                   aria-expanded={manageMenuOpen}
                   aria-haspopup="menu"
                   leadingIcon="ph:dots-three"
@@ -1160,15 +1170,15 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                   anchorRef={manageBtnRef}
                   placement="bottom-end"
                   minWidth={220}
-                  ariaLabel="Rituals options"
+                  ariaLabel="Routines options"
                 >
-                  <PopoverBody role="menu" ariaLabel="Rituals options">
+                  <PopoverBody role="menu" ariaLabel="Routines options">
                     <PopoverItem icon="ph:github-logo" onSelect={() => { setManageMenuOpen(false); void openSubscriptions(); }}>
                       Subscriptions
                     </PopoverItem>
                     {inboxVisible.length > 0 ? (
                       <PopoverItem icon="ph:check-square" onSelect={() => { setManageMenuOpen(false); inboxSelect.setSelectMode(true); }}>
-                        Select ritual items
+                        Select routine items
                       </PopoverItem>
                     ) : null}
                     {INBOX_GROUP_BY_OPTIONS.map((option) => (
@@ -1185,10 +1195,12 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
               </>
             ) : null}
             {activeTab === "crons" ? (
-              <Button ref={newCronBtnRef} size="sm" className="automation-create-chat-btn" leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>
-                New cron
+              <Button ref={newCronBtnRef} size="sm" variant="primary" className="automation-create-chat-btn" leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>
+                New job
               </Button>
             ) : null}
+            {notifications}
+            <SurfaceFocusButton />
           </div>
         </div>
         {RITUAL_TABS.filter((tab) => tab.id !== activeTab).map((tab) => (
@@ -1223,11 +1235,10 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
           role="tabpanel"
           id={`automations-panel-${activeTab}`}
           aria-labelledby={`automations-tab-${activeTab}`}
-          aria-label={activeTab === "overview" ? "Rituals overview" : activeTab === "calendar" ? "Rituals calendar" : "Rituals crons"}
-          className={activeTab === "calendar" ? "flex-1 min-h-0 overflow-hidden" : activeTab === "overview" ? "@container flex-1 overflow-y-auto rituals-overview" : "@container rituals-crons-panel flex-1 overflow-y-auto"}>
-          {activeTab === "calendar" ? (
-            calendarSlot
-          ) : !initialLoadDone ? (
+          aria-label={activeTab === "overview" ? "Routines overview" : "Routines crons"}
+          className={activeTab === "overview" ? "@container flex-1 overflow-y-auto rituals-overview" : "@container rituals-crons-panel flex-1 overflow-y-auto"}>
+          {activeTab === "overview" && workflowBuilderEnabled && onBuildWorkflow ? <SavedWorkflows onOpen={onBuildWorkflow} familiars={familiars} /> : null}
+          {!initialLoadDone ? (
             <div className="space-y-2 pt-2">
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
@@ -1303,7 +1314,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 ) : (
                   <>
                     <section className="rituals-overview__events" aria-labelledby="rituals-events-heading">
-                      <button
+                      <button data-disclosure-trigger="verb"
                         type="button"
                         className="rituals-overview__section-toggle focus-ring"
                         aria-label="Toggle events ribbon"
@@ -1311,7 +1322,7 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                         onClick={() => setEventsOpen((open) => !open)}
                       >
                         <span id="rituals-events-heading">Events</span>
-                        <Icon name={eventsOpen ? "ph:caret-down" : "ph:caret-right"} width={11} aria-hidden />
+
                         <span aria-hidden className="rituals-overview__fade-rule" />
                       </button>
                       {eventsOpen && ritualWeek.length > 0 ? (
@@ -1362,9 +1373,9 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                       </section>
                     ) : null}
 
-                    <section className="rituals-overview__lower" aria-label="Ritual activity">
+                    <section className="rituals-overview__lower" aria-label="Routine activity">
                       <div className="rituals-overview__pane-nav">
-                        <button type="button" className="focus-ring" aria-label="Show ritual log"
+                        <button type="button" className="focus-ring" aria-label="Show routine log"
                           aria-pressed={overviewPane === "log"} onClick={() => setOverviewPane("log")}>
                           Log · {ritualLog.length}
                         </button>
@@ -1373,11 +1384,11 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                           Agenda thread
                         </button>
                         <span />
-                        <button type="button" className="focus-ring" aria-label="Show previous ritual pane"
+                        <button type="button" className="focus-ring" aria-label="Show previous routine pane"
                           onClick={() => setOverviewPane("log")} disabled={overviewPane === "log"}>
                           <Icon name="ph:caret-left" width={13} aria-hidden />
                         </button>
-                        <button type="button" className="focus-ring" aria-label="Show next ritual pane"
+                        <button type="button" className="focus-ring" aria-label="Show next routine pane"
                           onClick={() => setOverviewPane("agenda")} disabled={overviewPane === "agenda"}>
                           <Icon name="ph:caret-right" width={13} aria-hidden />
                         </button>
@@ -1405,20 +1416,13 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 )}
               </>
             )
-          ) : q && codexActive.length + codexPaused.length + codexUnverified.length === 0 ? (
-            <EmptyState
-              className="mt-12"
-              icon="ph:magnifying-glass"
-              headline={`No matches for “${query.trim()}”`}
-              subtitle="Try a different search term."
-            />
           ) : activeTab === "crons" && automationsEmpty ? (
             <EmptyState
               className="mt-12"
               icon="ph:clock-countdown"
-              headline="No crons configured"
-              subtitle="A cron runs a familiar on a recurring schedule — set one up to get started."
-              actions={<Button leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>New cron</Button>}
+              headline="No scheduled jobs"
+              subtitle="Create a job to run a familiar on a schedule."
+              actions={<Button leadingIcon="ph:plus" onClick={() => setCreateOpen(true)}>New scheduled job</Button>}
             />
           ) : (
             <>
@@ -1448,11 +1452,16 @@ export function AutomationsView({ familiars, onNewReminder, onEdit, onOpenLink, 
                 onSelect={(auto) => { setSelectedCodex(auto); setSelectedItem(null); }}
               />
               {codexActive.length === 0 && codexPaused.length === 0 && codexUnverified.length === 0 && (
-                <p className="mt-2 text-[length:var(--text-sm)] [color:var(--text-muted)]!">
-                  {failingOnly
-                    ? "No failing crons — clear the failing filter to see the rest."
-                    : "No crons match this familiar filter."}
-                </p>
+                <EmptyState
+                  icon="ph:magnifying-glass"
+                  headline={q ? `No matches for “${query.trim()}”` : "No jobs match these filters"}
+                  actions={<Button size="sm" onClick={() => {
+                    setQuery("");
+                    setFailingOnly(false);
+                    updateFamiliarFilter(new Set());
+                    jobSearchRef.current?.focus();
+                  }}>Clear filters</Button>}
+                />
               )}
             </>
           )}

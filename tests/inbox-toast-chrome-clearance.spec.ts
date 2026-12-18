@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { installCompletedFirstUse } from "./fixtures/first-use";
+import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 /**
  * cave-lcxc6 — a transient toast must never steal a persistent control's hit
@@ -29,19 +31,6 @@ const FAMILIARS = [
   { id: "cody", display_name: "Cody", role: "Implementer", status: "active", icon: "ph:code" },
 ];
 
-const MILESTONE_ITEM = {
-  id: "toast-clearance-milestone",
-  kind: "milestone",
-  title: "Mission complete — Full roster at work",
-  body: "Every familiar has run a working. Nobody is standing idle. +20 renown.",
-  status: "fired",
-  createdAt: "2026-08-22T00:00:00.000Z",
-  updatedAt: "2026-08-22T00:00:00.000Z",
-  firedAt: "2026-08-22T00:00:00.000Z",
-  recurrence: { type: "none" },
-  source: "system",
-};
-
 async function boot(page: Page) {
   // The server picks the onboarding gate or the workspace from this cookie
   // (src/app/page.tsx); localStorage alone only covers the client.
@@ -51,7 +40,6 @@ async function boot(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({ json: { ok: true, familiars: FAMILIARS } }),
@@ -63,20 +51,13 @@ async function boot(page: Page) {
   // watcher to happen to award one — that accident is exactly what made the
   // original failure flaky. EventSource reconnects after the stream closes, so
   // only the first request carries the event; later ones hang open.
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body:
-        `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
+  const releaseMilestone = await holdMilestoneToast(page);
+  await installCompletedFirstUse(page, {
+    familiarIds: ["cody"], actingFamiliarId: "cody",
+    project: { id: "workspace", name: "Workspace", root: "/tmp/toast-workspace" },
   });
   await page.goto("/");
-  await page.waitForSelector(".shell-frame", { timeout: 30_000 });
+  releaseMilestone();
 }
 
 const TOAST = '[role="status"]';
@@ -88,57 +69,12 @@ async function hitTest(page: Page, x: number, y: number, selector: string) {
       const el = document.elementFromPoint(x, y);
       return {
         matched: !!el?.closest(selector),
-        describe: el ? `${el.tagName}.${el.className}`.slice(0, 160) : "none",
+        describe: el ? `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent?.trim()} in ${el.parentElement?.className}`.slice(0, 200) : "none",
       };
     },
     { x, y, selector },
   );
 }
-
-// The two tests are deliberately short and separate rather than one journey:
-// the card auto-hides after 8s (AUTO_DISMISS_MS), so a single test that walked
-// the drawer open and closed before reaching the dismiss button would be
-// racing that timer on a loaded runner.
-
-test("a toast leaves the shell's top-right Chat toggle usable", async ({ page }, testInfo) => {
-  await boot(page);
-
-  const toggle = page.getByRole("button", { name: "Open Chat panel" });
-  await expect(toggle).toBeVisible();
-  const toast = page.locator(TOAST, { hasText: "Mission complete" }).first();
-  await expect(toast).toBeVisible({ timeout: 30_000 });
-
-  const toggleBox = await toggle.boundingBox();
-  const toastBox = await toast.boundingBox();
-  if (!toggleBox || !toastBox) throw new Error("toggle or toast did not lay out");
-  // Recorded so a regression reads as geometry rather than a bare boolean.
-  testInfo.annotations.push({
-    type: "geometry",
-    description:
-      `toast x ${Math.round(toastBox.x)}..${Math.round(toastBox.x + toastBox.width)}` +
-      ` y ${Math.round(toastBox.y)}..${Math.round(toastBox.y + toastBox.height)}` +
-      ` | toggle x ${Math.round(toggleBox.x)}..${Math.round(toggleBox.x + toggleBox.width)}` +
-      ` y ${Math.round(toggleBox.y)}..${Math.round(toggleBox.y + toggleBox.height)}`,
-  });
-
-  // Visibility is not the question — the toggle was always visible underneath.
-  // The question is which element owns the pixel a finger lands on.
-  const hit = await hitTest(
-    page,
-    toggleBox.x + toggleBox.width / 2,
-    toggleBox.y + toggleBox.height / 2,
-    ".shell-top-toggle--right",
-  );
-  expect(hit.matched, `elementFromPoint at the toggle centre resolved to ${hit.describe}`).toBe(
-    true,
-  );
-
-  // …and it really actuates, with no `force`. Assert via the toggle's own
-  // accessible name rather than the panel it opens: mobile opens a dialog and
-  // desktop a persistent panel, but the control reads the same on both.
-  await toggle.click();
-  await expect(page.getByRole("button", { name: "Close Chat panel" }).first()).toBeVisible();
-});
 
 test("a toast keeps its own controls reachable", async ({ page }) => {
   await boot(page);
@@ -150,14 +86,21 @@ test("a toast keeps its own controls reachable", async ({ page }) => {
   // pointer-events: none would satisfy the test above and fail here — the
   // toast would become an undismissable ghost.
   const dismiss = toast.getByRole("button", { name: /^Dismiss:/ });
-  const box = await dismiss.boundingBox();
-  if (!box) throw new Error("dismiss control did not lay out");
-  const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, "button");
-  expect(hit.matched, `elementFromPoint at the dismiss centre resolved to ${hit.describe}`).toBe(
-    true,
-  );
-
+  await expect(dismiss).toHaveAttribute("data-slot", "button");
+  const target = await dismiss.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return { ownsCentre: button.contains(hit), width: box.width, height: box.height,
+      minimum: matchMedia("(pointer: coarse)").matches ? 44 : 32 };
+  });
+  expect(target.ownsCentre).toBe(true);
+  expect(target.width).toBeGreaterThanOrEqual(target.minimum);
+  expect(target.height).toBeGreaterThanOrEqual(target.minimum);
+  await page.route("**/api/inbox/bulk", route => route.fulfill({ json: { ok: true } }));
+  const acknowledgement = page.waitForRequest(request =>
+    request.method() === "POST" && new URL(request.url()).pathname === "/api/inbox/bulk");
   await dismiss.click();
+  expect((await acknowledgement).postDataJSON()).toEqual({ action: "read", ids: ["toast-clearance-milestone"] });
   await expect(toast).toBeHidden();
 });
 
@@ -184,7 +127,6 @@ async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
   });
   await page.route("**/api/familiars**", (route) =>
     route.fulfill({ json: { ok: true, familiars: FAMILIARS } }),
@@ -192,23 +134,7 @@ async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
   await page.route("**/api/sessions/list**", (route) =>
     route.fulfill({ json: { ok: true, sessions: [] } }),
   );
-  let releaseMilestone!: () => void;
-  const milestoneReleased = new Promise<void>((resolve) => {
-    releaseMilestone = resolve;
-  });
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await milestoneReleased;
-    await route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body:
-        `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
-  });
+  const releaseMilestone = await holdMilestoneToast(page);
   await page.goto("/");
   await page.waitForSelector(".shell-frame", { timeout: 30_000 });
 
@@ -250,13 +176,15 @@ async function checkBoardFilterClearance(page: Page, testInfo: TestInfo) {
     const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, ".ui-view-header-actions");
     expect(hit.matched, `elementFromPoint at "${name}" resolved to ${hit.describe}`).toBe(true);
   }
-  const filter = actions.getByRole("button", { name: "Filter", exact: true });
+  const filter = actions.getByRole("button", { name: /^Filter\b/ });
   await filter.click();
   await expect(filter).toHaveAttribute("aria-expanded", "true");
-  const option = actions.getByRole("menuitemcheckbox").first();
+  const option = page.getByRole("menu", { name: "Filter sections" }).getByRole("menuitemcheckbox").first();
   await expect(option).toBeChecked();
   await option.click();
   await expect(option).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(filter).toBeFocused();
   await expect(toast).toBeVisible();
   await toast.getByRole("button", { name: /^Dismiss:/ }).click();
   await expect(toast).toBeHidden();
@@ -270,8 +198,12 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   ]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
-    localStorage.setItem("cave:shell:right-chat-open", "0");
+    localStorage.setItem("cave:first-use:suppressed", "1");
   });
+  // A daemon notice and a milestone toast can be visible at the same time.
+  await page.route("**/api/daemon/connection**", (route) => route.fulfill({
+    json: { availability: "offline", running: false, target: { mode: "local" } },
+  }));
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/knowledge", (route) => route.fulfill({ json: { ok: true, entries: [] } }));
@@ -280,22 +212,15 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
   await page.route("**/api/journal**", (route) => route.fulfill({ json: { ok: true, days: [] } }));
   await page.route("**/api/grimoire/graph**", (route) => route.fulfill({ json: { ok: true, nodes: [], edges: [] } }));
   await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
-  let releaseMilestone!: () => void;
-  const milestoneReleased = new Promise<void>((resolve) => { releaseMilestone = resolve; });
-  let streamed = false;
-  await page.route("**/api/inbox/stream**", async (route) => {
-    if (streamed) return route.fulfill({ status: 204, body: "" });
-    streamed = true;
-    await milestoneReleased;
-    return route.fulfill({
-      status: 200,
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-      body: `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
-    });
-  });
+  const releaseMilestone = await holdMilestoneToast(page);
   await page.goto("/?mode=grimoire");
-  await page.getByRole("button", { name: "Relations", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Connection status — Daemon offline/ })).toBeVisible();
+  await page.getByRole("tablist", { name: "Memories view" }).getByRole("tab", { name: "Relations", exact: true }).click();
+  if (testInfo.project.use.isMobile) {
+    const tabs = page.locator(".mobile-bottom-tabs");
+    await expect(tabs).toBeVisible();
+    await expect.poll(async () => (await tabs.boundingBox())?.height ?? Infinity).toBeLessThan(90);
+  }
   const explore = page.getByRole("button", { name: "Explore", exact: true });
   await expect(explore).toBeVisible();
   releaseMilestone();
@@ -311,14 +236,41 @@ test("a toast leaves the Memories Relations toolbar usable", async ({ page }, te
     if (!toastBox || !toolbarBox) return false;
     return toastBox.y >= toolbarBox.y + toolbarBox.height;
   }, { message: "the toast must start below the entire Relations toolbar" }).toBe(true);
+  // Explore is the explorer rail beside the toolbar (#6704). The rail runs the
+  // full height of the graph, so a toast may pass over its empty middle; its
+  // toggle sits level with the toolbar, and that is what must stay clear.
   const box = await explore.boundingBox();
-  if (!box) throw new Error("Explore did not lay out");
-  const hit = await hitTest(page, box.x + box.width / 2, box.y + box.height / 2, ".grimoire-graph-toolbar");
+  const toolbarBox = await page.locator(".grimoire-graph-toolbar").boundingBox();
+  if (!box || !toolbarBox) throw new Error("Explore did not lay out");
+  const toggle = { x: box.width / 2, y: toolbarBox.y + toolbarBox.height / 2 - box.y };
+  const hit = await hitTest(page, box.x + toggle.x, box.y + toggle.y, ".grimoire-graph-explorer");
   expect(hit.matched, `Explore hit target resolved to ${hit.describe}`).toBe(true);
-  await explore.click();
-  await expect(page.locator(".grimoire-graph-explorer")).toBeVisible();
+  const searchBox = await page.getByLabel("Highlight graph nodes").boundingBox();
+  if (!searchBox) throw new Error("The graph search did not lay out");
+  const searchHit = await hitTest(page, searchBox.x + searchBox.width / 2, searchBox.y + searchBox.height / 2, ".grimoire-graph-toolbar");
+  expect(searchHit.matched, `Search hit target resolved to ${searchHit.describe}`).toBe(true);
+  await explore.click({ position: toggle });
+  await expect(page.getByRole("region", { name: "Explore the graph" })).toBeVisible();
   await expect(toast).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("memories-relations-toast-clearance.png"), animations: "disabled" });
   await toast.getByRole("button", { name: /^Dismiss:/ }).click();
   await expect(toast).toBeHidden();
+});
+
+test.describe("toast actions on a phone", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Snooze and Open are as tall as the dismiss button beside them (#6800)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await boot(page);
+    const toast = page.locator(TOAST, { hasText: "Mission complete" }).first();
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    for (const name of [/^Snooze/, "Open", /^Dismiss/]) {
+      const box = await toast.getByRole("button", { name }).boundingBox();
+      if (!box) throw new Error(`${name} did not lay out`);
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `${name} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+  });
 });

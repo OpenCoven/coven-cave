@@ -162,7 +162,7 @@ assert.doesNotMatch(
 assert.match(src, /classifyFallbackReleaseCheck/, "HTTP-200 release error bodies are classified before rendering update state");
 assert.match(src, /kind: "unavailable"/, "failed native and fallback checks have a dedicated unavailable state");
 assert.match(src, /Last known/, "a failed recheck marks any retained update result as last-known data");
-assert.match(src, /confirmed \{relativeTime\(state\.checkedAt\)\}/, "only a completed successful check can render confirmed currency");
+assert.match(src, /status = "Up to date";[\s\S]{0,160}detail = `Checked \$\{relativeTime\(state\.checkedAt\)\}`/, "only a completed successful check can render confirmed currency");
 assert.match(
   src,
   /const current = checkSequence\.settle\(sequence\);\s*if \(!mounted\.current\) \{\s*if \(r\.kind === "native"\) void nativeUpdateCoordinator\.release\(owner\);\s*return;\s*\}\s*if \(!current\) return;/,
@@ -200,8 +200,8 @@ assert.match(src, /Installing update/, "install state explains that the verified
 assert.match(src, />\s*Cancel\s*</, "settings row allows preparation cancellation");
 assert.match(src, /Check for updates/, "settings row offers a manual re-check");
 assert.match(src, /Open installer in system browser/, "fallback keeps installer recovery in the system browser");
-assert.match(src, /Native updater unavailable/, "settings row distinguishes native updater failure from a normal installer fallback");
-assert.match(src, /Retry native update/, "settings row makes retrying native update the primary recovery action");
+assert.match(src, /status = "Automatic update unavailable"/, "settings row distinguishes native updater failure from a normal installer fallback");
+assert.match(src, />\s*Retry update\s*</, "settings row makes retrying native update the primary recovery action");
 assert.match(
   src,
   /if \([\s\S]*checkSequence\.inFlight[\s\S]*activeCancellation\.current[\s\S]*preparedUpdate\.current[\s\S]*installInFlight\.current[\s\S]*\)\s*return false;/,

@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const BRANCH_CAP = 40;
+export const BRANCH_CAP = 100;
 
 // How close to the cap counts as "warn now". A rollback is only surprising
 // because nothing says it is coming: the count is invisible from a checkout,
@@ -19,8 +19,8 @@ export function decideBranchCap({
   if (!Number.isInteger(branchCount) || branchCount < 0) {
     throw new Error(`branch count must be a non-negative integer; received ${branchCount}`);
   }
-  if (!Number.isInteger(maxBranches) || maxBranches < 1 || maxBranches >= 100) {
-    throw new Error(`branch cap must be an integer from 1 through 99; received ${maxBranches}`);
+  if (!Number.isInteger(maxBranches) || maxBranches < 1 || maxBranches > 100) {
+    throw new Error(`branch cap must be an integer from 1 through 100; received ${maxBranches}`);
   }
   if (!createdBranch) throw new Error("created branch is required");
   if (!defaultBranch) throw new Error("default branch is required");
@@ -80,19 +80,22 @@ export async function runBranchCap({
     "x-github-api-version": "2022-11-28",
   };
 
-  const branchesResponse = await fetchImpl(
-    `${apiUrl}/repos/${repositoryPath}/branches?per_page=100`,
-    { headers },
-  );
-  if (!branchesResponse.ok) {
-    throw new Error(`failed to list repository branches (HTTP ${branchesResponse.status})`);
+  let branchCount = 0;
+  for (let page = 1; ; page++) {
+    const suffix = page === 1 ? "" : `&page=${page}`;
+    const response = await fetchImpl(
+      `${apiUrl}/repos/${repositoryPath}/branches?per_page=100${suffix}`,
+      { headers },
+    );
+    if (!response.ok) throw new Error(`failed to list repository branches (HTTP ${response.status})`);
+    const branches = await response.json();
+    if (!Array.isArray(branches)) throw new Error("branch-list response was not an array");
+    branchCount += branches.length;
+    if (branches.length < 100) break;
   }
 
-  const branches = await branchesResponse.json();
-  if (!Array.isArray(branches)) throw new Error("branch-list response was not an array");
-
   const decision = decideBranchCap({
-    branchCount: branches.length,
+    branchCount,
     createdBranch,
     defaultBranch,
     maxBranches,
@@ -139,7 +142,7 @@ export async function runBranchCap({
   // the panic, so it leads.
   const explanation = [
     `Deleted the remote branch '${decision.branch}': the repository is at its ` +
-      `${decision.maxBranches}-branch cap (${describeCount(decision)}), and this workflow rolls back ` +
+      `${decision.maxBranches}-branch cap (${decision.branchCount} branches), and this workflow rolls back ` +
       `the newly created branch rather than letting the count grow.`,
     `Your commits are NOT lost — the deletion is remote-only, so your local branch and worktree ` +
       `still hold them. In a Claude Code session the retention hook also archives an unreachable head ` +
@@ -150,14 +153,6 @@ export async function runBranchCap({
   error(`::error::${explanation}`);
   writeSummary(env, `❌ ${explanation}`);
   return 1;
-}
-
-/** The count, honest about the API page limit rather than quietly understating.
- *  `per_page=100` means a repository past 100 branches reports exactly 100; the
- *  decision is unaffected (the cap is capped at 99) but the NUMBER would read
- *  as fact when it is a floor. */
-function describeCount({ branchCount }) {
-  return branchCount >= 100 ? "100+ branches" : `${branchCount} branches`;
 }
 
 /** Mirror a message into the workflow run summary. The `::error::`/`::warning::`
@@ -184,8 +179,8 @@ function parseBranchCap(value) {
   if (value === undefined || value === "") return BRANCH_CAP;
   if (!/^[1-9]\d*$/.test(value)) throw new Error(`MAX_BRANCHES must be a positive integer; received '${value}'`);
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed >= 100) {
-    throw new Error(`MAX_BRANCHES must be from 1 through 99; received '${value}'`);
+  if (!Number.isSafeInteger(parsed) || parsed > 100) {
+    throw new Error(`MAX_BRANCHES must be from 1 through 100; received '${value}'`);
   }
   return parsed;
 }

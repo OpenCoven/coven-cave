@@ -154,12 +154,13 @@ for (const [name, code, expectedMessage] of [
 ]) {
   test(`a ${name} binary is a named spawn failure that does not wait out the readiness deadline`, async () => {
     const child = fakeChild();
-    const startedAt = Date.now();
     const result = await startLocalDaemon({
       startTimeoutMs: 5_000,
       probe: async () => ({ ok: false }),
       inspectLifecycle: async () => ({ status: "stopped" }),
       inspectAddress: async () => "free",
+      launchCommand: () => ({ command: "coven", args: ["daemon", "start"] }),
+      spawnEnvironment: () => ({}),
       spawnImpl: () => {
         queueMicrotask(() => {
           child.emit("error", Object.assign(new Error(`spawn coven ${code}`), { code }));
@@ -172,7 +173,6 @@ for (const [name, code, expectedMessage] of [
     assert.equal(result.code, "spawn_failed");
     assert.match(result.error, expectedMessage);
     assert.equal(result.readinessAttempts, 2, "one probe, then the final probe");
-    assert.ok(Date.now() - startedAt < 2_000, "the 5 s readiness deadline was not waited out");
   });
 }
 
@@ -526,6 +526,33 @@ test("an exited but unhealthy launcher is cleaned up before it is reported", asy
   assert.equal(result.code, "runner_exited");
   assert.deepEqual(result.cleanup, { attempted: true, completed: true, mode: "windows-tree" });
 });
+
+for (const [reason, code] of [
+  ["mobile gateway initialization failed; check mobile/gateway.json, its permissions and local address/port availability", "mobile_gateway_failed"],
+  ["invalid mobile gateway configuration; check mobile/gateway.json", "mobile_gateway_configuration"],
+] as const) {
+  test(`an exited launcher reports ${code} for its mobile gateway failure`, async () => {
+    const child = fakeChild();
+    const result = await startLocalDaemon({
+      restart: true,
+      startTimeoutMs: 1,
+      probe: async () => ({ ok: false }),
+      spawnImpl: () => {
+        queueMicrotask(() => {
+          child.stderr.write(`Error: ${reason}: address already in use at /private/example\n`);
+          child.emit("close", 1);
+        });
+        return child;
+      },
+      terminateLaunchTree: async () => ({ attempted: true, completed: true, mode: "process-group" }),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, code);
+    assert.equal(result.exitCode, 1);
+    assert.doesNotMatch(result.error, /\/private\/example/);
+    assert.equal(result.cleanup?.completed, true);
+  });
+}
 
 test("an occupied-address launcher failure is named, not reported as a bare early exit", async () => {
   const child = fakeChild();

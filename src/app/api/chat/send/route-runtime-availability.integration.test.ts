@@ -1,5 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { createHook } from "node:async_hooks";
 import childProcess from "node:child_process";
 import { chmod, mkdtemp, mkdir, rm, unlink, writeFile } from "node:fs/promises";
@@ -65,15 +66,6 @@ process.env.GROK_BIN = pinnedGrok;
 const previousCodexBin = process.env.CODEX_BIN;
 process.env.CODEX_BIN = pinnedCodex;
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const body = await response.text();
-  const events = body
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return { body, events };
-}
 
 function assertNoFabricatedAssistantResponse(body, events) {
   assert.doesNotMatch(

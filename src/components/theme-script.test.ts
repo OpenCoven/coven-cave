@@ -34,16 +34,7 @@ assert.match(
   /<script id="theme-init" src="\/scripts\/theme-init\.js" \/>/,
   "ThemeScript should load the external parser-blocking initializer",
 );
-// React warns about this tag in development ("Encountered a script tag while
-// rendering React component"). The string exists only in react-dom's
-// *.development.js bundles, so production never emits it, and the tag works:
-// the browser runs it parser-blocking from the SSR <head>, before first paint.
-//
-// next/script with strategy="beforeInteractive" is the obvious-looking remedy
-// and is a regression. Measured on Next 16.3.3 it emits no parser-blocking tag
-// - just a preload hint and a `self.__next_s` queue push that Next's client
-// runtime drains after hydration starts. That guarantees a flash of the wrong
-// appearance in production to silence a message only developers ever saw.
+// Keep the parser-blocking appearance order established in #5441.
 assert.doesNotMatch(
   component,
   /from "next\/script"|<Script\b/,
@@ -62,8 +53,8 @@ assert.doesNotMatch(
 );
 assert.match(
   layout,
-  /<head>\s*<ThemeScript preferences=\{preferences\} authoritative=\{false\} \/>\s*<\/head>/,
-  "the safe snapshot should be explicitly paint-only",
+  /<head>\s*<DocumentBootScripts>\s*<ThemeScript preferences=\{preferences\} authoritative=\{false\} \/>\s*<DevCacheResetScript \/>\s*<SidecarAuthBridge \/>\s*<\/DocumentBootScripts>\s*<\/head>/,
+  "the server insertion boundary owns all parser-time scripts in boot order",
 );
 assert.match(
   layout,
@@ -108,11 +99,16 @@ assert.match(bootScript, /appearance\.backdrop[\s\S]*data-backdrop/, "bootstrap 
 for (const legacy of ["mood-c", "sky", "orchid", "midnight", "openai"]) {
   assert.ok(bootScript.includes(`"${legacy}"`), `legacy theme migration contains ${legacy}`);
 }
-for (const id of [
-  "coven", "tide", "ember", "slate", "ghosty", "claymorphism", "claude",
-  "codex", "pastel-dreams", "snow", "contrast", "solstice", "custom",
-]) {
-  assert.ok(bootScript.includes(`"${id}"`), `pre-paint theme allowlist contains ${id}`);
+// The allowlist itself, not just a mention anywhere: the retired ids still
+// appear in the rename map, so an includes() check could not tell them apart.
+assert.deepEqual(
+  JSON.parse(bootScript.match(/var valid = (\[[^\]]*\]);/)?.[1] ?? "null"),
+  ["coven", "ember", "slate", "ghosty", "claymorphism", "claude", "codex", "custom"],
+  "pre-paint theme allowlist is exactly the current roster",
+);
+// Retired themes (#6724) and Tide's legacy sky alias paint as Coven.
+for (const retired of ["sky", "tide", "pastel-dreams", "snow", "contrast", "solstice"]) {
+  assert.match(bootScript, new RegExp(`"${retired}": "coven"`), `pre-paint maps retired ${retired} to Coven`);
 }
 for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon", "trucker", "meatseeks"]) {
   assert.doesNotMatch(bootScript, new RegExp(`"${removed}"`), `pre-paint theme allowlist omits ${removed}`);

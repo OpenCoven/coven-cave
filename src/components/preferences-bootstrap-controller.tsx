@@ -8,7 +8,7 @@ import {
   readAppPreferences,
   subscribeAppPreferences,
 } from "@/lib/app-preferences";
-import { reapplyIndependentAppearance } from "@/lib/appearance-restore";
+import { reapplyIndependentAppearance, syncAppearanceStorage } from "@/lib/appearance-restore";
 import { migrateLegacyBackdropImage } from "@/lib/cave-backdrop";
 
 // Silent bounded auto-retry: a failed or stalled cold-start reconciliation
@@ -116,5 +116,10 @@ export function PreferencesBootstrapController() {
     };
   }, [bootstrap]);
 
+  return null;
+}
+
+export function AppearancePreferencesController() {
+  useEffect(syncAppearanceStorage, []);
   return null;
 }

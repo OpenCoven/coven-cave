@@ -1,6 +1,8 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { readFixtureJsonLines, waitForFixtureMarker } from "../../../../lib/testing/chat-cli-fixture-files.ts";
+import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
+import { mkdtemp, mkdir, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -104,26 +106,6 @@ if (process.platform === "win32") {
   process.env.OPENCLAW_BIN = shimExecutable;
 }
 
-async function readSse(response) {
-  assert.equal(response.status, 200, await response.clone().text());
-  const events = (await response.text())
-    .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)));
-  return events;
-}
-
-async function calls() {
-  try {
-    return (await readFile(log, "utf8"))
-      .trim()
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-  } catch {
-    return [];
-  }
-}
 
 async function clearCalls() {
   await writeFile(log, "", "utf8");
@@ -131,18 +113,6 @@ async function clearCalls() {
 
 async function clearCancelReady() {
   await unlink(cancelReady).catch(() => undefined);
-}
-
-async function waitForText(file, timeoutMs = 5_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      return await readFile(file, "utf8");
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  }
-  assert.fail(`timed out waiting for fixture marker ${file}`);
 }
 
 try {
@@ -171,7 +141,7 @@ try {
   assert.deepEqual(gatewayEvents.filter((event) => event.kind === "assistant_chunk").map((event) => event.text), ["legacy Gateway reply"], JSON.stringify(gatewayEvents));
   assert.equal(gatewayEvents.find((event) => event.kind === "error"), undefined);
   assert.equal(gatewayEvents.findLast((event) => event.kind === "done")?.isError, false);
-  const gatewayCalls = await calls();
+  const gatewayCalls = await readFixtureJsonLines(log);
   assert.equal(gatewayCalls.length, 1, "a working CLI Gateway turn must not fall through to embedded mode");
   assert.equal(gatewayCalls[0].local, false, "the default CLI invocation preserves paired Gateway routing");
 
@@ -182,7 +152,7 @@ try {
   assert.equal(recoveryEvents.find((event) => event.kind === "error"), undefined);
   assert.equal(recoveryEvents.findLast((event) => event.kind === "done")?.isError, false);
   assert.ok(recoveryEvents.some((event) => event.id === "openclaw-local-retry" && event.status === "done"));
-  const recoveryCalls = await calls();
+  const recoveryCalls = await readFixtureJsonLines(log);
   assert.deepEqual(recoveryCalls.map((call) => call.local), [false, true], "only a positive Gateway credential failure retries locally");
 
   process.env.OPENCLAW_TEST_MODE = "explicit-local";
@@ -191,7 +161,7 @@ try {
   const explicitEvents = await readSse(await send("explicit embedded mode"));
   assert.deepEqual(explicitEvents.filter((event) => event.kind === "assistant_chunk").map((event) => event.text), ["explicit local reply"]);
   assert.equal(explicitEvents.findLast((event) => event.kind === "done")?.isError, false);
-  assert.deepEqual((await calls()).map((call) => call.local), [true], "an explicit local selection uses one embedded child");
+  assert.deepEqual((await readFixtureJsonLines(log)).map((call) => call.local), [true], "an explicit local selection uses one embedded child");
 
   delete process.env.OPENCLAW_EMBEDDED_LOCAL;
 
@@ -211,7 +181,7 @@ try {
   assert.equal(diagnosticReplay.replay.map((entry) => JSON.parse(entry.json))
     .filter((event) => event.kind === "assistant_chunk").map((event) => event.text).join(""), diagnosticText);
   assert.doesNotMatch(JSON.stringify([diagnosticEvents, diagnosticSaved, diagnosticReplay]), /PRIVATE_DIAGNOSTIC|private\.person|opaque-provider-state/);
-  assert.equal((await calls()).length, 1, "unclassified stderr cannot authorize another launch");
+  assert.equal((await readFixtureJsonLines(log)).length, 1, "unclassified stderr cannot authorize another launch");
 
   process.env.OPENCLAW_TEST_MODE = "attention-reasoning";
   const reasoningOnlyEvents = await readSse(await send("do not request attention from hidden reasoning"));
@@ -314,7 +284,7 @@ try {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ familiarId: "wren", prompt: `stop ${mode}`, projectRoot: workspace, sessionId, runId }),
     }));
-    await waitForText(cancelReady);
+    await waitForFixtureMarker(cancelReady);
     assert.equal(requestChatStop(runId), true, `${mode} should register with the shared stop registry`);
     const events = await readSse(response);
     assert.equal(events.find((event) => event.kind === "error"), undefined, `${mode} stop never emits an error event`);

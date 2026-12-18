@@ -146,15 +146,13 @@ export function GitHubStream({
           <section key={section.key} className="gh-stream-section">
             <h3 className={`gh-stream-head gh-tone--${section.tone}`}>
               <span className="gh-stream-head-rail" aria-hidden />
-              <button
+              <button data-disclosure-trigger="verb"
                 type="button"
                 className="gh-stream-head-button focus-ring"
                 aria-expanded={!isCollapsed}
                 onClick={() => onToggleSection(section.key)}
               >
-                <span className={`gh-stream-head-caret${isCollapsed ? " is-collapsed" : ""}`} aria-hidden>
-                  <Icon name="ph:caret-down" width={9} />
-                </span>
+
                 <span className="gh-stream-head-label">{section.label}</span>
                 <span className="gh-stream-head-count">{section.entries.length}</span>
                 <span className="gh-stream-head-hint">
@@ -263,7 +261,7 @@ function StreamRow({
             onClick={stopRowActivation}
             onDoubleClick={stopRowActivation}
           >
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="gh-stream-verb focus-ring"
               aria-expanded={peekOpen}
@@ -271,7 +269,7 @@ function StreamRow({
               onClick={(e) => { e.stopPropagation(); onTogglePeek(row.id); }}
               onDoubleClick={stopRowActivation}
             >
-              <Icon name={peekOpen ? "ph:caret-up" : "ph:caret-down"} width={9} aria-hidden />
+
               Peek
             </button>
             {renderHandOff ? (

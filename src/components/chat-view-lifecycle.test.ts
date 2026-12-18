@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const turnStateSource = readFileSync(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");
 const draftHook = readFileSync(new URL("../lib/use-composer-draft.ts", import.meta.url), "utf8");
@@ -25,7 +30,7 @@ assert.match(
 
 assert.match(
   source,
-  /function setAssistantLifecycle\([\s\S]*id: string,[\s\S]*lifecycle: ChatTurnLifecycle,[\s\S]*targetSessionId: string \| null = currentSessionRef\.current/,
+  /function setAssistantLifecycle\([\s\S]*id: string,[\s\S]*lifecycle: ChatTurnLifecycle,[\s\S]*(?:targetSessionId: string \| null = currentSessionRef\.current|targetSessionIdArg\?: string \| null[\s\S]{0,120}?targetSessionId = targetSessionIdArg === undefined \? currentSessionRef\.current : targetSessionIdArg)/,
   "ChatView should centralize assistant lifecycle updates",
 );
 
@@ -224,7 +229,7 @@ assert.match(
 
 assert.match(
   source,
-  /const sendOptions: ChatSendOptions = \{[\s\S]*?projectRoot: requestProjectRoot,[\s\S]*?mentionedFilesRoot: mentionRoot[\s\S]*?modelOverride:[\s\S]*?options: sendOptions,[\s\S]*?permissionMode,[\s\S]*?queuedRuntimeHost: runtimeHost/,
+  /const sendOptions: ChatSendOptions = \{[\s\S]*?projectRoot: requestProjectRoot,[\s\S]*?mentionedFilesRoot: mentionRoot[\s\S]*?modelOverride:[\s\S]*?options: sendOptions,[\s\S]*?permissionMode: planning \? "read" : effectivePermissionMode,[\s\S]*?queuedRuntimeHost: runtimeHost/,
   "queued messages must retain queue-time model, project, file-mention, access, and host metadata",
 );
 
@@ -254,7 +259,7 @@ assert.match(
 
 assert.match(
   source,
-  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest,[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? permissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
+  /const requestedProjectRoot = opts\?\.projectRoot \?\? requestProjectRoot;[\s\S]*?const mentionedFilesRootForRequest = opts\?\.mentionedFilesRoot \?\? mentionRoot;[\s\S]*?if \(!projectLaunchReadyForRequest\)[\s\S]*?const projectRootForRequest = requestedProjectRoot;[\s\S]*?projectRoot: projectRootForRequest \}\),[\s\S]*?permissionMode: controlsOverride\?\.permissionMode \?\? effectivePermissionMode,[\s\S]*?mentionedFilesRoot: mentionedFilesRootForRequest/,
   "delayed dispatch must authorize and use queued metadata rather than the latest composer state",
 );
 
@@ -431,7 +436,7 @@ assert.match(
 
 assert.match(
   source,
-  /onEdit=\{!readOnly && t\.role === "user" && t\.text\.trim\(\) \? \(\) => handlers\(\)\.editTurnInComposer\(t\) : undefined\}/,
+  /onEdit=\{!readOnly && t\.role === "user" && t\.text\.trim\(\) \? \(\) => handlersRef\.current\.editTurnInComposer\(t\) : undefined\}/,
   "Only writable user turns with text get the Edit affordance (CHAT-D6-01)",
 );
 
@@ -460,19 +465,19 @@ assert.match(
 
 assert.match(
   source,
-  /onRegenerate=\{readOnly \? undefined : handlers\(\)\.regenerateFor\(t\)\}/,
+  /onRegenerate=\{!readOnly && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
   "Writable assistant turns get the Regenerate affordance via the gated helper (CHAT-D6-02)",
 );
 
 assert.match(
   bubbleSource,
-  /aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-copy-btn--icon"/,
+  /<IconButton\s+icon="ph:pencil-simple"\s+size="xs"\s+aria-label="Edit message"[\s\S]{0,200}className="cave-copy-btn-bubble"/,
   "Edit renders in the user bubble's CSS-revealed action row with the shared button styling (CHAT-D6-01)",
 );
 
 assert.match(
   bubbleSource,
-  /aria-label="Retry response"[\s\S]{0,200}className="cave-copy-btn cave-copy-btn-bubble cave-response-action focus-ring"/,
+  /aria-label="Retry response"[\s\S]{0,240}leadingIcon="ph:arrow-clockwise"/,
   "Retry renders in the assistant bubble's CSS-revealed action row with the shared button styling (CHAT-D6-02)",
 );
 
@@ -674,7 +679,7 @@ assert.match(
 // problem); the announced meta string only changes on state transitions.
 assert.match(
   source,
-  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?setInterval\(tick, 1000\)[\s\S]*?aria-hidden="true"/,
+  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?useVisibleInterval\([\s\S]*?, 1000[\s\S]*?aria-hidden="true"/,
   "MetaLineElapsed ticks on a 1s interval and renders aria-hidden (CHAT-D3-06)",
 );
 assert.match(
@@ -818,7 +823,7 @@ assert.match(
 );
 assert.match(
   source,
-  /if \(previousDraftTarget !== draftTarget\) \{[\s\S]{0,200}?if \(!sessionId \|\| draftPromotionRef\.current !== sessionId\) \{[\s\S]{0,100}?setRuntimeHost\(null\);/,
+  /if \(previousDraftTarget !== draftTarget\) \{[\s\S]{0,200}?if \(!sessionId \|\| (?:draftPromotionRef\.current|promotedDraftSessionId) !== sessionId\) \{[\s\S]{0,100}?setRuntimeHost\(null\);/,
   "host ownership resets on real context changes, not initial mount or owned session promotion",
 );
 assert.doesNotMatch(
@@ -872,8 +877,8 @@ assert.match(
 );
 assert.match(
   source,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\n\s*useLayoutEffect\(\(\) => \{\s*\n\s*viewMountedRef\.current = true;\s*\n\s*return \(\) => \{\s*\n\s*viewMountedRef\.current = false;\s*\n\s*displayedCreationRunIdRef\.current = null;\s*\n\s*\};\s*\n\s*\}, \[\]\);/,
-  "the callback ref stays render-synchronized while layout cleanup synchronously releases compose ownership",
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)\s*\n\s*useLayoutEffect\(\(\) => \{\s*\n\s*viewMountedRef\.current = true;\s*\n\s*return \(\) => \{\s*\n\s*viewMountedRef\.current = false;\s*\n\s*displayedCreationRunIdRef\.current = null;\s*\n\s*\};\s*\n\s*\}, \[\]\);/,
+  "the callback ref stays synchronized in layout commit while layout cleanup synchronously releases compose ownership",
 );
 // Set to runId at the start of every send so resumed replacements also lose
 // promotion authority when unmount/thread-switch cleanup clears the slot.
@@ -979,7 +984,7 @@ assert.match(
 // entries and retry aliases while preserving the original bound retry entry.
 assert.match(
   source,
-  /} finally \{[\s\S]{0,800}?onCreationRunTerminated\(\s*creationRefreshStateRef\.current,\s*liveGeneration\.runId/,
+  /(?:\} finally \{|\}\),\s*\n\s*\(\) => \{)[\s\S]{0,800}?onCreationRunTerminated\(\s*creationRefreshStateRef\.current,\s*liveGeneration\.runId/,
   "generation's finally unconditionally calls onCreationRunTerminated — covers every terminal exit",
 );
 // HTTP rejection and missing body return early without scattered cleanup; they rely on
@@ -1011,7 +1016,7 @@ assert.doesNotMatch(
 
 assert.match(
   source,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;/,
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)/,
   "the retained refresh ref always points to the latest callback",
 );
 assert.doesNotMatch(

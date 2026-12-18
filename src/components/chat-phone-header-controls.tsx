@@ -1,5 +1,7 @@
 "use client";
 
+import { CodeRailToggle } from "@/components/code-rail-toggle";
+
 import { createContext, useContext } from "react";
 import { Icon } from "@/lib/icon";
 
@@ -14,6 +16,9 @@ import { Icon } from "@/lib/icon";
 export type ChatPhoneHeaderControlsValue = {
   threads: { open: boolean; onOpen: () => void } | null;
   codeRail: { open: boolean; changeCount: number; onToggle: () => void } | null;
+  /** Group chat. From 1024px the section strip folds away and this button
+   *  joins the header row below it (the chat list's, or the conversation's). */
+  group?: { active: boolean; onToggle: (trigger?: HTMLElement | null) => void } | null;
 };
 
 export const ChatPhoneHeaderControlsContext = createContext<ChatPhoneHeaderControlsValue | null>(null);
@@ -37,23 +42,32 @@ export function ChatPhoneThreadsToggle() {
   );
 }
 
+const GROUP_CHAT_LABEL = "Group chat — broadcast one prompt to a coven of familiars";
+
+/** The Group chat button for a desktop header row. Hidden below 1024px by
+ *  CSS, where the section strip keeps its own copy. */
+export function ChatGroupChatButton() {
+  const group = useContext(ChatPhoneHeaderControlsContext)?.group;
+  if (!group) return null;
+  return (
+    <button
+      type="button"
+      className={`chat-scope-group-btn chat-header-group-btn focus-ring${group.active ? " is-active" : ""}`}
+      aria-label={GROUP_CHAT_LABEL}
+      aria-pressed={group.active}
+      title={GROUP_CHAT_LABEL}
+      onClick={(event) => group.onToggle(event.currentTarget)}
+    >
+      <Icon name="ph:users-three" width={16} aria-hidden />
+    </button>
+  );
+}
+
 /** The code-rail toggle for the phone chat header. */
 export function ChatPhoneCodeRailToggle() {
   const codeRail = useContext(ChatPhoneHeaderControlsContext)?.codeRail;
   if (!codeRail) return null;
   return (
-    <button
-      type="button"
-      className="cave-mobile-header-code-rail mobile-code-rail-toggle focus-ring"
-      aria-label={codeRail.open ? "Hide code rail" : "Show code rail"}
-      aria-haspopup="dialog"
-      aria-expanded={codeRail.open}
-      onClick={codeRail.onToggle}
-    >
-      <Icon name="ph:code" width={16} aria-hidden />
-      {codeRail.changeCount > 0 ? (
-        <span className="mobile-code-rail-toggle__badge">{codeRail.changeCount}</span>
-      ) : null}
-    </button>
+    <CodeRailToggle {...codeRail} className="cave-mobile-header-code-rail" />
   );
 }

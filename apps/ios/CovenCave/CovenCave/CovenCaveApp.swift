@@ -320,6 +320,12 @@ enum SplitWidth {
     static let minimum: CGFloat = 700
 
     static func sizeClass(forWidth width: CGFloat, inherited: UserInterfaceSizeClass?) -> UserInterfaceSizeClass? {
+        #if DEBUG
+        // Drive the regular-but-stacked layout on a portrait iPad mini (744pt).
+        if ProcessInfo.processInfo.arguments.contains("--ui-test-800pt-split"), width < 800 {
+            return .compact
+        }
+        #endif
         if width >= minimum { return .regular }
         return inherited == .regular ? .compact : inherited
     }

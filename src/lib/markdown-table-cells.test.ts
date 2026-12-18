@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 // The @create-markdown/preview renderer emits table header/row cells as escaped
 // plain text, so **bold**/_em_/`code`/[links] inside a cell show up literally.
 // A shared helper re-renders each cell through the inline path and rebuilds the
-// <table>; the native iOS WKWebView renderer wires it in via a `table`
-// customRenderer. The chat message bubble carries its own inlined copy — see
-// message-bubble-markdown.test.ts.
+// <table>. Web Chat and native iOS wire it in via a `table` customRenderer.
 
 const helper = readFileSync(new URL("./markdown-table-cells.ts", import.meta.url), "utf8");
 const iosEntry = readFileSync(

@@ -595,11 +595,7 @@ private struct MoveTaskProjectSheet: View {
     let onSelect: (ProjectInfo) -> Void
 
     private var sortedProjects: [ProjectInfo] {
-        app.projects.sorted {
-            let order = $0.name.localizedCaseInsensitiveCompare($1.name)
-            if order == .orderedSame { return $0.id < $1.id }
-            return order == .orderedAscending
-        }
+        app.projects.sorted(by: ProjectInfo.precedesInNameOrder)
     }
 
     var body: some View {

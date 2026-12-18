@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const glass = readFileSync(new URL("../styles/quick-chat-glass.css", import.meta.url), "utf8");
-const overlayStyles = readFileSync(new URL("../styles/globals/surface-chat-overlays.css", import.meta.url), "utf8");
+const overlayStyles = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
 const foundations = readFileSync(new URL("../styles/globals/foundations.css", import.meta.url), "utf8");
 const tray = readFileSync(new URL("./tray-quick-chat.tsx", import.meta.url), "utf8");
 const quickHook = readFileSync(new URL("../lib/use-quick-chat.ts", import.meta.url), "utf8");
@@ -55,7 +55,7 @@ assert.match(
 );
 assert.match(
   thread,
-  /onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{message\.error && isLastAssistant \? onRegenerate : undefined\}[\s\S]*canContinue=\{false\}/,
+  /const retryResponse = message\.error && isLastAssistant \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onStop=\{streaming \? onStop : undefined\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}[\s\S]*canContinue=\{false\}/,
   "Quick Chat exposes shared Stop and Retry without claiming unsupported continuation",
 );
 assert.doesNotMatch(
@@ -82,11 +82,7 @@ assert.match(
 );
 
 // ── The composer input keeps its visible focus treatment ────────────────────
-assert.match(
-  overlayStyles,
-  /\.quick-chat-overlay__input:focus \{\s*\n\s*border-color: var\(--accent-presence\);/,
-  "Composer input keeps the accent focus treatment",
-);
+assert.match(controls, /<Textarea\s+autoGrow/, "the composer uses the shared growing field and focus treatment");
 
 // ── The --bg-subtle token is actually defined ────────────────────────────────
 // Chips, keycaps, and recent-search pills referenced --bg-subtle while no

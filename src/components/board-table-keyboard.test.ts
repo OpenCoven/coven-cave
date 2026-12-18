@@ -44,7 +44,7 @@ assert.doesNotMatch(
 assert.match(source, /aria-sort=\{sortKey === col\.key/, "th announces aria-sort");
 assert.match(source, /board-table-sort-btn/, "header label is a real button");
 // Group rows: keyboard collapse/expand.
-assert.match(source, /board-table-group-row" role="button" tabIndex=\{0\}/, "group row is a button");
+assert.match(source, /board-table-group-row">\s*<td[^>]*>\s*<button type="button"/, "the group heading uses a native button");
 assert.match(source, /aria-expanded=\{!collapsed\.has\(key\)\}/, "group row announces expanded state");
 // Copilot review on #3601: keys bubbling from interactive children (selects,
 // buttons) must not trigger the row-level Enter/Space handler.

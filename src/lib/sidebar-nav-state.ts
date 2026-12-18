@@ -18,9 +18,9 @@ import { MODE_ALIASES, isAliasWorkspaceMode } from "./workspace-mode.ts";
 export type SidebarRowState = "active" | "split" | "idle";
 
 // Alias modes light their canonical surface's row (hub sections → hub row,
-// tab aliases → host row): the calendar lives on Rituals, the Queue is a tab
+// tab aliases → host row): the Queue is a tab
 // of the Tasks hub, Journal is a tab inside Memories, Roles/Capabilities are
-// Marketplace hub sections, and retired "flow" remaps to Rituals in setMode
+// Marketplace hub sections, and retired "flow" remaps to Routines in setMode
 // (cave-s9p6). MODE_ALIASES is the workspace-wide alias→canonical table.
 function normalizeMode(mode: string): string {
   return isAliasWorkspaceMode(mode) ? MODE_ALIASES[mode] : mode;

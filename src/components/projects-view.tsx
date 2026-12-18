@@ -2,18 +2,21 @@
 
 // The access page's styling (every `projects-access-*` class) lives in
 // projects.css. Import it directly so the surface is always styled — it's
-// reachable straight from the Chat → Projects tab, before any other surface
+// reachable straight from the Familiar → Projects tab, before any other surface
 // has ever mounted.
+import { toggleSetMember } from "@/lib/toggle-set-member";
+import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/lib/icon";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
-import type { Familiar, SessionRow } from "@/lib/types";
+import type { Familiar } from "@/lib/types";
 import { useProjects } from "@/lib/use-projects";
 import { useRefreshOnFocus } from "@/lib/use-refresh-on-focus";
-import { CHAT_FOCUS_PROJECT_EVENT, consumeProjectFocusPending, consumeProjectFocusRequest } from "@/lib/chat-tab-events";
+import { PROJECTS_FOCUS_PROJECT_EVENT, consumeProjectFocusPending, consumeProjectFocusRequest } from "@/lib/familiar-projects-events";
 import { gitHubRepoSlug } from "@/lib/github-repo-link";
 import { type ConsoleAccessGroup, type ConsoleGrant } from "@/lib/permissions-console";
 import {
@@ -23,6 +26,7 @@ import {
 } from "@/lib/project-access-levels";
 import {
   accessCounts,
+  accessLock,
   accessStateMeta,
   filterProjectsByQuery,
   nextAccessState,
@@ -30,6 +34,8 @@ import {
   type AccessOp,
   type AccessState,
 } from "@/lib/projects/access-page";
+import { readProjectGrantSnapshot } from "@/lib/projects/setup-grants";
+import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { projectOrganizationGroups } from "@/lib/project-organizations";
 import {
   accessLedger,
@@ -47,14 +53,15 @@ import { smoothScrollBehavior } from "@/lib/use-prefers-reduced-motion";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
-import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom, privateStateRefusal } from "@/lib/private-state-access";
+import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom } from "@/lib/private-state-access";
+import { AccessOpRefusal, runAccessOp } from "@/lib/projects/access-requests";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { StandardSelect } from "@/components/ui/select";
-import { Tabs } from "@/components/ui/tabs";
+import { PageTabs } from "@/components/ui/tabs";
 import { AccessGroupsSection } from "@/components/access-groups-section";
 import { FamiliarStudioProjectsTab } from "@/components/familiar-studio-projects-tab";
 import { ProjectSettingsModal } from "@/components/project-settings-modal";
@@ -79,14 +86,16 @@ function isPane(value: unknown): value is ProjectsPane {
 }
 
 type ProjectsViewProps = {
-  sessions?: SessionRow[];
   /** Familiar roster the access matrix is edited against. */
   familiars?: Familiar[];
-  onNewChat?: (projectRoot: string) => void;
-  onSessionsChanged?: () => void;
-  onSessionsDeleted: (sessionIds: readonly string[]) => void;
   /** Pre-selects that familiar's column of the access matrix. */
   activeFamiliarId?: string | null;
+  /**
+   * The host page already names one familiar and owns switching between them,
+   * so the console shows that familiar's access and offers no picker of its
+   * own. Groups stay cross-familiar either way.
+   */
+  lockFamiliar?: boolean;
 };
 
 type GrantsSnapshot = {
@@ -105,9 +114,6 @@ type GrantsSnapshot = {
 
 const NO_PROJECT_IDS: ReadonlySet<string> = new Set();
 
-/** The server refused the change and said why, in words for the person. */
-class AccessOpRefusal extends Error {}
-
 type RowModel = {
   project: CaveProject;
   state: AccessState;
@@ -120,29 +126,13 @@ function familiarLabel(f: Familiar): string {
   return f.display_name || f.name || f.id;
 }
 
-async function runAccessOp(familiarId: string, op: AccessOp): Promise<void> {
-  const res = await fetch("/api/project-grants", {
-    method: op.op === "grant" ? "POST" : "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(
-      op.op === "grant"
-        ? { targetFamiliarId: familiarId, projectId: op.projectId, access: op.access }
-        : { targetFamiliarId: familiarId, projectId: op.projectId },
-    ),
-  });
-  if (!res.ok) {
-    const refusal = await privateStateRefusal(res);
-    throw refusal ? new AccessOpRefusal(refusal) : new Error(String(res.status));
-  }
-}
-
 /** View preference: "grid" (default) | "rows" | "tree". Replaces the older
  *  grouped/flat boolean — "rows" IS the flat list, and "tree" adds the
  *  by-access-level audit the boolean could not express. */
 const VIEW_STORAGE_KEY = "cave:projects:view";
 
 /**
- * The Chat → Projects surface: one familiar's project-access map. Pick a
+ * The Familiar → Projects surface: one familiar's project-access map. Pick a
  * familiar, see every registered project — grouped by organization in Grid,
  * or reordered into Rows and Tree audits via the persisted toolbar switcher —
  * and click a row to cycle its direct grant — no access → read → full → none
@@ -150,7 +140,7 @@ const VIEW_STORAGE_KEY = "cave:projects:view";
  * (union-max). The supreme familiar shows and edits its real grants like any
  * other familiar: the server gives it no access beyond them (#6473).
  */
-export function ProjectsView({ familiars = [], activeFamiliarId = null }: ProjectsViewProps) {
+export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFamiliar = false }: ProjectsViewProps) {
   const { announce } = useAnnouncer();
   const confirm = useConfirm();
   // Unscoped: access is managed over EVERY registered project, not just the
@@ -165,24 +155,26 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const [repairingOrphans, setRepairingOrphans] = useState(false);
 
+  const grantRead = useRef(0);
   const loadGrants = useCallback(async () => {
+    const sequence = ++grantRead.current;
     try {
-      const res = await fetch("/api/project-grants", { cache: "no-store" });
-      const data = await res.json();
+      const data = await readProjectGrantSnapshot();
+      if (sequence !== grantRead.current) return;
       setGrantsData({
-        grants: Array.isArray(data?.grants) ? (data.grants as ConsoleGrant[]) : [],
-        groups: Array.isArray(data?.accessGroups) ? (data.accessGroups as ConsoleAccessGroup[]) : [],
+        grants: data.grants,
+        groups: data.accessGroups,
         supremeFamiliarId:
           typeof data?.supremeFamiliarId === "string" ? data.supremeFamiliarId : null,
         integrity: {
           directGrants: Number.isSafeInteger(data?.integrity?.directGrants)
-            ? Math.max(0, data.integrity.directGrants)
+            ? Math.max(0, data.integrity!.directGrants)
             : 0,
           groupGrants: Number.isSafeInteger(data?.integrity?.groupGrants)
-            ? Math.max(0, data.integrity.groupGrants)
+            ? Math.max(0, data.integrity!.groupGrants)
             : 0,
           proposals: Number.isSafeInteger(data?.integrity?.proposals)
-            ? Math.max(0, data.integrity.proposals)
+            ? Math.max(0, data.integrity!.proposals)
             : 0,
           orphanProjectIds: Array.isArray(data?.integrity?.orphanProjectIds)
             ? data.integrity.orphanProjectIds.filter((id: unknown): id is string => typeof id === "string")
@@ -192,9 +184,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       });
       setGrantsError(null);
     } catch {
+      if (sequence !== grantRead.current) return;
+      setGrantsData(null);
       setGrantsError("Couldn’t load project access. Is the desktop reachable?");
     } finally {
-      setGrantsLoading(false);
+      if (sequence === grantRead.current) setGrantsLoading(false);
     }
   }, []);
 
@@ -229,21 +223,12 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
 
   // ── Pane ───────────────────────────────────────────────────────────────
   const [pane, setPane] = useState<ProjectsPane>(() => {
-    if (typeof window === "undefined") return "access";
-    try {
-      const stored = window.localStorage.getItem(PANE_STORAGE_KEY);
-      return isPane(stored) ? stored : "access";
-    } catch {
-      return "access";
-    }
+    const stored = readStoredValue(PANE_STORAGE_KEY);
+    return isPane(stored) ? stored : "access";
   });
   const pickPane = useCallback((next: ProjectsPane) => {
     setPane(next);
-    try {
-      window.localStorage.setItem(PANE_STORAGE_KEY, next);
-    } catch {
-      // Storage failures (private mode) only lose the preference, not the pane.
-    }
+    writeStoredValue(PANE_STORAGE_KEY, next);
   }, []);
   const groupCount = grantsData?.groups.length ?? 0;
 
@@ -396,22 +381,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   const searchRef = useRef<HTMLInputElement | null>(null);
   // Grid by default; the preference survives reloads per profile.
   const [view, setView] = useState<ProjectViewMode>(() => {
-    if (typeof window === "undefined") return "grid";
-    try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
-      return isViewMode(stored) ? stored : "grid";
-    } catch {
-      return "grid";
-    }
+    const stored = readStoredValue(VIEW_STORAGE_KEY);
+    return isViewMode(stored) ? stored : "grid";
   });
   const pickView = useCallback(
     (next: ProjectViewMode) => {
       setView(next);
-      try {
-        window.localStorage.setItem(VIEW_STORAGE_KEY, next);
-      } catch {
-        // Storage failures (private mode) only lose the preference, not the view.
-      }
+      writeStoredValue(VIEW_STORAGE_KEY, next);
       announce(
         next === "grid"
           ? "Projects shown as cards."
@@ -435,23 +411,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   // ── Section collapse ───────────────────────────────────────────────────
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const toggleSection = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setCollapsed((prev) => toggleSetMember(prev, key));
   }, []);
 
   // ── Card disclosure ────────────────────────────────────────────────────
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpanded = useCallback((projectId: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) next.delete(projectId);
-      else next.add(projectId);
-      return next;
-    });
+    setExpanded((prev) => toggleSetMember(prev, projectId));
   }, []);
 
   // ── Bulk selection ─────────────────────────────────────────────────────
@@ -462,12 +428,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     setSelected(new Set());
   }, []);
   const toggleSelected = useCallback((projectId: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) next.delete(projectId);
-      else next.add(projectId);
-      return next;
-    });
+    setSelected((prev) => toggleSetMember(prev, projectId));
   }, []);
   // Leaving a familiar mid-selection would carry checkmarks onto a different
   // access map, so the selection is dropped with the matrix.
@@ -536,7 +497,10 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     }
     // A request about one familiar's access shows that familiar's grants.
     if (familiarId && familiars.some((candidate) => candidate.id === familiarId)) {
-      setPickedFamiliarId(familiarId);
+      // Locked to the host's familiar: the host switches the page, and the
+      // console it mounts for that familiar takes the request from the latch.
+      if (lockFamiliar && familiarId !== activeFamiliarId) return false;
+      if (!lockFamiliar) setPickedFamiliarId(familiarId);
     }
     setFlashId(match.id);
     // Two frames: the pane and section may have to render the row first.
@@ -546,7 +510,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         ?.scrollIntoView({ block: "center", behavior: smoothScrollBehavior() });
     }));
     return true;
-  }, [projects, familiars, projectsLoading, grantsLoading, grantsError]);
+  }, [projects, familiars, projectsLoading, grantsLoading, grantsError, lockFamiliar, activeFamiliarId]);
   useEffect(() => {
     const onFocus = (e: Event) => {
       const detail = (e as CustomEvent<{ root?: string; familiarId?: string | null }>).detail;
@@ -555,11 +519,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       // not leave a pending root behind to fire again on the next mount.
       if (focusProjectRoot(detail.root, detail.familiarId)) consumeProjectFocusPending();
     };
-    window.addEventListener(CHAT_FOCUS_PROJECT_EVENT, onFocus);
-    return () => window.removeEventListener(CHAT_FOCUS_PROJECT_EVENT, onFocus);
+    window.addEventListener(PROJECTS_FOCUS_PROJECT_EVENT, onFocus);
+    return () => window.removeEventListener(PROJECTS_FOCUS_PROJECT_EVENT, onFocus);
   }, [focusProjectRoot]);
   // The latch, for the cold path: this surface and its parent are both lazy,
-  // so the 60ms event can land before either listener is subscribed — and even
+  // so the event can land before either listener is subscribed — and even
   // when it does not, the handler above resolves the root against `projects`,
   // which is empty until the fetch settles. Waiting for `projectsLoading` to
   // clear covers both, and consuming only on a real hit means a request that
@@ -597,12 +561,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       setPendingIds((prev) => new Set(prev).add(row.project.id));
       setOptimistic((prev) => new Map(prev).set(row.project.id, next === "none" ? null : next));
       try {
-        await runAccessOp(familiar.id, op);
+        await runAccessOp(familiar.id, op, row.direct);
         publishProjectAccessChanged(row.project.id);
         setMutateError(null);
         await loadGrants();
         announce(`${row.project.name}: ${accessStateMeta(next).label}`);
       } catch (error) {
+        await loadGrants();
         setMutateError(error instanceof AccessOpRefusal
           ? error.message
           : `Couldn’t update access for ${row.project.name}.`);
@@ -642,7 +607,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       // parallel writes could interleave.
       for (const op of ops) {
         try {
-          await runAccessOp(familiar.id, op);
+          await runAccessOp(familiar.id, op, directByProject.get(op.projectId) ?? null);
           succeededProjectIds.push(op.projectId);
         } catch (error) {
           failed += 1;
@@ -663,7 +628,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         announce(`${doneMessage}${note ? ` ${note}` : ""}`);
       }
     },
-    [familiar, busyAll, loadGrants, announce],
+    [familiar, busyAll, loadGrants, announce, directByProject],
   );
 
   /** Says when "Set all to Full" gave a folder holding Cave's private state Read instead. */
@@ -739,7 +704,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   }, [familiar, projects, directByProject, confirm, applyOps, announce]);
   // ── Render ─────────────────────────────────────────────────────────────
   const isLoading = (projectsLoading && projects.length === 0) || (grantsLoading && !grantsData);
-  const controlsDisabled = !familiar || busyAll;
+  const controlsDisabled = !grantsData || !familiar || busyAll;
 
   /** One project's full face: registry row + effective access + presentation. */
   const viewRows = useMemo(
@@ -765,30 +730,46 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
   );
   const rowsById = useMemo(() => new Map(viewRows.map((r) => [r.id, r])), [viewRows]);
 
-  /** Access pill — the one control that mutates a row, in every view. */
+  const lockFor = (row: (typeof viewRows)[number]) =>
+    accessLock({
+      state: row.state,
+      direct: row.direct,
+      groupNames: row.groupNames,
+      writeBlocked: writeBlocked.has(row.id),
+    });
+
+  /** Access pill — the one control that mutates a row, in every view. A level
+   *  that can't go where the cycle suggests wears a lock and a neutral dashed
+   *  face instead of the accent, so it never passes for a live control. */
   const renderPill = (row: (typeof viewRows)[number]) => {
     const blocked = writeBlocked.has(row.id);
     const meta = accessStateMeta(row.state, blocked);
     const pending = pendingIds.has(row.id);
+    const lock = lockFor(row);
     const viaGroups = row.groupNames.length > 0 ? ` — via ${row.groupNames.join(", ")}` : "";
     // An existing Write grant here blocks Claude Build turns (#6451).
     const risky = blocked && row.state === "write";
-    const note = risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : "";
+    const note = `${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}${lock ? ` ${lock.note}` : ""}`;
+    const label = blocked && row.state === "read" ? "Read only" : meta.label;
+    const click = lock?.kind === "group" ? "" : ` Click to ${meta.action}.`;
     return (
       <button
         type="button"
-        className={`projects-access-pill is-${row.state}${pending ? " is-pending" : ""}${risky ? " is-private-state" : ""} focus-ring`}
+        className={`projects-access-pill is-${row.state}${pending ? " is-pending" : ""}${risky ? " is-private-state" : ""}${lock ? " is-locked" : ""} focus-ring`}
         disabled={pending}
+        aria-disabled={lock?.kind === "group" || undefined}
         onClick={() => void cycleRow(row)}
-        title={`${row.name} — ${meta.label}${viaGroups}. Click to ${meta.action}.${note}`}
-        aria-label={`${row.name}: ${meta.label}${viaGroups}. Click to ${meta.action}.${note}`}
+        title={`${row.name} — ${label}${viaGroups}.${click}${note}`}
+        aria-label={`${row.name}: ${label}${viaGroups}.${click}${note}`}
       >
         {risky ? (
           <Icon name="ph:warning-fill" width={11} className="projects-access-warning" aria-hidden />
+        ) : lock ? (
+          <Icon name="ph:lock-simple" width={11} className="projects-access-lock" aria-hidden />
         ) : (
           <span className="projects-access-dot" aria-hidden />
         )}
-        {meta.label}
+        {label}
       </button>
     );
   };
@@ -835,6 +816,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
 
   const renderCard = (row: (typeof viewRows)[number]) => {
     const open = expanded.has(row.id);
+    const lock = lockFor(row);
     const checked = selected.has(row.id);
     return (
       <li
@@ -844,15 +826,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
       >
         <span className="projects-access-card-bar" aria-hidden />
         {bulk ? (
-          <label className="projects-access-check">
-            <input
-              type="checkbox"
-              checked={checked}
-              aria-label={`Select ${row.name}`}
-              onChange={() => toggleSelected(row.id)}
-            />
-            <Icon name="ph:check" width={11} aria-hidden />
-          </label>
+          <Checkbox
+            className="projects-access-check"
+            density="compact"
+            checked={checked}
+            aria-label={`Select ${row.name}`}
+            onCheckedChange={() => toggleSelected(row.id)}
+          />
         ) : null}
         <div className="projects-access-card-head">
           <span className={`projects-access-kind is-${row.kind}`} aria-hidden>
@@ -886,17 +866,18 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         </div>
         <div className="projects-access-card-foot">
           {renderPill(row)}
+          {/* The meta and the actions share one slot: hover or focus swaps
+              them, so the card never reflows and nothing overlaps. */}
           <span className="projects-access-card-meta" title={row.meta}>
             {row.meta}
           </span>
-          <button
+          <button data-disclosure-trigger="verb"
             type="button"
             className="projects-access-disclose focus-ring"
             aria-expanded={open}
             aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
             onClick={() => toggleExpanded(row.id)}
           >
-            <Icon name="ph:caret-down" width={10} aria-hidden />
           </button>
           <button
             type="button"
@@ -912,6 +893,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
             <Icon name="ph:gear-six" width={13} aria-hidden />
           </button>
         </div>
+        {lock ? <p className="projects-access-lock-note">{lock.note}</p> : null}
         {open ? renderDetail(row) : null}
       </li>
     );
@@ -1003,14 +985,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   <span className="projects-access-tr-path">{row.project.root}</span>
                   <span className="projects-access-tr-scope">{row.kindLabel}</span>
                   {renderPill(row)}
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="projects-access-disclose focus-ring"
                     aria-expanded={open}
                     aria-label={`${open ? "Hide" : "Show"} details for ${row.name}`}
                     onClick={() => toggleExpanded(row.id)}
                   >
-                    <Icon name="ph:caret-down" width={10} aria-hidden />
                   </button>
                 </div>
                 {open ? renderDetail(row) : null}
@@ -1037,7 +1018,9 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   const meta = accessStateMeta(row.state, blocked);
                   // An existing Write grant here blocks Claude Build turns (#6451).
                   const risky = blocked && row.state === "write";
-                  const label = `${row.name} — ${meta.label}. Click to ${meta.action}.${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}`;
+                  const lock = lockFor(row);
+                  const click = lock?.kind === "group" ? "" : ` Click to ${meta.action}.`;
+                  const label = `${row.name} — ${meta.label}.${click}${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}${lock ? ` ${lock.note}` : ""}`;
                   return (
                     <li key={row.id}>
                       <button
@@ -1047,10 +1030,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                         disabled={pendingIds.has(row.id)}
                         onClick={() => void cycleRow(row)}
                         title={label}
-                        aria-label={risky ? label : undefined}
+                        aria-disabled={lock?.kind === "group" || undefined}
+                        aria-label={risky || lock ? label : undefined}
                       >
                         {risky ? (
                           <Icon name="ph:warning-fill" width={12} className="projects-access-warning" aria-hidden />
+                        ) : lock ? (
+                          <Icon name="ph:lock-simple" width={12} className="projects-access-lock" aria-hidden />
                         ) : (
                           <span className={`projects-access-kind is-${row.kind}`} aria-hidden>
                             <Icon name={row.kind === "workspace" ? "ph:folder" : "ph:github-logo"} width={11} />
@@ -1085,7 +1071,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
           return (
             <section key={organization.key} className="projects-access-section" aria-label={organization.label}>
               <header className="projects-access-section-head">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="projects-access-section-toggle focus-ring"
                   onClick={hasSearch ? undefined : () => toggleSection(organization.key)}
@@ -1093,12 +1079,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                   aria-expanded={organizationVisible}
                   aria-label={organizationLabel}
                 >
-                  <Icon
-                    className={`projects-access-caret${organizationVisible ? "" : " is-closed"}`}
-                    name="ph:caret-down"
-                    width={10}
-                    aria-hidden
-                  />
+
                   <span className="projects-access-section-title">{organization.label}</span>
                   <span className="projects-access-section-count">{rows.length}</span>
                   {/* Folding a section must never hide that something in it is granted. */}
@@ -1141,7 +1122,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
                 </span>
               </header>
               {organizationVisible ? (
-                <ul className="projects-access-grid">{rows.map(renderCard)}</ul>
+                <ul data-disclosure-content="" className="projects-access-grid">{rows.map(renderCard)}</ul>
               ) : null}
             </section>
           );
@@ -1150,13 +1131,17 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
     );
   }
 
+  const ProjectsTitle = lockFamiliar ? "h3" : "h2";
+
   return (
-    <div className="projects-access" data-surface="projects">
+    <div className="projects-access" data-surface="projects" data-familiar-locked={lockFamiliar ? "true" : undefined}>
       <div className="projects-access-inner">
         <header className="projects-access-header">
           <div className="projects-access-headline">
-            <p className="projects-access-eyebrow">Familiars</p>
-            <h1 className="projects-access-title">Project access</h1>
+            {/* Hosted on the Familiar page: under one familiar's name the title
+                is a section heading, and the eyebrow would repeat the page. */}
+            {lockFamiliar ? null : <p className="projects-access-eyebrow">Familiars</p>}
+            <ProjectsTitle className="projects-access-title">Project access</ProjectsTitle>
             <p className="projects-access-subtitle">
               {pane === "access"
                 ? `What ${familiar ? familiarLabel(familiar) : "this familiar"} may read and write. Click a project’s pill to cycle — none, read, full.`
@@ -1169,7 +1154,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
               It measures ONE familiar's grants, so it belongs to the Access
               pane only — beside a cross-familiar group list it would read as a
               tally of the thing on screen, which it is not. */}
-          {pane === "access" ? (
+          {pane === "access" && grantsData ? (
             <div
               className="projects-access-ledger"
               title={ledger.map((seg) => `${seg.count} ${seg.label}`).join(" · ")}
@@ -1197,7 +1182,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         </header>
 
         <div className="projects-access-panes">
-          <Tabs<ProjectsPane>
+          <PageTabs<ProjectsPane>
             idPrefix="projects-pane"
             ariaLabel="Project access panes"
             value={pane}
@@ -1224,7 +1209,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
         {/* Activity is per-familiar too, so it keeps the picker — but none of
             the matrix controls, which have nothing to act on there. Groups are
             cross-familiar and take no toolbar at all. */}
-        {pane === "activity" && familiars.length > 0 && familiar ? (
+        {pane === "activity" && !lockFamiliar && familiars.length > 0 && familiar ? (
           <div className="projects-access-toolbar">
             <StandardSelect
               label="Familiar"
@@ -1238,7 +1223,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
 
         {pane === "access" ? (
         <div className="projects-access-toolbar">
-          {familiars.length > 0 && familiar ? (
+          {!lockFamiliar && familiars.length > 0 && familiar ? (
             <StandardSelect
               label="Familiar"
               value={familiar.id}
@@ -1247,18 +1232,15 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null }: Projec
               className="projects-access-familiar"
             />
           ) : null}
-          <label className="projects-access-search">
-            <Icon name="ph:magnifying-glass" width={14} aria-hidden />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a project…"
-              aria-label="Find a project"
-            />
-            <kbd aria-hidden>/</kbd>
-          </label>
+          <SearchField
+            className="projects-access-search"
+            shortcut="/"
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a project…"
+            aria-label="Find a project"
+          />
           <div className="projects-access-views" role="group" aria-label="View mode">
             {(
               [

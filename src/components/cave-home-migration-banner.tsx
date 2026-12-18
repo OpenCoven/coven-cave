@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/lib/icon";
 import { useShellBanners } from "@/lib/shell-banners";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 
@@ -212,7 +213,7 @@ export function CaveHomeMigrationBannerTrigger() {
             <h2 id="cave-migration-title">Review Cave data migration</h2>
             <p>Canonical storage is <code>~/.coven/cave</code>. Cave verifies a recovery bundle before changing either divergent copy.</p>
           </div>
-          <button type="button" aria-label="Close migration review" onClick={() => setReviewOpen(false)}>×</button>
+          <button type="button" aria-label="Close migration review" onClick={() => setReviewOpen(false)}><Icon name="ph:x-bold" /></button>
         </header>
 
         <div className="cave-migration-review__files">

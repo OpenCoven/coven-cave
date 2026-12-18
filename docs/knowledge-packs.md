@@ -126,14 +126,14 @@ The worldbuilding skill teaches the two behaviors that make the pack worth it:
 
 The pack ships four prompt templates (`update-world-encyclopedia`,
 `thread-world-graph`, `pre-reveal-continuity-audit`, `world-dead-link-audit`),
-a `worldbuilding-audit` workflow (`workflows/worldbuilding-audit.yaml`), and a
-"Monthly world audit" automation template — mirroring the after-scene /
-periodic / pre-reveal / monthly rhythm of the OpenKnowledge pack.
+and a `worldbuilding-audit` workflow (`workflows/worldbuilding-audit.yaml`),
+mirroring the after-scene / periodic / pre-reveal rhythm of the OpenKnowledge
+pack. The "Monthly world audit" automation template was removed in #3902.
 
 ## Marketplace UI
 
-The Marketplace's **Knowledge packs** tab shows pack cards; the detail view
-lists folders (story question, entity type, fields), templates, the bundled
+Marketplace has no separate knowledge-pack tab: a pack appears as a card
+labelled **Knowledge pack**, and its detail view lists folders (story question, entity type, fields), templates, the bundled
 skill, prompts, and workflows. **Install & seed…** walks through target choice
 (vault vs. project + subfolder, prefilled from the pack's `defaultRoot`) and
 skill installation, then reports created/skipped counts.

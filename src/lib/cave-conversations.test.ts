@@ -659,7 +659,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   // fails: bump the version in cave-conversations.ts, then update both pins.
   assert.deepEqual(
     { version: SUMMARY_INDEX_VERSION, digest: summaryDerivationSourceDigest() },
-    { version: 2, digest: "829ef6ae3fc3e7753b91297acc680cfc6e8213166923dab05c8f0a9997438edc" },
+    { version: 4, digest: "d401df2d0c83a8b1d5de9dfdd0087fa031f9388c3a862eced0da63f676f75ca5" },
     "summary derivation changed: bump SUMMARY_INDEX_VERSION and update this pin",
   );
   const { existsSync, readFileSync } = await import("node:fs");
@@ -747,6 +747,55 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   await flushConversationSummaryIndex();
   const remaining = Object.keys(JSON.parse(await readFile(CONVERSATION_SUMMARY_INDEX_PATH, "utf8")).entries);
   assert.equal(remaining.some((name) => name.startsWith("index-restart-")), false, "deleted transcripts are pruned from the index");
+  clearConversationListMetadataCache();
+}
+
+// Issue #7091: a summary carries a longer opening line when the chat's first
+// message is too long for a summary title, so lists can show more of it.
+{
+  const { CONV_DIR, clearConversationListMetadataCache } = await import("./cave-conversations.ts");
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  await mkdir(CONV_DIR, { recursive: true });
+  const write = (sessionId, turns, extra = {}) =>
+    writeFile(
+      path.join(CONV_DIR, `${sessionId}.json`),
+      JSON.stringify({
+        sessionId,
+        familiarId: "charm",
+        harness: "codex",
+        title: "Close issue #99 if #153 fully covers…",
+        updatedAt: "2026-06-12T01:00:00.000Z",
+        turns,
+        ...extra,
+      }),
+      "utf8",
+    );
+  const long = "Can you close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved?";
+  await write("opening-long-7091", [
+    { id: "s", role: "system", text: "Earlier context", createdAt: "2026-06-12T00:00:00.000Z" },
+    { id: "u1", role: "user", text: long, createdAt: "2026-06-12T00:00:01.000Z" },
+    { id: "a1", role: "assistant", text: "Done.", parentId: "u1", createdAt: "2026-06-12T00:00:02.000Z" },
+    { id: "u2", role: "user", text: "Now something else entirely and at length please", parentId: "a1", createdAt: "2026-06-12T00:00:03.000Z" },
+  ], { activeLeafId: "u2" });
+  await write("opening-short-7091", [
+    { id: "u1", role: "user", text: "please fix the parser", createdAt: "2026-06-12T00:00:01.000Z" },
+  ]);
+  await write("opening-none-7091", [
+    { id: "a1", role: "assistant", text: "Hello", createdAt: "2026-06-12T00:00:01.000Z" },
+  ]);
+  clearConversationListMetadataCache();
+  const rows = await listConversations();
+  const row = (id) => rows.find((entry) => entry.sessionId === id);
+  assert.equal(
+    row("opening-long-7091")?.opening,
+    "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved",
+    "the first message on the selected path, cleaned like a title",
+  );
+  assert.equal("opening" in row("opening-short-7091"), false, "a message that fits a summary title adds nothing");
+  assert.equal("opening" in row("opening-none-7091"), false, "no user message, no opening");
+  for (const id of ["opening-long-7091", "opening-short-7091", "opening-none-7091"]) {
+    assert.equal(await deleteConversation(id), true);
+  }
   clearConversationListMetadataCache();
 }
 

@@ -10,18 +10,18 @@ import {
   runBranchCap,
 } from "./enforce-branch-cap.mjs";
 
-assert.equal(BRANCH_CAP, 40, "the repository cap stays explicit and reviewable");
+assert.equal(BRANCH_CAP, 100, "the repository cap stays explicit and reviewable");
 
 assert.deepEqual(
   decideBranchCap({
-    branchCount: 40,
+    branchCount: 100,
     createdBranch: "feat/allowed",
     defaultBranch: "main",
   }),
   {
     action: "allow",
-    branchCount: 40,
-    maxBranches: 40,
+    branchCount: 100,
+    maxBranches: 100,
     headroom: 0,
     nearCap: true,
   },
@@ -30,40 +30,40 @@ assert.deepEqual(
 
 // The warning has to arrive while there is still room to act on it.
 assert.deepEqual(
-  decideBranchCap({ branchCount: 37, createdBranch: "feat/x", defaultBranch: "main" }),
-  { action: "allow", branchCount: 37, maxBranches: 40, headroom: 3, nearCap: true },
+  decideBranchCap({ branchCount: 97, createdBranch: "feat/x", defaultBranch: "main" }),
+  { action: "allow", branchCount: 97, maxBranches: 100, headroom: 3, nearCap: true },
 );
 assert.deepEqual(
-  decideBranchCap({ branchCount: 36, createdBranch: "feat/x", defaultBranch: "main" }),
-  { action: "allow", branchCount: 36, maxBranches: 40, headroom: 4, nearCap: false },
+  decideBranchCap({ branchCount: 96, createdBranch: "feat/x", defaultBranch: "main" }),
+  { action: "allow", branchCount: 96, maxBranches: 100, headroom: 4, nearCap: false },
   "comfortable headroom stays quiet — a warning on every creation would be ignored by the time it mattered",
 );
 assert.equal(NEAR_CAP_HEADROOM, 3, "the warning threshold stays explicit and reviewable");
 
 assert.deepEqual(
   decideBranchCap({
-    branchCount: 41,
+    branchCount: 101,
     createdBranch: "feat/over-cap",
     defaultBranch: "main",
   }),
   {
     action: "delete-created",
-    branchCount: 41,
-    maxBranches: 40,
+    branchCount: 101,
+    maxBranches: 100,
     branch: "feat/over-cap",
   },
 );
 
 assert.deepEqual(
   decideBranchCap({
-    branchCount: 41,
+    branchCount: 101,
     createdBranch: "main",
     defaultBranch: "main",
   }),
   {
     action: "refuse-default",
-    branchCount: 41,
-    maxBranches: 40,
+    branchCount: 101,
+    maxBranches: 100,
     branch: "main",
   },
 );
@@ -223,28 +223,24 @@ assert.equal(
   assert.match(messages[0], /Deleted the remote branch/, "and the annotation still carries the message");
 }
 
-// `per_page=100` makes the count a floor past 100 branches. The decision is
-// unaffected (the cap tops out at 99) but the number must not read as fact.
-{
-  const messages = [];
-  await runBranchCap({
-    env: {
-      CREATED_BRANCH: "feat/over-cap",
-      DEFAULT_BRANCH: "main",
-      GITHUB_API_URL: "https://api.github.test",
-      GITHUB_REPOSITORY: "OpenCoven/coven-cave",
-      GITHUB_TOKEN: "test-token",
-      MAX_BRANCHES: "99",
-    },
-    fetchImpl: async (url, options = {}) => {
+// Exercise the GitHub page boundary with exactly 100 and 101 branches.
+for (const extra of [0, 1]) {
+  const calls = [];
+  const status = await runBranchCap({
+    env: { CREATED_BRANCH: "topic", DEFAULT_BRANCH: "main", GITHUB_REPOSITORY: "org/repo", GITHUB_TOKEN: "test" },
+    fetchImpl: async (url, options) => {
+      calls.push(url);
       if (options.method === "DELETE") return emptyResponse(204);
-      return jsonResponse(Array.from({ length: 100 }, (_, index) => ({ name: `branch-${index}` })));
+      return jsonResponse(Array(url.endsWith("&page=2") ? extra : 100).fill({ name: "topic" }));
     },
-    log: (message) => messages.push(message),
-    error: (message) => messages.push(message),
+    log: () => {},
+    error: () => {},
   });
-  assert.match(messages[0], /99-branch cap \(100\+ branches\)/, "a full page reports as a floor");
+  assert.equal(status, extra);
+  assert.match(calls[1], /&page=2$/);
+  assert.equal(calls.length, 2 + extra);
 }
+
 
 {
   const calls = [];

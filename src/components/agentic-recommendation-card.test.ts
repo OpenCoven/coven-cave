@@ -9,7 +9,7 @@ import {
 } from "../lib/agentic-recommendations.ts";
 
 const source = readFileSync(new URL("./agentic-recommendation-card.tsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/agentic-recommendation-card.css", import.meta.url), "utf8");
 
 assert.match(source, /export function AgenticRecommendationCard/, "exports the shared card");
 assert.match(source, /AgenticRecommendationCardState/, "models ready, loading, empty, blocked, and error states");
@@ -17,8 +17,8 @@ assert.match(source, /"loading"[\s\S]*?"empty"[\s\S]*?"blocked"[\s\S]*?"error"/,
 assert.match(source, /Rank #\{recommendation\.ordinal\}/, "shows the recommendation rank");
 assert.match(source, /inferredGoal/, "shows the inferred goal");
 assert.match(source, /Why this recommendation/, "keeps rationale behind a clear disclosure");
-assert.match(source, /<details/, "uses native, keyboard-accessible disclosure");
-assert.match(source, /focus-ring/, "gives the disclosure a visible keyboard focus ring");
+assert.match(source, /<Disclosure/, "uses native, keyboard-accessible disclosure");
+assert.match(readFileSync(new URL("./ui/disclosure.tsx", import.meta.url), "utf8"), /ui-disclosure__trigger focus-ring/, "gives the disclosure a visible keyboard focus ring");
 assert.match(source, /evidenceRefs\.map/, "renders all evidence references");
 assert.match(source, /PropertyPill/, "reuses PropertyPill for interactive evidence");
 assert.match(source, /Evidence:/, "gives each evidence chip an accessible name");

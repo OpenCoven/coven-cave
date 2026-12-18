@@ -1,6 +1,18 @@
 # Navigation history tracking — inventory and implementation prompt
 
-**Status:** proposal / implementation brief
+**Status:** historical inventory, shipped in #4407. Superseded by
+[`nav-history-full-tracking.md`](nav-history-full-tracking.md), whose nine
+phases have shipped.
+
+**Since this was written:** Familiar became its own page (#6678) and Projects
+moved into it as a section (#6731). Chat no longer has a section strip: its
+header row keeps the chat-list toggle, the browse filter, the Group button and
+the code-rail toggle. The `chat:scope` level remains for one move, leaving
+Group chat with the Group button. The Familiar page's strip (Identity · Skills
+· MCP · Projects · Settings) is tracked by `familiar:capability`, and the
+strip shown when no single familiar is selected (Familiars · Projects) by
+`familiar:roster`. The Chat rows below describe the strip as it was.
+
 **Problem:** the shell's Back/Forward buttons (`DesktopHistoryNav`) only traverse
 two of the app's navigation levels. Every in-surface tab strip, section picker,
 and drill-down is invisible to them, so Back from a deep sub-tab throws the user
@@ -67,7 +79,7 @@ L2  Per-surface tab strip / section picker
     │   Tasks · Queue  (alias `familiar-work-queue` → Queue)     [U]
     │   ├── L3 Card stack filter (board-card-stack.tsx:61)       [X] filter
     │   └── L3 Card detail / task-work cockpit                   [U]
-    ├── Inbox (Rituals) → src/components/automations-view.tsx:83
+    ├── Inbox (Routines) → src/components/automations-view.tsx:83
     │   Overview · Calendar · Crons (alias `calendar` → Calendar) [U]
     │   └── L3 Overview pane (`overviewPane`, :142) log/…         [U]
     ├── Marketplace → src/components/marketplace-view.tsx:702
@@ -173,7 +185,7 @@ Pushing history for them makes Back feel broken in the other direction.
 >    `hashchange` listener at line 192 restore without re-pushing).
 > 4. Make alias modes land on the right entry: `MODE_ALIASES` in
 >    `src/lib/workspace-mode.ts` already maps `groupchat`→Chat Group tab,
->    `calendar`→Rituals Calendar, `familiar-work-queue`→Board Queue,
+>    `calendar`→Routines Calendar, `familiar-work-queue`→Board Queue,
 >    `roles`/`capabilities`→Marketplace sections. Those should produce a
 >    `{ mode, tab }` entry directly instead of a mode entry plus a silent tab
 >    set.

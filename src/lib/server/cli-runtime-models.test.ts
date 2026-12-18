@@ -29,13 +29,34 @@ assert.deepEqual(normalizeCliRuntimeModels("claude", [
   { value: "haiku", resolvedModel: "claude-haiku-4-5-20251001", displayName: "Haiku 4.5" },
   { value: "unresolved-alias", displayName: "Alias" },
 ]), [
-  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5" },
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", runtimeDefault: true },
   { id: "anthropic/claude-haiku-4-5-20251001", label: "Haiku 4.5" },
+]);
+
+// Reported reasoning levels travel per model; a CLI whose list carries none
+// leaves the field off (unknown), and the runtime's default row is marked.
+assert.deepEqual(normalizeCliRuntimeModels("codex", [
+  { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra", isDefault: true, defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }, { reasoningEffort: "ultra" }, { reasoningEffort: "bogus" }] },
+  { model: "gpt-6-luna", displayName: "GPT-6 Luna", defaultReasoningEffort: "xhigh", supportedReasoningEfforts: ["low", "high"] },
+]), [
+  { id: "openai/gpt-6.3-astra", label: "GPT-6.3 Astra", efforts: ["low", "medium", "ultra"], defaultEffort: "medium", runtimeDefault: true },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna", efforts: ["low", "high"] },
+]);
+assert.deepEqual(normalizeCliRuntimeModels("claude", [
+  { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"] },
+  { value: "haiku", resolvedModel: "claude-haiku-4-5-20251001", displayName: "Haiku 4.5", supportsThinkingOff: true },
+]), [
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "medium", "high", "xhigh", "max"], runtimeDefault: true },
+  { id: "anthropic/claude-haiku-4-5-20251001", label: "Haiku 4.5", efforts: [] },
 ]);
 
 const methods: string[] = [];
 const signals: string[] = [];
 let spawns = 0;
+let primaryModel = "gpt-6.1-sol";
+let emptyList = false;
 const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.ProcessEnv }) => {
   spawns++;
   assert.equal(options.env.TEST_SCOPE, "a");
@@ -52,8 +73,8 @@ const spawnImpl = ((_command: string, _args: string[], options: { env: NodeJS.Pr
     else if (request.method === "model/list") response = {
       id: request.id,
       result: {
-        data: [{ model: request.params.cursor ? "gpt-6-astra" : "gpt-6.1-sol" }],
-        nextCursor: request.params.cursor ? null : "page-2",
+        data: emptyList ? [] : [{ model: request.params.cursor ? "gpt-6-astra" : primaryModel }],
+        nextCursor: emptyList || request.params.cursor ? null : "page-2",
       },
     };
     else response = { type: "control_response", response: {
@@ -84,6 +105,11 @@ await listCliRuntimeModels("codex", "nova", dependencies);
 assert.equal(spawns, 2, "familiar scopes do not share cached inventories");
 assert.deepEqual((await listCliRuntimeModels("claude", "sage", dependencies)).models,
   [{ id: "anthropic/claude-opus-5-5", label: "claude-opus-5-5" }]);
+primaryModel = "gpt-7-sol";
+const updated = await listCliRuntimeModels("codex", "sage", { ...dependencies, forceRefresh: true });
+assert.equal(updated.provenance, "live");
+assert.deepEqual(updated.models.map(model => model.id), ["openai/gpt-7-sol", "openai/gpt-6-astra"]);
+assert.deepEqual((await listCliRuntimeModels("codex", "sage", dependencies)).models, updated.models);
 assert.ok(signals.every((signal) => signal === "SIGTERM"));
 
 clearCliRuntimeModelCache();
@@ -92,6 +118,17 @@ const unavailable = await listCliRuntimeModels("codex", null, {
   spawnImpl: (() => { throw new Error("missing CLI"); }) as never,
 });
 assert.deepEqual(unavailable, { models: [], provenance: "unavailable" }, "failure never restores stale models");
+
+// A probe that succeeds and lists nothing is live and empty, which the route
+// reports as "no models". It must stay distinct from a failed probe above.
+clearCliRuntimeModelCache();
+emptyList = true;
+const empty = await listCliRuntimeModels("codex", "sage", dependencies);
+assert.deepEqual(empty, { models: [], provenance: "live" }, "an empty model/list is a live answer, not a failure");
+const spawnsAfterEmpty = spawns;
+await listCliRuntimeModels("codex", "sage", dependencies);
+assert.equal(spawns, spawnsAfterEmpty + 1, "an empty list is never cached");
+emptyList = false;
 
 for (const mode of ["timeout", "malformed", "oversized", "repeated-cursor", "broken-stdin"] as const) {
   clearCliRuntimeModelCache();

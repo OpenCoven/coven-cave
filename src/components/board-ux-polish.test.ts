@@ -27,7 +27,7 @@ assert.match(
 );
 assert.match(
   view,
-  /id: "new-task",[\s\S]*placement: "primary"[\s\S]*id: "select-tasks",[\s\S]*placement: "visible"[\s\S]*id: "clear-or-delete-tasks",[\s\S]*placement: "overflow"/,
+  /id: "new-task",[\s\S]*placement: "primary"[\s\S]*id: "select-tasks",[\s\S]*placement: "visible"[\s\S]*iconOnly: true/,
   "Tasks should keep creation primary and move secondary/destructive verbs into the shared action budget",
 );
 
@@ -145,7 +145,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /@media \(max-width: 767px\) \{[\s\S]*\.board-drawer-lifecycle-action,[\s\S]*\.board-drawer-chat-cta,[\s\S]*\.board-drawer-delete-btn,[\s\S]*min-height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 767px\) \{[\s\S]*\.board-drawer-lifecycle-action,[\s\S]*\.board-drawer-chat-cta,[\s\S]*\.board-drawer \[data-slot="button"\],[\s\S]*min-height:\s*var\(--touch-target\)/,
   "Mobile inspector lifecycle/chat/delete actions should meet the shared touch target",
 );
 
@@ -300,7 +300,7 @@ assert.match(table, /\}, \[selectedGroupKey\]\);/, "the expand effect keys on th
 assert.match(view, /if \(attempts\+\+ === 0\) frame = requestAnimationFrame\(locate\);/, "a missing card node gets exactly one more frame (a reveal effect may still be mounting it)");
 assert.match(table, /groups\.find\(\(g\) => g\.cards\.some\(\(c\) => c\.id === selectedCardId\)\)/, "the table locates the group holding the selection");
 assert.match(table, /next\.delete\(holder\.key\);/, "the table un-collapses the selection's group at mount (done is collapsed by default)");
-assert.match(gantt, /if \(selectedUnscheduled\) setShowUnscheduled\(true\);/, "the gantt reveals the unscheduled tray when the selection has no dates");
+assert.doesNotMatch(gantt, /showUnscheduled|setShowUnscheduled/, "unscheduled tasks are visible whenever present");
 assert.match(gantt, /<li key=\{c\.id\} data-card-id=\{c\.id\}/, "unscheduled tray items carry data-card-id so the scroll pass can reach them");
 
 // ── cave-iote remainder: the view-switch scroll no-ops when the selection's
@@ -308,7 +308,6 @@ assert.match(gantt, /<li key=\{c\.id\} data-card-id=\{c\.id\}/, "unscheduled tra
 assert.match(view, /if \(attempts\+\+ === 0\) frame = requestAnimationFrame\(locate\);/, "a missing card node gets exactly one more frame (a reveal effect may still be mounting it)");
 assert.match(table, /groups\.find\(\(g\) => g\.cards\.some\(\(c\) => c\.id === selectedCardId\)\)/, "the table locates the group holding the selection");
 assert.match(table, /next\.delete\(holder\.key\);/, "the table un-collapses the selection's group at mount (done is collapsed by default)");
-assert.match(gantt, /if \(selectedUnscheduled\) setShowUnscheduled\(true\);/, "the gantt reveals the unscheduled tray when the selection has no dates");
 assert.match(gantt, /<li key=\{c\.id\} data-card-id=\{c\.id\}/, "unscheduled tray items carry data-card-id so the scroll pass can reach them");
 
 // ── Bulk-op patch failures reconcile ONCE, after the batch settles (cave-381s):
@@ -329,6 +328,18 @@ assert.match(
   view,
   /return patchCard\(id, patch\);\s*\n\s*\};\s*\n\s*const create/,
   "moveCardToStatus returns the patch promise so bulkMove's busy state waits for the batch",
+);
+
+// ───────── Touch sizing on the phone board (#6779) ─────────
+assert.match(
+  styles,
+  /\.board-card-stack__row-footer > \.ui-btn\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Start and Open on a phone card take the touch target",
+);
+assert.match(
+  styles,
+  /@media \(max-width: 767px\), \(pointer: coarse\) \{[^@]*\.board-token-input\s*\{[^}]*height:\s*var\(--touch-target\)/,
+  "on touch the search input fills its 44px field, so a tap anywhere in the field lands on it",
 );
 
 console.log("board-ux-polish.test.ts: ok");

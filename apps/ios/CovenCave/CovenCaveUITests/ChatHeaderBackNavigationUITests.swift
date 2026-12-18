@@ -7,13 +7,18 @@ final class ChatHeaderBackNavigationUITests: XCTestCase {
     private let threadTitle = "Chat with Nyx on Jul 26"
 
     @MainActor
-    private func launchIntoConversation() -> XCUIApplication {
+    private func launchIntoConversation(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-preview-empty-chat"]
+        app.launchArguments = ["--ui-preview-empty-chat"] + extraArguments
         app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-empty-chat"
         app.launch()
         XCTAssertTrue(app.navigationBars[threadTitle].waitForExistence(timeout: 10),
                       "the fixture conversation opens")
+        let bounds = app.windows.firstMatch.frame.size
+        let geometry = XCTAttachment(string: "Window in points: \(bounds.width) × \(bounds.height)")
+        geometry.name = "Chat navigation window"
+        geometry.lifetime = .keepAlways
+        add(geometry)
         return app
     }
 
@@ -28,7 +33,7 @@ final class ChatHeaderBackNavigationUITests: XCTestCase {
 
     @MainActor
     func testBackButtonReturnsToChatList() throws {
-        let app = launchIntoConversation()
+        let app = launchIntoConversation(extraArguments: ["--ui-test-800pt-split"])
         try XCTSkipIf(listIsBesideConversation(app),
                       "a wide window shows the list beside the conversation; there is no Back")
 
@@ -59,16 +64,52 @@ final class ChatHeaderBackNavigationUITests: XCTestCase {
 
     @MainActor
     func testEdgeSwipeReturnsToChatList() throws {
-        let app = launchIntoConversation()
+        let app = launchIntoConversation(extraArguments: ["--ui-test-800pt-split"])
         try XCTSkipIf(listIsBesideConversation(app),
                       "a wide window shows the list beside the conversation; there is no Back")
 
+        assertSwipePopsToList(app)
+    }
+
+    /// A portrait mini is regular in UIKit and narrower than the test split.
+    /// Rotation widens the very same scene enough to show two real columns.
+    @MainActor
+    func testStackedRegularSwipeAndSelectionAcrossRotation() throws {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = launchIntoConversation(extraArguments: ["--ui-test-800pt-split", "--ui-preview-second-thread"])
+        let width = app.windows.firstMatch.frame.width
+        try XCTSkipUnless((700..<800).contains(width), "requires a portrait iPad mini, measured width \(width)")
+        XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+        assertSwipePopsToList(app)
+
+        let row = app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"]
+        // Keep the older conversation selected. Re-selecting the most recent
+        // thread after a layout change would show the other fixture instead.
+        XCTAssertTrue(app.descendants(matching: .any)["Chat row local:ui-preview-second-chat"].exists)
+        row.tap()
+        XCTAssertTrue(app.navigationBars[threadTitle].waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "the sidebar returns in the expanded split")
+        XCTAssertTrue(app.navigationBars[threadTitle].exists, "the selected conversation remains in detail")
+        XCTAssertFalse(app.buttons["Back"].exists, "the selected detail is at its root")
+
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars[threadTitle].exists)
+        assertSwipePopsToList(app)
+    }
+
+    @MainActor
+    private func assertSwipePopsToList(_ app: XCUIApplication) {
         let window = app.windows.firstMatch
         let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let middle = window.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: middle)
 
         XCTAssertTrue(app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"].waitForExistence(timeout: 10),
-                      "the edge-swipe back gesture still works with the grouped Back control")
+                      "one edge swipe returns to the chat list")
+        XCTAssertFalse(app.navigationBars[threadTitle].exists)
+        XCTAssertFalse(app.buttons["Back"].exists, "the chat list is the root")
     }
 }

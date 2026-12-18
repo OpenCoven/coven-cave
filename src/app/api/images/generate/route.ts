@@ -2,139 +2,18 @@ import { NextResponse } from "next/server";
 
 import { resolveSecret } from "@/lib/vault";
 import { readJsonBody } from "@/lib/server/api-security";
-import { upstreamFetch } from "@/lib/server/upstream-fetch";
+import { requestGeminiImage, requestOpenAIImage } from "@/lib/server/image-provider-request";
 import { bindingFor, loadConfig } from "@/lib/cave-config";
 import {
   resolveImageGeneration,
   type FamiliarImageGenSettings,
-  type ImageGenProvider,
 } from "@/lib/image-generation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations";
-const GEMINI_IMAGES_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** DALL·E 3's documented prompt ceiling — the strictest of the providers. */
 const MAX_PROMPT_CHARS = 4000;
-/** A render is slow by nature; the deadline only has to catch a dead socket. */
-const GENERATION_TIMEOUT_MS = 60_000;
-
-type ProviderImage = { b64: string; mime: string };
-type ProviderResult =
-  | { ok: true; image: ProviderImage }
-  | {
-      ok: false;
-      error: "provider_unreachable" | "provider_generation_failed" | "provider_empty_image";
-      providerMessage?: string;
-    };
-
-async function generateWithOpenAI(
-  apiKey: string,
-  model: string,
-  prompt: string,
-  size: string,
-  quality: string | undefined,
-): Promise<ProviderResult> {
-  // gpt-image-* returns b64 natively and supports output_format; DALL·E needs
-  // an explicit response_format and only ships fixed sizes/qualities.
-  const isGptImage = model.toLowerCase().startsWith("gpt-image");
-  const body: Record<string, unknown> = {
-    model,
-    prompt,
-    n: 1,
-    ...(size ? { size } : {}),
-    ...(quality ? { quality } : {}),
-    ...(isGptImage ? { output_format: "webp" } : { response_format: "b64_json" }),
-  };
-
-  let res: Response;
-  try {
-    res = await upstreamFetch("openai", OPENAI_IMAGES_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    }, { timeoutMs: GENERATION_TIMEOUT_MS });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: "provider_unreachable", providerMessage: msg };
-  }
-
-  if (!res.ok) {
-    let providerMessage = `${res.status} ${res.statusText}`;
-    try {
-      const err = (await res.json()) as { error?: { message?: string } };
-      if (err.error?.message) providerMessage = err.error.message;
-    } catch {
-      /* non-JSON error body — status line is enough */
-    }
-    return { ok: false, error: "provider_generation_failed", providerMessage };
-  }
-
-  let b64: string | undefined;
-  try {
-    const payload = (await res.json()) as { data?: Array<{ b64_json?: string }> };
-    b64 = payload.data?.[0]?.b64_json;
-  } catch {
-    /* fall through to the empty-image error */
-  }
-  if (!b64) return { ok: false, error: "provider_empty_image" };
-  return { ok: true, image: { b64, mime: isGptImage ? "image/webp" : "image/png" } };
-}
-
-async function generateWithGemini(
-  apiKey: string,
-  model: string,
-  prompt: string,
-  size: string,
-): Promise<ProviderResult> {
-  let res: Response;
-  try {
-    res = await upstreamFetch("gemini", `${GEMINI_IMAGES_URL_BASE}/${model}:predict`, {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": apiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        instances: [{ prompt }],
-        // Imagen sizes are aspect ratios ("1:1", "16:9", …).
-        parameters: { sampleCount: 1, aspectRatio: /^\d+:\d+$/.test(size) ? size : "1:1" },
-      }),
-    }, { timeoutMs: GENERATION_TIMEOUT_MS });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return { ok: false, error: "provider_unreachable", providerMessage: msg };
-  }
-
-  if (!res.ok) {
-    let providerMessage = `${res.status} ${res.statusText}`;
-    try {
-      const err = (await res.json()) as { error?: { message?: string } };
-      if (err.error?.message) providerMessage = err.error.message;
-    } catch {
-      /* non-JSON error body — status line is enough */
-    }
-    return { ok: false, error: "provider_generation_failed", providerMessage };
-  }
-
-  let b64: string | undefined;
-  let mime = "image/png";
-  try {
-    const payload = (await res.json()) as {
-      predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
-    };
-    b64 = payload.predictions?.[0]?.bytesBase64Encoded;
-    if (payload.predictions?.[0]?.mimeType) mime = payload.predictions[0].mimeType;
-  } catch {
-    /* fall through to the empty-image error */
-  }
-  if (!b64) return { ok: false, error: "provider_empty_image" };
-  return { ok: true, image: { b64, mime } };
-}
 
 /**
  * POST /api/images/generate — generate one image for the `/image` chat command.
@@ -223,13 +102,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const generators: Record<ImageGenProvider, () => Promise<ProviderResult>> = {
-    openai: () =>
-      generateWithOpenAI(resolved.apiKey, resolved.model, prompt, resolved.size, resolved.quality),
-    gemini: () => generateWithGemini(resolved.apiKey, resolved.model, prompt, resolved.size),
-  };
-
-  const result = await generators[resolved.provider]();
+  const { apiKey, provider, model, size, quality } = resolved;
+  // GPT Image returns base64 natively. DALL·E needs the response format in the request.
+  const isGptImage = model.toLowerCase().startsWith("gpt-image");
+  const result = provider === "openai"
+    ? await requestOpenAIImage(apiKey, {
+        model, prompt, n: 1,
+        ...(size ? { size } : {}),
+        ...(quality ? { quality } : {}),
+        ...(isGptImage ? { output_format: "webp" } : { response_format: "b64_json" }),
+      })
+    : await requestGeminiImage(apiKey, model, prompt, /^\d+:\d+$/.test(size) ? size : "1:1", true);
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: result.error, providerMessage: result.providerMessage },
@@ -237,7 +120,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const { b64, mime } = result.image;
+  const { b64, declaredMime } = result.image;
+  const mime = declaredMime ?? (provider === "openai" && isGptImage ? "image/webp" : "image/png");
   return NextResponse.json({
     ok: true,
     dataUrl: `data:${mime};base64,${b64}`,

@@ -3,7 +3,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { parse } from "yaml";
 
+import { VALIDATION_MATRIX } from "./ci-paths.mjs";
+
 const root = new URL("../", import.meta.url);
+const webValidationPath = "./.github/workflows/validate-web.yml";
 
 async function workflow(name) {
   return parse(await readFile(new URL(`.github/workflows/${name}`, root), "utf8"));
@@ -26,12 +29,12 @@ function dependsOn(jobs, name, prerequisite, seen = new Set()) {
   return needs(jobs[name]).some((dependency) => dependsOn(jobs, dependency, prerequisite, seen));
 }
 
-test("PR checks is an always-reporting merge-ref Linux gate during migration", async () => {
+test("PR checks is a merge-ref Linux gate that leaves deferred validation to candidates", async () => {
   const ci = await workflow("ci.yml");
   const job = ci.jobs["pr-checks"];
 
   assert.deepEqual(ci.on.pull_request, { branches: ["main"] });
-  assert.ok(ci.on.push, "Phase 1 retains the existing main push trigger");
+  assert.equal(ci.on.push, undefined, "a merge to main no longer re-runs the pull-request fan-out (#6806)");
   assert.equal(job.name, "PR checks");
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.match(
@@ -45,7 +48,6 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
     "pnpm typecheck",
     "pnpm check:tests-wired",
     "pnpm test:app",
-    "pnpm test:api",
     "pnpm test:mobile",
   ]);
   assert.doesNotMatch(
@@ -55,10 +57,116 @@ test("PR checks is an always-reporting merge-ref Linux gate during migration", a
   );
 });
 
+// PR checks already runs these suites; a Frontend validation lane running one
+// again doubles the jobs a pull request queues for (#6803). Frontend build
+// gates on PR checks instead, whenever frontend validation is selected.
+test("each PR validation suite runs once, and Frontend build requires PR checks (#6803)", async () => {
+  const ci = await workflow("ci.yml");
+  const prChecks = ci.jobs["pr-checks"];
+  const build = ci.jobs.build;
+  const api = ci.jobs["api-tests"];
+  assert.equal(
+    api.if,
+    "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "API tests run when API-relevant paths are selected, and never for a moved recovery head",
+  );
+  assert.equal(api.needs, "paths");
+  assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
+  const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
+    .filter((run) => run !== "pnpm install --frozen-lockfile")
+    .map((run) => run.replace(/^pnpm /, ""));
+  // Select validation chooses the matrix from this list (#6805).
+  assert.equal(ci.jobs["frontend-validation"].strategy.matrix.validation, "${{ fromJSON(needs.paths.outputs.validation_lanes) }}");
+  const matrixSuites = VALIDATION_MATRIX.map((lane) => lane.command);
+  assert.deepEqual(
+    matrixSuites.filter((command) => prSuites.includes(command)),
+    [],
+    "a suite PR checks runs must not also run as a Frontend validation lane",
+  );
+
+  assert.equal(prChecks.needs, "paths");
+  assert.equal(
+    prChecks.if,
+    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "PR checks runs when frontend validation is selected, and never for a moved recovery head",
+  );
+
+  assert.ok(needs(build).includes("pr-checks"), "Frontend build waits for PR checks");
+  const gate = build.steps.find((step) => step.name === "Require selected validation");
+  assert.ok(needs(build).includes("api-tests"));
+  assert.equal(gate.env.API_RESULT, "${{ needs.api-tests.result }}");
+  assert.match(gate.run, /test "\$API_RESULT" = "success"/);
+  assert.equal(gate.env.PR_CHECKS_RESULT, "${{ needs.pr-checks.result }}");
+  const frontendBranch = gate.run.match(/if \[ "\$FRONTEND_ENABLED" = "true" \]; then\n([\s\S]*?)\n\s*fi/)?.[1] ?? "";
+  assert.match(
+    frontendBranch,
+    /test "\$PR_CHECKS_RESULT" = "success"/,
+    "a frontend change cannot pass Frontend build unless PR checks succeeded",
+  );
+});
+
+// ci.yml no longer runs on push to main (#6806). The full candidate suite runs
+// on the tip of main once a day instead, and main-health reads that run.
+test("nightly validation runs the full candidate suite on the tip of main", async () => {
+  const nightly = await workflow("nightly-validation.yml");
+  assert.equal(nightly.name, "Nightly validation");
+  assert.deepEqual(Object.keys(nightly.on).sort(), ["schedule", "workflow_dispatch"]);
+  assert.equal(nightly.on.schedule.length, 1);
+  assert.match(nightly.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/, "once a day");
+  assert.deepEqual(nightly.permissions, { actions: "read", contents: "read" });
+  assert.deepEqual(nightly.concurrency, { group: "nightly-validation", "cancel-in-progress": false });
+  assert.deepEqual(Object.keys(nightly.jobs), ["gate", "validate"]);
+  assert.equal(nightly.jobs.gate["runs-on"], "ubuntu-latest");
+  assert.equal(nightly.jobs.validate.needs, "gate");
+  assert.equal(nightly.jobs.validate.if, "needs.gate.outputs.run == 'true'");
+  assert.equal(nightly.jobs.validate.uses, "./.github/workflows/full-validation.yml");
+  assert.deepEqual(nightly.jobs.validate.with, { ref: "${{ github.sha }}" });
+
+  const health = await workflow("main-health.yml");
+  assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
+});
+
+test("the runtime lane accepts the commit its run started from, and checks it before checkout (#7069)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const steps = (await workflow("sidecar-qualification.yml")).jobs.runtime.steps;
+  const checkoutIndex = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  const guards = steps.slice(0, checkoutIndex).filter((step) => typeof step.run === "string");
+  assert.ok(guards.some((step) => step.id === "trusted_ref"), "the trusted-ref guard runs before any checked-out code");
+  assert.ok(!steps.slice(checkoutIndex).some((step) => step.id === "trusted_ref"));
+  for (const step of guards) {
+    assert.doesNotMatch(step.run, /\$\{\{/, `${step.name ?? step.id} reads inputs through env, never inline`);
+  }
+
+  const expressions = (ref, workflowSha) => ({
+    "${{ inputs.ref }}": ref,
+    "${{ inputs.platform }}": "ubuntu-24.04",
+    "${{ github.workflow_sha }}": workflowSha,
+  });
+  // Every pre-checkout guard must accept one and the same value: requiring
+  // both a commit SHA and the literal "main" refused every caller (#7069).
+  const passes = (ref, workflowSha) => guards.every((step) => {
+    const values = expressions(ref, workflowSha);
+    const env = Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => {
+      assert.ok(value in values, `unmodelled expression ${value}`);
+      return [name, values[value]];
+    }));
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
+      env: { PATH: process.env.PATH, RUNNER_OS: "Linux", ...env },
+      encoding: "utf8",
+    });
+    return result.status === 0;
+  });
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  assert.equal(passes(commit, commit), true, "nightly and tag-pushed candidates pass their run's own commit");
+  assert.equal(passes("main", commit), false, "a branch name is not an immutable revision");
+  assert.equal(passes("fedcba9876543210fedcba9876543210fedcba98", commit), false, "another commit is refused");
+});
+
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
-  const [candidate, full] = await Promise.all([
+  const [candidate, full, web] = await Promise.all([
     workflow("release-candidate.yml"),
     workflow("full-validation.yml"),
+    workflow("validate-web.yml"),
   ]);
 
   assert.equal(candidate.name, "Release candidate");
@@ -88,13 +196,17 @@ test("candidate validation requires signed tag provenance and calls every deferr
   assert.deepEqual(Object.keys(full.jobs).sort(), [
     "e2e",
     "e2e-agentic",
+    "e2e-build",
     "frontend",
     "release-candidate-validated",
     "runtime",
     "rust",
     "windows-native",
   ]);
-  assert.deepEqual(pnpmCommands(full.jobs.frontend), [
+  assert.equal(full.jobs.frontend.uses, webValidationPath);
+  assert.deepEqual(full.jobs.frontend.with, { ref: "${{ inputs.ref }}", candidate: true });
+  const webChecks = web.jobs.web;
+  assert.deepEqual(pnpmCommands(webChecks), [
     "pnpm install --frozen-lockfile",
     "pnpm lint",
     "pnpm typecheck",
@@ -102,12 +214,16 @@ test("candidate validation requires signed tag provenance and calls every deferr
     "pnpm test:app",
     "pnpm test:api",
     "pnpm test:mobile",
+    // Pull requests run the canary only when its imports change (#6805), so
+    // every candidate and release runs it.
+    "pnpm canary:automations-release",
   ]);
-  assert.deepEqual(full.jobs.frontend.env, {
-    NEXT_PUBLIC_CAVE_CRAFTS: "1",
+  assert.deepEqual(webChecks.env, {
+    NEXT_PUBLIC_CAVE_CRAFTS: "${{ inputs.candidate && '1' || '' }}",
   });
+  assert.equal(webChecks["timeout-minutes"], "${{ inputs.candidate && 75 || 90 }}");
   assert.ok(
-    full.jobs.frontend.steps.some((step) => step.run === "node scripts/build-with-retry.mjs"),
+    webChecks.steps.some((step) => step.run === "node scripts/build-with-retry.mjs"),
     "candidate frontend validation retains the Turbopack retry (scripts/build-with-retry.mjs, #6087)",
   );
   assert.match(
@@ -138,7 +254,7 @@ test("candidate validation requires signed tag provenance and calls every deferr
     const setupNode = job.steps.find((step) => String(step.uses ?? "").startsWith("actions/setup-node@"));
     assert.equal(setupNode?.with?.cache, undefined, `${job.name} keeps no pnpm cache, so the ref it executes cannot poison main's cache`);
     const evidence = job.steps.find(step => step.name === "Preserve Playwright execution evidence");
-    assert.equal(evidence?.if, "always()", `${job.name} preserves failed and zero-test evidence`);
+    assert.equal(evidence?.if, job.name.startsWith("Validate release") ? "always() && steps.candidate.outputs.verified != 'true'" : "always()", `${job.name} preserves failed and zero-test evidence`);
     assert.equal(evidence?.with?.path, "playwright-evidence/");
     assert.equal(evidence?.with?.["retention-days"], 7);
     assert.match(evidence?.with?.name, /github\.run_id/);
@@ -182,17 +298,27 @@ test("candidate validation requires signed tag provenance and calls every deferr
       typeof step.uses === "string" && step.uses.startsWith("actions/checkout@"),
   );
   assert.equal(agenticCheckout?.with?.ref, "${{ inputs.ref }}");
+  assert.equal(full.jobs.runtime.with.full, true);
+  assert.equal(full.jobs.runtime.uses, "./.github/workflows/sidecar-qualification.yml");
+  const runtime = (await workflow("sidecar-qualification.yml")).jobs.runtime;
+  const order = runtime.steps.map(step => step.id);
+  assert.ok(order.indexOf("fixtures") < order.indexOf("install"));
+  assert.ok(order.indexOf("install") < order.indexOf("budget"));
+  assert.ok(order.indexOf("budget") < order.indexOf("rust_toolchain"));
+  const checkoutIndex = runtime.steps.findIndex(step => step.uses?.startsWith("actions/checkout@"));
+  assert.ok(runtime.steps.slice(0, checkoutIndex).some(step => step.run?.includes("git config --global core.autocrlf false")), "Windows fixtures read the exact committed source bytes");
+
   assert.deepEqual(full.jobs.runtime.strategy.matrix.os, [
     "ubuntu-24.04",
     "windows-latest",
     "macos-15",
   ]);
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /pnpm test:conformance[\s\S]*bash scripts\/sidecar-bundle\.sh[\s\S]*pnpm test:sidecar-runtime/,
   );
   assert.match(
-    full.jobs.runtime.steps.map((step) => step.run ?? "").join("\n"),
+    runtime.steps.map((step) => step.run ?? "").join("\n"),
     /cargo test --manifest-path src-tauri\/Cargo\.toml --locked sidecar_archive/,
     "Windows sidecar lifecycle coverage remains with the packaged runtime",
   );
@@ -220,6 +346,10 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   const authorization = release.jobs["authorize-release-promotion"];
   const releaseWeb = release.jobs["release-web-validation"];
   const releaseWebCore = release.jobs["release-web-core"];
+  const { jobs: { web } } = await workflow("validate-web.yml");
+  assert.equal(releaseWebCore.uses, webValidationPath);
+  assert.deepEqual(releaseWebCore.with, { ref: "${{ needs.source-version.outputs.release-commit }}", "candidate-run": "${{ needs.source-version.outputs.candidate-run-id }}", "candidate-tag": "${{ needs.source-version.outputs.candidate-tag }}" });
+  assert.deepEqual(releaseWebCore.needs, ["daemon-package", "source-version"]);
 
   assert.deepEqual(release.on.push.tags, ["v*.*.*", "!v*.*.*-*"]);
   assert.ok(releaseWeb, "release workflow keeps the web validation gate");
@@ -272,7 +402,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
     /test "\$WEB_RESULT" = "success"[\s\S]*test "\$E2E_RESULT" = "success"[\s\S]*test "\$E2E_AGENTIC_RESULT" = "success"/,
   );
   assert.equal(
-    release.jobs["release-web-core"].steps.some((step) =>
+    web.steps.some((step) =>
       String(step.run ?? "").includes("playwright test"),
     ),
     false,
@@ -282,7 +412,7 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   assert.ok(release.jobs.build.needs.includes("release-web-validation"));
   assert.equal(release.jobs["daemon-package"].needs, "authorize-release-promotion");
   assert.equal(release.jobs["source-version"].needs, "authorize-release-promotion");
-  assert.equal(releaseWebCore["timeout-minutes"], 90);
+  assert.equal(web["timeout-minutes"], "${{ inputs.candidate && 75 || 90 }}");
   assert.equal(
     release.jobs["source-version"].outputs["release-commit"],
     "${{ steps.release.outputs.commit }}",
@@ -303,38 +433,62 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   }
 });
 
+test("web validation rejects mutable refs before checking out the requested revision", async () => {
+  const { jobs } = await workflow("validate-web.yml");
+  const [guard, checkout] = jobs.web.steps;
+  assert.equal(guard.env?.INPUT_REF, "${{ inputs.ref }}");
+  assert.equal(guard.if, undefined, "validation must run on every invocation");
+  assert.equal(guard["continue-on-error"], undefined, "a rejected ref must stop the job");
+  // Inspect the workflow as data. Never run shell code from a candidate in this test.
+  const lines = guard.run.trim().split("\n").map((line) => line.trim());
+  assert.equal(lines[0], 'if [[ ! "$INPUT_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then');
+  assert.deepEqual(lines.slice(-2), ["exit 1", "fi"]);
+  assert.match(checkout.uses, /^actions\/checkout@[0-9a-f]{40}$/);
+});
+
 test("release and candidate validation run the Client v1 gates after the web build and before any installer", async () => {
-  const [release, full] = await Promise.all([
+  const [release, full, shared] = await Promise.all([
     workflow("release.yml"),
     workflow("full-validation.yml"),
+    workflow("validate-web.yml"),
   ]);
-  const jobs = [
-    ["release.yml release-web-core", release.jobs["release-web-core"]],
-    ["full-validation.yml frontend", full.jobs.frontend],
-  ];
-  for (const [label, job] of jobs) {
-    const runs = job.steps.map((step) => step.run ?? "");
-    // The web build runs through the shared flake retry (#6087).
-    const build = runs.findIndex((run) => /\bpnpm build\b/.test(run) || run === "node scripts/build-with-retry.mjs");
-    const fixture = runs.findIndex((run) =>
-      run.includes("node scripts/export-client-v1-contract.mjs --check"),
-    );
-    const smoke = runs.findIndex((run) =>
-      run.includes("node scripts/client-v1-release-smoke.mjs --origin"),
-    );
-    assert.ok(build >= 0, `${label}: builds the web bundle`);
-    assert.ok(fixture > build, `${label}: verifies the Client v1 contract fixture after the build`);
-    assert.ok(smoke > fixture, `${label}: runs the Client v1 release smoke after the fixture check`);
-    assert.match(
-      runs[smoke],
-      /node server\.mjs[\s\S]*\/api\/client\/v1\/health[\s\S]*client-v1-release-smoke\.mjs --origin/,
-      `${label}: the smoke probes the built server, not a dev server or a mock`,
-    );
-    assert.equal(job.steps[smoke].env?.COVEN_CAVE_E2E, "1", `${label}: the smoke server runs daemon-less`);
-    for (const step of [job.steps[fixture], job.steps[smoke]]) {
-      assert.equal(step.if, undefined, `${label}: a Client v1 gate cannot be conditioned off`);
-      assert.equal(step["continue-on-error"], undefined, `${label}: a Client v1 gate cannot be advisory`);
-    }
+  const job = shared.jobs.web;
+  const label = "shared web validation";
+  assert.deepEqual(shared.permissions, { actions: "read", contents: "read" });
+  assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
+  assert.equal(shared.on.workflow_call.inputs.ref.required, true);
+  const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.deepEqual(checkout?.with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
+  assert.equal(job["cache-mode"], "none", "the selected release revision cannot access shared Actions caches");
+  const setupNode = job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+  assert.equal(setupNode?.with?.cache, undefined, "web validation installs without a package cache");
+  for (const caller of [release.jobs["release-web-core"], full.jobs.frontend]) {
+    assert.equal(caller.uses, webValidationPath, "both callers resolve tooling at the workflow revision");
+    assert.equal(caller.if, undefined, "the web validation job cannot be conditioned off");
+    assert.equal(caller["continue-on-error"], undefined, "the web validation job cannot be advisory");
+    assert.equal(caller.secrets, undefined, "the web validation job receives no inherited secrets");
+  }
+  const runs = job.steps.map((step) => step.run ?? "");
+  // The web build runs through the shared flake retry (#6087).
+  const build = runs.findIndex((run) => /\bpnpm build\b/.test(run) || run === "node scripts/build-with-retry.mjs");
+  const fixture = runs.findIndex((run) =>
+    run.includes("node scripts/export-client-v1-contract.mjs --check"),
+  );
+  const smoke = runs.findIndex((run) =>
+    run.includes("node scripts/client-v1-release-smoke.mjs --origin"),
+  );
+  assert.ok(build >= 0, `${label}: builds the web bundle`);
+  assert.ok(fixture > build, `${label}: verifies the Client v1 contract fixture after the build`);
+  assert.ok(smoke > fixture, `${label}: runs the Client v1 release smoke after the fixture check`);
+  assert.match(
+    runs[smoke],
+    /node server\.mjs[\s\S]*\/api\/client\/v1\/health[\s\S]*client-v1-release-smoke\.mjs --origin/,
+    `${label}: the smoke probes the built server, not a dev server or a mock`,
+  );
+  assert.equal(job.steps[smoke].env?.COVEN_CAVE_E2E, "1", `${label}: the smoke server runs daemon-less`);
+  for (const step of [job.steps[fixture], job.steps[smoke]]) {
+    assert.equal(step.if, undefined, `${label}: a Client v1 gate cannot be conditioned off`);
+    assert.equal(step["continue-on-error"], undefined, `${label}: a Client v1 gate cannot be advisory`);
   }
   assert.ok(
     dependsOn(release.jobs, "build", "release-web-core"),
@@ -390,7 +544,7 @@ test("Phase 1 documentation preserves the live required context during migration
   assert.match(crossEnvironment, /requires `Frontend build`/);
   assert.match(crossEnvironment, /`PR checks`/);
   assert.match(mergeSkill, /- `Frontend build`/);
-  assert.match(mergeSkill, /`PR checks` now reports in parallel/);
+  assert.match(mergeSkill, /`PR checks` runs the shared lint, typecheck and unit suites once and feeds\n`Frontend build`/);
 });
 
 // ---------------------------------------------------------------------------
@@ -991,6 +1145,30 @@ test("checksums publishes SHA256SUMS only for a wholly successful build", async 
   );
 });
 
+test("partial release notes only run after a desktop build has run", async () => {
+  const release = await workflow("release.yml");
+  const job = release.jobs["partial-release-notes"];
+  assert.deepEqual([...needs(job)].sort(), ["build", "checksums", "source-version"]);
+  const results = (build, checksums = "skipped", source = "success") => ({
+    build: { result: build },
+    checksums: { result: checksums },
+    "source-version": { result: source },
+  });
+  const runs = (options = {}) => evaluateCondition(job.if, releaseRun(options));
+
+  assert.equal(runs({ needs: results("skipped"), success: false, failure: true }), false);
+  assert.equal(runs({ needs: results("cancelled"), success: false }), false);
+  assert.equal(runs({ needs: results("failure"), success: false, failure: true }), true);
+  assert.equal(runs({ needs: results("success", "failure"), success: false, failure: true }), true);
+  assert.equal(runs({ needs: results("success", "success") }), false);
+  assert.equal(runs({ needs: results("failure", "skipped", "failure"), success: false }), false);
+  assert.equal(runs({ needs: results("failure"), cancelled: true, success: false }), false);
+  assert.equal(runs({ event: "workflow_dispatch", needs: results("failure"), success: false }), true);
+  for (const inputs of [{ platform: "ios" }, { platform: "windows", windows_diagnostics_only: true }]) {
+    assert.equal(runs({ event: "workflow_dispatch", inputs, needs: results("failure"), success: false }), false);
+  }
+});
+
 test("iOS-only recovery does not run desktop release publication", async () => {
   const release = await workflow("release.yml");
   const iosOnly = releaseRun({
@@ -1170,3 +1348,50 @@ test("release jobs that hold secrets restore no shared cache", async () => {
 });
 
 console.log("release-promotion-workflow.test.mjs: ok");
+
+test("browser reuse requires a complete exact-attempt artifact and job inventory from signed promotion", async () => {
+  const { candidateArtifacts } = await import("./release-lane-evidence.mjs");
+  const commit = "a".repeat(40);
+  const repository = "OpenCoven/coven-cave";
+  const tag = "v0.5.24-rc.1";
+  const run = { id: 22, run_started_at: "2026-12-11T10:00:00Z", repository: { full_name: repository }, head_sha: commit, event: "push", head_branch: tag, path: ".github/workflows/release-candidate.yml", status: "completed", conclusion: "success", run_attempt: 2, referenced_workflows: [{path: repository + "/.github/workflows/full-validation.yml@" + commit, sha: commit}] };
+  const lanes = ["agentic", ...Array.from({length:6}, (_, index) => "shard-" + (index + 1))];
+  const jobs = lanes.map(lane => ({head_sha:commit, run_id:22, started_at:run.run_started_at, steps:["Load evidence checker from the workflow revision","Preserve Playwright execution evidence"].map(name => ({name, conclusion:"success"})), name: `full-validation / Validate candidate E2E (${lane === "agentic" ? "agentic" : lane.slice(6) + "/6"})`, run_attempt: 2, status:"completed", conclusion:"success"}));
+  const artifacts = lanes.map(lane => ({name:`playwright-evidence-${lane}-22-2`, expired:false, digest:"sha256:"+"b".repeat(64), workflow_run:{id:22, head_sha:commit}}));
+  const facts = {run, jobs, artifacts, commit, workflow:commit, event:"push", runId:"22", tag};
+  assert.equal(Object.keys(candidateArtifacts(facts)).length, 7);
+  for (const override of [
+    {event:"workflow_dispatch"}, {workflow:"b".repeat(40)}, {jobs:jobs.slice(1)}, {jobs:[{...jobs[0], started_at:"2026-12-10T10:00:00Z"}, ...jobs.slice(1)]}, {jobs:[...jobs,jobs[0]]},
+    {run:{...run, conclusion:"cancelled"}}, {jobs:[{...jobs[0], conclusion:"failure"}, ...jobs.slice(1)]},
+    {jobs:[{...jobs[0], run_attempt:1}, ...jobs.slice(1)]}, {artifacts:artifacts.slice(1)},
+    {artifacts:[{...artifacts[0], expired:true}, ...artifacts.slice(1)]},
+  ]) assert.equal(candidateArtifacts({...facts,...override}), null);
+});
+
+test("promotion reads the digest-verified execution archive and rejects changed inputs or empty executions", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createHash } = await import("node:crypto");
+  const { verifyArchive } = await import("./release-lane-evidence.mjs");
+  const directory = mkdtempSync(join(tmpdir(), "cave-promotion-fixture-"));
+  const expected = {lane: "shard-1", source: "a".repeat(40), workflow: "a".repeat(40), image: "sha256:fixture"};
+  try {
+    const summary = {counts:{executed:1, unexpected:0}, collectionExit:{status:0}, executionExit:{status:0}, passed:true, phase:"complete", planned:1, workflowSha:expected.source, workflowDefinitionSha:expected.workflow, runId:"22", runAttempt:"2", arguments:["--shard=1/6","--workers=1"]};
+    mkdirSync(join(directory, "run-example"));
+    writeFileSync(join(directory, "environment.json"), JSON.stringify({...expected,runId:"22",attempt:"2"}));
+    function check(overrides = {}, environment = expected, badDigest = false) {
+      writeFileSync(join(directory, "run-example/summary.json"), JSON.stringify({...summary,...overrides}));
+      const archive = execFileSync(process.platform === "win32" ? "python" : "python3", ["-c",
+        "import sys, zipfile; z = zipfile.ZipFile(sys.stdout.buffer, 'w'); z.write('environment.json'); z.write('run-example/summary.json'); z.close()",
+      ], {cwd:directory});
+      return verifyArchive(archive, badDigest ? "invalid" : "sha256:" + createHash("sha256").update(archive).digest("hex"), environment, "22", 2);
+    }
+    assert.equal(check(), true);
+    assert.equal(check({counts:{executed:0,unexpected:0}}), false);
+    assert.equal(check({runAttempt:"1"}), false);
+    assert.equal(check({}, {...expected,image:"changed"}), false);
+    assert.equal(check({}, expected, true), false);
+  } finally { rmSync(directory, {recursive:true, force:true}); }
+});

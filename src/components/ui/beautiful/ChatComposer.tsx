@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useEffect, useRef, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -43,6 +45,12 @@ function Section({
     </div>
   );
 }
+
+const ACTIONS = [
+  { label: "Add", icon: "ph:circles-three-plus" },
+  { label: "History", icon: "ph:clock" },
+  { label: "More options", icon: "ph:dots-three" },
+] as const;
 
 export function ChatComposer() {
   const [phase, setPhase] = useState<Phase>("done");
@@ -88,21 +96,15 @@ export function ChatComposer() {
           ))}
         </div>
         <div className="flex items-center gap-1">
-          {[
-            <path key="p" d="M12 5v14M5 12h14" />,
-            <g key="h"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></g>,
-            <g key="e" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></g>,
-          ].map((icon, i) => (
+          {ACTIONS.map(({ icon, label }) => (
             <button
-              key={i}
+              key={label}
               type="button"
-              aria-label="Action"
+              aria-label={label}
               className="flex size-6 items-center justify-center rounded-[6px] text-bui-ink-3
                 transition-colors duration-100 hover:bg-bui-hover hover:text-bui-ink-2"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                {icon}
-              </svg>
+              <Icon name={icon} width={15} height={15} />
             </button>
           ))}
         </div>
@@ -175,9 +177,7 @@ export function ChatComposer() {
                 color: canSend ? "var(--bui-surface)" : "var(--bui-ink-2)",
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              </svg>
+              <Icon name="ph:arrow-up-bold" width={16} height={16} />
             </button>
           </div>
         </div>

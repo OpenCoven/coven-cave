@@ -289,6 +289,16 @@ export const CLIENT_V1_OPERATION_DEFINITIONS: readonly ClientV1OperationDefiniti
       binding: "hpke-bound-v1",
       families: ["conversation-messages", "cursors"],
     }),
+    freezeDefinition({
+      id: "watch.access.read",
+      method: "GET",
+      path: "/api/client/v1/watch/access",
+      ingress: "authenticated",
+      scope: "watch:read",
+      credential: "bearer",
+      binding: "hpke-bound-v1",
+      families: ["watch-access"],
+    }),
   ]);
 
 /**
@@ -309,6 +319,7 @@ const CLIENT_V1_CAPABILITY_FAMILY_ORDER: readonly ClientV1Capability[] = Object.
   "conversations",
   "conversation-messages",
   "cursors",
+  "watch-access",
 ]);
 
 /** Operation ids in the reviewed canonical order. */

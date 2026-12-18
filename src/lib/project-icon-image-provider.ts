@@ -10,12 +10,12 @@
  * GOOGLE_API_KEY is present.
  */
 
-export type IconImageProvider = "openai" | "gemini";
+import { IMAGE_GEN_VAULT_KEYS, preferredImageGenProvider, type ImageGenProvider } from "./image-generation.ts";
 
-export const ICON_IMAGE_VAULT_KEYS: Record<IconImageProvider, string> = {
-  openai: "OPENAI_API_KEY",
-  gemini: "GOOGLE_API_KEY",
-};
+export type IconImageProvider = ImageGenProvider;
+export { preferredImageGenProvider as preferredIconImageProvider };
+
+export const ICON_IMAGE_VAULT_KEYS = IMAGE_GEN_VAULT_KEYS;
 
 // Icons render at 16–28px from a low-quality pass, so OpenAI's small fast
 // GPT Image 2.5 model fits better than the full Sunburst model chat uses.
@@ -23,23 +23,6 @@ export const ICON_IMAGE_MODELS: Record<IconImageProvider, string> = {
   openai: "gpt-image-2.5-flare",
   gemini: "imagen-3.0-generate-002",
 };
-
-/**
- * Map a connected chat model id to the image provider that should render the
- * icon. Only OpenAI and Google ship image-generation APIs here; every other
- * namespace prefers OpenAI as the workhorse default.
- */
-export function preferredIconImageProvider(
-  modelId: string | null | undefined,
-): IconImageProvider {
-  const id = (modelId ?? "").trim().toLowerCase();
-  if (!id) return "openai";
-  if (id.startsWith("openai/") || id.startsWith("gpt")) return "openai";
-  if (id.startsWith("google/") || id.includes("gemini") || id.includes("imagen")) {
-    return "gemini";
-  }
-  return "openai";
-}
 
 export type IconImageResolution =
   | { ok: true; provider: IconImageProvider; model: string; apiKey: string }
@@ -56,7 +39,7 @@ export function resolveIconImageProvider(
   modelId: string | null | undefined,
   resolveKey: (vaultKey: string) => string | undefined,
 ): IconImageResolution {
-  const preferred = preferredIconImageProvider(modelId);
+  const preferred = preferredImageGenProvider(modelId);
   const order: IconImageProvider[] =
     preferred === "gemini" ? ["gemini", "openai"] : ["openai", "gemini"];
   for (const provider of order) {

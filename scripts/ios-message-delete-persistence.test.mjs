@@ -21,32 +21,13 @@
 // to pass.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { blockAfter } from "./ios-source-block.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const view = await read("apps/ios/CovenCave/CovenCave/Views/ChatView.swift");
 const bubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");
-
-/** Extract a brace-balanced block starting at `marker` (which ends at its `{`). */
-function blockAfter(src, marker) {
-  const start = src.indexOf(marker);
-  if (start < 0) return null;
-  const markerBrace = marker.lastIndexOf("{");
-  const openingBrace = markerBrace >= 0
-    ? start + markerBrace
-    : src.indexOf("{", start + marker.length);
-  if (openingBrace < 0) return null;
-  let depth = 0;
-  for (let i = openingBrace; i < src.length; i += 1) {
-    if (src[i] === "{") depth += 1;
-    else if (src[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
-    }
-  }
-  return null;
-}
 
 // -- Client ---------------------------------------------------------------
 const del = blockAfter(client, "func deleteConversationTurn(sessionId: String, turnId: String) async throws -> Bool {");

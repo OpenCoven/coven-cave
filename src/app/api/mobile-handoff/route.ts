@@ -25,6 +25,7 @@ import {
   normalizeLoopbackBackendUrl,
   packagedServeMayTakeOverHealthyLoopback,
   parseTailscaleServeStatus as parseServeStatus,
+  probeLoopbackBackend,
   resetTailscaleServeRoute,
   resolveIosInstallUrl,
   runTailscaleCommand as runTailscale,
@@ -199,25 +200,6 @@ async function readServeStatus(backend: string): Promise<ServeStatusSnapshot> {
     };
   }
   return { ok: true, status: parsed.value };
-}
-
-async function probeLoopbackBackend(target: string): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1200);
-  try {
-    await fetch(new URL("/api/familiars", target), {
-      headers: { accept: "application/json" },
-      redirect: "manual",
-      signal: controller.signal,
-    });
-    // Any HTTP response proves that a different instance is alive. In
-    // particular, 401/403 are healthy credential boundaries, not stale routes.
-    return true;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function inspectServeOwnership(backend: string) {

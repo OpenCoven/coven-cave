@@ -1,5 +1,7 @@
 # Beads delivery accounting across desktop and native iOS
 
+> **Disposition, 2026-12-09:** Shipped. Shipped, then deleted when Beads was removed; the document still presents Beads as the canonical tracker with no historical banner. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** Approved design  
 **Bead:** `cave-tjact`  
 **Date:** 2026-08-09

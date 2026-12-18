@@ -299,3 +299,23 @@ test("copied service report retains failure facts and supports legacy reports", 
   assert.match(report, /Next step: .*launcher exited/);
   assert.doesNotMatch(formatOnboardingSetupDiagnostics(createOnboardingSetupDiagnostics(base)), /Service failure code/);
 });
+
+test("the persisted and copied setup report gives mobile gateway recovery without child output", async () => {
+  const { formatOnboardingSetupDiagnostics } = await import("../../components/onboarding-setup-diagnostics.tsx");
+  for (const [code, action] of [
+    ["mobile_gateway_failed", /Tailscale/],
+    ["mobile_gateway_configuration", /configuration/i],
+  ] as const) {
+    const diagnostics = createOnboardingSetupDiagnostics({
+      stage: "daemon", code: "local_service_failed",
+      service: { code, launchMode: "direct", exitCode: 1, stderr: "secret-from-runner" },
+    });
+    const saved = normalizePersistedOnboardingSetupDiagnostics(JSON.parse(JSON.stringify(diagnostics)));
+    assert.ok(saved);
+    assert.equal(saved.service?.code, code);
+    assert.match(saved.nextStep, action);
+    const report = formatOnboardingSetupDiagnostics(saved);
+    assert.ok(report.includes(saved.nextStep));
+    assert.doesNotMatch(report, /secret-from-runner/);
+  }
+});

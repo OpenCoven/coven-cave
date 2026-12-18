@@ -1,13 +1,14 @@
 // @ts-nocheck
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TMP = mkdtempSync(join(tmpdir(), "familiar-contract-context-"));
-process.env.HOME = TMP;
+process.env.COVEN_HOME = join(TMP, ".coven");
+after(() => rmSync(TMP, { force: true, recursive: true }));
 
 const {
   buildFamiliarContractBlock,

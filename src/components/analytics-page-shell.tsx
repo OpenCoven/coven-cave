@@ -1,15 +1,20 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MobileBottomTabs } from "@/components/mobile-bottom-tabs";
+import { FamiliarColumn } from "@/components/familiar-column";
+import { useFamiliarRoster } from "@/lib/use-familiar-roster";
+import { useResolvedFamiliars } from "@/lib/familiar-resolve";
+import { selectGlobalFamiliar, useGlobalFamiliarScope } from "@/lib/use-global-familiar-scope";
 import { Shell, type ShellHandle, type ShellNavPolicy } from "@/components/shell";
 import { SidebarFooter, type SidebarFooterDestination } from "@/components/sidebar-footer";
 import { SidebarSection } from "@/components/sidebar-section";
 import { useRovingTabIndex } from "@/lib/use-roving-tabindex";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { VISIBLE_WORKSPACE_NAV_ITEMS } from "@/lib/workspace-navigation";
+import { sidebarSectionFor } from "@/lib/workspace-navigation";
+import { sidebarDestinations } from "@/lib/workspace-destination-policy";
 import "@/styles/analytics-page-shell.css";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 
@@ -55,27 +60,47 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
     orientation: "vertical",
   });
 
+  // The New chat control carries the workspace rail's ⌘N hint, so the shortcut
+  // has to work here too. There is no workspace mounted to hand a compose to,
+  // so it goes where the control goes: a new chat in the workspace.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey;
+      if (!meta || event.altKey || event.shiftKey || event.defaultPrevented) return;
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        router.push("/?mode=chat");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
   // Same grouping as the workspace rail (cave-fh9so): Navigation, then Explore
   // for the quiet destinations. Settings and Dashboard render through this
   // shell, and a flat list here made them the two pages whose sidebar did not
   // match the rest of the app.
   //
-  // The rows stay anchors rather than SidebarMinimal's FolderRow buttons: this
-  // shell is a standalone Next route, so a destination is a navigation to
-  // `/?mode=…`, not an in-place mode switch. What has to be shared is the
-  // structure and the registry, and both are.
-  const primaryRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter((item) => !item.quiet);
-  const exploreRows = VISIBLE_WORKSPACE_NAV_ITEMS.filter((item) => item.quiet);
+  // These client links keep document-owned drafts alive between standalone
+  // routes and the workspace, while retaining ordinary anchor semantics and
+  // the shared navigation registry.
+  //
+  // The rows are the workspace rail's own list (sidebarDestinations), so the
+  // two show the same destinations in the same order (#6724).
+  const destinations = sidebarDestinations();
+  const primaryRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "workspace");
+  const planningRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "planning");
+  const exploreRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "explore");
 
-  const renderRow = (item: (typeof VISIBLE_WORKSPACE_NAV_ITEMS)[number]) => (
-    <a
+  const renderRow = (item: (typeof destinations)[number]) => (
+    <Link
       key={item.id}
       // No --quiet-lead here. That class drew the unlabelled step that used to
       // separate Explore from Navigation; the heading carries that meaning now,
       // and keeping both would read as a gap inside a titled group.
-      className={`sidebar-folder-row focus-ring${item.quiet ? " sidebar-folder-row--quiet" : ""}`}
+      className={`sidebar-folder-row focus-ring${item.nav === "quiet" ? " sidebar-folder-row--quiet" : ""}`}
       href={`/?mode=${item.id}`}
-      title={`${item.label} — ${item.description}${item.kbd ? ` (${platformizeHint(item.kbd, keys)})` : ""}`}
+      title={`${item.title} — ${item.description}${item.kbd ? ` (${platformizeHint(item.kbd, keys)})` : ""}`}
     >
       <Icon
         name={item.iconName}
@@ -84,8 +109,8 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
         className="sidebar-folder-icon"
         aria-hidden
       />
-      <span className="sidebar-folder-label">{item.label}</span>
-    </a>
+      <span className="sidebar-folder-label">{item.title}</span>
+    </Link>
   );
 
   return (
@@ -98,23 +123,34 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
           It is a client link, not a button: these are standalone Next routes with
           no workspace mounted to hand a compose to, so it navigates by the
           same `/?mode=chat` deep link the other standalone surfaces already
-          use (familiar-growth-report, familiar-studio-context). Same classes
-          as the workspace control, so the two render identically. */}
-      <div className="rail-header__actions sidebar-minimal__new">
-        <Link className="rail-header__new focus-ring" href="/?mode=chat" title="New chat">
-          <Icon
-            name="ph:note-pencil"
-            className="rail-header__new-icon"
-            width={CAVE_ICON_SIZE.sidePanelAction}
-            height={CAVE_ICON_SIZE.sidePanelAction}
-            aria-hidden
-          />
-          <span className="rail-header__new-label">New chat</span>
-        </Link>
+          use (familiar-growth-report, familiar-studio-context). It sits in
+          the same .rail-header box with the same ⌘N hint as SidebarRailHeader:
+          outside that box it rode higher than the workspace control and
+          touched the Workspace heading (#6724). */}
+      <div className="rail-header">
+        <div className="rail-header__actions">
+          <Link
+            className="rail-header__new focus-ring"
+            href="/?mode=chat"
+            title={platformizeHint("New chat (⌘N)", keys)}>
+            <Icon
+              name="ph:note-pencil"
+              className="rail-header__new-icon"
+              width={CAVE_ICON_SIZE.sidePanelAction}
+              height={CAVE_ICON_SIZE.sidePanelAction}
+              aria-hidden
+            />
+            <span className="rail-header__new-label">New chat</span>
+            <kbd className="rail-header__new-kbd">{platformizeHint("⌘N", keys)}</kbd>
+          </Link>
+        </div>
       </div>
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
-        <SidebarSection id="navigation" label="Navigation" labelHidden>
+        <SidebarSection id="navigation" label="Workspace">
           {primaryRows.map(renderRow)}
+        </SidebarSection>
+        <SidebarSection id="planning" label="Planning">
+          {planningRows.map(renderRow)}
         </SidebarSection>
         <SidebarSection
           id="explore"
@@ -148,10 +184,19 @@ export function AnalyticsPageShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const shellRef = useRef<ShellHandle>(null);
   const title = destinationTitle(pathname);
+  // The same familiar column as the workspace, over the same stored selection:
+  // choosing here is choosing for the whole app.
+  const roster = useFamiliarRoster();
+  const familiars = useResolvedFamiliars(roster.familiars);
+  const scope = useGlobalFamiliarScope();
+  const selectedIds = useMemo(() => new Set(scope ?? []), [scope]);
 
   return (
     <Shell
       ref={shellRef}
+      familiarColumn={
+        <FamiliarColumn familiars={familiars} selectedIds={selectedIds} onSelect={selectGlobalFamiliar} />
+      }
       nav={<DestinationSidebar pathname={pathname} />}
       detail={children}
       navPolicy={destinationNavPolicy(pathname)}

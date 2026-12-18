@@ -128,12 +128,12 @@ const failed = (id: string, at: string) =>
 // ── A row must be able to land somewhere ─────────────────────────────────────
 // Generated runs (ritual/flow executions) with no saved conversation would open
 // an empty reader; one that DID save a transcript is exactly how a failed
-// ritual reaches this inbox (spec §2).
+// routine reaches this inbox (spec §2).
 {
   const items = needsYouItems([
     session({ id: "ghost", status: "failed", generated: true }),
     session({
-      id: "ritual",
+      id: "routine",
       status: "failed",
       generated: true,
       hasLocalConversation: true,
@@ -141,7 +141,7 @@ const failed = (id: string, at: string) =>
   ]);
   assert.deepEqual(
     items.map((i) => i.sessionId),
-    ["ritual"],
+    ["routine"],
     "a generated run surfaces only when there is a transcript to open",
   );
 }

@@ -280,7 +280,8 @@ assert.match(
   "/api/vault edits preserve existing grants unless the caller supplies a scope",
 );
 
-const githubPatSource = read("../app/api/github/pat/route.ts");
+assert.match(read("../app/api/github/pat/route.ts"), /saveGitHubConnection\(/, "PAT updates use the common GitHub credential store");
+const githubPatSource = read("./server/save-github-connection.ts");
 assert.match(githubPatSource, /scope: map\[PAT_KEY\]\?\.scope/, "GitHub PAT re-save preserves existing grants");
 
 const asanaPatSource = read("../app/api/asana/pat/route.ts");

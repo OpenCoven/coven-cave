@@ -13,6 +13,7 @@
  * to render them.
  */
 
+import { readStoredStringArray } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const ORDER_KEY = "cave:familiar-order:v1";
@@ -25,18 +26,7 @@ function notify() {
 }
 
 function readFromStorage(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(ORDER_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      return parsed.filter((x): x is string => typeof x === "string");
-    }
-  } catch {
-    /* corrupt — discard */
-  }
-  return [];
+  return readStoredStringArray(ORDER_KEY);
 }
 
 function getOrder(): string[] {

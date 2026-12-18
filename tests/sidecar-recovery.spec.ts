@@ -40,7 +40,7 @@ test("native recovery stays actionable through cooldown and clears only on readi
   await page.evaluate(() => (window as unknown as { __sidecarFixture: { emit(phase: string): void } }).__sidecarFixture.emit("failed"));
   await expect(banner).toBeVisible();
   // Cooldown produces no further event; retain the authoritative failure/Retry.
-  for (const [width, theme, mode] of [[960, "coven", "dark"], [1100, "coven", "light"], [1100, "tide", "dark"]] as const) {
+  for (const [width, theme, mode] of [[960, "coven", "dark"], [1100, "coven", "light"], [1100, "claymorphism", "dark"]] as const) {
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(({ theme, mode }) => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.mode = mode; }, { theme, mode });
     const closeNavigation = page.getByRole("button", { name: "Close navigation", exact: true });

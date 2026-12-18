@@ -69,6 +69,10 @@ Use the existing Git-only secret and attribution hooks, installed with
 `bash scripts/install-git-hooks.sh`; never replace safety hooks with an empty
 path.
 
+## String handling and workflow conventions
+
+Run `pnpm check:security-policy` before staging and `pnpm check:security-policy --staged` for the index. Prefer string operations and one level of unbounded repetition. Use `src/lib/string-literals.ts` for quoted HTML values or literal pattern fragments, and the appropriate platform API for other contexts. For candidate validation, follow the cache-free setup in `.github/workflows/full-validation.yml`. Keep the CodeQL schedule intact. See [maintenance and scope](docs/workflows/security-conventions.md).
+
 ## Pull-request Review Standard
 
 A review request is **read-only** unless repairs are separately authorized.
@@ -93,9 +97,9 @@ existing token set, not a reason to copy hex values.
 
 | Contract | Canonical source |
 | --- | --- |
-| Surfaces, spacing, type, radii, motion, and focus | `src/styles/globals/foundations.css` |
+| Shared surfaces, spacing, type, radii, motion and focus | Public `@opencoven/ui/coven.css` and Cave role mappings in `src/styles/globals/foundations.css` |
 | Theme/mode values and palette roster | `src/styles/globals/themes.css`, `src/lib/theme-palettes.ts` |
-| Shared CSS and React primitives | `src/styles/globals/primitives.css`, `src/components/ui/` |
+| Shared React primitives | Public `@opencoven/ui/components/*` exports, with Cave adapters in `src/components/ui/` |
 | Phosphor icon names and generated subset | `src/lib/icon.tsx`, `scripts/generate-icon-subset.mjs` |
 
 `src/app/globals.css` is an import facade. New gated-surface CSS belongs in a

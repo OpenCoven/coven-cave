@@ -82,7 +82,7 @@ assert.match(src, /Pop-up blocked/, "popup blocking is surfaced to the user inst
 // wouldn't visibly expand.
 assert.match(src, /fullscreen,\s*setFullscreen/, "tracks fullscreen artifact state");
 assert.match(src, /aria-label=\{fullscreen \? "Exit fullscreen" : "Expand artifact fullscreen"\}/, "renders a fullscreen toggle action");
-assert.match(src, /Icon name=\{fullscreen \? "ph:arrows-in-simple" : "ph:arrows-out-simple"\}/, "fullscreen toggle uses expand/collapse icons");
+assert.match(src, /Icon name=\{fullscreen \? "ph:arrows-in" : "ph:arrows-out"\}/, "fullscreen toggle uses expand/collapse icons");
 assert.match(src, /useFocusTrap\(fullscreen, shellRef, \{ onEscape: \(\) => setFullscreen\(false\) \}\)/, "Escape exits fullscreen via the shared focus-trap hook");
 assert.match(src, /chat-artifact--fullscreen/, "fullscreen state applies the overlay class");
 assert.match(src, /import \{ createPortal \} from "react-dom"/, "imports createPortal");
@@ -117,7 +117,11 @@ assert.doesNotMatch(
 // flagging this — it is deliberate.
 assert.match(src, /if \(e\.source !== frameRef\.current\?\.contentWindow\) return;/, "sandbox messages are authenticated by frame identity");
 assert.doesNotMatch(src, /e\.origin !== window\.location\.origin/, "no origin-equality check (opaque-origin messages carry origin 'null')");
-assert.match(src, /useLayoutEffect\(\(\) => \{[\s\S]*CANVAS_INSPECTOR_READY_MESSAGE_TYPE/, "bootstrap listener is installed in layout effect");
+assert.match(
+  src,
+  /useLayoutEffect\(\(\) => \{[\s\S]{0,1000}?canvasInspectorBootstrapPort\(event, frameRef\.current\?\.contentWindow, inspectorGeneration\);\s*if \(port\) channel\.acceptBootstrap\(port\);\s*\}\s*window\.addEventListener\("message", onBootstrap\);/,
+  "the layout effect registers a listener that accepts only the shared bootstrap check's port",
+);
 assert.match(src, /createCanvasInspectorChannel/, "viewer delegates first-port and loaded-handshake lifecycle to the channel controller");
 assert.match(
   src,

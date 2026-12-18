@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 // @ts-expect-error -- react-test-renderer has no bundled declarations.
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestRenderer, type ReactTestInstance } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GrimoireLauncher } from "./grimoire-launcher";
 import { GrimoireDocReader, MemoryDocReader, JournalDocReader } from "./grimoire-doc-reader";
@@ -38,7 +38,7 @@ test("Library loading and failure never claim there are no memories", () => {
   expect(root.root.findAllByProps({ "aria-busy": true })).toHaveLength(1);
   expect(text()).not.toContain("No memories yet");
   act(() => root.update(<GrimoireLauncher {...launcher} loadError="Service unavailable" onRetry={onRetry} />));
-  expect(root.root.findAllByProps({ role: "alert" })).toHaveLength(1);
+  expect(root.root.findAll((node: ReactTestInstance) => typeof node.type === "string" && node.props.role === "alert")).toHaveLength(1);
   expect(text()).not.toContain("No memories yet");
   expect(retry()).toBeDefined();
   act(() => retry()!.props.onClick());

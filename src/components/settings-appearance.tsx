@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/icon";
 import { SettingsGroup } from "@/components/ui/settings-group";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { useAnnouncer } from "@/components/ui/live-region";
 import { SettingControlRow, Segmented } from "@/components/ui/settings-controls";
 import { THEME_IDS, THEME_META, getSwatches, type ThemeId } from "@/lib/theme-palettes";
 import type { Mode, ModePref } from "@/lib/theme-storage";
+import { Switch } from "@opencoven/ui/components/ui/switch";
 import { ModeToggle } from "@/components/mode-toggle";
 import { ColorPicker, type ColorSwatch } from "@/components/ui/color-picker";
 import { Popover } from "@/components/ui/popover";
@@ -18,7 +19,7 @@ import { rgbaBytesToHex } from "@/lib/theme-token-hex";
 import { FontSettings } from "./settings-fonts";
 import { SettingsTabbed } from "./settings-section-tabs";
 import type { TabItem } from "@/components/ui/tabs";
-import { CORNER_RADIUS_OPTIONS, CORNER_RADIUS_LABELS, applyCornerRadius, readCornerRadius, type CornerRadius } from "@/lib/appearance-corner-radius";
+import { CORNER_RADIUS_OPTIONS, CORNER_RADIUS_LABELS, DEFAULT_CORNER_RADIUS, applyCornerRadius, readCornerRadius, type CornerRadius } from "@/lib/appearance-corner-radius";
 import { readableTextColor } from "@/lib/readable-text-color";
 import { openExternalUrl } from "@/lib/open-external";
 import { BackdropSettings } from "@/components/backdrop-settings";
@@ -264,13 +265,11 @@ function readPersistedMode(): ModePref {
 interface ThemePresetEntry {
   id: ThemeId;
   label: string;
-  description: string;
 }
 
 const PRESETS: ThemePresetEntry[] = THEME_IDS.map((id) => ({
   id,
   label: THEME_META[id].name,
-  description: THEME_META[id].description,
 }));
 
 function ThemePresetCard({
@@ -314,10 +313,7 @@ function ThemePresetCard({
         />
       </div>
 
-      <div className="min-w-0">
-        <p className="text-[length:var(--text-base)] font-semibold text-[var(--text-primary)]">{preset.label}</p>
-        <p className="text-[length:var(--text-xs)] text-[var(--text-muted)] leading-snug">{preset.description}</p>
-      </div>
+      <span className="min-w-0 text-[length:var(--text-base)] font-semibold text-[var(--text-primary)]">{preset.label}</span>
 
       {active && (
         <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]">
@@ -681,10 +677,10 @@ const APPEARANCE_TABS: ReadonlyArray<TabItem<AppearanceTab>> = [
   { id: "interface", label: "Interface" },
 ];
 const APPEARANCE_TAB_GROUPS: Record<AppearanceTab, readonly string[]> = {
-  theme: ["Mode", "Theme", "Import from tweakcn"],
+  theme: ["Mode", "Theme", "Import from tweakcn", "Backdrop"],
   colors: ["Theme tokens"],
   typography: ["Typography", "Reading text", "Date & time"],
-  interface: ["Corners"],
+  interface: ["Corners", "Pointer"],
 };
 
 export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?: string | null; searchJump?: number }) {
@@ -717,14 +713,14 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
     setActiveTheme("custom");
     setCustomData(readAppPreferences().appearance.theme.custom);
   };
-  const [cornerRadius, setCornerRadius] = useState<CornerRadius>("default");
+  const splashCursor = useSyncExternalStore(subscribeAppPreferences, () => readAppPreferences().appearance.splashCursor, () => false);
+  const cornerRadius = useSyncExternalStore(subscribeAppPreferences, readCornerRadius, () => DEFAULT_CORNER_RADIUS);
 
   // Read persisted theme + mode on mount
   useEffect(() => {
     const preferences = readAppPreferences();
     setActiveTheme(readPersistedTheme());
     setMode(readPersistedMode());
-    setCornerRadius(readCornerRadius());
     const saved = preferences.appearance.theme.id;
     if (saved === "custom") {
       const raw = preferences.appearance.theme.custom;
@@ -769,7 +765,6 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
   };
 
   const handleSetCornerRadius = (next: CornerRadius) => {
-    setCornerRadius(next);
     applyCornerRadius(next);
     void showSettingsSavedAfterPreferencesFlush();
   };
@@ -1012,7 +1007,7 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
             </code>
             .
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               className="shrink-0"
@@ -1024,13 +1019,14 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
             </Button>
             <input
               type="url"
+              aria-label="Theme URL"
               value={importUrl}
               onChange={(e) => {
                 setImportUrl(e.target.value);
                 setImportError(null);
               }}
               placeholder="https://tweakcn.com/r/themes/amethyst-haze"
-              className="focus-ring flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-presence)] transition-colors"
+              className="focus-ring min-w-0 basis-48 grow rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-base)] px-3 py-2 font-mono text-[length:var(--text-sm)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-presence)] transition-colors"
               onKeyDown={(e) => {
                 if (e.key === "Enter") void handleImport();
               }}
@@ -1063,6 +1059,21 @@ export function AppearanceSection({ scrollTarget, searchJump }: { scrollTarget?:
       <SettingsGroup label="Backdrop">
         <BackdropSettings />
       </SettingsGroup>
+
+      {tab === "interface" && (
+        <SettingsGroup label="Pointer">
+          <SettingControlRow label="Splash cursor" hint="Leave a soft trail in your theme’s accent color. Pauses with reduced motion.">
+            <Switch
+              aria-label="Splash cursor"
+              checked={splashCursor}
+              onCheckedChange={(checked) => {
+                updateAppPreferences({ appearance: { splashCursor: checked } });
+                void showSettingsSavedAfterPreferencesFlush();
+              }}
+            />
+          </SettingControlRow>
+        </SettingsGroup>
+      )}
 
       {/* ── Corner radius ── a minor shape tweak (drives the shared --radius
           tokens), kept last so the primary color/theme and text controls lead. */}

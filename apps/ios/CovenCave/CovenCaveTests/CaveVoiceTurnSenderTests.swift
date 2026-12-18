@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class CaveVoiceTurnSenderTests: XCTestCase {
+    private static func finishedFrame(sessionId: String, id: Int) -> CaveClient.StreamFrame {
+        CaveClient.StreamFrame(
+            event: .done(
+                isError: false,
+                sessionId: sessionId,
+                requestedModel: nil,
+                desiredModel: nil,
+                forwardedModel: nil,
+                confirmedModel: nil,
+                modelSource: nil,
+                modelApplicationState: nil,
+                modelApplicationReason: nil,
+                retryModel: nil,
+                requestedControls: nil,
+                forwardedControls: nil,
+                promptGuidanceControls: nil,
+                appliedControls: nil,
+                rejectedControlFamilies: nil
+            ),
+            id: id
+        )
+    }
+
     func testRealClientRechecksVoiceAuthorityAtDeferredPOSTPreflight() async {
         var preflights = 0
         let sender = CaveVoiceTurnSender(
@@ -38,26 +61,7 @@ final class CaveVoiceTurnSenderTests: XCTestCase {
                     event: .assistantChunk(text: "Hello"),
                     id: 2
                 ))
-                continuation.yield(CaveClient.StreamFrame(
-                    event: .done(
-                        isError: false,
-                        sessionId: "session-1",
-                        requestedModel: nil,
-                        desiredModel: nil,
-                        forwardedModel: nil,
-                        confirmedModel: nil,
-                        modelSource: nil,
-                        modelApplicationState: nil,
-                        modelApplicationReason: nil,
-                        retryModel: nil,
-                        requestedControls: nil,
-                        forwardedControls: nil,
-                        promptGuidanceControls: nil,
-                        appliedControls: nil,
-                        rejectedControlFamilies: nil
-                    ),
-                    id: 3
-                ))
+                continuation.yield(Self.finishedFrame(sessionId: "session-1", id: 3))
                 continuation.finish()
             }
         }
@@ -136,26 +140,7 @@ final class CaveVoiceTurnSenderTests: XCTestCase {
             event: .assistantChunk(text: "Hello"),
             id: 2
         ))
-        stream.yield(CaveClient.StreamFrame(
-            event: .done(
-                isError: false,
-                sessionId: "session-early",
-                requestedModel: nil,
-                desiredModel: nil,
-                forwardedModel: nil,
-                confirmedModel: nil,
-                modelSource: nil,
-                modelApplicationState: nil,
-                modelApplicationReason: nil,
-                retryModel: nil,
-                requestedControls: nil,
-                forwardedControls: nil,
-                promptGuidanceControls: nil,
-                appliedControls: nil,
-                rejectedControlFamilies: nil
-            ),
-            id: 3
-        ))
+        stream.yield(Self.finishedFrame(sessionId: "session-early", id: 3))
         stream.finish()
 
         let reply = try await replyTask.value
@@ -173,26 +158,7 @@ final class CaveVoiceTurnSenderTests: XCTestCase {
                     event: .assistantChunk(text: "Hello"),
                     id: 1
                 ))
-                continuation.yield(CaveClient.StreamFrame(
-                    event: .done(
-                        isError: false,
-                        sessionId: "session-1",
-                        requestedModel: nil,
-                        desiredModel: nil,
-                        forwardedModel: nil,
-                        confirmedModel: nil,
-                        modelSource: nil,
-                        modelApplicationState: nil,
-                        modelApplicationReason: nil,
-                        retryModel: nil,
-                        requestedControls: nil,
-                        forwardedControls: nil,
-                        promptGuidanceControls: nil,
-                        appliedControls: nil,
-                        rejectedControlFamilies: nil
-                    ),
-                    id: 2
-                ))
+                continuation.yield(Self.finishedFrame(sessionId: "session-1", id: 2))
                 continuation.finish()
             }
         }

@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Familiar tab sections — shared architecture contracts (cave-7e1l →
-// cave-moig skills-page handoff). Each of the five sections (Identity ·
-// Skills · MCP · Analytics · Memory) owns its internals — those are pinned in
+// cave-moig skills-page handoff). The mounted Identity, Skills, MCP and
+// Memory sections own their internals, which are pinned in
 // the per-section test files — but the pieces they SHARE must not drift:
 // the hairline card language in familiar-tab.css, the component-imported CSS
 // convention (#3264), the one-derivation section model, and the no-fabricated-
 // data rule the prototype violated (hash-generated versions, invented stats).
 
-const SECTIONS = ["skills", "identity", "mcp", "analytics", "memory"];
+const SECTIONS = ["skills", "identity", "mcp", "memory"];
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const css = read("../styles/familiar-tab.css");
 

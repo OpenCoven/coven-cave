@@ -70,7 +70,7 @@ export function clampCodeRailWidth(widthPx: number, roomWidthPx: number): number
 export function toggleCodeRailWidth(widthPx: number, roomWidthPx: number): number {
   const half = clampCodeRailWidth(Math.round(roomWidthPx / 2), roomWidthPx);
   const resting = clampCodeRailWidth(CODE_RAIL_DEFAULT_WIDTH_PX, roomWidthPx);
-  return Math.abs(widthPx - half) <= 2 ? resting : half;
+  return isCodeRailWide(widthPx, roomWidthPx) ? resting : half;
 }
 
 /**

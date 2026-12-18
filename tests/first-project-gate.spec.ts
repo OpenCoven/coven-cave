@@ -5,7 +5,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 // #5528: the first-project gate is a dialog scoped to the detail pane. Keyboard
 // focus stays inside it (it used to Tab out to the top bar and toasts), and
 // "Open Tasks" is the keyboard route out that the nav gives mouse users —
-// the gate only covers Home and Chat.
+// the gate is restored in Chat while an earlier grant is still pending.
 
 test.describe("first-project gate", () => {
   test.describe.configure({ timeout: 120_000 });
@@ -21,7 +21,7 @@ test.describe("first-project gate", () => {
 
   test("Tab stays inside the gate", async ({ page }) => {
     const gate = await openFirstProjectGate(page);
-    await expect(gate.getByLabel("Project name")).toBeFocused();
+    await expect(gate.getByRole("button", { name: "Retry access" })).toBeFocused();
 
     const insideAfterEachTab: boolean[] = [];
     for (let press = 0; press < 12; press += 1) {

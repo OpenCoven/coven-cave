@@ -1,5 +1,7 @@
 # Release-Candidate CI Design
 
+> **Disposition, 2026-12-09:** Live. Phase 1 signed RC validation is on main; Phases 2-4 (protection switch, lean PR gate) remain tracked in #6257. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-08-05 · **Bead:** `cave-7kix8` · **Status:** approved design, not yet implemented
 
 Coven Cave currently runs the full validation suite for every pull request and

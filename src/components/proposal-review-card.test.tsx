@@ -5,6 +5,7 @@
 // fixed evidence line), the verdict is exposed as data for styling, and there
 // is never a button — the card is evidence, not an affordance.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -19,18 +20,6 @@ import { sliceProposalReviewBlocks } from "@/lib/proposal-review-blocks";
 
 const MARKER =
   '<coven:proposal-review tool="propose_patch" target="src/x.ts" verdict="proposal_only" reviewer="jev-1.13.0" q="addresses_task:yes:0.93|evidence_supports:yes:0.91|unrelated_changes:no:0.96|needs_clarification:yes:0.88" reason="needs clarification" />';
-
-function textContent(node: { children?: unknown[] }): string {
-  return (node.children ?? [])
-    .map((child) =>
-      typeof child === "string"
-        ? child
-        : child && typeof child === "object"
-          ? textContent(child as { children?: unknown[] })
-          : "",
-    )
-    .join("");
-}
 
 function reviewFrom(marker: string) {
   const piece = sliceProposalReviewBlocks(marker)[0];

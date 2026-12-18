@@ -11,7 +11,7 @@ assert.match(source, /setFamiliarImage/, "hook commits the prepared image to the
 assert.match(source, /clearFamiliarImage/, "hook can clear the familiar image");
 assert.match(
   source,
-  /MAX_FAMILIAR_IMAGE_DATAURL_BYTES/,
+  /MAX_AVATAR_IMAGE_DATA_URL_BYTES/,
   "preparation reads the familiar image storage cap before saving",
 );
 assert.match(source, /downsizeFamiliarImage/, "oversized raster uploads are automatically downsized");

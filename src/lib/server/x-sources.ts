@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  lstat,
-  mkdir,
   readFile,
   readdir,
   rename,
@@ -20,6 +18,7 @@ import { writeJsonAtomic } from "./atomic-write.ts";
 import { corruptAsidePath } from "./corrupt-aside.ts";
 import { isValidFamiliarId } from "./familiar-id.ts";
 import { acquireProcessIntentLock } from "./process-intent-lock.ts";
+import { assertRegularFileOrMissing, ensureRealDirectory, newestXRecordsFirst, pathKind } from "./x-storage.ts";
 import { isValidResearchMissionId } from "./research-runtime-contract.ts";
 
 export type XSourceAvailability = "available" | "unavailable" | "deleted";
@@ -158,37 +157,6 @@ function cachePath(postId: string): string {
 
 function emptySourcesFile(): XSourcesFile {
   return { version: 1, sources: [] };
-}
-
-async function pathKind(target: string): Promise<"missing" | "file" | "directory" | "symlink" | "other"> {
-  try {
-    const info = await lstat(/* turbopackIgnore: true */ target);
-    if (info.isSymbolicLink()) return "symlink";
-    if (info.isFile()) return "file";
-    if (info.isDirectory()) return "directory";
-    return "other";
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
-    throw error;
-  }
-}
-
-async function ensureRealDirectory(target: string): Promise<void> {
-  let kind = await pathKind(target);
-  if (kind === "missing") {
-    await mkdir(/* turbopackIgnore: true */ target, { recursive: true });
-    kind = await pathKind(target);
-  }
-  if (kind !== "directory") {
-    throw new Error(`X storage path is not a directory or is a symlink: ${target}`);
-  }
-}
-
-async function assertRegularFileOrMissing(target: string): Promise<void> {
-  const kind = await pathKind(target);
-  if (kind !== "missing" && kind !== "file") {
-    throw new Error(`X storage file must be a regular file, not a symlink: ${target}`);
-  }
 }
 
 async function assertCacheRoot(): Promise<"missing" | "directory"> {
@@ -556,7 +524,7 @@ export async function listSavedXSources(familiarId: string): Promise<SavedXSourc
   assertFamiliarId(familiarId);
   return withSourceLock(familiarId, async () => {
     const file = await loadSourcesFile(familiarId);
-    return [...file.sources].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return newestXRecordsFirst(file.sources);
   });
 }
 
@@ -683,7 +651,7 @@ export async function reconcileXSourceMissionAttachments(
       changed = true;
     }
     if (changed) await saveSourcesFile(familiarId, file);
-    return [...file.sources].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return newestXRecordsFirst(file.sources);
   });
 }
 

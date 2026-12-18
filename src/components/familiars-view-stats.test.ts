@@ -62,7 +62,7 @@ assert.equal(f1?.lastSessionAt, sessions[0].created_at, "f1 last session uses th
 assert.equal(f1?.sessionsLast7d, 2, "f1 has 2 sessions in the last 7d (s1 and s2; s3 is excluded at 8d)");
 assert.equal(f1?.hasActiveSession, false, "f1 has no session start in the active window");
 assert.equal(f1?.sessionsTotal, 4, "f1 counts every non-archived session (s6 archived is excluded)");
-assert.equal(f1?.streakDays, 2, "f1 ritual streak spans today (s1) and yesterday (s2); the day-8 gap breaks the chain");
+assert.equal(f1?.streakDays, 2, "f1 routine streak spans today (s1) and yesterday (s2); the day-8 gap breaks the chain");
 assert.equal(f1?.activity.length, ACTIVITY_DAYS, "activity strip covers ACTIVITY_DAYS UTC days");
 assert.equal(f1?.activity[ACTIVITY_DAYS - 1], 1, "today's cell counts s1 (started 10 minutes ago)");
 assert.equal(f1?.activity[ACTIVITY_DAYS - 2], 1, "yesterday's cell counts s2");

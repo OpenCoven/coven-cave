@@ -39,7 +39,7 @@ test("activity.css contains a scoped display:none rule for one-off summaries", (
   // must exist so that specificity wins regardless of cascade order.
   assert.match(
     activityCss,
-    /details\[data-one-off\]\s*>\s*\.cave-tool-summary\s*\{[^}]*display\s*:\s*none/,
+    /\[data-one-off\]\s*>\s*button\.cave-tool-summary\s*\{[^}]*display\s*:\s*none/,
     "details[data-one-off] > .cave-tool-summary must set display:none",
   );
 });
@@ -52,7 +52,7 @@ test("one-off details element carries data-one-off='true' and no cave-tool-run c
     renderer = create(makeDisclosure({ repeated: false }));
   });
   const details = renderer.toJSON();
-  assert.equal(details.type, "details");
+  assert.equal(details.type, "div");
   assert.equal(details.props["data-one-off"], "true", "data-one-off must be 'true' on one-off");
   assert.equal(details.props.className, undefined, "one-off details must have no className");
   assert.equal(details.props["data-default-collapsed"], undefined);
@@ -66,7 +66,7 @@ test("one-off summary has hidden=true and class cave-tool-summary focus-ring", a
   });
   const details = renderer.toJSON();
   const summary = details.children[0];
-  assert.equal(summary.type, "summary");
+  assert.equal(summary.type, "button");
   assert.equal(summary.props.hidden, true, "one-off summary must be hidden");
   assert.equal(summary.props.className, "cave-tool-summary focus-ring");
   // aria props must be absent on one-off
@@ -83,7 +83,7 @@ test("repeated details element has cave-tool-run class and no data-one-off", asy
     renderer = create(makeDisclosure({ repeated: true, statuses: ["ok", "ok"] }));
   });
   const details = renderer.toJSON();
-  assert.equal(details.type, "details");
+  assert.equal(details.type, "div");
   assert.equal(details.props.className, "cave-tool-run");
   assert.equal(details.props["data-one-off"], undefined, "repeated must not have data-one-off");
   await act(async () => { renderer.unmount(); });
@@ -125,7 +125,7 @@ test("transitioning from one-off to repeated renders cave-tool-run wrapper and u
   assert.ok(!details.children[0].props.hidden, "summary is no longer hidden");
 
   // Starts collapsed after promotion (settled)
-  assert.equal(details.props.open, false, "repeated starts collapsed when all statuses settled");
+  assert.equal(details.props["data-expanded"], false, "repeated starts collapsed when all statuses settled");
 
   await act(async () => { renderer.unmount(); });
 });

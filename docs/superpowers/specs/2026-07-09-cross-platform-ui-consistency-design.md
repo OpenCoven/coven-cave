@@ -1,5 +1,7 @@
 # Cross-platform UI consistency program design
 
+> **Disposition, 2026-12-09:** Partly shipped. Phase 0 landed (#2951, #4492); Phases 1 to 5 have no tracking issue, and scripts/ui-consistency-baseline.json still lists debt. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Status:** Architecture approved on 2026-07-09; written specification awaiting review.
 
 **Bead:** `cave-xd1b`

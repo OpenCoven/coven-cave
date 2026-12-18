@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { writeJsonAtomic } from "./server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 import path from "node:path";
 
 /**
@@ -42,12 +42,7 @@ async function loadRunsFile(): Promise<RunsFile> {
 
 // Writes are serialized through a promise chain (same pattern as cave-inbox)
 // so concurrent records cannot clobber each other.
-let runsWriteChain: Promise<unknown> = Promise.resolve();
-function withRunsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = runsWriteChain.then(fn, fn);
-  runsWriteChain = next.catch(() => undefined);
-  return next;
-}
+const withRunsLock = createTransactionQueue();
 
 /** Append a run record (newest first) and return it with its assigned id. */
 export async function recordRun(input: Omit<WorkflowRunRecord, "id">): Promise<WorkflowRunRecord> {

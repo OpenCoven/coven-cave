@@ -1,6 +1,6 @@
 {
   "name": "firecrawl",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Crawl, scrape, and extract structured web data through the Firecrawl platform.",
   "author": {
     "name": "OpenCoven"
@@ -42,7 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "firecrawl-mcp"
+        "firecrawl-mcp@3.42.0"
       ],
       "type": "stdio",
       "env": {

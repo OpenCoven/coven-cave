@@ -11,23 +11,25 @@ import { callDaemon, extractDaemonError } from "@/lib/coven-daemon";
 import { copilotStreamSpec, type RuntimeEventProtocolSchema } from "@/lib/copilot-stream";
 import { isSshRuntime } from "@/lib/familiar-runtime";
 import { hermesProfileDaemonLaunchBlockReason } from "@/lib/hermes-profiles";
-import { familiarWorkspace } from "@/lib/coven-paths";
-import { startCopilotFlowRunWithTransportBoundary } from "@/lib/server/flow-copilot-session";
+import {
+  copilotFamiliarWorkspaceAddDirs,
+  startCopilotFlowRunWithTransportBoundary,
+} from "@/lib/server/flow-copilot-session";
 import {
   copilotCapabilityFailureMessage,
   probeCopilotCapability,
 } from "@/lib/server/copilot-capability-probe";
 import { resolveRuntimeCompatibility } from "@/lib/server/runtime-compatibility-registry";
-import { isValidFamiliarId } from "@/lib/server/familiar-id";
 import { readJsonBody, rejectNonLocalRequest } from "@/lib/server/api-security";
 import { isAllowedHarness, MAX_SESSION_JSON_BYTES, normalizeProjectRoot } from "@/lib/server/session-security";
 import { prepareLocalCodexLaunch } from "@/lib/server/local-codex-launch";
-import { realpath, stat } from "node:fs/promises";
 import { travelLocalQueueStatus } from "@/lib/travel-offline-queue";
 import { buildWorkflowRunPrompt } from "@/lib/workflow-run-prompt";
 import { recordRun } from "@/lib/workflow-runs";
 import { loadLocalWorkflowList } from "@/lib/workflow-source";
 import { workflowRunBlockReason, type WorkflowSummary } from "@/lib/workflows";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 import { runWorkflowEngineAfterCopilotGate } from "./copilot-engine-gate";
 
 export const dynamic = "force-dynamic";
@@ -231,32 +233,6 @@ export async function POST(req: Request) {
   );
 }
 
-/**
- * The familiar's own workspace, trusted at the harness level (`--add-dir`) so a
- * copilot one-shot can reach it for memory / self-report writes the workflow
- * prompt directs there. The spawn cwd (projectRoot) is already trusted and must
- * not be listed. Mirrors flow-executor's flowFamiliarAddDirs (cave-n1yc).
- */
-async function workflowFamiliarAddDirs(
-  familiarId: string | null,
-  projectRoot: string,
-): Promise<string[]> {
-  if (!familiarId || !isValidFamiliarId(familiarId)) return [];
-  try {
-    const workspace = await realpath(await familiarWorkspace(familiarId));
-    if (!(await stat(workspace)).isDirectory()) return [];
-    let root = projectRoot;
-    try {
-      root = await realpath(projectRoot);
-    } catch {
-      /* keep the normalized form for comparison */
-    }
-    return workspace === root ? [] : [workspace];
-  } catch {
-    return [];
-  }
-}
-
 /** Spawn a real agent session that carries out the workflow plan. */
 async function runViaSession(body: RunBody) {
   const workflow = await resolveWorkflow(body);
@@ -282,6 +258,17 @@ async function runViaSession(body: RunBody) {
       { ok: false, error: `harness '${binding.harness}' can't run as an agent session` },
       { status: 409 },
     );
+  }
+  // #6856: a workflow session runs on the daemon. It runs AGY only when the
+  // installed Coven has the runtime; refuse before anything starts otherwise.
+  if (isAgyHarness(binding.harness)) {
+    const support = await readCovenAgySupport();
+    if (support !== "ready") {
+      return NextResponse.json(
+        { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("workflows", support) },
+        { status: 409 },
+      );
+    }
   }
 
   // Codex local mode (#6049): check the server and model before the daemon
@@ -364,7 +351,7 @@ async function runViaSession(body: RunBody) {
       familiarId,
       familiarName: "display_name" in binding ? binding.display_name : undefined,
       familiarRole: "role" in binding ? binding.role : undefined,
-      addDirs: await workflowFamiliarAddDirs(familiarId, projectRoot),
+      addDirs: await copilotFamiliarWorkspaceAddDirs(familiarId, projectRoot),
       // This route rejects non-local requests before building the workflow
       // prompt, so it may use the reviewed local automation contract.
       permissionMode: "unattended",

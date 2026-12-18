@@ -3,6 +3,7 @@
 //
 // All readers SSR-guard (Next.js renders this code on both server and client).
 
+import { parseStoredStringArray } from "./local-json-storage.ts";
 const ACTIVE_KEY = "cave:active-familiar";
 // The full multiselect scope (JSON string[]). Empty/absent = "All familiars".
 // ACTIVE_KEY is kept in sync as the single "primary" (the lone id when exactly
@@ -36,28 +37,23 @@ export function setActiveFamiliar(id: string | null): void {
  * scope set has been written yet.
  */
 export function getFamiliarScope(): string[] {
-  const raw = safeGet(SCOPE_KEY);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === "string");
-    } catch { /* corrupt — fall through to the legacy single key */ }
-  }
+  const scope = parseStoredStringArray(safeGet(SCOPE_KEY));
+  if (scope !== null) return scope;
   const single = getActiveFamiliar();
   return single ? [single] : [];
 }
+
+/**
+ * Fired on `window` after the scope is written. The `storage` event only
+ * reaches other tabs; this one tells the writing tab's own readers (a route
+ * outside the workspace following the global selection).
+ */
+export const FAMILIAR_SCOPE_EVENT = "cave:familiar-scope-change";
 
 /** Persist the scope set and keep the legacy single key in sync (lone id or null). */
 export function setFamiliarScope(ids: readonly string[]): void {
   const deduped = [...new Set(ids.filter((x) => typeof x === "string"))];
   safeSet(SCOPE_KEY, JSON.stringify(deduped));
   setActiveFamiliar(deduped.length === 1 ? deduped[0]! : null);
-}
-
-export function getLastSurface(familiarId: string): string | null {
-  return safeGet(`cave:familiar:${familiarId}:last-surface`);
-}
-
-export function setLastSurface(familiarId: string, surface: string): void {
-  safeSet(`cave:familiar:${familiarId}:last-surface`, surface);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(FAMILIAR_SCOPE_EVENT));
 }

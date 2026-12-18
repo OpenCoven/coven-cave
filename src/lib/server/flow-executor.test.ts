@@ -28,6 +28,7 @@ import {
 } from "./flow-executor.ts";
 
 const source = readFileSync(new URL("./flow-executor.ts", import.meta.url), "utf8");
+const directCopilot = readFileSync(new URL("./flow-copilot-session.ts", import.meta.url), "utf8");
 
 {
   const calls: string[] = [];
@@ -101,26 +102,8 @@ assert.match(
 );
 assert.match(source, /launchMode: "nonInteractive"/, "flow session output should be plain assistant text, not harness TUI output");
 assert.match(source, /recordSessionFamiliar\(sessionId, familiarId\)/, "familiar is still mirrored into cave-state");
-assert.match(
-  source,
-  /function initialFlowRunStepStatus/,
-  "flow runs should seed local trigger/input step status immediately",
-);
-assert.match(
-  source,
-  /def\?\.isTrigger[\s\S]*"succeeded"/,
-  "trigger nodes should start as succeeded so runs visibly move past Start",
-);
-assert.match(
-  source,
-  /node\?\.type\.startsWith\("input\."\)[\s\S]*"succeeded"/,
-  "input nodes should start as succeeded because required inputs were already collected",
-);
-assert.match(
-  source,
-  /seenActiveAgentStep[\s\S]*"running"/,
-  "first non-local executable node should start as running until live markers arrive",
-);
+assert.match(source, /steps: initialFlowRunSteps\(flow, order\)/,
+  "flow launches populate their initial run steps through the shared projection");
 
 assert.match(
   source,
@@ -171,9 +154,10 @@ assert.match(
   /const result = await startCopilotFlowRunWithTransportBoundary\(\{[\s\S]*?permissionMode:[\s\S]*?\}, async \(sessionId\) => \{[\s\S]*?return finishStart\(sessionId\);[\s\S]*?\}\);[\s\S]*?return options\.publishSessionOwner/,
   "a typed pre-spawn Windows prompt refusal must return through the ordinary launch-result contract",
 );
+assert.match(source, /const familiarAddDirs = await copilotFamiliarWorkspaceAddDirs\(familiarId, projectRoot\)/);
 assert.match(
-  source,
-  /function flowFamiliarAddDirs[\s\S]*?isValidFamiliarId\(familiarId\)[\s\S]*?realpath\(await familiarWorkspace\(familiarId\)\)/,
+  directCopilot,
+  /function copilotFamiliarWorkspaceAddDirs[\s\S]*?isValidFamiliarId\(familiarId\)[\s\S]*?realpath\(await familiarWorkspace\(familiarId\)\)/,
   "the workspace grant must be slug-validated and canonicalized before trusting",
 );
 

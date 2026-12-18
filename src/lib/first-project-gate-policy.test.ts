@@ -6,7 +6,7 @@ import { resolveFirstProjectGatePolicy } from "./first-project-gate-policy.ts";
 const project = { id: "p1", name: "Project", root: "/repo", createdAt: "now", updatedAt: "now" };
 const visibleFamiliars = [{ id: "sage" }, { id: "ember" }];
 
-test("first-project gate policy opens only on Home/Chat once onboarding, roster, and projects are resolved", () => {
+test("first-project gate policy opens only on Chat once onboarding, roster, and projects are resolved", () => {
   assert.deepEqual(
     resolveFirstProjectGatePolicy({
       activeFamiliarId: "sage",
@@ -15,13 +15,13 @@ test("first-project gate policy opens only on Home/Chat once onboarding, roster,
       pendingGrant: null,
       onboardingResolved: true,
       onboardingOpen: false,
-      mode: "home",
+      mode: "chat",
       familiarsLoaded: true,
       familiarRosterLoadedSuccessfully: true,
       projectsInitiallyResolved: true,
     }),
     { open: true, familiarId: "sage", blockChatLaunch: true },
-    "zero projects opens the gate on Home once the shared eligibility checks pass",
+    "zero projects opens the gate on Chat once the shared eligibility checks pass",
   );
 
   const hiddenButBlocked = resolveFirstProjectGatePolicy({
@@ -39,7 +39,7 @@ test("first-project gate policy opens only on Home/Chat once onboarding, roster,
   assert.equal(
     hiddenButBlocked.open,
     false,
-    "non-chat navigation stays usable because the gate hides outside Home/Chat",
+    "non-chat navigation stays usable because the gate hides outside Chat",
   );
   assert.equal(
     hiddenButBlocked.blockChatLaunch,
@@ -55,7 +55,7 @@ test("first-project gate policy opens only on Home/Chat once onboarding, roster,
       pendingGrant: null,
       onboardingResolved: false,
       onboardingOpen: false,
-      mode: "home",
+      mode: "chat",
       familiarsLoaded: true,
       familiarRosterLoadedSuccessfully: true,
       projectsInitiallyResolved: true,
@@ -71,7 +71,7 @@ test("first-project gate policy opens only on Home/Chat once onboarding, roster,
       pendingGrant: null,
       onboardingResolved: false,
       onboardingOpen: false,
-      mode: "home",
+      mode: "chat",
       familiarsLoaded: true,
       familiarRosterLoadedSuccessfully: true,
       projectsInitiallyResolved: true,
@@ -81,7 +81,7 @@ test("first-project gate policy opens only on Home/Chat once onboarding, roster,
   );
 });
 
-test("first-project gate policy keeps a pending retry bound to its original familiar and reopens only on Home/Chat", () => {
+test("first-project gate policy keeps a pending retry bound to its original familiar and reopens only on Chat", () => {
   const pendingGrant = {
     familiarId: "ember",
     project: { id: "p1", name: "Project", root: "/repo" },
@@ -118,7 +118,7 @@ test("first-project gate policy keeps a pending retry bound to its original fami
       projectsInitiallyResolved: true,
     }),
     { open: false, familiarId: "ember", blockChatLaunch: true },
-    "the same pending retry hides on non-Home/Chat surfaces and can reopen later without losing its target",
+    "the same pending retry hides on non-Chat surfaces and can reopen later without losing its target",
   );
 });
 
@@ -156,7 +156,7 @@ test("a globally registered project does not bypass the gate when the active fam
   assert.deepEqual(granted, { open: false, familiarId: "ember", blockChatLaunch: false });
 });
 
-test("an explicit Home request opens the gate for the candidate familiar without an active one", () => {
+test("an explicit Chat request opens the gate for the candidate familiar without an active one", () => {
   const policy = resolveFirstProjectGatePolicy({
     activeFamiliarId: null,
     visibleFamiliars,
@@ -167,7 +167,7 @@ test("an explicit Home request opens the gate for the candidate familiar without
     requestedFamiliarId: "ember",
     onboardingResolved: true,
     onboardingOpen: false,
-    mode: "home",
+    mode: "chat",
     familiarsLoaded: true,
     familiarRosterLoadedSuccessfully: true,
     projectsInitiallyResolved: true,
@@ -184,7 +184,7 @@ test("an explicit Home request opens the gate for the candidate familiar without
     requestedFamiliarId: "ember",
     onboardingResolved: true,
     onboardingOpen: false,
-    mode: "home",
+    mode: "chat",
     familiarsLoaded: true,
     familiarRosterLoadedSuccessfully: true,
     projectsInitiallyResolved: true,

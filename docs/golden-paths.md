@@ -29,12 +29,7 @@ original Beads IDs, kept as history.
 answering me in minutes, so the product proves itself before my patience runs
 out.
 
-**The path today:** Onboarding wizard, infra only (CLI → `~/.coven` → runtime
-→ daemon; `onboarding-overlay.tsx`) → dismissal lands a familiar-less user on
-the Familiars surface (`workspace.tsx` `closeOnboarding`) → the Summoning
-Circle creates the first familiar (`familiar-summoning-circle.tsx`; vessels:
-local runtime, SSH, OpenClaw) → its success stage offers **Begin the first
-conversation** → chat-first boot lands in the composer thereafter.
+**The path today:** Local setup prepares Cave’s tools and daemon through `onboarding-bootstrap-overlay.tsx`. The guided first-use flow then helps the user choose a familiar, set up project access, and open an editable first message. Subsequent launches open the Chat composer.
 
 **Where it breaks:**
 - The daemon step is still a manual click — the one infra step that could

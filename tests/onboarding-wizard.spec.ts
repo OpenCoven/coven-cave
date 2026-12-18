@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 const BOUNDARIES = {
   credentials:
@@ -181,7 +182,7 @@ async function gotoApp(
   // overlay through the Workspace's supported manual-open bridge; the server
   // startup/hydration contract is covered by the focused app test.
   if (options?.openOnboarding !== false) {
-    await page.getByRole("searchbox").first().waitFor({
+    await shellSearchEntry(page).waitFor({
       state: "visible",
       timeout: 30_000,
     });
@@ -629,7 +630,7 @@ test.describe("onboarding bootstrap", () => {
       route.fulfill({ json: payload(complete) }),
       { openOnboarding: false },
     );
-    await page.getByRole("searchbox").first().waitFor({
+    await shellSearchEntry(page).waitFor({
       state: "visible",
       timeout: 30_000,
     });
@@ -831,6 +832,8 @@ test("completed setup can explicitly recheck a later daemon failure", async ({ p
 
 for (const scenario of ["foreground", "background", "unavailable"] as const) {
   test(`setup completion reconciles daemon health (${scenario})`, async ({ page }) => {
+    // This returning user is repairing an offline daemon from the shell banner.
+    await page.addInitScript(() => localStorage.setItem("cave:first-use:suppressed", "1"));
     let current = state();
     let freshReads = 0;
     let familiarReads = 0;
@@ -864,9 +867,10 @@ for (const scenario of ["foreground", "background", "unavailable"] as const) {
       familiarReads += 1;
       return route.fulfill({ json: { ok: true, familiars: [] } });
     });
-    const offlineBanner = page.locator(".shell-banner").filter({ hasText: "Daemon offline — open setup to get connected." });
+    const offlineBanner = page.getByRole("button", { name: "Connection status — Daemon offline — open setup to get connected.", includeHidden: true });
     await expect(offlineBanner).toBeVisible({ timeout: 15_000 });
-    await offlineBanner.getByRole("button", { name: "Open setup", exact: true }).click();
+    await offlineBanner.click();
+    await page.getByRole("dialog", { name: "Connection status" }).getByRole("button", { name: "Open setup", exact: true }).click();
     await setup(page).getByRole("button", { name: "Set up Cave", exact: true }).click();
     await expect(setup(page).getByRole("button", { name: "Run in background" })).toBeVisible();
     expect(freshReads).toBe(0);

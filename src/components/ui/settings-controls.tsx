@@ -1,3 +1,4 @@
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import type { ReactNode } from "react";
 
 /**
@@ -57,33 +58,16 @@ export function Segmented<T extends string>({
   equalWidth?: boolean;
 }) {
   return (
-    <div
-      role="group"
+    <SegmentedControl
       aria-label={ariaLabel}
-      className="flex w-fit shrink-0 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] p-0.5"
-    >
-      {options.map((option) => {
-        const active = value === option;
-        return (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={active}
-            aria-label={`${ariaLabel}: ${getLabel(option)}`}
-            title={getTitle?.(option)}
-            onClick={() => onChange(option)}
-            className={`focus-ring rounded-[var(--radius-control)] px-2.5 py-1.5 text-[length:var(--text-xs)] font-medium transition-colors ${
-              equalWidth ? "min-w-12 text-center" : ""
-            } ${
-              active
-                ? "bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {getLabel(option)}
-          </button>
-        );
+      density="compact"
+      options={options.map(option => {
+        const label = getLabel(option);
+        return { value: option, label, accessibleLabel: `${ariaLabel}: ${label}`, title: getTitle?.(option) };
       })}
-    </div>
+      value={value}
+      onValueChange={onChange}
+      equalWidth={equalWidth}
+    />
   );
 }

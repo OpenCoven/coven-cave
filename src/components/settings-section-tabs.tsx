@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { PageTabs, type TabItem } from "@/components/ui/tabs";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { settingsGroupId } from "@/components/ui/settings-group";
 import { tabForScrollTarget } from "@/lib/settings-section-tab-map";
@@ -62,13 +62,11 @@ export function SettingsTabbed<T extends string>({
   return (
     <>
       <div className="mb-4">
-        <Tabs
+        <PageTabs
           items={tabs}
           value={tab}
           onChange={selectTab}
           ariaLabel={ariaLabel}
-          variant="segment"
-          size="sm"
         />
       </div>
       {children(tab)}

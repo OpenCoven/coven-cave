@@ -8,6 +8,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { createStoreBroadcast } from "./store-broadcast.ts";
 import type { UserProfile, UserProfilePatch } from "@/lib/user-profile-shared";
 export { userDisplayName } from "@/lib/user-profile-shared";
 export type { UserProfile } from "@/lib/user-profile-shared";
@@ -27,22 +28,10 @@ function notify() {
   for (const fn of listeners) fn();
 }
 
-let channel: BroadcastChannel | null = null;
-function ensureChannel(): void {
-  if (channel || typeof BroadcastChannel === "undefined") return;
-  channel = new BroadcastChannel(CHANNEL_NAME);
-  channel.onmessage = () => {
-    hydration = null;
-    void ensureHydrated();
-  };
-  // Node's global BroadcastChannel holds the event loop open — unref so test
-  // processes can exit. Browsers have no unref; the optional call is a no-op.
-  (channel as { unref?: () => void }).unref?.();
-}
-function broadcast(): void {
-  ensureChannel();
-  channel?.postMessage("changed");
-}
+const updates = createStoreBroadcast<"changed">(CHANNEL_NAME, () => {
+  hydration = null;
+  void ensureHydrated();
+});
 
 /**
  * The packaged app's sidecar requires an auth token on every /api/* request.
@@ -88,7 +77,7 @@ function clearAvatarObjectUrl(): void {
 
 async function hydrate(): Promise<void> {
   if (typeof window === "undefined") return;
-  ensureChannel();
+  updates.listen();
   try {
     const res = await fetch("/api/profile");
     const json = (await res.json()) as { ok?: boolean; profile?: UserProfile; avatar?: UserProfileSnapshot["avatar"] };
@@ -123,7 +112,7 @@ export async function saveUserProfile(patch: UserProfilePatch): Promise<SaveResu
   }
   cached = { profile: json.profile ?? {}, avatar: cached?.avatar ?? { present: false } };
   notify();
-  broadcast();
+  updates.send("changed");
   return { ok: true };
 }
 
@@ -143,7 +132,7 @@ export async function uploadUserProfileAvatar(image: { dataUrl: string; mime: st
     avatar: avatarWithObjectUrl({ present: true, updatedAt }),
   };
   notify();
-  broadcast();
+  updates.send("changed");
   void refreshAvatarObjectUrl(updatedAt);
   return { ok: true };
 }
@@ -155,7 +144,7 @@ export async function removeUserProfileAvatar(): Promise<SaveResult> {
   clearAvatarObjectUrl();
   cached = { profile: cached?.profile ?? {}, avatar: { present: false } };
   notify();
-  broadcast();
+  updates.send("changed");
   return { ok: true };
 }
 
@@ -181,9 +170,4 @@ export function readUserProfileSnapshot(): UserProfileSnapshot | null {
 export function userAvatarUrl(snapshot: UserProfileSnapshot | null): string | null {
   if (!snapshot?.avatar.present) return null;
   return snapshot.avatar.objectUrl ?? null;
-}
-
-/** Resolves once the profile has been fetched (used by the avatar migration). */
-export function whenUserProfileHydrated(): Promise<void> {
-  return ensureHydrated();
 }

@@ -13,12 +13,15 @@ const wiring = await readFile(new URL("./message-dom-wiring.ts", import.meta.url
 
 assert.match(wiring, /const observer = new MutationObserver\(\(\) => wireAll\(\)\)/, "a MutationObserver re-runs the wiring");
 assert.match(wiring, /observer\.observe\(el, \{ childList: true, subtree: true \}\)/, "it observes added nodes in the container subtree");
-assert.match(
-  wiring,
-  /return \(\) => \{\s*observer\.disconnect\(\);\s*cleanupMarkdownLinks\(el\);\s*\}/,
-  "cleanup disconnects the observer and removes markdown link listeners",
-);
+const cleanup = wiring.match(/observer\.observe\(el,[^;]*;\s*return \(\) => \{([^}]*)\}/)?.[1] ?? "";
+assert.match(cleanup, /observer\.disconnect\(\)/, "unmount disconnects the DOM observer");
+assert.match(cleanup, /cleanupMarkdownLinks\(el\)/, "unmount removes Markdown link listeners");
+assert.match(cleanup, /removeEventListener\("focusin", rememberOpener\)/, "unmount releases the focus listener");
+assert.match(cleanup, /removeEventListener\("focusout", forgetOnBlur\)/, "unmount releases the blur listener");
 assert.match(wiring, /const wireAll = \(\) => \{[\s\S]*?wireCopyButtons\(el\)[\s\S]*?\};[\s\S]*?wireAll\(\);/, "initial pass wires immediately, then the observer re-wires");
+assert.match(wiring, /if \(marker\.textContent !== label\) marker\.textContent = label;/, "markStaleness guards textContent writes to prevent MutationObserver spin loops");
+assert.match(wiring, /stalenessChecked\.get\(wrap\)/, "markStaleness caches checks per wrap and disk cache entry");
+assert.match(wiring, /activeObserver\?\.takeRecords\(\)/, "wireAll drains its own synchronous DOM mutations");
 
 assert.match(bubble, /ph:thumbs-up/, "assistant action row has thumbs-up");
 assert.match(bubble, /ph:thumbs-down/, "assistant action row has thumbs-down");

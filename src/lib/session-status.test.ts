@@ -38,7 +38,7 @@ assert.match(
 );
 assert.match(
   inspector,
-  /\{sessionStatusWord\(session\.status\)\} · open work/,
+  /board-drawer-chat-desc">\s*<span\s+className=\{`board-drawer-chat-status-dot[^>]+\/>\s*\{sessionStatusWord\(session\.status\)\}/,
   "inspector desc pairs the dot with the word",
 );
 for (const tone of ["done", "failed", "idle"]) {

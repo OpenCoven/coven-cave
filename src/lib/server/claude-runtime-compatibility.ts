@@ -306,26 +306,35 @@ export function resetClaudeCompatibilityCacheForTest(): void {
 }
 
 function runClaude(args: string[]): Promise<string | null> {
+  try {
+    // A Windows npm .cmd shim requires the shell bridge. Probe arguments
+    // come from this module, and the environment contains no credentials.
+    const child = spawn("claude", args, {
+      env: claudeProbeEnvironment(covenSpawnEnv()) as NodeJS.ProcessEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      shell: process.platform === "win32",
+    });
+    return collectClaudeProbeOutput(child, {
+      timeoutMs: 2_500,
+      maxOutputBytes: PROBE_MAX_OUTPUT_BYTES,
+      forceKillGraceMs: PROBE_FORCE_KILL_GRACE_MS,
+    });
+  } catch {
+    return Promise.resolve(null);
+  }
+}
+
+export function collectClaudeProbeOutput(
+  child: ReturnType<typeof spawn>,
+  { timeoutMs, maxOutputBytes, forceKillGraceMs, unrefForceKillTimer = false }: {
+    timeoutMs: number;
+    maxOutputBytes: number;
+    forceKillGraceMs: number;
+    unrefForceKillTimer?: boolean;
+  },
+): Promise<string | null> {
   return new Promise((resolve) => {
-    let child;
-    try {
-      // `claude` is an npm `.cmd` shim on Windows; Node cannot execute batch
-      // shims directly, so CreateProcess failed ENOENT and the catch below
-      // silently reported the runtime as unavailable. The argv is fixed by this
-      // module (never request-supplied), so Node's shell bridge is used only on
-      // Windows to resolve the shim safely — the same policy as the codex probe
-      // (cave-1vn4u). A missing install then surfaces as a non-zero exit, which
-      // the close handler already treats as a failed probe.
-      child = spawn("claude", args, {
-        env: claudeProbeEnvironment(covenSpawnEnv()) as NodeJS.ProcessEnv,
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-        shell: process.platform === "win32",
-      });
-    } catch {
-      resolve(null);
-      return;
-    }
     let output = "";
     let outputBytes = 0;
     let settled = false;
@@ -352,28 +361,29 @@ function runClaude(args: string[]): Promise<string | null> {
         } catch {
           /* process already exited */
         }
-      }, PROBE_FORCE_KILL_GRACE_MS);
+      }, forceKillGraceMs);
+      if (unrefForceKillTimer) forceKillTimer.unref?.();
     };
     const capture = (chunk: unknown) => {
       if (settled) return;
       const text = String(chunk);
       outputBytes += Buffer.byteLength(text);
-      if (outputBytes > PROBE_MAX_OUTPUT_BYTES) {
+      if (outputBytes > maxOutputBytes) {
         terminate();
         finish(null);
         return;
       }
       output += text;
     };
-    child.stdout.on("data", capture);
-    child.stderr.on("data", capture);
     timer = setTimeout(() => {
       terminate();
       // A broken shim can ignore SIGTERM or leave a descendant holding its
       // pipes open. The compatibility probe must not hold a chat request
       // indefinitely waiting for a `close` event after its bounded deadline.
       finish(null);
-    }, 2_500);
+    }, timeoutMs);
+    child.stdout?.on("data", capture);
+    child.stderr?.on("data", capture);
     child.on("error", () => {
       finish(null);
     });

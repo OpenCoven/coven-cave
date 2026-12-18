@@ -1,10 +1,9 @@
 import { useId } from "react";
-import { Button } from "@/components/ui/button";
 import { StatusIcon } from "@/components/automations/status-icon";
 import { InboxDailyReportRow } from "@/components/automations/inbox-daily-report-row";
+import { InboxItemAction } from "@/components/automations/inbox-item-action";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { repoFromGithubSubTag } from "@/lib/github-sub-tags";
-import type { IconName } from "@/lib/icon";
 import { Icon } from "@/lib/icon";
 import { inboxKindLabel, type InboxFeedGroup } from "@/lib/inbox-feed";
 import { relativeTimeSigned } from "@/lib/relative-time";
@@ -24,31 +23,6 @@ function InboxKindBadge({ kind }: { kind: InboxItem["kind"] }) {
     >
       {inboxKindLabel(kind)}
     </span>
-  );
-}
-
-function InboxAction({
-  icon,
-  label,
-  text,
-  onClick,
-}: {
-  icon: IconName;
-  label: string;
-  text: string;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      aria-label={label}
-      onClick={onClick}
-      className="shrink-0 rounded-[var(--radius-control)] px-2 py-1 text-[length:var(--text-xs)] font-medium transition-colors hover:bg-[color-mix(in_oklch,var(--foreground)_10%,transparent)] [color:var(--text-secondary)]!"
-      leadingIcon={icon}
-    >
-      <span className="@max-[520px]:hidden">{text}</span>
-    </Button>
   );
 }
 
@@ -75,10 +49,10 @@ function InboxFeedRow({ item, selected, selectMode, checked, familiarLabel, onSe
         <span className="shrink-0 text-[length:var(--text-sm)] tabular-nums [color:var(--text-muted)]!">{when}</span>
       </button>
       {!selectMode && !resolved && (onDone || onSnooze || onDismiss || onUnwatch) && <span className="flex shrink-0 items-center gap-0.5 pl-1">
-        {onDone && <InboxAction icon="ph:check-bold" label={`Mark ${item.title} done`} text="Done" onClick={() => onDone(item)} />}
-        {onSnooze && item.status === "fired" && <InboxAction icon="ph:clock-countdown" label={`Snooze ${item.title} for 1 hour`} text="Snooze 1h" onClick={() => onSnooze(item)} />}
-        {onUnwatch && watchedRepo && <InboxAction icon="ph:bell-slash" label={`Unwatch ${watchedRepo} — stop GitHub notifications from it`} text="Unwatch" onClick={() => onUnwatch(item, watchedRepo)} />}
-        {onDismiss && <InboxAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />}
+        {onDone && <InboxItemAction icon="ph:check-bold" label={`Mark ${item.title} done`} text="Done" onClick={() => onDone(item)} />}
+        {onSnooze && item.status === "fired" && <InboxItemAction icon="ph:clock-countdown" label={`Snooze ${item.title} for 1 hour`} text="Snooze 1h" onClick={() => onSnooze(item)} />}
+        {onUnwatch && watchedRepo && <InboxItemAction icon="ph:bell-slash" label={`Unwatch ${watchedRepo} — stop GitHub notifications from it`} text="Unwatch" onClick={() => onUnwatch(item, watchedRepo)} />}
+        {onDismiss && <InboxItemAction icon="ph:x" label={`Dismiss ${item.title}`} text="Dismiss" onClick={() => onDismiss(item)} />}
       </span>}
     </li>
   );

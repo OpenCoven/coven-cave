@@ -33,6 +33,8 @@ const GLYPH_FALLBACKS: Record<string, IconName> = {
   // Registry runtime — same glyph skill-card's /code/ rule resolves, so the
   // runtime chip and skill cards speak one visual language for OpenCode.
   opencode: "ph:code-bold",
+  // The Antigravity CLI: no brand mark is bundled, so a lift-off glyph.
+  agy: "ph:rocket-launch-bold",
 };
 
 export function runtimeDisplayName(runtime: string): string {
@@ -40,7 +42,8 @@ export function runtimeDisplayName(runtime: string): string {
   return runtimeDisplayLabel(runtime);
 }
 
-export function RuntimeLogo({ runtime, size = 13 }: { runtime: string; size?: number }) {
+export function RuntimeLogo({ runtime, size = 13, neutral }: { runtime: string; size?: number; neutral?: boolean }) {
+  if (neutral) return <Icon name="ph:terminal-window" width={size} aria-hidden />;
   const brand = BRAND_PATHS[runtime];
   if (brand) {
     return (

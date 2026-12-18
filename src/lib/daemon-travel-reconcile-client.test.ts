@@ -7,13 +7,7 @@ import { TRAVEL_HUB_UNREACHABLE_MS } from "./travel-client-state.ts";
 
 const source = await readFile(new URL("./daemon-travel-reconcile-client.ts", import.meta.url), "utf8");
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-};
-
-type RequestRecord = Deferred<void> & {
+type RequestRecord = PromiseWithResolvers<void> & {
   signal: AbortSignal;
 };
 
@@ -24,16 +18,6 @@ type TimerRecord = {
   cancelled: boolean;
   fired: boolean;
 };
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
@@ -48,7 +32,7 @@ function createRig() {
   const timers: TimerRecord[] = [];
   const requester = createDaemonTravelReconcileRequester({
     request({ signal }) {
-      const pending = deferred<void>();
+      const pending = Promise.withResolvers<void>();
       requests.push({ ...pending, signal });
       inFlight += 1;
       peakInFlight = Math.max(peakInFlight, inFlight);

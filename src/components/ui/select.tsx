@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { Popover, PopoverBody, PopoverItem, usePopoverInitialFocus } from "@/components/ui/popover";
@@ -35,6 +36,7 @@ export type StandardSelectProps<T extends string> = {
   groupClassName?: string;
   showCaret?: boolean;
   renderValue?: (selected: StandardSelectOption<T> | null) => ReactNode;
+  "aria-keyshortcuts"?: string;
   "aria-describedby"?: string;
   "aria-errormessage"?: string;
   "aria-invalid"?: boolean;
@@ -59,6 +61,17 @@ function defaultOptionLabel<T extends string>(selected: StandardSelectOption<T> 
   return selected?.label ?? "";
 }
 
+function OptionText({ label, detail }: Pick<StandardSelectOption<string>, "label" | "detail">) {
+  return (
+    <span data-slot="select-option-text" className="flex min-w-0 flex-col text-start">
+      <span data-slot="select-option-label" className="truncate">{label}</span>
+      {detail && (
+        <span data-slot="select-option-detail" className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{detail}</span>
+      )}
+    </span>
+  );
+}
+
 export function StandardSelect<T extends string>({
   id,
   label,
@@ -74,6 +87,7 @@ export function StandardSelect<T extends string>({
   groupClassName,
   showCaret = true,
   renderValue,
+  "aria-keyshortcuts": ariaKeyShortcuts,
   "aria-describedby": ariaDescribedBy,
   "aria-errormessage": ariaErrorMessage,
   "aria-invalid": ariaInvalid,
@@ -104,7 +118,8 @@ export function StandardSelect<T extends string>({
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
         id={id}
         type="button"
         ref={triggerRef}
@@ -118,6 +133,7 @@ export function StandardSelect<T extends string>({
         style={style}
         title={title}
         aria-label={label}
+        aria-keyshortcuts={ariaKeyShortcuts}
         aria-describedby={ariaDescribedBy}
         aria-errormessage={ariaErrorMessage}
         aria-invalid={ariaInvalid}
@@ -148,7 +164,7 @@ export function StandardSelect<T extends string>({
             aria-hidden
           />
         ) : null}
-      </button>
+      </CovenButton>
 
       <Popover
         open={open}
@@ -180,12 +196,7 @@ export function StandardSelect<T extends string>({
                         setOpen(false);
                       }}
                     >
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{option.label}</span>
-                        {option.detail ? (
-                          <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{option.detail}</span>
-                        ) : null}
-                      </span>
+                      <OptionText label={option.label} detail={option.detail} />
                     </PopoverItem>
                   ))}
                 </div>
@@ -205,12 +216,7 @@ export function StandardSelect<T extends string>({
                   setOpen(false);
                 }}
               >
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate">{entry.label}</span>
-                  {entry.detail ? (
-                    <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{entry.detail}</span>
-                  ) : null}
-                </span>
+                <OptionText label={entry.label} detail={entry.detail} />
               </PopoverItem>
             );
           })}

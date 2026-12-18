@@ -1,6 +1,6 @@
 "use client";
 
-// The daily report as it appears in the Rituals inbox.
+// The daily report as it appears in the Routines inbox.
 //
 // Every other inbox item is a thing to act on — a reminder to complete, a
 // response to give. The daily report is the opposite: a thing to read. It was

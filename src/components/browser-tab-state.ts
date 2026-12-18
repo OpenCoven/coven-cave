@@ -1,22 +1,26 @@
 export const HOME_URL = "https://opencoven.ai";
+export const DOCS_URL = "https://docs.opencoven.ai";
 
 const PINNED_STORAGE_KEY = "cave.browser.pinnedTabs.v1";
 const RAIL_PINNED_STORAGE_KEY = "cave.browser.railPinned.v1";
 
-export type BrowserTab = { id: string; url: string; title: string; pinned: boolean; kind: "pinned" };
+export type BrowserTab = { id: string; url: string; title: string; pinned: boolean; kind: "pinned" | "home" | "transient" };
+
+export const HOME_TAB: BrowserTab = { id: "browser-start", url: HOME_URL, title: "OpenCoven", pinned: false, kind: "home" };
 
 /**
  * Restored registry state is only valid when its tab still exists in the
  * pinned-tab model. A removed tab must not apply its old address to whichever
  * tab happens to be first.
  */
+
 export function resolveRestoredBrowserNavigation(
   tabs: BrowserTab[],
   storedActiveTabId: string,
   storedAddress: string,
 ): { activeTabId: string; address: string; restoredTabExists: boolean } {
   const restoredTab = tabs.find((tab) => tab.id === storedActiveTabId);
-  if (restoredTab) {
+  if (restoredTab && restoredTab.kind !== "home") {
     return {
       activeTabId: restoredTab.id,
       address: storedAddress || restoredTab.url,
@@ -25,7 +29,7 @@ export function resolveRestoredBrowserNavigation(
   }
   const fallback = tabs[0];
   return {
-    activeTabId: fallback?.id ?? "home",
+    activeTabId: fallback?.id ?? HOME_TAB.id,
     address: fallback?.url ?? HOME_URL,
     restoredTabExists: false,
   };
@@ -54,36 +58,39 @@ export function browserTabTitle(url: string, title: string): string {
 }
 
 export function defaultPinnedTabs(): BrowserTab[] {
-  return [
-    { id: "home", url: HOME_URL, title: "OpenCoven", pinned: true, kind: "pinned" },
-    { id: "opencoven-docs", url: "https://docs.opencoven.ai", title: "Docs", pinned: true, kind: "pinned" },
-    { id: "opencoven-feedback", url: "https://feedback.opencoven.ai", title: "Feedback", pinned: true, kind: "pinned" },
-    { id: "github", url: "https://github.com/OpenCoven", title: "GitHub", pinned: true, kind: "pinned" },
-  ];
+  return [HOME_TAB];
 }
 
 export function loadPinnedTabs(): BrowserTab[] {
   if (typeof window === "undefined") return defaultPinnedTabs();
   try {
     const raw = window.localStorage.getItem(PINNED_STORAGE_KEY);
-    if (raw) return (JSON.parse(raw) as BrowserTab[]).filter((tab) => tab.kind === "pinned");
+    if (raw) {
+      const stored: unknown = JSON.parse(raw);
+      const legacySites: Record<string, string> = {
+        home: HOME_URL, "opencoven-docs": DOCS_URL,
+        "opencoven-feedback": "https://feedback.opencoven.ai", github: "https://github.com/OpenCoven",
+      };
+      const restored = Array.isArray(stored) ? stored.filter((tab): tab is BrowserTab =>
+        tab?.kind === "pinned" && typeof tab.id === "string" && typeof tab.url === "string" &&
+        legacySites[tab.id] !== tab.url.replace(/\/$/, "")) : [];
+      if (restored.length) return restored;
+    }
   } catch { /* ignore malformed persisted state */ }
   return defaultPinnedTabs();
 }
 
 export function savePinnedTabs(tabs: BrowserTab[]) {
   if (typeof window === "undefined") return;
-  try { window.localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(tabs)); } catch { /* best effort */ }
+  try { window.localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(tabs.filter(tab => tab.kind === "pinned"))); } catch { /* best effort */ }
 }
 
 export function loadRailPinned(): boolean {
-  if (typeof window === "undefined") return true;
   try {
-    const raw = window.localStorage.getItem(RAIL_PINNED_STORAGE_KEY);
-    if (raw === "0") return false;
-    if (raw === "1") return true;
-  } catch { /* best effort */ }
-  return true;
+    return typeof window !== "undefined" && window.localStorage.getItem(RAIL_PINNED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function saveRailPinned(pinned: boolean) {

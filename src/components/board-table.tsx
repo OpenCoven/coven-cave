@@ -420,19 +420,15 @@ export function BoardTable({ cards, familiars, projects, groupBy, sortKey, sortD
         <tbody ref={tbodyRef}>
           {groups.map(({ key, label, cards: gc }) => (
             <React.Fragment key={key}>
-              <tr key={`g-${key}`} className="board-table-group-row" role="button" tabIndex={0}
-                aria-expanded={!collapsed.has(key)}
-                onClick={() => toggleGroup(key)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(key); } }}>
+              <tr key={`g-${key}`} className="board-table-group-row">
                 <td colSpan={COLS.length}>
-                  <span className="board-table-group-caret">
-                    <Icon name={collapsed.has(key) ? "ph:caret-right" : "ph:caret-down"} width={10} />
-                  </span>
+                  <button type="button" data-disclosure-trigger="verb" className="focus-ring" aria-expanded={!collapsed.has(key)} onClick={() => toggleGroup(key)}>
                   {groupBy === "status" && (
                     <span className={`board-table-group-dot board-table-group-dot--${key}`} aria-hidden />
                   )}
                   {label}
                   <span className="board-table-group-badge">{gc.length}</span>
+                  </button>
                 </td>
               </tr>
               {!collapsed.has(key) && gc.map((card, rowIdx) => {

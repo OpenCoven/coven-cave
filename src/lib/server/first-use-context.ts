@@ -13,6 +13,7 @@ import { covenLaunchCommand, covenWrapperSpawnEnv } from "@/lib/coven-bin";
 import { codexLaunchCommand } from "@/lib/codex-bin";
 import { isCodexFamilyHarness } from "@/lib/local-codex";
 import { grokLaunchCommand } from "@/lib/grok-bin";
+import { agyLaunchCommand } from "@/lib/agy-bin";
 import { openCodeAvailabilityProbe, openCodeLaunch, openCodeSpawnEnv } from "@/lib/opencode-bin";
 import { openClawLaunchCommand, openClawSpawnEnv } from "@/lib/openclaw-bin";
 import { openClawGatewayPairedDeviceAuthStatus } from "@/lib/openclaw-gateway";
@@ -34,7 +35,7 @@ export async function inspectFirstUseRuntime(familiarId: string, projectId: stri
   // checks. An SSH binding never requires a copy of its runner on this host.
   if (!isTrustedChatHarness(harness) || binding.hasInvalidHermesProfileBinding
     || (binding.hermesProfile && (harness !== "hermes" || ssh))
-    || (ssh && (harness === "grok" || harness === "openclaw"))) return report(ssh ? "ssh" : "local", false);
+    || (ssh && (harness === "grok" || harness === "agy" || harness === "openclaw"))) return report(ssh ? "ssh" : "local", false);
   if (ssh) return report("ssh", true);
 
   const project = (await loadProjects()).find((entry) => entry.id === projectId);
@@ -73,6 +74,15 @@ export async function inspectFirstUseRuntime(familiarId: string, projectId: stri
     const scopedEnv = openCodeSpawnEnv(familiarId);
     const launch = openCodeLaunch([], process.platform, scopedEnv);
     return report("local", evaluateRuntimeAvailability(openCodeAvailabilityProbe(launch, scopedEnv)).state === "ready");
+  }
+  if (harness === "agy") {
+    // The direct launcher, as chat/send resolves it (cask symlink, install.sh,
+    // install.ps1). Sign-in and the version floor are checked at send, which
+    // runs AGY; this passive check never does (#6857).
+    try {
+      const launch = agyLaunchCommand(env);
+      return report("local", evaluateRuntimeAvailability({ runner: "agy", command: launch.command, env, unresolvedWindowsShim: launch.unresolvedWindowsShim === true }).state === "ready");
+    } catch { return report("local", false); }
   }
   try {
     if (isCodexFamilyHarness(harness) || harness === "grok") {

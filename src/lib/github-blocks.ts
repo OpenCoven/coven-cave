@@ -286,7 +286,7 @@ export function parseGitHubUrl(url: string): GitHubBlockDescriptor | null {
 /** True when an UNQUOTED `>` exists at/after `from` — quote-aware so a `>`
  *  inside a still-open attribute value (`title="a -> b`) doesn't read as the
  *  tag's close while the marker is mid-stream (review finding, cave-m0r6). */
-function hasUnquotedGt(s: string, from: number): boolean {
+export function hasUnquotedTagClose(s: string, from = 0): boolean {
   let inQuote = false;
   for (let i = from; i < s.length; i++) {
     const c = s[i];
@@ -465,8 +465,22 @@ export function fencedRanges(text: string): Array<[number, number]> {
   return mergeRanges([...containerRanges, ...rendererFenceRanges(text)]);
 }
 
-function inRanges(ranges: Array<[number, number]>, index: number): boolean {
+export function isInMarkdownCodeRange(ranges: Array<[number, number]>, index: number): boolean {
   return ranges.some(([start, end]) => index >= start && index < end);
+}
+
+export function lastIndexOutsideMarkdownCode(
+  text: string,
+  token: string,
+  ranges: Array<[number, number]>,
+): number {
+  let from = text.length;
+  while (from >= 0) {
+    const index = text.lastIndexOf(token, from);
+    if (index === -1 || !isInMarkdownCodeRange(ranges, index)) return index;
+    from = index - 1;
+  }
+  return -1;
 }
 
 /** Markdown code ranges, including fenced blocks and inline backtick spans.
@@ -545,7 +559,7 @@ export function stripGitHubMarkers(text: string): string {
   const codeRanges = markdownCodeRanges(text);
   MARKER_RE.lastIndex = 0;
   const out = text.replace(MARKER_RE, (m, _action, _attrs, index: number) =>
-    inRanges(codeRanges, index) ? m : "",
+    isInMarkdownCodeRange(codeRanges, index) ? m : "",
   );
   return stripIncompleteGitHubMarker(out);
 }
@@ -558,7 +572,7 @@ export function stripIncompleteGitHubMarker(text: string): string {
   // name) with no UNQUOTED closing `>` after it hides from the visible
   // stream — unless it sits inside a fence, where it's example text.
   const tail = text.lastIndexOf("<coven:g");
-  if (tail !== -1 && !hasUnquotedGt(text, tail) && !inRanges(markdownCodeRanges(text), tail)) {
+  if (tail !== -1 && !hasUnquotedTagClose(text, tail) && !isInMarkdownCodeRange(markdownCodeRanges(text), tail)) {
     const frag = text.slice(tail);
     if ("<coven:github-action".startsWith(frag.slice(0, "<coven:github-action".length)) || frag.startsWith("<coven:github")) {
       return text.slice(0, tail);
@@ -602,7 +616,7 @@ export function sliceGitHubBlocks(
     MARKER_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = MARKER_RE.exec(text)) !== null) {
-      if (inRanges(codeRanges, m.index)) continue;
+      if (isInMarkdownCodeRange(codeRanges, m.index)) continue;
       pushText(text.slice(cursor, m.index));
       cursor = m.index + m[0].length;
       const isAction = Boolean(m[1]);
@@ -641,7 +655,7 @@ export function sliceGitHubBlocks(
       buf = [];
     };
     for (const line of lines) {
-      const d = inRanges(codeRanges, offset) ? null : bareLineDescriptor(line);
+      const d = isInMarkdownCodeRange(codeRanges, offset) ? null : bareLineDescriptor(line);
       if (d) {
         flush();
         out.push({ kind: "card", descriptor: d });

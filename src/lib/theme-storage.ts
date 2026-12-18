@@ -19,10 +19,16 @@ export const COVEN_CUSTOM_THEME_KEY = "coven-custom-theme";
  */
 export const LEGACY_THEME_RENAME: Record<string, string> = {
   "mood-c": "coven",
-  "sky": "tide",
+  "sky": "coven",
   "orchid": "coven",
   "midnight": "slate",
   "openai": "codex",
+  // Retired 7 December 2026 (#6724): a saved pick falls back to the default.
+  "tide": "coven",
+  "pastel-dreams": "coven",
+  "snow": "coven",
+  "contrast": "coven",
+  "solstice": "coven",
 };
 
 export type Mode = "light" | "dark";

@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useState, type ReactNode } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -135,9 +137,7 @@ function DismissButton({ label, onDismiss }: { label: string; onDismiss: () => v
       className="primitive-icon-button shrink-0
         text-bui-ink-3 transition-colors duration-100 hover:bg-bui-hover hover:text-bui-ink"
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-        <path d="M18 6L6 18M6 6l12 12" />
-      </svg>
+      <Icon name="ph:x" width={14} height={14} />
     </button>
   );
 }
@@ -296,7 +296,7 @@ export function ApprovalCard({
         <span
           className="flex size-6 items-center justify-center rounded-full bg-bui-green text-bui-green-ink [animation:bui-pop-in_300ms_cubic-bezier(0.23,1,0.32,1)_both]!"
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+          <Icon name="ph:check-bold" width={12} height={12} />
         </span>
         <span className="text-[length:var(--text-base)] font-medium text-bui-ink [animation:bui-fade-up_350ms_cubic-bezier(0.23,1,0.32,1)_100ms_both]!">
           {sentLabel}
@@ -338,7 +338,7 @@ export function ApprovalCard({
                   {question.type === "radio" ? (
                     <span className="size-1.5 rounded-full bg-bui-canvas transition-transform duration-200" style={{ transform: on ? "scale(1)" : "scale(0)" }} />
                   ) : (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+                    <Icon name="ph:check-bold" width={12} height={12} />
                   )}
                 </span>
                 <span className={`text-[length:var(--text-base)] transition-colors duration-200 ${on ? "text-bui-ink" : "text-bui-ink-2"}`}>
@@ -377,7 +377,7 @@ export function ApprovalCard({
           onClick={() => setQi((current) => Math.max(0, current - 1))}
           className="flex size-6 items-center justify-center rounded-[5px] text-bui-ink-3 transition-colors duration-100 enabled:hover:bg-bui-hover enabled:hover:text-bui-ink-2 disabled:opacity-35"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+          <Icon name="ph:caret-left" width={14} height={14} />
         </button>
         <span className="flex items-center gap-1">
           {queue.map((_, i) => (
@@ -406,7 +406,7 @@ export function ApprovalCard({
           onClick={() => setQi((current) => Math.min(queue.length - 1, current + 1))}
           className="flex size-6 items-center justify-center rounded-[5px] text-bui-ink-3 transition-colors duration-100 enabled:hover:bg-bui-hover enabled:hover:text-bui-ink-2 disabled:opacity-35"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+          <Icon name="ph:caret-right" width={14} height={14} />
         </button>
       </span>
       {!sent && (
@@ -422,9 +422,7 @@ export function ApprovalCard({
             boxShadow: hasAnswer ? "inset 0 1px 0 rgba(255,255,255,0.14)" : "var(--bui-shadow-bui-btn)",
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 19V5M5 12l7-7 7 7" />
-          </svg>
+          <Icon name="ph:arrow-up-bold" width={14} height={14} />
         </button>
       )}
     </div>

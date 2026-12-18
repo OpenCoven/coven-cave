@@ -9,7 +9,8 @@ export type MemoryAvailability = "ready" | "unavailable";
 export type FamiliarFileMemoryStat = {
   familiarId?: string;
   relPath: string;
-  fullPath: string;
+  /** Unread here. Absent from GET /api/memory?view=stats (#6774). */
+  fullPath?: string;
   modified: string;
 };
 
@@ -25,7 +26,7 @@ export type FamiliarCardStats = {
   sessionsLast90d: number;
   hasActiveSession: boolean;
   /**
-   * Ritual streak — consecutive UTC days with at least one session, ending
+   * Routine streak — consecutive UTC days with at least one session, ending
    * today (one-day grace while today is still young). 0 when broken; the
    * card renders that as an em dash, never as a reprimand.
    */

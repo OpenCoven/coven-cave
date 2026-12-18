@@ -86,6 +86,7 @@ let tree;
 let fetchCalls;
 let onOpenItem;
 let onOpenInbox;
+let onPrefsChanged;
 
 function textOf(node) {
   if (node == null) return "";
@@ -109,7 +110,7 @@ async function mount(items) {
           prefs={prefs}
           onOpenInbox={onOpenInbox}
           onOpenItem={onOpenItem}
-          onPrefsChanged={() => {}}
+          onPrefsChanged={onPrefsChanged}
         />
       </LiveRegionProvider>,
     );
@@ -128,6 +129,7 @@ beforeEach(() => {
   fetchCalls = [];
   onOpenItem = vi.fn();
   onOpenInbox = vi.fn();
+  onPrefsChanged = vi.fn();
   globalThis.fetch = vi.fn(async (url, init) => {
     fetchCalls.push([url, init]);
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
@@ -277,7 +279,7 @@ test("Snooze from the phone actions opens the same durations", async () => {
   expect(tree.root.findAll((n) => n.props?.role === "group" && n.props["aria-label"] === "Snooze Stretch for")).toHaveLength(1);
 });
 
-test("an empty bell says you're caught up and still leads to Rituals", async () => {
+test("an empty bell says you're caught up and still leads to Routines", async () => {
   await mount([]);
   expect(allText()).toContain("You're all caught up");
   expect(buttonByText("Clear all")).toHaveLength(0);
@@ -295,4 +297,24 @@ test("a failed dismiss offers no Undo", async () => {
   await mount([update]);
   await click(buttonByLabel("Dismiss: Nova finished the sweep")[0]);
   expect(buttonByText("Undo")).toHaveLength(0);
+});
+
+test("prefs send the existing PATCH shapes and refresh only after success", async () => {
+  await mount([]);
+  await click(buttonByLabel("Notification settings")[0]);
+  await click(buttonByLabel("Mute Nova")[0]);
+  await click(buttonByText("Familiar activity")[0]);
+  vi.mocked(fetch).mockImplementationOnce(async (url, init) => {
+    fetchCalls.push([url, init]);
+    return { ok: false, status: 500 };
+  });
+  await click(buttonByText("Silent")[0]);
+  expect(fetchCalls.map(([, init]) => init.method)).toEqual(["PATCH", "PATCH", "PATCH"]);
+  expect(bodies()).toEqual([
+    { url: "/api/inbox/prefs", body: { toggleMuteFor: "nova" } },
+    { url: "/api/inbox/prefs", body: { toggleMuteKind: "agent" } },
+    { url: "/api/inbox/prefs", body: { sound: { mode: "silent" } } },
+  ]);
+  expect(onPrefsChanged).toHaveBeenCalledTimes(2);
+  expect(allText()).toContain("Sound change failed");
 });

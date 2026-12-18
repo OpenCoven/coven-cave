@@ -70,10 +70,10 @@ function lifecycleOf(session: SessionRow): SessionLifecycle {
  * Can a click on this row land anywhere?
  *
  * `generated` sessions are daemon-only runs — journal narratives, flow steps,
- * ritual executions — spawned without anyone chatting. Most have no Cave
+ * routine executions — spawned without anyone chatting. Most have no Cave
  * transcript behind them, so a row for one would open an empty reader. Those
  * are dropped. A generated run that DID save a conversation is kept, which is
- * what lets a failed ritual reach this inbox at all (spec §2: ritual runs
+ * what lets a failed routine reach this inbox at all (spec §2: routine runs
  * surface only when they need a human).
  */
 function isReachable(session: SessionRow): boolean {
@@ -111,6 +111,23 @@ function branchOf(session: SessionRow): string | null {
  * self-contained control.
  */
 export const NEEDS_YOU_OPEN_EVENT = "cave:needs-you:open";
+
+/** How long an ask to open the inbox waits for Chat to finish mounting. */
+const NEEDS_YOU_REQUEST_MS = 5_000;
+let requestedAt = 0;
+
+/** Open the inbox, from any page: it lives in Chat, which may not be up yet. */
+export function requestNeedsYouOpen(): void {
+  requestedAt = Date.now();
+  window.dispatchEvent(new Event(NEEDS_YOU_OPEN_EVENT));
+}
+
+/** True once, when an ask to open the inbox is still waiting. */
+export function consumeNeedsYouRequest(): boolean {
+  const waiting = Date.now() - requestedAt < NEEDS_YOU_REQUEST_MS;
+  requestedAt = 0;
+  return waiting;
+}
 
 export function needsYouSeenKey(sessionId: string, since: string | null): string {
   return `${sessionId}@${since ?? "-"}`;

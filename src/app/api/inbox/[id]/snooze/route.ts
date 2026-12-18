@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 import { snoozeItem } from "@/lib/cave-inbox";
-import { broadcastUpdated, startScheduler } from "@/lib/inbox-scheduler";
+import { startScheduler } from "@/lib/inbox-scheduler";
+import { updatedInboxItemResponse } from "../item-update-response";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +32,5 @@ export async function POST(
       { status: 400 },
     );
   }
-  const item = await snoozeItem(id, untilIso);
-  if (!item) {
-    return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
-  }
-  broadcastUpdated(item);
-  return NextResponse.json({ ok: true, item });
+  return updatedInboxItemResponse(await snoozeItem(id, untilIso));
 }

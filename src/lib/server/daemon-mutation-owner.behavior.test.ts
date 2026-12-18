@@ -10,16 +10,6 @@ import {
 beforeEach(() => resetDaemonMutationOwnerForTests());
 afterEach(() => resetDaemonMutationOwnerForTests());
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
 function mutation(kind, overrides = {}) {
   return {
     kind,
@@ -34,7 +24,7 @@ function mutation(kind, overrides = {}) {
 }
 
 test("a start, recovery or restart that arrives during a compatible mutation joins it", async () => {
-  const gate = deferred();
+  const gate = Promise.withResolvers();
   let runs = 0;
   const run = async () => {
     runs += 1;
@@ -53,13 +43,13 @@ test("a start, recovery or restart that arrives during a compatible mutation joi
 });
 
 test("a restart never joins a start or recovery: it is refused by name while they run", async () => {
-  const gate = deferred();
+  const gate = Promise.withResolvers();
   const start = runDaemonMutation(mutation("recovery", { run: () => gate.promise }));
   const restart = await runDaemonMutation(mutation("restart"));
   assert.deepEqual(restart, { ok: false, code: "mutation_in_flight", inFlight: "recovery" });
   gate.resolve({ ok: true, code: "ok" });
   await start;
-  const restartGate = deferred();
+  const restartGate = Promise.withResolvers();
   let restartRuns = 0;
   const second = runDaemonMutation(mutation("restart", {
     run: () => {
@@ -203,9 +193,9 @@ for (const ready of [true, false]) {
     await runDaemonMutation(mutation("start", {
       run: async () => ({ ok: false, code: "readiness_timeout" }),
     }));
-    const probe = deferred();
+    const probe = Promise.withResolvers();
     const pending = runDaemonMutation(mutation("start", { probeReady: () => probe.promise }));
-    const restart = deferred();
+    const restart = Promise.withResolvers();
     const newer = runDaemonMutation(mutation("restart", { run: () => restart.promise }));
     probe.resolve(ready);
     await Promise.resolve();
@@ -220,7 +210,7 @@ for (const ready of [true, false]) {
     await runDaemonMutation(mutation("start", {
       run: async () => ({ ok: false, code: "readiness_timeout" }),
     }));
-    const probe = deferred();
+    const probe = Promise.withResolvers();
     let runs = 0;
     const pending = runDaemonMutation(mutation("start", {
       probeReady: () => probe.promise,
@@ -246,7 +236,7 @@ test("concurrent timeout reconciliation shares proof without replaying restart",
   await runDaemonMutation(mutation("restart", {
     run: async () => ({ ok: false, code: "readiness_timeout" }),
   }));
-  const probe = deferred();
+  const probe = Promise.withResolvers();
   let probes = 0;
   let runs = 0;
   const input = mutation("restart", {
@@ -267,7 +257,7 @@ for (const ready of [true, false]) {
     await runDaemonMutation(mutation("start", {
       run: async () => ({ ok: false, code: "readiness_timeout" }),
     }));
-    const proof = deferred();
+    const proof = Promise.withResolvers();
     let probes = 0;
     const input = (caller) => mutation("start", {
       probeReady: () => { probes += 1; return proof.promise; },
@@ -290,7 +280,7 @@ for (const completedAt of [12_000, 31_000]) {
       run: async () => ({ ok: false, code: "readiness_timeout" }), now: () => now,
     }));
     now = 1;
-    const proof = deferred();
+    const proof = Promise.withResolvers();
     let runs = 0;
     const pending = runDaemonMutation(mutation("start", {
       probeReady: () => proof.promise,
@@ -313,7 +303,7 @@ for (const completedAt of [12_000, 31_000]) {
 }
 
 test("mutation code starts synchronously with its real joinable lane already published", async () => {
-  const finish = deferred();
+  const finish = Promise.withResolvers();
   let observed;
   const pending = runDaemonMutation(mutation("start", {
     run: () => { observed = daemonMutationOwnerSnapshot().inFlight; return finish.promise; },
@@ -333,7 +323,7 @@ test("the owner snapshot exposes a pending reconciliation and clears it after se
   await runDaemonMutation(mutation("restart", {
     run: async () => ({ ok: false, code: "readiness_timeout" }),
   }));
-  const proof = deferred();
+  const proof = Promise.withResolvers();
   const pending = runDaemonMutation(mutation("restart", { probeReady: () => proof.promise }));
   try {
     assert.deepEqual(daemonMutationOwnerSnapshot().reconciliation, {
@@ -347,7 +337,7 @@ test("the owner snapshot exposes a pending reconciliation and clears it after se
 });
 
 test("a reentrant mutation joins the actual pending result", async () => {
-  const finish = deferred();
+  const finish = Promise.withResolvers();
   let joined;
   let nestedRuns = 0;
   const first = runDaemonMutation(mutation("start", {
@@ -373,7 +363,7 @@ test("a rejected shared proof clears reconciliation and permits a later probe", 
   await runDaemonMutation(mutation("start", {
     run: async () => ({ ok: false, code: "readiness_timeout" }),
   }));
-  const proof = deferred();
+  const proof = Promise.withResolvers();
   const first = runDaemonMutation(mutation("start", { probeReady: () => proof.promise }));
   const second = runDaemonMutation(mutation("start", { probeReady: () => assert.fail("proof must be shared") }));
   proof.reject(new Error("health unavailable"));

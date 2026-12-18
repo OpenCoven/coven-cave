@@ -5,15 +5,9 @@ import {
   type InFlightOverview,
   type InFlightState,
 } from "../automations/in-flight.ts";
-import { createAutomationReadClient } from "./coven-automations-sdk.ts";
+import { automationErrorCode, createAutomationReadClient } from "./coven-automations-sdk.ts";
 
 type ReadClient = Pick<ReturnType<typeof createAutomationReadClient>, "occurrences">;
-
-function errorCode(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
-}
 
 /**
  * What every automation is doing right now: Coven's four scheduler inspection
@@ -33,7 +27,7 @@ export async function readAutomationInFlight(
       views[view] = (await client.occurrences({ view, limit: IN_FLIGHT_VIEW_LIMIT }, { signal })).occurrences;
     }
   } catch (error) {
-    const code = errorCode(error);
+    const code = automationErrorCode(error);
     return { kind: code === "capability_unsupported" || code === "unsupported_operation" ? "unsupported" : "unavailable" };
   }
   const folded = foldInFlight(views);

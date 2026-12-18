@@ -1,14 +1,19 @@
 "use client";
 
+import { requestAgentsNewChat } from "@/lib/agents-new-chat";
+
+import { DialogSurface } from "@opencoven/ui/components/ui/dialog-surface";
+import { DrawerLayer } from "@/components/ui/drawer-layer";
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useFocusTrap } from "@/lib/use-focus-trap";
-import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
+import { pluginBadgeState, pluginKindPresentation, type MarketplacePlugin } from "@/lib/marketplace-catalog";
 import { openExternalUrl } from "@/lib/open-external";
-import { HOME_DRAFT_KEY, writeComposerDraft } from "@/lib/use-composer-draft";
 import { promptIconName } from "@/components/prompt-snippets-modal";
 import type { PromptOption } from "@/lib/slash-prompt";
 import {
@@ -52,22 +57,6 @@ type Props = {
   onAdjustRoles?: (seed: CraftDrawerSeed) => void;
 };
 
-function kindIcon(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "ph:books";
-  if (kind === "mcp") return "ph:plug-bold";
-  if (kind === "api") return "ph:cloud-bold";
-  if (kind === "prompt") return "ph:chat-centered-text";
-  return "ph:sparkle-bold";
-}
-
-function kindLabel(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "Knowledge pack";
-  if (kind === "mcp") return "MCP server";
-  if (kind === "api") return "API";
-  if (kind === "prompt") return "Prompt pack";
-  return "Skill";
-}
-
 function detailDecisionItems(plugin: MarketplacePlugin) {
   if (plugin.unlisted) {
     return [
@@ -95,7 +84,13 @@ function detailDecisionItems(plugin: MarketplacePlugin) {
   const requiredFields = plugin.requiredConfig.length;
   const capabilities = plugin.capabilities.length > 0 ? plugin.capabilities : plugin.keywords;
   const roles = [...new Set(plugin.roleAffinity.flatMap((entry) => entry.roles).filter(Boolean))];
-  const setup = !plugin.available
+  const setup = plugin.withdrawn
+    ? {
+      icon: "ph:warning" as const,
+      value: "Withdrawn",
+      detail: "The Marketplace no longer offers this listing.",
+    }
+    : !plugin.available
     ? {
       icon: "ph:warning" as const,
       value: "Unavailable",
@@ -280,23 +275,16 @@ function DraftCraftDetail({
     },
   }), [craft, plugin, prompts.length, skills.length, workflows.length]);
 
-  const refineInChat = useCallback(() => {
+  const openDraftChat = useCallback((
+    buildPrompt: (input: CraftDraftBriefInput) => string,
+    announcement: string,
+  ) => {
     window.dispatchEvent(
       new CustomEvent("cave:agents-new-chat", {
-        detail: { initialPrompt: buildCraftRefinePrompt(briefInput()) },
+        detail: { initialPrompt: buildPrompt(briefInput()) },
       }),
     );
-    announce("Opened a chat to refine this draft.", "polite");
-    onClose();
-  }, [announce, briefInput, onClose]);
-
-  const prepareForCatalog = useCallback(() => {
-    window.dispatchEvent(
-      new CustomEvent("cave:agents-new-chat", {
-        detail: { initialPrompt: buildCraftPublishPrompt(briefInput()) },
-      }),
-    );
-    announce("Opened a chat to prepare the catalog PR.", "polite");
+    announce(announcement, "polite");
     onClose();
   }, [announce, briefInput, onClose]);
 
@@ -321,8 +309,8 @@ function DraftCraftDetail({
   }, [announce, onClose, onDeleted, plugin.displayName, plugin.draftId, plugin.id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -345,9 +333,7 @@ function DraftCraftDetail({
               <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close Craft draft" onClick={onClose} />
         </div>
 
         {/* Lifecycle strip (docs/craft-ux.md F8): where this draft stands and
@@ -377,17 +363,14 @@ function DraftCraftDetail({
               <Icon name="ph:seal-check" width={13} aria-hidden /> Install plan resolves against the catalog.
             </span>
           ) : (
-            <details>
-              <summary>
-                {planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
-                verify until publication
-              </summary>
-              <ul>
+            <Disclosure summary={<>{planState.diagnostics.length} local {planState.diagnostics.length === 1 ? "reference" : "references"} can&apos;t
+                verify until publication</>}>
+              <DisclosureList>
                 {planState.diagnostics.map((diagnostic) => (
                   <li key={diagnostic}>{diagnostic}</li>
                 ))}
-              </ul>
-            </details>
+              </DisclosureList>
+            </Disclosure>
           )}
         </div>
 
@@ -423,7 +406,7 @@ function DraftCraftDetail({
             variant="secondary"
             size="sm"
             leadingIcon="ph:chat-circle-dots"
-            onClick={refineInChat}
+            onClick={() => openDraftChat(buildCraftRefinePrompt, "Opened a chat to refine this draft.")}
             title="Open a chat where a familiar adjusts the bundle (recreate-and-replace)"
           >
             Refine in chat
@@ -432,7 +415,7 @@ function DraftCraftDetail({
             variant="ghost"
             size="sm"
             leadingIcon="ph:git-pull-request"
-            onClick={prepareForCatalog}
+            onClick={() => openDraftChat(buildCraftPublishPrompt, "Opened a chat to prepare the catalog PR.")}
             title="Open a chat that prepares the human-reviewed catalog PR"
           >
             Prepare for catalog
@@ -455,8 +438,8 @@ function DraftCraftDetail({
             {armedDelete ? "Really delete?" : "Delete draft"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 
@@ -485,24 +468,20 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
   }, [plugin.id]);
   useFocusTrap(true, ref, { onEscape: onClose });
 
-  // "Try it" hands the template body to the Home composer: write its draft
-  // slot, close the detail, and navigate Home. Race-free — Home reads the
-  // draft at mount and it is unmounted while the marketplace shows, so there
-  // is no live composer to clobber; Tab-cycling picks up any placeholders on
-  // arrival (cave-1f9h).
   const handleTryPrompt = useCallback(
     (body: string) => {
-      writeComposerDraft(HOME_DRAFT_KEY, body);
+      requestAgentsNewChat({ initialDraft: body });
       onClose();
-      window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } }));
     },
     [onClose],
   );
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
+  const kind = pluginKindPresentation(plugin.kind, "detail");
+  const kindLabel = plugin.unlisted ? "Installed item" : kind.label;
   const decisionItems = detailDecisionItems(plugin);
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--backdrop-scrim)]" onClick={onClose}>
-      <div
+    <DrawerLayer onClose={onClose}>
+      <DialogSurface
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -525,9 +504,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="focus-ring rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-            <Icon name="ph:x" width={16} />
-          </button>
+          <IconButton icon="ph:x" size="lg" aria-label="Close listing details" onClick={onClose} />
         </div>
 
         {plugin.description ? <p className="text-[length:var(--text-base)] text-[var(--text-primary)]">{plugin.description}</p> : null}
@@ -535,6 +512,17 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
             Catalog details unavailable. This installed record is preserved from your local Cave configuration.
           </p>
+        ) : null}
+
+        {plugin.withdrawn ? (
+          <Section title="Withdrawn">
+            <p className="text-[length:var(--text-sm)] text-[var(--text-primary)]">{plugin.withdrawn.reason}</p>
+            {plugin.installed ? (
+              <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                Removing it here clears Cave’s record only. If you copied its command into a runtime’s MCP config, delete that entry too.
+              </p>
+            ) : null}
+          </Section>
         ) : null}
 
         <div className="marketplace-detail__decision-grid" aria-label="Install decision summary">
@@ -552,8 +540,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
 
         <div className="flex flex-wrap gap-2 text-[length:var(--text-xs)] text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
-            <Icon name={kindIcon(plugin.kind)} width={11} aria-hidden />{" "}
-            {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)}
+            <Icon name={kind.icon} width={11} aria-hidden />{" "}
+            {kindLabel}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
             <Icon name={plugin.unlisted ? "ph:folder-open" : "ph:seal-check"} width={11} aria-hidden />{" "}
@@ -562,7 +550,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           {plugin.policy.authentication === "ON_INSTALL" ? (
             <span className="rounded-full border border-[var(--border-hairline)] px-2 py-0.5">Auth on install</span>
           ) : null}
-          {plugin.requiresSetup ? (
+          {plugin.requiresSetup && !plugin.withdrawn ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
               <Icon name="ph:warning" width={11} aria-hidden /> Needs setup
             </span>
@@ -598,7 +586,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           </Section>
         ) : null}
 
-        {plugin.requiresSetup ? (
+        {plugin.requiresSetup && !plugin.withdrawn ? (
           <Section title="Required configuration">
             <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
               This plugin needs credentials before it can run. Adding it now records your choice; credential setup is a later step.
@@ -673,8 +661,8 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
             <Button variant="primary" fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
           )}
         </div>
-      </div>
-    </div>
+      </DialogSurface>
+    </DrawerLayer>
   );
 }
 

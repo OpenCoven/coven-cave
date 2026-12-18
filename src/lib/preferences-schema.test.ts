@@ -1,5 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   applyPreferencesPatch,
@@ -20,6 +22,10 @@ assert.equal(defaults.appearance.fonts.sans, "inter");
 assert.equal(defaults.appearance.datetime.clock, "12h");
 assert.equal(defaults.general.celebrations, true, "progression celebrations default on");
 assert.equal(defaults.phone.mobileMode, true);
+assert.equal(defaults.appearance.splashCursor, false);
+assert.equal(normalizeCavePreferences({ appearance: {} }).appearance.splashCursor, false);
+assert.equal(applyPreferencesPatch(defaults, validatePreferencesPatch({ appearance: { splashCursor: true } })).appearance.splashCursor, true);
+assert.throws(() => validatePreferencesPatch({ appearance: { splashCursor: "true" } }), PreferencesValidationError);
 
 const fullPatch = validatePreferencesPatch({
   appearance: {
@@ -79,7 +85,7 @@ assert.equal(
 
 const selectedAgain = applyPreferencesPatch(
   tokensPublished,
-  validatePreferencesPatch({ appearance: { theme: { id: "tide", modePreference: "dark" } } }),
+  validatePreferencesPatch({ appearance: { theme: { id: "claymorphism", modePreference: "dark" } } }),
   new Date("2026-07-11T12:02:00.000Z"),
 );
 assert.equal(selectedAgain.appearance.theme.selectionRevision, 3);
@@ -213,8 +219,23 @@ assert.equal(Object.hasOwn(legacyPatch, "authToken"), false);
 const codexRenamePatch = legacyStorageToPreferencesPatch({ "coven-theme": "openai" });
 assert.equal(codexRenamePatch.appearance?.theme?.id, "codex");
 
+// Retired themes (#6724): a saved pick, a stale client's patch and the legacy
+// sky alias of Tide all land on the default instead of failing validation.
+for (const retired of ["tide", "sky", "pastel-dreams", "snow", "contrast", "solstice"]) {
+  assert.equal(
+    legacyStorageToPreferencesPatch({ "coven-theme": retired }).appearance?.theme?.id,
+    "coven",
+    `stored ${retired} falls back to Coven`,
+  );
+  assert.equal(
+    validatePreferencesPatch({ appearance: { theme: { id: retired } } }).appearance?.theme?.id,
+    "coven",
+    `a ${retired} patch falls back to Coven`,
+  );
+}
+
 const compatibilityCache = preferencesToLegacyStorage(selectedAgain);
-assert.equal(compatibilityCache["coven-theme"], "tide");
+assert.equal(compatibilityCache["coven-theme"], "claymorphism");
 assert.equal(compatibilityCache["cave:font:sans"], "source-sans-3");
 assert.equal(compatibilityCache["cave:datetime-clock"], "24h");
 assert.equal(Object.keys(compatibilityCache).some((key) => /token|secret|credential/i.test(key)), false);
@@ -333,7 +354,7 @@ assert.equal(
   "an unknown style still defaults to image",
 );
 assert.equal(
-  normalizeCavePreferences({ appearance: { backdrop: { style: "blaze", enabled: true } } })
+  normalizeCavePreferences({ appearance: { backdrop: { style: "waves", enabled: true } } })
     .appearance.backdrop.enabled,
   true,
   "the off coercion leaves the other styles' enablement alone",
@@ -388,16 +409,16 @@ console.log("preferences-schema.test.ts: ok");
 // ── Backdrop style option set (cave-99s9) ────────────────────────────────────
 // "image" is the compatible default; unknown styles normalize back to it, the
 // strict patch path rejects them, and the legacy mirror round-trips the choice.
-assert.equal(defaults.appearance.backdrop.style, "image");
+assert.equal(defaults.appearance.backdrop.style, "off");
 {
-  const normalized = normalizeCavePreferences({ appearance: { backdrop: { style: "blaze" } } });
-  assert.equal(normalized.appearance.backdrop.style, "blaze");
+  const normalized = normalizeCavePreferences({ appearance: { backdrop: { style: "waves" } } });
+  assert.equal(normalized.appearance.backdrop.style, "waves");
   const coerced = normalizeCavePreferences({ appearance: { backdrop: { style: "confetti" } } });
   assert.equal(coerced.appearance.backdrop.style, "image", "unknown styles fall back to image");
 }
 {
-  const patch = validatePreferencesPatch({ appearance: { backdrop: { style: "blaze" } } });
-  assert.equal(patch.appearance?.backdrop?.style, "blaze");
+  const patch = validatePreferencesPatch({ appearance: { backdrop: { style: "waves" } } });
+  assert.equal(patch.appearance?.backdrop?.style, "waves");
   assert.throws(
     () => validatePreferencesPatch({ appearance: { backdrop: { style: "confetti" } } }),
     PreferencesValidationError,
@@ -406,11 +427,11 @@ assert.equal(defaults.appearance.backdrop.style, "image");
 }
 {
   const prefs = createDefaultPreferences(true);
-  prefs.appearance.backdrop.style = "blaze";
+  prefs.appearance.backdrop.style = "waves";
   const mirrored = preferencesToLegacyStorage(prefs);
-  assert.equal(JSON.parse(mirrored["cave:backdrop:v1"]).style, "blaze", "legacy mirror carries the style");
+  assert.equal(JSON.parse(mirrored["cave:backdrop:v1"]).style, "waves", "legacy mirror carries the style");
   const imported = legacyStorageToPreferencesPatch(mirrored);
-  assert.equal(imported.appearance?.backdrop?.style, "blaze", "legacy import restores the style");
+  assert.equal(imported.appearance?.backdrop?.style, "waves", "legacy import restores the style");
 }
 
 // ── GitHub organization scope (issue #3701) ──────────────────────────────────
@@ -445,6 +466,31 @@ assert.equal(defaults.appearance.backdrop.style, "image");
   assert.deepEqual(scoped.github.orgScope, ["OpenCoven"]);
   const cleared = applyPreferencesPatch(scoped, { github: { orgScope: [] } });
   assert.deepEqual(cleared.github.orgScope, [], "empty patch clears back to all");
+}
+
+// ── Your own pull requests in Reviews (#5930) ───────────────────────────────
+{
+  // "Include my pull requests in Reviews" defaults ON, normalized `!== false`:
+  // only an explicit false turns it off.
+  assert.equal(createDefaultPreferences(false).github.reviewOwnPrs, true);
+  assert.equal(normalizeCavePreferences({}).github.reviewOwnPrs, true, "absent → own PRs included");
+  assert.equal(normalizeCavePreferences({ github: { reviewOwnPrs: "no" } }).github.reviewOwnPrs, true);
+  assert.equal(normalizeCavePreferences({ github: { reviewOwnPrs: false } }).github.reviewOwnPrs, false);
+}
+{
+  // Patch validation: a boolean only; the automatic-review keys do not exist
+  // until the watcher can ship (#5930 part 2 is blocked), so they are refused.
+  assert.deepEqual(validatePreferencesPatch({ github: { reviewOwnPrs: false } }).github, { reviewOwnPrs: false });
+  assert.throws(() => validatePreferencesPatch({ github: { reviewOwnPrs: "true" } }), PreferencesValidationError);
+  assert.throws(() => validatePreferencesPatch({ github: { autoReviewOwnPrs: true } }), PreferencesValidationError);
+}
+{
+  // A partial github patch leaves the other github keys alone.
+  const off = applyPreferencesPatch(createDefaultPreferences(true), { github: { reviewOwnPrs: false } });
+  assert.equal(off.github.reviewOwnPrs, false);
+  assert.deepEqual(off.github.orgScope, [], "untouched keys keep their values");
+  const scoped = applyPreferencesPatch(off, { github: { orgScope: ["OpenCoven"] } });
+  assert.equal(scoped.github.reviewOwnPrs, false, "an orgScope patch keeps reviewOwnPrs");
 }
 {
   // ── Daemon automation (cave-bqywj) ──────────────────────────────────────
@@ -704,4 +750,56 @@ assert.equal(defaults.appearance.backdrop.style, "image");
   assert.equal(on.general.celebrations, true, "turning it on leaves other general preferences alone");
   const off = applyPreferencesPatch(on, validatePreferencesPatch({ general: { quickChatShortcut: false } }));
   assert.equal(off.general.quickChatShortcut, false, "and back off");
+}
+
+{
+  // The workflow builder studio is an explicit opt-in while #6396 keeps new
+  // surfaces out of the default product (#6821).
+  assert.equal(normalizeCavePreferences({}).general.workflowBuilder, false, "off by default");
+  assert.equal(
+    normalizeCavePreferences({ general: { workflowBuilder: 1 } }).general.workflowBuilder,
+    false,
+    "only a literal true turns it on",
+  );
+  const on = applyPreferencesPatch(
+    normalizeCavePreferences({}),
+    validatePreferencesPatch({ general: { workflowBuilder: true } }),
+  );
+  assert.equal(on.general.workflowBuilder, true);
+  assert.equal(on.general.quickChatShortcut, false, "other general preferences stay put");
+  assert.throws(() => validatePreferencesPatch({ general: { workflowBuilder: "yes" } }));
+}
+
+for (const style of ["waves", "letter-glitch"]) {
+  const patch = validatePreferencesPatch({ appearance: { backdrop: { style, enabled: true } } });
+  const saved = applyPreferencesPatch(defaults, patch);
+  assert.equal(normalizeCavePreferences(saved).appearance.backdrop.style, style);
+  assert.equal(legacyStorageToPreferencesPatch(preferencesToLegacyStorage(saved)).appearance.backdrop.style, style);
+}
+
+for (const style of ["blaze", "galaxy", "ripple"]) {
+  const saved = { style, enabled: true };
+  const normalized = normalizeCavePreferences({ appearance: { backdrop: saved } }).appearance.backdrop;
+  assert.equal(normalized.style, "off");
+  assert.equal(normalized.enabled, false);
+  assert.deepEqual(legacyStorageToPreferencesPatch({ "cave:backdrop:v1": JSON.stringify(saved) }).appearance?.backdrop, { style: "off", enabled: false });
+}
+
+{
+  // The packaged-runtime smoke restarts the sidecar and compares `general` as a
+  // whole, so it must patch every general preference. Only release validation
+  // builds that runtime: v0.5.25-rc.1's smoke failed on workflowBuilder, which
+  // landed without it. Catch the gap here, in ordinary PR CI.
+  const smoke = readFileSync(
+    path.join(process.cwd(), "scripts", "sidecar-runtime-smoke.mjs"),
+    "utf8",
+  );
+  const patchLine = smoke.match(/^\s*general: \{([^}]*)\},$/m);
+  assert.ok(patchLine, "the sidecar smoke patches general preferences on one line");
+  const patched = [...patchLine[1].matchAll(/(\w+):/g)].map((match) => match[1]).sort();
+  assert.deepEqual(
+    patched,
+    Object.keys(normalizeCavePreferences({}).general).sort(),
+    "scripts/sidecar-runtime-smoke.mjs must patch every general preference",
+  );
 }

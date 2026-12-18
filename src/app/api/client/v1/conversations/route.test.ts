@@ -17,7 +17,11 @@ import { createClientV1RateLimiter } from "@/lib/server/client-v1/rate-limit.ts"
 import { listClientV1Conversations, type ClientV1ReadSources } from "@/lib/server/client-v1/read-sources.ts";
 import { createClientV1Runtime, type ClientV1Runtime } from "@/lib/server/client-v1/runtime.ts";
 import { createClientV1HpkeTestClient } from "@/lib/server/client-v1/testing/hpke-client.ts";
-import { withClientV1HpkeRouteTestAuthority } from "@/lib/server/client-v1/testing/route-authority.ts";
+import {
+  clientV1RouteRuntimeFixture,
+  withClientV1HpkeRouteTestAuthority,
+} from "@/lib/server/client-v1/testing/route-authority.ts";
+import { clientV1ReadSourcesFixture } from "@/lib/server/client-v1/testing/read-sources.ts";
 import { LOCAL_PEER_HEADER } from "@/proxy-helpers.ts";
 
 import { createClientV1ConversationsGetHandler } from "./route.ts";
@@ -49,18 +53,10 @@ const LEDGER: ConversationSummary[] = [
 ];
 
 function sources(overrides: Partial<ClientV1ReadSources> = {}): ClientV1ReadSources {
-  const unsupported = async (): Promise<never> => {
-    throw new Error("unsupported read source for this route");
-  };
-  return {
-    listFamiliars: unsupported,
-    listProjects: unsupported,
+  return clientV1ReadSourcesFixture({
     listConversations: async () => LEDGER,
-    loadConversation: unsupported,
-    loadFamiliarContract: unsupported,
-    readFamiliarAnalytics: unsupported,
     ...overrides,
-  };
+  });
 }
 
 function request(query = "", headers: Record<string, string> = {}): Request {
@@ -69,23 +65,7 @@ function request(query = "", headers: Record<string, string> = {}): Request {
   });
 }
 
-async function withRuntime<T>(
-  scopes: ("chat:read" | "chat:write")[],
-  body: (runtime: ClientV1Runtime, bearer: string) => Promise<T>,
-): Promise<T> {
-  const root = await mkdtemp(scratchPrefix);
-  try {
-    const runtime = createClientV1Runtime({ credentialRoot: root, loopbackSecret: STAMP });
-    const issued = await runtime.credentialStore.issue({
-      appName: "OpenCoven Chat",
-      installationId: "chat-install-1",
-      scopes,
-    });
-    return await body(runtime, issued.bearer);
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
-}
+const withRuntime = clientV1RouteRuntimeFixture(scratchPrefix, STAMP);
 
 test("conversations are served most-recently-created first, id breaking the tie", async () => {
   await withRuntime(["chat:read"], async (runtime, bearer) => {

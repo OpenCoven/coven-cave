@@ -106,46 +106,33 @@ export function readDateTimePrefs(): DateTimePrefs {
 
 // ── Mutators (always go through these so listeners fire) ────────────────────────
 
-export function setClockFormat(value: ClockFormat): void {
-  const clock = normalizeClock(value);
-  updateAppPreferences({ appearance: { datetime: { clock } } });
+function updateDateTimePreference<Key extends keyof DateTimePrefs>(
+  key: Key,
+  storageKey: string,
+  value: NonNullable<DateTimePrefs[Key]>,
+): void {
+  updateAppPreferences({ appearance: { datetime: { [key]: value } } });
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(DATETIME_CLOCK_KEY, clock);
+      window.localStorage.setItem(storageKey, value);
     } catch {
-      /* storage unavailable — keep the in-memory pick */
+      // The in-memory pick still applies when storage is unavailable.
     }
   }
-  snapshot = { ...getSnapshot(), clock };
+  snapshot = { ...getSnapshot(), [key]: value };
   notify();
+}
+
+export function setClockFormat(value: ClockFormat): void {
+  updateDateTimePreference("clock", DATETIME_CLOCK_KEY, normalizeClock(value));
 }
 
 export function setDateFormat(value: DateFormat): void {
-  const date = normalizeDate(value);
-  updateAppPreferences({ appearance: { datetime: { date } } });
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(DATETIME_DATE_KEY, date);
-    } catch {
-      /* storage unavailable — keep the in-memory pick */
-    }
-  }
-  snapshot = { ...getSnapshot(), date };
-  notify();
+  updateDateTimePreference("date", DATETIME_DATE_KEY, normalizeDate(value));
 }
 
 export function setDensityFormat(value: DensityFormat): void {
-  const density = normalizeDensity(value);
-  updateAppPreferences({ appearance: { datetime: { density } } });
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(DATETIME_DENSITY_KEY, density);
-    } catch {
-      /* storage unavailable — keep the in-memory pick */
-    }
-  }
-  snapshot = { ...getSnapshot(), density };
-  notify();
+  updateDateTimePreference("density", DATETIME_DENSITY_KEY, normalizeDensity(value));
 }
 
 // ── Cross-tab + cross-component sync ────────────────────────────────────────────

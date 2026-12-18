@@ -17,10 +17,10 @@
 import React from "react";
 import { Group, Panel, Separator, usePanelRef } from "react-resizable-panels";
 import { SeparatorHandle } from "@/components/ui/separator-handle";
-import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Icon } from "@/lib/icon";
 import {
-  PAGE_DRAG_START,
-  PAGE_DRAG_END,
+  listenForPageDrag,
   type PageDragDetail,
 } from "@/lib/page-drag";
 import {
@@ -109,14 +109,14 @@ export function DetailSplitHost({
     setPreviewTileId(null);
   }, []);
 
-  const toggleFocusedPane = React.useCallback(() => {
+  const toggleFocusedPane = React.useCallback((id: string) => {
     if (pinnedTileId) {
       setPinnedTileId(null);
       setPreviewTileId(null);
       return;
     }
-    pinTile(activeTileId);
-  }, [activeTileId, pinTile, pinnedTileId]);
+    pinTile(id);
+  }, [pinTile, pinnedTileId]);
 
   // ---- Drag-to-split drop zone -------------------------------------------
   const [pageDrag, setPageDrag] = React.useState<PageDragDetail | null>(null);
@@ -124,20 +124,12 @@ export function DetailSplitHost({
 
   React.useEffect(() => {
     if (!enableDrop) return;
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<PageDragDetail>).detail;
+    return listenForPageDrag((detail) => {
       if (detail?.mode) setPageDrag(detail);
-    };
-    const onEnd = () => {
+    }, () => {
       setPageDrag(null);
       setHoverSide(null);
-    };
-    window.addEventListener(PAGE_DRAG_START, onStart);
-    window.addEventListener(PAGE_DRAG_END, onEnd);
-    return () => {
-      window.removeEventListener(PAGE_DRAG_START, onStart);
-      window.removeEventListener(PAGE_DRAG_END, onEnd);
-    };
+    });
   }, [enableDrop]);
 
   const handleDrop = (side: "left" | "right") => (e: React.DragEvent) => {
@@ -201,7 +193,7 @@ export function DetailSplitHost({
     observer.observe(group);
     updateWidth();
     return () => observer.disconnect();
-  }, [hasSplit]);
+  }, [hasSplit, secondaryTiles.length]);
 
   const onSecondaryResize = React.useCallback(
     (size: { asPercentage: number }) => {
@@ -330,6 +322,31 @@ export function DetailSplitHost({
     </div>
   ) : null;
 
+  function paneHeader(tile: DetailSplitTile, closeLabel?: string) {
+    const focusLabel = pinnedTileId ? "Show all panes" : tile.id === "primary" ? "Focus current pane" : `Focus ${tile.title} pane`;
+    return (
+      <header className="split-host__pane-head">
+        <span className="split-host__pane-title">
+          <Icon name={tile.id === "primary" ? "ph:rows" : "ph:columns"} width={14} aria-hidden />
+          {tile.title}
+        </span>
+        <span className="split-host__pane-actions">
+          <IconButton
+            size="lg"
+            icon={pinnedTileId ? "ph:arrows-in" : "ph:arrows-out"}
+            aria-label={focusLabel}
+            title={focusLabel}
+            aria-pressed={pinnedTileId === tile.id}
+            onClick={() => toggleFocusedPane(tile.id)}
+          />
+          {closeLabel && (
+            <IconButton icon="ph:x" size="lg" title={closeLabel} aria-label={closeLabel} onClick={() => onCloseTile(tile.id)} />
+          )}
+        </span>
+      </header>
+    );
+  }
+
   const secondaryPanel = legacySecondaryTile ? (
     <Panel
       id="split-secondary"
@@ -348,23 +365,7 @@ export function DetailSplitHost({
         aria-label={`${legacySecondaryTile.title} (split)`}
         onPointerDownCapture={() => setActiveTileId(legacySecondaryTile.id)}
       >
-        <header className="split-host__pane-head">
-          <span className="split-host__pane-title">
-            <Icon name="ph:columns" width={14} height={14} aria-hidden />
-            {legacySecondaryTile.title}
-          </span>
-          <span className="split-host__pane-actions">
-            <button
-              type="button"
-              className="split-host__pane-btn split-host__pane-close"
-              title="Close split"
-              aria-label="Close split"
-              onClick={() => onCloseTile(legacySecondaryTile.id)}
-            >
-              <Icon name="ph:x" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} aria-hidden />
-            </button>
-          </span>
-        </header>
+        {paneHeader(legacySecondaryTile, "Close split")}
         <div className="split-host__pane-body">{legacySecondaryTile.content}</div>
       </section>
     </Panel>
@@ -386,6 +387,7 @@ export function DetailSplitHost({
         aria-label="Current pane"
         onPointerDownCapture={() => setActiveTileId("primary")}
       >
+        {paneHeader(primaryTile)}
         <div className="split-host__pane-body">{primary}</div>
       </section>
     </Panel>
@@ -401,25 +403,7 @@ export function DetailSplitHost({
         aria-label={isPrimary ? tile.title : `${tile.title} (split)`}
         onPointerDownCapture={() => setActiveTileId(tile.id)}
       >
-        <header className="split-host__pane-head">
-          <span className="split-host__pane-title">
-            <Icon name={isPrimary ? "ph:rows" : "ph:columns"} width={14} height={14} aria-hidden />
-            {tile.title}
-          </span>
-          {!isPrimary ? (
-            <span className="split-host__pane-actions">
-              <button
-                type="button"
-                className="split-host__pane-btn split-host__pane-close"
-                title="Close split"
-                aria-label={`Close ${tile.title} split`}
-                onClick={() => onCloseTile(tile.id)}
-              >
-                <Icon name="ph:x" width={CAVE_ICON_SIZE.shellToggle} height={CAVE_ICON_SIZE.shellToggle} aria-hidden />
-              </button>
-            </span>
-          ) : null}
-        </header>
+        {paneHeader(tile, isPrimary ? undefined : `Close ${tile.title} split`)}
         <div className="split-host__pane-body">{tile.content}</div>
       </section>
     );
@@ -490,6 +474,7 @@ export function DetailSplitHost({
           <>
             {mobileSwitcher}
             <Group
+              elementRef={groupElRef}
               // Remount on tile-set changes (cave-hivd): RRP squeezes a panel
               // ADDED to a live group below its pixel min (only fresh mounts
               // and drags respect it), which crushed late tiles to ~110px
@@ -526,24 +511,6 @@ export function DetailSplitHost({
       ) : (
         primary
       )}
-
-      {hasSplit ? (
-        <button
-          type="button"
-          className="focus-ring split-host__focus-trigger"
-          aria-pressed={Boolean(pinnedTileId)}
-          aria-label={pinnedTileId ? "Show all panes" : "Focus current pane"}
-          title={pinnedTileId ? "Show all panes" : "Focus current pane"}
-          onClick={toggleFocusedPane}
-        >
-          <Icon
-            name={pinnedTileId ? "ph:arrows-in-simple" : "ph:corners-out"}
-            width={14}
-            height={14}
-            aria-hidden
-          />
-        </button>
-      ) : null}
 
       {pinnedTileId ? (
         <div
@@ -585,43 +552,25 @@ export function DetailSplitHost({
       {guide}
 
       {pageDrag ? (
-        <div className="split-dropzone" data-active="">
-          <button
-            type="button"
-            tabIndex={-1}
-            className={`split-dropzone__half split-dropzone__half--left${
-              hoverSide === "left" ? " is-hover" : ""
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setHoverSide("left");
-            }}
-            onDragLeave={() => setHoverSide((s) => (s === "left" ? null : s))}
-            onDrop={handleDrop("left")}
-          >
-            <span className="split-dropzone__hint">
-              <Icon name="ph:columns" width={20} height={20} aria-hidden />
-              Open {pageDrag.label} left
-            </span>
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            className={`split-dropzone__half split-dropzone__half--right${
-              hoverSide === "right" ? " is-hover" : ""
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setHoverSide("right");
-            }}
-            onDragLeave={() => setHoverSide((s) => (s === "right" ? null : s))}
-            onDrop={handleDrop("right")}
-          >
-            <span className="split-dropzone__hint">
-              <Icon name="ph:columns" width={20} height={20} aria-hidden />
-              Open {pageDrag.label} right
-            </span>
-          </button>
+        <div aria-hidden="true" className="split-dropzone">
+          {(["left", "right"] as const).map(side => (
+            <div
+              key={side}
+              className="split-dropzone__half"
+              data-hovered={hoverSide === side || undefined}
+              onDragOver={event => {
+                event.preventDefault();
+                setHoverSide(side);
+              }}
+              onDragLeave={() => setHoverSide(current => current === side ? null : current)}
+              onDrop={handleDrop(side)}
+            >
+              <span className="split-dropzone__hint">
+                <Icon name="ph:columns" width={20} height={20} aria-hidden />
+                Open {pageDrag.label} {side}
+              </span>
+            </div>
+          ))}
         </div>
       ) : null}
     </>

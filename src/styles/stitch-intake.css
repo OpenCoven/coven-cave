@@ -1,0 +1,13 @@
+.stitch-intake { height: 100%; min-height: 0; overflow: auto; container-type: inline-size; }
+.stitch-intake__page { width: 100%; max-width: 48rem; box-sizing: border-box; margin-inline: auto; padding: clamp(var(--space-4), 5cqi, var(--space-10)); display: grid; align-content: start; gap: var(--space-5); }
+.stitch-intake__header h2 { font: 500 var(--text-display) / var(--leading-tight) var(--font-serif); color: var(--text-primary); }
+.stitch-intake__header p { margin-block-start: var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); }
+.stitch-intake__section, .stitch-intake__source, .stitch-intake__thread { display: grid; min-width: 0; gap: var(--space-3); }
+.stitch-intake__source { padding: var(--space-4); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); background: var(--bg-raised); }
+.stitch-intake__source h3, .stitch-intake__thread h3 { font-weight: 600; font-size: var(--text-sm); color: var(--text-primary); }
+.stitch-intake :is(input, textarea, select) { background: var(--bg-base); border-radius: var(--radius-control); min-height: var(--touch-target); padding-inline: var(--space-3); }
+.stitch-intake [role="group"] button { min-height: var(--space-8); border-radius: var(--radius-control); }
+.stitch-intake .ui-disclosure__body label { display: block; margin-block-start: var(--space-3); }
+.stitch-intake__count { margin-inline-start: var(--space-1); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.stitch-intake__footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border-top: 1px solid var(--border-hairline); padding-top: var(--space-4); }
+@media (pointer: coarse) { .stitch-intake [role="group"] button, .stitch-intake__footer button { min-height: var(--touch-target); } }

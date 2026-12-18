@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/lib/icon";
+
 import { useEffect, useState } from "react";
 
 /* ─────────────────────────────────────────────────────────
@@ -55,7 +57,7 @@ export function ContextCards() {
         >
           <div className="primitive-card-bar flex items-center gap-2.5 border-b border-bui-line">
             <span className="flex min-w-0 items-center gap-1.5 text-[length:var(--text-base)] font-medium text-bui-ink">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+              <Icon name="ph:text-align-left" width={11} height={11} />
               <span className="truncate">{chunk.title}</span>
             </span>
             <span className="ml-auto shrink-0 text-[length:var(--text-sm)] text-bui-ink-3 tabular-nums">{chunk.chars}</span>
@@ -79,7 +81,7 @@ export function ContextCards() {
                 {chunk.badge}
               </span>
               {chunk.source}
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M7 7h10v10" /></svg>
+              <Icon name="ph:arrow-up-right" width={9} height={9} />
             </span>
           </div>
         </div>

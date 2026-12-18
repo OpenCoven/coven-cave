@@ -17,6 +17,9 @@ assert.match(cardSource, /plugin\.unlisted/, "cards recognize unlisted local ins
 assert.match(cardSource, /Installed item/, "unlisted cards do not pretend to be catalog Skills");
 assert.doesNotMatch(source, /plugin\.unlisted[\s\S]{0,800}Primary ways this listing extends a familiar/, "unlisted detail does not invent capability fit");
 
+assert.match(source, /plugin\.withdrawn\.reason/, "detail says why a listing was withdrawn");
+assert.match(cardSource, /plugin\.withdrawn\.reason/, "cards say why a listing was withdrawn");
+
 // ── Previews replace bare ids ────────────────────────────────────────────────
 assert.match(
   source,
@@ -46,12 +49,12 @@ assert.match(
 // ── Try it → Home composer draft + navigate ──────────────────────────────────
 assert.match(
   source,
-  /writeComposerDraft\(HOME_DRAFT_KEY, body\)/,
-  "Try it writes the template body into the Home composer draft slot",
+  /requestAgentsNewChat\(\{ initialDraft: body \}\)/,
+  "Try it opens Chat with an editable template draft",
 );
 assert.match(
   source,
-  /new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "home" \} \}\)/,
+  /initialDraft: body/,
   "Try it navigates Home so the placeholder Tab flow picks up on arrival",
 );
 assert.match(

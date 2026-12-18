@@ -62,6 +62,8 @@ export function CovenComposerBar({
   modeLocked,
   byId,
   queued,
+  needsReview,
+  onReviewQueued,
   onDiscardQueued,
 }: {
   routing: CovenComposerRouting;
@@ -72,6 +74,8 @@ export function CovenComposerBar({
   byId: Map<string, ResolvedFamiliar>;
   /** Draft held until the active run finishes. */
   queued: string | null;
+  needsReview?: boolean;
+  onReviewQueued?: () => void;
   onDiscardQueued: () => void;
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
@@ -83,8 +87,13 @@ export function CovenComposerBar({
         <div className="coven-queued" role="status">
           <Icon name="ph:clock" width={12} height={12} aria-hidden />
           <span className="coven-queued__text">
-            Queued — sends when this run finishes: “{queued}”
+            {needsReview ? "Review before sending" : "Queued"} · “{queued}”
           </span>
+          {needsReview && (
+            <button type="button" className="coven-queued__discard focus-ring" onClick={onReviewQueued} disabled={!onReviewQueued}>
+              Edit queued message
+            </button>
+          )}
           <button
             type="button"
             className="coven-queued__discard focus-ring"

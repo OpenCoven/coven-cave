@@ -1,5 +1,6 @@
 // @ts-nocheck — react-test-renderer ships no types; rendered picker behavior test.
 import { act, create } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { describe, expect, test, vi } from "vitest";
 
 import { CodeSessionPicker } from "./code-session-picker";
@@ -19,15 +20,6 @@ vi.mock("@/components/ui/popover", () => ({
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: unknown): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textContent).join("");
-  if (node && typeof node === "object" && "children" in node) {
-    return textContent((node as { children: unknown }).children);
-  }
-  return "";
-}
 
 const QUEUE = {
   reviewableCount: 2,
@@ -88,7 +80,7 @@ describe("CodeSessionPicker neutral landing trigger", () => {
     });
 
     const trigger = renderer.root.find(
-      (node) => node.type === "button" && node.props.className === "focus-ring code-picker__trigger",
+      (node) => node.type === "button" && node.props.className?.split(" ").includes("code-picker__trigger"),
     );
     expect(textContent(trigger.children)).toContain("Search sessions");
 
@@ -137,7 +129,7 @@ describe("CodeSessionPicker neutral landing trigger", () => {
     });
 
     const trigger = renderer.root.find(
-      (node) => node.type === "button" && node.props.className === "focus-ring code-picker__trigger",
+      (node) => node.type === "button" && node.props.className?.split(" ").includes("code-picker__trigger"),
     );
 
     await act(async () => trigger.props.onClick());

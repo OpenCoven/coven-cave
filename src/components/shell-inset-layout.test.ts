@@ -47,7 +47,7 @@ assert.match(
 );
 assert.match(
   backdropCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?html\[data-backdrop-on\] \.shell-detail-panel::before\s*\{[\s\S]*?background-size:\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%,\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%;/,
+  /@media \(min-width: 1024px\)\s*\{[\s\S]*?html\[data-backdrop-on\] \.shell-detail-panel::before\s*\{[\s\S]*?background-size:\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--space-2\) 100%,\s*\n?\s*100% var\(--space-2\),\s*\n?\s*var\(--shell-detail-lead, var\(--space-2\)\) 100%;/,
   "the repaint must be four strips the width of the gutter, never a fill over the content box",
 );
 assert.match(
@@ -68,30 +68,31 @@ assert.match(
   /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-detail\s*\{[^}]*border:\s*1px solid var\(--border-hairline\);[^}]*border-radius:\s*var\(--radius-panel\);[^}]*box-shadow:/,
   "desktop main content should read as a rounded elevated panel",
 );
-// The sidepanel now gets the SAME inset treatment as the main content: a
-// tokenized margin pulls it off the shell floor, and the hairline border,
-// rounded corners, and elevation make it read as a sibling card around the
-// content rather than flush edge-to-edge. This inverts the older "nav stays
-// flush" contract — the two can never pass together.
+// One frame, one canvas. The sidepanel used to be a sibling card of the
+// content (cave-x1hk6): its own margin, hairline, radius and elevation. Beside
+// the familiar column that read as three separate boxes, so the owner asked
+// for a seamless shell: the sidepanel now sits ON the frame (the same
+// --shell-floor as the title bar and the familiar column) and only the
+// content is raised. This inverts the cave-x1hk6 contract.
 assert.match(
   shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\)\s*\{[^}]*margin:\s*var\(--space-2\);/,
-  "desktop sidepanel should keep its inset margin around the main content",
+  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-frame,\s*\.shell-body,\s*\.shell-root\s*\{\s*background:\s*var\(--shell-floor\);/,
+  "desktop frame surfaces share the frame tone",
 );
+for (const [property, value] of [["border", "0"], ["box-shadow", "none"], ["background", "transparent"]]) {
+  assert.match(
+    shellCss,
+    new RegExp(String.raw`@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav\s*\{[^}]*` + property + String.raw`:\s*` + value + ";"),
+    `desktop sidepanel sits on the frame: ${property} ${value}`,
+  );
+}
+// In the browser layout the expanded page list then takes the collapsed
+// rail's shape and tone (desktop-titlebar.css): a darker tab off the
+// window's edge, rounded toward the content.
 assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\)\s*\{[^}]*border:\s*1px solid var\(--border-hairline\);/,
-  "desktop sidepanel should keep its hairline border",
-);
-assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\)\s*\{[^}]*border-radius:\s*var\(--radius-panel\);/,
-  "desktop sidepanel should keep its rounded corners",
-);
-assert.match(
-  shellCss,
-  /@media \(min-width: 1024px\)\s*\{[\s\S]*?\.shell-nav-panel > \.shell-nav:not\(\.shell-nav--rail\)\s*\{[^}]*box-shadow:/,
-  "desktop sidepanel should keep its elevation",
+  readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8"),
+  /:root:not\(\[data-tauri-titlebar\]\) \.shell-nav-panel > \.shell-nav \{[^}]*background: color-mix\(in oklch, var\(--bg-panel\) 88%, black\);[^}]*border-start-end-radius: var\(--radius-panel\);[^}]*border-end-end-radius: var\(--radius-panel\);/,
+  "the expanded page list matches the collapsed rail's tone and rounded edge",
 );
 assert.match(
   responsiveCss,
@@ -112,82 +113,75 @@ assert.match(
 // to whether the expanded sidebar floats or sits flush, still hold, and were
 // covered nowhere else. They are kept so retiring the obsolete file is not a
 // silent loss of coverage.
-// Whitespace-tolerant on purpose. These came over with exact-spacing regexes,
-// which is a real hazard for the negative one below: if a reformat turned
-// `.shell-nav--rail {` into `.shell-nav--rail{`, the pattern would stop matching
-// and doesNotMatch would pass vacuously — the guard would go quiet exactly when
-// it still looked green. Asserting on semantics rather than spacing keeps a
-// formatting change from silently retiring the check.
 assert.match(
   shellCss,
   /\.shell-nav\s*\{[\s\S]*?overflow-y:\s*auto;/,
   "the shared sidebar remains vertically scrollable",
 );
-// The collapsed icon rail must not grow a card silhouette of its own.
-//
-// This guard used to be a regex for `.shell-nav--rail { … }` and could never
-// fire: shell-navigation.css has no such rule. Every occurrence of the class is
-// either a `:not(.shell-nav--rail)` exclusion or a descendant selector like
-// `.shell-nav--rail .code-sidebar__rail`, so the pattern matched nothing and
-// doesNotMatch passed vacuously. Rail rules could have added border-radius and
-// the test would have stayed green (cave-djfpx).
-//
-// What matters is the SUBJECT of the selector — the element the rule actually
-// styles. `:not(.shell-nav--rail)` names the rail to exclude it, and a
-// descendant rule styles a child, not the rail; neither makes the rail a card.
-function railSubjectRules(css: string): string[] {
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const rules: string[] = [];
-  const pattern = /([^{}]+)\{([^{}]*)\}/g;
-  for (const [, selectorList, body] of withoutComments.matchAll(pattern)) {
-    // Strip `:not(...)` from the WHOLE list before splitting on commas.
-    // `.shell-nav:not(.shell-nav--rail, .shell-nav--peek)` carries a comma
-    // INSIDE the parentheses, so splitting first tears it in half and leaves
-    // the fragment `.shell-nav:not(.shell-nav--rail`, whose subject still
-    // contains the class — an exclusion rule then reads as a rail-subject one.
-    // That passes today only because the rule happens not to set margin,
-    // border-radius or box-shadow; the day the expanded nav gains one, the
-    // guard fires on the wrong rule.
-    const targetsRail = selectorList
-      .replace(/:not\([^)]*\)/g, "")
-      .split(",")
-      .map((selector) => selector.trim())
-      .some((selector) => {
-        const subject = selector.split(/[\s>+~]+/).filter(Boolean).at(-1) ?? "";
-        return subject.includes(".shell-nav--rail");
-      });
-    if (targetsRail) rules.push(body);
-  }
-  return rules;
-}
-
-const CARD_DECLARATION = /(?:^|;)\s*(?:margin|border-radius|box-shadow)\s*:/;
-
-// Positive control FIRST. A guard that cannot fail is worse than no guard,
-// because it reads as coverage — which is exactly how the previous version
-// survived. If this stops matching, the extractor broke and every assertion
-// below it is meaningless.
-const railProbe = railSubjectRules(`
-  @media (min-width: 1024px) {
-    .shell-nav-panel > .shell-nav--rail { box-shadow: 0 1px 2px black; }
-  }
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail) { border-radius: 8px; }
-  .shell-nav--rail .code-sidebar__rail { border-radius: 8px; }
-  .shell-nav-panel > .shell-nav:not(.shell-nav--rail, .shell-nav--peek) { border-radius: 8px; }
-`);
-assert.equal(
-  railProbe.length,
-  1,
-  "extractor selects rail-subject rules inside at-rules without selecting exclusions or descendants",
+// The frame's row and main wrappers exist for the desktop familiar column.
+// Without the column they must take no box: an extra flex layer around the
+// title bar and body stalled WebKit (iPhone) once a dialog opened, so Escape
+// and Close stopped closing the image preview (#6794).
+const titlebarCss = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+assert.match(
+  titlebarCss,
+  /\.shell-frame__row,\s*\.shell-frame__main\s*\{\s*display:\s*contents;/,
+  "the frame wrappers are boxless unless the familiar column is shown",
 );
-assert.match(railProbe[0]!, CARD_DECLARATION, "extractor reaches the declarations");
+assert.match(titlebarCss, /\.shell-frame__row--column\s*\{\s*display:\s*flex;/, "only the column row lays out as a flex row");
+// The column's tone runs on as a lip along the window's top, and the floor
+// rounds both top corners beneath it.
+assert.match(
+  titlebarCss,
+  /\.shell-frame__row--column > \.shell-frame__main\s*\{[^}]*margin-block-start:\s*var\(--shell-lip\);[^}]*border-start-start-radius:\s*var\(--radius-panel\);[^}]*border-start-end-radius:\s*var\(--radius-panel\);/,
+  "the floor drops below the lip and rounds both top corners",
+);
+console.log("shell-inset-layout.test.ts: ok");
 
-for (const body of railSubjectRules(shellCss)) {
-  assert.doesNotMatch(
-    body,
-    CARD_DECLARATION,
-    "collapsed icon rail does not become a second floating card",
+// One icon axis down the left edge (desktop-titlebar.css): the strip's end
+// hairline is paid back in its padding so its buttons centre on the strip,
+// the toggle above them sits on that centre, and the open list's rows
+// start where the strip's buttons do.
+{
+  const titlebar = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+  assert.match(
+    titlebar,
+    /\.shell-compact-nav \{[^}]*padding: var\(--space-1\) calc\(var\(--space-1\) - 1px\) var\(--space-1\) var\(--space-1\);/,
+    "the collapsed strip's buttons centre on the strip despite its end hairline",
+  );
+  assert.match(
+    titlebar,
+    /\.shell-compact-nav > \.shell-nav-head \{\s*justify-content: center;\s*padding-inline: 0;/,
+    "the collapsed strip centres its toggle on the icon axis",
+  );
+  assert.match(
+    titlebar,
+    /:root:not\(\[data-tauri-titlebar\]\) \.shell-nav-panel > \.shell-nav \{[^}]*padding-inline-start: var\(--space-1\);/,
+    "the open list's rows start where the strip's buttons do",
+  );
+  assert.match(
+    titlebar,
+    /\.shell-nav-head \.shell-top-toggle svg \{\s*width: var\(--icon-sm\);\s*height: var\(--icon-sm\);/,
+    "the sidebar's top row draws one glyph size",
   );
 }
 
-console.log("shell-inset-layout.test.ts: ok");
+// One gutter between the open sidebar and the content, and a frame that stays
+// solid over a backdrop image: the familiar column, the top lip and the
+// collapsed strip all paint above the fixed z-0 layer.
+{
+  const titlebar = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+  const column = readFileSync(new URL("../styles/familiar-column.css", import.meta.url), "utf8");
+  assert.match(
+    titlebar,
+    /\[data-panel\]:has\(> \.shell-nav-panel--open\) \+ \.shell-separator \+ \[data-panel\] > \.shell-detail-panel \{\s*--shell-detail-lead: 0px;\s*padding-inline-start: 0;/,
+    "the open sidebar's margin is the whole gutter",
+  );
+  assert.match(
+    column,
+    /html\[data-backdrop-on\] \.shell-familiar-column \{[^}]*z-index: 1;[^}]*background: var\(--familiar-column-bg\);/,
+    "the familiar column is solid over a backdrop image",
+  );
+  assert.match(titlebar, /html\[data-backdrop-on\] \.shell-compact-nav \{[^}]*z-index: 1;/, "so is the collapsed strip");
+  assert.match(titlebar, /html\[data-backdrop-on\][^{]*\.shell-frame__row--column::after \{[^}]*box-shadow: 0 0 0 var\(--space-4\) var\(--familiar-column-bg\);/, "and the lip above the floor");
+}

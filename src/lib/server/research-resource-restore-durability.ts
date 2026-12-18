@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { constants } from "node:fs";
+import { closeSync, constants, fsyncSync, openSync } from "node:fs";
 import { open, rename, rm, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 
@@ -22,6 +22,17 @@ async function observed(
   target: string,
 ): Promise<void> {
   await observer?.(operation, target);
+}
+
+// Index rebuilds use synchronous SQLite operations and propagate POSIX sync failures.
+export function fsyncResearchRestoreDirectorySync(directory: string): void {
+  if (process.platform === "win32") return;
+  const descriptor = openSync(directory, "r");
+  try {
+    fsyncSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
 }
 
 export async function fsyncResearchRestoreDirectory(

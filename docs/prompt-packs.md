@@ -11,7 +11,8 @@ edit before sending. They come from three places, merged by id (later wins):
 1. **Built-ins** — `src/lib/prompt-defaults.ts`, always present, even offline.
 2. **Marketplace prompt packs** — `marketplace/plugins/<pack>/prompts/*.md`,
    resolved at scan time once the pack is tracked-installed (install is
-   track-only; the files ship in the repo).
+   track-only; Cave downloads the pack's verified payload on first use and
+   reuses the cache offline).
 3. **Your own templates** — `~/.coven/prompts/*.md`, saved from the app.
 
 Merge precedence is **user > pack > built-in**, so you can retune a shipped
@@ -39,8 +40,8 @@ Write launch release notes for {{product|the app}} covering the changes since
 - **Filename is the id.** `release-notes-launch.md` → id `release-notes-launch`.
   Ids must be unique across every pack and the built-ins (the merge is by id).
 - `name` (falls back to the id), `description`, `icon` (a Phosphor name from the
-  curated set — invalid names fall back to a default glyph), and `tags` are all
-  optional. Tags power the picker's filter chips and match the `/prompt` search.
+  curated set, which is `ICON_NAMES` in `src/lib/icon.tsx`; a name outside it
+  falls back to the default glyph), and `tags` are all optional. Tags power the picker's filter chips and match the `/prompt` search.
 - A file with frontmatter but **no body** is skipped — there is nothing to
   insert.
 
@@ -112,9 +113,7 @@ under `marketplace/plugins/`.
   from `GET /api/marketplace/pack-prompts?id=<pack>`. That route works
   **pre-install** (read-only; the id only selects a catalog entry via the shared
   `resolveCatalogName`, and the path is built from the entry's own name).
-- **Try it.** Each preview card has a ghost **Try it** that writes the template
-  body into the Home composer draft and navigates Home, where the placeholder
-  Tab flow picks up immediately — no install required.
+- **Try it.** Each preview card opens the template body in an editable Chat draft. The placeholder Tab flow works before installation, and sending requires an explicit action.
 - **After install.** Tracked-installed packs are merged by `/api/prompts`, so
   their templates appear in every composer's `/prompt` picker and the **Prompt
   snippets** manager alongside the built-ins and your own saved templates.

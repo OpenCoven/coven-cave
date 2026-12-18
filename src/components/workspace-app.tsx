@@ -1,5 +1,6 @@
 "use client";
 
+import { FirstFamiliarBoundary } from "./first-familiar-boundary";
 import { Workspace } from "@/components/workspace";
 import { FirstUseProvider } from "@/components/first-use-provider";
 import { WorkspaceSurfacePreferencesProvider } from "@/lib/surface-preferences";
@@ -8,7 +9,7 @@ import { WorkspaceSurfacePreferencesProvider } from "@/lib/surface-preferences";
 export function WorkspaceApp() {
   return (
     <WorkspaceSurfacePreferencesProvider>
-      <FirstUseProvider><Workspace /></FirstUseProvider>
+      <FirstFamiliarBoundary><FirstUseProvider><Workspace /></FirstUseProvider></FirstFamiliarBoundary>
     </WorkspaceSurfacePreferencesProvider>
   );
 }

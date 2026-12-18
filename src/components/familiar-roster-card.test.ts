@@ -65,7 +65,7 @@ assert.match(card, /this week/, "Activity line shows sessionsLast7d label");
 assert.match(
   card,
   /memoryStatus === "loading"[\s\S]*<Skeleton variant="text-sm"/,
-  "Memory snapshot shimmers (shared Skeleton) while the fetch is in flight — no dead 'Loading memory…' text (cave-5qmm)",
+  "Memory tile shimmers while the fetch is in flight",
 );
 
 // De-boxed card contracts (cave-g2r6): wrapper owns the wash/hairline visual
@@ -91,35 +91,11 @@ assert.match(
   /className="familiars-view__analytics-link focus-ring/,
   "The footer analytics link is keyboard-focusable with the shared focus ring",
 );
-assert.match(
-  card,
-  /title=\{stats\.latestMemory\?\.title\}/,
-  "The latest memory title survives as the one-liner's tooltip",
-);
-
-assert.match(
-  card,
-  /memoryStatus === "error"[\s\S]*Memory unavailable/,
-  "Memory snapshot falls back to 'Memory unavailable' when memory feed errored",
-);
-
-assert.match(
-  card,
-  /No memories yet/,
-  "Memory snapshot shows 'No memories yet' for zero-memory familiars in the ready state",
-);
-
-assert.match(
-  card,
-  /stats\.memoryCount === 1 \? "y" : "ies"/,
-  "Memory count pluralization is correct",
-);
-
-assert.match(
-  card,
-  /stats\.latestMemory\?\.title|stats\.latestMemory\.title/,
-  "Latest memory title is preserved (tooltip on the one-liner)",
-);
+assert.doesNotMatch(card, /latestMemory|last write|No memories yet/, "Memory appears only in the stat band");
+assert.match(card, /\{ACTIVITY_DAYS\}-day activity · \{stripTotal\}/, "The activity range and count are visible text");
+assert.match(card, /line-clamp-2">\{role\}/, "The original role is allowed two lines");
+assert.match(card, /roleClipped \|\| showFullRole[\s\S]*Read full role for/, "A clipped role exposes a named control");
+assert.match(card, /returnFocusTo=\{roleTriggerRef\}[\s\S]*>\{role\}<\/p>/, "The role dialog shows the original wording and restores focus");
 
 // CSS contracts for the de-boxed card.
 const css = readFileSync(new URL("../styles/globals/shell-responsive.css", import.meta.url), "utf8");
@@ -138,5 +114,9 @@ assert.match(
   /@media \(prefers-reduced-motion: reduce\) \{\s*\n\s*\.familiars-view__card,\s*\n\s*\.familiars-view__card:hover \{\s*\n\s*transform: none;/,
   "The hover lift is removed under prefers-reduced-motion",
 );
+
+const heading = css.match(/\.familiars-view__wordmark \{([^}]+)\}/)?.[1] ?? "";
+assert.match(heading, /var\(--font-serif\)/, "The roster heading uses the display serif");
+assert.doesNotMatch(heading, /background/, "The roster heading is plain");
 
 console.log("familiar-roster-card: all assertions passed");

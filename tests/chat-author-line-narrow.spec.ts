@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // #6018: a reply's author line (name · status · time, then the hover-revealed
 // meta, badge and ⓘ peek) was a flex row that never wrapped, so on panes up to
-// ~400px — a narrow split pane, the right Chat panel at its default 320px — it
+// ~400px — a 320px split pane — it
 // ran past the pane edge and clipped the peek control. It now wraps its meta
 // onto a second line only when it doesn't fit.
 
@@ -56,8 +56,6 @@ async function setup(page: Page) {
 
 async function openSplit(page: Page) {
   await page.goto("/?mode=chat");
-  await page.waitForTimeout(500);
-  await page.keyboard.press("Meta+2");
   await page.waitForSelector(".chat-surface", { timeout: 30_000 });
   await page.getByRole("button", { name: /Alpha planning thread/ }).first().click();
   const beta = page.getByRole("button", { name: /Beta review thread/ }).first();
@@ -102,16 +100,5 @@ test.describe("a reply's author line in narrow panes", () => {
       await expect.poll(async () => (await authorLine(pane))?.inside).toBe(true);
       if (width === 760) expect((await authorLine(pane))?.oneRow).toBe(true);
     }
-  });
-
-  test("stays inside the right Chat panel at its default width", async ({ page }) => {
-    await setup(page);
-    await page.addInitScript(() => localStorage.setItem("cave:shell:right-chat-width", "320"));
-    await page.goto("/?mode=home");
-    await page.getByRole("button", { name: "Open Chat panel" }).first().click();
-    const panel = page.locator('[data-panel][id="right-chat"]');
-    await expect(panel.locator(".streaming-turn-current__row--author").first()).toBeVisible({ timeout: 30_000 });
-    await page.mouse.move(0, 0);
-    await expect.poll(async () => (await authorLine(panel))?.inside).toBe(true);
   });
 });

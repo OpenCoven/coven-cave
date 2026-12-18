@@ -49,6 +49,7 @@ export const REVIEWED_CLIENT_V1_CAPABILITIES = Object.freeze([
   "conversations",
   "conversation-messages",
   "cursors",
+  "watch-access",
 ]);
 
 export const REVIEWED_CLIENT_V1_OPERATIONS = Object.freeze([
@@ -68,6 +69,7 @@ export const REVIEWED_CLIENT_V1_OPERATIONS = Object.freeze([
   "conversations.list",
   "conversations.read",
   "messages.list",
+  "watch.access.read",
 ]);
 
 export const REVIEWED_CLIENT_V1_HPKE_BOUND_OPERATIONS = Object.freeze([
@@ -80,6 +82,7 @@ export const REVIEWED_CLIENT_V1_HPKE_BOUND_OPERATIONS = Object.freeze([
   "conversations.list",
   "conversations.read",
   "messages.list",
+  "watch.access.read",
 ]);
 
 export const REVIEWED_CLIENT_V1_AUTHORITY_MODES = Object.freeze([

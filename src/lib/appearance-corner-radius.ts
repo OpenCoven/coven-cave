@@ -80,14 +80,9 @@ export function normalizeCornerRadius(value: unknown): CornerRadius {
 }
 
 export function readCornerRadius(): CornerRadius {
-  const central = normalizeCornerRadius(readAppPreferences().appearance.cornerRadius);
-  if (central !== DEFAULT_CORNER_RADIUS || readAppPreferences().initialized) return central;
-  if (typeof window === "undefined") return DEFAULT_CORNER_RADIUS;
-  try {
-    return normalizeCornerRadius(window.localStorage.getItem(CORNER_RADIUS_KEY));
-  } catch {
-    return DEFAULT_CORNER_RADIUS;
-  }
+  return readAppPreferenceWithLegacyFallback(
+    (preferences) => preferences.appearance.cornerRadius, CORNER_RADIUS_KEY, DEFAULT_CORNER_RADIUS, normalizeCornerRadius,
+  );
 }
 
 /**
@@ -116,11 +111,7 @@ export function applyCornerRadius(level: CornerRadius, options: { persist?: bool
     root.style.setProperty("--radius-panel", vars.panel);
     root.style.setProperty("--radius-pill", vars.pill);
   }
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CORNER_RADIUS_KEY, normalized);
-  } catch {
-    /* ignore unavailable storage */
-  }
+  writeStoredValue(CORNER_RADIUS_KEY, normalized);
 }
-import { readAppPreferences, updateAppPreferences } from "./app-preferences.ts";
+import { readAppPreferenceWithLegacyFallback, updateAppPreferences } from "./app-preferences.ts";
+import { writeStoredValue } from "./local-json-storage.ts";

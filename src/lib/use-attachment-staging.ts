@@ -10,18 +10,9 @@ import {
  * Staged file attachments for a composer: paperclip picks, drag-and-drop, and
  * paste-to-attach, capped at `maxFiles`.
  *
- * Why this exists: the chat composer (chat-view.tsx) and the home composer
- * (home-composer.tsx) each hand-rolled the identical staging state — the
- * capped `addFiles`, the enter/leave-counting drag handlers (dragDepth pairs,
- * so child elements never flicker the overlay), and the files-win-over-text
- * paste. One implementation keeps the two composers' capture behavior aligned.
- *
- * What stays per-composer, by design:
- * - the drop target (home: the composer card; chat: the whole section) — the
- *   handlers are returned as a bundle and attached wherever the surface wants;
- * - optional cap/added callbacks; persistent read/limit feedback is shared;
- * - focus-after-add via `focus` (home defers a tick, chat focuses directly);
- * - the file-input markup (accept list, snapshot-then-clear re-pick fix).
+ * The caller owns the drop target, file input, and focus after staging. The
+ * hook tracks pending reads and drag depth so child elements do not flicker
+ * the overlay and overlapping reads respect the attachment limit.
  */
 export function useAttachmentStaging(opts?: {
   maxFiles?: number;
@@ -53,8 +44,8 @@ export function useAttachmentStaging(opts?: {
   const onAdded = opts?.onAdded;
   const focus = opts?.focus;
 
-  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const attachmentsRef = useRef<ComposerAttachment[]>([]);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const pendingRef = useRef(0);
   const pendingNonImageRef = useRef(0);
   const generationRef = useRef(0);

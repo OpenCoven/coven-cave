@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CaveAction } from "@/components/ui/button";
 /**
  * CodeSourceContext — the "you got here from a conversation" bar (cave-f6mu9).
  *
@@ -63,9 +64,9 @@ export function CodeSourceContext({ origin, path, onBack, onDismiss }: CodeSourc
       ) : null}
       <span className="flex-1" />
       {onBack ? (
-        <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs focus-ring shrink-0" onClick={onBack}>
+        <CaveAction type="button" variant="ghost" size="xs" className="focus-ring shrink-0" onClick={onBack}>
           Back to chat
-        </button>
+        </CaveAction>
       ) : null}
       <button
         type="button"

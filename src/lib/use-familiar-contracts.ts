@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fetchUncachedJsonOrNull } from "@/lib/shared-json-fetch";
 import type { ContractReport } from "@/lib/familiar-contract";
 import type { RetroRunsSnapshot } from "@/lib/retro-runs";
 import type { ThreadSelfReport } from "@/lib/thread-self-report";
@@ -31,16 +32,6 @@ export type FamiliarContracts = {
   snapshot: RetroRunsSnapshot | null;
 };
 
-async function getJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export function useFamiliarContracts(familiars: readonly { id: string }[]): {
   /** Null until the first batch lands (and when there are no familiars). */
   contracts: FamiliarContracts | null;
@@ -63,9 +54,9 @@ export function useFamiliarContracts(familiars: readonly { id: string }[]): {
     let alive = true;
     const ids = key.split(",");
     void Promise.all([
-      getJson<{ snapshot?: RetroRunsSnapshot }>("/api/retro-runs"),
-      Promise.all(ids.map((id) => getJson<{ report?: ContractReport }>(`/api/familiars/${encodeURIComponent(id)}/contract`))),
-      Promise.all(ids.map((id) => getJson<{ reports?: ThreadSelfReport[] }>(`/api/familiars/${encodeURIComponent(id)}/self-reports?limit=${SELF_REPORT_FETCH_LIMIT}`))),
+      fetchUncachedJsonOrNull<{ snapshot?: RetroRunsSnapshot }>("/api/retro-runs"),
+      Promise.all(ids.map((id) => fetchUncachedJsonOrNull<{ report?: ContractReport }>(`/api/familiars/${encodeURIComponent(id)}/contract`))),
+      Promise.all(ids.map((id) => fetchUncachedJsonOrNull<{ reports?: ThreadSelfReport[] }>(`/api/familiars/${encodeURIComponent(id)}/self-reports?limit=${SELF_REPORT_FETCH_LIMIT}`))),
     ]).then(([retro, contractReports, selfReports]) => {
       if (!alive) return;
       const contractsById = new Map<string, ContractReport | null>();

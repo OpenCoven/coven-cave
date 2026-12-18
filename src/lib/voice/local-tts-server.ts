@@ -63,7 +63,27 @@ export type PiperRuntimeAvailability = {
   hint?: string;
 };
 
-let piperAvailability: { checkedAt: number; value: PiperRuntimeAvailability } | null = null;
+function resolveLocalTtsExecutable(env: NodeJS.ProcessEnv, key: string, developmentBinary: string): string | null {
+  const configured = env[key]?.trim();
+  if (configured) return existsSync(configured) ? configured : null;
+  return env.COVEN_CAVE_BUNDLE === "1" ? null : developmentBinary;
+}
+
+function cacheRuntimeAvailability(
+  resolveExecutable: () => string | null,
+  probe: (executable: string) => Promise<PiperRuntimeAvailability>,
+  missingHint: string,
+): () => Promise<PiperRuntimeAvailability> {
+  let cached: { checkedAt: number; value: PiperRuntimeAvailability } | null = null;
+  return async () => {
+    if (cached && Date.now() - cached.checkedAt < PIPER_PROBE_TIMEOUT_MS) return cached.value;
+    const executable = resolveExecutable();
+    if (!executable) return { available: false, hint: missingHint };
+    const value = await probe(executable);
+    cached = { checkedAt: Date.now(), value };
+    return value;
+  };
+}
 
 /**
  * Desktop releases set COVEN_PIPER_BIN to the signed app resource before the
@@ -71,12 +91,16 @@ let piperAvailability: { checkedAt: number; value: PiperRuntimeAvailability } | 
  * development fallback so a packaged app never executes an arbitrary binary.
  */
 export function piperExecutable(env: NodeJS.ProcessEnv = process.env): string | null {
-  const configured = env.COVEN_PIPER_BIN?.trim();
-  if (configured) return existsSync(configured) ? configured : null;
-  return env.COVEN_CAVE_BUNDLE === "1" ? null : "piper";
+  return resolveLocalTtsExecutable(env, "COVEN_PIPER_BIN", "piper");
 }
 
 type PiperSpawn = typeof spawn;
+
+type LocalTtsProbeDependencies = {
+  spawnImpl?: PiperSpawn;
+  timeoutMs?: number;
+  terminationGraceMs?: number;
+};
 
 type PiperTiming = {
   timeoutMs: number;
@@ -104,11 +128,7 @@ type LocalTtsProbeHints = {
 async function probeLocalTtsRuntime(
   executable: string,
   hints: LocalTtsProbeHints,
-  dependencies: {
-    spawnImpl?: PiperSpawn;
-    timeoutMs?: number;
-    terminationGraceMs?: number;
-  } = {},
+  dependencies: LocalTtsProbeDependencies = {},
 ): Promise<PiperRuntimeAvailability> {
   const spawnImpl = dependencies.spawnImpl ?? spawn;
   const timeoutMs = dependencies.timeoutMs ?? PIPER_PROBE_TIMEOUT_MS;
@@ -172,11 +192,7 @@ async function probeLocalTtsRuntime(
 /** Probe Piper with the same bounded termination policy as synthesis. */
 export async function probePiperRuntime(
   executable: string,
-  dependencies: {
-    spawnImpl?: PiperSpawn;
-    timeoutMs?: number;
-    terminationGraceMs?: number;
-  } = {},
+  dependencies: LocalTtsProbeDependencies = {},
 ): Promise<PiperRuntimeAvailability> {
   return probeLocalTtsRuntime(executable, {
     install: "Install the local Piper runtime before selecting a Piper voice.",
@@ -186,23 +202,11 @@ export async function probePiperRuntime(
 }
 
 /** Probe the controlled, minimal environment used for synthesis. */
-export async function piperRuntimeAvailability(): Promise<PiperRuntimeAvailability> {
-  if (piperAvailability && Date.now() - piperAvailability.checkedAt < PIPER_PROBE_TIMEOUT_MS) {
-    return piperAvailability.value;
-  }
-  const executable = piperExecutable();
-  if (!executable) {
-    return {
-      available: false,
-      hint: "The bundled Piper runtime is missing. Reinstall CovenCave before selecting a Piper voice.",
-    };
-  }
-  const value = await probePiperRuntime(executable);
-  piperAvailability = { checkedAt: Date.now(), value };
-  return value;
-}
-
-let kokoroAvailability: { checkedAt: number; value: PiperRuntimeAvailability } | null = null;
+export const piperRuntimeAvailability = cacheRuntimeAvailability(
+  piperExecutable,
+  probePiperRuntime,
+  "The bundled Piper runtime is missing. Reinstall CovenCave before selecting a Piper voice.",
+);
 
 /**
  * Kokoro synthesis runs through the sherpa-onnx offline TTS CLI. Packaged
@@ -211,19 +215,13 @@ let kokoroAvailability: { checkedAt: number; value: PiperRuntimeAvailability } |
  * development-only so a packaged app never executes an arbitrary binary.
  */
 export function kokoroExecutable(env: NodeJS.ProcessEnv = process.env): string | null {
-  const configured = env.COVEN_KOKORO_BIN?.trim();
-  if (configured) return existsSync(configured) ? configured : null;
-  return env.COVEN_CAVE_BUNDLE === "1" ? null : "sherpa-onnx-offline-tts";
+  return resolveLocalTtsExecutable(env, "COVEN_KOKORO_BIN", "sherpa-onnx-offline-tts");
 }
 
 /** Probe the sherpa-onnx Kokoro runtime with the same termination policy. */
 export async function probeKokoroRuntime(
   executable: string,
-  dependencies: {
-    spawnImpl?: PiperSpawn;
-    timeoutMs?: number;
-    terminationGraceMs?: number;
-  } = {},
+  dependencies: LocalTtsProbeDependencies = {},
 ): Promise<PiperRuntimeAvailability> {
   return probeLocalTtsRuntime(executable, {
     install: "Install the sherpa-onnx-offline-tts runtime before selecting a Kokoro voice.",
@@ -232,21 +230,11 @@ export async function probeKokoroRuntime(
   }, dependencies);
 }
 
-export async function kokoroRuntimeAvailability(): Promise<PiperRuntimeAvailability> {
-  if (kokoroAvailability && Date.now() - kokoroAvailability.checkedAt < PIPER_PROBE_TIMEOUT_MS) {
-    return kokoroAvailability.value;
-  }
-  const executable = kokoroExecutable();
-  if (!executable) {
-    return {
-      available: false,
-      hint: "This CovenCave build doesn't bundle the Kokoro runtime yet. Kokoro voices need the sherpa-onnx-offline-tts runtime.",
-    };
-  }
-  const value = await probeKokoroRuntime(executable);
-  kokoroAvailability = { checkedAt: Date.now(), value };
-  return value;
-}
+export const kokoroRuntimeAvailability = cacheRuntimeAvailability(
+  kokoroExecutable,
+  probeKokoroRuntime,
+  "This CovenCave build doesn't bundle the Kokoro runtime yet. Kokoro voices need the sherpa-onnx-offline-tts runtime.",
+);
 
 // Both local runtimes consume exactly one utterance per request. Collapse all
 // user whitespace up front so streamed text cannot become multiple synthesis

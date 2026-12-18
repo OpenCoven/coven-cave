@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { waitFor } from "../src/lib/testing/wait-for.ts";
 import * as processOwnership from "./mobile-process-ownership.ts";
 import {
   launchOwnedProcess,
@@ -33,15 +34,12 @@ async function spawned(child: ChildProcess) {
   });
 }
 
-async function waitForFile(path: string, timeoutMs = 3000) {
-  const deadline = Date.now() + timeoutMs;
-  while (!existsSync(path) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  assert.equal(existsSync(path), true, `timed out waiting for ${path}`);
+function waitForFile(path: string, timeoutMs = 3000) {
+  return waitFor(() => existsSync(path), { timeoutMs, intervalMs: 20, describe: path });
 }
 
 async function waitForExit(pid: number) {
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, `invalid process ID: ${pid}`);
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
     try {
@@ -267,8 +265,7 @@ test("launch persists independent supervisor and backend-root anchors atomically
 test("backend-root anchor survives supervisor SIGKILL and drains the real backend tree", async () => {
   const fixture = mkdtempSync(join(scriptsDir, ".mobile-process-supervisor-crash-"));
   const ownerPath = join(fixture, "next.owner.json");
-  const backendPidPath = join(fixture, "backend-pid");
-  const childPidPath = join(fixture, "child-pid");
+  const pidsPath = join(fixture, "backend-pids.json");
   let supervisorPid: number | null = null;
   let backendRootPid: number | null = null;
   let backendPid: number | null = null;
@@ -276,10 +273,11 @@ test("backend-root anchor survives supervisor SIGKILL and drains the real backen
   try {
     const backend = `
 const { spawn } = require("node:child_process");
-const { writeFileSync } = require("node:fs");
+const { renameSync, writeFileSync } = require("node:fs");
 const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
-writeFileSync(${JSON.stringify(backendPidPath)}, String(process.pid));
-writeFileSync(${JSON.stringify(childPidPath)}, String(child.pid));
+const pidsPath = ${JSON.stringify(pidsPath)};
+writeFileSync(pidsPath + ".tmp", JSON.stringify({ backend: process.pid, child: child.pid }));
+renameSync(pidsPath + ".tmp", pidsPath);
 setInterval(() => {}, 1000);
 `;
     const launched = await launchOwnedProcess({
@@ -292,21 +290,25 @@ setInterval(() => {}, 1000);
       env: process.env,
     });
     assert.equal(launched.kind, "launched");
-    await waitForFile(childPidPath);
-    const owner = JSON.parse(readFileSync(ownerPath, "utf8"));
+    const owner = readProcessOwner(ownerPath);
+    assert.ok(owner?.backendRoot);
     supervisorPid = owner.supervisor.pid;
-    backendRootPid = owner.backendRoot?.pid;
-    backendPid = Number(readFileSync(backendPidPath, "utf8"));
-    childPid = Number(readFileSync(childPidPath, "utf8"));
+    backendRootPid = owner.backendRoot.pid;
+    await waitForFile(pidsPath);
+    const pids = JSON.parse(readFileSync(pidsPath, "utf8"));
+    assert.ok(Number.isSafeInteger(pids.backend) && pids.backend > 0);
+    assert.ok(Number.isSafeInteger(pids.child) && pids.child > 0);
+    backendPid = pids.backend as number;
+    childPid = pids.child as number;
 
-    process.kill(supervisorPid!, "SIGKILL");
-    await waitForExit(supervisorPid!);
+    process.kill(supervisorPid, "SIGKILL");
+    await waitForExit(supervisorPid);
 
     const stopped = await stopOwnedProcessTree(ownerPath);
     assert.equal(stopped.kind, "stopped");
-    await waitForExit(backendRootPid!);
-    await waitForExit(backendPid!);
-    await waitForExit(childPid!);
+    await waitForExit(backendRootPid);
+    await waitForExit(backendPid);
+    await waitForExit(childPid);
     assert.equal(readProcessOwner(ownerPath)?.status, "stopped");
   } finally {
     for (const pid of [childPid, backendPid, backendRootPid, supervisorPid]) {

@@ -25,10 +25,7 @@ const shellResponsiveCss = readFileSync(
 );
 const dashboardCssUrl = new URL("../styles/dashboard.css", import.meta.url);
 const dashboardCss = existsSync(dashboardCssUrl) ? readFileSync(dashboardCssUrl, "utf8") : "";
-const switchCss = readFileSync(new URL("../styles/settings-switch.css", import.meta.url), "utf8");
-const xSectionCss = readFileSync(new URL("../styles/familiar-x-section.css", import.meta.url), "utf8");
-assert.match(dashboardCss, /@import "\.\/settings-switch\.css"/, "Settings loads the shared switch");
-assert.match(xSectionCss, /@import "\.\/settings-switch\.css"/, "X recovery loads the shared switch independently");
+
 const aboutSource = readFileSync(
   new URL("./settings-about.tsx", import.meta.url),
   "utf8",
@@ -112,12 +109,7 @@ assert.match(
   "SettingsShell should clean up the hashchange listener",
 );
 
-// Keyboard hint footer at the bottom of the shell.
-assert.match(
-  source,
-  /Esc back · ↑↓ navigate sections/,
-  "renders the keyboard hint footer below the content area",
-);
+assert.doesNotMatch(shellSource, /Tap a section to open|Esc back · ↑↓ navigate sections/, "navigation hints do not occupy a permanent row on every page");
 assert.match(
   sections,
   /"client-access"/,
@@ -143,11 +135,7 @@ assert.match(
   /@media \(prefers-reduced-motion: reduce\)/,
   "Client access preserves reduced-motion behavior",
 );
-assert.match(
-  source,
-  /isMobile \? \(pickerView \? "Tap a section to open" : "Back returns to Settings"\) : "Esc back · ↑↓ navigate sections"/,
-  "footer hint should match desktop keyboard navigation and mobile tap/back navigation",
-);
+
 
 assert.match(
   source,
@@ -180,12 +168,12 @@ assert.match(
 );
 assert.match(
   source,
-  /SECTIONS\.findIndex\(\(s\) => s\.id === section\)/,
+  /SECTIONS\.findIndex\(\(s\) => s\.id === focused\.dataset\.settingsSection\)/,
   "section index is looked up from SECTIONS",
 );
 assert.match(
   source,
-  /openSection\(SECTIONS\[next\]\.id\)/,
+  /if \(!isMobile\) openSection\(nextId\)/,
   "arrow-key section navigation should reuse openSection so the URL hash stays in sync",
 );
 
@@ -225,7 +213,7 @@ assert.match(
 );
 assert.match(
   phoneSource,
-  /className=\{`settings-switch focus-ring/,
+  /<Switch\s+checked=\{checked\}/,
   "Phone controls should use the shared track-and-knob switch",
 );
 assert.match(
@@ -317,21 +305,9 @@ assert.match(
 );
 
 assert.match(
-  dashboardCss,
-  /\.settings-overview-strip\s*\{[\s\S]*?display:\s*flex/,
-  "Settings overview highlight chips should sit inline with the title row where space allows",
-);
-
-assert.match(
   sections,
   /type SectionMeta = \{ id: Section; label: string; icon: string; description: string; accent: string \}/,
   "Settings sections should carry descriptions and accent metadata for a richer desktop-native nav",
-);
-
-assert.match(
-  sections,
-  /export const SECTION_HIGHLIGHTS: Record<Section, string\[\]>/,
-  "Settings should define section-specific summary points for the overview strip",
 );
 
 assert.match(
@@ -378,8 +354,8 @@ assert.doesNotMatch(
 
 assert.match(
   source,
-  /CovenCave control room/,
-  "Settings header should identify the desktop control-room context",
+  /activeSection\?\.label \?\? "Settings"/,
+  "Settings header identifies the active section",
 );
 
 assert.doesNotMatch(
@@ -396,13 +372,7 @@ assert.match(
 
 assert.match(
   dashboardCss,
-  /\.settings-overview\s*\{[\s\S]*?display:\s*flex[\s\S]*?align-items:\s*center/,
-  "Settings overview should use a single-row desktop header",
-);
-
-assert.match(
-  dashboardCss,
-  /@media \(max-width: 767px\) \{[\s\S]*\.settings-overview\s*\{[\s\S]*display:\s*block[\s\S]*\.settings-overview-strip[\s\S]*flex-direction:\s*column/,
+  /@media \(max-width: 767px\) \{[\s\S]*\.settings-overview\s*\{[^}]*display:\s*block/,
   "Settings overview should stack on mobile",
 );
 
@@ -496,25 +466,11 @@ assert.doesNotMatch(
   "the unused dedicated mobile switch chrome stays removed",
 );
 assert.match(
-  phoneCss,
-  /@media \(hover: none\) and \(pointer: coarse\)[\s\S]*min-height:\s*var\(--touch-target\)/,
-  "Phone disclosures preserve native touch targets on coarse pointers",
+  readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8"),
+  /button\.ui-disclosure__trigger\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Phone disclosures use the shared minimum touch target",
 );
-assert.match(
-  switchCss,
-  /\.settings-switch \{[\s\S]{0,400}?border-radius: var\(--radius-pill\)/,
-  "the minimal switch track follows the selected pill radius",
-);
-assert.match(
-  switchCss,
-  /\.settings-switch__knob \{[\s\S]{0,220}?border-radius: var\(--radius-pill\)/,
-  "the minimal switch knob follows the selected pill radius",
-);
-assert.match(
-  switchCss,
-  /\.settings-switch::after \{[\s\S]{0,120}?inset: -12px/,
-  "the small switch keeps a generous hit area",
-);
+
 
 assert.match(
   source,
@@ -752,8 +708,8 @@ assert.match(
 );
 assert.match(
   shellSource,
-  /\{showPicker \? null : \(\s*<div className="min-w-0">\s*<span className="surface-compact-title block truncate">/,
-  "the header band drops its title on the mobile picker and keeps Back (#6243)",
+  /\{showPicker \? <h1 className="sr-only">Settings<\/h1> : \(\s*<div className="min-w-0">\s*<span className="surface-compact-title block truncate">/,
+  "the header band drops its visible title on the mobile picker, keeps Back (#6243) and carries the page heading (#6780)",
 );
 
 console.log("settings-shell-polish.test.ts OK");

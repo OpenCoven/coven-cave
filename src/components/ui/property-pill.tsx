@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -14,7 +15,8 @@ type PropertyPillProps = {
 
 export function PropertyPill({ icon, label, filled, onClick, title }: PropertyPillProps) {
   return (
-    <button
+    <CovenButton
+      variant="ghost"
       type="button"
       className={`ui-pill${filled ? " ui-pill--filled" : ""}`}
       onClick={onClick}
@@ -26,6 +28,6 @@ export function PropertyPill({ icon, label, filled, onClick, title }: PropertyPi
         </span>
       ) : null}
       <span>{label}</span>
-    </button>
+    </CovenButton>
   );
 }

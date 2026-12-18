@@ -69,12 +69,12 @@ async function emit(page: Page, frame: object) {
   await page.evaluate((value) => (window as unknown as { underscoreFrame(frame: object): void }).underscoreFrame(value), frame);
 }
 
-for (const appearance of ["dark", "light", "tide"] as const) {
+for (const appearance of ["dark", "light", "claymorphism"] as const) {
   test(`identifiers, emphasis and raw Copy survive streaming and reload (${appearance})`, async ({ page }) => {
     const { main, complete } = await setup(page);
     await page.evaluate((mode) => {
       document.documentElement.setAttribute("data-mode", mode === "light" ? "light" : "dark");
-      document.documentElement.setAttribute("data-theme", mode === "tide" ? "tide" : "coven");
+      document.documentElement.setAttribute("data-theme", mode === "claymorphism" ? "claymorphism" : "coven");
     }, appearance);
     await main.getByRole("textbox", { name: "Message", exact: true }).fill("Show identifiers literally");
     await main.getByRole("button", { name: "Send message", exact: true }).click();

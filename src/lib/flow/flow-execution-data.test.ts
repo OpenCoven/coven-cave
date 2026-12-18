@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { extractFlowCustomData } from "./flow-execution-data.ts";
+import { extractFlowCustomData, initialFlowRunSteps } from "./flow-execution-data.ts";
 import { addNode, emptyFlow, type FlowDoc, type FlowNode } from "./flow-doc.ts";
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -29,5 +29,24 @@ assert.deepEqual(
   { ["x".repeat(50)]: "v".repeat(512) },
   "custom execution data is clamped to n8n-style storage limits",
 );
+
+const run = {
+  ...doc,
+  nodes: [
+    node("start", "trigger.manual", {}),
+    node("input", "input.text", {}),
+    node("work", "data.execution", {}),
+    node("later", "data.set", {}),
+    node("input", "data.set", {}),
+  ],
+};
+assert.deepEqual(initialFlowRunSteps(run, ["start", "input", "work", "later", "absent"]), [
+  { id: "start", type: "trigger.manual", status: "succeeded" },
+  { id: "input", type: "data.set", status: "succeeded" },
+  { id: "work", type: "data.execution", status: "running" },
+  { id: "later", type: "data.set", status: "pending" },
+  { id: "absent", type: "unknown", status: "pending" },
+]);
+assert.equal(initialFlowRunSteps(run, ["absent"])[0]?.status, "running");
 
 console.log("flow-execution-data.test.ts OK");

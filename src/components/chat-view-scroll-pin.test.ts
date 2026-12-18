@@ -13,16 +13,18 @@ import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
 
+const scrollRelease = readFileSync(new URL("../lib/use-stick-to-bottom.ts", import.meta.url), "utf8");
+
 // --- The pin executor: instant, coalesced, shared -------------------------
 
 assert.match(
   src,
-  /const schedulePin = useCallback\(\(\) => \{\s*if \(!followingRef\.current\) return;\s*if \(pinFrameRef\.current !== null\) return;\s*pinFrameRef\.current = requestAnimationFrame\(/,
-  "schedulePin coalesces through pinFrameRef and re-checks following inside the rAF",
+  /const schedulePin = useCoalescedScrollPin\(scrollRef, followingRef\)/,
+  "Main Chat uses the shared pin scheduler",
 );
 
 assert.match(
-  src,
+  scrollRelease,
   /pinFrameRef\.current = null;\s*const el = scrollRef\.current;\s*if \(!el \|\| !followingRef\.current\) return;\s*el\.scrollTop = el\.scrollHeight;/,
   "the pin is an instant scrollTop assignment — never a queued smooth scrollTo (CHAT-D10-01)",
 );
@@ -37,7 +39,7 @@ assert.match(
 // while refs persist, so a cancel that leaves the stale rAF id in place makes
 // schedulePin's coalescing guard skip every future pin. Cancel MUST null.
 assert.match(
-  src,
+  scrollRelease,
   /cancelAnimationFrame\(pinFrameRef\.current\);[\s\S]{0,400}?pinFrameRef\.current = null;/,
   "the pin cleanup nulls pinFrameRef after cancelAnimationFrame (StrictMode/Suspense re-mount safety)",
 );
@@ -82,27 +84,30 @@ assert.match(
 
 // --- Release on intent only ------------------------------------------------
 
+assert.match(src, /observeScrollRelease\(el, followingRef, \(\) => updateFollowing\(false\)\)/);
+
+
 assert.match(
-  src,
+  scrollRelease,
   /const scrollable = \(\) => el\.scrollHeight - el\.clientHeight > 1;/,
   "release is gated on an actually-scrollable transcript (no stranded FAB on short chats)",
 );
 
 assert.match(
-  src,
-  /if \(e\.deltaY < 0 && followingRef\.current && scrollable\(\)\) updateFollowing\(false\);/,
+  scrollRelease,
+  /if \(e\.deltaY < 0 && followingRef\.current && scrollable\(\)\) release\(\);/,
   "wheel up releases the pin",
 );
 
 assert.match(
-  src,
+  scrollRelease,
   /if \(e\.target === el && e\.offsetX >= el\.clientWidth\) scrollbarGrab = true;/,
   "a mousedown in the scrollbar gutter arms scrollbar-release (drags emit no wheel/touch/key events)",
 );
 
 assert.match(
-  src,
-  /if \(!scrollbarGrab \|\| !followingRef\.current\) return;\s*if \(el\.scrollHeight - el\.scrollTop - el\.clientHeight > 4\) updateFollowing\(false\);/,
+  scrollRelease,
+  /if \(followingRef\.current\) \{\s*if \(scrollbarGrab && el\.scrollHeight - el\.scrollTop - el\.clientHeight > 4\) release\(\);/,
   "only an actual upward move during a scrollbar grab releases — programmatic pins never do",
 );
 

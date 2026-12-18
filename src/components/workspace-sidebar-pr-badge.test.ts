@@ -37,7 +37,9 @@ assert.match(
 );
 
 // Pinned rows now use the same ThreadRow and therefore the same PR link.
-assert.match(sidebar, /aria-label="Pinned threads">[\s\S]*?<ThreadRow\b/);
+assert.match(sidebar, /aria-label="Pinned threads">[\s\S]*?renderProjectRows\(pinnedSessions\)/);
+
+assert.match(sidebar, /function renderProjectRows[\s\S]*?<ThreadRow[\s\S]*?onOpenUrl=\{onOpenUrl\}/);
 
 // ── Badge behavior mirrors the chat-list badge ───────────────────────────────
 assert.match(

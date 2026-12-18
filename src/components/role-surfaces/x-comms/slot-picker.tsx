@@ -12,6 +12,7 @@
  * post is otherwise easy to read as touching the decision that released it.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -82,7 +83,10 @@ export function SlotPicker({
             outlined.
           </span>
         </span>
-        <button
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
           type="button"
           className="x-comms-mini focus-ring"
           data-icon="true"
@@ -90,7 +94,7 @@ export function SlotPicker({
           onClick={onCancel}
         >
           <Icon name="ph:x" width={13} height={13} aria-hidden />
-        </button>
+        </CovenButton>
       </header>
 
       <div className="x-comms-heat">

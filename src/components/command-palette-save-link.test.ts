@@ -31,7 +31,7 @@ assert.match(
 // Create-task fallthrough is suppressed for recognized slash commands.
 assert.match(
   palette,
-  /const createRows: Row\[\] = trimmedTitle && !slashCanonical/,
+  /const createRows: Row\[\] = !slashCanonical \|\| slashToken === "\/task"/,
   "a recognized slash command never becomes a task title",
 );
 

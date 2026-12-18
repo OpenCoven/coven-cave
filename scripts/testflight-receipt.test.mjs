@@ -27,6 +27,7 @@ function fixture() {
     buildBetaDetailLinkage: { type: "buildBetaDetails", id: "detail-1" },
     betaGroups: [resource("betaGroups", "group-1", { isInternalGroup: true, name: "PRIVATE GROUP NAME" },
       { app: relation("apps", "app-1") })],
+    groupBuilds: [{ type: "builds", id: "build-1" }],
     betaTesters: [{ type: "betaTesters", id: "private-tester-id" }],
   };
   const calls = [];
@@ -37,7 +38,8 @@ function fixture() {
       assert.equal(options.method, "GET");
       assert.equal(options.redirect, "error");
       assert.ok(options.signal instanceof AbortSignal);
-      const key = url.pathname.endsWith("/relationships/buildBetaDetail")
+      const key = url.pathname.endsWith("/relationships/builds") ? "groupBuilds"
+        : url.pathname.endsWith("/relationships/buildBetaDetail")
         ? "buildBetaDetailLinkage" : url.pathname.split("/").at(-1);
       assert.ok(Object.hasOwn(data, key), `Unexpected endpoint ${key}`);
       return Response.json({ data: data[key], links: { next: null } });
@@ -130,9 +132,8 @@ test("availability requires exact identity, matching beta lane and populated ass
   assert.equal(builds.searchParams.get("filter[app]"), "app-1");
   assert.equal(builds.searchParams.get("filter[preReleaseVersion]"), "version-1");
   assert.equal(builds.searchParams.get("filter[version]"), "2026090912");
-  const groups = f.calls.find(({ url }) => url.pathname === "/v1/betaGroups").url;
-  assert.equal(groups.searchParams.get("filter[app]"), "app-1");
-  assert.equal(groups.searchParams.get("filter[builds]"), "build-1");
+  assert.ok(f.calls.some(({ url }) => url.pathname === "/v1/apps/app-1/betaGroups"));
+  assert.ok(f.calls.some(({ url }) => url.pathname === "/v1/betaGroups/group-1/relationships/builds"));
   assert.ok(f.calls.some(({ url }) => url.pathname === "/v1/betaGroups/group-1/relationships/betaTesters"));
   assert.ok(f.calls.some(({ url }) => url.pathname === "/v1/builds/build-1/relationships/buildBetaDetail"));
   assert.doesNotMatch(receiptSummary(receipt), /PRIVATE GROUP NAME|private-tester-id|private-token/);
@@ -190,6 +191,9 @@ test("processing, absent, blocked, unknown and merely ready states are not succe
     ["UNKNOWN", (d) => { d.builds[0].attributes.processingState = "SOMETHING_NEW"; }],
     ["VALID_NOT_AVAILABLE", (d) => { d.buildBetaDetail.attributes.internalBuildState = "READY_FOR_BETA_TESTING"; }],
     ["VALID_NOT_AVAILABLE", (d) => { d.betaGroups = []; }],
+    ["VALID_NOT_AVAILABLE", (d) => { d.groupBuilds[0].id = "another-build"; }],
+    ["UNKNOWN", (d) => { d.groupBuilds[0].type = "apps"; }],
+    ["TESTER_AVAILABLE", (d) => { delete d.betaGroups[0].relationships; }],
     ["VALID_NOT_AVAILABLE", (d) => { d.betaTesters = []; }],
     ["VALID_NOT_AVAILABLE", (d) => { d.betaGroups[0].attributes.isInternalGroup = false; }],
     ["TESTER_AVAILABLE", (d) => {

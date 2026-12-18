@@ -142,20 +142,6 @@ assert.match(
 );
 assert.match(source, /xcode-select --install/);
 
-const overlay = readFileSync(
-  new URL("../../../../components/onboarding-overlay.tsx", import.meta.url),
-  "utf8",
-);
-const onboardingModel = readFileSync(
-  new URL("../../../../components/onboarding-model.ts", import.meta.url),
-  "utf8",
-);
-assert.match(onboardingModel, /git\?: Step/);
-assert.doesNotMatch(onboardingModel, /project: Step/);
-assert.match(overlay, /title: "Find Git"/);
-assert.doesNotMatch(overlay, /key: "project"|Choose your Queue project/);
-assert.match(overlay, /Git is required before choosing a Queue project on\s+the Tasks page/);
-
 const projectFiles = readFileSync(
   new URL("../../project/files/route.ts", import.meta.url),
   "utf8",

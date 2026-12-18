@@ -6,7 +6,6 @@ import {
   ONBOARDING_BOOTSTRAP_BOUNDARIES,
   type OnboardingBootstrapState,
 } from "../src/lib/onboarding-bootstrap";
-import { HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
 import {
   daemonConnectionPayload, evaluateShellBootPerformance, shellBootControlStallMs, shellBootLimitMs,
   SHELL_BOOT_PERFORMANCE_PROFILE as profile,
@@ -15,7 +14,7 @@ import {
 
 // Shell boot to interactive (#6333, under #6119). Each mode opens 100 fresh
 // pages in one primed production context and measures navigation start to the
-// first frame in which the Home composer accepts input, then proves it with a
+// first frame in which the Chat composer accepts input, then proves it with a
 // keystroke. The verdict helper grades the nearest-rank p95 against the
 // catalogue ceiling and fails closed on any incomplete trial.
 
@@ -70,13 +69,13 @@ function freshCounters(): Counters {
  * Request interception disables Chromium's HTTP cache for the whole context,
  * so every trial re-fetches the shell's assets over loopback. "Primed" means
  * the production server and the browser process have already served and run
- * Home once; it does not mean a warm HTTP cache. The report says so.
+ * Chat once; it does not mean a warm HTTP cache. The report says so.
  */
 async function routeShell(context: BrowserContext, baseURL: string, mode: ShellBootMode, counters: () => Counters) {
   await context.addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
-  await context.addInitScript((draftKey) => {
+  await context.addInitScript((draftNamespaces) => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
     localStorage.setItem("cave:shell:nav-open", "1");
@@ -84,9 +83,14 @@ async function routeShell(context: BrowserContext, baseURL: string, mode: ShellB
     // previous trial's keystroke that got flushed before its page closed would
     // otherwise be restored here and the next keystroke would read "kk". Every
     // trial boots the shell with an empty composer, which is what the budget
-    // describes.
-    localStorage.removeItem(draftKey);
-  }, HOME_DRAFT_KEY);
+    // describes. The Chat composer scopes its key by familiar, project and
+    // host, so drafts are cleared by namespace, not by one exact key (#6795).
+    for (const key of Object.keys(localStorage)) {
+      if (draftNamespaces.some((namespace) => key === namespace || key.startsWith(`${namespace}:`))) {
+        localStorage.removeItem(key);
+      }
+    }
+  }, [...profile.composerDraftNamespaces]);
   await context.routeWebSocket(() => true, (socket) => socket.close());
   const blockExternal = (route: Route) => {
     counters().externalBlocked += 1;
@@ -138,7 +142,7 @@ function composerOf(page: Page) {
 }
 
 for (const mode of profile.modes) {
-  test(`${mode} shell boot reaches an interactive Home composer within its production p95 budget`, async ({
+  test(`${mode} shell boot reaches an interactive Chat composer within its production p95 budget`, async ({
     browser, baseURL, extraHTTPHeaders,
   }, testInfo) => {
     test.setTimeout(900_000);
@@ -155,11 +159,11 @@ for (const mode of profile.modes) {
       invocation: JSON.parse(readFileSync(path.join(artifactRoot, "invocation.json"), "utf8")),
       buildId: readFileSync(path.join(process.cwd(), ".next/BUILD_ID"), "utf8").trim(),
       browser: browser.version(), profile, mode, control, limitMs, samples,
-      measurement: "Navigation start to the first animation frame in which the Home composer textarea exists, " +
+      measurement: "Navigation start to the first animation frame in which the Chat composer textarea exists, " +
         "is neither readOnly nor disabled, confirmed by a keystroke landing in its value. Not Lighthouse TTI or INP.",
       limitations: [
         "Production web renderer served by the built standalone server on loopback with synthetic API data",
-        "One primed browser context per mode (server and browser process have run Home once); each trial is a fresh page",
+        "One primed browser context per mode (server and browser process have run Chat once); each trial is a fresh page",
         "Request interception disables Chromium's HTTP cache, so every trial re-fetches the shell's assets over loopback; this is not a warm-cache reload",
         mode === "offline"
           ? "Offline means the daemon poll reports the local daemon offline and non-origin requests are aborted; the local server is reachable"

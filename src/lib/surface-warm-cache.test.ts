@@ -3,18 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSurfaceWarmCache } from "./surface-warm-cache.ts";
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 test("coalesces a cold read and a warm request for the same resource", async () => {
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   let calls = 0;
   const cache = createSurfaceWarmCache();
   cache.defineResource("github", async () => {
@@ -34,7 +24,7 @@ test("coalesces a cold read and a warm request for the same resource", async () 
 test("serves fresh values, exposes stale fallback, and revalidates it", async () => {
   let time = 100;
   let calls = 0;
-  const second = deferred();
+  const second = Promise.withResolvers();
   const cache = createSurfaceWarmCache({ now: () => time });
   cache.defineResource("marketplace", () => {
     calls += 1;
@@ -85,7 +75,7 @@ test("errors are diagnostic state, never cache data, and a later read retries", 
 });
 
 test("invalidation and abort prevent an old request from repopulating the cache", async () => {
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   let receivedSignal;
   const cache = createSurfaceWarmCache();
   cache.defineResource("grimoire", (signal) => {
@@ -100,7 +90,7 @@ test("invalidation and abort prevent an old request from repopulating the cache"
   await assert.rejects(inFlight, { name: "AbortError" });
   assert.equal(cache.snapshot().entries[0].hasValue, false);
 
-  const other = deferred();
+  const other = Promise.withResolvers();
   cache.defineResource("agents", (signal) => {
     signal.addEventListener("abort", () => other.reject(Object.assign(new Error("cancelled"), { name: "AbortError" })));
     return other.promise;
@@ -112,7 +102,7 @@ test("invalidation and abort prevent an old request from repopulating the cache"
 });
 
 test("an invalidation immediately starts a replacement request", async () => {
-  const first = deferred();
+  const first = Promise.withResolvers();
   let calls = 0;
   const cache = createSurfaceWarmCache();
   cache.defineResource("board", () => {
@@ -143,7 +133,7 @@ test("invalidating resources that are not registered yet is safe", async () => {
 });
 
 test("pausing background work does not abort a navigation that joined it", async () => {
-  const pending = deferred();
+  const pending = Promise.withResolvers();
   const cache = createSurfaceWarmCache();
   cache.defineResource("marketplace", () => pending.promise, 1_000);
 

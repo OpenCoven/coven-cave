@@ -20,12 +20,12 @@ assert.match(field, /export function useFieldControlProps/, "controls consume sh
 assert.match(field, /joinIds\(context\?\.describedBy, props\["aria-describedby"\]\)/, "consumer descriptions are preserved");
 
 for (const [source, component, element, className] of [
-  [input, "TextInput", "input", "ui-text-input"],
-  [area, "TextArea", "textarea", "ui-text-area"],
+  [input, "TextInput", "Input", "ui-text-input"],
+  [area, "TextArea", "Textarea", "ui-text-area"],
 ] as const) {
   assert.match(source, new RegExp(`forwardRef<.*${component}`), `${component} forwards its ref`);
   assert.match(source, /useFieldControlProps\(rest\)/, `${component} consumes field context`);
-  assert.match(source, new RegExp(`<${element}`), `${component} renders native ${element}`);
+  assert.match(source, new RegExp(`<${element}\\s+\\{\\.\\.\\.controlProps\\}\\s+ref=\\{ref\\}`), `${component} delegates to the shared ${element}`);
   assert.match(source, new RegExp(className), `${component} uses shared chrome`);
 }
 

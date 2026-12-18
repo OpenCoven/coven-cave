@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { columnFamiliar } from "./fixtures/chat-filter";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
 // #6451: a folder that holds Cave's private state can't get Write. Projects
@@ -12,7 +13,7 @@ import { completedFirstUsePayload } from "./fixtures/first-use";
 
 const ISO = "2026-11-11T09:00:00.000Z";
 const SESSION_ID = "private-state-chat";
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ serviceWorkers: "block", contextOptions: { reducedMotion: "reduce" } });
 
 const PROJECTS = [
   { id: "home", name: "Coven home", root: "/home/cave/.coven", createdAt: ISO, updatedAt: ISO },
@@ -36,6 +37,8 @@ async function setup(page: Page, options: {
   pane?: "groups" | "activity";
   /** Supreme asked for Write on the private-state folder before the rule. */
   requests?: boolean;
+  /** A second familiar, so the selection can differ from the chat's. */
+  includeSage?: boolean;
 } = {}) {
   const grants: Grant[] = [{ familiarId: "nova", projectId: "home", access: "write" }];
   const groups: Group[] = [{
@@ -67,7 +70,8 @@ async function setup(page: Page, options: {
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
-    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
+    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
+      ...(options.includeSage ? [{ id: "sage", display_name: "Sage", role: "Researcher", status: "active", harness: "claude", icon: "ph:book-fill" }] : [])],
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
@@ -137,15 +141,23 @@ async function setup(page: Page, options: {
   return { grants, groups, writes, refuseNext: () => { refuseNextWrite = true; } };
 }
 
+const familiarSections = (page: Page) => page.getByRole("tablist", { name: "Familiar sections" });
+
 async function openProjects(page: Page) {
-  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("detail").getByRole("tab", { name: "Projects" }).click();
+  await page.goto("/?mode=familiar", { waitUntil: "domcontentloaded" });
+  await familiarSections(page).getByRole("tab", { name: "Projects", exact: true }).click();
   // The Projects surface is a lazy chunk; its first dev compile can be slow.
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator(".projects-access-card")).toHaveCount(PROJECTS.length);
 }
 
 const card = (page: Page, name: string) => page.locator(".projects-access-card", { hasText: name });
+
+/** Leave Familiar → Projects for Chat, as the sidebar's Chat row does. */
+async function returnToChat(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  await expect(page.locator(".projects-access")).toHaveCount(0);
+}
 
 test("Projects flags an existing Write grant on Cave's private state and never offers Write there", async ({ page }) => {
   const { grants, writes, refuseNext } = await setup(page);
@@ -161,7 +173,9 @@ test("Projects flags an existing Write grant on Cave's private state and never o
   const statePill = card(page, "Cave state").locator(".projects-access-pill");
   await expect(statePill).toHaveText(/No access/);
   await statePill.click();
-  await expect(statePill).toHaveText(/^Read$/);
+  await expect(statePill).toHaveText(/^Read only$/);
+  await expect(statePill.locator(".projects-access-lock")).toBeVisible();
+  await expect(card(page, "Cave state").locator(".projects-access-lock-note")).toHaveText("Cave’s private folder: Read is the most it allows.");
   await expect(statePill).toHaveAttribute("aria-label", /Click to remove access\./);
   await statePill.click();
   await expect(statePill).toHaveText(/No access/);
@@ -196,7 +210,7 @@ test("A bulk change and the tree view say why a private-state folder stays below
   const notice = page.locator(".projects-access-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(/Cave state can’t get Full, because (it holds|they hold) Cave’s private state\./);
-  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read$/);
+  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read only$/);
   expect(writes.filter((write) => PRIVATE_STATE.includes(String(write.body?.projectId))).map((write) => write.body?.access)).toEqual(["read"]);
   // Asked again there is nothing left to change, and the reason still shows.
   await setAllFull.click();
@@ -273,7 +287,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await chat.getByRole("button", { name: "Send message" }).click();
 
   // The server's own sentence, without a status prefix the person can't use.
-  const strip = chat.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   await expect(strip).not.toContainText("request failed");
   // The whole sentence is readable: it wraps instead of being cut off, so
@@ -285,7 +299,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   expect(box && viewport && box.x >= 0 && box.x + box.width <= viewport.width + 1).toBe(true);
   // Retry stays for after the grant is narrowed. With Open projects there
   // are six buttons: every one stays on screen, down to Dismiss.
-  await expect(strip.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   for (const button of await strip.getByRole("button").all()) {
     const edge = await button.boundingBox();
     expect(edge && viewport && edge.x >= 0 && edge.x + edge.width <= viewport.width + 1, await button.innerText() || "Dismiss").toBe(true);
@@ -293,21 +307,47 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
 
   await strip.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+  // Projects is a section of the Familiar page, for the chat's familiar.
+  await expect(familiarSections(page).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Nova", exact: true })).toBeVisible();
   const home = page.locator(".projects-access-card", { hasText: "Coven home" });
   await expect(home).toBeInViewport();
   await expect(home.locator(".projects-access-pill")).toHaveClass(/is-private-state/);
 
-  // Projects replaced the chat, and its Retry with it. Reopened from the
-  // list, the refused message is in the composer to send again.
-  await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+  // The Familiar page replaced the chat, and its Retry with it. Back in Chat,
+  // the same chat is open with the refused message in the composer.
+  await returnToChat(page);
   await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toHaveValue("resume the restyle", { timeout: 45_000 });
 
-  // The already-mounted handoff must not leave a latch that changes the next
-  // fresh visit to Chat after the person has explicitly returned to Chats.
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "home" } })));
-  await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toHaveCount(0);
+  // The handoff must not leave a latch that sends a later visit to Chat back
+  // to the Familiar page.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "board" } })));
+  await expect(page.locator(".chat-surface")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
-  await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".chat-surface")).toBeVisible();
+  await expect(familiarSections(page)).toHaveCount(0);
+});
+
+test("Back from Projects returns to the refused chat with its Retry", async ({ page }) => {
+  // The shell's Back button is a desktop control; phones return through the
+  // navigation drawer, which the tests above cover.
+  test.skip((page.viewportSize()?.width ?? 0) < 1024, "the shell's Back button is a desktop control");
+  await setup(page);
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("back to this one");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("button", { name: "Open projects" }).click();
+  await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page.locator(".projects-access")).toHaveCount(0);
+  await expect(chat.getByText("Ready for a message.", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(chat.locator(".cave-composer-input")).toHaveValue("back to this one");
+  // Focus lands back in the chat's composer, not on the page body.
+  await expect(chat.locator(".cave-composer-input")).toBeFocused();
 });
 
 test("Retry keeps the refused attachment and controls after Projects", async ({ page }, testInfo) => {
@@ -325,7 +365,7 @@ test("Retry keeps the refused attachment and controls after Projects", async ({ 
   await chat.getByRole("button", { name: "Send message" }).click();
   await chat.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
-  await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+  await returnToChat(page);
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   // Retry owns the attachment; the composer must not also restore it.
   await expect(chat.getByRole("button", { name: "Remove evidence.txt", exact: true })).toHaveCount(0);
@@ -349,10 +389,12 @@ test("Retry keeps the refused attachment and controls after Projects", async ({ 
 
 test("A refused first send keeps Retry when returning from Projects, but a new chat does not", async ({ page }) => {
   await setup(page);
-  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("detail").getByRole("tab", { name: "Chats", exact: true })).toBeVisible({ timeout: 45_000 });
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");
+  const previousReply = chat.getByText("Ready for a message.", { exact: true });
+  await expect(previousReply).toBeVisible({ timeout: 45_000 });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
+  await expect(previousReply).toHaveCount(0);
   await expect(chat.locator(".cave-composer-input")).toBeVisible();
   await chat.locator(".cave-composer-input").fill("my first refused send");
   await chat.locator('input[type="file"]').setInputFiles({ name: "first.txt", mimeType: "text/plain", buffer: Buffer.from("first evidence") });
@@ -360,12 +402,32 @@ test("A refused first send keeps Retry when returning from Projects, but a new c
   await chat.getByRole("button", { name: "Send message" }).click();
   await chat.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
-  await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+  await returnToChat(page);
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   await expect(chat.locator(".cave-composer-input")).toHaveValue("my first refused send");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Remove first.txt", exact: true })).toHaveCount(0);
+});
+
+test("Retry survives when the familiar selection catches up with the refused chat (#7057)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The familiar column is the desktop selection.");
+  await setup(page, { includeSage: true });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("keep my retry");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("button", { name: "Open projects" }).click();
+  await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+  await columnFamiliar(page, "Sage").click();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  // The refused chat reopens, so its familiar is selected again.
+  await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(chat.locator(".cave-composer-input")).toHaveValue("keep my retry");
 });
 
 test("Opening another chat discards the Projects retry before returning to the original", async ({ page }) => {
@@ -376,7 +438,7 @@ test("Opening another chat discards the Projects retry before returning to the o
   await chat.getByRole("button", { name: "Send message" }).click();
   await chat.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
-  await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+  await returnToChat(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-open-session", { detail: { sessionId: "other-chat" } })));
   await expect(chat.locator(".cave-composer-input")).toBeVisible();
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
@@ -401,7 +463,7 @@ for (const action of ["dismiss", "send", "reload"] as const) {
     await chat.getByRole("button", { name: "Send message" }).click();
     await chat.getByRole("button", { name: "Open projects" }).click();
     await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
-    await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+    await returnToChat(page);
     await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
     if (action === "reload") {
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -414,9 +476,10 @@ for (const action of ["dismiss", "send", "reload"] as const) {
       } else {
         await chat.getByRole("button", { name: "Dismiss error", exact: true }).click();
       }
-      await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:chat-open-projects")));
+      // ⌘9 from the chat: Projects again, this time with nothing to carry.
+      await page.keyboard.press("ControlOrMeta+9");
       await expect(page.locator(".projects-access")).toBeVisible();
-      await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+      await returnToChat(page);
       await page.evaluate((sessionId) => window.dispatchEvent(new CustomEvent("cave:agents-open-session", { detail: { sessionId } })), SESSION_ID);
     }
     await expect(chat.locator(".cave-composer-input")).toBeVisible();
@@ -424,10 +487,7 @@ for (const action of ["dismiss", "send", "reload"] as const) {
   });
 }
 
-test("Open projects works from the Chat panel beside Home", async ({ page }) => {
-  // Nothing listens for the Projects tab outside Chat, so the action has to
-  // go there first. A desktop layout: phones have no side panel.
-  test.skip((page.viewportSize()?.width ?? 0) < 1024, "the side Chat panel is a desktop layout");
+test("Open projects preserves an unsent edit and retry data in main Chat", async ({ page, baseURL }) => {
   const sends: Record<string, unknown>[] = [];
   await setup(page, { send: (route) => {
     sends.push(route.request().postDataJSON());
@@ -442,27 +502,49 @@ test("Open projects works from the Chat panel beside Home", async ({ page }) => 
   await page.route("**/api/chat/conversation/side-created**", (route) => route.fulfill({ json: { ok: true, conversation: {
     activeLeafId: "retry-done", turns: [{ id: "retry-done", role: "assistant", parentId: null, text: "Retry finished.", createdAt: ISO }],
   } } }));
-  await page.goto("/?mode=home", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Open Chat panel" }).click();
-  const panel = page.getByRole("complementary", { name: "Chat panel" });
+  // Stage a fresh main Chat with the fixture's acting familiar and project.
+  // The newer edit must survive even when its debounced storage write is held.
+  await page.addInitScript((projectRoot) => {
+    if (!sessionStorage.getItem("private-state-retry-fixture")) {
+      sessionStorage.setItem("private-state-retry-fixture", "1");
+      sessionStorage.setItem("hold-main-draft-write", "1");
+      sessionStorage.setItem("cave:pending-agents-new-chat", JSON.stringify({
+        familiarId: "nova",
+        projectRoot,
+        initialControls: { permissionMode: "full" },
+      }));
+    }
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (sessionStorage.getItem("hold-main-draft-write") && key.includes(":scoped:") && value === "newer draft while fixing access") return;
+      save.call(this, key, value);
+    };
+  }, PROJECTS[2].root);
+  await page.context().addCookies([{ name: "cave_setup_suppressed", value: "1", url: new URL("/", baseURL).href }]);
+  await page.addInitScript(() => localStorage.setItem("cave:setup:suppressed", "1"));
+  await page.goto("/?mode=chat");
+  const panel = page.getByTestId("chat-main");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("cave:pending-agents-new-chat"))).toBeNull();
   await expect(panel.getByRole("textbox", { name: "Message" })).toBeVisible({ timeout: 45_000 });
   await panel.getByRole("textbox", { name: "Message" }).fill("resume the restyle");
   await panel.locator('input[type="file"]').setInputFiles({ name: "side.txt", mimeType: "text/plain", buffer: Buffer.from("side evidence") });
   await expect(panel.getByRole("button", { name: "Remove side.txt", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Send message" }).click();
 
-  const strip = panel.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = panel.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECTS[2].root, permissionMode: "full" });
   await panel.getByRole("textbox", { name: "Message" }).fill("newer draft while fixing access");
   await strip.getByRole("button", { name: "Open projects" }).click();
   await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
   const home = page.locator(".projects-access-card", { hasText: "Coven home" });
   await expect(home).toBeInViewport();
   await expect(home.locator(".projects-access-pill")).toHaveClass(/is-private-state/);
-  await page.getByTestId("detail").getByRole("tab", { name: "Chats" }).click();
+  await returnToChat(page);
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
   await expect(main.locator(".cave-composer-input")).toHaveValue("newer draft while fixing access");
+  await page.evaluate(() => sessionStorage.removeItem("hold-main-draft-write"));
   await main.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].attachments).toEqual(sends[0].attachments);

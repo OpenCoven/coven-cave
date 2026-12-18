@@ -1,34 +1,11 @@
-// New-session defaults (Chat.dc.html 2b — "Save as default").
-//
-// Without this, a brand-new chat infers its project from `recentProjectRoot`
-// (the most recent chat's project — see resolveChatProjectSelection). That is a
-// decent guess and a poor commitment: one throwaway chat in the wrong repo and
-// every new session starts there. "Save as default" pins the current selection
-// instead, so the inference only applies until you have an opinion.
-//
-// Scope is the project, and ONLY the project — a stable id rather than a root,
-// so a moved checkout keeps resolving.
-//
-// Two things deliberately excluded:
-//   • branch — not a preference at all. It is the checkout's real state, changed
-//     by switching or creating a worktree, so "defaulting" it would either lie
-//     or mutate the repo at session start.
-//   • model  — deferred, not forgotten (cave-x0k78). The model subsystem carries
-//     override SCOPE semantics (runtime-default vs next-message), a pending
-//     familiar model, and a usage-plan refresh; a persisted default has to pick
-//     a scope, and picking wrong silently fights the familiar's own model. That
-//     is its own change, not a field on this record. Storing it here without
-//     consuming it would make the promise decorative, which is worse than not
-//     making it.
-//
-// Same shape as chat-composer-prefs: one versioned key, a `defaults()` fallback,
-// and a reader that accepts only recognized values so stale or hand-edited
-// storage cannot wedge the composer.
-
 const NEW_SESSION_DEFAULTS_KEY = "cave:chat:new-session-defaults:v1";
 
+function defaultsKey(familiarId?: string) {
+  return familiarId ? `${NEW_SESSION_DEFAULTS_KEY}:${familiarId}` : NEW_SESSION_DEFAULTS_KEY;
+}
+
 export type ChatNewSessionDefaults = {
-  /** Project id, or null to keep inferring from the most recent chat. */
+  /** Project id, or null to use the acting familiar's own workspace. */
   projectId: string | null;
 };
 
@@ -37,15 +14,16 @@ export function newSessionDefaults(): ChatNewSessionDefaults {
 }
 
 /** A stored value is only honoured while it still names something real — a
- *  deleted project resolves back to the inference rather than pinning a new
+ *  deleted project resolves back to the familiar workspace rather than pinning a new
  *  session to something that no longer exists. */
 export function readNewSessionDefaults(
   storage: Pick<Storage, "getItem"> | null,
   known?: { projectIds?: readonly string[] },
+  familiarId?: string,
 ): ChatNewSessionDefaults {
   if (!storage) return newSessionDefaults();
   try {
-    const raw = storage.getItem(NEW_SESSION_DEFAULTS_KEY);
+    const raw = storage.getItem(defaultsKey(familiarId));
     if (!raw) return newSessionDefaults();
     const parsed = JSON.parse(raw) as Partial<Record<keyof ChatNewSessionDefaults, unknown>>;
     const projectId = typeof parsed.projectId === "string" && parsed.projectId ? parsed.projectId : null;
@@ -62,10 +40,11 @@ export function readNewSessionDefaults(
 export function writeNewSessionDefaults(
   storage: Pick<Storage, "setItem"> | null,
   value: ChatNewSessionDefaults,
+  familiarId?: string,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(NEW_SESSION_DEFAULTS_KEY, JSON.stringify({
+    storage.setItem(defaultsKey(familiarId), JSON.stringify({
       projectId: value.projectId ?? null,
     }));
   } catch {

@@ -9,6 +9,13 @@
  * dependency is a place something goes, and it should look like one.
  */
 
+import { DisclosurePanel } from "@/components/ui/disclosure";
+import { ChartRoomSchedule } from "./chart-room-schedule";
+import { ChartRoomHandoff } from "./chart-room-handoff";
+import { ChartRoomClaims } from "./chart-room-claims";
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
+import { Input as CovenInput } from "@opencoven/ui/components/ui/input";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, type CSSProperties } from "react";
 import { Icon } from "@/lib/icon";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -16,6 +23,7 @@ import { ChartDot, ChartSelect, StateTag } from "./chart-room-parts";
 import {
   CHART_STAGES,
   ancestorsOf,
+  cycleFor,
   nextStage,
   previousStage,
   stageIndex,
@@ -93,8 +101,11 @@ export function ChartRoomStepSheet({
   onRecommendation,
   onDelete,
   onFocusCard,
+  refresh,
+  thresholdDays,
 }: {
   step: ChartStep;
+  thresholdDays?: number;
   steps: readonly ChartStep[];
   familiars: ReadonlyArray<{ id: string; name: string; role?: string }>;
   projects: ReadonlyArray<{ id: string; name: string }>;
@@ -117,6 +128,7 @@ export function ChartRoomStepSheet({
   onRecommendation: (action: ChartProposalAction) => void;
   onDelete: () => void;
   onFocusCard: () => void;
+  refresh: () => Promise<boolean>;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(true, dialogRef, { onEscape: onClose });
@@ -125,7 +137,10 @@ export function ChartRoomStepSheet({
     edge,
     step: steps.find((other) => other.id === edge.needs),
   }));
-  const downstream = steps.filter((other) => other.needs.includes(step.id));
+  const downstream = steps.flatMap((other) =>
+    other.edges.filter((edge) => edge.needs === step.id).map((edge) => ({ step: other, edge })),
+  );
+  const cycle = step.readiness === "cyclic" ? cycleFor(steps, step.id) : null;
   const recommendation = stepRecommendation(step, steps);
   const before = previousStage(step.stage);
   const after = nextStage(step.stage);
@@ -133,7 +148,7 @@ export function ChartRoomStepSheet({
 
   return (
     <div className="cr-modal">
-      <button type="button" className="cr-modal__scrim" aria-label="Close step" onClick={onClose} />
+      <DialogBackdrop aria-label="Close step" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -146,13 +161,13 @@ export function ChartRoomStepSheet({
           <StateTag state={step.state} />
           <span className="cr-mono">{owner?.name ?? "unassigned"}</span>
           <span className="cr-lens__spacer" />
-          <button type="button" className="cr-icon-btn focus-ring" aria-label="Close" onClick={onClose}>
+          <CovenButton variant="ghost" density="compact" size="icon" type="button" className="focus-ring" aria-label="Close" onClick={onClose}>
             <Icon name="ph:x" width={13} height={13} aria-hidden />
-          </button>
+          </CovenButton>
         </header>
 
         <div className="cr-modal__body">
-          <input
+          <CovenInput
             className="cr-sheet__title focus-ring"
             value={step.title}
             aria-label="Step title"
@@ -166,17 +181,23 @@ export function ChartRoomStepSheet({
               <span className="cr-help__body">{recommendation.text}</span>
             </span>
             {recommendation.action && recommendation.actionLabel ? (
-              <button
+              <CovenButton
+                variant="primary"
+                density="compact"
                 type="button"
-                className="cr-btn cr-btn--primary focus-ring"
+                className="cr-btn--primary focus-ring"
                 disabled={saving}
                 onClick={() => onRecommendation(recommendation.action as ChartProposalAction)}
               >
                 <Icon name="ph:check" width={10} height={10} aria-hidden /> {recommendation.actionLabel}
-              </button>
+              </CovenButton>
             ) : null}
           </div>
 
+          {step.approvals?.map(gate => <p key={gate.id}><strong>{gate.label}</strong> · {gate.outcome}</p>)}
+          <ChartRoomSchedule label="Task schedule" startDate={step.startDate} endDate={step.endDate}/>
+          <ChartRoomHandoff key={"handoff-" + step.id} step={step} refresh={refresh}/>
+          <ChartRoomClaims thresholdDays={thresholdDays} key={step.id} step={step} refresh={refresh}/>
           <div className="cr-sheet__fields">
             <span className="cr-eyebrow">Owner</span>
             <ChartSelect
@@ -247,6 +268,15 @@ export function ChartRoomStepSheet({
           </div>
 
           <div className="cr-conn">
+            {cycle && <DisclosurePanel summary={<>Dependency cycle ({cycle.length})</>}>
+              <ol aria-label="Dependency cycle members">
+                {cycle.map(id => <li key={id}>
+                  <button type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
+                    onClick={() => onSelect(id)}>{steps.find(member => member.id === id)?.title ?? id}</button>
+                </li>)}
+              </ol>
+              <p>Each task depends on the next. The last depends on the first.</p>
+            </DisclosurePanel>}
             <span className="cr-conn__label">
               <Icon name="ph:flow-arrow" width={12} height={12} aria-hidden />
               <span className="cr-eyebrow">Connections</span>
@@ -258,7 +288,7 @@ export function ChartRoomStepSheet({
 
             <span className="cr-conn__label">
               <Icon name="ph:arrow-bend-left-up" width={11} height={11} aria-hidden />
-              <span className="cr-eyebrow">Waits on</span>
+              <span className="cr-eyebrow">Upstream dependencies</span>
             </span>
             {upstreams.map(({ edge, step: upstream }) => (
               <span key={edge.needs} className="cr-conn__current">
@@ -274,31 +304,40 @@ export function ChartRoomStepSheet({
                   <span className="cr-chain__title">{edge.needs}</span>
                 )}
                 {upstream ? <StateTag state={upstream.state} /> : null}
-                {edge.primary ? (
+                <span className="cr-mono">Dependency {edge.state}</span>
+                {edge.primary && edge.state === "unresolved" ? (
                   <span className="cr-chip" title={edge.pinned ? "Primary blocker, pinned by hand" : "Primary blocker"}>
                     <Icon name={edge.pinned ? "ph:push-pin" : "ph:target"} width={9} height={9} aria-hidden />
                     primary
                   </span>
                 ) : null}
-                <button
+                <CovenButton
+                  variant="destructive-ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                  className="focus-ring"
                   aria-label={`Unlink ${upstream?.title ?? edge.needs}`}
                   onClick={() => onUnlink(edge.needs)}
                 >
                   <Icon name="ph:x" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </span>
             ))}
             {step.external.map((blocker) => (
               <span key={`${blocker.kind}:${blocker.label}`} className="cr-conn__current" data-terminal>
                 <Icon name="ph:link-simple" width={11} height={11} aria-hidden />
-                <span className="cr-chain__title">{blocker.label}</span>
+                <span className="cr-chain__title">{blocker.label}
+                  {blocker.kind === "external" && <span className="cr-wait-dates">
+                    <span>Waiting since {blocker.waitStartedAt ? <time dateTime={blocker.waitStartedAt}>{new Date(blocker.waitStartedAt).toLocaleString()}</time> : "unknown"}</span>
+                    <span>Follow up {blocker.followUpAt ? <time dateTime={blocker.followUpAt}>{new Date(blocker.followUpAt).toLocaleString()}</time> : "unscheduled"}</span>
+                  </span>}
+                </span>
                 <span className="cr-chip">{blocker.kind}</span>
                 <span className="cr-mono">{blocker.state}</span>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={upstreamOpen}
@@ -307,7 +346,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:link" width={11} height={11} aria-hidden />
               {upstreams.length > 0 ? "Add another dependency" : "Link a dependency"}
               <span className="cr-lens__spacer" />
-              <Icon name={upstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {upstreamOpen ? (
               <Picker
@@ -324,11 +362,11 @@ export function ChartRoomStepSheet({
               <span className="cr-eyebrow">Connects to</span>
               <span className="cr-mono">
                 {downstream.length > 0
-                  ? "these can't start until this one lands"
-                  : "nothing is waiting on this step"}
+                  ? "downstream steps"
+                  : "no downstream connections"}
               </span>
             </span>
-            {downstream.map((other) => (
+            {downstream.map(({ step: other, edge }) => (
               <span
                 key={other.id}
                 className="cr-conn__downstream"
@@ -343,17 +381,21 @@ export function ChartRoomStepSheet({
                   {other.title}
                 </button>
                 <StateTag state={other.state} />
-                <button
+                <span className="cr-mono">Dependency {edge.state}</span>
+                <CovenButton
+                  variant="destructive-ghost"
+                  density="compact"
+                  size="icon"
                   type="button"
-                  className="cr-icon-btn cr-icon-btn--danger focus-ring"
+                  className="focus-ring"
                   aria-label={`Cut the connection to ${other.title}`}
                   onClick={() => onCut(other.id)}
                 >
                   <Icon name="ph:x" width={11} height={11} aria-hidden />
-                </button>
+                </CovenButton>
               </span>
             ))}
-            <button
+            <button data-disclosure-trigger="verb"
               type="button"
               className="cr-conn__trigger focus-ring"
               aria-expanded={downstreamOpen}
@@ -362,7 +404,6 @@ export function ChartRoomStepSheet({
               <Icon name="ph:plus" width={11} height={11} aria-hidden />
               {downstream.length > 0 ? "Connect another step" : "Connect a step"}
               <span className="cr-lens__spacer" />
-              <Icon name={downstreamOpen ? "ph:caret-up" : "ph:caret-down"} width={10} height={10} aria-hidden />
             </button>
             {downstreamOpen ? (
               <Picker
@@ -377,19 +418,21 @@ export function ChartRoomStepSheet({
         </div>
 
         <div className="cr-modal__foot">
-          <button type="button" className="cr-btn focus-ring" onClick={onFocusCard}>
+          <CovenButton variant="outline" density="compact" type="button" className="focus-ring" onClick={onFocusCard}>
             <Icon name="ph:kanban" width={11} height={11} aria-hidden /> Open on the board
-          </button>
+          </CovenButton>
           <span className="cr-lens__spacer" />
-          <button
+          <CovenButton
+            variant="outline"
+            density="compact"
             type="button"
-            className="cr-btn focus-ring"
+            className="focus-ring"
             disabled={saving}
             title="Remove this card from the board and cut every link into it"
             onClick={onDelete}
           >
             <Icon name="ph:trash" width={11} height={11} aria-hidden /> Remove
-          </button>
+          </CovenButton>
         </div>
       </div>
     </div>

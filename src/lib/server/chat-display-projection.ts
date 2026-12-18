@@ -66,3 +66,15 @@ export function projectProgressDetails(value: { id: string; label: string; detai
     ...(detail ? { detail: Array.from(detail).slice(0, 8192).join("") } : {}),
   };
 }
+
+/** Move recorded display anchors after an authoritative change to the visible text. */
+export function rebaseDisplayOffsets<T extends { textOffset?: number }>(
+  records: Map<string, T>, after: number, delta: number,
+): void {
+  if (!delta) return;
+  for (const [id, record] of records) {
+    if (record.textOffset !== undefined && record.textOffset >= after) {
+      records.set(id, { ...record, textOffset: Math.max(after, record.textOffset + delta) });
+    }
+  }
+}

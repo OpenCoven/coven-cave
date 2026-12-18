@@ -24,7 +24,7 @@ configuration values.
 | --- | --- | --- |
 | `apiVersion` | `CLIENT_V1_API_VERSION` (`1.0`) | The contract major/minor. The route major stays `/api/client/v1`; additive fields are allowed, removal or semantic change of a required field is not. |
 | `minimumClientVersion` | `CLIENT_V1_MIN_CLIENT_VERSION` (`0.0.1`) | The oldest client this Cave accepts. A client below it must refuse to pair and say so. |
-| `capabilities` | `CLIENT_V1_CAPABILITIES` | Which surfaces this release serves, by name: `health`, `pairing`, `credentials`, `familiars`, `familiar-contract`, `familiar-analytics`, `projects`, `conversations`, `conversation-messages`, `cursors`. A client checks the capability it needs before it calls the route behind it. |
+| `capabilities` | `CLIENT_V1_CAPABILITIES` | Which surfaces this release serves, by name: `health`, `pairing`, `credentials`, `familiars`, `familiar-contract`, `familiar-analytics`, `projects`, `conversations`, `conversation-messages`, `cursors`, `watch-access`. A client checks the capability it needs before it calls the route behind it. |
 | `operations` | `clientV1OperationRecords()` | The live operation inventory, on every response. |
 | `instanceId` | `clientV1InstanceId()` | Identifies an installation, never a person. Stable across restarts; a client uses it to notice it is talking to a different Cave. |
 | `pairingRequired` | `CLIENT_V1_PAIRING_REQUIRED` (`true`) | A client cannot read anything without an approved pairing. |

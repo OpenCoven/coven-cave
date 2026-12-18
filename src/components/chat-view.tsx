@@ -1,19 +1,41 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
+import "@/styles/empty-workspace.css";
+import { ChatErrorStrip, CLAUDE_USAGE_SETTINGS_URL } from "./chat-view-error-strip";
+import {
+  KEYBOARD_OPEN_THRESHOLD_PX,
+  MobileChatActionStrip,
+  MobileChatContextMenu,
+  MobileHeaderTask,
+  visibleModelId,
+} from "./chat-view-mobile-chrome";
+import {
+  DurationText,
+  fmtDuration,
+  ToolBlock,
+  ToolGroup,
+  ToolProjectRootContext,
+  ToolRuns,
+} from "./chat-view-tool-blocks";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
 
 import { mergeReasoningBlock, normalizeReasoningBlock, normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
+import { ReplyAttribution } from "@/components/reply-attribution";
 import { ResponseRunDetails } from "@/components/response-run-details";
 import { normalizeToolActivity } from "@/lib/chat-activity";
-import { isToolActive, mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
+import { mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel } from "@/lib/chat-tool-state";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
-import { createContext, forwardRef, Fragment, memo, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { forwardRef, Fragment, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { FeedbackContext } from "@/lib/message-feedback";
@@ -33,7 +55,6 @@ import {
   FileLinkResolverContext,
   MessageBubble,
   ProgressiveMarkdownBlock,
-  SyntaxBlock,
   type CodeReading,
   type MessageBubbleSegment,
 } from "@/components/message-bubble";
@@ -45,9 +66,12 @@ const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
   { ssr: false },
 );
-const HarnessAuthTerminal = dynamic(
-  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
-  { ssr: false },
+// Workflow builder change cards (#6821) load only when a familiar's reply
+// carries a coven:flow-ops block, so ordinary chats never pay for the parser,
+// the node catalog, or the card's stylesheet.
+const FlowOpsCard = dynamic(
+  () => import("@/components/workflow-builder/flow-ops-card").then((m) => m.FlowOpsCard),
+  { ssr: false, loading: () => <span className="sr-only" role="status">Loading workflow change…</span> },
 );
 import type { CodeReadingTarget } from "@/components/code-reading-inspector";
 import type { InspectorPin } from "@/lib/code-reading";
@@ -57,6 +81,9 @@ import {
   writeCodeReadingPin,
 } from "@/lib/code-reading-pref";
 import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
+import { sliceFlowOpsBlocks } from "@/lib/flow/flow-ops-blocks";
+import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder-bridge";
+import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
 import { ChatSessionContextRow } from "@/components/chat-session-context-row";
@@ -65,31 +92,40 @@ import { buildSketchPrompt, extractArtifactBlocks, titleFromPrompt } from "@/lib
 import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-command";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
-import { groupConsecutiveTools, segmentTurn } from "@/lib/turn-segments";
-import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
-import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
+import { segmentTurn } from "@/lib/turn-segments";
 import {
-  CHAT_FOCUS_PROJECT_EVENT,
   CHAT_OPEN_COVEN_EVENT,
-  CHAT_OPEN_PROJECTS_EVENT,
   markCovenGroupPending,
   markCovenTabPending,
-  markProjectFocusPending,
-  markProjectsTabPending,
 } from "@/lib/chat-tab-events";
+import { openFamiliarProjects } from "@/lib/familiar-projects-events";
 import { addableFamiliars, promoteSessionToCoven } from "@/lib/coven-promotion";
 import {
-  FAMILIAR_DRAG_END,
-  FAMILIAR_DRAG_START,
   canDropFamiliar,
   readFamiliarDrag,
+  listenForFamiliarDrag,
   type FamiliarDragDetail,
 } from "@/lib/familiar-drag";
 import { loadGroups, saveGroups } from "@/lib/group-chat";
 import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
 import { createChatStreamAccessGuard, invalidateChatAccess, subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
+import {
+  accessRefusalActions,
+  BUILD_PLAN_PROMPT,
+  GrantChangeError,
+  grantProjectAccess,
+  isAccessRefusalCode,
+  parseChatBuildAccess,
+  planReadyFromTools,
+  readChatAccessOverride,
+  undoProjectGrant,
+  writeChatAccessOverride,
+  type AccessRefusalCode,
+  type ChatBuildAccess,
+  type ChatGrantUndo,
+} from "@/lib/chat-access-escape";
+import { ChatAccessBar } from "@/components/chat-access-bar";
 import { invalidateConversation } from "@/lib/conversation-cache";
-import { useToolOutput } from "@/lib/use-tool-output";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import {
@@ -111,6 +147,7 @@ import {
   type ToolEvent,
   type Turn,
 } from "@/lib/chat-turn-state";
+import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
 import { groupTranscriptTurns, type TranscriptGroup } from "@/lib/chat-transcript-groups";
 import { startChatHistoryLoad, type ChatHistoryState } from "@/lib/chat/history-load";
 import { chatHistorySources } from "@/lib/chat/history-sources";
@@ -121,22 +158,20 @@ import {
 } from "@/lib/chat-transcript-window";
 import { generateChatTitle } from "@/lib/chat-title-generation";
 import { defaultChatTitleForSession } from "@/lib/cave-chat-titles";
-import { chatTurnGapLabel } from "@/lib/chat-turn-gap";
+import { CHAT_TURN_GAP_MIN_MS, chatTurnGapLabel } from "@/lib/chat-turn-gap";
 import {
   chatFoldAriaLabel,
   chatFoldFadedGroupIndexes,
   chatFoldLabel,
   chatTranscriptFold,
 } from "@/lib/chat-transcript-fold";
-import { CHAT_COMPOSER_PREFS_CHANGED_EVENT, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
+import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
+import { observeScrollRelease, useCoalescedScrollPin } from "@/lib/use-stick-to-bottom";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
-import {
-  newSessionDefaults,
-  newSessionDefaultsMatch,
-  readNewSessionDefaults,
-  writeNewSessionDefaults,
-} from "@/lib/chat-new-session-defaults";
+import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
+import { defaultFamiliarProject } from "@/lib/cave-projects-types";
+import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
 import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
 import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
@@ -153,18 +188,15 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { useCopy } from "@/lib/use-copy";
-import { authRecoveryHarness, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
-import { isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
-import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
-import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
-import type { RuntimeModelOption } from "@/lib/runtime-models";
-import { HarnessFixActions } from "@/components/harness-fix-actions";
+import { authRecoveryHarness } from "@/lib/harness-failure";
+import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { openChatWindow } from "@/lib/chat-window";
+import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
 import { ChatFindBand } from "@/components/chat-find-band";
 import { FamiliarIcon } from "@/components/familiar-icon";
@@ -192,11 +224,9 @@ import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import type { Card } from "@/lib/cave-board-types";
 import {
   cancelSystemBrowserUrlWindow,
-  openExternalUrl,
   openSystemBrowserUrl,
   reserveSystemBrowserUrlWindow,
 } from "@/lib/open-external";
-import { githubIcon, githubLabel, repoName } from "@/components/composer-linked-work-actions";
 import { LinkedContextRow } from "@/components/composer-linked-work-actions";
 import { ComposerContextChips } from "@/components/composer-context-pill";
 import {
@@ -212,15 +242,22 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
+import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
+import { FloatingNotice } from "@/components/ui/floating-notice";
+import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { ComposerSubmitButton } from "@/components/composer-submit-button";
+import { ComposerModeTabs } from "@/components/composer-mode-tabs";
+import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { DebugPane } from "@/components/debug-pane";
-import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList } from "@/lib/slash-model";
+import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   resolveSkillInvocation,
   formatSkillList,
@@ -241,7 +278,6 @@ import {
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
 import { canonicalHarnessId } from "@/lib/harness-adapters";
-import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import { VoiceCallOverlay } from "./voice-call-overlay";
@@ -326,12 +362,14 @@ import {
 import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
+import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
 import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
 import { joinProjectPath } from "@/components/message-dom-wiring";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
-import { SkillRunSummary, SkillStageCard } from "@/components/skill-stage-card";
+import { SkillStageCard } from "@/components/skill-stage-card";
+import { SkillRunSummary } from "@/components/skill-run-activity";
 import { AutoStatusCard } from "@/components/auto-status-card";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
 import { chatSessionStateFromLifecycle } from "@/lib/chat-session-status";
@@ -340,7 +378,6 @@ import {
   NO_PROJECT_ID,
   chatProjectById,
   projectIdForRoot,
-  recentChatProjectRoot,
   resolveChatProjectSelection,
 } from "@/lib/chat-projects";
 import { addChatProject, projectNameForRoot } from "@/lib/chat-add-project";
@@ -355,6 +392,7 @@ import {
   type InitialCommandControls,
 } from "@/lib/command-controls";
 import {
+  carryModelControlValues,
   cleanModelControlValues,
   type ModelControlCapability,
   type ModelControlFamily,
@@ -362,18 +400,18 @@ import {
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
 import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
+import { useOutsidePress } from "@/lib/use-outside-press";
+import { canAutofocusElement } from "@/lib/use-focus-trap";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
-import { handlePlaceholderTab } from "@/lib/prompt-placeholders";
+import { focusTextareaAfterEdit, handlePlaceholderTab } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { SaveTemplateModal } from "@/components/save-template-modal";
-import { chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
+import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
 import { ProjectSetupModal } from "@/components/project-setup-modal";
 import { toolArgDetail, toolArgSummary } from "@/lib/tool-arg-summary";
-import { toolVisual } from "@/lib/tool-visual";
-import { toolReadableFields, prettyToolOutput, type ReadableField } from "@/lib/tool-readable";
 import { ChatReasoningDisclosure } from "./chat-reasoning-disclosure";
 import { ChatTurnTimeline } from "./chat-turn-timeline";
 import { chatActivityTimeline } from "@/lib/chat-activity-timeline";
@@ -381,10 +419,9 @@ import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
 import { StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
-import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
-import { diffStat } from "@/lib/tool-edit-stat";
+import { toolInputAsDiff, toolTargetFile } from "@/lib/tool-input-diff";
 import { findTranscriptHits } from "@/lib/transcript-find";
-import { isSyntheticLocalModel, type ChatModelState } from "@/lib/chat-model-state";
+import type { ChatModelState } from "@/lib/chat-model-state";
 import { useComposerHistory } from "@/lib/use-composer-history";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
 import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
@@ -413,7 +450,7 @@ import {
 import { streamFamiliarText } from "@/lib/familiar-stream";
 import { usePromptEnhance } from "@/lib/use-prompt-enhance";
 import { EnhanceControl, EnhanceStrip } from "@/components/composer-enhance";
-import { AttachmentList, AttachmentThumb, InlineImageAttachments, InlineMediaAttachments, formatAttachmentBytes, isInlineImageAttachment, isInlineMediaAttachment } from "./chat-attachment-cards";
+import { AttachmentList, AttachmentThumb, InlineImageAttachments, InlineMediaAttachments, formatAttachmentBytes, isInlineImageAttachment, isInlineMediaAttachment, type AttachmentOrigin } from "./chat-attachment-cards";
 import { preloadMarkdownPreview } from "@/lib/markdown-preview";
 import {
   type CreationRefreshState,
@@ -430,6 +467,9 @@ import { markStartupSettled } from "@/lib/startup-gate";
 import { sharedJsonFetch } from "@/lib/shared-json-fetch";
 import { createPointerPressTracker, type PointerPressTracker } from "@/lib/pointer-press";
 
+/** Your own files: the reader says "Your attachment" (#7073). */
+const USER_ATTACHMENT_ORIGIN: AttachmentOrigin = { kind: "you" };
+
 /** How long an identical usage-meter request is shared across re-runs (#5668). */
 const USAGE_PLAN_REUSE_MS = 10_000;
 
@@ -445,7 +485,176 @@ preloadMarkdownPreview();
 // turns keep their object, so they hit; only the streaming turn gets a fresh ref
 // (correct miss). Module-scoped and keyed weakly, so dead turns are GC'd; the
 // value is a pure function of the turn, so sharing across instances is safe.
+function ChatPickerOption({
+  listboxId,
+  index,
+  active,
+  optionRef,
+  onHighlight,
+  onSelect,
+  children,
+}: {
+  listboxId: string;
+  index: number;
+  active: boolean;
+  optionRef: React.RefObject<HTMLButtonElement | null>;
+  onHighlight: (index: number) => void;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <li id={`${listboxId}-opt-${index}`} role="option" aria-selected={active}>
+      <button
+        type="button"
+        tabIndex={-1}
+        ref={active ? optionRef : null}
+        onMouseEnter={() => onHighlight(index)}
+        onClick={onSelect}
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
+          active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
+        }`}
+      >
+        {children}
+      </button>
+    </li>
+  );
+}
+
 const replyableTurnCache = new WeakMap<Turn, boolean>();
+
+function isTurnReplyable(turn: Turn): boolean {
+  if (turn.pending) return false;
+  let canReply = replyableTurnCache.get(turn);
+  if (canReply === undefined) {
+    const source = chatTurnVisibleText(turn);
+    canReply = source.trim().length > 0;
+    replyableTurnCache.set(turn, canReply);
+  }
+  return canReply;
+}
+
+function precedingUserTurnInPath(allTurns: readonly Turn[], turn: Turn): Turn | undefined {
+  const idx = allTurns.findIndex((t) => t.id === turn.id);
+  if (idx < 0) return undefined;
+  for (let j = idx - 1; j >= 0; j -= 1) {
+    const candidate = allTurns[j];
+    if (candidate && candidate.role === "user") return candidate;
+  }
+  return undefined;
+}
+
+function readerPromptForTurn(
+  allTurns: readonly Turn[],
+  turn: Turn,
+): { text: string; createdAt?: string } | undefined {
+  if (turn.role !== "assistant" || turn.pending) return undefined;
+  const prevUser = precedingUserTurnInPath(allTurns, turn);
+  const text = prevUser?.text?.trim();
+  return text ? { text, createdAt: prevUser?.createdAt } : undefined;
+}
+
+function canRerunTurn(allTurns: readonly Turn[], busy: boolean, turn: Turn): boolean {
+  if (busy || turn.role !== "assistant" || turn.pending) return false;
+  if (allTurns[allTurns.length - 1]?.id !== turn.id) return false;
+  return Boolean(precedingUserTurnInPath(allTurns, turn));
+}
+
+function canRegenerateTurn(allTurns: readonly Turn[], busy: boolean, turn: Turn): boolean {
+  if (busy || turn.role !== "assistant" || turn.pending) return false;
+  if (allTurns[allTurns.length - 1]?.id !== turn.id) return false;
+  const prevUser = precedingUserTurnInPath(allTurns, turn);
+  if (!prevUser) return false;
+  return Boolean(prevUser.text.trim() || prevUser.attachments?.length);
+}
+
+async function runWithCatch<T>(
+  fn: () => Promise<T>,
+  onError: (err: unknown) => void,
+): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (err) {
+    onError(err);
+    return undefined;
+  }
+}
+
+async function runWithFinally<T>(
+  fn: () => Promise<T>,
+  onFinally: () => void,
+): Promise<T> {
+  try {
+    return await fn();
+  } finally {
+    onFinally();
+  }
+}
+
+async function consumeSseCatchingNonAbort(
+  body: ReadableStream<Uint8Array>,
+  onEvent: Parameters<typeof consumeChatSse>[1],
+  signal: AbortSignal,
+  fallbackError: string,
+  initialCursor?: number,
+): Promise<
+  | { ok: true; cursor: number; sawDone: boolean }
+  | { ok: false; aborted: true; error: unknown }
+  | { ok: false; aborted: false; message: string }
+> {
+  try {
+    const result = initialCursor === undefined
+      ? await consumeChatSse(body, onEvent)
+      : await consumeChatSse(body, onEvent, initialCursor);
+    return { ok: true, cursor: result.cursor, sawDone: result.sawDone };
+  } catch (error) {
+    if (signal.aborted) return { ok: false, aborted: true, error };
+    return { ok: false, aborted: false, message: conciseStreamError(error, fallbackError) };
+  }
+}
+
+async function fetchRecoverySseCatchingNonAbort(
+  runId: string,
+  cursor: number,
+  signal: AbortSignal,
+  onStatusCheck: (status: number) => boolean,
+  onEvent: Parameters<typeof consumeChatSse>[1],
+): Promise<
+  | { ok: true; revoked: boolean; cursor: number; sawDone: boolean; recoveryError: string | null }
+  | { ok: false; aborted: true; error: unknown }
+  | { ok: false; aborted: false; message: string }
+> {
+  try {
+    const recovery = await fetch(
+      `/api/chat/stream?runId=${encodeURIComponent(runId)}&cursor=${cursor}`,
+      { cache: "no-store", signal },
+    );
+    if (onStatusCheck(recovery.status)) {
+      return { ok: true, revoked: true, cursor, sawDone: false, recoveryError: null };
+    }
+    if (recovery.ok && recovery.body) {
+      const resumed = await consumeChatSse(recovery.body, onEvent, cursor);
+      return {
+        ok: true,
+        revoked: false,
+        cursor: Math.max(cursor, resumed.cursor),
+        sawDone: resumed.sawDone,
+        recoveryError: null,
+      };
+    }
+    return {
+      ok: true,
+      revoked: false,
+      cursor,
+      sawDone: false,
+      recoveryError: recovery.ok
+        ? "Recovery stream unavailable (missing response body)"
+        : `Recovery stream unavailable (HTTP ${recovery.status})`,
+    };
+  } catch (error) {
+    if (signal.aborted) return { ok: false, aborted: true, error };
+    return { ok: false, aborted: false, message: conciseStreamError(error, "Recovery stream failed") };
+  }
+}
 
 // `isLiveSnapshotActive` lives in @/lib/live-chat-snapshot so the staleness rule
 // (the guard that stops a remounted view from inheriting a zombie "Streaming…"
@@ -494,6 +703,7 @@ type Props = {
    * Allow that one first prompt to send into the reserved, otherwise-empty
    * conversation instead of treating it as a resumed thread. */
   autoSendInitialPrompt?: boolean;
+  taskTitle?: string;
   /** Stable id for THIS handoff, for callers that can remount the view while
    * `initialPrompt` is still set. The auto-send guard is otherwise an instance
    * ref, so a remount re-arms it and sends the prompt twice — which is what the
@@ -615,6 +825,7 @@ const projectsRetryCarry = createProjectsRetryCarry<{
   message: string;
   root: string;
   route: ProjectsRetryRoute;
+  draft: { key: string; text: string };
 }>();
 
 export function readProjectsRetryRoute(): ProjectsRetryRoute | null {
@@ -651,6 +862,8 @@ type ChatSendControls = {
  *  turn the familiar has already received. */
 type QueuedChatMessage = {
   id: string;
+  /** An observed run must settle successfully before this item can auto-send. */
+  observedRunId?: string | null;
   text: string;
   attachments: ChatAttachment[];
   mentionedFiles: string[];
@@ -697,6 +910,7 @@ const COMPOSER_HISTORY_KEY = "cave:chat-composer-history:v1";
 // well under perception threshold (~2-3 frames). Non-chunk events and stream
 // end flush immediately, so ordering and final text are exact.
 const CHUNK_FLUSH_MS = 40;
+const CHAT_BRIDGE_WAIT_NOTICE_MS = 15_000;
 const CHAT_ATTACHMENT_ACCEPT = [
   "image/*",
   "video/*",
@@ -810,608 +1024,6 @@ function settleProgressEventById(
   if (!progress?.some((item) => item.id === id && item.status === "running")) return progress;
   return progress.map((item) =>
     item.id === id && item.status === "running" ? { ...item, status: "done" as const } : item,
-  );
-}
-
-function fmtDuration(ms?: number): string | null {
-  if (ms == null || ms < 0) return null;
-  const s = Math.round(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}m ${rem}s`;
-}
-
-function DurationText({ durationMs }: { durationMs?: number }) {
-  const duration = fmtDuration(durationMs);
-  return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
-}
-
-/** The tone of a call's outcome chip (.cave-tool-status). Live states and
- *  failures carry a tint; a finished, successful call reads as muted text;
- *  rejected, cancelled and unknown outcomes take a neutral fill. The label
- *  beside it is always the exact state word, so colour never stands alone. */
-function toolStatusTone(status: ToolStatus): "active" | "error" | "ok" | "neutral" {
-  return status === "error" ? "error" : isToolActive(status) ? "active" : status === "ok" ? "ok" : "neutral";
-}
-
-type ErrorStripTool = { id: string; name: string; input?: string; output?: string; status: ToolStatus; durationMs?: number };
-type ErrorStripStep = { id: string; label: string; detail?: string; status: "running" | "done" | "notice" | "error" };
-type ErrorStripTurn = { tools?: ErrorStripTool[]; progress?: ErrorStripStep[]; lifecycle?: string };
-
-/** Only display fixed server output or a strictly validated redacted launch
- * record. Progress detail normally can contain project output. */
-function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
-  if (!step.detail) return null;
-  if (step.id === "runtime-process") {
-    const match = /^Exit code (\d+); (runtime diagnostic output was withheld to protect local data|the runtime did not emit an error message)\.$/.exec(step.detail);
-    return match ? `Exit code ${match[1]}. ${match[2]}.` : null;
-  }
-  if (step.id !== "runtime-launch-diagnostics") return null;
-  try {
-    const value = JSON.parse(step.detail) as {
-      schemaVersion?: unknown; runner?: unknown; privacy?: unknown; failure?: { kind?: unknown; exitCode?: unknown; emittedDiagnostic?: unknown };
-      launcher?: { command?: unknown; availability?: unknown; source?: unknown; pathEntryIndex?: unknown; installKind?: unknown };
-      adapter?: { command?: unknown; availability?: unknown; source?: unknown; pathEntryIndex?: unknown; installKind?: unknown };
-    };
-    const command = (entry: typeof value.launcher): string | null => {
-      if (!entry || !["coven", "codex"].includes(String(entry.command))) return null;
-      if (!["ready", "missing", "unlaunchable", "probe_failed", "unsupported_runtime"].includes(String(entry.availability))) return null;
-      if (!["absolute-command", "PATH", "coven-adapter", "unresolved"].includes(String(entry.source))) return null;
-      if (entry.pathEntryIndex !== undefined && (!Number.isInteger(entry.pathEntryIndex) || Number(entry.pathEntryIndex) < 0 || Number(entry.pathEntryIndex) >= 512)) return null;
-      if (entry.pathEntryIndex !== undefined && entry.source !== "PATH") return null;
-      if (entry.installKind !== undefined && !["managed", "node-package", "system", "user-local", "custom"].includes(String(entry.installKind))) return null;
-      const index = entry.pathEntryIndex === undefined ? "" : `, PATH entry ${entry.pathEntryIndex}`;
-      const install = entry.installKind === undefined ? "" : `, ${entry.installKind}`;
-      return `${entry.command}: ${entry.availability} via ${entry.source}${index}${install}`;
-    };
-    if (
-      value.schemaVersion !== 1 ||
-      value.privacy !== "paths-and-environment-values-redacted" ||
-      !["coven", "codex", "claude"].includes(String(value.runner)) ||
-      !value.failure ||
-      value.failure.kind !== "process-exit" ||
-      (value.failure.exitCode !== null && !Number.isInteger(value.failure.exitCode)) ||
-      typeof value.failure.emittedDiagnostic !== "boolean"
-    ) return null;
-    const exit = value.failure.exitCode === null ? "exit code unavailable" : `exit code ${value.failure.exitCode}`;
-    const entries = [command(value.launcher), command(value.adapter)].filter((entry): entry is string => Boolean(entry));
-    return entries.length ? `${exit}; ${entries.join("; ")}.` : exit;
-  } catch {
-    return null;
-  }
-}
-
-/** Inline error/debug strip between the transcript and the composer. Shows the
- *  latest chat error message + code plus metadata-only failure diagnostics.
- *  Tool input/output and step detail can contain project content, paths, or
- *  credentials, so they are deliberately never rendered or copied here.
- *  Auto-expands on every new error (keyed on `errorSeq`). */
-function ChatErrorStrip({
-  message,
-  code,
-  errorSeq,
-  failingTurn,
-  canRetry,
-  busy,
-  onRetry,
-  onOpenDebug,
-  onOpenSetup,
-  authFamiliarId,
-  onDismiss,
-  addProjectLabel,
-  addingProject,
-  onAddProject,
-  onOpenProjects,
-  onConfirmFolder,
-  confirmingFolder,
-  onUseHarness,
-  harnessId,
-  pickProjectOptions,
-  onPickProject,
-  onRegisterProject,
-  onStopEarlierRun,
-  usageLimitModel,
-  modelOptions,
-  modelInventory,
-  onRetryWithModel,
-  onManageUsage,
-  localRefusal,
-}: {
-  message: string;
-  code?: string;
-  errorSeq: number;
-  failingTurn: ErrorStripTurn | null;
-  canRetry: boolean;
-  busy: boolean;
-  onRetry: () => void;
-  onOpenDebug: () => void;
-  onDismiss: () => void;
-  /** When set, this failure was a 403 project-access denial: render a primary
-   *  action that registers the chat's cwd as a project and retries. */
-  addProjectLabel?: string;
-  addingProject?: boolean;
-  onAddProject?: () => void;
-  /** When set, the chat's project folder is gone (project_root_unavailable):
-   *  render a primary action that opens the Projects tab to re-point it (cave-ivcc). */
-  onOpenProjects?: () => void;
-  /** When set, the server refused an unconfirmed project folder and named the
-   *  project: render a primary action that confirms that folder in place
-   *  (the settings Touch ID ceremony) and retries (#6560). */
-  onConfirmFolder?: () => void;
-  confirmingFolder?: boolean;
-  /** Switch the familiar to this harness and retry (harness-failure fix row). */
-  onUseHarness?: (harnessId: string) => void | Promise<void>;
-  /** Open the Setup wizard overlay (soft, not a route change) when the coven
-   *  CLI is unresolvable — the composer message is preserved for retry (#2618). */
-  onOpenSetup?: () => void;
-  authFamiliarId?: string;
-  /** The runtime the failing send used — lets the auth-failure fix row name
-   *  it and offer its exact login command (cave-f6ol). */
-  harnessId?: string | null;
-  /** When set, this failure was a 400 project_root_required: the chat has no
-   *  root anywhere. Render an inline registered-project picker; choosing one
-   *  adopts it for the chat and retries the failed send there (cave-yjnr). */
-  pickProjectOptions?: { id: string; name: string }[];
-  onPickProject?: (projectId: string) => void;
-  /** Zero registered projects: the inline resolve is registering a folder —
-   *  opens the shared add-project flow (native picker + web fallback). */
-  onRegisterProject?: () => void;
-  /** When set, the send was refused with 409 chat_run_active: render an
-   *  action that stops the earlier run this view no longer tracks. */
-  onStopEarlierRun?: () => void;
-  /** Usage-limit recovery (#5938): the Cave model id the failed send asked
-   *  for (null = runtime default), the runtime's inventory to pick another
-   *  from, and the one-turn retry. The strip never re-sends the same model. */
-  usageLimitModel?: string | null;
-  modelOptions?: RuntimeModelOption[];
-  modelInventory?: ComposerModelInventory;
-  onRetryWithModel?: (modelId: string) => void;
-  /** Opens the runtime vendor's usage page through the host's URL path. */
-  onManageUsage?: () => void;
-  /** The send was refused for a local session before anything ran (#6095). */
-  localRefusal?: LocalCodexRefusalCode;
-}) {
-  const { copied, copy } = useCopy();
-  const usageLimit = code === "harness_usage_limit";
-  const erroredTools = (failingTurn?.tools ?? []).filter((t) => t.status === "error");
-  const erroredSteps = (failingTurn?.progress ?? []).filter((p) => p.status === "error");
-  // The refused `connect` step only repeats the message above, so it says
-  // that instead of claiming detail is withheld. It applies only while the
-  // message still names the refusal; every other step keeps the fallback.
-  const refusalShown = Boolean(localRefusal && message.includes(localRefusal));
-  const hasDetail = Boolean(code) || erroredTools.length > 0 || erroredSteps.length > 0;
-  const [open, setOpen] = useState(true);
-  // Re-expand whenever a *new* error fires so the latest detail is front-and-centre.
-  useEffect(() => {
-    setOpen(true);
-  }, [errorSeq]);
-
-  // Keep the unredacted failure context in-memory solely for established
-  // recovery classification (adapter switch and sign-in remediation). It must
-  // never be rendered, copied, or included in telemetry/diagnostics.
-  const recoveryText = useMemo(() => {
-    const lines: string[] = [message];
-    if (code) lines.push(`code: ${code}`);
-    for (const t of erroredTools) {
-      const dur = fmtDuration(t.durationMs);
-      lines.push(`\ntool: ${t.name} ✗ error${dur ? ` (${dur})` : ""}`);
-      if (t.input) lines.push(t.input);
-      if (t.output) lines.push(t.output);
-    }
-    for (const p of erroredSteps) {
-      lines.push(`\nstep: ${p.label} ✗ error`);
-      if (p.detail) lines.push(p.detail);
-    }
-    return lines.join("\n");
-  }, [message, code, erroredTools, erroredSteps]);
-
-  // This is the only diagnostic text that leaves the component. Keep it
-  // deliberately structural: no dynamic tool names, input, output, labels,
-  // or error detail can cross this boundary.
-  const detailText = useMemo(() => {
-    const lines: string[] = ["Chat request did not complete."];
-    if (code && /^[a-z0-9_]{1,80}$/i.test(code)) lines.push(`code: ${code}`);
-    if (erroredTools.length) lines.push(`failed tools: ${erroredTools.length}`);
-    if (erroredSteps.length) lines.push(`failed steps: ${erroredSteps.length}`);
-    return lines.join("\n");
-  }, [code, erroredTools.length, erroredSteps.length]);
-
-  // Harness/runtime failures get an inline fix row (switch adapter / copy the
-  // quoted `coven adapter …` commands) instead of ending at the message.
-  const harnessFailure = useMemo(
-    () => code === "harness_auth_required" || usageLimit ? null : parseHarnessFailure(recoveryText),
-    [code, recoveryText, usageLimit],
-  );
-  // Sign-in failures land here at the FIRST message (the wizard greens on
-  // install, never auth) — surface the runtime's login command instead of
-  // ending at raw stderr (cave-f6ol).
-  const authFailure = useMemo(
-    () => usageLimit ? null : parseHarnessAuthFailure(
-      code === "harness_auth_required" ? "authentication required"
-        : code === "harness_auth_configuration_required" ? "api key missing" : recoveryText,
-      harnessId,
-    ),
-    [code, recoveryText, harnessId, usageLimit],
-  );
-  // A preflight-confirmed missing runtime (or the legacy Coven ENOENT path)
-  // gets a soft Setup recovery instead of a bare error + generic Retry. The
-  // message stays in the composer for retry (#2618, #3862).
-  const runtimeMissing = useMemo(
-    () =>
-      code === "runtime_missing"
-      || /Coven CLI (?:not found on PATH|was found as a Windows launcher shim|is installed as a Windows command shim)/i.test(message)
-      || /Windows PowerShell was not found at its system location, so Coven CLI cannot be launched/i.test(message)
-      || code === "ENOENT",
-    [message, code],
-  );
-
-  const btn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--color-warning)] transition-colors hover:bg-[var(--bg-raised)] disabled:opacity-40";
-  // The one primary action a fix row may carry (same accent as "Add project").
-  const primaryBtn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40";
-  const pre =
-    "max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-r border-l-2 border-[color-mix(in_oklch,var(--color-warning)_45%,transparent)] bg-[var(--bg-base)]/45 px-2.5 py-1.5 font-mono text-[length:var(--text-xs)] leading-relaxed text-[var(--text-secondary)]";
-  // Small mono kicker naming which tool/step produced the quoted reason below.
-  const kicker =
-    "mb-1 font-mono text-[length:var(--text-2xs)] font-medium tracking-wide text-[color-mix(in_oklch,var(--color-warning)_72%,var(--text-secondary))]";
-
-  return (
-    <div
-      role="alert"
-      className="cave-chat-error-strip shrink-0 border-t border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_14%,transparent)] text-[var(--color-warning)]"
-    >
-      <div className="mx-auto w-full max-w-[var(--cave-chat-measure)]">
-      {/* The row wraps so the code badge and buttons never squeeze the
-          reason to zero width in a phone composer (#6445). */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
-        <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
-        {code && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
-          <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
-            {code}
-          </span>
-        ) : null}
-        {/* Six buttons are wider than a phone: they wrap, so Dismiss stays reachable. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {hasDetail ? (
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-              <Icon name={open ? "ph:caret-down-bold" : "ph:caret-right-bold"} width={11} aria-hidden />
-              {open ? "Hide" : "Details"}
-            </button>
-          ) : null}
-          <button type="button" onClick={() => copy(detailText)} className={btn}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
-            {copied ? "Copied" : "Copy"}
-          </button>
-          <button type="button" onClick={onOpenDebug} className={btn}>
-            <Icon name="ph:bug-bold" width={11} aria-hidden />
-            Debug
-          </button>
-          {onAddProject ? (
-            <button
-              type="button"
-              onClick={onAddProject}
-              disabled={addingProject}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40"
-            >
-              <Icon name={addingProject ? "ph:arrows-clockwise" : "ph:folders-bold"} width={11} className={addingProject ? "animate-spin" : undefined} aria-hidden />
-              {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
-            </button>
-          ) : null}
-          {onConfirmFolder ? (
-            <button
-              type="button"
-              onClick={onConfirmFolder}
-              disabled={confirmingFolder || busy}
-              className={primaryBtn}
-            >
-              <Icon name={confirmingFolder ? "ph:arrows-clockwise" : "ph:seal-check"} width={11} className={confirmingFolder ? "animate-spin" : undefined} aria-hidden />
-              {confirmingFolder ? "Confirming…" : "Confirm folder"}
-            </button>
-          ) : null}
-          {onOpenProjects ? (
-            <button
-              type="button"
-              onClick={onOpenProjects}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)]"
-            >
-              <Icon name="ph:folders-bold" width={11} aria-hidden />
-              Open projects
-            </button>
-          ) : null}
-          {onStopEarlierRun ? (
-            <button type="button" onClick={onStopEarlierRun} className={btn}>
-              <Icon name="ph:stop-fill" width={11} aria-hidden />
-              Stop earlier turn
-            </button>
-          ) : null}
-          {canRetry && !usageLimit ? (
-            <button type="button" onClick={onRetry} disabled={busy} className={btn}>
-              <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              Retry
-            </button>
-          ) : null}
-          <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
-            <Icon name="ph:x-bold" width={11} aria-hidden />
-          </button>
-        </div>
-      </div>
-      {code === "harness_empty_response" && onOpenSetup ? (
-        <div className="px-5 pb-2">
-          <button type="button" className={primaryBtn} onClick={onOpenSetup}>Open Setup</button>
-        </div>
-      ) : null}
-      {usageLimit && onRetryWithModel ? (
-        <UsageLimitFixRow
-          model={usageLimitModel ?? null}
-          harnessId={harnessId ?? null}
-          modelOptions={modelOptions ?? []}
-          modelInventory={modelInventory}
-          busy={busy}
-          onPickModel={onRetryWithModel}
-          onManageUsage={onManageUsage}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
-        />
-      ) : null}
-      {harnessFailure ? (
-        <HarnessFixActions
-          failure={harnessFailure}
-          busy={busy}
-          onUseHarness={onUseHarness}
-          buttonClassName={btn}
-          className="px-5 pb-2"
-        />
-      ) : null}
-      {!harnessFailure && authFailure ? (
-        <AuthFixRow
-          failure={authFailure}
-          canConnect={code === "harness_auth_required"}
-          authFamiliarId={authFamiliarId}
-          buttonClassName={btn}
-        />
-      ) : null}
-      {!harnessFailure && !authFailure && runtimeMissing ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-          <span className="min-w-0">
-            This runtime isn&apos;t resolvable from the app&apos;s environment. Open Setup to install or repair
-            it, then retry — your message is kept.
-          </span>
-          <button type="button" onClick={onOpenSetup} className={btn}>
-            <Icon name="ph:wrench" width={11} aria-hidden />
-            Open Setup
-          </button>
-        </div>
-      ) : null}
-      {!harnessFailure && !authFailure && !runtimeMissing && onPickProject && pickProjectOptions ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-          {pickProjectOptions.length ? (
-            <>
-              <span className="min-w-0">Run this chat in one of your projects:</span>
-              <select
-                className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
-                defaultValue=""
-                disabled={busy}
-                aria-label="Pick a project to run this chat in"
-                onChange={(event) => {
-                  if (event.target.value) onPickProject(event.target.value);
-                }}
-              >
-                <option value="" disabled>
-                  Pick a project…
-                </option>
-                {pickProjectOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <>
-              <span className="min-w-0">
-                No projects are registered yet — register the folder this chat should run in,
-                then retry.
-              </span>
-              {onRegisterProject ? (
-                <button type="button" onClick={onRegisterProject} className={btn}>
-                  <Icon name="ph:folders-bold" width={11} aria-hidden />
-                  Register a folder…
-                </button>
-              ) : null}
-            </>
-          )}
-        </div>
-      ) : null}
-      {hasDetail && open ? (
-        <div className="border-t border-[color-mix(in_oklch,var(--color-warning)_22%,transparent)] px-5 pb-2.5 pt-2">
-          <div className="mb-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[color-mix(in_oklch,var(--color-warning)_70%,var(--text-secondary))]">
-            Why it failed
-          </div>
-          <div className="max-h-48 space-y-2.5 overflow-auto">
-            {erroredTools.map((t) => (
-              <div key={t.id}>
-                <div className={kicker}>
-                  tool failure
-                  {t.durationMs != null ? ` · ${fmtDuration(t.durationMs)}` : ""}
-                </div>
-                <pre className={pre}>A tool failed. Its input and output are withheld to protect project data.</pre>
-              </div>
-            ))}
-            {erroredSteps.map((p) => refusalShown && p.id === "connect" ? (
-              <div key={p.id}>
-                <div className={kicker}>request refused</div>
-                <pre className={pre}>Nothing ran. The reason is shown above.</pre>
-              </div>
-            ) : (
-              <div key={p.id}>
-                <div className={kicker}>step failure</div>
-                <pre className={pre}>{safeRuntimeProcessDetail(p) ?? "A runtime step failed. Its detail is withheld to protect project data."}</pre>
-              </div>
-            ))}
-            {erroredTools.length === 0 && erroredSteps.length === 0 ? (
-              <div className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-                No tool output captured for this turn. Open Debug for the full session events.
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      </div>
-    </div>
-  );
-}
-
-/** Fixed vendor page for Claude's plan usage. Never taken from provider text:
- *  the runtime's own notice can carry a tracking URL (#5938). */
-const CLAUDE_USAGE_SETTINGS_URL = "https://claude.ai/settings/usage";
-
-/** Usage-limit fix row (#5938): the plan allowance for the selected model is
- *  spent, so a plain Retry would re-send the exhausted model. Offer a one-turn
- *  switch to another model from the runtime's inventory (the exhausted id is
- *  left out) or to the runtime default. Renders only Cave's own copy and
- *  model ids; the provider's notice never reaches this row. */
-function UsageLimitFixRow({
-  model,
-  harnessId,
-  modelOptions,
-  modelInventory,
-  busy,
-  onPickModel,
-  onManageUsage,
-  buttonClassName,
-  primaryClassName,
-}: {
-  model: string | null;
-  harnessId: string | null;
-  modelOptions: RuntimeModelOption[];
-  modelInventory?: ComposerModelInventory;
-  busy: boolean;
-  /** Retries the failed send with this model for the next message only;
-   *  an empty id means the runtime default. */
-  onPickModel: (modelId: string) => void;
-  onManageUsage?: () => void;
-  buttonClassName: string;
-  primaryClassName: string;
-}) {
-  const { announce } = useAnnouncer();
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the runtime default model";
-  const otherModels = useMemo(
-    () => modelOptions.filter((option) => option.id !== model),
-    [modelOptions, model],
-  );
-  const pick = (next: string | null) => {
-    const id = next ?? "";
-    const label = id ? runtimeModelLabel(id, modelOptions) ?? id : "the runtime default model";
-    announce(`Retrying with ${label} for this message.`);
-    onPickModel(id);
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        You&apos;ve used up the quota for {exhaustedModel}. Pick another model for this message, or try
-        again after the limit resets.
-      </span>
-      <button
-        ref={anchorRef}
-        type="button"
-        disabled={busy}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className={primaryClassName}
-      >
-        <Icon name="ph:arrows-left-right" width={11} aria-hidden />
-        Use another model…
-      </button>
-      <ComposerModelPopover
-        open={open}
-        onOpenChange={setOpen}
-        anchorRef={anchorRef}
-        placement="top-start"
-        runtime={harnessId ?? ""}
-        modelValue=""
-        modelOptions={otherModels}
-        modelInventory={modelInventory}
-        onPickModel={(id) => { if (id) pick(id); }}
-      />
-      <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
-        <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use runtime default
-      </button>
-      {harnessId === "claude" && onManageUsage ? (
-        <button type="button" onClick={onManageUsage} className={buttonClassName}>
-          <Icon name="ph:arrow-square-out" width={11} aria-hidden />
-          Manage usage
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** Runtime sign-in fix row: start the CLI's interactive login in a dedicated
- *  terminal, then let the user retry the unchanged message. */
-function AuthFixRow({
-  failure,
-  canConnect,
-  authFamiliarId,
-  buttonClassName,
-}: {
-  failure: HarnessAuthFailure;
-  canConnect: boolean;
-  authFamiliarId?: string;
-  buttonClassName: string;
-}) {
-  const { copied, copy } = useCopy();
-  const { announce } = useAnnouncer();
-  const [connecting, setConnecting] = useState(false);
-  const runtime = failure.harnessLabel ?? "The runtime";
-  return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        {failure.kind === "configuration" ? (
-          <>{runtime} needs its API key or credentials repaired in this familiar&apos;s Vault. Retry after saving.</>
-        ) : <>{runtime} isn&apos;t signed in.</>}
-        {failure.kind === "login" && failure.loginCommand ? (
-          <>
-            {" "}Run{" "}
-            <code className="rounded bg-[var(--bg-base)]/40 px-1 py-0.5 font-mono text-[length:var(--text-2xs)]">
-              {failure.loginCommand}
-            </code>{" "}
-            to sign in, then retry.
-          </>
-        ) : failure.kind === "login" ? (
-          " Sign in from a terminal, then retry."
-        ) : null}
-      </span>
-      {failure.kind === "configuration" && authFamiliarId ? (
-        <HarnessAuthVaultButton familiarId={authFamiliarId} className={buttonClassName} />
-      ) : null}
-      {failure.loginCommand ? (
-        <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot"].includes(failure.harness ?? "") ? (
-            <button type="button" onClick={(event) => {
-              // WebKit does not focus buttons on every pointer activation.
-              event.currentTarget.focus({ preventScroll: true });
-              setConnecting(true);
-              announce(`Opening ${runtime} sign-in terminal.`);
-            }} className={buttonClassName}>
-              <Icon name="ph:plug" width={11} aria-hidden />
-              Sign in to {runtime}
-            </button>
-          ) : null}
-          <button type="button" onClick={() => copy(failure.loginCommand!)} className={buttonClassName}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
-            {copied ? "Copied" : "Copy command"}
-          </button>
-          {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
-        </>
-      ) : null}
-    </div>
   );
 }
 
@@ -1585,13 +1197,6 @@ function FlowSessionTranscriptFallback({
   );
 }
 
-/** Configured selections for compose/launch UI; never a served-model report. */
-function visibleModelId(model: string | null | undefined, harness: string | null | undefined): string | null {
-  const trimmed = model?.trim();
-  if (!trimmed || isSyntheticLocalModel(trimmed, harness)) return null;
-  return trimmed;
-}
-
 /** Exact IDs distinguish providers, deployments, versions, and aliases. */
 function responseModelLabel(model: string): string {
   return model;
@@ -1695,27 +1300,29 @@ function MetaLineStartDaemon() {
   const { openSetup, setupHost } = useSetupOpener("banner");
   return (
     <>
-      <button
-        type="button"
-        className="cave-chat-meta-line__action focus-ring"
+      <Button
+        variant="secondary"
+        size="xs"
+        leadingIcon="ph:gear-six"
+        className="cave-chat-meta-setup"
         onClick={openSetup}
       >
         Open setup
-      </button>
+      </Button>
       {setupHost}
     </>
   );
 }
 
 function MetaLineElapsed({ since }: { since: string }) {
-  const [elapsed, setElapsed] = useState(0);
+  const start = new Date(since).getTime();
+  const [elapsed, setElapsed] = useState(() => Math.max(0, Math.floor((Date.now() - start) / 1000)));
   useEffect(() => {
-    const start = new Date(since).getTime();
-    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [since]);
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, [start]);
+  useVisibleInterval(() => {
+    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+  }, 1000, true);
   return (
     <span aria-hidden="true" className="cave-chat-meta-line__elapsed">{` · ${elapsed}s`}</span>
   );
@@ -1758,7 +1365,10 @@ function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null 
  *  carrying the response state and transport indicator. */
 function MetaLine({
   session,
+  taskTitle,
   hasResponse,
+  checkingHistory,
+  historyDenied,
   linkedContext,
   busy,
   lifecycle,
@@ -1778,7 +1388,10 @@ function MetaLine({
   children,
 }: {
   session: SessionRow | null;
+  taskTitle?: string;
   hasResponse: boolean;
+  checkingHistory: boolean;
+  historyDenied: boolean;
   linkedContext: ChatLinkedContext | null;
   busy: boolean;
   lifecycle: ChatTurnLifecycle | null;
@@ -1800,11 +1413,12 @@ function MetaLine({
   /** Supplemental activity shares the metadata row outside its live region. */
   children?: React.ReactNode;
 }) {
-  const state = metaLineState({ busy, lifecycle, error, daemonRunning });
+  const showRunning = busy || (checkingHistory && session?.status === "running");
+  const state = metaLineState({ busy: showRunning, lifecycle, error, daemonRunning });
   // The pill speaks the list's five-state vocabulary; `state` above stays the
   // four-way presentation key for provenance and recovery actions. Both read
   // the same lifecycle, and the pill is what the user is told.
-  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy, error, daemonRunning });
+  const sessionState = chatSessionStateFromLifecycle({ lifecycle, busy: showRunning, error, daemonRunning });
   // Session-settle flare (cave-q06w): the summoning bloom fires when a LONG
   // run settles — the case where the user context-switched away and the
   // completion is an event. Short replies are their own feedback, so a
@@ -1860,6 +1474,16 @@ function MetaLine({
     session && task && (session.title ?? "").startsWith("Task context:")
       ? `Task: ${task.title}`
       : null;
+  if (taskTitle && state !== "streaming") {
+    return (
+      <div className="cave-chat-meta-line">
+        {session && (titleOverride ?? session.title) !== taskTitle ? (
+          <ChatTitleEditable session={session} displayTitleOverride={titleOverride} onSessionsChanged={onSessionsChanged} generateTitle={generateTitle} readOnly={readOnly} />
+        ) : null}
+        {children}
+      </div>
+    );
+  }
   return (
     // The live region is the META SPAN, not this row. It used to be the row
     // itself, which meant every interactive control on the header — the
@@ -1870,9 +1494,9 @@ function MetaLine({
     <div className={`cave-chat-meta-line cave-chat-meta-line--${state}${settleFlare ? " cave-chat-meta-line--reward" : ""}`} data-lifecycle={state}>
       {/* The familiar spans the title and metadata rows. */}
       <span className="cave-chat-header-avatar" aria-hidden="true">
-        <FamiliarIcon familiar={familiar} size="lg" />
+        <FamiliarIcon familiar={familiar} size={session || hasResponse ? "lg" : "sm"} />
       </span>
-      {session ? (
+      {session && (!taskTitle || (titleOverride ?? session.title) !== taskTitle) ? (
         <ChatTitleEditable
           session={session}
           displayTitleOverride={titleOverride}
@@ -1890,7 +1514,12 @@ function MetaLine({
           because it describes the wire and not the work — a connecting
           session is running, and "connecting" is not an outcome a run can
           finish in. A brand-new chat with nothing to report shows nothing. */}
-      {session || state !== "complete" ? (
+      {!historyDenied && state === "offline" ? (
+        <>
+          {!session && <span className="cave-chat-meta-line__identity">{familiar.display_name}</span>}
+          <span className="cave-chat-meta-line__offline"><Icon name="ph:plugs" width={12} aria-hidden />Server offline</span>
+        </>
+      ) : !historyDenied && ((session && !checkingHistory) || state !== "complete") ? (
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -1943,200 +1572,10 @@ function MetaLine({
           </span>
           {state === "streaming" && pendingSince ? <MetaLineElapsed since={pendingSince} /> : null}
           {state === "streaming" ? " · esc to cancel" : null}
-          {state === "offline" ? <MetaLineStartDaemon /> : null}
         </span>
+        {state === "offline" ? <MetaLineStartDaemon /> : null}
         {children}
       </div>
-    </div>
-  );
-}
-
-// Compact, always-visible linked-task chip for the mobile chat header. The
-// task tied to this chat used to live only inside the kebab context menu; on
-// mobile it now rides directly in the info header so the affiliation is
-// visible without opening a menu. Tapping opens the task on the board.
-function MobileHeaderTask({
-  task,
-  onOpenTask,
-}: {
-  task: NonNullable<ChatLinkedContext["task"]>;
-  onOpenTask?: (cardId: string) => void;
-}) {
-  const inner = (
-    <>
-      <Icon name="ph:kanban" width={12} className="cave-mobile-header-task__icon" aria-hidden />
-      <span className="cave-mobile-header-task__title">{task.title}</span>
-      <span className="cave-mobile-header-task__status">{task.status}</span>
-      {onOpenTask ? (
-        <Icon name="ph:arrow-square-out" width={11} className="cave-mobile-header-task__open" aria-hidden />
-      ) : null}
-    </>
-  );
-  return onOpenTask ? (
-    <button
-      type="button"
-      className="cave-mobile-header-task"
-      onClick={() => onOpenTask(task.id)}
-      aria-label={`Open linked task: ${task.title}`}
-    >
-      {inner}
-    </button>
-  ) : (
-    <div className="cave-mobile-header-task" role="note" aria-label={`Linked task: ${task.title}`}>
-      {inner}
-    </div>
-  );
-}
-
-function MobileChatContextMenu({
-  familiar,
-  session,
-  linkedContext,
-  historyState,
-  daemonRunning,
-  projectRoot,
-  onOpenDebug,
-}: {
-  familiar: Familiar;
-  session: SessionRow | null;
-  linkedContext: ChatLinkedContext | null;
-  historyState: ChatHistoryState;
-  daemonRunning?: boolean;
-  projectRoot?: string;
-  onOpenDebug?: () => void;
-}) {
-  const github = linkedContext?.github ?? [];
-  const repo = repoName(session?.project_root ?? projectRoot);
-  const runtime = [
-    familiar.harness,
-    visibleModelId(familiar.model ?? undefined, familiar.harness ?? undefined),
-    repo,
-  ].filter(Boolean).join(" · ");
-
-  return (
-    <details className="cave-mobile-context">
-      <summary className="cave-mobile-context-trigger" aria-label="Open chat context">
-        <Icon name="ph:dots-three-vertical" width={17} aria-hidden />
-      </summary>
-      <div className="cave-mobile-context-panel">
-        <div className="cave-mobile-context-card">
-          <div className="cave-mobile-context-kicker">Familiar</div>
-          <div className="cave-mobile-context-title">{familiar.display_name}</div>
-          <div className="cave-mobile-context-copy">{runtime || familiar.role}</div>
-        </div>
-        <div className="cave-mobile-context-grid">
-          <span className="cave-mobile-context-chip">
-            <Icon name={daemonRunning === false ? "ph:warning-circle" : "ph:check-circle"} width={13} aria-hidden />
-            {daemonRunning === false ? "Daemon offline" : "Daemon ready"}
-          </span>
-          <span className="cave-mobile-context-chip">
-            <Icon name="ph:clock" width={13} aria-hidden />
-            {session?.status ?? historyState}
-          </span>
-        </div>
-        {onOpenDebug ? (
-          <button type="button" className="cave-mobile-context-link" onClick={onOpenDebug}>
-            <Icon name="ph:bug-bold" width={13} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">Debug session</span>
-          </button>
-        ) : null}
-        {/* The linked task now rides in the mobile header (MobileHeaderTask),
-            so it's intentionally not duplicated here. */}
-        {github.length ? (
-          <div className="cave-mobile-context-links">
-            {github.slice(0, 3).map((item) => (
-              <a
-                key={item.id}
-                href={item.url}
-                className="cave-mobile-context-link"
-                onClick={(event) => {
-                  event.preventDefault();
-                  openExternalUrl(item.url);
-                }}
-              >
-                <Icon name={githubIcon(item.kind)} width={13} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{githubLabel(item.kind)} · {item.repo}{item.number ? ` #${item.number}` : ""}</span>
-                <Icon name="ph:arrow-square-out" width={12} aria-hidden />
-              </a>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </details>
-  );
-}
-
-/** Visual-viewport shrink beyond which the on-screen keyboard is up (#5529).
- *  Mobile browser toolbars move it by far less than a keyboard's height. */
-const KEYBOARD_OPEN_THRESHOLD_PX = 120;
-
-function MobileChatActionStrip({
-  autoSelected,
-  autoRunning,
-  busy,
-  canRetry,
-  canAttach,
-  hasSession,
-  onAuto,
-  onRetry,
-  onStop,
-  onSummarize,
-  onAttach,
-  onVoice,
-}: {
-  autoSelected: boolean;
-  autoRunning: boolean;
-  busy: boolean;
-  canRetry: boolean;
-  canAttach: boolean;
-  hasSession: boolean;
-  onAuto: () => void;
-  onRetry: () => void;
-  onStop: () => void;
-  onSummarize: () => void;
-  onAttach: () => void;
-  onVoice: () => void;
-}) {
-  return (
-    <div className="cave-mobile-action-strip" aria-label="Chat actions">
-      <button
-        type="button"
-        onClick={onAuto}
-        disabled={busy && !autoRunning}
-        className="cave-mobile-action-chip cave-mobile-action-chip--auto focus-ring"
-        aria-label={autoRunning ? "Check Auto mission status" : autoSelected ? "Leave Auto mode" : "Select Auto mode"}
-        aria-pressed={autoSelected}
-        data-auto-mode={autoSelected ? "true" : undefined}
-        data-auto-running={autoRunning ? "true" : undefined}
-      >
-        <Icon name="ph:magic-wand-fill" width={13} aria-hidden />
-        Auto
-      </button>
-      <button type="button" onClick={onRetry} disabled={!canRetry || busy} className="cave-mobile-action-chip">
-        <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
-        Retry
-      </button>
-      <button type="button" onClick={onStop} disabled={!busy} className="cave-mobile-action-chip">
-        <Icon name="ph:x-bold" width={13} aria-hidden />
-        Stop
-      </button>
-      <button type="button" onClick={onSummarize} disabled={busy} className="cave-mobile-action-chip">
-        <Icon name="ph:magnifying-glass" width={13} aria-hidden />
-        Summarize
-      </button>
-      <button
-        type="button"
-        onClick={onAttach}
-        disabled={!canAttach || busy}
-        className="cave-mobile-action-chip"
-        title="Attach images, videos, or files"
-      >
-        <Icon name="ph:paperclip" width={13} aria-hidden />
-        Attach
-      </button>
-      <button type="button" onClick={onVoice} disabled={!hasSession} className="cave-mobile-action-chip cave-mobile-action-chip--icon" aria-label="Start voice call">
-        <Icon name="ph:phone" width={13} aria-hidden />
-      </button>
     </div>
   );
 }
@@ -2181,11 +1620,39 @@ function conciseStreamError(error: unknown, fallback: string): string {
 
 // ── ChatView ──────────────────────────────────────────────────────────────────
 
+/** How long an access action waits for its pressed control to unmount before it stops returning focus. */
+const ACCESS_FOCUS_RETURN_MS = 5000;
+/** How long a pressed Retry waits for the failed turn to finish saving. */
+const RETRY_SETTLE_LIMIT_MS = 8_000;
+/** A model id from a refusal, or undefined when it isn't shaped like one. */
+const cleanRefusedModel = (value: unknown) =>
+  typeof value === "string" && /^[\w./:@+-]{1,160}$/.test(value) ? value : undefined;
+const SWITCH_RUNTIME_FAILED = "Your message is still here. Pick the runtime below the message box to try again.";
+
+function renderSkillOptionContent(skill: SkillOption) {
+  return (
+    <>
+      <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
+      <span className="font-medium text-[var(--text-primary)]">{skill.name}</span>
+      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+        {skill.description || skill.id}
+      </span>
+      {skill.argumentHint ? (
+        <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+          {skill.argumentHint}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
+  // Present only inside the Workflow builder studio (#6821).
+  const flowBuilder = useFlowBuilderBridge();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [streamHealth, dispatchStreamHealth] = useReducer(
     chatStreamHealthReducer,
@@ -2210,7 +1677,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [reflecting, setReflecting] = useState(false);
   const [reflectError, setReflectError] = useState<string | null>(null);
   const [threadSignalReport, setThreadSignalReport] = useState<ThreadSelfReport | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const [observedRun, setObservedRun] = useState<{ sessionId: string; runId: string | null } | null>(null);
+  const followingRun = observedRun !== null && observedRun.sessionId === sessionId;
+  const busy = sending || followingRun;
+  const canStop = followingRun ? Boolean(observedRun.runId) : sending;
   // "Open daily note" from the completed Reflect: pre-arm the Familiars
   // surface preferences (same registry the detail panel reads), then switch
   // modes — the roster mounts already on the familiar's Daily Notes tab.
@@ -2263,48 +1734,57 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (!sessionId || reflecting || !reflectTranscript) return;
     setReflecting(true);
     setReflectError(null);
-    try {
-      // Generate the reflection client-side via the chat bridge — the daemon has
-      // no LLM endpoint. Run it ephemerally (embed the transcript instead of
-      // resuming the session) so it never appends a turn to the user's thread.
-      const prompt = buildThreadReflectPrompt({ sessionId, transcript: reflectTranscript });
-      const { text, error, sessionId: reviewSessionId } = await streamFamiliarText({
-        familiarId: familiar.id,
-        prompt,
-        origin: "enhance",
-      });
-      if (error) throw new Error(error);
-      const res = await fetch(`/api/familiars/${encodeURIComponent(familiar.id)}/self-report`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          sessionId,
-          trigger: "manual",
-          threadTitle: session?.title ?? familiar.display_name,
-          payload: text,
-          // The ephemeral review run files itself away once the report lands
-          // (unless the report raised a CTA) — see the self-report route.
-          ...(reviewSessionId ? { reviewSessionId } : {}),
-        }),
-      });
-      const json = await res.json() as
-        | { ok: true; report: ThreadSelfReport; archivedAt?: string }
-        | { ok: false; error?: string };
-      if (!json.ok) throw new Error(json.error ?? "reflection failed");
-      setThreadSignalReport(json.report);
-      // Chat settings can auto-archive a thread once its reflection lands
-      // (archiveOnReflection); refresh the list so the row moves immediately.
-      if (json.archivedAt) onSessionsChanged?.();
-    } catch (err) {
-      setReflectError(err instanceof Error ? err.message : "reflection failed");
-    } finally {
-      setReflecting(false);
-    }
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        // Generate the reflection client-side via the chat bridge — the daemon has
+        // no LLM endpoint. Run it ephemerally (embed the transcript instead of
+        // resuming the session) so it never appends a turn to the user's thread.
+        const prompt = buildThreadReflectPrompt({ sessionId, transcript: reflectTranscript });
+        const { text, error, sessionId: reviewSessionId } = await streamFamiliarText({
+          familiarId: familiar.id,
+          prompt,
+          origin: "enhance",
+        });
+        if (error) {
+          setReflectError(error);
+          return;
+        }
+        const res = await fetch(`/api/familiars/${encodeURIComponent(familiar.id)}/self-report`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            sessionId,
+            trigger: "manual",
+            threadTitle: session?.title ?? familiar.display_name,
+            payload: text,
+            // The ephemeral review run files itself away once the report lands
+            // (unless the report raised a CTA) — see the self-report route.
+            ...(reviewSessionId ? { reviewSessionId } : {}),
+          }),
+        });
+        const json = await res.json() as
+          | { ok: true; report: ThreadSelfReport; archivedAt?: string }
+          | { ok: false; error?: string };
+        if (!json.ok) {
+          setReflectError(json.error ?? "reflection failed");
+          return;
+        }
+        setThreadSignalReport(json.report);
+        // Chat settings can auto-archive a thread once its reflection lands
+        // (archiveOnReflection); refresh the list so the row moves immediately.
+        if (json.archivedAt) onSessionsChanged?.();
+      }, (err) => {
+        setReflectError(err instanceof Error ? err.message : "reflection failed");
+      }),
+      () => {
+        setReflecting(false);
+      },
+    );
   }, [familiar.display_name, familiar.id, onSessionsChanged, reflectTranscript, reflecting, session?.title, sessionId]);
 
   const autoReflectOnThread = useCallback(async (targetSessionId: string) => {
     if (!familiar.autoSelfReport || !reflectTranscript) return;
-    try {
+    await runWithCatch(async () => {
       await runAutoReflectionIfMissing(familiar.id, targetSessionId, async () => {
         const prompt = buildThreadReflectPrompt({ sessionId: targetSessionId, transcript: reflectTranscript });
         const { text, error, sessionId: reviewSessionId } = await streamFamiliarText({
@@ -2333,9 +1813,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           if (json.archivedAt) onSessionsChanged?.();
         }
       });
-    } catch {
+    }, () => {
       /* Auto self-report is best-effort and intentionally silent. */
-    }
+    });
   }, [familiar.autoSelfReport, familiar.display_name, familiar.id, onSessionsChanged, reflectTranscript, session?.title]);
 
   useEffect(() => {
@@ -2405,7 +1885,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // read what this view is holding without taking `autoMission` as a dep —
   // which would re-run it on our own writes.
   const autoMissionRef = useRef<AutoMissionRecord | null>(null);
-  autoMissionRef.current = autoMission;
+  useLayoutEffect(() => {
+    autoMissionRef.current = autoMission;
+  });
   const autoMissionSessionRef = useRef<string | null>(sessionId ?? null);
   // The session id this view's own generation minted (stamped in the stream's
   // `owned` adoption branch). A sessionless mission may be carried onto THAT id
@@ -2476,8 +1958,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // linked board card from the first prompt. State renders the armed chip; the
   // ref is what handleEvent reads mid-stream (one-shot, cleared on fire).
   const [taskArmed, setTaskArmed] = useState(false);
+  const [planSelected, setPlanSelected] = useState(false);
+  const composerMode = taskArmed ? "board" : planSelected ? "plan" : "chat";
+  const modeTabsId = useId();
+  const modePanelId = `${modeTabsId}-input`;
   const taskArmedRef = useRef(false);
   const armTask = () => {
+    setPlanSelected(false);
     taskArmedRef.current = true;
     setTaskArmed(true);
     inputRef.current?.focus();
@@ -2497,6 +1984,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [modelState, setModelState] = useState<ChatModelState | null>(null);
   const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
+  // Picks made before a model or harness switch, re-applied (to the nearest
+  // offered level) once the new model's capability report arrives.
+  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
+  const latestModelControlsRef = useRef<ModelControlValues>({});
+  useEffect(() => {
+    latestModelControlsRef.current = modelControls;
+  }, [modelControls]);
   // Send paths need the model selection synchronously. React state alone can
   // still expose the previous render between a picker action and its PATCH.
   const modelStateRef = useRef<ChatModelState | null>(null);
@@ -2504,34 +1998,78 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const modelSelectionRevisionRef = useRef(0);
   const modelMutationQueueRef = useRef(createModelSelectionMutationQueue());
   const pendingModelOverrideRef = useRef<string | undefined>(undefined);
+  const [pendingModelOverrideState, setPendingModelOverrideState] = useState<string | undefined>(undefined);
+  const setPendingModelOverride = useCallback((next: string | undefined) => {
+    pendingModelOverrideRef.current = next;
+    setPendingModelOverrideState(next);
+  }, []);
   const pendingModelScopeRef = useRef<"next-message" | "session" | "runtime-default" | undefined>(undefined);
   const runtimeMutationRef = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
-    pendingModelOverrideRef.current = undefined;
+    setPendingModelOverride(undefined);
     pendingModelScopeRef.current = undefined;
     runtimeMutationRef.current = null;
-  }, [familiar.id, sessionId]);
+  }, [familiar.id, sessionId, setPendingModelOverride]);
   const [usagePlan, setUsagePlan] = useState<ChatUsagePlanSnapshot | null>(null);
   // "Save as default" (Chat.dc.html 2b): pins the current project so a
   // brand-new chat stops inferring it from the most recent chat. Project only —
-  // see chat-new-session-defaults for why model is deferred (cave-x0k78). Read once —
-  // the value only matters at session start, and re-reading would fight a
-  // picker the user is actively using.
-  const [savedDefaults, setSavedDefaults] = useState(() =>
-    typeof window === "undefined" ? newSessionDefaults() : readNewSessionDefaults(window.localStorage),
-  );
+  // An explicit draft choice takes precedence over this familiar’s saved default.
+  const { defaultId, setDefault } = useFamiliarProjectPreferences(familiar.id);
 
   const [thinkingEffort, setThinkingEffort] = useState<ComposerThinkingEffort>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).thinkingEffort);
   const [responseSpeed, setResponseSpeed] = useState<ComposerResponseSpeed>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).responseSpeed);
   const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>(() => {
     const reviewed = !sessionId ? initialControls?.permissionMode : undefined;
-    return reviewed === "read" || reviewed === "full" ? reviewed : readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).permissionMode;
+    return reviewed === "read" || reviewed === "full" ? reviewed : readChatAccess(typeof window === "undefined" ? null : window.localStorage, sessionId);
   });
+  // Per-chat Access chosen from an in-place action (#6445). The composer's
+  // Access menu stays the shared default; these override it for one chat, so
+  // leaving Explore here never widens access in every other chat.
+  const [draftAccessOverride, setDraftAccessOverride] = useState<CommandPermissionMode | null>(null);
+  const [storedAccessOverride, setStoredAccessOverride] = useState<{ sessionId: string; mode: CommandPermissionMode } | null>(null);
+  const chatAccessOverride = sessionId
+    ? (storedAccessOverride?.sessionId === sessionId ? storedAccessOverride.mode : null)
+    : draftAccessOverride;
+  const effectivePermissionMode: CommandPermissionMode = chatAccessOverride ?? permissionMode;
+  /** The server's view of Build for this chat (null = not reported; the send route decides). */
+  const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
+  /** The last refusal Chat can answer with an access action. */
+  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode } | null>(null);
+  /** A grant made from Chat that Undo can restore. */
+  const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
+  const [accessActionBusy, setAccessActionBusy] = useState(false);
+  /** A draft chat's access, carried onto the session its first turn mints. */
+  const pendingDraftAccessRef = useRef<CommandPermissionMode | null>(null);
+  /** This chat's Access before a grant from Chat switched it to Build; Undo restores it. */
+  const priorChatAccessRef = useRef<CommandPermissionMode | null>(null);
+  /** The session this draft's own turn just minted: the same chat, so its grant Undo stays. */
+  const grantUndoCarryRef = useRef<string | null>(null);
   useEffect(() => {
-    if (sessionId) return;
-    const updateUnsentChoice = () => setPermissionMode(readChatComposerPrefs(window.localStorage).permissionMode);
-    window.addEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, updateUnsentChoice);
-    return () => window.removeEventListener(CHAT_COMPOSER_PREFS_CHANGED_EVENT, updateUnsentChoice);
+    if (sessionId || !initialControls?.permissionMode) setPermissionMode(bindChatAccess(window.localStorage, sessionId));
+    return subscribeChatAccess(sessionId, () => {
+      setPermissionMode(readChatAccess(window.localStorage, sessionId));
+      // A pick of the shared default (Access menu or the guide's access review)
+      // ends an unsent chat's in-place override, so a draft switched to Build
+      // never outlives a newer Read-only choice (#6445).
+      if (!sessionId) {
+        setDraftAccessOverride(null);
+        pendingDraftAccessRef.current = null;
+      }
+    });
+  }, [sessionId, initialControls?.permissionMode]);
+  useEffect(() => {
+    setAccessRefusal(null);
+    const carried = sessionId !== null && grantUndoCarryRef.current === sessionId;
+    grantUndoCarryRef.current = null;
+    if (!carried) setGrantUndo(null);
+    if (!sessionId) {
+      setDraftAccessOverride(null);
+      setStoredAccessOverride(null);
+      pendingDraftAccessRef.current = null;
+      return;
+    }
+    const stored = readChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, sessionId);
+    setStoredAccessOverride(stored ? { sessionId, mode: stored } : null);
   }, [sessionId]);
   // Composer Host chip: null = auto — the conversation's recorded host, else
   // the familiar's own runtime binding. Only an explicit pick rides the send
@@ -2544,12 +2082,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [session?.runtime]);
   const composerHostValue = runtimeHost ?? sessionRuntimeHost ?? LOCAL_HOST_ID;
   const [projectIdDraft, setProjectIdDraft] = useState<string | null>(null);
-  const draftPromotionRef = useRef<string | null>(null);
+  const [promotedDraftSessionId, setPromotedDraftSessionId] = useState<string | null>(null);
   const draftTarget = JSON.stringify([familiar.id, sessionId, projectRoot ?? null]);
   const [previousDraftTarget, setPreviousDraftTarget] = useState(draftTarget);
   if (previousDraftTarget !== draftTarget) {
     setPreviousDraftTarget(draftTarget);
-    if (!sessionId || draftPromotionRef.current !== sessionId) {
+    if (!sessionId || promotedDraftSessionId !== sessionId) {
       setProjectIdDraft(null);
       setRuntimeHost(null);
     }
@@ -2570,57 +2108,99 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     () => scopedProjects.filter((project) => project.access !== undefined),
     [scopedProjects],
   );
-  const firstProject = projects[0] ?? null;
-  const recentProjectRoot = useMemo(
-    () => recentChatProjectRoot(sessions ?? [], projects),
-    [sessions, projects],
+  const projectSelection = useMemo(
+    () =>
+      resolveChatProjectSelection({
+        draftId: projectIdDraft,
+        hasSession: Boolean(sessionId),
+        sessionUsesWorkspace: session?.noProject,
+        sessionProjectRoot: session?.project_root,
+        fallbackProjectRoot: projectRoot,
+        taskProjectId: linkedContext?.task?.projectId,
+        taskCwd: linkedContext?.task?.cwd,
+        defaultProjectId: defaultId,
+        familiarId: familiar.id,
+        projects,
+      }),
+    [
+      defaultId,
+      familiar.id,
+      linkedContext?.task?.cwd,
+      linkedContext?.task?.projectId,
+      projectIdDraft,
+      projectRoot,
+      projects,
+      session?.noProject,
+      session?.project_root,
+      sessionId,
+    ],
   );
-  const projectSelection = resolveChatProjectSelection({
-    draftId: projectIdDraft,
-    hasSession: Boolean(session),
-    sessionProjectRoot: session?.project_root,
-    fallbackProjectRoot: projectRoot,
-    taskProjectId: linkedContext?.task?.projectId,
-    taskCwd: linkedContext?.task?.cwd,
-    recentProjectRoot,
-    defaultProjectId: savedDefaults.projectId,
-    projects,
-  });
+  // In-place registration for ad-hoc chat homes (spec 2026-07-24): compute
+  // before callbacks close over projectSelection fields.
+  const setupCandidateRoot = projectSetupCandidateRoot(projectSelection, projects);
   const resolvedProjectId = projectSelection.projectId;
   const selectedProject = projectSelection.project;
   // Worktree roots remain distinct from their registered parent project.
-  const activeProjectRoot =
-    projectSelection.unregisteredRoot ??
-    selectedProject?.root ??
-    session?.project_root ??
-    projectRoot ??
-    "";
+  const explicitNoProject = Boolean(sessionId && session?.noProject) && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
+  const activeProjectRoot = explicitNoProject ? "" : projectSelection.unregisteredRoot ?? selectedProject?.root ?? session?.project_root ?? projectRoot ?? "";
   const freezeComposeContext = useCallback(() => {
-    // Once submitted, late session recency must not move an inferred project.
+    // Keep the submitted context while the new session row is loading.
     // Do not pin a worktree's parent ID: that would replace its execution root.
     if (!sessionId && projectIdDraft === null && selectedProject && !projectSelection.unregisteredRoot) {
       setProjectIdDraft(selectedProject.id);
     }
     onComposeStarted?.();
   }, [sessionId, projectIdDraft, selectedProject, projectSelection.unregisteredRoot, onComposeStarted]);
-  const scopedDraftKey = chatComposerDraftKey(composerDraftKey, {
-    familiarId: familiar.id,
-    sessionId,
-    project: activeProjectRoot,
-    host: composerHostValue,
-  });
+  const scopedDraftKey = useMemo(
+    () =>
+      chatComposerDraftKey(composerDraftKey, {
+        familiarId: familiar.id,
+        sessionId,
+        project: activeProjectRoot,
+        host: composerHostValue,
+      }),
+    [activeProjectRoot, composerDraftKey, composerHostValue, familiar.id, sessionId],
+  );
+  const retiredRailDraftKey = useMemo(
+    () =>
+      composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+        ? chatComposerDraftKey(`cave:right-chat-composer-draft:v1:${familiar.id}`, {
+            familiarId: familiar.id,
+            sessionId,
+            project: activeProjectRoot,
+            host: composerHostValue,
+          })
+        : null,
+    [activeProjectRoot, composerDraftKey, composerHostValue, familiar.id, sessionId],
+  );
   const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
     useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
+  // Earlier versions stored new workspace drafts under an empty project root.
+  // Only the same actor, pane and host can recover one into its real workspace.
+  useEffect(() => {
+    if (sessionId || input || !selectedProject?.workspaceFamiliarIds?.includes(familiar.id) || !activeProjectRoot) return;
+    const previousKey = chatComposerDraftKey(composerDraftKey, { familiarId: familiar.id, sessionId: null, project: "", host: composerHostValue });
+    const previous = readComposerDraft(previousKey);
+    if (!previous || readComposerDraft(scopedDraftKey)) return;
+    writeComposerDraft(scopedDraftKey, previous);
+    if (readComposerDraft(scopedDraftKey) === previous) {
+      setInput(previous);
+      writeComposerDraft(previousKey, "");
+    }
+  }, [sessionId, input, selectedProject, familiar.id, activeProjectRoot, composerDraftKey, composerHostValue, scopedDraftKey, setInput]);
   const currentDraftKeyRef = useRef(scopedDraftKey);
-  currentDraftKeyRef.current = scopedDraftKey;
+  useLayoutEffect(() => {
+    currentDraftKeyRef.current = scopedDraftKey;
+  });
   const promoteDraft = useCallback((newSessionId: string) => {
-    draftPromotionRef.current = newSessionId;
+    setPromotedDraftSessionId(newSessionId);
     transferDraft(chatComposerDraftKey(composerDraftKey, {
       familiarId: familiar.id, sessionId: newSessionId, project: "", host: "",
     }));
   }, [composerDraftKey, familiar.id, transferDraft]);
   // Old drafts have no recorded recipient. Recover only on an explicit action.
   const [legacyDraft, setLegacyDraft] = useState(() => readComposerDraft(composerDraftKey));
+  const [legacyHomeDraft, setLegacyHomeDraft] = useState(() => readComposerDraft(LEGACY_HOME_DRAFT_KEY));
   const autoMissionActive = isAutoMissionArmed(autoMission);
   const autoModeSelected = autoMissionActive || isAutoModeDraft(input);
   // CHAT-D11-04: Input history navigation (↑↓) — shared hook (use-composer-history);
@@ -2636,6 +2216,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // re-expands its detail every time a *new* error fires (not just the first).
   const [debugError, setDebugError] = useState<{ seq: number; turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode } | null>(null);
   const debugErrorSeqRef = useRef(0);
+  // The refused-model choice in progress on the error card (#7062).
+  const [modelFixState, setModelFixState] = useState<"idle" | "saving" | "failed">("idle");
   const raiseDebugError = useCallback((ctx: { turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode }) => {
     debugErrorSeqRef.current += 1;
     const seq = debugErrorSeqRef.current;
@@ -2647,7 +2229,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       seq,
       ...ctx,
     }));
-  }, []);
+  }, [setDebugError]);
   const [lastFailedSend, setLastFailedSend] = useState<FailedSend | null>(null);
   const lastFailedSendRef = useRef<FailedSend | null>(null);
   useEffect(() => {
@@ -2688,8 +2270,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setError(carried?.message ?? null);
     setDebugError(null);
     setPrivateStateProjectRoot(carried?.root ?? null);
-    if (carried) announce("Your refused message is ready to retry.");
-  }, [familiar.id, retryChatId, projectsRetryPassive, announce]);
+    if (carried) {
+      // A side panel can stay mounted through the Projects round trip. Its debounced draft may not have reached storage when the main chat opens.
+      if (!projectsRetryPassive && carried.draft.key === scopedDraftKey && carried.draft.text) {
+        setInput(current => current || carried.draft.text);
+      }
+      announce("Your refused message is ready to retry.");
+    }
+  }, [familiar.id, retryChatId, projectsRetryPassive, announce, scopedDraftKey, setInput]);
   // 409 chat_run_active: the server still runs an earlier turn of this chat
   // that this view no longer tracks. Holds that chat's id so the error strip
   // can stop the earlier run; Retry then sends the preserved message.
@@ -2759,7 +2347,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (voiceCallPending) return;
     freezeComposeContext();
     setVoiceCallPending(true);
-    try {
+    await runWithFinally(async () => {
       const requestedFamiliarId = familiar.id;
       const result = await startVoiceConversation(requestedFamiliarId, launch.root);
       // The familiar may have changed while the mint was in flight. Promoting
@@ -2775,10 +2363,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       promoteDraft(result.sessionId);
       onVoiceSessionCreated?.(result.sessionId);
-    } finally {
+    }, () => {
       setVoiceCallPending(false);
-    }
-  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError]);
+    });
+  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError, setVoiceCallOpen, setVoiceCallPending, setError, setProjectRootRequired]);
   // Composer dictation (voice new-chat): finals append to the draft for
   // review — never auto-sent. The mic hides when no ears engine exists.
   const dictation = useDictation(
@@ -2797,7 +2385,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [voiceCallOpen, dictation.listening, dictation.toggle]);
   const [expandedAvatarTurnId, setExpandedAvatarTurnId] = useState<string | null>(null);
   const expandedAvatarTurnIdRef = useRef<string | null>(null);
-  expandedAvatarTurnIdRef.current = expandedAvatarTurnId;
+  useLayoutEffect(() => {
+    expandedAvatarTurnIdRef.current = expandedAvatarTurnId;
+  });
   // Two-step delete via the header trash button: it opens a confirm popover and
   // only the explicit Delete commits (HeaderDeleteButton owns the armed state).
   const [deleting, setDeleting] = useState(false);
@@ -2805,12 +2395,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const currentNewSessionDefaults = {
     projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId,
   };
-  const defaultsAlreadySaved = newSessionDefaultsMatch(savedDefaults, currentNewSessionDefaults);
+  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultFamiliarProject(projects, familiar.id, defaultId)?.id ?? null }, currentNewSessionDefaults);
   const saveNewSessionDefaults = useCallback(() => {
     const next = { projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId };
-    writeNewSessionDefaults(typeof window === "undefined" ? null : window.localStorage, next);
-    setSavedDefaults(next);
-  }, [resolvedProjectId]);
+    setDefault(next.projectId);
+  }, [resolvedProjectId, setDefault]);
 
   // ── Code reading (cave-f6mu9) ─────────────────────────────────────────────
   // A code block in the transcript is a claim about a file; the inspector is
@@ -2844,15 +2433,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           },
         }),
     }),
-    [activeProjectRoot, familiar.display_name, session?.title],
+    [activeProjectRoot, familiar.display_name, session?.title, setReadingTarget],
   );
 
-  const projectLaunchReady =
+  const projectLaunchReady = explicitNoProject || (
     projectsLoadedSuccessfully &&
     !projectsLoading &&
     !projectsError &&
     selectedProject?.access !== undefined &&
-    Boolean(activeProjectRoot);
+    Boolean(activeProjectRoot));
   const projectLaunchMessage = projectsLoading
     ? "Checking project access…"
     : projectsError
@@ -2862,11 +2451,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : projects.length === 0
           ? "Add a project this familiar can access before starting chat."
           : "Choose a project this familiar can access before starting chat.";
-  projectLaunchRef.current = {
-    ready: projectLaunchReady,
-    root: activeProjectRoot,
-    message: projectLaunchMessage,
-  };
+  useLayoutEffect(() => {
+    projectLaunchRef.current = {
+      ready: projectLaunchReady,
+      root: activeProjectRoot,
+      message: projectLaunchMessage,
+    };
+  });
   // Only an accessible, current-scope project root may ride a request.
   const requestProjectRoot = projectLaunchReady ? activeProjectRoot : "";
   // Shared add-project flow for the overflow menu: register + grant in one
@@ -2885,7 +2476,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // running in an unregistered folder — not a project worktree, not a
   // familiar workspace — can be promoted to a registered project without
   // re-browsing to it. Pure eligibility lives in project-setup-offer.ts.
-  const setupCandidateRoot = projectSetupCandidateRoot(projectSelection, projects);
   const [projectSetupRoot, setProjectSetupRoot] = useState<string | null>(null);
   // Default dismissed until the per-root localStorage read says otherwise, so
   // the banner never flashes for an already-dismissed folder.
@@ -2920,6 +2510,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     );
   }, [activeProjectRoot, composerHostValue, onProjectRootChange]);
   const currentSessionRef = useRef<string | null>(sessionId);
+  /** Set this chat's Access; null returns it to the shared composer default (#6445). */
+  function setChatAccess(mode: CommandPermissionMode | null) {
+    const target = currentSessionRef.current ?? sessionId;
+    if (target) {
+      writeChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, target, mode);
+      setStoredAccessOverride(mode ? { sessionId: target, mode } : null);
+    }
+    if (!sessionId) {
+      setDraftAccessOverride(mode);
+      pendingDraftAccessRef.current = mode;
+    }
+  }
+  /** A draft chat's Access, and any grant Undo, follow it onto the session its first turn mints. */
+  function adoptDraftAccess(newSessionId: string) {
+    grantUndoCarryRef.current = newSessionId;
+    const mode = pendingDraftAccessRef.current;
+    if (!mode) return;
+    writeChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, newSessionId, mode);
+    setStoredAccessOverride({ sessionId: newSessionId, mode });
+    pendingDraftAccessRef.current = null;
+  }
   const liveSessionIdRef = useRef<string | null>(null);
   const creationRefreshStateRef = useRef<CreationRefreshState>({ pendingRuns: {} });
   // Tracks which generation run currently owns the displayed view. Cleared on
@@ -2927,7 +2538,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const displayedCreationRunIdRef = useRef<string | null>(null);
   const viewMountedRef = useRef(false);
   const onSessionsChangedRef = useRef(onSessionsChanged);
-  onSessionsChangedRef.current = onSessionsChanged;
+  useLayoutEffect(() => {
+    onSessionsChangedRef.current = onSessionsChanged;
+  });
   useLayoutEffect(() => {
     viewMountedRef.current = true;
     return () => {
@@ -2960,7 +2573,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [turns, activeLeafId]);
   const { groupedTurns, turnIndexMap } = useMemo(() => groupTranscriptTurns(activePath), [activePath]);
   const transcriptGroupCountRef = useRef(groupedTurns.length);
-  transcriptGroupCountRef.current = groupedTurns.length;
+  useLayoutEffect(() => {
+    transcriptGroupCountRef.current = groupedTurns.length;
+  });
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const latestResponseControlRef = useRef<HTMLButtonElement | null>(null);
@@ -2989,12 +2604,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // replaces that window rather than accumulating the thread in the DOM.
   const [transcriptWindowStart, setTranscriptWindowStart] = useState<number | null>(null);
   const transcriptWindowStartRef = useRef<number | null>(null);
-  transcriptWindowStartRef.current = transcriptWindowStart;
+  useLayoutEffect(() => {
+    transcriptWindowStartRef.current = transcriptWindowStart;
+  });
   // The closed fold still shows just the recent exchange. Opening it starts
   // bounded browsing; it never lifts the mounting budget.
   const [foldOpen, setFoldOpen] = useState(false);
   const foldOpenRef = useRef(false);
-  foldOpenRef.current = foldOpen;
+  useLayoutEffect(() => {
+    foldOpenRef.current = foldOpen;
+  });
   // Distance-from-bottom captured at the instant of expansion so the prepended
   // older rows don't visually shove the viewport (restored in a layout effect).
   const expandAnchorRef = useRef<number | null>(null);
@@ -3121,8 +2740,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // new thread's model. Non-effect callers omit it and always apply.
   const refreshModelState = useCallback(async (
     shouldApply: () => boolean = () => true,
-    expectedSelectionRevision = modelSelectionRevisionRef.current,
+    expectedSelectionRevisionArg?: number,
   ): Promise<ChatModelState | null> => {
+    const expectedSelectionRevision = expectedSelectionRevisionArg ?? modelSelectionRevisionRef.current;
     const requestId = ++modelStateRequestRef.current;
     const params = new URLSearchParams({ familiarId: familiar.id });
     if (sessionId) params.set("sessionId", sessionId);
@@ -3130,41 +2750,48 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       requestId === modelStateRequestRef.current &&
       expectedSelectionRevision === modelSelectionRevisionRef.current &&
       shouldApply();
-    try {
+    let result: ChatModelState | null = null;
+    await runWithCatch(async () => {
       const res = await fetch(`/api/chat/model-state?${params.toString()}`, { cache: "no-store" });
       const json = (await res.json()) as {
         ok?: boolean;
         state?: ChatModelState;
         controls?: ModelControlCapability[];
+        access?: unknown;
       };
       const next = json.ok && json.state ? json.state : null;
       if (canApply()) {
         modelStateRef.current = next;
         setModelState(next);
         setModelCapabilities(json.ok && Array.isArray(json.controls) ? json.controls : []);
+        setBuildAccess(json.ok ? parseChatBuildAccess(json) : null);
       }
-      return next;
-    } catch {
+      result = next;
+    }, () => {
       if (canApply()) {
         modelStateRef.current = null;
         setModelState(null);
         setModelCapabilities([]);
+        setBuildAccess(null);
       }
-      return null;
-    }
+      result = null;
+    });
+    return result;
   }, [familiar.id, sessionId]);
+
+  const resolvedUsageModel =
+    modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
+      ? modelState.effectiveModel
+      : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined);
 
   const refreshUsagePlan = useCallback(
     async (modelOverride?: string | null, shouldApply: () => boolean = () => true): Promise<ChatUsagePlanSnapshot | null> => {
       const params = new URLSearchParams({ familiarId: familiar.id });
       if (sessionId) params.set("sessionId", sessionId);
-      const model =
-        modelOverride ??
-        (modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-          ? modelState.effectiveModel
-          : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined));
+      const model = modelOverride ?? resolvedUsageModel;
       if (model) params.set("model", model);
-      try {
+      let result: ChatUsagePlanSnapshot | null = null;
+      await runWithCatch(async () => {
         // A switch re-runs the effect below as familiar and session fields
         // settle, with identical parameters; those join one request (#5668).
         // An explicit refresh (a reply completed, with its confirmed model)
@@ -3176,13 +2803,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         const json = data ?? {};
         const next = json.ok && json.snapshot ? json.snapshot : null;
         if (shouldApply()) setUsagePlan(next);
-        return next;
-      } catch {
+        result = next;
+      }, () => {
         if (shouldApply()) setUsagePlan(null);
-        return null;
-      }
+        result = null;
+      });
+      return result;
     },
-    [familiar.harness, familiar.id, familiar.model, modelState?.effectiveModel, session?.model, sessionId],
+    [familiar.id, resolvedUsageModel, sessionId],
   );
 
   useEffect(() => {
@@ -3196,18 +2824,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }, [refreshModelState]);
 
-  // A model switch can change the available families or values. Keep only
-  // explicit selections that remain valid; do not silently substitute a
-  // prompt value or a provider default.
+  // A model switch can change the available families or values. A pick the
+  // new report still offers stays; a Thinking level the new model lacks moves
+  // to its nearest level (never a costlier one on a tie) and says so; any
+  // other value is dropped. Nothing is substituted for a family left on Auto.
   useEffect(() => {
-    setModelControls((current) => Object.fromEntries(
-      Object.entries(current).filter(([family, value]) =>
-        modelCapabilities.some((capability) =>
-          capability.family === family && capability.values.some((option) => option.value === value),
-        ),
-      ),
-    ) as ModelControlValues);
-  }, [modelCapabilities]);
+    const carried = carriedModelControlsRef.current;
+    if (carried && modelCapabilities.length > 0) {
+      carriedModelControlsRef.current = null;
+      const { values, moved } = carryModelControlValues(modelCapabilities, carried);
+      setModelControls(values);
+      const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
+      if (moved.reasoning && thinking) {
+        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
+        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
+      }
+      return;
+    }
+    setModelControls((current) => carryModelControlValues(modelCapabilities, current).values);
+  }, [announce, modelCapabilities]);
 
   // The Thinking · Speed chips and the Tools → Response options sections edit
   // the same selection: an explicit value per family, or nothing (Auto), which
@@ -3244,12 +2879,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       const selectionRevision = ++modelSelectionRevisionRef.current;
       setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
       const stagedModel = modelId ?? "";
-      pendingModelOverrideRef.current = stagedModel;
+      setPendingModelOverride(stagedModel);
       pendingModelScopeRef.current = modelId
         ? sessionId ? "session" : "next-message"
         : sessionId ? "runtime-default" : "next-message";
       // A staged model switch invalidates every prior model's controls until
       // the scoped capability response arrives; never render/send stale native values.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       const current = modelStateRef.current;
@@ -3288,7 +2926,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           setModelState(json.state);
         }
         if (selectionRevision === modelSelectionRevisionRef.current) {
-          pendingModelOverrideRef.current = undefined;
+          setPendingModelOverride(undefined);
           pendingModelScopeRef.current = undefined;
         }
         await refreshModelState(
@@ -3297,7 +2935,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         );
       }).catch(async () => {
         if (selectionRevision === modelSelectionRevisionRef.current) {
-          pendingModelOverrideRef.current = undefined;
+          setPendingModelOverride(undefined);
           pendingModelScopeRef.current = undefined;
           await refreshModelState(
             () => selectionRevision === modelSelectionRevisionRef.current,
@@ -3306,7 +2944,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }
       });
     },
-    [familiar.id, sessionId, refreshModelState],
+    [familiar.harness, familiar.id, refreshModelState, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
   );
   // Switch the runtime from the composer chip. Familiar-level, like the home
   // composer's selectRuntime (/api/config is the only channel that rebinds a
@@ -3357,16 +2995,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     });
   }, [familiar.id, promotableModel, refreshModelState]);
 
+  // `keepFamiliar` moves only this chat: the familiar already uses `runtime`,
+  // and writing it again would clear the familiar's default model.
   const handleSelectRuntime = useCallback(
-    (runtime: string) => {
+    (runtime: string, options?: { keepFamiliar?: boolean }) => {
       const selectionRevision = ++modelSelectionRevisionRef.current;
       // The saved failure belongs to the old runtime, as in handleUseHarnessFix.
       setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
       const nextModel = modelForRuntimeSwitch(runtime);
-      pendingModelOverrideRef.current = nextModel;
+      setPendingModelOverride(nextModel);
       pendingModelScopeRef.current = "next-message";
       // A runtime switch invalidates the previous runtime's controls before
-      // the async scoped capability refresh returns.
+      // the async scoped capability refresh returns. The Thinking level is
+      // carried: every harness shares one scale of level names.
+      if (Object.keys(latestModelControlsRef.current).length > 0) {
+        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
+      }
       setModelCapabilities([]);
       setModelControls({});
       // Optimistic: the chip flips immediately; the refetch reconciles.
@@ -3386,7 +3030,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelStateRef.current = optimistic;
       setModelState(optimistic);
       const runtimeMutation = modelMutationQueueRef.current.enqueue(async () => {
-        const res = await fetch("/api/config", {
+        const res = options?.keepFamiliar ? null : await fetch("/api/config", {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -3398,7 +3042,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             },
           }),
         });
-        if (!res.ok) return false;
+        if (res && !res.ok) return false;
         if (sessionId) {
           const handoff = await fetch("/api/chat/model-state", {
             method: "PATCH",
@@ -3415,7 +3059,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // The roster's familiar.harness feeds the empty-state identity line
         // (and anything else reading the familiars list) — refresh it now
         // rather than waiting out the next natural reload.
-        if (res.ok) window.dispatchEvent(new Event("cave:familiars-refresh"));
+        if (res?.ok) window.dispatchEvent(new Event("cave:familiars-refresh"));
         return true;
       }).finally(async () => {
         if (selectionRevision === modelSelectionRevisionRef.current) {
@@ -3429,7 +3073,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           const saved = ok === true;
           if (selectionRevision === modelSelectionRevisionRef.current) {
             if (saved) {
-              pendingModelOverrideRef.current = undefined;
+              setPendingModelOverride(undefined);
               pendingModelScopeRef.current = undefined;
             }
           }
@@ -3439,10 +3083,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
       runtimeMutationRef.current = runtimeMutation;
     },
-    [announce, familiar.id, refreshModelState, sessionId],
+    [announce, familiar.id, refreshModelState, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
   );
-  const pinFrameRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  // Focus return for an access action's own control (#6445). It runs in the
+  // commit that removes that control, before the next paint or keystroke, so
+  // an immediate paste or Enter lands in the composer. A one-frame check
+  // raced that commit, and in WebKit a focused button that turns disabled
+  // keeps focus until it unmounts.
+  const focusReturnRef = useRef<{ from: HTMLElement; until: number } | null>(null);
+  useLayoutEffect(() => {
+    const pending = focusReturnRef.current;
+    if (!pending) return;
+    if (Date.now() > pending.until) {
+      focusReturnRef.current = null;
+      return;
+    }
+    if (pending.from.isConnected) return;
+    focusReturnRef.current = null;
+    const active = document.activeElement;
+    if (!active || active === document.body) inputRef.current?.focus({ preventScroll: true });
+  });
   // Native UI tier: a coven:ui Button may PREFILL the composer for review. It
   // never sends; an existing draft is kept and the text is appended below it.
   // The browser's undo stack can't hold this edit (React sets the value, and
@@ -3455,15 +3116,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const after = before.trim() ? `${before.replace(/\s+$/, "")}\n\n${text}` : text;
     prefillUndoRef.current = { before, after };
     setInput(after);
-    requestAnimationFrame(() => {
-      const field = inputRef.current;
-      if (!field) return;
-      field.focus();
-      field.setSelectionRange(field.value.length, field.value.length);
-    });
+    focusTextareaAfterEdit(inputRef);
     announce("Draft added to the composer. Nothing was sent.");
   }, [announce, setInput]);
-  const toggleMobileAutoMode = useCallback(() => {
+  const toggleMobileAutoMode = () => {
     if (autoMissionActive) {
       const statusDraft = autoMissionStatusDraft(input);
       if (statusDraft) {
@@ -3482,7 +3138,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     }
     requestAnimationFrame(() => inputRef.current?.focus());
-  }, [announce, autoMissionActive, input, setInput]);
+  };
   // Attachments staged in the composer (50 total, at most 10 non-images) with drag-and-drop
   // (CHAT-D1-03: enter/leave-counted so child transitions don't flicker the
   // overlay; only file drags arm it) and paste-to-attach (CHAT-D1-02).
@@ -3514,14 +3170,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   );
   const drainNextQueuedMessage = useCallback(() => {
     const [next, ...rest] = queuedMessagesRef.current;
-    if (!next) return;
+    if (!next || next.observedRunId !== undefined) return;
     queuedMessagesRef.current = rest;
     setQueuedMessages(rest);
     void sendQueuedMessageRef.current(next);
   }, []);
+  const releaseObservedQueue = useCallback((runId: string) => {
+    const queue = queuedMessagesRef.current;
+    if (!queue.some(message => message.observedRunId === runId)) return;
+    // Only this run's follow-ups join normal sequential delivery. Other
+    // observed items retain their fence, including unidentifiable legacy runs.
+    queuedMessagesRef.current = queue.map(message =>
+      message.observedRunId === runId ? { ...message, observedRunId: undefined } : message,
+    );
+    setQueuedMessages(queuedMessagesRef.current);
+    if (queue[0]?.observedRunId === runId) drainNextQueuedMessage();
+  }, [drainNextQueuedMessage]);
   const enqueueMessage = useCallback(
     (message: Omit<QueuedChatMessage, "id">) => {
-      const item: QueuedChatMessage = { id: crypto.randomUUID(), ...message };
+      const item: QueuedChatMessage = {
+        id: crypto.randomUUID(), ...message,
+        ...(followingRun ? { observedRunId: observedRun.runId } : {}),
+      };
       queuedMessagesRef.current = [...queuedMessagesRef.current, item];
       setQueuedMessages(queuedMessagesRef.current);
       announce(
@@ -3529,7 +3199,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         "polite",
       );
     },
-    [announce],
+    [announce, followingRun, observedRun],
   );
   const removeQueuedMessage = useCallback(
     (id: string) => {
@@ -3572,8 +3242,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     runId: null,
     sessionId: null,
   });
+  const canRestoreHomeDraft = !sessionId && projectLaunchReady && Boolean(legacyHomeDraft);
+  const restoreHomeDraft = () => {
+    if (!canRestoreHomeDraft || input.trim() || currentDraftKeyRef.current !== scopedDraftKey) return;
+    const saved = readComposerDraft(LEGACY_HOME_DRAFT_KEY);
+    if (!saved.trim()) {
+      setLegacyHomeDraft("");
+      return;
+    }
+    setInput(saved);
+    writeComposerDraft(scopedDraftKey, saved);
+    if (readComposerDraft(scopedDraftKey) === saved) writeComposerDraft(LEGACY_HOME_DRAFT_KEY, "");
+    setLegacyHomeDraft("");
+    announce("Previous draft restored to this chat.");
+    inputRef.current?.focus();
+  };
   const initialPromptSentRef = useRef(false);
   const initialDraftConsumedRef = useRef(false);
+  const [initialDraftSettled, setInitialDraftSettled] = useState(false);
+  // Its words are held until a project is chosen, so say so (#7087).
+  const waitingDraft = !sessionId && !initialDraftSettled && !projectLaunchReady && !projectsLoading && (projectsLoadedSuccessfully || projectsError)
+    ? initialDraft?.trim() ?? ""
+    : "";
   const [starterDraftConflict, setStarterDraftConflict] = useState<{ key: string; text: string } | null>(null);
   const currentStarterConflict = starterDraftConflict?.key === scopedDraftKey ? starterDraftConflict : null;
   useEffect(() => {
@@ -3581,6 +3271,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const decision = initialComposerDraftDecision({ incoming: initialDraft, current: input, sessionId, expectedProject: projectRoot, project: activeProjectRoot, ready: projectLaunchReady });
     if (decision === "wait") return;
     initialDraftConsumedRef.current = true;
+    setInitialDraftSettled(true);
     if (decision === "apply") setInput(initialDraft);
     else if (decision === "review") setStarterDraftConflict({ key: scopedDraftKey, text: initialDraft });
   }, [initialDraft, input, sessionId, projectRoot, activeProjectRoot, projectLaunchReady, scopedDraftKey, setInput]);
@@ -3613,16 +3304,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }
 
-  function maybeEmitAdoptedPendingAttentionClear(
-    targetSessionId: string,
-    live: LiveChatGenerationSnapshot,
-  ) {
-    if (!isLiveGenerationPending(live) || !live.runId) return;
-    if (!adoptedPendingAttentionClearRef.current.shouldEmit(targetSessionId, live.runId)) return;
-    emitAttentionClear(targetSessionId, live.runId, attentionClearWatermarkForLiveGeneration(live));
-    adoptedPendingAttentionSettlementOwners.markAttentionCleared(live.controller, targetSessionId);
-  }
-
   function emitAttentionClear(
     targetSessionId: string,
     operationId: string,
@@ -3652,14 +3333,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return live.clearWatermark ?? live.turns.find((turn) => turn.id === live.activeLeafId)?.createdAt ?? null;
   }
 
+  function maybeEmitAdoptedPendingAttentionClear(
+    targetSessionId: string,
+    live: LiveChatGenerationSnapshot,
+  ) {
+    if (!isLiveGenerationPending(live) || !live.runId) return;
+    if (!adoptedPendingAttentionClearRef.current.shouldEmit(targetSessionId, live.runId)) return;
+    emitAttentionClear(targetSessionId, live.runId, attentionClearWatermarkForLiveGeneration(live));
+    adoptedPendingAttentionSettlementOwners.markAttentionCleared(live.controller, targetSessionId);
+  }
+
   function persistLiveTurns(
     nextTurns: Turn[],
     nextActiveLeafId: string,
-    controller: AbortController | null = abortRef.current,
-    targetSessionId: string | null = currentSessionRef.current,
+    controllerArg?: AbortController | null,
+    targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
   ) {
-    const liveSessionId = targetSessionId;
+    const controller = controllerArg === undefined ? abortRef.current : controllerArg;
+    const liveSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
     if (!liveSessionId || !controller) return;
     const current = readLiveChatGeneration(liveSessionId);
     if (metadata && current?.runId != null && current.runId !== metadata.runId) return;
@@ -3676,10 +3368,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   function updateLiveTurns(
     updater: (prev: Turn[]) => Turn[],
     nextActiveLeafId: string,
-    controller: AbortController | null = abortRef.current,
-    targetSessionId: string | null = currentSessionRef.current,
+    controllerArg?: AbortController | null,
+    targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
   ) {
+    const controller = controllerArg === undefined ? abortRef.current : controllerArg;
+    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
     // Registry-first (cave-0er): while a generation has a registry snapshot,
     // the registry is the accumulating source of truth — it lives at module
     // scope, so chunks keep landing even after this component instance
@@ -3739,9 +3433,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     streamOwnerRef.current = false;
     currentStreamHealthRunIdRef.current = null;
     setBusy(false);
-    setHistoryState(change.reason === "missing" ? "missing" : "error");
-    setError("Chat access changed. Reload history to check current access.");
-    announce("Chat access changed. History was cleared.");
+    setLastFailedSend(null);
+    if (currentSessionRef.current === null) {
+      setHistoryState("idle");
+      setError("Chat access changed. Check your project and sign-in before sending again.");
+    } else {
+      setHistoryState(change.reason === "policy" ? "error" : change.reason);
+      setError(change.reason === "denied" ? null : "Chat access changed. Reload history to check current access.");
+      announce("Chat access changed. History was cleared.");
+    }
   }), [announce]);
 
   useEffect(() => {
@@ -3961,7 +3661,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setPendingFindJump(null);
     // Esc hands focus back to the composer.
     inputRef.current?.focus();
-  }, [clearFoundHighlightTimer]);
+  }, [clearFoundHighlightTimer, setFindQuery]);
 
   // Reset find when switching sessions — match indices are per-transcript.
   useEffect(() => {
@@ -4023,7 +3723,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setExpandedAvatarTurnId(null);
       }
     },
-    [openFind],
+    [openFind, setExpandedAvatarTurnId],
   );
 
   // Track the iOS visual viewport so the composer dock can translate up
@@ -4034,6 +3734,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  const tauriPlatform = useTauriPlatform();
+  const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
+    && !session?.archived_at && session?.status !== "archived"
+    && !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
+  const openSessionInNewWindow = async () => {
+    if (!sessionId) return;
+    const opened = await openChatWindow({ familiarId: familiar.id, sessionId });
+    announce(
+      opened ? "Chat opened in a new window." : "Couldn't open a new Chat window. Try again.",
+      opened ? "polite" : "assertive",
+    );
+  };
   // #5546: set when the composer input takes focus, and kept while focus stays
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
@@ -4089,12 +3801,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const modelHarness = canonicalHarnessId(modelState?.harness ?? session?.harness ?? familiar.harness ?? "claude");
   // Stable model menu for the composer chip (independent of the /model
   // autocomplete below, which is null outside `/model <arg>` position).
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost);
+  const credentialScope = JSON.stringify([familiar.id, sessionId ?? null, modelHarness]);
+  const [credentialPick, setCredentialPick] = useState<{
+    scope: string;
+    mode: "api-key" | "runtime";
+  } | null>(null);
+  const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
+  const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
+  const savedMode = sessionId && modelState?.authentication?.sessionId === sessionId
+    ? modelState.authentication.mode
+    : undefined;
+  const inferredMode = lastCredentialRoute === `chat-key:${modelHarness}` ? "api-key"
+    : lastCredentialRoute === `native:pinned:${modelHarness}` ? "runtime" : "default";
+  const effectiveCredentialMode = credentialMode ?? savedMode ?? inferredMode;
+  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode === "api-key" ? "api-key" : "runtime");
   const composerModelOptions = composerModelInventory.models;
   const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
   const composerModelValue =
-      pendingModelOverrideRef.current !== undefined
-      ? pendingModelOverrideRef.current
+      pendingModelOverrideState !== undefined
+      ? pendingModelOverrideState
       : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
       ? modelState.effectiveModel
       : "";
@@ -4127,7 +3852,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     completeCommand,
     handleKeyDown: handleMenuKey,
   } = useInlineSlashMenus({
-    text: input,
+    text: planSelected ? "" : input,
     setText: setInput,
     caret: composerCaret,
     onCompleteText: completeComposerText,
@@ -4148,19 +3873,41 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
   const composerResponseSections: ComposerOptionSection[] = [
+    ...(modelHarness === "claude" || modelHarness === "codex" ? [{
+      id: "authentication",
+      label: "Authentication",
+      value: effectiveCredentialMode,
+      ...(effectiveCredentialMode === "api-key" ? {
+        note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
+      } : {}),
+      options: [
+        ...(effectiveCredentialMode === "default" ? [{ value: "default", label: "Familiar default", disabled: true }] : []),
+        { value: "runtime", label: "Runtime sign-in" },
+        { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
+      ],
+      onChange: (mode: string) => {
+        if (mode === "api-key" || mode === "runtime") setCredentialPick({ scope: credentialScope, mode });
+      },
+    }] : []),
     {
       id: "access",
       label: "Access",
-      value: permissionMode,
+      value: effectivePermissionMode,
       options: [
         { value: "read", label: "Explore · read only" },
-        { value: "full", label: "Build · full access" },
+        // The same capability report as the access bar: a Build this runtime
+        // refuses is shown, with its reason, but can't be chosen (#6445).
+        { value: "full", label: "Build · full access", disabled: buildAccess?.available === false },
       ],
+      ...(buildAccess?.available === false ? { note: `Build isn't available here: ${buildAccess.message}` } : {}),
       onChange: (value: string) => {
-        if (value === "read" || value === "full") {
-          writeChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage, { thinkingEffort, responseSpeed, permissionMode: value });
-          setPermissionMode(value);
-        }
+        if (value !== "read" && value !== "full") return;
+        if (value === "full" && buildAccess?.available === false) return;
+        // The menu keeps its own meaning; a pick here also ends this chat's
+        // in-place override so the two never disagree (#6445).
+        chooseChatAccess(sessionId, value);
+        setPermissionMode(value);
+        setChatAccess(null);
       },
     },
     ...(composerRuntimeOwnsDefault || composerModelOptions.length > 0 || composerModelInventory.loading
@@ -4170,10 +3917,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           value: composerModelValue,
           showUnlistedValue: true,
           options: [
-            {
-              value: "",
-              label: "Runtime default",
-            },
+            ...(localCodexBackendInfo(modelHarness ?? "") ? [] : [{ value: "", label: "Harness default" }]),
             ...composerModelOptions.map((m) => ({ value: m.id, label: m.label })),
           ],
           onChange: (id: string) => handleSelectModel(id || null),
@@ -4199,18 +3943,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Thumbs votes are stamped with what produced the response (user-requested)
   // so the familiar analytics can aggregate per-model / per-runtime quality —
   // see /api/feedback/message GET + message-feedback-rollup.ts.
-  const feedbackContext = useMemo<FeedbackContext>(
-    () => ({
+  const feedbackContext: FeedbackContext = (() => {
+    const effective = modelState?.effectiveModel;
+    const rawModel = session?.model ?? familiar.model ?? undefined;
+    const fallbackModel = visibleModelId(rawModel, familiar.harness ?? undefined) ?? undefined;
+    const model = effective && effective !== "unknown" ? effective : fallbackModel;
+    return {
       familiarId: familiar.id,
-      model:
-        modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-          ? modelState.effectiveModel
-          : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined) ?? undefined,
+      model,
       runtime: modelHarness,
       ...(sessionId ? { sessionId } : {}),
-    }),
-    [familiar.harness, familiar.id, familiar.model, modelHarness, modelState?.effectiveModel, session?.model, sessionId],
-  );
+    };
+  })();
 
   // @-file mentions (CHAT-D1-04). Typing `@` opens a workspace-file picker
   // for the selected predetermined project. The file index is fetched once
@@ -4266,7 +4010,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     },
     disabled: busy,
   });
-  const [mentionIndex, setMentionIndex] = useState<{ root: string; repo: boolean; files: string[] } | null>(null);
   const mentionListboxId = useId();
   const activeMentionOptionRef = useRef<HTMLButtonElement | null>(null);
 
@@ -4274,13 +4017,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     () => (mentionRoot ? fileMentionToken(input, composerCaret) : null),
     [input, composerCaret, mentionRoot],
   );
+  const mentionIndex = useChatProjectFileIndex(mentionToken ? mentionRoot : null, familiar.id);
   const mentionMatches: string[] = useMemo(() => {
     if (!mentionToken || mentionDismissed) return [];
-    if (!mentionIndex || mentionIndex.root !== mentionRoot || !mentionIndex.repo) return [];
+    if (!mentionIndex?.repo) return [];
     return filterFileMentions(mentionIndex.files, mentionToken.query, FILE_MENTION_RESULT_LIMIT);
-  }, [mentionToken, mentionDismissed, mentionIndex, mentionRoot]);
+  }, [mentionToken, mentionDismissed, mentionIndex]);
   const mentionOpen = mentionMatches.length > 0;
   const mentionActiveIdx = mentionOpen ? Math.min(mentionIdx, mentionMatches.length - 1) : 0;
+
   // The mention picker shares the composer combobox with the slash menu but
   // the two can never open together (`@` is mid-token, `/` first-token-only),
   // so while the picker IS open these override the closed slash menu's ARIA
@@ -4294,32 +4039,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
     : {};
 
-  // Lazy index fetch: first `@` for a given root loads it; the API's own
-  // short-lived cache absorbs re-opens across composer instances.
-  useEffect(() => {
-    if (!mentionToken || !mentionRoot) return;
-    if (mentionIndex?.root === mentionRoot) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const params = new URLSearchParams({ root: mentionRoot, familiarId: familiar.id });
-        const res = await fetch(`/api/project/files?${params.toString()}`, { cache: "no-store" });
-        const json = await res.json() as { ok?: boolean; repo?: boolean; files?: string[] };
-        if (cancelled) return;
-        setMentionIndex({
-          root: mentionRoot,
-          repo: json.ok === true && json.repo === true,
-          files: Array.isArray(json.files) ? json.files : [],
-        });
-      } catch {
-        if (!cancelled) setMentionIndex({ root: mentionRoot, repo: false, files: [] });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mentionToken, mentionRoot, mentionIndex, familiar.id]);
-
   // Transcript file-ref links: prose refs (`src/foo.ts:42`) only render as
   // clickable when they resolve to a real file under the session's project
   // root — a rendered link is a promise the click opens it in the code rail,
@@ -4327,28 +4046,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // fetched once per root (same /api/project/files the @-mention picker uses;
   // the API's short-lived cache absorbs re-opens).
   const transcriptFileRoot = session?.project_root ?? projectRoot ?? null;
-  const [fileRefIndex, setFileRefIndex] = useState<{ root: string; files: Set<string> } | null>(null);
-  useEffect(() => {
-    if (!transcriptFileRoot || fileRefIndex?.root === transcriptFileRoot) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const params = new URLSearchParams({ root: transcriptFileRoot, familiarId: familiar.id });
-        const res = await fetch(`/api/project/files?${params.toString()}`, { cache: "no-store" });
-        const json = await res.json() as { ok?: boolean; repo?: boolean; files?: string[] };
-        if (cancelled) return;
-        setFileRefIndex({
-          root: transcriptFileRoot,
-          files: new Set(json.ok === true && json.repo === true && Array.isArray(json.files) ? json.files : []),
-        });
-      } catch {
-        if (!cancelled) setFileRefIndex({ root: transcriptFileRoot, files: new Set<string>() });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [transcriptFileRoot, fileRefIndex, familiar.id]);
+  const transcriptProjectIndex = useChatProjectFileIndex(transcriptFileRoot, familiar.id);
+  const fileRefIndex = useMemo(() => transcriptProjectIndex?.repo
+    ? { root: transcriptProjectIndex.root, files: new Set(transcriptProjectIndex.files) }
+    : null, [transcriptProjectIndex]);
   const fileLinkResolver = useCallback(
     (ref: FileRef) =>
       fileRefIndex?.root === transcriptFileRoot &&
@@ -4555,6 +4256,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setHistoryState("loaded");
       return;
     }
+    setObservedRun(null);
     const isThreadSwitch = currentSessionRef.current !== sessionId;
     currentSessionRef.current = sessionId;
     liveSessionIdRef.current = null;
@@ -4584,6 +4286,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     // An armed "Start a task" belongs to the thread it was armed on.
     taskArmedRef.current = false;
     setTaskArmed(false);
+    setPlanSelected(false);
     setFlowTranscriptFallback(null);
     if (!sessionId) {
       setTurns([]);
@@ -4646,7 +4349,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ...chatHistorySources,
         subscribeInvalidation: (targetSessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
           if (change.sessionId === undefined || change.sessionId === targetSessionId) {
-            invalidate(change.reason === "missing");
+            invalidate(change.reason);
           }
         }),
       },
@@ -4662,6 +4365,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setTurns,
         setActiveLeafId,
         setState: setHistoryState,
+        setFollowingRun: (run) => setObservedRun(run ? { sessionId, runId: run.runId } : null),
+        hasQueuedReplyForRun: (id) => queuedMessagesRef.current.some(message => message.observedRunId === id),
+        onFollowedReply: releaseObservedQueue,
         setContext: setLinkedContext,
         setFallback: setFlowTranscriptFallback,
         onPaint: () => {
@@ -4690,21 +4396,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     onSessionsChanged?.();
   }, [chatGone, sessionId, onSessionsChanged]);
 
-  // Pin: while following, snap the scroller to the bottom INSTANTLY
-  // (scrollTop assignment inside a rAF, coalescing multiple triggers per
-  // frame). Never a queued smooth animation per chunk — that is the
-  // CHAT-D10-01 bug, and instant pinning also satisfies
-  // prefers-reduced-motion during streaming (CHAT-D13-03).
-  const schedulePin = useCallback(() => {
-    if (!followingRef.current) return;
-    if (pinFrameRef.current !== null) return;
-    pinFrameRef.current = requestAnimationFrame(() => {
-      pinFrameRef.current = null;
-      const el = scrollRef.current;
-      if (!el || !followingRef.current) return;
-      el.scrollTop = el.scrollHeight;
-    });
-  }, []);
+  const schedulePin = useCoalescedScrollPin(scrollRef, followingRef);
 
   useEffect(() => {
     schedulePin();
@@ -4737,14 +4429,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [restoreReleasedScrollAnchor, schedulePin]);
 
   useEffect(() => () => {
-    if (pinFrameRef.current !== null) {
-      cancelAnimationFrame(pinFrameRef.current);
-      // MUST null: StrictMode (dev) and Suspense reveals re-run effects while
-      // refs persist. Leaving the cancelled id in place wedges the coalescing
-      // guard in schedulePin, and no pin ever runs again for the lifetime of
-      // the component — the "chat opens at the top and never follows" bug.
-      pinFrameRef.current = null;
-    }
     if (releasedAnchorFrameRef.current !== null) {
       cancelAnimationFrame(releasedAnchorFrameRef.current);
       releasedAnchorFrameRef.current = null;
@@ -4764,71 +4448,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     releasedScrollAnchorRef.current = null;
   }, [sessionId, updateFollowing]);
 
-  // Release on intent: only USER input events detach following. Programmatic
-  // pins (scrollTop assignment, FAB scrollTo) emit scroll events but never
-  // wheel/touch/key/scrollbar-grab events, so they are structurally excluded
-  // from intent detection here.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    let lastTouchY: number | null = null;
-    // A transcript that doesn't overflow can't be scrolled away from the
-    // bottom — releasing there would only strand the FAB with nothing to
-    // re-pin it (re-pin needs a scroll event that will never come).
-    const scrollable = () => el.scrollHeight - el.clientHeight > 1;
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0 && followingRef.current && scrollable()) updateFollowing(false);
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      lastTouchY = e.touches[0]?.clientY ?? null;
-    };
-    const onTouchMove = (e: TouchEvent) => {
-      const y = e.touches[0]?.clientY;
-      if (y === undefined) return;
-      // Finger moving down the screen drags content down = scrolling up.
-      if (lastTouchY !== null && y > lastTouchY && followingRef.current && scrollable()) {
-        updateFollowing(false);
-      }
-      lastTouchY = y;
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === "PageUp" || e.key === "Home" || e.key === "ArrowUp") && followingRef.current) {
-        updateFollowing(false);
-      }
-    };
-    // Scrollbar drags emit no wheel/touch/key events, so without this a
-    // scrollbar scroll-up left `following` armed and the next SSE chunk
-    // yanked the reader straight back to the bottom. A grab lands on the
-    // scroller itself with its X past the content box (the gutter, LTR);
-    // only an actual upward move during the grab releases, so clicking the
-    // padding or grabbing without moving changes nothing.
-    let scrollbarGrab = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (e.target === el && e.offsetX >= el.clientWidth) scrollbarGrab = true;
-    };
-    const onMouseUp = () => {
-      scrollbarGrab = false;
-    };
-    const onScroll = () => {
-      if (!scrollbarGrab || !followingRef.current) return;
-      if (el.scrollHeight - el.scrollTop - el.clientHeight > 4) updateFollowing(false);
-    };
-    el.addEventListener("wheel", onWheel, { passive: true });
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchmove", onTouchMove, { passive: true });
-    el.addEventListener("keydown", onKeyDown);
-    el.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("mouseup", onMouseUp);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchmove", onTouchMove);
-      el.removeEventListener("keydown", onKeyDown);
-      el.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("mouseup", onMouseUp);
-      el.removeEventListener("scroll", onScroll);
-    };
+    if (el) return observeScrollRelease(el, followingRef, () => updateFollowing(false));
   }, [updateFollowing]);
 
   // Re-pin: only when the user actually returns to the true bottom (small
@@ -4853,7 +4475,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   useEffect(() => {
     const composer = inputRef.current;
-    if (!composer) return;
+    if (!composer || !canAutofocusElement(composer)) return;
+    // The workflow chat can finish opening after the person starts editing
+    // the adjacent canvas. Keep their keyboard focus in the builder.
+    const builder = composer.closest(".wfb-studio")?.querySelector(".wfb-studio__builder");
+    if (builder?.contains(document.activeElement)) return;
     // Touch devices read first when a thread opens on the chat surface (#5546).
     // A programmatic focus pops the keyboard on Android and, on iOS, leaves the
     // composer focused with no keyboard, which also holds the phone composer
@@ -4893,7 +4519,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   const runCovenExec = async (subcommand: "doctor" | "daemon") => {
     appendSystem(`$ coven ${subcommand}${subcommand === "daemon" ? " status" : ""}\nrunning…`);
-    try {
+    await runWithCatch(async () => {
       const res = await fetch("/api/coven/exec", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -4906,11 +4532,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? `coven ${subcommand} — exit 0\n\n${out || "(no output)"}`
           : `coven ${subcommand} — failed${json.exitCode != null ? ` (exit ${json.exitCode})` : ""}\n\n${out || json.error || "(no output)"}`,
       );
-    } catch (err) {
+    }, (err) => {
       appendSystem(
         `coven ${subcommand} — error: ${err instanceof Error ? err.message : "unknown"}`,
       );
-    }
+    });
   };
 
   // /image (cave-i6dx): generate an image via POST /api/images/generate and
@@ -4955,8 +4581,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     };
 
-    let settledTurn: Turn;
-    try {
+    let settledTurn: Turn = {
+      ...assistantTurn,
+      pending: false,
+      text: "Couldn't generate the image: network error",
+      progress: [
+        { id: "image-gen", label: "Image generation failed", status: "error", createdAt: now },
+      ],
+    };
+    await runWithCatch(async () => {
       const res = await fetch("/api/images/generate", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -5012,7 +4645,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           };
         }
       }
-    } catch (err) {
+    }, (err) => {
       settledTurn = {
         ...assistantTurn,
         pending: false,
@@ -5021,7 +4654,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           { id: "image-gen", label: "Image generation failed", status: "error", createdAt: now },
         ],
       };
-    }
+    });
     settle(settledTurn);
     announce(settledTurn.attachments?.length ? "Image ready" : "Image generation failed");
 
@@ -5055,16 +4688,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setInput(ins.text);
     setSlashIdx(0);
     announce("Prompt inserted — edit and send.");
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      if (ins.selectStart !== undefined && ins.selectEnd !== undefined) {
-        el.setSelectionRange(ins.selectStart, ins.selectEnd);
-      } else {
-        el.setSelectionRange(ins.text.length, ins.text.length);
-      }
-    });
+    focusTextareaAfterEdit(inputRef, ins);
   };
 
   // Invoke a picked skill (from the /skill picker or the command menu's Skills
@@ -5136,8 +4760,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return true;
       }
       if (isRuntimeDefaultModelArg(args)) {
+        const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+        if (noDefault) {
+          appendSystem(noDefault);
+          setInput("");
+          return true;
+        }
         handleSelectModel(null);
-        appendSystem("Model reset to the runtime default.");
+        appendSystem("Model reset to the Harness default.");
         setInput("");
         return true;
       }
@@ -5497,7 +5127,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         return;
       }
       if (!runtimeSaved) {
-        setError("Runtime selection could not be saved; message not sent.");
+        setError("Your runtime choice wasn’t saved, so nothing was sent. Pick the runtime again, then send.");
+        raiseDebugError({ code: "runtime_switch_failed" });
         return;
       }
     }
@@ -5556,19 +5187,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : {}),
     };
     if (hasPendingModelOverride) {
-      pendingModelOverrideRef.current = undefined;
+      setPendingModelOverride(undefined);
       pendingModelScopeRef.current = undefined;
     }
     const requestProject =
       requestedProjectRoot === activeProjectRoot
         ? selectedProject
         : chatProjectById(projectIdForRoot(requestedProjectRoot, projects), projects);
-    const projectLaunchReadyForRequest =
+    const projectLaunchReadyForRequest = (explicitNoProject && !requestedProjectRoot) || (
       projectsLoadedSuccessfully &&
       !projectsLoading &&
       !projectsError &&
       requestProject?.access !== undefined &&
-      Boolean(requestedProjectRoot);
+      Boolean(requestedProjectRoot));
     if (!projectLaunchReadyForRequest) {
       setError(projectLaunchMessage);
       setProjectRootRequired(true);
@@ -5583,7 +5214,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
           responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
           modelControls: controlsOverride?.modelControls ?? modelControls,
-          permissionMode: controlsOverride?.permissionMode ?? permissionMode,
+          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
         },
       });
@@ -5612,7 +5243,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
           responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
           modelControls: controlsOverride?.modelControls ?? modelControls,
-          permissionMode: controlsOverride?.permissionMode ?? permissionMode,
+          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           queuedRuntimeHost:
             controlsOverride && "queuedRuntimeHost" in controlsOverride
               ? controlsOverride.queuedRuntimeHost
@@ -5636,35 +5267,38 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setBusy(true);
       setError(null);
       let started = false;
-      try {
-        const result = await startOmnigentRunFromBrowser({
-          prompt: submitPrompt,
-          runtimeHost: fleetHost,
-          familiarId: familiar.id,
-          title: submitPrompt.slice(0, 80),
-          source: "cave-chat",
-        });
-        if (!result.ok) {
-          setError(result.error);
-          return;
-        }
-        setInput("");
-        appendSystem(
-          `Started Omnigent session ${result.sessionId}. Open: ${result.webUrl}`,
-        );
-        systemBrowserReservationConsumed = true;
-        void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
-        announce("Omnigent session started");
-        started = true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Omnigent run failed");
-      } finally {
-        if (!systemBrowserReservationConsumed) {
-          cancelSystemBrowserUrlWindow(systemBrowserReservation);
-        }
-        setBusy(false);
-        if (started) drainNextQueuedMessage();
-      }
+      await runWithFinally(
+        () => runWithCatch(async () => {
+          const result = await startOmnigentRunFromBrowser({
+            prompt: submitPrompt,
+            runtimeHost: fleetHost,
+            familiarId: familiar.id,
+            title: submitPrompt.slice(0, 80),
+            source: "cave-chat",
+          });
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          setInput("");
+          appendSystem(
+            `Started Omnigent session ${result.sessionId}. Open: ${result.webUrl}`,
+          );
+          systemBrowserReservationConsumed = true;
+          void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
+          announce("Omnigent session started");
+          started = true;
+        }, (err) => {
+          setError(err instanceof Error ? err.message : "Omnigent run failed");
+        }),
+        () => {
+          if (!systemBrowserReservationConsumed) {
+            cancelSystemBrowserUrlWindow(systemBrowserReservation);
+          }
+          setBusy(false);
+          if (started) drainNextQueuedMessage();
+        },
+      );
       return;
     }
 
@@ -5678,16 +5312,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
         responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
         modelControls: controlsOverride?.modelControls ?? modelControls,
-        permissionMode: controlsOverride?.permissionMode ?? permissionMode,
+        permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
         ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
       },
     };
+    const projectlessSend = explicitNoProject && !requestedProjectRoot;
     const projectRootForRequest = requestedProjectRoot;
     sendGenerationRef.current += 1;
     setBusy(true);
     setError(null);
     setDebugError(null);
+    setModelFixState("idle");
     setLastFailedSend(null);
+    setAccessRefusal(null);
     setProjectAccessRoot(null);
     setProjectsFixNeeded(false);
     setFolderConfirm(null);
@@ -5865,7 +5502,16 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         clearWatermark: now,
       });
     }
-    try {
+    const bridgeWaitNotice = setTimeout(() => {
+      if (abortRef.current !== controller || controller.signal.aborted || accessGuard.revoked()) return;
+      upsertTurnProgress(assistantId, {
+        id: "connect",
+        label: "Still waiting for the chat bridge",
+        status: "running",
+      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
+    }, CHAT_BRIDGE_WAIT_NOTICE_MS);
+    await runWithFinally(
+      () => runWithCatch(async () => {
       setAssistantLifecycle(
         assistantId,
         "connecting",
@@ -5885,15 +5531,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         body: JSON.stringify({
           familiarId: familiar.id,
           prompt: submitPrompt,
+          ...(credentialMode ? { credentialMode } : {}),
           runId,
           ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
           ...(origin ? { origin } : {}),
+          // The attached workflow builder's draft rides as prompt context only.
+          ...(flowBuilder ? { workflowBuilder: flowBuilder.contextForSend() } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
-          projectRoot: projectRootForRequest,
+          ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: controlsOverride?.modelControls ?? modelControls,
           // Send the selected access level; the server refuses unsupported modes.
-          permissionMode: controlsOverride?.permissionMode ?? permissionMode,
+          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           // Composer Host chip: only an explicit pick rides; the server
           // resolves it against the registered-host registry fail-closed.
           ...(fleetHost ? { runtimeHost: fleetHost } : {}),
@@ -5935,7 +5584,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }),
         signal: controller.signal,
       });
-      if (res.status === 401 || res.status === 403) {
+      clearTimeout(bridgeWaitNotice);
+      // Read the refusal body once, before any branch below consumes it.
+      const refusalBody = res.ok
+        ? null
+        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null;
+      const refusalCode = refusalBody?.code;
+      // A read-only project refuses a Build turn with 403, but the familiar can
+      // still read this chat's project: nothing was revoked, so the transcript
+      // and the retry stay (#6445).
+      const accessLevelRefusal = refusalCode === "project_write_access_required";
+      // A workspace grant can change after opening a draft. Let the author
+      // keep that draft and retry with another authorized project.
+      const firstSendRefusal = res.status === 403 && selectedProject?.workspaceFamiliarIds?.includes(familiar.id) && liveGeneration.sessionId === null
+        ? refusalBody
+        : null;
+      const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
+      if (accessGuard.revoked()) return;
+      controller.signal.throwIfAborted();
+      if ((res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) && !accessLevelRefusal) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5950,14 +5617,30 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       if (accessGuard.revoked()) return;
       if (!res.ok) {
+        // Read once, before the message below consumes the body.
+        const refusalBody = res.status === 409 || res.status === 400
+          ? await res.clone().json().catch(() => null) as Record<string, unknown> | null
+          : null;
         const refusal = res.status === 409
-          ? await res.clone().json().catch(() => null) as { blockingRunId?: unknown; code?: unknown; projectId?: unknown } | null
+          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
+        // A runtime's own preflight refusal (#6857) is already user copy that
+        // names the fix; show it without the bridge prefix and code.
+        if ((refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated")
+          && typeof refusal.error === "string" && refusal.error.trim()) {
+          surfacedMessage = refusal.error.trim();
+        }
+        if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
+          surfacedMessage = firstSendRefusal.error;
+        }
         // Resending a model the server refused can only be refused again, so
         // Retry follows the composer and the composer catches up (#6419).
-        const modelRefused = /model_runtime_mismatch|unsupported_model_override/.test(message);
+        const modelRefused = /model_runtime_mismatch|unsupported_model_override|unsupported_saved_model|invalid_saved_model|unroutable_opus5_selection/.test(message);
+        const refusedModel = modelRefused
+          ? refusalBody as { harness?: unknown; requestedModel?: unknown; desiredModel?: unknown } | null
+          : null;
         setLastFailedSend(modelRefused ? forgetFailedSendModel(request) : request);
         if (modelRefused) void refreshModelState();
         // A 403 here is the project-access gate: the chat's cwd belongs to no
@@ -6009,9 +5692,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           )
         ) {
           setProjectRootRequired(true);
-          surfacedMessage =
-            "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          if (!workspaceProjectRequired) {
+            surfacedMessage =
+              "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+          }
           reloadProjects();
+        }
+        // Access refusals get an in-place action that can clear them (#6445).
+        if (isAccessRefusalCode(refusalCode)) {
+          setAccessRefusal({ code: refusalCode, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+          if (refusalCode === "project_write_access_required") {
+            const projectName = requestProject?.name;
+            surfacedMessage = projectName
+              ? `${projectName} is read only for ${familiar.display_name}, so this Build turn didn't run. Give write access, or retry in Explore.`
+              : `This project is read only for ${familiar.display_name}, so this Build turn didn't run. Retry in Explore, or give write access in Projects.`;
+          }
         }
         // The server refused a second live turn for this chat. Nothing was
         // launched; the message is kept for Retry once the earlier run ends.
@@ -6052,8 +5747,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
           turnId: assistantId,
-          code: `HTTP ${res.status}`,
+          // A signed-out runtime refused before any turn (#6857): keep its
+          // code, so the strip offers the sign-in terminal, not only Retry.
+          code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
+          // The runtime and model the server named, so the card can offer a
+          // pair that fits instead of a Retry that is refused again (#7062).
+          ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
+          ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
         });
         publishStreamHealth({
           type: "degrade",
@@ -6121,16 +5822,72 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           handleEvent(ev, assistantId, request, liveGeneration);
         }
       };
+      const handleStreamFailure = (err: unknown) => {
+        if (accessGuard.revoked()) return;
+        // Apply any buffered streamed text FIRST — the handlers below read
+        // t.text (e.g. the cancelled fallback label) and must see all of it.
+        flushStreamUpdates();
+        if ((err as Error)?.name === "AbortError" && sawDone) {
+          publishStreamHealth({ type: "settle", at: new Date().toISOString() });
+        } else if ((err as Error)?.name === "AbortError") {
+          publishStreamHealth({ type: "stop", at: new Date().toISOString() });
+          updateLiveTurns((prev) =>
+            prev.map((t) =>
+              t.id === assistantId
+                ? {
+                    ...t,
+                    pending: false,
+                    tools: settleToolObservations(t.tools),
+                    lifecycle: "cancelled",
+                    text: t.text || "(cancelled)",
+                    progress: settleRunningProgress(
+                      upsertProgressEvent(t.progress, {
+                        id: "cancelled",
+                        label: "Cancelled by user",
+                        status: "error",
+                      }),
+                      "error",
+                    ),
+                  }
+                : t,
+            ),
+            assistantId,
+            undefined,
+            liveGeneration.sessionId,
+            { runId, streamHealth: generationStreamHealth },
+          );
+        } else {
+          const message = conciseStreamError(err, "send failed");
+          setError(message);
+          setLastFailedSend(request);
+          markAssistantError(
+            assistantId,
+            liveGeneration.sessionId,
+            liveStreamMetadata(liveGeneration),
+          );
+          raiseDebugError({ turnId: assistantId });
+          publishStreamHealth({
+            type: "degrade",
+            at: new Date().toISOString(),
+            error: message,
+          });
+        }
+      };
       let initialStreamError = "Initial stream ended before completion";
-      try {
-        const initial = await consumeChatSse(res.body, applyStreamEvent);
-        cursor = Math.max(cursor, initial.cursor);
-        sawDone = sawDone || initial.sawDone;
-      } catch (error) {
-        // The bridge records every event in its run buffer. A dropped native
-        // WebView stream is recoverable; only rethrow an intentional Stop.
-        if (controller.signal.aborted) throw error;
-        initialStreamError = conciseStreamError(error, "Initial stream failed");
+      const initialOutcome = await consumeSseCatchingNonAbort(
+        res.body,
+        applyStreamEvent,
+        controller.signal,
+        "Initial stream failed",
+      );
+      if (initialOutcome.ok) {
+        cursor = Math.max(cursor, initialOutcome.cursor);
+        sawDone = sawDone || initialOutcome.sawDone;
+      } else if (initialOutcome.aborted) {
+        handleStreamFailure(initialOutcome.error);
+        return;
+      } else {
+        initialStreamError = initialOutcome.message;
       }
 
       let recoveryError: string | null = null;
@@ -6141,27 +5898,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           at: new Date().toISOString(),
           error: initialStreamError,
         });
-        try {
-          const recovery = await fetch(
-            `/api/chat/stream?runId=${encodeURIComponent(runId)}&cursor=${cursor}`,
-            { cache: "no-store", signal: controller.signal },
-          );
-          if (recovery.status === 401 || recovery.status === 403) {
-            invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
-          }
-          if (accessGuard.revoked()) return;
-          if (recovery.ok && recovery.body) {
-            const resumed = await consumeChatSse(recovery.body, applyStreamEvent, cursor);
-            cursor = Math.max(cursor, resumed.cursor);
-            sawDone = sawDone || resumed.sawDone;
-          } else {
-            recoveryError = recovery.ok
-              ? "Recovery stream unavailable (missing response body)"
-              : `Recovery stream unavailable (HTTP ${recovery.status})`;
-          }
-        } catch (error) {
-          if (controller.signal.aborted) throw error;
-          recoveryError = conciseStreamError(error, "Recovery stream failed");
+        const recoveryOutcome = await fetchRecoverySseCatchingNonAbort(
+          runId,
+          cursor,
+          controller.signal,
+          (status) => {
+            if (status === 401 || status === 403) {
+              invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
+            }
+            return accessGuard.revoked();
+          },
+          applyStreamEvent,
+        );
+        if (recoveryOutcome.ok) {
+          if (recoveryOutcome.revoked) return;
+          cursor = Math.max(cursor, recoveryOutcome.cursor);
+          sawDone = sawDone || recoveryOutcome.sawDone;
+          recoveryError = recoveryOutcome.recoveryError;
+        } else if (recoveryOutcome.aborted) {
+          handleStreamFailure(recoveryOutcome.error);
+          return;
+        } else {
+          recoveryError = recoveryOutcome.message;
         }
       }
       flushStreamUpdates();
@@ -6178,7 +5936,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           error: recoveryError ?? initialStreamError,
         });
       }
-    } catch (err) {
+    }, (err) => {
       if (accessGuard.revoked()) return;
       // Apply any buffered streamed text FIRST — the handlers below read
       // t.text (e.g. the cancelled fallback label) and must see all of it.
@@ -6228,7 +5986,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           error: message,
         });
       }
-    } finally {
+    }),
+    () => {
+      clearTimeout(bridgeWaitNotice);
       accessGuard.dispose();
       attentionSettlement.reconcileIfNeeded();
       // All terminal exits — HTTP rejection, missing body, exhausted recovery,
@@ -6259,20 +6019,39 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           drainNextQueuedMessage();
         }
       }
-    }
+    });
   };
 
-  sendQueuedMessageRef.current = (message) =>
-    sendRaw(
-      message.text,
-      message.attachments,
-      message.mentionedFiles,
-      message.options,
-      message.controls,
-      true,
-    );
+  useLayoutEffect(() => {
+    sendQueuedMessageRef.current = (message) =>
+      sendRaw(
+        message.text,
+        message.attachments,
+        message.mentionedFiles,
+        message.options,
+        message.controls,
+        true,
+      );
+  });
 
   const cancelSend = () => {
+    if (followingRun) {
+      // A reloaded tab owns neither the session alias nor a local controller.
+      // A delayed click may only address the run shown when it was clicked.
+      if (!observedRun.runId) {
+        announce("Stop is unavailable for this turn.", "polite");
+        return;
+      }
+      void fetch("/api/chat/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: observedRun.runId }),
+      }).then(res => {
+        if (!res.ok) throw new Error();
+        announce("Stop requested.", "polite");
+      }).catch(() => announce("Stop could not be confirmed.", "assertive"));
+      return;
+    }
     const { runId, sessionId } = stopKeysRef.current;
     if (runId || sessionId) {
       // Deliberate Stop is an explicit server call (kills the harness and
@@ -6303,7 +6082,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const errorVersion = ++earlierRunErrorVersionRef.current;
     setEarlierRunSessionId(null);
     setEarlierRunId(null);
-    try {
+    const reportStopUnconfirmed = () => {
+      if (currentSessionRef.current !== sessionId || earlierRunErrorVersionRef.current !== errorVersion) return;
+      setEarlierRunSessionId(sessionId);
+      setEarlierRunId(runId);
+      const outcome = "Couldn’t confirm that the earlier turn stopped. Try again in a moment.";
+      setError(outcome);
+      announce(outcome, "polite");
+    };
+    await runWithCatch(async () => {
       const res = await fetch("/api/chat/stop", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -6311,7 +6098,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       });
       const json = (await res.json().catch(() => null)) as { stopped?: unknown; queued?: unknown } | null;
       if (!res.ok || typeof json?.stopped !== "boolean") {
-        throw new Error("Stop was not confirmed");
+        reportStopUnconfirmed();
+        return;
       }
       if (currentSessionRef.current !== sessionId || earlierRunErrorVersionRef.current !== errorVersion) return;
       const outcome = json?.stopped === true
@@ -6321,17 +6109,85 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           : "The earlier turn has already ended. Retry to send your message.";
       setError(outcome);
       announce(outcome, "polite");
-    } catch {
-      if (currentSessionRef.current !== sessionId || earlierRunErrorVersionRef.current !== errorVersion) return;
-      setEarlierRunSessionId(sessionId);
-      setEarlierRunId(runId);
-      const outcome = "Couldn’t confirm that the earlier turn stopped. Try again in a moment.";
-      setError(outcome);
-      announce(outcome, "polite");
-    }
+    }, () => {
+      reportStopUnconfirmed();
+    });
   };
 
-  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>) {
+  function currentSendControls(): ChatSendControls {
+    return {
+      thinkingEffort,
+      responseSpeed,
+      modelControls,
+      permissionMode: effectivePermissionMode,
+      ...(runtimeHost ? { runtimeHost } : {}),
+    };
+  }
+
+  // The server sends a failure before it has finished saving the turn, and
+  // refuses a new one until then. The reply is over for the reader, so the
+  // composer stops saying it streams, and a Retry pressed now waits (#7062).
+  const replySettling = busy && !followingRun && error !== null && lastFailedSend !== null;
+  const [retryWaiting, setRetryWaiting] = useState(false);
+  const retryWhenSettledRef = useRef({ retry: () => {}, stop: () => {} });
+  const retryPending = retryWaiting && error !== null && lastFailedSend !== null;
+  function retryFromErrorCard() {
+    keepFocusInChat();
+    if (busy) setRetryWaiting(true);
+    else retryLastSend();
+  }
+
+  // A refused model (#7062). Both choices send an explicit runtime and model:
+  // leaving either to what is saved can repeat the refusal.
+  const modelFix = lastFailedSend && error
+    ? modelRefusalFix({
+        code: chatErrorCode(error, debugError?.code),
+        failedHarness: debugError?.harness,
+        failedModel: debugError?.model,
+        currentHarness: modelHarness,
+        currentModel: modelState?.effectiveModel,
+      })
+    : null;
+  function refusedModelOptions(model: string): Partial<ChatSendOptions> {
+    return {
+      modelOverride: model,
+      modelOverrideScope: !sessionId ? "next-message" : model ? "session" : "runtime-default",
+    };
+  }
+  async function sendWithFittingRuntime(target: { runtime: string; model: string }) {
+    if (!lastFailedSend || busy || switchingHarnessRef.current) return;
+    const pressed = focusedAccessControl();
+    const generation = sendGenerationRef.current;
+    const chatSession = currentSessionRef.current;
+    switchingHarnessRef.current = true;
+    setModelFixState("saving");
+    await runWithFinally(async () => {
+      handleSelectRuntime(target.runtime, {
+        keepFamiliar: canonicalHarnessId(familiar.harness ?? "") === canonicalHarnessId(target.runtime),
+      });
+      const saved = await runtimeMutationRef.current;
+      if (!viewMountedRef.current || currentSessionRef.current !== chatSession) return;
+      if (!saved) {
+        // Keep the card and both choices: the message is still unsent.
+        runtimeMutationRef.current = null;
+        setModelFixState("failed");
+        return;
+      }
+      setModelFixState("idle");
+      if (sendGenerationRef.current !== generation || !lastFailedSendRef.current) return;
+      keepFocusInChat(pressed);
+      retryFailedSend(refusedModelOptions(target.model));
+    }, () => {
+      switchingHarnessRef.current = false;
+    });
+  }
+  function sendWithFittingModel(model: string) {
+    keepFocusInChat();
+    setModelFixState("idle");
+    retryFailedSend(refusedModelOptions(model));
+  }
+
+  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
     if (!lastFailedSend || busy) return;
     setError(null);
     setLastFailedSend(null);
@@ -6344,7 +6200,130 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
       optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
-      lastFailedSend.controls,
+      controlOverrides
+        ? { ...(lastFailedSend.controls ?? currentSendControls()), ...controlOverrides }
+        : lastFailedSend.controls,
+    );
+  }
+
+  // In-place access actions (#6445). Each is an explicit press; none runs
+  // from model output, and a grant is confirmed in the UI first.
+  const accessProject =
+    selectedProject?.access ? selectedProject : null;
+
+  // The access bar or strip button that had focus unmounts after its action.
+  // Return focus to the composer only when that control held focus (keyboard
+  // use) and the focus was then lost. A tap that never moved focus leaves it
+  // alone, so a phone keyboard doesn't open unasked.
+  function focusedAccessControl(): HTMLElement | null {
+    if (typeof document === "undefined") return null;
+    const active = document.activeElement;
+    return active instanceof HTMLElement && active.closest(".cave-chat-access-bar, .cave-chat-error-strip") ? active : null;
+  }
+  function keepFocusInChat(pressed: HTMLElement | null = focusedAccessControl()) {
+    if (!pressed) return;
+    focusReturnRef.current = { from: pressed, until: Date.now() + ACCESS_FOCUS_RETURN_MS };
+  }
+
+  useEffect(() => { retryWhenSettledRef.current = { retry: () => { keepFocusInChat(); retryFailedSend(); }, stop: cancelSend }; });
+  useEffect(() => {
+    if (!retryWaiting) return;
+    if (!retryPending) { setRetryWaiting(false); return; }
+    if (!busy) {
+      setRetryWaiting(false);
+      retryWhenSettledRef.current.retry();
+      return;
+    }
+    if (!replySettling) return;
+    // A server that never finishes must not strand the Retry.
+    const timer = setTimeout(() => retryWhenSettledRef.current.stop(), RETRY_SETTLE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [busy, replySettling, retryPending, retryWaiting]);
+
+  function retryWithAccess(mode: CommandPermissionMode) {
+    if (!lastFailedSend || busy) return;
+    setChatAccess(mode);
+    setAccessRefusal(null);
+    setDebugError(null);
+    announce(mode === "full" ? "This chat now uses Build. Retrying your message." : "This chat now uses Explore. Retrying your message.", "polite");
+    retryFailedSend(undefined, { permissionMode: mode });
+    keepFocusInChat();
+  }
+
+  function switchChatToBuild() {
+    setChatAccess("full");
+    // Say only what Cave controls: a harness's own sandbox can still limit
+    // writes (Codex keeps its sandbox_mode, #6096).
+    announce("This chat now uses Build.", "polite");
+    keepFocusInChat();
+  }
+
+  function buildThisPlan() {
+    if (busy) return;
+    setChatAccess("full");
+    announce("This chat now uses Build. Sending the plan to build.", "polite");
+    void sendRaw(BUILD_PLAN_PROMPT, [], [], undefined, { ...currentSendControls(), permissionMode: "full" });
+    keepFocusInChat();
+  }
+
+  async function grantChatProjectWrite(retry: boolean) {
+    const project = accessProject;
+    if (!project || accessActionBusy) return;
+    setAccessActionBusy(true);
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        const undo = await grantProjectAccess(fetch, {
+          familiarId: familiar.id,
+          familiarName: familiar.display_name,
+          projectId: project.id,
+          projectName: project.name,
+        }, "write");
+        priorChatAccessRef.current = chatAccessOverride;
+        setGrantUndo(undo);
+        reloadProjects();
+        setChatAccess("full");
+        setAccessRefusal(null);
+        announce(`${familiar.display_name} can now change files in ${project.name}.`, "polite");
+        if (retry) retryFailedSend(undefined, { permissionMode: "full" });
+      }, (failure) => {
+        const message = `Couldn't change ${familiar.display_name}'s access: ${failure instanceof Error ? failure.message : "the request failed"}`;
+        setError(message);
+        announce(message, "assertive");
+      }),
+      () => {
+        setAccessActionBusy(false);
+      },
+    );
+  }
+
+  async function undoChatGrant() {
+    const undo = grantUndo;
+    if (!undo || accessActionBusy) return;
+    const pressed = focusedAccessControl();
+    setAccessActionBusy(true);
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        await undoProjectGrant(fetch, undo);
+        setGrantUndo(null);
+        setChatAccess(priorChatAccessRef.current);
+        priorChatAccessRef.current = null;
+        reloadProjects();
+        announce(`Undid ${undo.familiarName}'s write access to ${undo.projectName}.`, "polite");
+        keepFocusInChat(pressed);
+      }, (failure) => {
+        // Someone changed the grant after this one: Undo no longer applies.
+        if (failure instanceof GrantChangeError && failure.code === "grant_changed") {
+          setGrantUndo(null);
+          priorChatAccessRef.current = null;
+          keepFocusInChat(pressed);
+        }
+        const message = `Couldn't undo the access change: ${failure instanceof Error ? failure.message : "the request failed"}`;
+        setError(message);
+        announce(message, "assertive");
+      }),
+      () => {
+        setAccessActionBusy(false);
+      },
     );
   }
 
@@ -6368,7 +6347,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const chatSession = currentSessionRef.current;
     const pending = lastFailedSend;
     setConfirmingFolder(true);
-    try {
+    await runWithFinally(async () => {
       const result = await confirmRoot(target.projectId);
       if (!result.ok) {
         // The strip is an alert region, so setting the error announces it.
@@ -6390,9 +6369,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       announce("Folder confirmed. Retrying your message.", "polite");
       retryFailedSend();
-    } finally {
+    }, () => {
       setConfirmingFolder(false);
-    }
+    });
   };
 
   // Recovery for a harness/runtime failure: before a session exists, rebind
@@ -6409,40 +6388,45 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     switchingHarnessRef.current = true;
     const selectionRevision = ++modelSelectionRevisionRef.current;
-    try {
-      const nextModel = modelForRuntimeSwitch(runtime);
-      const runtimeMutation = modelMutationQueueRef.current.enqueue(() => fetch("/api/config", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          familiars: {
-            [familiar.id]: {
-              harness: runtime,
-              model: nextModel,
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        const nextModel = modelForRuntimeSwitch(runtime);
+        const runtimeMutation = modelMutationQueueRef.current.enqueue(() => fetch("/api/config", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            familiars: {
+              [familiar.id]: {
+                harness: runtime,
+                model: nextModel,
+              },
             },
-          },
-        }),
-      }));
-      runtimeMutationRef.current = runtimeMutation.then((response) => response.ok, () => false);
-      const res = await runtimeMutation;
-      if (!res.ok) {
-        setError(`Could not switch harness (${res.status}). Try again from the composer's runtime picker.`);
-        return;
-      }
-      if (selectionRevision !== modelSelectionRevisionRef.current) return;
-      window.dispatchEvent(new Event("cave:familiars-refresh"));
-      void refreshModelState(
-        () => selectionRevision === modelSelectionRevisionRef.current,
-        selectionRevision,
-      );
-      // The saved failure belongs to the old harness. Let the retry resolve
-      // the newly selected runtime instead of forwarding a stale model id.
-      retryFailedSend({ modelOverride: null, modelOverrideScope: undefined });
-    } catch {
-      setError("Could not switch harness. Try again from the composer's runtime picker.");
-    } finally {
-      switchingHarnessRef.current = false;
-    }
+          }),
+        }));
+        runtimeMutationRef.current = runtimeMutation.then((response) => response.ok, () => false);
+        const res = await runtimeMutation;
+        if (!res.ok) {
+          setError(SWITCH_RUNTIME_FAILED);
+          raiseDebugError({ code: "runtime_switch_failed" });
+          return;
+        }
+        if (selectionRevision !== modelSelectionRevisionRef.current) return;
+        window.dispatchEvent(new Event("cave:familiars-refresh"));
+        void refreshModelState(
+          () => selectionRevision === modelSelectionRevisionRef.current,
+          selectionRevision,
+        );
+        // The saved failure belongs to the old harness. Let the retry resolve
+        // the newly selected runtime instead of forwarding a stale model id.
+        retryFailedSend({ modelOverride: null, modelOverrideScope: undefined });
+      }, () => {
+        setError(SWITCH_RUNTIME_FAILED);
+        raiseDebugError({ code: "runtime_switch_failed" });
+      }),
+      () => {
+        switchingHarnessRef.current = false;
+      },
+    );
   }
 
   // Recovery for a 403 project-access failure: register the chat's cwd as a
@@ -6453,7 +6437,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const root = projectAccessRoot;
     if (!root || addingProject) return;
     setAddingProject(true);
-    try {
+    await runWithFinally(async () => {
       const result = await addChatProject({
         root,
         familiarId: familiar?.id ?? null,
@@ -6467,11 +6451,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setError(null);
         retryLastSend();
       } else {
-        setError(`Could not add project: ${result.error}`);
+        setError(result.error);
+        raiseDebugError({ code: "project_add_failed" });
       }
-    } finally {
+    }, () => {
       setAddingProject(false);
-    }
+    });
   }
 
   // Recovery for a 400 project_root_required failure: the chat has no root
@@ -6546,17 +6531,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   /** Build the Reply action for a settled, non-empty turn (undefined hides it). */
   function replyFor(turn: Turn): (() => void) | undefined {
-    if (turn.pending) return undefined;
-    // Cache the expensive replyable decision by the stable turn ref (see
-    // `replyableTurnCache`); rebuild the cheap closure fresh so it never
-    // captures a stale `replyToTurn`.
-    let canReply = replyableTurnCache.get(turn);
-    if (canReply === undefined) {
-      const source = chatTurnVisibleText(turn);
-      canReply = source.trim().length > 0;
-      replyableTurnCache.set(turn, canReply);
-    }
-    return canReply ? () => replyToTurn(turn) : undefined;
+    return isTurnReplyable(turn) ? () => replyToTurn(turn) : undefined;
   }
 
   /** Ask about a passage selected in the Expand reader — the same quoted-reply
@@ -6619,7 +6594,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort,
           responseSpeed,
           modelControls: prevUser.modelControls ?? {},
-          permissionMode,
+          permissionMode: effectivePermissionMode,
           runtimeHost: runtimeHost ?? undefined,
         },
       );
@@ -6647,7 +6622,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         thinkingEffort,
         responseSpeed,
         modelControls: prevUser.modelControls ?? {},
-        permissionMode,
+        permissionMode: effectivePermissionMode,
         runtimeHost: runtimeHost ?? undefined,
       },
     );
@@ -6677,6 +6652,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   const send = async (override?: string) => {
+    if (historyState === "denied") {
+      announce("Restore chat access before sending.", "assertive");
+      return;
+    }
     if (flowBackedSession) {
       announce("Flow transcripts are read-only. Choose Discuss in Chat to continue.", "assertive");
       return;
@@ -6697,7 +6676,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       return;
     }
     if (!firstUse.ensureIntroduction()) return;
-    if (attachments.length === 0 && intentFromSlash(text)) return;
+    const planning = planSelected && override === undefined;
+    if (planning && isOmnigentHostOptionId(runtimeHost)) {
+      announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
+      return;
+    }
+    if (!planning && attachments.length === 0 && intentFromSlash(text)) return;
     if (attachmentsReading) return;
     if (!projectLaunchReady) {
       setError(projectLaunchMessage);
@@ -6719,7 +6703,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     pushHistory(text);
     // Reply to Chat: fold the quoted target into the outgoing prompt so the
     // model sees it and it persists in the transcript; pass-through when unset.
-    const outgoingText = buildQuotedPrompt(replyTarget, text);
+    const quotedText = buildQuotedPrompt(replyTarget, text);
+    const outgoingText = planning ? planningPrompt(quotedText) : quotedText;
     // Branching: consume a pending branch parent set by editTurnInComposer.
     // Read-and-clear atomically so it only applies to THIS send or queue item.
     const branchParent = pendingBranchParent;
@@ -6791,13 +6776,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           thinkingEffort,
           responseSpeed,
           modelControls,
-          permissionMode,
+          permissionMode: planning ? "read" : effectivePermissionMode,
           queuedRuntimeHost: runtimeHost,
         },
       });
       return;
     }
-    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions);
+    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions,
+      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined);
   };
 
   // Latest-ref for the memoized transcript's per-row actions (cave-likl).
@@ -6848,22 +6834,26 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       : { ok: false, error: "Answers were not confirmed. Check the chat error and use Retry if available." };
   }
   const transcriptHandlersRef = useRef<TranscriptHandlers>(null as unknown as TranscriptHandlers);
-  transcriptHandlersRef.current = {
-    siblingsFor,
-    switchBranch,
-    editTurnInComposer,
-    regenerateFor,
-    replyFor,
-    askAboutFor,
-    readerPromptFor,
-    rerunWithFor,
-    send,
-    approveAutoMission,
-    denyAutoMission,
-    sendApprovalAnswers,
-    approvalUnavailableReason,
-  };
-  transcriptHandlersRef.current.cancelSend = cancelSend;
+  const stableSendApprovalAnswers = (turnId: string, text: string) =>
+    transcriptHandlersRef.current.sendApprovalAnswers(turnId, text);
+  useLayoutEffect(() => {
+    transcriptHandlersRef.current = {
+      siblingsFor,
+      switchBranch,
+      editTurnInComposer,
+      regenerateFor,
+      replyFor,
+      askAboutFor,
+      readerPromptFor,
+      rerunWithFor,
+      send,
+      approveAutoMission,
+      denyAutoMission,
+      sendApprovalAnswers,
+      approvalUnavailableReason,
+    };
+    transcriptHandlersRef.current.cancelSend = cancelSend;
+  });
 
   // Auto-send a prompt handed off from the home composer. Deferred one
   // macrotask so it runs after strict-mode's mount-effect replay — sending
@@ -6942,7 +6932,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         normalized
           ? {
               ...normalized,
-              permissionMode,
+              permissionMode: effectivePermissionMode,
               runtimeHost: initialControls?.runtimeHost,
               ...(Object.keys(handoffModelControls).length > 0
                 ? { modelControls: handoffModelControls }
@@ -6952,7 +6942,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
     }, 0);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId, firstUse.payload?.state.step]);
 
   // "Start a task" tail end: the first send's "session" event hands over the
@@ -6961,7 +6950,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const createLinkedTaskCard = async (forSessionId: string, promptText: string) => {
     const firstLine = promptText.split("\n")[0]?.trim() ?? "";
     const title = (firstLine.length > 80 ? `${firstLine.slice(0, 79)}…` : firstLine) || "New task";
-    try {
+    await runWithCatch(async () => {
       const res = await fetch("/api/board", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -6975,7 +6964,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json.ok || !json.card) throw new Error(json.error ?? "failed to create task card");
+      if (!res.ok || !json.ok || !json.card) {
+        announce("Could not create the task card — the chat continues unlinked.", "assertive");
+        return;
+      }
       publishBoardChanged();
       const card = json.card as Card;
       const task = {
@@ -6994,9 +6986,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         prev?.task ? prev : { task, tasks: [task, ...(prev?.tasks ?? [])], github: prev?.github ?? [] },
       );
       announce("Task card created and linked to this chat.");
-    } catch {
+    }, () => {
       announce("Could not create the task card — the chat continues unlinked.", "assertive");
-    }
+    });
   };
 
   /**
@@ -7129,6 +7121,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           if (owned) {
             liveSessionIdRef.current = ev.sessionId;
             currentSessionRef.current = ev.sessionId;
+            if (liveGeneration.originSessionId == null) adoptDraftAccess(ev.sessionId);
             // This id was minted BY this view's own generation, which is the
             // only transition a sessionless /auto mission may be carried onto.
             // See reconcileAutoMissionOnSessionChange.
@@ -7352,6 +7345,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           if (owned) {
             liveSessionIdRef.current = ev.sessionId;
             currentSessionRef.current = ev.sessionId;
+            if (liveGeneration.originSessionId == null) adoptDraftAccess(ev.sessionId);
             // This id was minted BY this view's own generation, which is the
             // only transition a sessionless /auto mission may be carried onto.
             // See reconcileAutoMissionOnSessionChange.
@@ -7420,6 +7414,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       case "error": {
         setError(ev.message);
         setLastFailedSend(request);
+        if (isAccessRefusalCode(ev.code)) {
+          setAccessRefusal({ code: ev.code, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+        }
         markAssistantError(
           assistantId,
           liveGeneration.sessionId,
@@ -7434,9 +7431,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   const markAssistantError = (
     id: string,
-    targetSessionId: string | null = currentSessionRef.current,
+    targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
   ) => {
+    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
     updateLiveTurns((prev) =>
       prev.map((t) => (
         t.id === id
@@ -7453,9 +7451,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   function setAssistantLifecycle(
     id: string,
     lifecycle: ChatTurnLifecycle,
-    targetSessionId: string | null = currentSessionRef.current,
+    targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
   ) {
+    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
     updateLiveTurns((prev) =>
       prev.map((t) => (t.id === id ? { ...t, lifecycle } : t)),
       id,
@@ -7474,9 +7473,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       status?: "running" | "done" | "notice" | "error";
       durationMs?: number;
     },
-    targetSessionId: string | null = currentSessionRef.current,
+    targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
   ) {
+    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
     updateLiveTurns((prev) =>
       prev.map((t) => (t.id === id ? { ...t, progress: upsertProgressEvent(t.progress, event) } : t)),
       id,
@@ -7590,15 +7590,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // rename or create), which would discard an in-session selection. (The header
   // delete confirm resets itself — HeaderDeleteButton is keyed on sessionId.)
   //
-  // Brand-new chats keep a NULL draft on purpose: the default project (opener
-  // root → linked task → most recent chat's project → first project) resolves
-  // LIVE in resolveChatProjectSelection until the user picks or starts a send, so
-  // the recency signal still applies when sessions land after boot (an eager
-  // first-project seed would freeze it out), and a background sessions
-  // refresh can never clobber an explicit pick. Only switching compose
-  // targets clears a prior pick — and only while sessionId is still null: a
-  // just-minted session whose row hasn't landed in the list yet must keep the
-  // pick its first send used.
+  // Resolve a new draft from its opener, task and familiar-specific default.
+  // Preserve an explicit choice while its first send is being promoted to a session.
   const draftViewKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const viewKey = sessionId
@@ -7640,8 +7633,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setPendingBranchParent(undefined);
       promptEnhance.reset();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, session?.project_root, projectRoot, firstProject?.id, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
+  }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
   // Re-read the per-session dismiss flag whenever the active chat changes, so
   // dismissing one chat doesn't silently hide the nudge on a different chat.
@@ -7661,50 +7653,60 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (!sessionId || archiving) return;
     setArchiving(true);
     setError(null);
-    try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ archived }),
-      });
-      const json = await res.json().catch(() => ({ ok: false }));
-      if (!res.ok || !json.ok) {
-        setError(json.error ?? (archived ? "archive failed" : "unarchive failed"));
-        return;
-      }
-      announce(archived ? "Chat archived — it won't appear in the rail." : "Chat restored to the rail.");
-      onSessionsChanged?.();
-      // Leaving mirrors delete only for archive; unarchive keeps you in place.
-      if (archived) {
-        onSessionRemoved?.(sessionId, "archived");
-        onBack?.(sessionId);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : archived ? "archive failed" : "unarchive failed");
-    } finally {
-      setArchiving(false);
-    }
-  }, [announce, archiving, onBack, onSessionRemoved, onSessionsChanged, sessionId]);
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ archived }),
+        });
+        const json = await res.json().catch(() => ({ ok: false }));
+        if (!res.ok || !json.ok) {
+          setError(json.error ?? "Nothing changed. Try again in a moment.");
+          raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
+          return;
+        }
+        announce(archived ? "Chat archived — it won't appear in the rail." : "Chat restored to the rail.");
+        onSessionsChanged?.();
+        // Leaving mirrors delete only for archive; unarchive keeps you in place.
+        if (archived) {
+          onSessionRemoved?.(sessionId, "archived");
+          onBack?.(sessionId);
+        }
+      }, (err) => {
+        setError(err instanceof Error ? err.message : "Nothing changed. Try again in a moment.");
+        raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
+      }),
+      () => {
+        setArchiving(false);
+      },
+    );
+  }, [announce, archiving, onBack, onSessionRemoved, onSessionsChanged, raiseDebugError, sessionId, setError]);
 
   const deleteChat = async () => {
     if (!sessionId || deleting) return;
     setDeleting(true);
     setError(null);
-    try {
-      const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
-      const json = await res.json().catch(() => ({ ok: false }));
-      if (!res.ok || !json.ok) {
-        setError(json.error ?? "delete failed");
-        return;
-      }
-      onSessionsDeleted([sessionId]);
-      onSessionRemoved?.(sessionId, "deleted");
-      onBack?.(sessionId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "delete failed");
-    } finally {
-      setDeleting(false);
-    }
+    await runWithFinally(
+      () => runWithCatch(async () => {
+        const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+        const json = await res.json().catch(() => ({ ok: false }));
+        if (!res.ok || !json.ok) {
+          setError(json.error ?? "Nothing was deleted. Try again in a moment.");
+          raiseDebugError({ code: "chat_delete_failed" });
+          return;
+        }
+        onSessionsDeleted([sessionId]);
+        onSessionRemoved?.(sessionId, "deleted");
+        onBack?.(sessionId);
+      }, (err) => {
+        setError(err instanceof Error ? err.message : "Nothing was deleted. Try again in a moment.");
+        raiseDebugError({ code: "chat_delete_failed" });
+      }),
+      () => {
+        setDeleting(false);
+      },
+    );
   };
 
   // Archive is delete's reversible sibling: the chat leaves every rail (rails
@@ -7755,22 +7757,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [dropHover, setDropHover] = useState(false);
 
   useEffect(() => {
-    const onStart = (e: Event) => {
-      const detail = (e as CustomEvent<FamiliarDragDetail>).detail;
+    return listenForFamiliarDrag((detail) => {
       if (!detail?.id) return;
       if (!canDropFamiliar({ draggedId: detail.id, hostId: familiar.id, addableIds: promotableFamiliarIds })) return;
       setFamiliarDrag(detail);
-    };
-    const onEnd = () => {
+    }, () => {
       setFamiliarDrag(null);
       setDropHover(false);
-    };
-    window.addEventListener(FAMILIAR_DRAG_START, onStart);
-    window.addEventListener(FAMILIAR_DRAG_END, onEnd);
-    return () => {
-      window.removeEventListener(FAMILIAR_DRAG_START, onStart);
-      window.removeEventListener(FAMILIAR_DRAG_END, onEnd);
-    };
+    });
   }, [familiar.id, promotableFamiliarIds]);
 
   const handleFamiliarDrop = useCallback(
@@ -7783,7 +7777,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       if (!canDropFamiliar({ draggedId: dropped, hostId: familiar.id, addableIds: promotableFamiliarIds })) return;
       promoteToCoven(dropped);
     },
-    [familiar.id, familiarDrag, promoteToCoven, promotableFamiliarIds],
+    [familiar.id, familiarDrag, promoteToCoven, promotableFamiliarIds, setDropHover],
   );
 
   useImperativeHandle(
@@ -7813,7 +7807,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         inputRef.current?.focus();
       },
     }),
-    [], // eslint-disable-line react-hooks/exhaustive-deps
+    [],
   );
 
   // The linked-context strip (task/GitHub chips + link/create affordances)
@@ -7855,13 +7849,27 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // before the daemon assigns a session id. The new-chat dashboard disappears
   // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
+  const showEmptyBackground = !flowTranscriptFallback && (inlineComposer || (historyState === "loaded" && turns.length === 0));
   const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
-  const offlineReadOnly = historyState === "offline" || flowBackedSession;
+  const historyDenied = historyState === "denied";
+  const offlineReadOnly = historyState === "offline" || historyDenied || flowBackedSession;
   // Native UI tier host: opts this chat's transcript into coven:ui rendering.
   // Memoized so the context value is stable across composer keystrokes.
   const uiBlockHost = useMemo<UiBlockHost>(
     () => ({ prefill: offlineReadOnly ? null : prefillComposerFromUiBlock, announce }),
     [offlineReadOnly, prefillComposerFromUiBlock, announce],
+  );
+  // Handoff cards send their document to another familiar through the
+  // workspace's verified new-chat launch; they need the roster and this chat.
+  const handoffDelivery = useMemo<HandoffDeliveryContextValue>(
+    () => ({
+      sourceSessionId: sessionId ?? null,
+      sourceFamiliar: { id: familiar.id, name: familiar.display_name || familiar.id },
+      familiars,
+      projectRoot: activeProjectRoot || null,
+      canSend: !offlineReadOnly,
+    }),
+    [sessionId, familiar.id, familiar.display_name, familiars, activeProjectRoot, offlineReadOnly],
   );
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
   const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
@@ -7878,6 +7886,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const chatContextControls = (
     <ComposerContextChips
       projects={projects}
+      allowNoProject={false}
       projectValue={resolvedProjectId}
       onProjectChange={setProjectIdDraft}
       familiarId={familiar.id ?? null}
@@ -7908,6 +7917,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
     />
   );
+  const composerModeTabs = (
+    <ComposerModeTabs
+      value={composerMode}
+      idPrefix={modeTabsId}
+      panelId={modePanelId}
+      disabled={busy || historyState === "offline" || flowBackedSession}
+      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
+      disablePlan={isOmnigentHostOptionId(runtimeHost)}
+      onChange={next => {
+        taskArmedRef.current = next === "board";
+        setTaskArmed(next === "board");
+        setPlanSelected(next === "plan");
+      }}
+    />
+  );
+
   // One Tools menu, placed by width (#5954): desktop puts it in the action
   // cluster beside Send, where the context meter sat; narrower layouts keep
   // the floating tab and the phone's rest-state geometry unchanged.
@@ -7932,6 +7957,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }}
       context={{
         projects,
+        allowNoProject: false,
         projectValue: resolvedProjectId,
         onProjectChange: setProjectIdDraft,
         familiarId: familiar.id ?? null,
@@ -7982,7 +8008,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         saveAsTemplateDisabled: !input.trim(),
         indicator:
           composerHostValue !== LOCAL_HOST_ID ||
-          permissionMode !== DEFAULT_PERMISSION_MODE ||
+          effectivePermissionMode !== DEFAULT_PERMISSION_MODE ||
           thinkingEffort !== COMMAND_CONTROL_DEFAULTS.thinkingEffort ||
           responseSpeed !== COMMAND_CONTROL_DEFAULTS.responseSpeed,
       }}
@@ -8000,6 +8026,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         guidance: { label: guidanceLabel, onSelect: firstUse.openGuide },
       } : undefined}
     />
+  );
+
+  // A settled Claude plan in Explore is the cue for "Build this plan" (#6445).
+  // Other runtimes can show the same tool names, and the continuation is
+  // Claude's, so only a Claude chat gets the cue.
+  const latestPathTurn = activePath.at(-1);
+  const latestPlanReady = Boolean(
+    modelHarness === "claude" &&
+    latestPathTurn &&
+    latestPathTurn.role === "assistant" &&
+    !latestPathTurn.pending &&
+    !latestPathTurn.error &&
+    planReadyFromTools(latestPathTurn.tools),
   );
 
   const composerNode = (
@@ -8021,8 +8060,29 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             Try live connection
           </Button>
         </div>
-      ) : (
+      ) : historyDenied ? null : (
         <>
+          {!offlineReadOnly ? (
+            <ChatAccessBar
+              mode={effectivePermissionMode}
+              familiarName={familiar.display_name}
+              projectName={accessProject?.name ?? null}
+              projectAccess={accessProject?.access ?? null}
+              buildAccess={buildAccess}
+              planReady={latestPlanReady}
+              busy={busy || accessActionBusy}
+              accessBusy={accessActionBusy}
+              grantUndo={grantUndo}
+              onSwitchToBuild={switchChatToBuild}
+              onBuildPlan={buildThisPlan}
+              onGrantWrite={accessProject ? () => void grantChatProjectWrite(false) : undefined}
+              onUndoGrant={() => void undoChatGrant()}
+              onDismissUndo={() => {
+                setGrantUndo(null);
+                priorChatAccessRef.current = null;
+              }}
+            />
+          ) : null}
           {setupCandidateRoot && !setupBannerDismissed ? (
             <div
               role="status"
@@ -8058,33 +8118,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {mentionOpen ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={mentionListboxId} role="listbox" aria-label="Workspace files">
-                  {mentionMatches.map((file, i) => {
-                    const active = i === mentionActiveIdx;
-                    const base = file.split("/").pop() ?? file;
-                    return (
-                      <li
-                        key={file}
-                        role="option"
-                        id={`${mentionListboxId}-opt-${i}`}
-                        aria-selected={active}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeMentionOptionRef : null}
-                          onMouseEnter={() => setMentionIdx(i)}
-                          onClick={() => selectMention(file)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:file-code" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-mono font-medium text-[var(--text-primary)]">{base}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">{file}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {mentionMatches.map((file, i) => (
+                    <ChatPickerOption
+                      key={file}
+                      listboxId={mentionListboxId}
+                      index={i}
+                      active={i === mentionActiveIdx}
+                      optionRef={activeMentionOptionRef}
+                      onHighlight={setMentionIdx}
+                      onSelect={() => selectMention(file)}
+                    >
+                      <Icon name="ph:file-code" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-mono font-medium text-[var(--text-primary)]">{file.split("/").pop() ?? file}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">{file}</span>
+                    </ChatPickerOption>
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} insert · Tab insert · esc cancel
@@ -8094,31 +8142,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             {modelMenuActive && modelOptions ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Models">
-                  {modelOptions.map((m, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={m.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => {
-                            handleSelectModel(m.id);
-                            appendSystem(`Model set to ${m.id}.`);
-                            setInput("");
-                            inputRef.current?.focus();
-                          }}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <span className="font-medium text-[var(--text-primary)]">{m.label}</span>
-                          <span className="flex-1 truncate font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">{m.id}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {modelOptions.map((m, i) => (
+                    <ChatPickerOption
+                      key={m.id}
+                      listboxId={slashListboxId}
+                      index={i}
+                      active={i === slashIdx}
+                      optionRef={activeSlashOptionRef}
+                      onHighlight={setSlashIdx}
+                      onSelect={() => {
+                        handleSelectModel(m.id);
+                        appendSystem(`Model set to ${m.id}.`);
+                        setInput("");
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <span className="font-medium text-[var(--text-primary)]">{m.label}</span>
+                      <span className="flex-1 truncate font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">{m.id}</span>
+                    </ChatPickerOption>
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   <ModelInventoryFeedback runtime={modelHarness} modelInventory={composerModelInventory} modelCount={composerModelOptions.length} />
@@ -8129,34 +8171,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <div className="flex">
                 <ul className="max-h-72 flex-1 min-w-0 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Skills">
-                  {skillOptions.map((s, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={s.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => invokeSkillOption(s)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{s.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {s.description || s.id}
-                          </span>
-                          {s.argumentHint ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {s.argumentHint}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {skillOptions.map((s, i) => (
+                    <ChatPickerOption
+                      key={s.id}
+                      listboxId={slashListboxId}
+                      index={i}
+                      active={i === slashIdx}
+                      optionRef={activeSlashOptionRef}
+                      onHighlight={setSlashIdx}
+                      onSelect={() => invokeSkillOption(s)}
+                    >
+                      {renderSkillOptionContent(s)}
+                    </ChatPickerOption>
+                  ))}
                 </ul>
                 <SkillDetailPreview skill={skillOptions[slashIdx] ?? skillOptions[0] ?? null} />
                 </div>
@@ -8167,29 +8194,23 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             ) : promptMenuActive && promptOptions ? (
               <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
                 <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Prompts">
-                  {promptOptions.map((p, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li key={p.id} role="option" id={`${slashListboxId}-opt-${i}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => insertPrompt(p)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name={promptIconName(p.icon)} width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{p.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {p.description || p.id}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {promptOptions.map((p, i) => (
+                    <ChatPickerOption
+                      key={p.id}
+                      listboxId={slashListboxId}
+                      index={i}
+                      active={i === slashIdx}
+                      optionRef={activeSlashOptionRef}
+                      onHighlight={setSlashIdx}
+                      onSelect={() => insertPrompt(p)}
+                    >
+                      <Icon name={promptIconName(p.icon)} width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-medium text-[var(--text-primary)]">{p.name}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                        {p.description || p.id}
+                      </span>
+                    </ChatPickerOption>
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} insert · Tab complete · esc cancel
@@ -8203,76 +8224,49 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       Commands
                     </li>
                   ) : null}
-                  {slashSuggestions.map((cmd, i) => {
-                    const active = i === slashIdx;
-                    return (
-                      <li
-                        key={cmd.name}
-                        role="option"
-                        id={`${slashListboxId}-opt-${i}`}
-                        aria-selected={active}
-                      >
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(i)}
-                          onClick={() => {
-                            completeCommand(cmd.name, Boolean(cmd.argPlaceholder));
-                            inputRef.current?.focus();
-                          }}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:terminal-window" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                          <span className="font-mono font-medium text-[var(--text-primary)]">{cmd.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {cmd.description}
-                          </span>
-                          {cmd.argPlaceholder ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {cmd.argPlaceholder}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {slashSuggestions.map((cmd, i) => (
+                    <ChatPickerOption
+                      key={cmd.name}
+                      listboxId={slashListboxId}
+                      index={i}
+                      active={i === slashIdx}
+                      optionRef={activeSlashOptionRef}
+                      onHighlight={setSlashIdx}
+                      onSelect={() => {
+                        completeCommand(cmd.name, Boolean(cmd.argPlaceholder));
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <Icon name="ph:terminal-window" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
+                      <span className="font-mono font-medium text-[var(--text-primary)]">{cmd.name}</span>
+                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                        {cmd.description}
+                      </span>
+                      {cmd.argPlaceholder ? (
+                        <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
+                          {cmd.argPlaceholder}
+                        </span>
+                      ) : null}
+                    </ChatPickerOption>
+                  ))}
                   {skillCommandRows.length > 0 ? (
                     <li role="presentation" className="px-3 pb-1 pt-2.5 text-[length:var(--text-sm)] font-medium text-[var(--text-muted)]">
                       Skills
                     </li>
                   ) : null}
-                  {skillCommandRows.map((s, i) => {
-                    const idx = slashSuggestions.length + i;
-                    const active = idx === slashIdx;
-                    return (
-                      <li key={`skill-${s.id}`} role="option" id={`${slashListboxId}-opt-${idx}`} aria-selected={active}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          ref={active ? activeSlashOptionRef : null}
-                          onMouseEnter={() => setSlashIdx(idx)}
-                          onClick={() => invokeSkillOption(s)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[length:var(--text-base)] transition-colors ${
-                            active ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]/60"
-                          }`}
-                        >
-                          <Icon name="ph:sparkle" width={15} className="shrink-0 text-[var(--accent-presence)]" aria-hidden />
-                          <span className="font-medium text-[var(--text-primary)]">{s.name}</span>
-                          <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                            {s.description || s.id}
-                          </span>
-                          {s.argumentHint ? (
-                            <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                              {s.argumentHint}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {skillCommandRows.map((s, i) => (
+                    <ChatPickerOption
+                      key={`skill-${s.id}`}
+                      listboxId={slashListboxId}
+                      index={slashSuggestions.length + i}
+                      active={slashSuggestions.length + i === slashIdx}
+                      optionRef={activeSlashOptionRef}
+                      onHighlight={setSlashIdx}
+                      onSelect={() => invokeSkillOption(s)}
+                    >
+                      {renderSkillOptionContent(s)}
+                    </ChatPickerOption>
+                  ))}
                 </ul>
                 <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
                   {keys.up}{keys.down} navigate · {keys.enter} run · Tab complete · esc cancel
@@ -8284,6 +8278,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               autoSelected={autoModeSelected}
               autoRunning={autoMissionActive}
               busy={busy}
+              canStop={canStop}
               canRetry={Boolean(lastFailedSend)}
               canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
               hasSession={Boolean(sessionId)}
@@ -8297,7 +8292,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
             <div
               className="cave-composer-panel"
-              data-access-mode={permissionMode}
+              data-access-mode={planSelected ? "read" : effectivePermissionMode}
               onBlur={(event) => {
                 const dock = event.currentTarget.closest(".cave-composer-dock") ?? event.currentTarget;
                 const next = event.relatedTarget as Node | null;
@@ -8310,6 +8305,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             >
               <div className="cave-composer-edge-actions">
                 {isMobile ? composerActionsMenu : null}
+                {isMobile && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -8397,7 +8393,31 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   Restore previous draft
                 </Button>
               ) : null}
-              <div className="cave-composer-input-wrap">
+              {retiredRailDraftKey && !input && readComposerDraft(retiredRailDraftKey) ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const draft = readComposerDraft(retiredRailDraftKey);
+                    if (!draft || input || readComposerDraft(scopedDraftKey)) return;
+                    writeComposerDraft(scopedDraftKey, draft);
+                    setInput(draft);
+                    if (readComposerDraft(scopedDraftKey) === draft) {
+                      writeComposerDraft(retiredRailDraftKey, "");
+                    }
+                    announce("Chat panel draft restored.");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  Restore Chat panel draft
+                </Button>
+              ) : null}
+              {canRestoreHomeDraft && !input && !legacyDraft ? (
+                <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
+                  Restore previous workspace draft
+                </Button>
+              ) : null}
+              <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
               <ComposerMarkdownLayer
                 value={input}
                 textareaRef={inputRef}
@@ -8417,8 +8437,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 onSelect={syncComposerCaret}
                 onPaste={handlePaste}
                 placeholder={
-                  busy
+                  replySettling
+                    ? "Saving the failed reply…"
+                    : busy
                     ? "Streaming… (send to queue · esc to cancel)"
+                    : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
                     : recommendedNextPath
                       ? recommendedNextPath.prompt
                       : `Message ${familiar.display_name}…`
@@ -8492,7 +8515,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   type="file"
                   accept={CHAT_ATTACHMENT_ACCEPT}
                   multiple
-                  className="hidden"
+                  hidden
                   onChange={(e) => {
                     // Snapshot the files and clear the input synchronously so picking the
                     // SAME file again still fires onChange (e.g. re-attach after the CSV
@@ -8503,11 +8526,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   }}
                 />
                 <div className="cave-composer-control-row">
-                  {isMobile ? (
-                    <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                  ) : composerActionsMenu}
+                  <div className="cave-composer-utility-row">
+                    {isMobile ? (
+                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
+                    ) : composerActionsMenu}
+                    {!isMobile && composerModeTabs}
+                  </div>
                   <div className="cave-composer-submit-row">
-                    {!isMobile && sessionId && !flowBackedSession ? <ChatSendLater key={sessionId} sessionId={sessionId}
+                    {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
                       captureMessage={() => {
                         if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading) throw new Error("Load this chat and finish preparing attachments before scheduling.");
                         if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
@@ -8519,7 +8545,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                           prompt: buildQuotedPrompt(replyTarget, input.trim()),
                           projectRoot: requestProjectRoot ?? undefined,
                           attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
-                          modelControls: { ...modelControls }, permissionMode,
+                          modelControls: { ...modelControls }, permissionMode: effectivePermissionMode,
                           ...(runtimeHost ? { runtimeHost } : {}),
                           ...(modelState?.source === "runtime-default"
                             ? { modelOverride: "", modelOverrideScope: "next-message" as const }
@@ -8538,29 +8564,26 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       }} /> : null}
 
                     {busy && (input.trim() || attachments.length > 0) ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send cave-composer-send--queue focus-ring transition-colors"
                         disabled={attachmentsReading}
                         title="Queue message"
                         aria-label="Queue message"
-                      >
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                      />
                     ) : null}
-                    {busy ? (
-                      <button
+                    {busy && !replySettling ? (
+                      <CovenButton
                         type="button"
+                        variant="destructive"
+                        className="cave-composer-stop"
                         onClick={cancelSend}
-                        className="cave-composer-send cave-composer-send--busy focus-ring transition-colors"
+                        disabled={!canStop}
                         title="Stop response (esc)"
                         aria-label="Cancel response"
                         aria-keyshortcuts="Escape"
                       >
-                        <span>esc · stop</span>
-                      </button>
+                        esc · stop
+                      </CovenButton>
                     ) : null}
                     <EnhanceControl
                       state={promptEnhance.state}
@@ -8580,18 +8603,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       <Icon name="ph:microphone" width="var(--icon-md)" aria-hidden />
                     </button>
                     {!busy ? (
-                      <button
-                        type="button"
+                      <ComposerSubmitButton
                         onClick={() => void send()}
                         disabled={attachmentsReading || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
-                        data-typing={input.trim() ? "true" : undefined}
-                        className="cave-composer-send focus-ring transition-colors"
-                        title={`Send message (${keys.enter})`}
-                        aria-label="Send message"
-                      >
-                        {firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? <span className="first-chat-send-label">Send message</span> : null}
-                        <Icon name="ph:arrow-up-bold" width="var(--icon-md)" aria-hidden />
-                      </button>
+                        title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
+                        aria-label={planSelected ? "Draft plan" : "Send message"}
+                        showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -8627,10 +8645,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
   return (
     <UiBlockHostContext.Provider value={uiBlockHost}>
+    <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
       className="cave-chat-linear flex h-full flex-col bg-[var(--bg-base)] text-[var(--text-primary)]"
       onKeyDown={onChatSectionKeyDown}
       {...(offlineReadOnly ? {} : dropHandlers)}
+      data-new-chat={inlineComposer || undefined}
       data-first-use={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0 ? "true" : undefined}
       // On the root, not the dock: the dock rides up by it and the transcript
       // reserves the same height so its last turn is never under the keyboard.
@@ -8659,163 +8679,167 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           </div>
         </div>
       ) : null}
-      <header className="cave-chat-linear-header reveal-scope">
-        <div className="cave-mobile-header-identity">
-          <ChatPhoneThreadsToggle />
-          <div className="cave-mobile-header-familiar">
-                  <FamiliarIcon familiar={familiar} size="sm" />
-            <div className="min-w-0">
-              <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
-              {/* The composer's resolved runtime and selected model, so the
-                  phone states the same facts as the composer below it rather
-                  than the familiar's config (#5954). */}
-              <div className="truncate font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]">
-                {runtimeDisplayName(modelHarness)}
-                {composerModelValue ? ` · ${composerModelValue}` : ""}
+      {(!inlineComposer || busy) && (
+        <header className="cave-chat-linear-header reveal-scope">
+          <div className="cave-mobile-header-identity">
+            <ChatPhoneThreadsToggle />
+            {!taskTitle && <div className="cave-mobile-header-familiar">
+                    <FamiliarIcon familiar={familiar} size="sm" />
+              <div className="min-w-0">
+                <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
+                {/* The composer's resolved runtime and selected model, so the
+                    phone states the same facts as the composer below it rather
+                    than the familiar's config (#5954). */}
+                <div className="truncate font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]">
+                  {runtimeDisplayName(modelHarness)}
+                  {composerModelValue ? ` · ${composerModelValue}` : ""}
+                </div>
               </div>
-            </div>
-          </div>
-          <span className={[
-            "cave-mobile-daemon-pill",
-            daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
-          ].join(" ")}>
-            <span aria-hidden />
-            {daemonRunning === false ? "offline" : "ready"}
-          </span>
-          <ChatPhoneCodeRailToggle />
-          <MobileChatContextMenu
-            familiar={familiar}
-            session={session ?? null}
-            daemonRunning={daemonRunning}
-            linkedContext={linkedContext}
-            historyState={historyState}
-            projectRoot={projectRoot}
-            onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
-          />
-        </div>
-        {linkedContext?.task ? (
-          <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
-        ) : null}
-        <div className="cave-chat-header-row">
-          <MetaLine
-            session={session ?? launchStubSession}
-            hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
-            linkedContext={linkedContext}
-            busy={busy}
-            lifecycle={activeLifecycle}
-            pendingSince={activePendingTurn?.createdAt ?? null}
-            error={!!error}
-            daemonRunning={daemonRunning}
-            durationMs={lastSettledAssistantTurn?.durationMs}
-            usage={lastSettledAssistantTurn?.usage}
-            costUsd={lastSettledAssistantTurn?.costUsd}
-            usagePlan={usagePlan}
-            responseMetadata={displayResponseMetadata}
-            familiar={familiar}
-            projectRoot={projectRoot}
-            onSessionsChanged={onSessionsChanged}
-            generateTitle={generateTitleFromTranscript}
-            readOnly={offlineReadOnly}
-          >
-            <div className="cave-chat-header-status">
-              {sessionId !== null || turns.length > 0 ? (
-                <ChatSessionContextRow
-                  turns={turns}
-                  usage={lastSettledAssistantTurn?.usage}
-                  costUsd={lastSettledAssistantTurn?.costUsd}
-                  durationMs={lastSettledAssistantTurn?.durationMs}
-                />
-              ) : null}
-              <RunActivityStrip
-                activeTurn={activePendingTurn}
-                lastTurn={lastSettledAssistantTurn}
-                identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
-              />
-            </div>
-          </MetaLine>
-          <div className="cave-chat-session-actions">
-            {/* cave-zolo: lifecycle + call verbs are direct icons (the kebab
-                no longer hides them). Voice joins the hover-reveal quick set;
-                Archive stays always-visible (the design's "Mark done" slot,
-                chat-revamp 1b) and flips to Unarchive on archived sessions so
-                restore is one click too. Delete lives in the kebab with its
-                confirm step (#5953). */}
-            {sessionId && session && !offlineReadOnly ? (
-              <VoiceCallButton
-                familiar={familiar}
-                voiceActive={voiceCallOpen}
-                onOpenVoice={() => void openVoiceCall()}
-              />
-            ) : null}
-            {sessionId && session && !offlineReadOnly ? (
-              <ArchiveChatButton
-                archived={Boolean(session.archived_at)}
-                archiving={archiving}
-                onSetArchived={(next) => void setChatArchived(next)}
-              />
-            ) : null}
-            {/* cave-7gr08: the header keeps only the trigger — the search
-                itself lives in the band under the title row. */}
-            {turns.length > 0 && !findOpen ? (
-              <button
-                type="button"
-                className="focus-ring"
-                title={platformizeHint("Find in conversation (⌘F)", keys)}
-                aria-label="Find in conversation"
-                onClick={openFind}
-              >
-                <Icon name="ph:magnifying-glass" width={12} aria-hidden />
-              </button>
-            ) : null}
-            {sessionId && !offlineReadOnly && (
-              <SessionOverflowMenu
-                key={sessionId}
-                projects={projects}
-                projectId={projectIdDraft}
-                onProjectChange={setProjectIdDraft}
-                onAddProject={overflowAddProject.beginAddProject}
-                sessionId={sessionId}
-                hasTurns={turns.length > 0}
-                onOpenDebug={openDebug}
-                onOpenGuidance={firstUse.openGuide}
-                guidanceLabel={guidanceLabel}
-                promotableFamiliars={promotableFamiliars}
-                onPromoteToCoven={promoteToCoven}
-                reflecting={reflecting}
-                onReflect={familiar.id && reflectTranscript ? () => void reflectOnThread() : undefined}
-                deleting={deleting}
-                onDelete={() => void deleteChat()}
-                registerCurrentRoot={setupCandidateRoot ?? undefined}
-                onRegisterCurrentRoot={
-                  setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
-                }
-              />
-            )}
-            {overflowAddProject.addError ? (
-              <ProjectRootWorkspaceNotice
-                className="cave-project-picker__error"
-                code={overflowAddProject.addErrorCode}
-                error={overflowAddProject.addError}
-              />
-            ) : null}
-            {overflowAddProject.addProjectModal}
-            <ProjectSetupModal
-              root={projectSetupRoot}
-              familiar={{ id: familiar.id ?? null, name: familiar.display_name }}
-              createProject={createProjectOrThrow}
-              onClose={() => setProjectSetupRoot(null)}
-              onCreated={(newProjectId) => {
-                setProjectIdDraft(newProjectId);
-                reloadProjects();
-              }}
+            </div>}
+            {!taskTitle && <span className={[
+              "cave-mobile-daemon-pill",
+              daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
+            ].join(" ")}>
+              <span aria-hidden />
+              {daemonRunning === false ? "offline" : "ready"}
+            </span>}
+            {!taskTitle && daemonRunning === false ? <MetaLineStartDaemon /> : null}
+            <ChatPhoneCodeRailToggle />
+            <MobileChatContextMenu
+              familiar={familiar}
+              session={session ?? null}
+              daemonRunning={daemonRunning}
+              linkedContext={linkedContext}
+              historyState={historyState}
+              projectRoot={projectRoot}
+              onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
             />
           </div>
-        </div>
-        {/* No mobile header strip either. It existed as the counterpart to the
-            inline desktop copy, because `.cave-chat-meta-line` is display:none
-            below the breakpoint — with both retired the composer carries the
-            controls on every width, so there is nothing left to double-mount. */}
-      </header>
+          {!taskTitle && linkedContext?.task ? (
+            <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
+          ) : null}
+          <div className="cave-chat-header-row">
+            <MetaLine
+              taskTitle={taskTitle}
+              session={session ?? launchStubSession}
+              hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
+              linkedContext={linkedContext}
+              checkingHistory={Boolean(sessionId && (historyState === "idle" || historyState === "loading" || historyState === "revalidating"))}
+              historyDenied={historyDenied}
+              busy={busy}
+              lifecycle={activeLifecycle}
+              pendingSince={activePendingTurn?.createdAt ?? null}
+              error={!!error}
+              daemonRunning={daemonRunning}
+              durationMs={lastSettledAssistantTurn?.durationMs}
+              usage={lastSettledAssistantTurn?.usage}
+              costUsd={lastSettledAssistantTurn?.costUsd}
+              usagePlan={usagePlan}
+              responseMetadata={displayResponseMetadata}
+              familiar={familiar}
+              projectRoot={projectRoot}
+              onSessionsChanged={onSessionsChanged}
+              generateTitle={generateTitleFromTranscript}
+              readOnly={offlineReadOnly}
+            >
+              <div className="cave-chat-header-status">
+                {sessionId !== null || turns.length > 0 ? (
+                  <ChatSessionContextRow
+                    turns={turns}
+                    usage={lastSettledAssistantTurn?.usage}
+                    costUsd={lastSettledAssistantTurn?.costUsd}
+                    durationMs={lastSettledAssistantTurn?.durationMs}
+                  />
+                ) : null}
+                <RunActivityStrip
+                  activeTurn={activePendingTurn}
+                  lastTurn={lastSettledAssistantTurn}
+                  identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
+                />
+              </div>
+            </MetaLine>
+            <div className="cave-chat-session-actions">
+              {/* cave-zolo: lifecycle + call verbs are direct icons (the kebab
+                  no longer hides them). Voice joins the hover-reveal quick set;
+                  Archive stays always-visible (the design's "Mark done" slot,
+                  chat-revamp 1b) and flips to Unarchive on archived sessions so
+                  restore is one click too. Delete lives in the kebab with its
+                  confirm step (#5953). */}
+              {sessionId && session && !offlineReadOnly ? (
+                <VoiceCallButton
+                  familiar={familiar}
+                  voiceActive={voiceCallOpen}
+                  onOpenVoice={() => void openVoiceCall()}
+                />
+              ) : null}
+              {sessionId && session && !offlineReadOnly ? (
+                <ArchiveChatButton
+                  archived={Boolean(session.archived_at)}
+                  archiving={archiving}
+                  onSetArchived={(next) => void setChatArchived(next)}
+                />
+              ) : null}
+              {/* cave-7gr08: the header keeps only the trigger — the search
+                  itself lives in the band under the title row. */}
+              {turns.length > 0 && !findOpen ? (
+                <button
+                  type="button"
+                  className="focus-ring"
+                  title={platformizeHint("Find in conversation (⌘F)", keys)}
+                  aria-label="Find in conversation"
+                  onClick={openFind}
+                >
+                  <Icon name="ph:magnifying-glass" width={12} aria-hidden />
+                </button>
+              ) : null}
+              {sessionId && !offlineReadOnly && (
+                <SessionOverflowMenu
+                  key={sessionId}
+                  familiarId={familiar.id}
+                  projects={projects}
+                  projectId={resolvedProjectId}
+                  onProjectChange={setProjectIdDraft}
+                  onAddProject={overflowAddProject.beginAddProject}
+                  sessionId={sessionId}
+                  hasTurns={turns.length > 0}
+                  onOpenDebug={openDebug}
+                  onOpenInNewWindow={canOpenChatWindow ? () => void openSessionInNewWindow() : undefined}
+                  onOpenGuidance={firstUse.openGuide}
+                  guidanceLabel={guidanceLabel}
+                  promotableFamiliars={promotableFamiliars}
+                  onPromoteToCoven={promoteToCoven}
+                  reflecting={reflecting}
+                  onReflect={familiar.id && reflectTranscript ? () => void reflectOnThread() : undefined}
+                  deleting={deleting}
+                  onDelete={() => void deleteChat()}
+                  registerCurrentRoot={setupCandidateRoot ?? undefined}
+                  onRegisterCurrentRoot={
+                    setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
+                  }
+                />
+              )}
+              {overflowAddProject.addError ? (
+                <ProjectRootWorkspaceNotice
+                  className="cave-project-picker__error"
+                  code={overflowAddProject.addErrorCode}
+                  error={overflowAddProject.addError}
+                />
+              ) : null}
+            </div>
+          </div>
+        </header>
+      )}
+      {overflowAddProject.addProjectModal}
+      <ProjectSetupModal
+        root={projectSetupRoot}
+        familiar={{ id: familiar.id ?? null, name: familiar.display_name }}
+        createProject={createProjectOrThrow}
+        onClose={() => setProjectSetupRoot(null)}
+        onCreated={(newProjectId) => {
+          setProjectIdDraft(newProjectId);
+          reloadProjects();
+        }}
+      />
       {/* Chat.dc.html 2a: find slides open as a band under the title row —
           controls over a scrollable list of every hit. The list is the point:
           a bare "3 / 17" makes you press Next until you recognise the one you
@@ -8838,7 +8862,30 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onPrev={findPrev}
         onClose={closeFind}
       />
-      {currentStarterConflict ? <aside className="first-use-nudge" aria-label="Starter request needs review"><span>Your existing draft is kept. Use the onboarding starter instead?</span><Button variant="ghost" size="xs" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button><Button variant="ghost" size="xs" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button></aside> : null}
+      {waitingDraft ? (
+        <WaitingDraftNotice
+          text={waitingDraft}
+          familiarName={familiar.display_name}
+          projects={projects.filter((project) => project.access)}
+          problem={projectsError ? projectLaunchMessage : null}
+          onPickProject={(projectId) => { setProjectIdDraft(projectId); inputRef.current?.focus(); }}
+          onAddProject={overflowAddProject.beginAddProject}
+        />
+      ) : null}
+      {currentStarterConflict ? (
+        <FloatingNotice
+          label="Starter request needs review"
+          title="Your existing draft is kept."
+          actions={
+            <>
+              <Button variant="primary" size="sm" onClick={() => { if (currentDraftKeyRef.current !== currentStarterConflict.key) return; setInput(currentStarterConflict.text); setStarterDraftConflict(null); }}>Use starter request</Button>
+              <Button variant="ghost" size="sm" onClick={() => setStarterDraftConflict(null)}>Keep my draft</Button>
+            </>
+          }
+        >
+          <p>Use the incoming request instead?</p>
+        </FloatingNotice>
+      ) : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>
@@ -8856,6 +8903,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ref={scrollRef}
         tabIndex={0}
         className="cave-chat-transcript relative h-full min-h-0 overflow-y-auto"
+        data-empty-workspace={showEmptyBackground || undefined}
         onDragOver={!offlineReadOnly && familiarDrag ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDropHover(true); } : undefined}
         onDragLeave={!offlineReadOnly && familiarDrag ? () => setDropHover(false) : undefined}
         onDrop={!offlineReadOnly && familiarDrag ? handleFamiliarDrop : undefined}
@@ -8890,6 +8938,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           aria-label="Conversation"
           aria-busy={busy || undefined}
         >
+          {followingRun && <p role="status">Waiting for the running response…</p>}
           {flowBackedSession ? (
             <div className="flex flex-wrap items-center gap-3 p-4 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
               <p>This is a read-only Flow execution, not a Chat conversation.</p>
@@ -8929,6 +8978,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
+            ) : historyDenied ? (
+              <ChatHistoryNotice
+                variant="error"
+                title="Chat access changed"
+                body="Check your sign-in and project access, then retry."
+                onRetry={retryHistory}
+                onBack={onBack ? () => onBack(sessionId) : undefined}
+              />
             ) : historyState === "error" ? (
               <ChatHistoryNotice
                 variant="error"
@@ -8953,11 +9010,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 composer={composerNode}
                 onSaveDefaults={saveNewSessionDefaults}
                 defaultsSaved={defaultsAlreadySaved}
-                modelId={
-                  modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-                    ? modelState.effectiveModel
-                    : familiar.model ?? null
-                }
               />
             ) : (
               <ChatEmptyState
@@ -8996,6 +9048,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           <TranscriptRows
             groupedTurns={groupedTurns}
             turnIndexMap={turnIndexMap}
+            siblingIndex={siblingIndex}
             allTurns={activePath}
             autoMission={autoMission}
             windowStart={transcriptWindowStart}
@@ -9011,6 +9064,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             setExpandedAvatarTurnId={setExpandedAvatarTurnId}
             onOpenUrl={onOpenUrl}
             onOpenPreview={onOpenPreview}
+            onSendApprovalAnswers={stableSendApprovalAnswers}
             handlersRef={transcriptHandlersRef}
           />
           <div ref={tailRef} />
@@ -9119,29 +9173,62 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate">{reflectError}</span>
           </span>
-          <button
-            type="button"
+          <IconButton
+            icon="ph:x-bold"
+            size="xs"
             onClick={() => setReflectError(null)}
             aria-label="Dismiss reflection error"
-            className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-[var(--bg-raised)]"
-          >
-            <Icon name="ph:x-bold" width={10} aria-hidden />
-          </button>
+          />
         </div>
       ) : null}
 
       {error ? (
         <ChatErrorStrip
           message={error}
+          accessFix={accessRefusal ? {
+            actions: accessRefusalActions({
+              code: accessRefusal.code,
+              requested: accessRefusal.requested,
+              buildAccess,
+              projectAccess: accessProject?.access ?? null,
+              canGrant: Boolean(accessProject && lastFailedSend),
+            }).filter((action) => action === "open-project-access" || Boolean(lastFailedSend)),
+            familiarName: familiar.display_name,
+            projectName: accessProject?.name ?? null,
+            // Retry resends the refused Build turn unchanged, so it can only be
+            // refused again. Runtime blockers keep Retry: it follows a runtime
+            // switch in the composer (#6419).
+            replacesRetry: accessRefusal.code === "project_write_access_required",
+            busy: busy || accessActionBusy,
+            onGrantWriteAndRetry: () => void grantChatProjectWrite(true),
+            onRetryExplore: () => retryWithAccess("read"),
+            onRetryBuild: () => retryWithAccess("full"),
+            // Familiar → Projects, for this chat's familiar: a split or side
+            // chat can belong to a different one from the sidebar's.
+            onOpenProjectAccess: () => openFamiliarProjects({ familiarId: familiar.id }),
+          } : undefined}
           code={debugError?.code}
           localRefusal={debugError?.localRefusal}
           errorSeq={debugError?.seq ?? 0}
           failingTurn={
             debugError?.turnId ? turns.find((t) => t.id === debugError.turnId) ?? null : null
           }
-          canRetry={!!lastFailedSend}
+          canRetry={!!lastFailedSend && !projectRootRequired}
           busy={busy}
-          onRetry={retryLastSend}
+          retryPending={retryPending}
+          failedHarness={debugError?.harness}
+          currentHarness={modelHarness}
+          modelFix={modelFix ? {
+            ...modelFix,
+            state: modelFixState,
+            // Moving also changes what this familiar's new chats use.
+            changesFamiliar: modelFix.move && canonicalHarnessId(familiar.harness ?? "") !== canonicalHarnessId(modelFix.move.runtime)
+              ? familiar.display_name : null,
+            onMove: () => { if (modelFix.move) void sendWithFittingRuntime(modelFix.move); },
+            onStay: () => { if (modelFix.stay) sendWithFittingModel(modelFix.stay.model); },
+          } : undefined}
+          draftWaiting={Boolean(input.trim())}
+          onRetry={retryFromErrorCard}
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
@@ -9172,7 +9259,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           confirmingFolder={confirmingFolder}
           onOpenProjects={
             projectsFixNeeded
-              ? () => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT))
+              ? () => openFamiliarProjects({ familiarId: familiar.id })
               : privateStateProjectRoot
                 ? () => {
                     const root = privateStateProjectRoot;
@@ -9184,6 +9271,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       projectsRetryOwnedRef.current = true;
                       projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
                         failed, message: error, root,
+                        draft: { key: scopedDraftKey, text: input },
                         route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
                       });
                     }
@@ -9191,18 +9279,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                       setInput(failed.text);
                       writeComposerDraft(scopedDraftKey, failed.text);
                     }
-                    // Latches cover a Projects tab that hasn't mounted yet.
-                    // This chat's familiar goes along: a split or side chat
-                    // can belong to a different one from the sidebar's.
-                    markProjectsTabPending();
-                    markProjectFocusPending(root, familiar.id);
-                    // A side chat sits beside Home or Tasks, where nothing is
-                    // listening for the Projects tab. Go to Chat first.
-                    window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
-                    window.setTimeout(() => {
-                      window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-                      window.dispatchEvent(new CustomEvent(CHAT_FOCUS_PROJECT_EVENT, { detail: { root, familiarId: familiar.id } }));
-                    }, 0);
+                    // Familiar → Projects, on this project's row. The helper
+                    // latches first, so a page that hasn't mounted still
+                    // lands there. This chat's familiar goes along: a split
+                    // or side chat can belong to a different one from the
+                    // sidebar's. The carry above is in memory, so it outlives
+                    // this chat unmounting for the visit.
+                    openFamiliarProjects({ root, familiarId: familiar.id });
                   }
                 : undefined
           }
@@ -9226,10 +9309,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               : undefined
           }
           onDismiss={() => {
+            keepFocusInChat();
             projectsRetryCarry.drop();
             setLastFailedSend(null);
             setError(null);
             setDebugError(null);
+            setAccessRefusal(null);
             setProjectAccessRoot(null);
             setProjectsFixNeeded(false);
             setFolderConfirm(null);
@@ -9338,6 +9423,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       </Modal>
     </section>
+    </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
   );
 });
@@ -9441,6 +9527,28 @@ function splitSegmentsForGitHub(
     });
   });
   return out;
+}
+
+/**
+ * Replace complete `coven:flow-ops` fences with workflow change cards (#6821).
+ * Runs while streaming too: a closed block applies to the attached builder
+ * draft as soon as it arrives, and an unclosed block at the tail stays hidden
+ * so half-written JSON never shows as prose.
+ */
+function splitSegmentsForFlowOps(segments: MessageBubbleSegment[]): MessageBubbleSegment[] {
+  return segments.flatMap<MessageBubbleSegment>((segment, segmentIndex) => {
+    if (segment.kind !== "text") return [segment];
+    const { pieces } = sliceFlowOpsBlocks(segment.text);
+    if (pieces.length === 1 && pieces[0].kind === "text" && pieces[0].text === segment.text) return [segment];
+    return pieces.flatMap<MessageBubbleSegment>((piece) => {
+      if (piece.kind === "text") return piece.text.trim() ? [{ kind: "text" as const, text: piece.text }] : [];
+      return [{
+        kind: "block" as const,
+        key: `flow-ops-${segmentIndex}-${piece.ordinal}`,
+        node: <FlowOpsCard raw={piece.raw} />,
+      }];
+    });
+  });
 }
 
 /**
@@ -9628,6 +9736,7 @@ type TranscriptHandlers = {
 const TranscriptRows = memo(function TranscriptRows({
   groupedTurns,
   turnIndexMap,
+  siblingIndex,
   allTurns,
   windowStart,
   foldOpen,
@@ -9642,11 +9751,13 @@ const TranscriptRows = memo(function TranscriptRows({
   setExpandedAvatarTurnId,
   onOpenUrl,
   onOpenPreview,
+  onSendApprovalAnswers,
   handlersRef,
   autoMission,
 }: {
   groupedTurns: TranscriptGroup[];
   turnIndexMap: Map<string, number>;
+  siblingIndex: Map<string, { siblings: Turn[]; index: number }>;
   allTurns: Turn[];
   autoMission: AutoMissionRecord | null;
   windowStart: number | null;
@@ -9664,9 +9775,9 @@ const TranscriptRows = memo(function TranscriptRows({
   setExpandedAvatarTurnId: React.Dispatch<React.SetStateAction<string | null>>;
   onOpenUrl?: (url: string) => void;
   onOpenPreview?: (url: string) => void;
+  onSendApprovalAnswers: (turnId: string, text: string) => Promise<ApproveSubmissionResult>;
   handlersRef: React.RefObject<TranscriptHandlers>;
 }) {
-  const handlers = () => handlersRef.current;
   // Earlier-turns fold ("Chat Session - Prototype.dc.html", cave-u5lq7). The
   // fold's count is computed over the WHOLE transcript, never over the capped
   // slice — a pill reading "54 earlier turns" on a 200-turn thread would be
@@ -9689,11 +9800,67 @@ const TranscriptRows = memo(function TranscriptRows({
   // session-chrome.css). Computed over the rendered slice so the cap path
   // never fades anything either: the hint belongs to the fold alone.
   const fadedGroups = chatFoldFadedGroupIndexes(renderGroups, folded);
+  const previousTurn = (turn: Turn) => allTurns[(turnIndexMap.get(turn.id) ?? -1) - 1];
+  const renderTurn = (t: Turn, groupIndex: number, prev: Turn | undefined) => {
+    const showTimestamp = (() => {
+      if (!t.createdAt) return false;
+      if (!prev?.createdAt) return true;
+      const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
+      if (!Number.isFinite(gap)) return true;
+      if (gap >= CHAT_TURN_GAP_MIN_MS) return true;
+      return prev.role !== t.role;
+    })();
+    const branchNav = (() => {
+      if (readOnly) return undefined;
+      const { siblings, index } = siblingIndex.get(t.id) ?? { siblings: [] as Turn[], index: 0 };
+      if (siblings.length <= 1) return undefined;
+      return {
+        index,
+        total: siblings.length,
+        onPrev: () => void handlersRef.current.switchBranch(t.id, -1),
+        onNext: () => void handlersRef.current.switchBranch(t.id, 1),
+      };
+    })();
+    const replyable = !readOnly && isTurnReplyable(t);
+    return (
+      <TurnRow
+        key={t.id}
+        turn={t}
+        familiar={familiar}
+        announceLifecycle={t.id === latestAssistantId}
+        foldFaded={fadedGroups.has(groupIndex)}
+        showTimestamp={showTimestamp}
+        found={foundTurnId === t.id}
+        onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlersRef.current.editTurnInComposer(t) : undefined}
+        onRegenerate={!readOnly && canRegenerateTurn(allTurns, busy, t) ? () => handlersRef.current.regenerateFor(t)?.() : undefined}
+        onReply={replyable ? () => handlersRef.current.replyFor(t)?.() : undefined}
+        onAskAbout={replyable ? (quote) => handlersRef.current.askAboutFor(t)?.(quote) : undefined}
+        readerPrompt={readerPromptForTurn(allTurns, t)}
+        onRerunWith={!readOnly && canRerunTurn(allTurns, busy, t) ? (prompt) => handlersRef.current.rerunWithFor(t)?.(prompt) : undefined}
+        onOpenUrl={onOpenUrl}
+        onOpenPreview={onOpenPreview}
+        onRequest={readOnly ? undefined : (prompt) => void handlersRef.current.send(prompt)}
+        approvalDisabledReason={readOnly
+          ? "Offline copies are read only. Reconnect before answering."
+          : busy
+            ? "Wait for the current response before sending answers."
+            : allTurns.at(-1)?.id !== t.id
+              ? "This request is from an earlier turn. Reply in the composer instead."
+              : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
+        onSendApprovalAnswers={onSendApprovalAnswers}
+        handlersRef={handlersRef}
+        feedbackContext={readOnly ? undefined : feedbackContext}
+        expanded={expandedAvatarTurnId === t.id}
+        onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
+        branchNav={branchNav}
+        autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
+      />
+    );
+  };
   const rows = renderGroups.map((g, groupIndex) => {
     if (g.kind === "single") {
       const t = g.turn;
-      const i = turnIndexMap.get(t.id) ?? -1;
-      const prev = allTurns[i - 1];
+      const prev = previousTurn(t);
       // "Chat Session - Prototype.dc.html" (cave-n3jg2): a long pause gets a
       // named rule across the column. The transcript already revealed a
       // timestamp here; the divider says what the timestamp only implies —
@@ -9704,58 +9871,7 @@ const TranscriptRows = memo(function TranscriptRows({
       // pill, which is already the boundary there (design language §8: one
       // hairline per boundary).
       const gapLabel = groupIndex === 0 ? null : chatTurnGapLabel(prev?.createdAt, t.createdAt);
-      const showTimestamp = (() => {
-        if (!t.createdAt) return false;
-        if (!prev?.createdAt) return true;
-        const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
-        if (!Number.isFinite(gap)) return true;
-        if (gap >= 10 * 60 * 1000) return true;
-        return prev.role !== t.role;
-      })();
-      const singleBranchNav = (() => {
-        if (readOnly) return undefined;
-        const { siblings, index } = handlers().siblingsFor(t.id);
-        if (siblings.length <= 1) return undefined;
-        return {
-          index,
-          total: siblings.length,
-          onPrev: () => void handlers().switchBranch(t.id, -1),
-          onNext: () => void handlers().switchBranch(t.id, 1),
-        };
-      })();
-      const row = (
-        <TurnRow
-          key={t.id}
-          turn={t}
-          familiar={familiar}
-          announceLifecycle={t.id === latestAssistantId}
-          foldFaded={fadedGroups.has(groupIndex)}
-          showTimestamp={showTimestamp}
-          found={foundTurnId === t.id}
-          onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlers().editTurnInComposer(t) : undefined}
-          onRegenerate={readOnly ? undefined : handlers().regenerateFor(t)}
-          onReply={readOnly ? undefined : handlers().replyFor(t)}
-          onAskAbout={readOnly ? undefined : handlers().askAboutFor(t)}
-          readerPrompt={handlers().readerPromptFor(t)}
-          onRerunWith={readOnly ? undefined : handlers().rerunWithFor(t)}
-          onOpenUrl={onOpenUrl}
-          onOpenPreview={onOpenPreview}
-          onRequest={readOnly ? undefined : (prompt) => void handlers().send(prompt)}
-          approvalDisabledReason={readOnly
-            ? "Offline copies are read only. Reconnect before answering."
-            : busy
-              ? "Wait for the current response before sending answers."
-              : allTurns.at(-1)?.id !== t.id
-                ? "This request is from an earlier turn. Reply in the composer instead."
-                : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
-          handlersRef={handlersRef}
-          feedbackContext={readOnly ? undefined : feedbackContext}
-          expanded={expandedAvatarTurnId === t.id}
-          onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
-          branchNav={singleBranchNav}
-          autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
-        />
-      );
+      const row = renderTurn(t, groupIndex, prev);
       if (!gapLabel) return row;
       return (
         <Fragment key={t.id}>
@@ -9779,62 +9895,7 @@ const TranscriptRows = memo(function TranscriptRows({
           <span aria-hidden>📞</span>
           Voice call · {mm}:{ss}
         </div>
-        {g.turns.map((t) => {
-          const i = turnIndexMap.get(t.id) ?? -1;
-          const prev = allTurns[i - 1];
-          const showTimestamp = (() => {
-            if (!t.createdAt) return false;
-            if (!prev?.createdAt) return true;
-            const gap = new Date(t.createdAt).getTime() - new Date(prev.createdAt).getTime();
-            if (!Number.isFinite(gap)) return true;
-            if (gap >= 10 * 60 * 1000) return true;
-            return prev.role !== t.role;
-          })();
-          const groupBranchNav = (() => {
-            if (readOnly) return undefined;
-            const { siblings, index } = handlers().siblingsFor(t.id);
-            if (siblings.length <= 1) return undefined;
-            return {
-              index,
-              total: siblings.length,
-              onPrev: () => void handlers().switchBranch(t.id, -1),
-              onNext: () => void handlers().switchBranch(t.id, 1),
-            };
-          })();
-          return (
-            <TurnRow
-              key={t.id}
-              turn={t}
-              familiar={familiar}
-              announceLifecycle={t.id === latestAssistantId}
-              foldFaded={fadedGroups.has(groupIndex)}
-              showTimestamp={showTimestamp}
-              found={foundTurnId === t.id}
-              onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlers().editTurnInComposer(t) : undefined}
-              onRegenerate={readOnly ? undefined : handlers().regenerateFor(t)}
-              onReply={readOnly ? undefined : handlers().replyFor(t)}
-              onAskAbout={readOnly ? undefined : handlers().askAboutFor(t)}
-              readerPrompt={handlers().readerPromptFor(t)}
-              onRerunWith={readOnly ? undefined : handlers().rerunWithFor(t)}
-              onOpenUrl={onOpenUrl}
-              onOpenPreview={onOpenPreview}
-              onRequest={readOnly ? undefined : (prompt) => void handlers().send(prompt)}
-              approvalDisabledReason={readOnly
-                ? "Offline copies are read only. Reconnect before answering."
-                : busy
-                  ? "Wait for the current response before sending answers."
-                  : allTurns.at(-1)?.id !== t.id
-                    ? "This request is from an earlier turn. Reply in the composer instead."
-                    : t.persistedTurnId === null ? APPROVAL_RELOAD_REQUIRED : undefined}
-              handlersRef={handlersRef}
-              feedbackContext={readOnly ? undefined : feedbackContext}
-              expanded={expandedAvatarTurnId === t.id}
-              onToggleAvatar={() => setExpandedAvatarTurnId((cur) => (cur === t.id ? null : t.id))}
-              branchNav={groupBranchNav}
-              autoApprovalPending={isAutoApprovalPending(autoMission, allTurns, t.id)}
-            />
-          );
-        })}
+        {g.turns.map((turn) => renderTurn(turn, groupIndex, previousTurn(turn)))}
       </div>
     );
   });
@@ -9844,7 +9905,7 @@ const TranscriptRows = memo(function TranscriptRows({
   // the count remains available through its accessible name and title.
   return [
     fold.hiddenTurns > 0 ? <div key="__chat-fold" className="cave-chat-fold">
-      <button
+      <button data-disclosure-trigger="verb"
         type="button"
         className="cave-chat-fold__trigger focus-ring"
         aria-expanded={foldOpen}
@@ -9852,10 +9913,7 @@ const TranscriptRows = memo(function TranscriptRows({
         title={chatFoldLabel(fold.hiddenTurns, foldOpen)}
         onClick={onToggleFold}
       >
-        {/* The caret's direction is driven off the button's own aria-expanded,
-            not a data-prop on the Icon: Icon only forwards aria-* / role, so a
-            data attribute here is silently dropped and the caret never turns. */}
-        <Icon name="ph:caret-up" width={9} className="cave-chat-fold__caret" aria-hidden />
+        {foldOpen ? "Hide earlier turns" : chatFoldLabel(fold.hiddenTurns, false)}
       </button>
     </div> : null,
     paged ? (
@@ -9914,6 +9972,7 @@ function TurnRowImpl({
   onToggleAvatar,
   onRequest,
   approvalDisabledReason,
+  onSendApprovalAnswers,
   handlersRef,
   feedbackContext,
   branchNav,
@@ -9923,6 +9982,7 @@ function TurnRowImpl({
   /** User-authored artifact feedback remains a normal chat send. */
   onRequest?: (prompt: string) => void;
   approvalDisabledReason?: string;
+  onSendApprovalAnswers: (turnId: string, text: string) => Promise<ApproveSubmissionResult>;
   /** Stable latest-ref for stream controls; avoids a fresh Stop callback prop. */
   handlersRef: React.RefObject<TranscriptHandlers>;
   familiar: Familiar;
@@ -9975,16 +10035,7 @@ function TurnRowImpl({
   // Click-away dismissal for the inline familiar card. Hooks are placed here
   // (before any early return) so React's rules-of-hooks are never violated.
   const avatarWrapRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!expanded) return;
-    const onDown = (e: PointerEvent) => {
-      if (avatarWrapRef.current && !avatarWrapRef.current.contains(e.target as Node)) {
-        onToggleAvatar?.();
-      }
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [expanded, onToggleAvatar]);
+  useOutsidePress(avatarWrapRef, onToggleAvatar, { enabled: expanded, event: "pointerdown" });
 
   // Focus management for the inline familiar card.
   // When the card opens, move focus to its close button; when it closes,
@@ -10067,7 +10118,7 @@ function TurnRowImpl({
                   <InlineImageAttachments attachments={turn.attachments} />
                   <InlineMediaAttachments attachments={turn.attachments} />
                   {turn.attachments.some((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a)) ? (
-                    <AttachmentList attachments={turn.attachments.filter((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a))} />
+                    <AttachmentList attachments={turn.attachments.filter((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a))} origin={turn.role === "user" ? USER_ATTACHMENT_ORIGIN : undefined} />
                   ) : null}
                 </>
               ) : null}
@@ -10084,7 +10135,7 @@ function TurnRowImpl({
                       // this prompt itself, so no marker is needed to know a
                       // skill was invoked. Live stage arrives via the
                       // assistant turn's own <coven:skill> cards.
-                      <SkillStageCard name={skillInvocation.name} stage="invoked" note={skillInvocation.args} />
+                      <SkillStageCard name={skillInvocation.name} note={skillInvocation.args} />
                     ) : null}
                     {ghRefs.map((d) => (
                       <GitHubCard key={descriptorUrl(d)} descriptor={d} onOpenUrl={onOpenUrl} familiar={ghFamiliar} />
@@ -10119,9 +10170,19 @@ function TurnRowImpl({
   const reasoningBlocks = normalizeReasoningBlocks(turn.reasoningBlocks);
   const timeline = chatActivityTimeline(pending ? presentedRawText : turn.text, turn.tools, reasoningBlocks);
   const turnStatus = turn.lifecycle ?? (turn.error ? "failed" : turn.pending ? "streaming" : "complete");
+  // Workflow builder changes (#6821) while streaming: closed coven:flow-ops
+  // blocks mount their cards (and apply) right away, and every block, including
+  // a half-written tail, is kept out of the streaming prose.
+  const streamingFlowOps = pending ? sliceFlowOpsBlocks(presentedProjection.visible) : null;
+  const streamingFlowOpsActive = Boolean(
+    streamingFlowOps && (streamingFlowOps.pending || streamingFlowOps.pieces.some((piece) => piece.kind === "flow-ops")),
+  );
+  const streamingVisibleText = streamingFlowOpsActive && streamingFlowOps
+    ? streamingFlowOps.pieces.map((piece) => (piece.kind === "text" ? piece.text : "\n")).join("")
+    : presentedProjection.visible;
   const streamingModel = createStreamingTurnViewModel({
     turnId: turn.id,
-    visibleText: pending ? presentedProjection.visible : visible,
+    visibleText: pending ? streamingVisibleText : visible,
     pending,
     lifecycle: turnStatus,
     failed: Boolean(turn.error),
@@ -10161,12 +10222,12 @@ function TurnRowImpl({
           splitSegmentsForApprove(
             splitSegmentsForImages(
               splitSegmentsForPreviews(
-                splitSegmentsForSpecs(splitSegmentsForUiBlocks([{ kind: "text", text: protectedQuestions.text }]), onOpenUrl),
+                splitSegmentsForSpecs(splitSegmentsForUiBlocks(splitSegmentsForFlowOps([{ kind: "text", text: protectedQuestions.text }])), onOpenUrl),
                 onOpenPreview,
                 onOpenUrl,
               ),
             ),
-            (text) => handlersRef.current.sendApprovalAnswers(turn.id, text),
+            (text) => onSendApprovalAnswers(turn.id, text),
             approvalDisabledReason,
             (text) => protectedQuestions.restore(text, true),
           ),
@@ -10318,7 +10379,12 @@ function TurnRowImpl({
       renderText={(text, key, trailing) => {
         const projection = extractChatRenderedText(text, { pending });
         if (pending) {
-          const blocks = partitionStreamingMarkdown(projection.visible, { turnId: key, settled: !trailing });
+          // Flow-ops blocks render as cards in the supplementary slot while
+          // streaming (#6821); keep their JSON out of the live prose.
+          const liveText = projection.visible.includes("coven:flow-ops")
+            ? sliceFlowOpsBlocks(projection.visible).pieces.map((piece) => (piece.kind === "text" ? piece.text : "\n")).join("")
+            : projection.visible;
+          const blocks = partitionStreamingMarkdown(liveText, { turnId: key, settled: !trailing });
           return <UiBlockStateScope key={key}><StreamingMarkdownBlocks {...blocks} live={trailing} /></UiBlockStateScope>;
         }
         return <UiBlockStateScope key={key}>{richProseSegments(projection.cardText).map((segment, index) => segment.kind === "text"
@@ -10340,9 +10406,23 @@ function TurnRowImpl({
     hasAttentionRequest: durableAttentionRequest != null,
   });
 
+  const retryResponse = turn.error ? onRegenerate : undefined;
+  const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
+    ? retryResponse
+    : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
+      {!pending && !turn.error && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
+        <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+      )}
+      {streamingFlowOpsActive && streamingFlowOps
+        ? streamingFlowOps.pieces.map((piece) =>
+            piece.kind === "flow-ops" ? (
+              <div key={`flow-ops-live-${piece.ordinal}`} className="my-2"><FlowOpsCard raw={piece.raw} /></div>
+            ) : null,
+          )
+        : null}
       {/* Agent-produced inline attachments: images render full-bleed
           (e.g. /image generations), audio/video mount as players, and
           everything else stays a file chip that opens the lightbox. */}
@@ -10351,15 +10431,11 @@ function TurnRowImpl({
           <InlineImageAttachments attachments={turn.attachments} />
           <InlineMediaAttachments attachments={turn.attachments} />
           {turn.attachments.some((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a)) ? (
-            <AttachmentList attachments={turn.attachments.filter((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a))} />
+            <AttachmentList attachments={turn.attachments.filter((a) => !isInlineImageAttachment(a) && !isInlineMediaAttachment(a))} origin={{ kind: "familiar", name: familiar.display_name }} align="start" />
           ) : null}
         </>
       ) : null}
-      {/* Skill stage cards (design §5): one per skill name per turn,
-          updated in place by repeated <coven:skill> markers. */}
-      {skillUpdates.length ? (
-        <SkillRunSummary skills={skillUpdates} />
-      ) : null}
+      <SkillRunSummary skills={skillUpdates} live={pending} onRetryResponse={retryFromSkillRun} />
       {autoStatusUpdate ? (
         <div className="mt-2">
           <AutoStatusCard
@@ -10556,7 +10632,7 @@ function TurnRowImpl({
                       durationMs={turn.durationMs}
                       onStop={pending ? () => handlersRef.current.cancelSend?.() : undefined}
                       canContinue={false}
-                      onRetry={turn.error ? onRegenerate : undefined}
+                      onRetry={retryFromSkillRun ? undefined : retryResponse}
                       onCopyCompleted={
                         streamingModel.committedText
                           // coven:ui blocks copy as their readable lines (#6060).
@@ -10680,552 +10756,17 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
       <Icon name={statusIcon} width={14} aria-hidden />
       <span className="cave-progress-label"><span className="sr-only">{statusLabel}: </span>{label}</span>
       <span className="cave-progress-meta"><DurationText durationMs={event.durationMs} /></span>
-      {detail ? <Icon name="ph:caret-down" width={12} className="cave-progress-caret" aria-hidden /> : null}
     </>
   );
   const rowClass = `cave-progress-row cave-progress-row--${event.status}`;
   return (
     <li className="cave-progress-step" data-running={pending && event.status === "running" || undefined}>
       {detail ? (
-        <details className="cave-progress-disclosure" onKeyDown={(keyEvent) => {
-          if (keyEvent.key !== "Escape" || !keyEvent.currentTarget.open) return;
-          keyEvent.preventDefault();
-          keyEvent.stopPropagation();
-          keyEvent.currentTarget.open = false;
-          keyEvent.currentTarget.querySelector("summary")?.focus();
-        }}>
-          <summary className={`${rowClass} focus-ring`}>{row}</summary>
+        <DisclosurePanel className="cave-progress-disclosure" triggerProps={{ className: rowClass }} summary={row}>
           <div className="cave-progress-detail">{detail}</div>
-        </details>
+        </DisclosurePanel>
       ) : <div className={rowClass}>{row}</div>}
     </li>
-  );
-}
-
-/** The outer disclosure's accessible name: the same compact summary sighted
- *  readers get, plus the running/error counts that otherwise live only in a
- *  tinted (color-only) chip — so a screen reader hears "3 running" and
- *  "1 error" exactly like the eye sees them. */
-function toolGroupAriaLabel(summary: string, running: number, errors: number, requested = 0, unknown = 0, rejected = 0, cancelled = 0): string {
-  return [
-    summary ? `Tool activity: ${summary}` : "",
-    requested ? `${requested} requested` : "",
-    unknown ? `${unknown} outcome unknown` : "",
-    rejected ? `${rejected} rejected` : "",
-    cancelled ? `${cancelled} cancelled` : "",
-    running ? `${running} running` : "",
-    errors ? `${errors} ${errors === 1 ? "error" : "errors"}` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-function ToolGroup({ tools }: { tools: ToolEvent[] }) {
-  // Chat-revamp 1b, compacted: agent work collapses to ONE quiet bordered
-  // line — a call count plus the categories it touched ("6 calls · read,
-  // shell") — expandable to the full per-tool detail. aria-expanded mirrors
-  // the native <details> disclosure state for AT that doesn't map summary
-  // semantics.
-  const [open, setOpen] = useState(false);
-  // The per-tool rows mount on the group's first open (#5572): a collapsed
-  // group otherwise builds every tool card of the turn up front.
-  const [runsMounted, setRunsMounted] = useState(false);
-  const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
-  // The turn's own compact activity summary — count + distinct categories,
-  // e.g. "6 calls · read, shell". Running/error calls keep their own tinted
-  // counters beside it, so trouble never reads as neutral mono.
-  const summary = toolActivitySummary(tools);
-  // The capabilities this turn actually reached for, as the design's SKILLS
-  // eyebrow above the card. Absent when the turn used none — this surface
-  // never shows a label with nothing under it.
-  const skills = useMemo(() => turnSkills(tools), [tools]);
-
-  return (
-    <>
-      {skills.length > 0 ? (
-        <div className="cave-tool-skills" role="group" aria-label="Skills and capabilities used">
-          <span className="cave-tool-skills__label">Skills</span>
-          {skills.map((skill) => (
-            <span
-              key={skill.id}
-              className="cave-tool-skills__chip"
-              data-source={skill.source}
-              title={
-                skill.source === "mcp"
-                  ? `${skill.name} — MCP server, ${skill.calls} ${skill.calls === 1 ? "call" : "calls"} this turn`
-                  : `${skill.name} — skill, ${skill.calls} ${skill.calls === 1 ? "call" : "calls"} this turn`
-              }
-            >
-              <Icon
-                name={skill.source === "mcp" ? "ph:plug" : "ph:flask"}
-                width={11}
-                className="cave-tool-skills__icon"
-                aria-hidden
-              />
-              {skill.name}
-              <span className="cave-tool-skills__count">
-                {skill.calls} {skill.calls === 1 ? "call" : "calls"}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <details
-        className="cave-tool-group cave-work-line mt-3"
-        data-default-collapsed="true"
-        onToggle={(e) => {
-          // Nested tool cards' own toggle events bubble here; only this
-          // group's disclosure counts.
-          if (e.target !== e.currentTarget) return;
-          const next = e.currentTarget.open;
-          setOpen(next);
-          if (next) setRunsMounted(true);
-        }}
-      >
-        <summary
-          className="cave-tool-summary focus-ring"
-          aria-expanded={open}
-          aria-label={toolGroupAriaLabel(summary, running, errors, requested, unknown, rejected, cancelled)}
-        >
-          <Icon name="ph:wrench" width={12} className="cave-tool-icon shrink-0" aria-hidden />
-          <span className="cave-work-line__label">{summary}</span>
-          <span className="cave-tool-summary__meta cave-work-line__status">
-            {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
-            {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
-            {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
-            {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
-            {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
-          </span>
-        </summary>
-        {runsMounted ? (
-          <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
-            <ToolRuns tools={tools} />
-          </div>
-        ) : null}
-      </details>
-    </>
-  );
-}
-
-function ToolRuns({ tools }: { tools: ToolEvent[] }) {
-  // Chat.dc.html 2a ④: a real agent fires a block of calls, writes some prose,
-  // then fires again. Each block gets its own tinted band so a 30-step turn
-  // reads as four moves instead of one wall. Bands earn their place only when
-  // they chunk something: one block (including every transcript persisted
-  // before textOffset existed) needs no header, and a turn whose every call
-  // stands alone already reads one-move-per-row — a band over each would
-  // repeat the row beneath it.
-  const batches = toolBatches(tools);
-  const bandedBatches =
-    batches.length > 1 && batches.some((batch) => batch.toolIds.length > 1) ? batches : [];
-  const headerByToolId = new Map(bandedBatches.map((batch) => [batch.headToolId, batch]));
-  return groupConsecutiveTools(tools).map((run) => {
-    // Stable for the run's lifetime: the first tool ID is unique and does not
-    // change as adjacent repeats append further calls to the same run.
-    const key = run.tools[0]!.id;
-    const header = headerByToolId.get(run.tools[0]!.id);
-    // File-mutation cards carry review/undo affordances. Keeping each one
-    // standalone means a repeated edit never hides an actionable change.
-    const containsEdit = run.tools.some((tool) => toolInputAsDiff(tool.name, tool.input) != null);
-    const body = containsEdit
-      ? run.tools.map((tool) => <ToolBlock key={tool.id} tool={tool} />)
-      : <ToolRunGroup name={run.name} tools={run.tools} />;
-    return (
-      <Fragment key={key}>
-        {header ? <ToolBatchHeader batch={header} /> : null}
-        {body}
-      </Fragment>
-    );
-  });
-}
-
-/** The band above a batch of calls (Chat.dc.html 2a ④): which move this is,
- *  what ran, how it ran, and how long it took — tinted by the block's dominant
- *  tool category, the same palette the rows beneath it use. */
-function ToolBatchHeader({ batch }: { batch: ToolBatch }) {
-  const duration = formatBatchDuration(batch.durationMs);
-  return (
-    <div className="cave-tool-batch" data-tool-category={batch.category}>
-      <span className="cave-tool-batch__dot" aria-hidden />
-      <span className="cave-tool-batch__index">batch {batch.index}</span>
-      <span className="cave-tool-batch__label" title={batch.label}>
-        {batch.label}
-      </span>
-      <span className="cave-tool-batch__mode">{batch.mode}</span>
-      <span className="cave-tool-batch__duration">{duration}</span>
-    </div>
-  );
-}
-
-function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[] }) {
-  // The shell exists for the first call, but is visually inert until a second
-  // adjacent call arrives. That stable parent/list keeps the first ToolBlock's
-  // DOM, focus, and local disclosure state intact across the one→two transition.
-  const repeated = tools.length > 1;
-  const visual = toolVisual(name);
-  const displayName = name.trim() || "Tool";
-  const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
-
-  return (
-    <ChatToolRunDisclosure
-      repeated={repeated}
-      statuses={tools.map((tool) => tool.status)}
-      category={visual.category}
-      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} outcome unknown` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
-      summary={
-        <>
-          <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-          <span className="cave-tool-run__name">{displayName}</span>
-          <span className="cave-tool-count">×{tools.length}</span>
-          <span className="cave-tool-summary__meta cave-tool-run__status">
-            {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
-            {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
-            {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
-            {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
-            {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
-          </span>
-        </>
-      }
-    >
-      {tools.map((tool) => <ToolBlock key={tool.id} tool={tool} />)}
-    </ChatToolRunDisclosure>
-  );
-}
-
-// The active session's project root, provided by ChatView so the inline edit
-// card can convert an absolute target path into the repo-relative path that the
-// `/api/changes` revert endpoint requires — without prop-threading through the
-// five ToolBlock/ToolGroup render sites.
-const ToolProjectRootContext = createContext<string | null>(null);
-
-// Review + Undo actions for the Codex-style inline edit card. Review adapts to
-// where the edit can actually be reviewed: a file under the session's project
-// root jumps to its diff in the code rail's Changes panel (cumulative diff +
-// checkpoint/undo tools); anything else — familiar-workspace docs, repo-less
-// sessions, relative paths — opens an in-chat modal with this edit's diff, so
-// the button never lands on an empty Changes list or silently does nothing.
-// Undo reverts the edited file to its last committed state via `/api/changes`
-// (which auto-snapshots the tree to a checkpoint first, so the revert is
-// itself recoverable). Undo requires a two-step arm→confirm to avoid an
-// accidental one-click revert, and is only offered when the target resolves to
-// a repo-relative path under the project root.
-function EditCardActions({
-  targetFile,
-  diff,
-  displayPath,
-}: {
-  targetFile: string | null;
-  diff: string;
-  displayPath: string;
-}) {
-  const projectRoot = useContext(ToolProjectRootContext);
-  const relPath =
-    projectRoot && targetFile && targetFile.startsWith(projectRoot)
-      ? targetFile.slice(projectRoot.length).replace(/^\/+/, "")
-      : null;
-  const [state, setState] = useState<"idle" | "armed" | "reverting" | "reverted" | "error">("idle");
-  const [err, setErr] = useState<string | null>(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const base = displayPath.split("/").pop() || displayPath;
-
-  const review = () => {
-    if (relPath && targetFile) {
-      window.dispatchEvent(new CustomEvent("cave:open-file-diff", { detail: { path: targetFile } }));
-    } else {
-      setReviewOpen(true);
-    }
-  };
-
-  const doUndo = async () => {
-    if (!projectRoot || !relPath) return;
-    setState("reverting");
-    setErr(null);
-    try {
-      const res = await fetch("/api/changes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectRoot, path: relPath, confirmUntracked: true }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) throw new Error(json?.error || `revert failed (${res.status})`);
-      setState("reverted");
-      window.dispatchEvent(new CustomEvent("cave:changes-refresh"));
-    } catch (e) {
-      setErr((e as Error)?.message ?? "revert failed");
-      setState("error");
-    }
-  };
-
-  return (
-    <span className="cave-edit-card__actions" onClick={(e) => e.stopPropagation()}>
-      {err ? <span className="cave-edit-card__error" title={err}>{err}</span> : null}
-      <button
-        type="button"
-        className="cave-edit-card__review focus-ring"
-        onClick={review}
-        title={
-          relPath
-            ? "Review this file's pending diff in the Changes panel"
-            : "Review this edit's diff"
-        }
-      >
-        Review
-      </button>
-      <Modal
-        open={reviewOpen}
-        onClose={() => setReviewOpen(false)}
-        breadcrumb={["Review", base]}
-        wide
-      >
-        <div className="cave-review-modal">
-          <p className="cave-review-modal__path" title={displayPath}>
-            {displayPath}
-          </p>
-          <SyntaxBlock text={diff} lang="diff" />
-        </div>
-      </Modal>
-      {relPath ? (
-        state === "reverted" ? (
-          <span className="cave-edit-card__reverted">Reverted</span>
-        ) : state === "reverting" ? (
-          <button type="button" className="cave-edit-card__undo focus-ring" disabled>
-            Undoing…
-          </button>
-        ) : state === "armed" ? (
-          <>
-            <button type="button" className="cave-edit-card__undo focus-ring" onClick={() => setState("idle")}>
-              Cancel
-            </button>
-            <button type="button" className="cave-edit-card__undo cave-edit-card__undo--confirm focus-ring" onClick={doUndo}>
-              Confirm undo
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="cave-edit-card__undo focus-ring"
-            onClick={() => setState("armed")}
-            title="Revert this file to its last committed state (a checkpoint is saved first)"
-          >
-            Undo
-          </button>
-        )
-      ) : null}
-    </span>
-  );
-}
-
-function ToolBlock({ tool }: { tool: ToolEvent }) {
-  // The file chip's click opens the code rail, which needs a project root —
-  // without one the rail never shows, so the chip renders as plain text
-  // instead of a dead button (the edit card's Review has its own modal
-  // fallback and stays clickable regardless).
-  const railRoot = useContext(ToolProjectRootContext);
-  const argSummary = toolArgSummary(tool.name, tool.input);
-  // CHAT-D8-02: Edit/Write/MultiEdit/NotebookEdit inputs render as a
-  // structured before/after diff instead of the raw JSON payload; null for
-  // every other tool (or unparseable input) falls back to the plain block.
-  const inputDiff = toolInputAsDiff(tool.name, tool.input);
-  const targetPath = toolTargetPath(tool.name, tool.input);
-  // Click-to-open: a file tool's target opens in the Code workspace preview.
-  // Dispatched as an event; the comux pane (Code/Terminal) handles it, and the
-  // workspace switches to Code mode first when neither is showing.
-  const targetFile = toolTargetFile(tool.name, tool.input);
-  // An edit tool (Edit/Write/MultiEdit/NotebookEdit — the ones with a structured
-  // input diff) jumps to its file's DIFF in the Changes review; other file tools
-  // open the file preview. The comux pane handles both events.
-  const isEditTool = inputDiff != null;
-  const openTargetFile = (e: ReactMouseEvent) => {
-    if (!targetFile) return;
-    e.preventDefault();
-    e.stopPropagation();
-    window.dispatchEvent(
-      new CustomEvent(isEditTool ? "cave:open-file-diff" : "cave:open-project-file", {
-        detail: { path: targetFile },
-      }),
-    );
-  };
-  const visual = toolVisual(tool.name);
-  // A card's body (highlighted input, output and diff) mounts on first open,
-  // not with the transcript (#5572): every SyntaxBlock detects a language and
-  // highlights on mount, and a long thread holds thousands of collapsed tool
-  // cards. The native toggle event also fires for programmatic opens, and the
-  // body stays mounted once opened so a re-open doesn't highlight again.
-  const [bodyMounted, setBodyMounted] = useState(false);
-  const [outputOpen, setOutputOpen] = useState(false);
-  const mountBodyOnOpen = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
-    // Nested tool disclosures bubble toggle events. Only this card owns its read.
-    if (event.target !== event.currentTarget) return;
-    setOutputOpen(event.currentTarget.open);
-    if (event.currentTarget.open) setBodyMounted(true);
-  };
-  const outputOmitted = tool.output === undefined && (tool.outputChars ?? 0) > 0;
-  const fetchedOutput = useToolOutput(tool, outputOpen && outputOmitted);
-  const output = tool.output ?? (fetchedOutput.status === "ready" ? fetchedOutput.text : undefined);
-  const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
-  const provenance = (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Observation</div>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        {activity ? `${activity.source === "hook-report" ? "Hook report" : activity.source === "application" ? "Cave observation" : "Runtime report"} · ${activity.producer.harness}${activity.producer.version ? ` ${activity.producer.version}` : " · version unavailable"}` : "Source unavailable for this observation."}
-      </p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Approval and change confirmation unavailable.</p>
-    </div>
-  );
-  const omittedOutputState = outputOpen && output === undefined && outputOmitted ? (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Output</div>
-      {fetchedOutput.status === "error" ? (
-        <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <button type="button" onClick={fetchedOutput.retry} className="focus-ring underline">Retry</button>
-          </> : "Reload this chat to load its saved output."}
-        </p>
-      ) : (
-        <p role="status" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Loading output…</p>
-      )}
-    </div>
-  ) : null;
-  // Codex-style inline edit card: a mutation tool (Edit/Write/MultiEdit/
-  // NotebookEdit, i.e. `isEditTool`) stays visible in the transcript as a
-  // compact details summary, and expands to the structured code diff. Review
-  // opens the comux diff when the input carries an absolute target path.
-  if (isEditTool) {
-    const stat = diffStat(inputDiff ?? "");
-    const displayPath = targetPath ?? (argSummary || tool.name);
-    const base = displayPath.split("/").pop() || displayPath;
-    return (
-      <details className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-        <summary className="cave-edit-card__summary focus-ring">
-          <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
-          <span className="cave-edit-card__body">
-            <span className="cave-edit-card__title">Edit {base}</span>
-            <span className="cave-edit-card__stat">
-              <span className="cave-edit-card__ins">+{stat.insertions}</span>{" "}
-              <span className="cave-edit-card__del">−{stat.deletions}</span>
-            </span>
-          </span>
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
-          <DurationText durationMs={tool.durationMs} />
-          <EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />
-        </summary>
-        {bodyMounted ? (
-          <>
-            {provenance}
-            <div className="cave-tool-io mt-2">
-              <div className="cave-tool-io-label">Code changes</div>
-              <SyntaxBlock text={inputDiff} lang="diff" />
-            </div>
-            {output !== undefined ? (
-              <div className="cave-tool-io mt-2">
-                <div className="cave-tool-io-label">Output</div>
-                {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-              </div>
-            ) : omittedOutputState}
-          </>
-        ) : null}
-      </details>
-    );
-  }
-  return (
-    <details className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onToggle={mountBodyOnOpen}>
-      <summary className="cave-tool-summary cave-tool-block__summary focus-ring">
-        <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
-        {argSummary ? (
-          targetFile && railRoot ? (
-            <button
-              type="button"
-              onClick={openTargetFile}
-              title={isEditTool ? `View diff for ${targetFile}` : `Open ${targetFile} in the Code workspace`}
-              className="group/openfile inline-flex min-w-0 max-w-[18rem] items-center gap-1 truncate font-mono text-[var(--text-muted)] hover:text-[var(--accent-presence,var(--text-secondary))] hover:underline"
-            >
-              <span className="truncate">· {argSummary}</span>
-              <Icon name={isEditTool ? "ph:git-diff" : "ph:arrow-square-out"} width={10} className="shrink-0 opacity-0 transition-opacity group-hover/openfile:opacity-100" aria-hidden />
-            </button>
-          ) : (
-            <span className="min-w-0 max-w-[18rem] truncate font-mono text-[var(--text-muted)]">· {argSummary}</span>
-          )
-        ) : null}
-        <span className="cave-tool-summary__meta">
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
-          <DurationText durationMs={tool.durationMs} />
-        </span>
-      </summary>
-      {bodyMounted ? provenance : null}
-      {bodyMounted && tool.input ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Input</div>
-          {inputDiff ? (
-            <SyntaxBlock text={inputDiff} lang="diff" />
-          ) : (
-            <ToolInputView input={tool.input} />
-          )}
-        </div>
-      ) : null}
-      {bodyMounted && output !== undefined ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Output</div>
-          {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-        </div>
-      ) : bodyMounted ? omittedOutputState : null}
-    </details>
-  );
-}
-
-/**
- * Readable tool input: a labelled field list (`File: …`, `Find: …`) derived
- * from the JSON payload, with the raw JSON one toggle away for auditing. Falls
- * back to the raw SyntaxBlock when the payload is not a JSON object (bare
- * command lines, arrays, truncated blobs).
- */
-function ToolInputView({ input }: { input: string }) {
-  const fields = useMemo(() => toolReadableFields(input), [input]);
-  const [showRaw, setShowRaw] = useState(false);
-  if (!fields) return <SyntaxBlock text={input} />;
-  return (
-    <div className="cave-tool-input">
-      {showRaw ? <SyntaxBlock text={input} /> : <ToolFieldList fields={fields} />}
-      <button
-        type="button"
-        className="cave-tool-raw-toggle focus-ring"
-        aria-pressed={showRaw}
-        onClick={() => setShowRaw((v) => !v)}
-      >
-        <Icon name={showRaw ? "ph:list-bullets" : "ph:code"} width={11} aria-hidden />
-        {showRaw ? "Readable" : "Raw JSON"}
-      </button>
-    </div>
-  );
-}
-
-function ToolFieldList({ fields }: { fields: ReadableField[] }) {
-  return (
-    <dl className="cave-tool-fields">
-      {fields.map((field) => (
-        <div
-          key={field.key}
-          className="cave-tool-field"
-          data-kind={field.kind}
-          data-multiline={field.multiline ? "true" : undefined}
-        >
-          <dt className="cave-tool-field-label">{field.label}</dt>
-          <dd className="cave-tool-field-value">
-            {field.multiline ? (
-              <SyntaxBlock text={field.value} lang={field.kind === "json" ? "json" : undefined} />
-            ) : (
-              <span className="cave-tool-field-inline">{field.value}</span>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -11249,6 +10790,7 @@ function areTurnRowPropsEqual(prev: TurnRowProps, next: TurnRowProps): boolean {
     prev.found === next.found &&
     prev.foldFaded === next.foldFaded &&
     prev.expanded === next.expanded &&
+    prev.onSendApprovalAnswers === next.onSendApprovalAnswers &&
     prev.handlersRef === next.handlersRef &&
     Boolean(prev.onEdit) === Boolean(next.onEdit) &&
     Boolean(prev.onRegenerate) === Boolean(next.onRegenerate) &&
@@ -11338,19 +10880,20 @@ function RunActivityStrip({
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"
-        aria-label={live ? "Agent activity (running)" : "Last run summary"}
+        aria-label={live ? "Agent activity" : "Last run summary"}
+        aria-describedby={`${live || issues ? `${panelId}-headline ` : ""}${panelId}-counts`}
         title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : headline}
       >
         <Icon
           name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
           width={13}
-          className={`cave-run-activity__icon${live ? " animate-spin" : ""}`}
+          className="cave-run-activity__icon"
           aria-hidden
         />
         {/* A clean settled run is just its icon and counts on the title row;
             the trigger's name and tooltip still say "Last run". */}
-        {live || issues ? <span className="cave-run-activity__headline">{headline}</span> : null}
-        <span className="cave-run-activity__counts">
+        {live || issues ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        <span id={`${panelId}-counts`} className="cave-run-activity__counts">
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
           {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}

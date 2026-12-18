@@ -1,5 +1,6 @@
 "use client";
 
+import { DialogBackdrop } from "@opencoven/ui/components/ui/dialog-surface";
 import { WorkspaceRail } from "@/components/lazy-surfaces";
 import type { Familiar } from "@/lib/types";
 import type { WorkspaceRailController } from "@/lib/use-workspace-rail-controller";
@@ -8,18 +9,18 @@ export function WorkspaceRailSheet({
   controller,
   familiar,
   sessionId,
+  terminalInFooter,
 }: {
   controller: WorkspaceRailController;
   familiar: Familiar | null;
   sessionId: string | null;
+  terminalInFooter?: boolean;
 }) {
   if (!controller.mobileAvailable || !controller.mobileOpen) return null;
   return (
     <div className="mobile-code-rail-sheet fixed inset-0 z-[200] flex justify-end" role="presentation">
-      <button
-        type="button"
+      <DialogBackdrop
         aria-label="Close code rail"
-        className="absolute inset-0 bg-[var(--backdrop-scrim)]"
         onClick={controller.closeMobile}
       />
       <div
@@ -38,6 +39,7 @@ export function WorkspaceRailSheet({
           familiarId={familiar?.id ?? null}
           sessionId={sessionId}
           focus={controller.focus}
+          terminalInFooter={terminalInFooter}
           hidePin
           onSelectTab={controller.rail.setActiveTab}
           onTogglePin={controller.rail.togglePin}

@@ -12,8 +12,8 @@ const depBlocks = ["dependencies", "devDependencies", "optionalDependencies", "p
 
 // Independently released Research: one reviewed URL with locked content integrity.
 // Do not allow arbitrary URL, git, or local-path dependencies.
-const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.0/opencoven-research-0.2.0.tgz";
-const researchIntegrity = "sha512-Q1t+fwEODkY3oY92jSlSfdCTQv6yKjnmvS7v8z6DHCTM3RKForiVwGQ7y3ysonCaNBqjlFgdYhNMMIJPf3Mdrg==";
+const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz";
+const researchIntegrity = "sha512-giCLsydnff36W/rvw53U+PCj4gvOhigF4SRa775v8JKUKU6NAt8a2eMY8AUg/aMlQrA3fFW6Co2+XvBx4I28+g==";
 assert.equal(packageJson.optionalDependencies?.["@opencoven/research"], researchPin);
 
 // The selected SDK is not published. These two reviewed tarballs are immutable
@@ -35,11 +35,73 @@ for (const [name, [file, digest]] of Object.entries(sdkPins)) {
 }
 assert.equal(packageJson.pnpm.overrides["@opencoven/sdk-core"], packageJson.dependencies["@opencoven/sdk-core"]);
 
+// Psyche publishes a read-only experimental observation kit for Cave. The
+// archives are consumer inputs only: they do not add a runtime dependency,
+// transport, authority path or sidecar component.
+const psycheObservationPins = {
+  "aarch64-apple-darwin": {
+    artifactId: 16346483321,
+    artifactName: "cave-observation-aarch64-apple-darwin-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+    outerZipSha256: "ccd653b8d6606278a57489250dd7c55d3669bdffb2f6896f096c7fea903a4c52",
+    archive: "cave-observation-aarch64-apple-darwin.tar.gz",
+    archiveSha256: "9f3236e5e80644beb472d47805af7c99fea5faa194b81b170c16c63ba505af66",
+    manifest: "manifest-aarch64-apple-darwin.json",
+    manifestSha256: "3c6a7f3956c01793bb353ea2c50870308a7a9ff9fcc290e1d26e7473a74781e6",
+  },
+  "x86_64-unknown-linux-gnu": {
+    artifactId: 16348140032,
+    artifactName: "cave-observation-x86_64-unknown-linux-gnu-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+    outerZipSha256: "4b99242daa86fa511dad3669e6b91f0b5edba987f5294ddcb5b4d27973e51d3d",
+    archive: "cave-observation-x86_64-unknown-linux-gnu.tar.gz",
+    archiveSha256: "3e970837f8102085ec05032a72090b6becde6ad4e099af842a8a752bea527b41",
+    manifest: "manifest-x86_64-unknown-linux-gnu.json",
+    manifestSha256: "c403dede32562c272dc55df8fd47eedfdb25508b0a1b7d1eaa92ce62e9b4ecd6",
+  },
+};
+const psycheObservationRoot = new URL("../vendor/psyche-cave-observation/", import.meta.url);
+const psycheObservationProvenance = JSON.parse(await readFile(new URL("provenance.json", psycheObservationRoot), "utf8"));
+assert.equal(psycheObservationProvenance.format, "psyche.experimental.cave-observation.v1");
+assert.equal(psycheObservationProvenance.repository, "https://github.com/OpenCoven/psyche");
+assert.equal(psycheObservationProvenance.candidateRevision, "c2fed26d6fcfd6485e771a2c7ce30228b47de391");
+assert.equal(psycheObservationProvenance.deliveredRevision, "40fc98dac3efbce6b446b1f2fbbf118d36904eaa");
+assert.equal(psycheObservationProvenance.sourceTree, "341feb8ebf4f95b0eceef27e757a1315cb892bf3");
+assert.equal(psycheObservationProvenance.workflowRun, 48431731167);
+assert.equal(psycheObservationProvenance.artifacts.length, 2);
+for (const [target, pin] of Object.entries(psycheObservationPins)) {
+  const archiveBytes = await readFile(new URL(pin.archive, psycheObservationRoot));
+  assert.equal(createHash("sha256").update(archiveBytes).digest("hex"), pin.archiveSha256, `${target} Psyche archive integrity`);
+  const manifestBytes = await readFile(new URL(pin.manifest, psycheObservationRoot));
+  assert.equal(createHash("sha256").update(manifestBytes).digest("hex"), pin.manifestSha256, `${target} Psyche manifest integrity`);
+  const manifest = JSON.parse(manifestBytes);
+  assert.deepEqual(
+    [manifest.format, manifest.repository, manifest.source_commit, manifest.target],
+    [psycheObservationProvenance.format, "OpenCoven/psyche", psycheObservationProvenance.candidateRevision, target],
+  );
+  const entry = psycheObservationProvenance.artifacts.find(entry => entry.target === target);
+  assert.deepEqual(
+    [entry?.artifactId, entry?.artifactName, entry?.outerZipSha256, entry?.archive, entry?.sha256, entry?.bytes, entry?.manifest, entry?.manifestSha256],
+    [pin.artifactId, pin.artifactName, pin.outerZipSha256, pin.archive, pin.archiveSha256, archiveBytes.length, pin.manifest, pin.manifestSha256],
+  );
+}
+
+// The UI updater vendors one versioned release asset. Match only that package, directory
+// and filename, then verify the version and all archive bytes against the frozen lock.
+const uiPin = packageJson.dependencies["@opencoven/ui"];
+const uiMatch = /^file:vendor\/opencoven-ui\/opencoven-ui-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.tgz$/.exec(uiPin);
+assert.ok(uiMatch, "UI must pin one versioned archive under vendor/opencoven-ui");
+const lockfile = parse(await readFile(new URL("../pnpm-lock.yaml", import.meta.url), "utf8"));
+const uiEntry = lockfile.packages[`@opencoven/ui@${uiPin}`];
+assert.equal(uiEntry?.version, uiMatch[1]);
+assert.equal(uiEntry.resolution.tarball, uiPin);
+assert.equal(lockfile.importers["."].dependencies["@opencoven/ui"].specifier, uiPin);
+const uiBytes = await readFile(new URL(`../${uiPin.slice(5)}`, import.meta.url));
+assert.equal(uiEntry.resolution.integrity, `sha512-${createHash("sha512").update(uiBytes).digest("base64")}`);
+
 for (const blockName of depBlocks) {
   const block = packageJson[blockName] ?? {};
   for (const [name, version] of Object.entries(block)) {
     assert.equal(
-      exactVersion.test(version) || (blockName === "optionalDependencies" && name === "@opencoven/research" && version === researchPin) || (blockName === "dependencies" && Object.hasOwn(sdkPins, name) && version === `file:vendor/opencoven-sdk/${sdkPins[name][0]}`),
+      exactVersion.test(version) || (blockName === "dependencies" && name === "@opencoven/ui" && version === uiPin) || (blockName === "optionalDependencies" && name === "@opencoven/research" && version === researchPin) || (blockName === "dependencies" && Object.hasOwn(sdkPins, name) && version === `file:vendor/opencoven-sdk/${sdkPins[name][0]}`),
       true,
       `${blockName}.${name} must be pinned to an exact version, got ${version}`,
     );
@@ -109,7 +171,6 @@ assert.equal(
 // the required Frontend-build check instead. Fix a divergence by aligning `sharp`
 // to next's pin, or by adding `pnpm.overrides.sharp` so next's transitive copy is
 // forced to the same version. (PR #2263 dug out this root cause.)
-const lockfile = parse(await readFile(new URL("../pnpm-lock.yaml", import.meta.url), "utf8"));
 const lockPackages = lockfile.packages ?? lockfile.snapshots ?? {};
 const researchLocked = Object.values(lockPackages).filter(entry => entry.resolution?.tarball === researchPin);
 assert.equal(researchLocked.length, 1, "Research must have one published archive resolution");
@@ -208,4 +269,32 @@ for (const consumer of ["mermaid", "@milkdown/crepe"]) {
   assert.doesNotMatch(output, /href=["']javascript:/i, `${consumer} must not inherit trusted rendering`);
 }
 
-console.log(`dependency-policy.test.mjs: ok (sharp pinned coherently at ${resolvedSharp}; security floors satisfied)`);
+// #6576: native builds must never come from the pnpm store. CI shares one
+// store cache across Ubuntu images, and a node-pty compiled on ubuntu-26.04
+// (glibc 2.42) cannot load on the ubuntu-24.04 release runtime. The setting
+// lives in .npmrc because the sidecar's staging install copies only that file.
+const npmrcSettings = (await readFile(new URL("../.npmrc", import.meta.url), "utf8"))
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#") && !line.startsWith(";"));
+assert.ok(
+  npmrcSettings.includes("side-effects-cache=false"),
+  ".npmrc must disable pnpm's side-effects cache so each install builds native modules on its own host (#6576)",
+);
+assert.equal(
+  npmrcSettings.filter((line) => /^side-effects-cache(?:-readonly)?\s*=/.test(line)).length,
+  1,
+  ".npmrc must set the side-effects cache exactly once, and not re-enable it read-only",
+);
+assert.ok(
+  !Object.hasOwn(workspaceConfig ?? {}, "sideEffectsCache") && !Object.hasOwn(workspaceConfig ?? {}, "sideEffectsCacheReadonly"),
+  "pnpm-workspace.yaml must not override the .npmrc side-effects-cache setting (#6576)",
+);
+const sidecarBundleScript = await readFile(new URL("./sidecar-bundle.sh", import.meta.url), "utf8");
+assert.match(
+  sidecarBundleScript,
+  /cp "\$ROOT\/\.npmrc" "\$PNPM_STAGE\/\.npmrc"/,
+  "the sidecar's staging install must inherit .npmrc, including the side-effects-cache setting",
+);
+
+console.log(`dependency-policy.test.mjs: ok (sharp pinned coherently at ${resolvedSharp}; security floors satisfied; no store-cached native builds)`);

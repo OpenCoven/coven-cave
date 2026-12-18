@@ -1,7 +1,7 @@
 import type { SessionRow } from "@/lib/types";
 
 /**
- * Renown & ritual streaks — the progression vocabulary for familiars.
+ * Renown & routine streaks — the progression vocabulary for familiars.
  *
  * Every number here derives from real recorded work (sessions run, memories
  * curated); nothing is a synthetic counter. Tiers celebrate accumulation and
@@ -15,7 +15,7 @@ import type { SessionRow } from "@/lib/types";
 
 const DAY_MS = 24 * 60 * 60_000;
 
-// ── Ritual streaks ──────────────────────────────────────────────────────────
+// ── Routine streaks ──────────────────────────────────────────────────────────
 
 /**
  * Consecutive active days ending today — with a one-day grace, because today
@@ -52,7 +52,7 @@ export function familiarActiveDays(sessions: SessionRow[], familiarId: string): 
   return days;
 }
 
-/** Per-familiar ritual streak in days (0 when the streak is broken). */
+/** Per-familiar routine streak in days (0 when the streak is broken). */
 export function familiarStreak(sessions: SessionRow[], familiarId: string, now: number): number {
   return ritualStreak(familiarActiveDays(sessions, familiarId), Math.floor(now / DAY_MS));
 }

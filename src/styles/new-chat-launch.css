@@ -1,16 +1,16 @@
 .cave-launch {
   display: flex;
-  align-items: safe center;
+  align-items: flex-start;
   justify-content: center;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: var(--space-6) var(--space-4);
-  background: var(--bg-base);
+  padding: clamp(var(--space-6), 8vh, var(--space-12)) var(--space-4);
   overflow: auto;
 }
 
 .cave-launch__shell {
+  container-type: inline-size;
   width: min(calc(var(--space-10) * 18), 100%);
   display: grid;
   gap: var(--space-6);
@@ -18,33 +18,18 @@
 
 .cave-launch__hero {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: var(--space-2);
-  text-align: center;
-}
-
-.cave-launch__mark {
-  display: grid;
-  place-items: center;
-  width: var(--touch-target);
-  height: var(--touch-target);
-  color: var(--text-secondary);
+  text-align: start;
 }
 
 .cave-launch__title {
   margin: 0;
-  font-family: var(--font-eb-garamond), serif;
+  font-family: var(--font-serif), serif;
   font-size: var(--text-display);
   font-weight: 500;
   color: var(--text-primary);
   line-height: 1.15;
-}
-
-.cave-launch__subtitle {
-  margin: 0;
-  font-size: var(--text-base);
-  color: var(--text-secondary);
-  line-height: var(--leading-relaxed);
 }
 
 .cave-launch__project {
@@ -60,7 +45,6 @@
 
 .cave-launch__project svg { flex: none; }
 .cave-launch__project span { overflow-wrap: anywhere; }
-.cave-launch__choose { justify-self: center; min-height: var(--touch-target); }
 .cave-launch__section { display: grid; gap: var(--space-3); min-width: 0; }
 
 .cave-launch__label {
@@ -76,8 +60,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-10) * 5)), 1fr));
 }
 
-.cave-launch__card,
-.cave-launch__recent {
+.cave-launch__card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -93,14 +76,12 @@
     background var(--duration-fast) var(--ease-standard);
 }
 
-.cave-launch__card:hover,
-.cave-launch__recent:hover {
+.cave-launch__card:hover {
   border-color: var(--border-strong);
   background: var(--bg-hover);
 }
 
-.cave-launch__card-copy,
-.cave-launch__recent-copy {
+.cave-launch__card-copy {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -126,14 +107,345 @@
   white-space: nowrap;
 }
 
-.cave-launch__card-meta { font-family: var(--font-mono); }
-.cave-launch__recents { display: grid; gap: var(--space-2); }
-.cave-launch__recent { background: transparent; border-color: transparent; }
-.cave-launch__card-go,
-.cave-launch__recent-go,
-.cave-launch__recent-icon { color: var(--text-muted); flex: none; }
+.cave-launch__glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-control);
+  color: var(--accent-presence);
+  background: var(--bg-elevated);
+}
+.cave-launch__card { min-height: calc(var(--touch-target) * 2); }
+.cave-launch__card-meta { font-family: var(--font-sans); white-space: normal; }
+
+.cave-launch__card-go { color: var(--text-muted); flex: none; }
+
+/* The message you can write before choosing who it's for (#7087). */
+.cave-launch__message .ui-field__label {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.cave-launch__message .ui-text-area {
+  border-color: var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  padding: var(--space-3) var(--space-4);
+  resize: none;
+  field-sizing: content;
+  max-height: calc(var(--space-10) * 5);
+}
+
+.cave-launch__more { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Who is this chat with? A label and the Read-only switch share one row. */
+.cave-launch__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cave-launch__readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+.cave-launch__readonly:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.cave-launch__readonly[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
+  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
+  color: var(--text-primary);
+}
+
+/* The familiar carousel (#7075): the Routines strip's scroll, snap, arrows and
+   measured edge fades, with taller portrait cards that each start a chat. */
+.cave-fam-strip { position: relative; min-width: 0; }
+
+.cave-fam-strip__scroll {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  /* Room for the hover lift and focus ring inside the scroll box. */
+  padding: var(--space-2) var(--space-1);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-1);
+  scrollbar-width: none;
+}
+.cave-fam-strip__scroll::-webkit-scrollbar { display: none; }
+.cave-fam-strip__item { flex: none; scroll-snap-align: start; }
+
+.cave-fam-strip__nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  border: 1px solid var(--border-hairline);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
+.cave-fam-strip__nav--prev { left: calc(var(--space-2) * -1); }
+.cave-fam-strip__nav--next { right: calc(var(--space-2) * -1); }
+
+.cave-fam-strip__fade {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: var(--space-10);
+  pointer-events: none;
+}
+.cave-fam-strip__fade--start { left: 0; background: linear-gradient(to right, var(--bg-base), transparent); }
+.cave-fam-strip__fade--end { right: 0; background: linear-gradient(to left, var(--bg-base), transparent); }
+.cave-fam-strip__nav[hidden],
+.cave-fam-strip__fade[hidden] { display: none; }
+
+/* A portrait card washed in the familiar's own colour. */
+.cave-fam-card {
+  --familiar-accent: var(--accent-presence);
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-1);
+  width: calc(var(--space-10) * 4);
+  height: 100%;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(120% 70% at 0% 0%, color-mix(in oklch, var(--familiar-accent) 16%, transparent), transparent 70%),
+    var(--bg-raised);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard),
+    transform var(--duration-base) var(--ease-decelerate);
+}
+.cave-fam-card:hover,
+.cave-fam-card:focus-visible {
+  border-color: color-mix(in oklch, var(--familiar-accent) 55%, var(--border-strong));
+  box-shadow: 0 var(--space-2) var(--space-6) calc(var(--space-2) * -1) color-mix(in oklch, var(--familiar-accent) 45%, transparent);
+  transform: translateY(-2px);
+}
+
+.cave-fam-card__face {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-10) * 1.4);
+  height: calc(var(--space-10) * 1.4);
+  margin-block-end: var(--space-2);
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--familiar-accent) 12%, var(--bg-elevated));
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--familiar-accent) 40%, transparent),
+    0 0 var(--space-6) color-mix(in oklch, var(--familiar-accent) 22%, transparent);
+  color: var(--text-secondary);
+  transition: box-shadow var(--duration-base) var(--ease-standard);
+}
+.cave-fam-card:hover .cave-fam-card__face,
+.cave-fam-card:focus-visible .cave-fam-card__face {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--familiar-accent) 70%, transparent),
+    0 0 var(--space-8) color-mix(in oklch, var(--familiar-accent) 40%, transparent);
+}
+
+.cave-fam-card__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-serif), serif;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-fam-card__detail { display: grid; gap: 2px; min-width: 0; max-width: 100%; }
+.cave-fam-card__role,
+.cave-fam-card__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-fam-card__role { color: var(--text-secondary); font-size: var(--text-sm); }
+.cave-fam-card__meta { color: var(--text-muted); font-size: var(--text-xs); }
+.cave-fam-card[data-latest] .cave-fam-card__meta {
+  /* Toward the text colour so a pale familiar colour still reads on light. */
+  color: color-mix(in oklch, var(--familiar-accent) 60%, var(--text-primary));
+  font-weight: 600;
+}
+
+/* "Start chat" rises in on hover and focus; touch screens always show it. */
+.cave-fam-card__go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-start: auto;
+  padding-block-start: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(var(--space-1));
+  transition: opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+.cave-fam-card:hover .cave-fam-card__go,
+.cave-fam-card:focus-visible .cave-fam-card__go {
+  opacity: 1;
+  transform: none;
+  color: var(--text-primary);
+}
+
+.cave-fam-card--find {
+  border-style: dashed;
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  .cave-fam-card__go { opacity: 1; transform: none; }
+  .cave-fam-strip__nav { min-width: var(--touch-target); min-height: var(--touch-target); }
+}
+
+/* Resume list: a face, a two-line row, and Open / Archive on hover or focus. */
+.cave-launch__recents {
+  display: grid;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  list-style: none;
+}
+
+.cave-launch__recent {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-control);
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+
+/* A straight hairline between rows, inset from the rounded hover shape. */
+.cave-launch__recent + .cave-launch__recent::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--space-2) auto;
+  height: 1px;
+  background: var(--border-hairline);
+}
+.cave-launch__recent:hover { background: var(--bg-hover); }
+
+.cave-launch__recent-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cave-launch__recent-face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.cave-launch__recent-face img,
+.cave-launch__recent-face > * {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.cave-launch__recent-face--none { background: var(--bg-elevated); color: var(--text-muted); }
+.cave-launch__recent-face--none > * { width: 14px; height: 14px; }
+
+.cave-launch__recent-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Two lines before a title is cut; the rest is in its tooltip. */
+.cave-launch__recent-title {
+  display: -webkit-box;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The app's status words, coloured toward the text so they read on any theme. */
+.cave-launch__recent-state { --state: var(--status-awaiting); color: color-mix(in oklch, var(--state) 60%, var(--text-primary)); font-weight: 600; }
+.cave-launch__recent-state::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--state);
+  vertical-align: 0.1em;
+}
+.cave-launch__recent-state[data-lifecycle="running"] { --state: var(--status-running); }
+.cave-launch__recent-state[data-lifecycle="blocked"] { --state: var(--status-blocked); }
+.cave-launch__recent-state[data-lifecycle="failed"] { --state: var(--status-failed); }
+
+.cave-launch__recent-actions {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+@container (max-width: 420px) {
+  .cave-fam-card { width: calc(var(--space-10) * 3.5); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cave-launch__card,
-  .cave-launch__recent { transition: none; }
+  .cave-launch__readonly,
+  .cave-launch__recent,
+  .cave-fam-card,
+  .cave-fam-card__face,
+  .cave-fam-card__go { transition: none; }
+  .cave-fam-card:hover,
+  .cave-fam-card:focus-visible { transform: none; }
 }

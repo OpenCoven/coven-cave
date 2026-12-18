@@ -3,7 +3,7 @@
  * under #6119 acceptance row 2, "sustained retention").
  *
  * One primed production context keeps one page alive for the requested
- * number of minutes and switches it between the shell's Home modes in place,
+ * number of minutes and switches it between the shell's workspace destinations in place,
  * through the shell's own `cave:navigate-mode` event, so the document is
  * never reloaded: what the page series show is what that document retained.
  * Once a minute, at wall-clock slots from the start, the lane forces a
@@ -17,7 +17,7 @@
  * numbers are the maintainer's to choose. The verdict fails closed on an
  * incomplete run (too many missed slots, a short duration, a missing series,
  * a page error, a reloaded document, a changed server pid, a mode that did not
- * mount, a cycle that did not come back to an interactive Home composer) so a
+ * mount, a cycle that did not come back to an interactive Chat composer) so a
  * crash cannot read as "no growth".
  */
 export const SOAK_PERFORMANCE_PROFILE = Object.freeze({
@@ -33,9 +33,9 @@ export const SOAK_PERFORMANCE_PROFILE = Object.freeze({
    */
   missedSlotTolerance: 0.05,
   viewport: Object.freeze({ width: 1440, height: 900 }),
-  // Home modes the cycle visits in order, each as an in-page switch, before
-  // returning to Home and proving the composer is interactive again.
-  modes: Object.freeze(["chat", "board", "inbox", "code", "journal", "canvas"] as const),
+  // workspace destinations the cycle visits in order, each as an in-page switch, before
+  // returning to Chat and proving the composer is interactive again.
+  modes: Object.freeze(["board", "inbox", "code", "journal", "canvas"] as const),
   /** The shell's own navigation event; every entry point funnels through it. */
   navigateEvent: "cave:navigate-mode",
   /**
@@ -44,10 +44,10 @@ export const SOAK_PERFORMANCE_PROFILE = Object.freeze({
    * mount, or a closed room, cannot count as a visited mode.
    */
   modeTitles: Object.freeze({
-    home: "Home", chat: "Chat", board: "Tasks", inbox: "Rituals", code: "Code", journal: "Memories", canvas: "Canvas",
+    chat: "Chat", board: "Tasks", inbox: "Routines", code: "Code", journal: "Memories", canvas: "Canvas",
   }),
-  homeRoute: "/?mode=home",
-  composerName: "Chat message",
+  launchRoute: "/",
+  composerName: "Message",
   // Dwell on each mode so its effects, timers and fetches run before the next.
   dwellMs: 1_500,
   /** Fixed post-warm-up snapshots for retaining-path comparisons (#6353). */

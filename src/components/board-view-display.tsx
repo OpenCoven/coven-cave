@@ -2,19 +2,6 @@
 
 import { Skeleton } from "@/components/ui/skeleton";
 
-export type ViewMode = "kanban" | "table" | "gantt";
-
-/** Read a browser-only board preference, rejecting stale values from old builds. */
-export function loadBoardPreference<T extends string>(
-  key: string,
-  fallback: T,
-  valid: T[],
-): T {
-  if (typeof window === "undefined") return fallback;
-  const value = localStorage.getItem(key) as T | null;
-  return value !== null && valid.includes(value) ? value : fallback;
-}
-
 /** Pixel-matched first-load preview; the controller decides when it is shown. */
 export function BoardKanbanSkeleton() {
   return (

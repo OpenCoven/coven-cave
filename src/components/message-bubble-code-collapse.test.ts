@@ -9,13 +9,7 @@ import { readFile } from "node:fs/promises";
 
 const bubble = await readFile(new URL("./message-bubble.tsx", import.meta.url), "utf8");
 const wiring = await readFile(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
-const css = (
-  await Promise.all(
-    ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"].map((sheet) =>
-      readFile(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"),
-    ),
-  )
-).join("\n");
+const css = await readFile(new URL("../styles/cave-md/code.css", import.meta.url), "utf8");
 
 // ── renderCodeBlock chrome: collapse chevron + line count in the header ──────
 assert.match(

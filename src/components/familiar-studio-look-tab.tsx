@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { FilePickerButton } from "@opencoven/ui/components/file-picker-button";
+
+import { Switch } from "@opencoven/ui/components/ui/switch";
+import { useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { Modal } from "./ui/modal";
@@ -12,7 +15,7 @@ import {
   isFamiliarBackdropOn,
   prepareBackdropImage,
   readBackdropPrefs,
-  readFamiliarBackdropImage,
+  useBackdropObjectUrl,
   setFamiliarBackdropEnabled,
   useBackdropImageRevision,
   useBackdropPrefs,
@@ -187,18 +190,17 @@ export function FamiliarStudioLookTab({ familiar, allFamiliars }: Props) {
               Drop a PNG, JPEG, WebP, or SVG. Large raster images are downsized automatically, or
             </span>
           )}
-          <label className="familiar-studio-look__upload">
+          <FilePickerButton
+            density="compact"
+            accept={FAMILIAR_IMAGE_ACCEPT}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onFile(file);
+              e.target.value = "";
+            }}
+          >
             <Icon name="ph:cloud-arrow-up-bold" width={14} /> Choose file
-            <input type="file"
-              accept={FAMILIAR_IMAGE_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void onFile(file);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          </FilePickerButton>
         </div>
         {toast ? <p className="familiar-studio-look__toast" role="status">{toast}</p> : null}
       </section>
@@ -319,33 +321,11 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
   const prefs = useBackdropPrefs();
   useBackdropImageRevision();
   const appImagePresent = readAppPreferences().appearance.backdrop.image.present;
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = useBackdropObjectUrl({ scope: "familiar", id: familiarId }, revision);
   const enabled = isFamiliarBackdropOn(prefs, familiarId, previewUrl !== null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const removeConfirm = useArmedConfirm();
-  const urlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void readFamiliarBackdropImage(familiarId)
-      .catch(() => null)
-      .then((blob) => {
-        if (cancelled) return;
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-        urlRef.current = blob ? URL.createObjectURL(blob) : null;
-        setPreviewUrl(urlRef.current);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [familiarId, revision]);
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
 
   async function pickImage(file: File) {
     setBusy(true);
@@ -388,40 +368,31 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
     <div className="flex flex-col gap-2">
       <label className="flex items-center justify-between gap-3 text-[length:var(--text-sm)] text-[var(--text-secondary)]">
         <span>Show backdrop while this familiar is active</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
+        <Switch
+          checked={enabled}
           aria-label="Show backdrop while this familiar is active"
-          onClick={() => {
+          onCheckedChange={() => {
             setFamiliarBackdropEnabled(familiarId, !enabled);
             void showSettingsSavedAfterPreferencesFlush();
           }}
-          className={`focus-ring rounded-[var(--radius-control)] border px-3 py-1 text-[length:var(--text-sm)] transition-colors ${
-            enabled
-              ? "border-[var(--accent-presence)] bg-[var(--accent-presence)]/15 text-[var(--text-primary)]"
-              : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-          }`}
         >
           {enabled ? "On" : "Off"}
-        </button>
+        </Switch>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="familiar-studio-look__upload">
+        <FilePickerButton
+          density="compact"
+          accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void pickImage(file);
+            e.target.value = "";
+          }}
+        >
           <Icon name="ph:cloud-arrow-up-bold" width={14} />
           {previewUrl ? " Replace image" : " Choose image"}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
-            hidden
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void pickImage(file);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        </FilePickerButton>
         {previewUrl ? (
           <>
             <img
@@ -446,8 +417,8 @@ function FamiliarBackdropSection({ familiarId }: { familiarId: string }) {
         {enabled
           ? previewUrl
             ? "Shows in chat while this familiar is active — this image overrides the app backdrop."
-            : prefs.style === "blaze"
-              ? "No image uploaded — the animated Blaze backdrop shows."
+            : prefs.style === "waves" || prefs.style === "letter-glitch"
+              ? "Your workspace animation shows until you choose a familiar image."
               : prefs.style === "image" && appImagePresent
                 ? "No image uploaded — the app backdrop image is used."
                 : "No image uploaded — only the backdrop tint shows until an image is set here or in Settings → Appearance."

@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("./message-bubble.tsx", import.meta.url), "utf8");
-const markdownStream = readFileSync(new URL("../lib/message-markdown-stream.ts", import.meta.url), "utf8");
 const markdownPreview = readFileSync(new URL("../lib/markdown-preview.ts", import.meta.url), "utf8");
 const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
 const domWiring = readFileSync(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
@@ -20,23 +19,16 @@ assert.doesNotMatch(
   "MarkdownContent must not gate the async markdown render on a same-text ref guard",
 );
 
-// @create-markdown/preview emits table cells as escaped plain text, so
-// **bold**/`code`/[links] inside cells show literally unless each cell is
-// re-rendered through the inline path.
+// The shared helper owns per-cell markdown and GFM column alignment.
 assert.match(
   source,
-  /async function renderTableBlock\(/,
-  "Tables are rebuilt with per-cell inline markdown rendering",
+  /import \{ renderTableReplacements \} from "@\/lib\/markdown-table-cells"/,
+  "Chat uses the table renderer shared with native iOS",
 );
 assert.match(
   source,
-  /async function renderInlineMd\(/,
-  "Cell content renders through the inline (paragraph) markdown path",
-);
-assert.match(
-  source,
-  /text-align: \$\{alignments\[i\]\}/,
-  "Rebuilt tables preserve GFM column alignments",
+  /await renderTableReplacements\(blocks, renderAsync\)/,
+  "Chat renders table replacements in parse order",
 );
 assert.match(
   source,
@@ -131,7 +123,7 @@ assert.match(
 // of shattering mid-word.
 assert.match(
   source,
-  /return `<div class="cave-table-scroll">\$\{await renderTableBlock\(block, renderAsync\)\}<\/div>`;/,
+  /\.map\(\(table\) => `<div class="cave-table-scroll">\$\{table\}<\/div>`\)/,
   "mdToHtml wraps each preview custom-rendered table in .cave-table-scroll",
 );
 
@@ -277,20 +269,7 @@ assert.match(
   "Sanitized Markdown receives app-owned lead and status semantics before mounting",
 );
 
-// ── CHAT-D3-03: renderCache must not grow unboundedly ─────────────────────
-// The cache is keyed by the FULL markdown string; mid-stream snapshots would
-// add an entry per throttle tick. Guards: (1) transient streaming renders
-// skip cache writes entirely, (2) the cache is a small LRU with a hard cap.
-assert.match(
-  markdownStream,
-  /const RENDER_CACHE_MAX = \d+/,
-  "renderCache has a named size cap",
-);
-assert.match(
-  markdownStream,
-  /if \(renderCache\.size > RENDER_CACHE_MAX\) \{\s*const oldest = renderCache\.keys\(\)\.next\(\)\.value;/,
-  "On overflow the least-recently-used entry is evicted",
-);
+// Transient streaming snapshots bypass the bounded final-render cache.
 assert.match(
   source,
   /if \(canUseCache\) renderCacheSet\(cacheKey, sanitizedHtml\);/,

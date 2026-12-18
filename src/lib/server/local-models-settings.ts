@@ -11,7 +11,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "../coven-paths.ts";
 import type { LocalCodexBackend } from "../local-codex.ts";
-import { writeJsonAtomic } from "./atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./atomic-write.ts";
 
 export type LocalModelSettings = {
   /** A saved base URL per backend; a missing entry means the backend default. */
@@ -70,7 +70,7 @@ export async function writeLocalModelSettings(settings: LocalModelSettings): Pro
   await writeJsonAtomic(file, { version: 1, ...normalized });
 }
 
-let updates: Promise<unknown> = Promise.resolve();
+const enqueueUpdate = createTransactionQueue();
 
 /**
  * Read, change and write the settings one change at a time, so two quick
@@ -80,11 +80,9 @@ let updates: Promise<unknown> = Promise.resolve();
 export function updateLocalModelSettings<R>(
   change: (current: LocalModelSettings) => { settings: LocalModelSettings | null; result: R },
 ): Promise<R> {
-  const run = updates.then(async () => {
+  return enqueueUpdate(async () => {
     const { settings, result } = change(await readLocalModelSettings());
     if (settings) await writeLocalModelSettings(settings);
     return result;
   });
-  updates = run.catch(() => {});
-  return run;
 }

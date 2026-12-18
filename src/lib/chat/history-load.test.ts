@@ -8,12 +8,6 @@ import { startChatHistoryLoad, type ChatHistorySources, type ChatHistoryView } f
 
 const createdAt = "2026-10-05T00:00:00.000Z";
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 function payload(text: string, revision = text): ConversationHistoryPayload {
   return { ok: true, conversation: { activeLeafId: "answer", turns: [{ id: "answer", role: "assistant", text }], ...{ updatedAt: revision } } };
 }
@@ -29,17 +23,19 @@ for (const status of [401, 403]) {
     assert.deepEqual(f.ownedTurns, [], "refused content cannot survive in the ownership ref");
     assert.equal(f.activeLeafId, "");
     assert.equal(f.context, null);
-    assert.notEqual(f.state, "offline", "refusal is not a network outage");
+    assert.equal(f.state, "denied", "refusal has a distinct recovery state");
     assert.equal(f.writes.length, 0);
     f.cancel();
   });
 }
-function fixture({ memory = null, switched = true, flow = false }: {
+function fixture({ memory = null, switched = true, flow = false, waitForSettlement, reload, queuedRunId }: {
   memory?: ConversationHistoryPayload | null; switched?: boolean; flow?: boolean;
+  waitForSettlement?: ChatHistorySources["waitForSettlement"];
+  reload?: ChatHistorySources["loadNetwork"]; queuedRunId?: string;
 } = {}) {
-  const network = deferred<ConversationHistoryPayload | null>();
-  const durable = deferred<ConversationHistoryPayload | null>();
-  const flowTranscript = deferred<string | null>();
+  const network = Promise.withResolvers<ConversationHistoryPayload | null>();
+  const durable = Promise.withResolvers<ConversationHistoryPayload | null>();
+  const flowTranscript = Promise.withResolvers<string | null>();
   let turns: Turn[] = [{ id: "previous", role: "user", createdAt, text: "Previous thread" }];
   let currentTurns = turns;
   let state = "idle";
@@ -53,6 +49,9 @@ function fixture({ memory = null, switched = true, flow = false }: {
   const events: string[] = [];
   const writes: ConversationHistoryPayload[] = [];
   const view: ChatHistoryView = {
+    setFollowingRun: (run) => { events.push(run ? "following" : "detached"); },
+    hasQueuedReplyForRun: id => id === queuedRunId,
+    onFollowedReply: (id) => { events.push(`reply:${id}`); },
     readTurns: () => currentTurns,
     syncTurns: (value) => { currentTurns = value; },
     readResetRevision: () => resetRevision,
@@ -65,12 +64,19 @@ function fixture({ memory = null, switched = true, flow = false }: {
     setFallback: (value) => { fallback = value; },
     onPaint: () => { paints += 1; },
   };
+  let firstRead = true;
   const sources: ChatHistorySources = {
+    waitForSettlement: waitForSettlement ?? (async () => { throw new Error("unexpected live run"); }),
     subscribeInvalidation: (sessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
-      if (invalidatesChatSession(change, sessionId)) invalidate(change.reason === "missing");
+      if (invalidatesChatSession(change, sessionId)) invalidate(change.reason);
     }),
     readMemory: () => memory,
-    loadNetwork: () => { events.push("network"); return network.promise; },
+    loadNetwork: (id) => {
+      events.push("network");
+      if (!firstRead && reload) return reload(id);
+      firstRead = false;
+      return network.promise;
+    },
     loadDurable: () => { events.push("durable"); return durable.promise; },
     persist: (_id, value) => { writes.push(value); },
     loadFlowTranscript: () => { events.push("flow"); return flowTranscript.promise; },
@@ -376,3 +382,91 @@ test("missing durable history clears the ownership ref as well as display state"
     assert.deepEqual(f.ownedTurns, []);
   } finally { f.cancel(); }
 });
+
+test("revocation while reattached aborts the wait and prevents a late transcript repaint", async () => {
+  const { invalidateChatAccess } = await import("../chat-access-invalidation.ts");
+  const wake = Promise.withResolvers<void>();
+  let watchSignal: AbortSignal | undefined;
+  const f = fixture({ waitForSettlement: (_session, _runId, signal) => {
+    watchSignal = signal;
+    return wake.promise;
+  } });
+  try {
+    f.network.resolve({ ...payload("visible before revocation"), running: { runId: "active" } });
+    await flush();
+    assert.ok(watchSignal && !watchSignal.aborted);
+    assert.equal(f.turns[0]?.text, "visible before revocation");
+    invalidateChatAccess({ sessionId: "chat", reason: "denied" });
+    assert.ok(watchSignal.aborted);
+    wake.resolve();
+    await flush();
+    assert.deepEqual(f.turns, []);
+    assert.deepEqual(f.ownedTurns, []);
+    assert.equal(f.state, "denied");
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.events.filter(event => event === "network").length, 1);
+  } finally { f.cancel(); }
+});
+
+test("an active read clears stale board context without repainting identical turns", async () => {
+  const saved = payload("Unchanged");
+  const wait = Promise.withResolvers<void>();
+  const f = fixture({ memory: { ...saved, context: { task: null, tasks: [], github: [] } },
+    waitForSettlement: () => wait.promise });
+  try {
+    const painted = f.turns;
+    f.network.resolve({ ...saved, running: { runId: "A" }, context: null });
+    await flush();
+    assert.equal(f.context, null);
+    assert.equal(f.turns, painted);
+  } finally { f.cancel(); wait.resolve(); }
+});
+
+for (const scenario of ["early wake", "lost watch", "replacement observed", "replacement with own queue", "replacement already saved",
+  "unknown run", "cancelled", "failed"] as const) {
+  test(`reattachment queue ownership: ${scenario}`, async t => {
+    const original = scenario === "unknown run" ? null : "A";
+    const replacement = scenario.startsWith("replacement");
+    const active = (runId: string | null): ConversationHistoryPayload =>
+      ({ ...payload("Saved prompt"), running: { runId } });
+    const prompt = { id: "user", role: "user", text: "Prompt", attentionClearOperationId: replacement ? "B" : "A" };
+    const answer = { id: "reply", parentId: prompt.id, role: "assistant", text: "Reply",
+      cancelled: scenario === "cancelled", isError: scenario === "failed" };
+    const saved = { ok: true, conversation: { activeLeafId: answer.id, turns: [prompt, answer] } };
+    const reads = [saved] as ConversationHistoryPayload[];
+    if (scenario === "early wake") reads.unshift(active(original));
+    if (scenario === "replacement observed" || scenario === "replacement with own queue") reads.unshift(active("B"));
+    const f = fixture({
+      queuedRunId: scenario === "replacement with own queue" ? "B" : "A",
+      waitForSettlement: async () => { if (scenario === "lost watch") throw new Error("Disconnected"); },
+      reload: async () => { assert.ok(reads.length); return reads.shift()!; },
+    });
+    try {
+      if (scenario === "lost watch") t.mock.timers.enable({ apis: ["setTimeout"] });
+      f.network.resolve(active(original));
+      await flush();
+      if (scenario === "lost watch") { t.mock.timers.tick(1500); await flush(); }
+      assert.deepEqual(f.turns.map(turn => turn.id), ["user", "reply"]);
+      const natural = scenario === "early wake" || scenario === "lost watch";
+      const expected = natural ? ["reply:A"] : scenario === "replacement with own queue" ? ["reply:B"] : [];
+      assert.deepEqual(f.events.filter(event => event.startsWith("reply:")), expected);
+      assert.equal(f.writes.length, 1);
+    } finally { f.cancel(); }
+  });
+}
+
+for (const status of [401, 403]) {
+  test(`a ${status} settlement refusal removes observed and owned history`, async () => {
+    const f = fixture({ waitForSettlement: async () => { throw new ConversationLoadError("Refused", status); } });
+    try {
+      f.network.resolve({ ...payload("Cached"), running: { runId: "A" } });
+      await flush();
+      assert.deepEqual(f.turns, []);
+      assert.deepEqual(f.ownedTurns, []);
+      assert.equal(f.context, null);
+      assert.equal(f.state, "denied");
+      assert.equal(f.writes.length, 0);
+      assert.deepEqual(f.events.filter(event => event.startsWith("reply:")), []);
+    } finally { f.cancel(); }
+  });
+}

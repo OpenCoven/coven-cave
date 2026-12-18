@@ -1,10 +1,11 @@
 "use client";
 
+import { Card } from "@opencoven/ui/components/ui/card";
 import { memo } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
-import { pluginBadgeState, type MarketplacePlugin } from "@/lib/marketplace-catalog";
-import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
+import { pluginBadgeState, pluginKindPresentation, type MarketplacePlugin } from "@/lib/marketplace-catalog";
+import { MarketplaceEntryButton } from "@/components/marketplace/marketplace-entry-button";
 
 const TRUST_LABEL: Record<string, string> = {
   "official-remote": "Official",
@@ -27,24 +28,6 @@ type Props = {
   onConfigure: (id: string) => void;
 };
 
-function kindIcon(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "ph:books";
-  if (kind === "craft") return "ph:package-bold";
-  if (kind === "mcp") return "ph:plug-bold";
-  if (kind === "api") return "ph:cloud-bold";
-  if (kind === "prompt") return "ph:chat-centered-text";
-  return "ph:sparkle-bold";
-}
-
-function kindLabel(kind: MarketplacePlugin["kind"]) {
-  if (kind === "knowledge-pack") return "Knowledge pack";
-  if (kind === "craft") return "Craft";
-  if (kind === "mcp") return "MCP";
-  if (kind === "api") return "API";
-  if (kind === "prompt") return "Prompts";
-  return "Skill";
-}
-
 // What "Add" actually does differs by kind — the button says so on hover
 // instead of leaving the verb ambiguous.
 function addHelp(kind: MarketplacePlugin["kind"]) {
@@ -59,6 +42,7 @@ function addHelp(kind: MarketplacePlugin["kind"]) {
 function setupEffortLabel(plugin: MarketplacePlugin) {
   if (plugin.unlisted) return { icon: "ph:check-circle" as const, label: "Installed" };
   if (plugin.draft) return { icon: "ph:pencil-simple" as const, label: "Draft" };
+  if (plugin.withdrawn) return { icon: "ph:warning" as const, label: "Withdrawn" };
   if (!plugin.available) return { icon: "ph:warning" as const, label: "Unavailable" };
   if (plugin.requiresSetup && !plugin.configured) {
     const fields = plugin.requiredConfig.length;
@@ -103,31 +87,21 @@ export const MarketplaceCard = memo(function MarketplaceCard({
   onConfigure,
 }: Props) {
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
+  const kind = pluginKindPresentation(plugin.kind, "card");
+  const kindLabel = plugin.unlisted ? "Installed item" : kind.label;
   const setup = setupEffortLabel(plugin);
   const capability = capabilityPreview(plugin);
   const roleFit = roleFitLabel(plugin);
   return (
-    <div className="marketplace-card flex flex-col gap-3">
+    <Card className="marketplace-card flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onOpen(plugin.id)}
-          className="focus-ring flex min-w-0 items-center gap-3 rounded-md text-left"
-        >
-          <MarketplaceLogo
-            id={plugin.id}
-            displayName={plugin.displayName}
-            logo={plugin.logo}
-          />
-          <span className="min-w-0">
-            <span className="block truncate text-[length:var(--text-md)] font-semibold text-[var(--text-primary)]">
-              {plugin.displayName}
-            </span>
-            <span className="block truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-              {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)} · {plugin.author}
-            </span>
-          </span>
-        </button>
+        <MarketplaceEntryButton
+          id={plugin.id}
+          name={plugin.displayName}
+          description={`${kindLabel} · ${plugin.author}`}
+          logo={plugin.logo}
+          onOpen={() => onOpen(plugin.id)}
+        />
         {plugin.kind === "craft" && plugin.draft ? (
           <Button
             variant="secondary"
@@ -192,7 +166,11 @@ export const MarketplaceCard = memo(function MarketplaceCard({
           </Button>
         )}
       </div>
-      <p className="line-clamp-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
+      {plugin.withdrawn ? (
+        <p className="text-[length:var(--text-sm)] text-[var(--text-primary)]">{plugin.withdrawn.reason}</p>
+      ) : (
+        <p className="line-clamp-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
+      )}
       <div
         className="marketplace-card__decision"
         aria-label={`Decision notes: ${setup.label}; ${capability.full}; ${roleFit.full}`}
@@ -209,21 +187,17 @@ export const MarketplaceCard = memo(function MarketplaceCard({
       </div>
       <div className="marketplace-card__meta">
         <span>
-          <Icon name={kindIcon(plugin.kind)} width={11} aria-hidden />{" "}
-          {plugin.unlisted ? "Installed item" : kindLabel(plugin.kind)}
+          <Icon name={kind.icon} width={11} aria-hidden />{" "}
+          {kindLabel}
         </span>
         <span>
           <Icon name={plugin.unlisted ? "ph:folder-open" : "ph:seal-check"} width={11} aria-hidden />{" "}
           {plugin.unlisted ? "Local record" : TRUST_LABEL[plugin.trust] ?? plugin.trust}
         </span>
         {plugin.requiresSetup && plugin.configured ? (
-          <button
-            type="button"
-            onClick={() => onConfigure(plugin.id)}
-            className="focus-ring hover:text-[var(--text-primary)]"
-          >
-            <Icon name="ph:check-circle" width={11} aria-hidden /> Configured
-          </button>
+          <Button variant="ghost" size="xs" leadingIcon="ph:check-circle" onClick={() => onConfigure(plugin.id)}>
+            Configured
+          </Button>
         ) : null}
         {state === "needs-setup" ? (
           <span className="text-[var(--text-primary)]">
@@ -231,6 +205,6 @@ export const MarketplaceCard = memo(function MarketplaceCard({
           </span>
         ) : null}
       </div>
-    </div>
+    </Card>
   );
 });

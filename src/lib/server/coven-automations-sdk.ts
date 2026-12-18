@@ -9,6 +9,12 @@ import { callDaemonBytes, type DaemonByteRequest } from "../coven-daemon.ts";
 const LARGE_RESPONSE_BYTES = 1_048_576;
 const RESPONSE_BYTES = 16_384;
 
+export function automationErrorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+    ? error.code
+    : undefined;
+}
+
 function readResponseBytes(action: string): number {
   if (action === "coven.automations.definition.list.v1" || action === "coven.automations.runs") return 4_194_304;
   if (action === "coven.automations.definition.get.v1" || action === "coven.automations.run.get.v1"

@@ -1,4 +1,5 @@
 import type { ChatAttachment } from "@/lib/chat-attachments";
+import type { PsycheObservationReference } from "@/lib/psyche-observation";
 import type {
   AgenticRecommendation,
   AgenticVerificationCheck,
@@ -15,6 +16,19 @@ export type CardLifecycle =
   | "completed"
   | "failed"
   | "cancelled";
+
+/**
+ * Old cards predate the lifecycle machine. Map their column `status` to the
+ * closest lifecycle state so visuals look sane the first time a user opens
+ * the Board after upgrading.
+ */
+export function lifecycleForStatus(status: CardStatus): CardLifecycle {
+  if (status === "running") return "running";
+  if (status === "review") return "review";
+  if (status === "done") return "completed";
+  if (status === "blocked") return "failed";
+  return "queued";
+}
 
 export type CardStep = {
   id: string;        // nanoid — stable across edits
@@ -63,6 +77,8 @@ export type TaskDependency = {
   state: TaskDependencyState;
   origin: TaskRecordOrigin;
   createdAt: string;
+  waitStartedAt?: string | null;
+  followUpAt?: string | null;
   resolvedAt?: string | null;
   resolvedBy?: string | null;
   /** Required to leave `unresolved`: what proves it. */
@@ -89,6 +105,7 @@ export type TaskNextStep = {
 };
 
 export type TaskOrchestrationAuditEntry = {
+  automated?: boolean;
   taskId: string;
   resolvedDependencyId: string;
   previousNextStep: TaskNextStep | null;
@@ -268,7 +285,32 @@ export type CardAsanaLink = {
   updatedAt?: string;
 };
 
+export type PreparedTaskHandoff = {
+  id: string;
+  marker?: string;
+  state: "prepared";
+  sender: string;
+  recipient: string;
+  instruction: string;
+  preparedAt: string;
+};
+
+export type TaskClaim = {
+  id: string;
+  subject: string;
+  operatorVerifiedWithoutSource?: true;
+  state: "claimed" | "acknowledged" | "verified";
+  source: string;
+  observer: string;
+  observedAt: string;
+  revision: string;
+};
+
 export type Card = {
+  claims?: TaskClaim[];
+  handoff?: PreparedTaskHandoff;
+  /** Opaque association only. Psyche remains the canonical owner of this record. */
+  psycheObservation?: PsycheObservationReference;
   id: string;
   title: string;
   notes: string;

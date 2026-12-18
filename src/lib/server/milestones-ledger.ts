@@ -1,3 +1,4 @@
+import { runProcessWrite } from "./keyed-transaction-lock.ts";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "../coven-paths.ts";
@@ -22,16 +23,8 @@ type LedgerFile = {
 // Serialize read-modify-write like withInboxLock / withPrefsLock: two
 // concurrent POSTs (e.g. two open windows both noticing the same crossing)
 // must not double-award. Attached to globalThis to survive dev hot-reloads.
-declare global {
-  // eslint-disable-next-line no-var
-  var __milestonesWriteChain: Promise<unknown> | undefined;
-}
-
 function withLedgerLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalThis.__milestonesWriteChain ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  globalThis.__milestonesWriteChain = next.catch(() => undefined);
-  return next;
+  return runProcessWrite("__milestonesWriteChain", fn);
 }
 
 export async function loadLedger(): Promise<Record<string, string>> {

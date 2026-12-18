@@ -22,6 +22,12 @@ assert.match(
   "the sessions poll is unchanged in this phase",
 );
 
+assert.equal(
+  [...workspace.matchAll(/fetch\(`\/api\/sessions\/list\?\$\{params\.toString\(\)\}`/g)].length,
+  1,
+  "Workspace uses one session-list request per refresh",
+);
+
 assert.match(
   board,
   /useCaveEventPlane\("board", \(event\) => \{[\s\S]*?invalidateSurfaceResourcesFor\(event, "board:cards"\);\s*if \(interactingRef\.current\) \{\s*boardEventDirtyRef\.current = true;\s*return;\s*\}\s*void load\(\{ quiet: true, force: true \}\);\s*\}\);/,

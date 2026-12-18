@@ -38,11 +38,13 @@ assert.match(identity, /if \(!dirty\) return;/, "unchanged identity fields do no
 assert.match(identity, /setDraft\(""\);\s*if \(hasOverride\) onReset\(\)/, "empty identity drafts settle without a false reset");
 
 assert.match(brain, /showSettingsSavedToast\(\)/, "familiar auto-saves show visible feedback");
-assert.equal(
-  (chat.match(/showSettingsSavedToast\(\)/g) ?? []).length,
-  2,
-  "both chat policy auto-save paths show visible feedback",
+assert.match(
+  chat,
+  /const persistPolicy = useCallback\([\s\S]*?if \(!json\.ok\) throw new Error[^\n]*\n\s*setSaveState\("idle"\);\s*showSettingsSavedToast\(\)/,
+  "the shared chat policy save announces a successful write",
 );
+assert.match(chat, /persistPolicy\(\{ chatAutoArchive: patch \}/, "chat auto-archive uses the shared save");
+assert.match(chat, /persistPolicy\(\{ chatAutoRename: patch \}/, "chat auto-rename uses the shared save");
 assert.ok(
   (look.match(/showSettingsSavedToast\(\)/g) ?? []).length >= 3
     && (look.match(/showSettingsSavedAfterPreferencesFlush\(\)/g) ?? []).length >= 1,

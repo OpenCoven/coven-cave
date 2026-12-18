@@ -21,16 +21,11 @@ assert.match(executor, /extractFlowCustomData/, "run records should persist save
 assert.match(executor, /flowRunRedactsData\(flow, options\.mode \?\? "manual"\)/, "run records should resolve execution-data redaction from the flow policy");
 assert.match(executor, /redacted: true/, "run records should mark redacted executions in history");
 
-assert.match(flows, /export async function runFlow\(id: string, targetNodeId\?: string, flowSnapshot\?: FlowDoc\)/);
-assert.match(flows, /flowSnapshot\?: FlowDoc/, "client run helper should accept an original workflow snapshot");
-assert.match(flows, /body: JSON\.stringify\(\{ id, targetNodeId, flowSnapshot \}\)/, "client run helper should post snapshot retry data");
 assert.match(flows, /flowSnapshot\?: FlowDoc/, "FlowRunRecord should store the original workflow snapshot");
 assert.match(flows, /mode\?: FlowExecutionMode/, "FlowRunRecord should store the execution mode");
 assert.match(flows, /customData\?: Record<string, string>/, "FlowRunRecord should store saved custom execution data");
 assert.match(flows, /redacted\?: boolean/, "FlowRunRecord should mark executions whose node data was not saved");
 
-// (FlowView/NDV client pins left with the retired components — cave-c3yt.
-// The route/executor/flows-lib contracts above are the live surface: the
-// flow engine still powers /api/flows + webhooks.)
+// The flow engine still powers the API and webhooks after editor retirement.
 
 console.log("flows run route.test.ts: ok");

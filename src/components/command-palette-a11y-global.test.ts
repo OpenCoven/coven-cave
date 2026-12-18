@@ -22,7 +22,7 @@ assert.match(palette, /aria-activedescendant=/, "the active descendant is visibl
 // use-focus-trap saves the previously-focused element on activate and
 // restores it on deactivate; the top-bar input is what opened the palette,
 // so Escape/navigation lands focus back there.
-assert.match(palette, /useFocusTrap\(open, dialogRef, \{ onEscape: closeWithState \}\)/, "focus trap drives Escape close + focus return");
+assert.match(palette, /useFocusTrap\(open, dialogRef, \{ onEscape: closeWithState, cycleTabFocus: true \}\)/, "focus trap drives Escape close + focus return");
 
 // ── Live result counts + alert/status split ────────────────────────────
 assert.match(palette, /role="status"[\s\S]{0,200}?globalResults\.length/, "live result counts are status announcements");

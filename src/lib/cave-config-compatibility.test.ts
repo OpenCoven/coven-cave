@@ -4,12 +4,13 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-const previousHome = process.env.HOME;
 const tempHome = await mkdtemp(path.join(os.tmpdir(), "cave-config-compatibility-"));
-process.env.HOME = tempHome;
+const covenHome = path.join(tempHome, ".coven");
+const caveDir = path.join(covenHome, "cave");
+process.env.COVEN_HOME = covenHome;
+process.env.COVEN_CAVE_HOME = caveDir;
 
 const config = await import("./cave-config.ts");
-const caveDir = path.join(tempHome, ".coven", "cave");
 const configPath = path.join(caveDir, "config.json");
 const statePath = path.join(caveDir, "state.json");
 
@@ -52,7 +53,5 @@ try {
 
   console.log("cave-config-compatibility.test.ts: ok");
 } finally {
-  if (previousHome === undefined) delete process.env.HOME;
-  else process.env.HOME = previousHome;
   await rm(tempHome, { recursive: true, force: true });
 }

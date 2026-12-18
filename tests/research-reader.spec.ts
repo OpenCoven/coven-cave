@@ -166,9 +166,14 @@ async function openReader(
     await expect(page.locator(".research-desk")).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 90_000 });
 
-  // The selected run starts with evidence collapsed. Follow its disclosure
-  // before opening the Findings artifact in the lazy reader.
-  await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
+  // Below 1600px the selected run starts with evidence collapsed; wider, it
+  // starts open (#6922). Follow the disclosure only when it is closed, then
+  // open the Findings artifact in the lazy reader.
+  if ((page.viewportSize()?.width ?? 0) < 1600) {
+    await page.getByRole("button", { name: /^Open the evidence inspector/ }).click();
+  } else {
+    await expect(page.getByLabel("Run evidence and links")).toBeVisible();
+  }
   await page.getByRole("tablist", { name: "Rail contents" })
     .getByRole("tab", { name: /^Artifacts/ }).click();
   await page.getByRole("button", { name: "View Findings" }).click();
@@ -1212,7 +1217,7 @@ test("final report stays readable and prints the complete document", async ({ pa
     ] }],
   });
   await expect(page.locator(".rr-codeblock .cm-mermaid-diagram")).toBeVisible();
-  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["tide", "dark"]]) {
+  for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.mode = mode;

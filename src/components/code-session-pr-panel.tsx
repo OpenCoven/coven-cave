@@ -14,6 +14,7 @@
  * /api/github/{checks,comments,review,merge,resolve-thread}.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import { readGitHubWriteAnswer, isUncertainGitHubWrite, UNREADABLE_GITHUB_WRITE_ANSWER } from "@/lib/github-write-answer";
 import { Icon } from "@/lib/icon";
@@ -27,6 +28,7 @@ import { codeSessionBranch, codeSessionWorkRoot } from "@/lib/code-surface";
 import type { PullRequestSummary } from "@/lib/pr-management";
 import type { MergedPrRef, ReadyIssue } from "@/lib/work-queue";
 import type { SessionPullRequestContext, SessionRow } from "@/lib/types";
+import { OWN_PR_REVIEW_NOTE } from "@/lib/own-pr-review";
 
 const STAGE_POLL_MS = 60_000;
 const CHECKS_POLL_MS = 30_000;
@@ -150,7 +152,7 @@ function StageStrip({ snapshot }: { snapshot: StageSnapshot }) {
         );
         return (
           <span key={step.key} className="flex shrink-0 items-center gap-1">
-            {i > 0 ? <span aria-hidden className="mx-0.5 text-[var(--border-strong)]">→</span> : null}
+            {i > 0 ? <Icon name="ph:arrow-right" className="mx-0.5 text-[var(--border-strong)]" /> : null}
             {step.url ? (
               <a
                 className="focus-ring flex items-center gap-1 rounded px-0.5 transition-colors hover:text-[var(--text-primary)]"
@@ -204,6 +206,9 @@ type ChecksState =
       /** Legacy commit statuses, listed and counted with the runs (#5795). */
       statuses: PrCommitStatus[];
       sha: string | null;
+      /** You wrote this PR (#5930): GitHub refuses the author's approval, so
+       *  the actions offer Comment only. null = unknown. */
+      viewerIsAuthor: boolean | null;
     }
   | { phase: "error" };
 
@@ -225,7 +230,14 @@ function usePrChecks(repo: string, number: number): [ChecksState, () => void] {
           signal: AbortSignal.timeout(CHECKS_TIMEOUT_MS),
         });
         const data = (await res.json().catch(() => null)) as
-          | { ok: true; rollup: CheckSummary; runs: CheckRunDetail[]; statuses?: PrCommitStatus[]; sha?: string | null }
+          | {
+              ok: true;
+              rollup: CheckSummary;
+              runs: CheckRunDetail[];
+              statuses?: PrCommitStatus[];
+              sha?: string | null;
+              viewerIsAuthor?: boolean | null;
+            }
           | { ok: false }
           | null;
         if (cancelled) return;
@@ -240,6 +252,7 @@ function usePrChecks(repo: string, number: number): [ChecksState, () => void] {
           runs: data.runs ?? [],
           statuses: data.statuses ?? [],
           sha: data.sha ?? null,
+          viewerIsAuthor: typeof data.viewerIsAuthor === "boolean" ? data.viewerIsAuthor : null,
         });
       } catch {
         if (!cancelled) setState((prev) => (samePr(prev) ? prev : { phase: "error" }));
@@ -290,9 +303,9 @@ function ChecksSection({ state, onRetry }: { state: ChecksState; onRetry: () => 
         <p className="flex items-center gap-2 text-[length:var(--text-xs)] text-[var(--text-muted)]">
           Couldn’t load checks.
           {/* Not a dead end (#5756): review and merge wait on these checks. */}
-          <button type="button" className="focus-ring underline" onClick={onRetry}>
+          <CovenButton variant="link" density="compact" onClick={onRetry}>
             Retry
-          </button>
+          </CovenButton>
         </p>
       ) : rows.length === 0 ? (
         <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">No checks reported.</p>
@@ -558,6 +571,9 @@ function ActionsSection({
   const [confirmMerge, setConfirmMerge] = useState(false);
   const mergeable = (prState ?? "open").toLowerCase() === "open";
   const headSha = checks.phase === "ready" ? checks.sha : null;
+  // Your own PR (#5930): GitHub rejects the author's approval, so Approve is
+  // not offered and one line says why. Unknown keeps it.
+  const ownPull = checks.phase === "ready" && checks.viewerIsAuthor === true;
   // Review and merge both act on the head the checks above ran on, so both
   // wait for it (#5751 review): an unpinned review lands on whatever commit
   // is current, not the one whose checks were shown.
@@ -645,6 +661,11 @@ function ActionsSection({
     }
   }
 
+  // Review and merge act on an open PR only (#6913): Comment and Approve
+  // stayed on a merged PR. The header above prints its state and links to
+  // GitHub.
+  if (!mergeable) return null;
+
   return (
     <section aria-label="Review and merge" className="flex flex-col gap-2">
       <h3 className="text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
@@ -652,7 +673,7 @@ function ActionsSection({
       </h3>
       <textarea
         className="focus-ring-inset min-h-16 w-full resize-y rounded border border-[var(--border-hairline)] bg-transparent px-2.5 py-1.5 text-[length:var(--text-xs)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        placeholder="Review comment (optional for approve)…"
+        placeholder={ownPull ? "Review comment…" : "Review comment (optional for approve)…"}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         disabled={busy != null}
@@ -667,32 +688,33 @@ function ActionsSection({
         >
           {busy === "comment" ? "Posting…" : "Comment"}
         </Button>
-        <Button
-          size="sm"
-          disabled={busy != null || headBlocked != null}
-          aria-describedby={headBlocked ? "code-pr-merge-blocked" : undefined}
-          onClick={() => review("APPROVE")}
-        >
-          {busy === "approve" ? "Approving…" : "Approve"}
-        </Button>
-        <span className="ml-auto" />
-        {mergeable ? (
+        {ownPull ? null : (
           <Button
             size="sm"
-            disabled={busy != null || mergeBlocked != null}
-            aria-describedby={mergeBlocked ? "code-pr-merge-blocked" : undefined}
-            onClick={merge}
+            disabled={busy != null || headBlocked != null}
+            aria-describedby={headBlocked ? "code-pr-merge-blocked" : undefined}
+            onClick={() => review("APPROVE")}
           >
-            {busy === "merge" ? "Merging…" : confirmMerge ? "Confirm squash merge" : "Squash merge"}
+            {busy === "approve" ? "Approving…" : "Approve"}
           </Button>
-        ) : null}
+        )}
+        <span className="ml-auto" />
+        <Button
+          size="sm"
+          disabled={busy != null || mergeBlocked != null}
+          aria-describedby={mergeBlocked ? "code-pr-merge-blocked" : undefined}
+          onClick={merge}
+        >
+          {busy === "merge" ? "Merging…" : confirmMerge ? "Confirm squash merge" : "Squash merge"}
+        </Button>
         {confirmMerge && busy == null ? (
           <Button size="sm" variant="ghost" onClick={() => setConfirmMerge(false)}>
             Cancel
           </Button>
         ) : null}
       </div>
-      {(mergeable && mergeBlocked) || headBlocked ? (
+      {ownPull ? <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{OWN_PR_REVIEW_NOTE}</p> : null}
+      {mergeBlocked ? (
         <p id="code-pr-merge-blocked" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
           {mergeBlocked}
         </p>
@@ -740,7 +762,20 @@ function PrReviewBlock({
   );
 }
 
-export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
+export function CodeSessionPrPanel({
+  row,
+  mergedPrKey: deskMergedPrKey = null,
+  onMerged: onDeskMerged,
+}: {
+  row: SessionRow;
+  /** The PR the desk knows was merged here, `repo#number` (#6913). The desk
+   *  holds it so its header chip says merged in the same render as this tab,
+   *  and so it outlives a switch to another rail tab. */
+  mergedPrKey?: string | null;
+  /** The merge landed: the desk records the PR, in the same update as this
+   *  panel's own notice. */
+  onMerged?: (prKey: string) => void;
+}) {
   const workRoot = codeSessionWorkRoot(row);
   const branch = codeSessionBranch(row);
   const snapshot = useStageSnapshot(workRoot, branch);
@@ -758,7 +793,7 @@ export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
   // session to another PR, the old one's checks, head and armed merge
   // confirmation stayed on screen for the new one.
   const prKey = hasPr && pr ? `${pr.repo}#${pr.number}` : null;
-  const mergedHere = prKey !== null && mergedPrKey === prKey;
+  const mergedHere = prKey !== null && (mergedPrKey === prKey || deskMergedPrKey === prKey);
   const prState = mergedHere ? "merged" : pr?.state;
 
   return (
@@ -799,6 +834,7 @@ export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
             trustedForActions={trustedForActions}
             onMerged={() => {
               setMergedPrKey(prKey);
+              onDeskMerged?.(prKey);
               setActedTick((t) => t + 1);
               // The branch's PR changed: the composer's chip reads it again
               // (#5795), rather than keeping "open" until its next poll.
@@ -810,7 +846,7 @@ export function CodeSessionPrPanel({ row }: { row: SessionRow }) {
               <h2 className="text-[length:var(--text-sm)] font-semibold text-[var(--text-primary)]">
                 Actions
               </h2>
-              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-muted)] p-3 text-[length:var(--text-xs)] text-[var(--text-muted)]">
+              <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-3 text-[length:var(--text-xs)] text-[var(--text-muted)]">
                 This PR was detected from the chat transcript, so it is shown for reference only.
                 Review and merge actions stay disabled until a PR is resolved from this session&apos;s work branch.
               </div>

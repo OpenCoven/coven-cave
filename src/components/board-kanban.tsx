@@ -11,6 +11,7 @@ import type { CaveProject } from "@/lib/cave-projects";
 import { NO_PROJECT_KEY, boardProjectKey, boardProjectLabel, compareBoardProjectSections, visibleStatusSections } from "@/lib/board-sections";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
+import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
 import type { GroupBy } from "@/components/board-table";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -49,6 +50,7 @@ type Props = {
   selectMode?: boolean;
   isSelected?: (id: string) => boolean;
   onToggleSelect?: (id: string) => void;
+  onClearDone?: (cards: Card[]) => void;
   onNewCard: (status: CardStatus) => void;
   /** Per-status WIP limits + setter. Shown/edited in status-grouping mode,
       where a column's count is the unambiguous total for that status. */
@@ -165,7 +167,7 @@ function WipBadge({
   );
 }
 
-export function BoardKanban({ cards, familiars, projects, sessions, groupBy, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
+export function BoardKanban({ cards, familiars, projects, sessions, groupBy, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, onClearDone, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<CardStatus | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -309,7 +311,6 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   const resolvedFamiliars = useResolvedFamiliars(familiars, { includeArchived: true });
   const familiarById = useMemo(() => new Map(resolvedFamiliars.map((f) => [f.id, f])), [resolvedFamiliars]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
-  const showSwimlanes = true;
 
   const grouped = (gc: Card[]) => {
     const m = new Map<CardStatus, Card[]>();
@@ -488,7 +489,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
     setCollapsedGroups((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
   return (
-    <div ref={rootRef} style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: showSwimlanes ? "auto" : "hidden" }}>
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       {groups.map(({ key, label, cards: gc }) => {
         const isCollapsed = collapsedGroups.has(key);
         const grpGrouped = grouped(gc);
@@ -499,18 +500,19 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
             ? projects.find((p) => p.id === key)
             : undefined;
         const isStatusGroup = groupBy === "status"; // single-group, full-height
-        const isMultiSwimlane = showSwimlanes && !isStatusGroup;
+        const isMultiSwimlane = !isStatusGroup;
         return (
           <div key={key} className={isMultiSwimlane ? "board-swimlane" : ""} style={isMultiSwimlane ? {} : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-            {showSwimlanes && (
+            {/* Status grouping is the whole board, so it has nothing to fold. */}
+            {isMultiSwimlane && (
               <div className="board-swimlane-header">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   className="board-swimlane-toggle focus-ring"
                   onClick={() => toggleGroup(key)}
                   aria-expanded={!isCollapsed}
                 >
-                  <Icon name={isCollapsed ? "ph:caret-right" : "ph:caret-down"} width={10} />
+
                   {laneProject ? (
                     <ProjectAvatar
                       name={laneProject.name}
@@ -522,26 +524,24 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
                   {label}
                   <span className="board-swimlane-badge">{gc.length}</span>
                 </button>
-                {isMultiSwimlane && (
-                  <div className="board-swimlane-scroll-group">
-                    <button
-                      type="button"
-                      className="board-swimlane-scroll-btn"
-                      aria-label="Scroll lane left"
-                      onClick={(e) => { e.stopPropagation(); scroll(key, -1); }}
-                    >
-                      <Icon name="ph:arrow-left-bold" width={10} />
-                    </button>
-                    <button
-                      type="button"
-                      className="board-swimlane-scroll-btn"
-                      aria-label="Scroll lane right"
-                      onClick={(e) => { e.stopPropagation(); scroll(key, 1); }}
-                    >
-                      <Icon name="ph:arrow-right-bold" width={10} />
-                    </button>
-                  </div>
-                )}
+                <div className="board-swimlane-scroll-group">
+                  <button
+                    type="button"
+                    className="board-swimlane-scroll-btn"
+                    aria-label="Scroll lane left"
+                    onClick={(e) => { e.stopPropagation(); scroll(key, -1); }}
+                  >
+                    <Icon name="ph:arrow-left-bold" width={10} />
+                  </button>
+                  <button
+                    type="button"
+                    className="board-swimlane-scroll-btn"
+                    aria-label="Scroll lane right"
+                    onClick={(e) => { e.stopPropagation(); scroll(key, 1); }}
+                  >
+                    <Icon name="ph:arrow-right-bold" width={10} />
+                  </button>
+                </div>
               </div>
             )}
             {!isCollapsed && (
@@ -575,6 +575,10 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
                             <WipBadge status={col.id} count={rows.length} limit={wipLimit} onSet={onSetWipLimit!} />
                           ) : (
                             <span className="board-kanban-column-count">{rows.length}</span>
+                          )}
+                          {col.id === "done" && onClearDone && (
+                            <IconButton icon="ph:trash" aria-label="Clear done tasks" title="Clear done tasks"
+                              disabled={rows.length === 0} onClick={() => onClearDone(rows)} />
                           )}
                           <button
                             type="button"

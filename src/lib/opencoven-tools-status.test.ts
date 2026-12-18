@@ -63,7 +63,6 @@ if (process.platform !== "win32") {
     const failed = await discoverOpenCovenTool(OPEN_COVEN_TOOLS[0], { env: lookupEnv });
     assert.equal(failed.error, "lookup-failed");
     const { openCovenToolPresentation } = await import("./opencoven-tools-state.ts");
-    const { openCovenToolActionTargets, openCovenToolsPrimaryActionLabel } = await import("./opencoven-tools-install.ts");
     const { covenCliReadinessStep, onboardingStatusPayload } = await import("./onboarding-status-probes.ts");
     const { toolStatusText } = await import("./opencoven-tools-status-display.ts");
     for (const status of [
@@ -73,8 +72,6 @@ if (process.platform !== "win32") {
       assert.equal(status.discoveryError, "lookup-failed");
       assert.equal(status.state, "unavailable");
       assert.equal(openCovenToolPresentation(status).action, null);
-      assert.deepEqual(openCovenToolActionTargets([status]), []);
-      assert.match(openCovenToolsPrimaryActionLabel([status]), /unavailable/i);
       assert.doesNotMatch(toolStatusText(status), /not found|up to date/i);
       const step = covenCliReadinessStep(status, { state: "absent" });
       assert.equal(step.state, "unavailable");
@@ -86,7 +83,6 @@ if (process.platform !== "win32") {
     const status = composeOpenCovenToolStatus(OPEN_COVEN_TOOLS[0], absent, latestUnavailable);
     assert.equal(status.state, "missing");
     assert.equal(openCovenToolPresentation(status).action, "install");
-    assert.deepEqual(openCovenToolActionTargets([status]), ["coven-cli"]);
   } finally { await rm(lookupRoot, { recursive: true, force: true }); }
 }
 

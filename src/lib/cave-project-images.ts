@@ -11,19 +11,14 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { createStoreBroadcast } from "./store-broadcast.ts";
 import { avatarStorage } from "@/lib/avatar-idb";
-import { MAX_FAMILIAR_IMAGE_DATAURL_BYTES } from "./cave-familiar-images.ts";
+import { avatarImageRejection } from "./avatar-image-policy.ts";
 import { normalizeProjectRoot } from "./cave-projects-types.ts";
 
 const CHANNEL_NAME = "cave:project-images";
 const STORAGE_FULL_REASON = "Cave avatar storage full. Remove an image to free space.";
 const REMOVE_FAILED_REASON = "Couldn’t remove the project icon. Try again.";
-const ALLOWED_MIMES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/svg+xml",
-]);
 
 export type ProjectImage = {
   dataUrl: string;
@@ -43,26 +38,14 @@ const listeners = new Set<() => void>();
 function notify() { for (const fn of listeners) fn(); }
 
 // Cross-window sync — writes broadcast and other windows re-read IndexedDB.
-let channel: BroadcastChannel | null = null;
-function ensureChannel(): void {
-  if (channel || typeof BroadcastChannel === "undefined") return;
-  channel = new BroadcastChannel(CHANNEL_NAME);
-  channel.onmessage = () => {
-    hydration = null;
-    void ensureHydrated();
-  };
-  // Node's global BroadcastChannel holds the event loop open — unref so test
-  // processes can exit. Browsers have no unref; the optional call is a no-op.
-  (channel as { unref?: () => void }).unref?.();
-}
-function broadcast(): void {
-  ensureChannel();
-  channel?.postMessage("changed");
-}
+const updates = createStoreBroadcast<"changed">(CHANNEL_NAME, () => {
+  hydration = null;
+  void ensureHydrated();
+});
 
 async function hydrate(): Promise<void> {
   if (typeof window === "undefined") return;
-  ensureChannel();
+  updates.listen();
   const map = await avatarStorage().getAll("projectAvatars");
   cached = Object.keys(map).length > 0 ? map : EMPTY;
   notify();
@@ -76,12 +59,8 @@ function ensureHydrated(): Promise<void> {
 if (typeof window !== "undefined") void ensureHydrated();
 
 export async function setProjectImage(root: string, image: { dataUrl: string; mime: string }): Promise<SetResult> {
-  if (!ALLOWED_MIMES.has(image.mime)) {
-    return { ok: false, reason: "Unsupported format. Use PNG, JPEG, WebP, or SVG." };
-  }
-  if (image.dataUrl.length > MAX_FAMILIAR_IMAGE_DATAURL_BYTES) {
-    return { ok: false, reason: "Image too large (max 2MB)." };
-  }
+  const reason = avatarImageRejection(image);
+  if (reason) return { ok: false, reason };
   await ensureHydrated();
   const key = normalizeProjectRoot(root);
   const entry: ProjectImage = { dataUrl: image.dataUrl, mime: image.mime, updatedAt: new Date().toISOString() };
@@ -94,7 +73,7 @@ export async function setProjectImage(root: string, image: { dataUrl: string; mi
   }
   cached = { ...cached, [key]: entry };
   notify();
-  broadcast();
+  updates.send("changed");
   return { ok: true };
 }
 
@@ -113,7 +92,7 @@ export async function clearProjectImage(root: string): Promise<SetResult> {
   delete next[key];
   cached = Object.keys(next).length > 0 ? next : EMPTY;
   notify();
-  broadcast();
+  updates.send("changed");
   return { ok: true };
 }
 
@@ -136,7 +115,7 @@ export async function moveProjectImage(fromRoot: string, toRoot: string): Promis
   } catch { /* both keys persisted — snapshot mirrors storage */ }
   cached = next;
   notify();
-  broadcast();
+  updates.send("changed");
 }
 
 function subscribe(fn: () => void): () => void {

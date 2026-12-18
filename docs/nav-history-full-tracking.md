@@ -45,7 +45,7 @@ invisible to Back/Forward.
    synthesize a fake "previous" entry.
 3. **Alias modes resolve to a location, not a side effect.** `MODE_ALIASES`
    (`src/lib/workspace-mode.ts:80`) already maps `groupchat`→Chat Group tab,
-   `journal`→Memories Journal, `calendar`→Rituals Calendar,
+   `journal`→Memories Journal, `calendar`→Routines Calendar,
    `familiar-work-queue`→Board Queue, `roles`/`capabilities`→Marketplace
    sections, `code`→`surface:code`. These must produce a `{ mode, tab }` entry
    directly rather than a mode entry plus a silent tab set.
@@ -189,8 +189,8 @@ Every row gets tracked. `kind` picks the semantics from §3.3.
 | Settings mobile drill-down | `settings-shell.tsx:101` (`pickerView`) | list ⇄ section; the in-header Back button must delegate to shell Back |
 | **Board** | `board-view.tsx:88` deep link, strip :1021 | `tab:` tasks, queue |
 | Board card detail | `board-view.tsx` card open → `task-work-cockpit.tsx` | `card:<id>` |
-| **Inbox / Rituals** | `automations-view.tsx:83,130` | `tab:` overview, calendar, crons |
-| Rituals overview pane | `automations-view.tsx:142` | `pane:<id>` |
+| **Inbox / Routines** | `automations-view.tsx:83,130` | `tab:` overview, calendar, crons |
+| Routines overview pane | `automations-view.tsx:142` | `pane:<id>` |
 | **Marketplace** | `marketplace-view.tsx:97,702`; `marketplace/marketplace-view-model.ts:11` | `section:` browse, crafts, roles, skills, build, capabilities |
 | Marketplace selection | `marketplace-view.tsx:119` (`selected`) | `item:<id>` |
 | Craft create drawer | `marketplace/craft-create-drawer.tsx:83,84` | `mode:` describe/extract, `step:` select/… |
@@ -264,10 +264,10 @@ and `CodeQL` green.
    standalone shells working Back/Forward at all; they have no Workspace above
    them to own a mode stack. **Remaining:** the familiar studio tabs and the
    mobile drill-down (`pickerView`).
-4. ✅ **Board, Inbox/Rituals, Marketplace** — the three surfaces reachable by
+4. ✅ **Board, Inbox/Routines, Marketplace** — the three surfaces reachable by
    alias deep link, so users arrived with no way back. Tasks/Queue,
    Overview/Calendar/Crons, and the Marketplace sections all record.
-   **Remaining:** the card/plugin/craft detail drill-downs and the Rituals
+   **Remaining:** the card/plugin/craft detail drill-downs and the Routines
    overview pane.
 5. ✅ **Grimoire view.** The subtlety worth keeping: the alias funnel records a
    mode entry only when the destination differs from the current one, and Graph
@@ -312,14 +312,14 @@ and `CodeQL` green.
   `use-surface-history.test.ts` covering push-vs-replace, coalescing windows,
   and restore-without-re-push.
 - **Per-surface.** Each conversion adds coverage alongside the existing
-  convention (`chat-surface-projects-tab.test.ts`,
+  convention (`familiar-projects-section.test.ts`,
   `settings-section-tabs.test.ts`, `research-desk-tabs.test.ts`,
   `workspace-sessions-navigation.test.ts`, `familiar-analytics-navigation.test.ts`).
 - **E2E.** `E2E (Playwright)` runs daemon-less (`COVEN_CAVE_E2E=1`), so specs
   must be self-contained: dismiss onboarding with `cave:onboarding:dismissed=1`
   and drive surfaces via `page.route(...)` API mocks rather than a live daemon.
   Cover at minimum:
-  - Chat → Projects → Canvas → Back → Projects → Back → Sessions → Back → exits Chat; Forward retraces the whole path.
+  - Familiar → Projects → MCP → Back → Projects → Back → Identity; Forward retraces the whole path. (Chat has no section strip since #6731; leaving Group chat with the Group button is its one tracked step.)
   - Settings → Appearance → a sub-tab → Back twice returns to the section list.
   - Deep link to `?mode=calendar` → Back does **not** land on a synthesized entry and does not leave the app.
   - Open a modal → Back closes it and leaves the underlying location untouched.

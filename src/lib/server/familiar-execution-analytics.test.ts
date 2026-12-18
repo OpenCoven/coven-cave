@@ -120,6 +120,11 @@ function historicalConversation(): ConversationFile {
   };
 }
 
+test("an old Flow origin keeps its execution attempt with an unspecified origin", () => {
+  const legacy = snapshot({ execution: { kind: "assistant-response", origin: "flow" } });
+  assert.equal(legacy.execution.origin, undefined);
+});
+
 test("append/read ledger is idempotent and ignores unsupported record versions", async () => {
   const value = snapshot();
   assert.equal(await appendExecutionAttemptSnapshots("cody", [value]), 1);

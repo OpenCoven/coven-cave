@@ -238,7 +238,6 @@ async function downloadInto(directory, next) {
 export function renderFontsModule(manifest) {
   const byId = new Map(manifest.families.map((family) => [family.id, family]));
   const sections = [];
-  const subsetFaces = [];
   const stacks = [];
   let group = null;
   for (const spec of FAMILIES) {
@@ -266,7 +265,6 @@ export function renderFontsModule(manifest) {
     const subsetIds = [];
     for (const entry of family.otherSubsets ?? []) {
       const id = `${spec.id}${pascal(entry.subset)}`;
-      subsetFaces.push(id);
       subsetIds.push(id);
       lines.push(`const ${id} = localFont({`);
       lines.push("  src: [");
@@ -304,11 +302,6 @@ ${FAMILIES.map((spec) => `  ${spec.id},`).join("\n")}
 
 /** Space-joined \`.variable\` classes for the root <html> element. */
 export const fontVariables = ALL_FONTS.map((f) => f.variable).join(" ");
-
-/** Non-latin subsets. Referenced so their @font-face rules always ship. */
-export const vendoredSubsetFaces = [
-${subsetFaces.map((id) => `  ${id},`).join("\n")}
-];
 
 type LoadedFont = { style: { fontFamily: string } };
 

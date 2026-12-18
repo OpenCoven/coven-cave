@@ -1,3 +1,4 @@
+import { readStoredStringArray } from "./local-json-storage.ts";
 import type { PromptOption } from "./slash-prompt.ts";
 
 // Prompt-template preferences (cave-jg6k): favorites and a most-recently-used
@@ -11,20 +12,6 @@ export const PROMPT_RECENTS_KEY = "cave:prompt-recents:v1";
 /** MRU cap — recents beyond this fall off the end. */
 export const PROMPT_RECENTS_MAX = 8;
 
-function readStringArray(key: string): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === null) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 function writeStringArray(key: string, value: readonly string[]): void {
   if (typeof window === "undefined") return;
   try {
@@ -36,7 +23,7 @@ function writeStringArray(key: string, value: readonly string[]): void {
 
 /** Read favorite template ids; survives SSR and corrupt values. */
 export function readPromptFavorites(): string[] {
-  return readStringArray(PROMPT_FAVORITES_KEY);
+  return readStoredStringArray(PROMPT_FAVORITES_KEY);
 }
 
 /** Toggle membership; always returns a new array (state-setter friendly)
@@ -51,7 +38,7 @@ export function togglePromptFavorite(favorites: readonly string[], id: string): 
 
 /** Read the MRU insert list, most recent first. */
 export function readPromptRecents(): string[] {
-  return readStringArray(PROMPT_RECENTS_KEY);
+  return readStoredStringArray(PROMPT_RECENTS_KEY);
 }
 
 /** Record an insert: move-to-front, dedup, cap. Persists and returns the

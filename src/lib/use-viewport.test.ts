@@ -31,11 +31,13 @@ assert.match(
   "useIsCoarsePointer reads (pointer: coarse)",
 );
 
-const ssrGuardCount = (source.match(/typeof window === "undefined"/g) ?? []).length;
-assert.ok(
-  ssrGuardCount >= 3,
-  `each hook must guard typeof window for SSR safety (found ${ssrGuardCount} guards)`,
-);
+assert.match(source, /typeof window === "undefined"/, "visual viewport is SSR-safe");
+assert.match(source, /return useMediaQuery\(MOBILE_QUERY\)/, "mobile viewport uses the shared subscription");
+assert.match(source, /return useMediaQuery\(COARSE_POINTER_QUERY\)/, "coarse pointer uses the shared subscription");
+
+assert.match(source, /useState\(false\)/, "viewport matches default to false");
+assert.match(source, /media\.addEventListener\("change"/, "matches follow live query changes");
+assert.match(source, /media\.removeEventListener\("change"/, "matches remove their listeners");
 
 assert.match(
   source,
@@ -46,17 +48,6 @@ assert.match(
   source,
   /window\.innerHeight/,
   "useVisualViewport falls back to window.innerHeight",
-);
-
-const mqlSubscribe = (source.match(/mql\.addEventListener\(\s*"change"/g) ?? []).length;
-assert.ok(
-  mqlSubscribe >= 2,
-  `useIsMobile + useIsCoarsePointer subscribe to MediaQueryList change events (found ${mqlSubscribe})`,
-);
-const mqlUnsubscribe = (source.match(/mql\.removeEventListener\(\s*"change"/g) ?? []).length;
-assert.ok(
-  mqlUnsubscribe >= 2,
-  `media-query hooks clean up listeners on unmount (found ${mqlUnsubscribe})`,
 );
 
 assert.match(

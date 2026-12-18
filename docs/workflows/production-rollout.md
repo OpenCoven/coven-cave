@@ -181,7 +181,7 @@ gate, it is an absent one, and it would have advanced silently.
     "baselineWaived": false,
     "platforms": ["darwin-aarch64", "windows-x86_64"],
     "missingPlatforms": ["darwin-x86_64", "linux-x86_64"],
-    "baselineFloor": { "clear": true, "versions": { "next": "16.3.8", "sharp": "0.35.5" }, "problems": [] },
+    "baselineFloor": { "clear": true, "versions": { "next": "16.4.3", "sharp": "0.35.5" }, "problems": [] },
     "ready": true
   },
   "metrics": {

@@ -82,7 +82,7 @@ The build and environment gates keep their own codes (`research-not-installed`,
 `research-disabled`); a refused activation does not move the owner.
 
 `stopResearchRuntime` is optional under host contract 2. The shipped package
-(`@opencoven/research` 0.2.0) does not export it, so its outcome today is
+(`@opencoven/research` 0.2.1) does not export it, so its outcome today is
 `unsupported`. Adding the export is the package owner's change: it must clear
 the per-familiar runner leases, cancel retry timers and the active-job
 cancellation monitors, and abort or kill in-flight render children without

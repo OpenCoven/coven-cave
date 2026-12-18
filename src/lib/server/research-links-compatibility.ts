@@ -30,6 +30,7 @@ import {
   validateAndDetachSavedLink,
   writeResearchLinksVerified,
 } from "./research-links-legacy-store.ts";
+import { syncDirectory } from "./atomic-write.ts";
 
 const MIGRATION_DIRECTORY = "migration";
 const PROJECTION_FILE = "research-links-projection.json";
@@ -175,19 +176,6 @@ async function readJsonOptional(target: string): Promise<unknown | null> {
     throw new ResearchLinksCompatibilityError("saved-link migration record is invalid", {
       cause: error,
     });
-  } finally {
-    await handle?.close().catch(() => {});
-  }
-}
-
-async function syncDirectory(directory: string): Promise<void> {
-  let handle: FileHandle | null = null;
-  try {
-    handle = await open(directory, constants.O_RDONLY);
-    await handle.sync();
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "";
-    if (!new Set(["EINVAL", "EISDIR", "ENOTSUP"]).has(code)) throw error;
   } finally {
     await handle?.close().catch(() => {});
   }

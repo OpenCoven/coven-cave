@@ -5,23 +5,12 @@
 // while `blocked` (cannot-proceed) and a needs-approval card with no handlers
 // (a historical marker) render no affordance at all.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { describe, expect, it, vi } from "vitest";
 
 import { AutoStatusCard } from "./auto-status-card";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-function textContent(node: { children?: unknown[] }): string {
-  return (node.children ?? [])
-    .map((child) =>
-      typeof child === "string"
-        ? child
-        : child && typeof child === "object"
-          ? textContent(child as { children?: unknown[] })
-          : "",
-    )
-    .join("");
-}
 
 async function renderCard(
   state: Parameters<typeof AutoStatusCard>[0]["state"],

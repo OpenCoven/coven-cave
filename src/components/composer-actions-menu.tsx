@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+
 import "@/styles/cave-composer.css";
 
 // ComposerActionsMenu — the chat composer's "+" menu, now the shared
@@ -10,7 +12,7 @@ import "@/styles/cave-composer.css";
 // Save as template). The old four stacked sections (Context / Linked Work /
 // Improve / Response) fold into this one compact root menu.
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useRef, useState } from "react";
 import {
   ComposerContextPickers,
   useComposerContextActions,
@@ -39,14 +41,6 @@ import { Icon } from "@/lib/icon";
 import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import type { SkillOption } from "@/lib/slash-skill";
 import type { EnhanceIntent } from "@/lib/prompt-enhancer";
-
-export function ComposerLinkedWorkActions(props: ComposerLinkedWorkActionsProps) {
-  return <LinkedWorkActions {...props} />;
-}
-
-export function ComposerResponseSections(props: ComponentProps<typeof ResponseSections>) {
-  return <ResponseSections {...props} />;
-}
 
 export type ComposerImproveActions = {
   dictation?: {
@@ -110,26 +104,9 @@ export function ComposerActionsMenu({
   const [contextView, setContextView] = useState<ComposerContextView>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const hostRefreshPending = useRef(false);
-  const hostsLoaded = useRef(false);
   const context = useComposerContextActions(contextProps);
-  const { hostOptions, load, removeHost } = useComposerResponseHosts(response.hostValue);
   usePopoverInitialFocus(open, ".composer-actions__panel");
-
-  useEffect(() => {
-    if (!open) return;
-    const force = hostRefreshPending.current;
-    if (hostsLoaded.current && !force) return;
-    hostRefreshPending.current = false;
-    if (force) hostsLoaded.current = false;
-    let cancelled = false;
-    void load(force).then((loaded) => {
-      if (!cancelled && loaded) hostsLoaded.current = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [load, open]);
+  const { hostOptions, removeHost, refreshOnNextOpen } = useComposerResponseHosts(response.hostValue, open);
 
   const closePanel = () => setOpen(false);
   const closeAll = () => {
@@ -161,7 +138,9 @@ export function ComposerActionsMenu({
 
   return (
     <>
-      <button
+      <CovenButton
+        variant="ghost"
+        size="icon"
         ref={triggerRef}
         type="button"
         className={`${isToolsTrigger ? "cave-composer-tools-tab" : "cave-composer-plus"} composer-actions__trigger focus-ring`}
@@ -178,10 +157,9 @@ export function ComposerActionsMenu({
           setOpen(true);
         }}
       >
-        <Icon name={isToolsTrigger ? "ph:sparkle" : "ph:plus"} width="var(--icon-md)" aria-hidden />
-        {isToolsTrigger ? <span>Tools</span> : null}
+        <Icon name={isToolsTrigger ? "ph:wrench" : "ph:circles-three-plus"} width={isToolsTrigger ? "var(--icon-md)" : 18} height={isToolsTrigger ? "var(--icon-md)" : 18} aria-hidden />
         {showIndicator ? <span className="composer-actions__indicator" aria-hidden /> : null}
-      </button>
+      </CovenButton>
 
       <Popover
         open={open}
@@ -238,7 +216,7 @@ export function ComposerActionsMenu({
                 <PopoverSeparator />
                 <AddMenuRow
                   icon="ph:sliders-horizontal"
-                  label="Runtime…"
+                  label="Harness…"
                   hint={context.runtimeName}
                   onSelect={() => openContextPicker("runtime")}
                 />
@@ -292,10 +270,11 @@ export function ComposerActionsMenu({
 
       {connectOpen && (
         <ConnectHostDialog
+          returnFocusTo={triggerRef}
           onClose={() => setConnectOpen(false)}
           onConnected={(host) => {
             response.onHostPick(host);
-            hostRefreshPending.current = true;
+            refreshOnNextOpen();
           }}
         />
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, type IconName } from "@/lib/icon";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost";
@@ -58,7 +59,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(" ");
   const iconWidth = size === "lg" ? 16 : size === "xs" ? 11 : 13;
   return (
-    <button
+    <CovenButton
+      variant={variant === "danger" ? "destructive" : variant === "danger-ghost" ? "destructive-ghost" : variant === "secondary" ? "outline" : variant}
+      density={size === "xs" || size === "sm" ? "compact" : "default"}
       ref={ref}
       type={type}
       className={classes}
@@ -78,6 +81,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           <Icon name={trailingIcon} width={iconWidth} aria-hidden />
         </span>
       ) : null}
-    </button>
+    </CovenButton>
   );
 });

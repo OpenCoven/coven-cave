@@ -191,6 +191,28 @@ describe("fixtures adapter — audit lineage", () => {
     assert.equal(res.meta.verified, true);
   });
 
+  it("one weave audit read carries every thread's own envelope (#6750)", async () => {
+    const res = await adapter.weaveAudit(WEAVE_FRAYED);
+    assert.equal(res.blocked, false);
+    const lineage = res.data?.threads[THREAD_FRAYED];
+    assert.ok(lineage, "the frayed thread has its own envelope");
+    assert.equal(lineage?.blocked, false);
+    assert.deepEqual(lineage?.data?.map((r) => r.id), [4, 2, 1], "same rows as the per-thread read");
+    assert.equal(lineage?.meta.sourceCursor, "ward_audit:4");
+    const weave = await adapter.weave(WEAVE_FRAYED);
+    assert.deepEqual(
+      Object.keys(res.data?.threads ?? {}).sort(),
+      (weave.data?.threads ?? []).map((t) => t.id).sort(),
+      "exactly the weave's threads, no more and no fewer",
+    );
+  });
+
+  it("a weave that can't be read blocks its audit too, never an empty batch", async () => {
+    const res = await adapter.weaveAudit("99999999-9999-4999-8999-999999999999");
+    assert.equal(res.blocked, true);
+    assert.equal(res.why, "not-found");
+  });
+
   it("pagination honors before=<rowid>", async () => {
     const res = await adapter.audit(THREAD_FRAYED, 2);
     assert.deepEqual(
@@ -399,6 +421,41 @@ VALUES
     assert.equal(res.data?.[1]?.wardHash, "22224444");
     assert.equal(res.meta.sourceCursor, "ward_audit:3");
     assert.equal(res.meta.verified, true);
+  });
+
+  it("reads several threads over one connection, each with its own envelope (#6750)", async () => {
+    const adapter = new DaemonThreadsAdapter({
+      call: async () => ({ ok: false, status: 0, data: null }),
+      covenHomeDir: await seededHome(),
+    });
+    const res = await adapter.auditMany([THREAD_FRAYED, "some-other-thread", "no-rows"]);
+    assert.deepEqual(res[THREAD_FRAYED]?.data?.map((r) => r.id), [2, 1]);
+    assert.deepEqual(res["some-other-thread"]?.data?.map((r) => r.id), [3]);
+    assert.equal(res["no-rows"]?.blocked, false, "no rows is a verified empty list");
+    assert.deepEqual(res["no-rows"]?.data, []);
+    for (const envelope of Object.values(res)) assert.equal(envelope.meta.sourceCursor, "ward_audit:3");
+  });
+
+  it("a missing store blocks every thread in the batch, each in its own envelope (R4)", async () => {
+    const adapter = new DaemonThreadsAdapter({
+      call: async () => ({ ok: false, status: 0, data: null }),
+      covenHomeDir: tempDir("phase4-no-store-batch-"),
+    });
+    const res = await adapter.auditMany([THREAD_FRAYED, "other"]);
+    assert.deepEqual(Object.keys(res).sort(), [THREAD_FRAYED, "other"].sort());
+    for (const envelope of Object.values(res)) {
+      assert.equal(envelope.blocked, true);
+      assert.equal(envelope.why, "no-audit-store");
+    }
+  });
+
+  it("blocks the weave audit when the daemon can't list the weave", async () => {
+    const adapter = new DaemonThreadsAdapter({
+      call: async () => ({ ok: false, status: 0, data: null }),
+      covenHomeDir: await seededHome(),
+    });
+    const res = await adapter.weaveAudit(WEAVE_FRAYED);
+    assert.equal(res.blocked, true);
   });
 
   it("blocks with no-audit-store when the store is missing (R4)", async () => {

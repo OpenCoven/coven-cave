@@ -1,16 +1,17 @@
 "use client";
 
+import "@/styles/thread-signal-card.css";
+
 import "@/styles/thread-signal-launch.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { subscribeRightChatFailures } from "@/lib/agents-new-chat";
+import { SignalFixStarted } from "@/components/signal-fix-started";
 import { launchSignalSweep } from "@/lib/signal-sweep-launch";
 import { useSignalSweepAccess } from "@/lib/use-signal-sweep-access";
 import { signalReportScope, signalSweepIdentity } from "@/lib/signal-sweep-identity";
 import { publishBoardChanged } from "@/lib/board-cache-events";
-import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import {
   buildThreadSignalBatchResolutionPrompt,
@@ -71,13 +72,13 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
 
   const [selectedTile, setSelectedTile] = useState<string | null>(() => weakestTileId(tiles));
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const requestedRows = useRef({ reportId: report.id, keys: new Set<string>(), requests: new Map<string, string[]>() });
-  const pendingFailures = useRef<Map<string, string> | null>(null);
+  const requestedRows = useRef({ reportId: report.id, keys: new Set<string>() });
   const [launchRequested, setLaunchRequested] = useState<Set<string>>(() => new Set());
   const [launchError, setLaunchError] = useState<string | null>(null);
   const access = useSignalSweepAccess(report.familiarId);
   const [launchPending, setLaunchPending] = useState(false);
   const [lastTargets, setLastTargets] = useState<ThreadSignalRow[]>([]);
+  const [fixSessionId, setFixSessionId] = useState<string | null>(null);
   const liveReport = useRef<string | null>(report.id);
   liveReport.current = report.id;
   useEffect(() => { liveReport.current = report.id; return () => { liveReport.current = null; }; }, [report.id]);
@@ -101,7 +102,7 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
     setLaunchRequested(new Set());
     setLaunchPending(false);
     setLastTargets([]);
-    pendingFailures.current = null;
+    setFixSessionId(null);
     setTasked(new Set());
     setTaskPending(new Set());
     setDismissed(false);
@@ -125,24 +126,6 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
     announce(`Reflection saved to ${name}'s growth analytics. Open the daily note to continue it.`);
   }, [announce, name, report.id]);
 
-  useEffect(() => {
-    return subscribeRightChatFailures((detail) => {
-      if (!detail || requestedRows.current.reportId !== report.id) return;
-      const keys = requestedRows.current.requests.get(detail.requestId);
-      if (!keys) {
-        // The workspace can refuse asynchronously while the shared launcher
-        // still awaits its receipt commit. Correlate that early failure once
-        // the handoff returns, without surfacing another request's error.
-        if (pendingFailures.current && pendingFailures.current.size < 100) pendingFailures.current.set(detail.requestId, detail.error);
-        return;
-      }
-      requestedRows.current.requests.delete(detail.requestId);
-      for (const key of keys) requestedRows.current.keys.delete(key);
-      setLaunchRequested(new Set(requestedRows.current.keys));
-      setLaunchError(detail.error);
-    });
-  }, [report.id]);
-
   const selected = tiles.find((tile) => tile.id === selectedTile) ?? null;
   const criticals = rows.filter((row) => row.severity === "critical");
   const openCriticals = criticals.filter((row) => !launchRequested.has(rowKey(row)));
@@ -151,31 +134,27 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
   const launch = useCallback(
     async (targets: ThreadSignalRow[], label: string, retry = false) => {
       if (!access.available || launchPending) return;
-      if (requestedRows.current.reportId !== report.id) requestedRows.current = { reportId: report.id, keys: new Set(), requests: new Map() };
+      if (requestedRows.current.reportId !== report.id) requestedRows.current = { reportId: report.id, keys: new Set() };
       targets = targets.filter((row) => retry || !requestedRows.current.keys.has(rowKey(row)));
       if (targets.length === 0) return;
       setLaunchPending(true);
-      pendingFailures.current = new Map();
       setLastTargets(targets);
       // A report without a linkable thread (stored while the id was redacted)
       // opens in the current workspace project rather than failing the lookup.
       const sourceSessionId = selfReportSourceSessionId(report);
       const result = await launchSignalSweep(report.familiarId, targets, {
-        destination: "right-panel",
         ...(sourceSessionId ? { sourceSessionId } : {}),
         origin: "chat" as const,
       }, (accepted) => `${accepted.length === 1 ? buildThreadSignalResolutionPrompt(accepted[0]) : buildThreadSignalBatchResolutionPrompt(accepted)}\n\nSource: ${selfReportSourceLabel(report)}.`, retry, () => liveReport.current === report.id, signalReportScope(report), report.id);
       if (liveReport.current !== report.id) return;
-      const earlyError = result.requestId ? pendingFailures.current?.get(result.requestId) : undefined;
-      pendingFailures.current = null;
       setLaunchPending(false);
-      if (result.ok && result.requestId && !earlyError) {
+      if (result.ok && result.requestId) {
         const keys = targets.filter((row) => result.accepted?.includes(signalSweepIdentity(row, signalReportScope(report)))).map(rowKey);
-        requestedRows.current.requests.set(result.requestId, keys);
         for (const key of keys) requestedRows.current.keys.add(key);
         setLaunchRequested(new Set(requestedRows.current.keys));
       }
-      const error = earlyError ?? (result.ok ? null : result.error);
+      const error = result.ok ? null : result.error;
+      if (result.ok) setFixSessionId(result.sessionId ?? null);
       setLaunchError(error);
       announce(error ?? label, error ? "assertive" : "polite");
     },
@@ -260,10 +239,10 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
           <p role="alert"><strong>Signal fix unavailable. </strong>{access.error}</p>
           <Button size="xs" variant="secondary" onClick={() => void access.refresh()}>Check again</Button>
           </>
-        ) : <p>Signal fixes start in Build. Project access is checked again before sending.</p>}
+        ) : fixSessionId && !launchError ? <SignalFixStarted sessionId={fixSessionId} /> : <p>Fixes start in Build, in their own chat. Project access is checked again before sending.</p>}
       {launchError ? <p role="alert">{launchError}</p> : null}
       {access.available && lastTargets.length > 0 && (launchError || launchRequested.size > 0) ? (
-        <Button size="xs" variant="secondary" loading={launchPending} onClick={() => void launch(lastTargets, "Requested a signal fix after changes.", true)}>Retry fix after changes</Button>
+        <Button size="xs" variant="secondary" loading={launchPending} onClick={() => void launch(lastTargets, "Started the fix again in its own chat.", true)}>Retry fix after changes</Button>
       ) : null}
       </div>
       <div className="tsc-head">
@@ -361,7 +340,7 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
               const tone = row.severity === "critical" ? "crit" : "warn";
               return (
                 <div className="tsc-row" key={key}>
-                  <button
+                  <button data-disclosure-trigger="verb"
                     type="button"
                     className="tsc-row-btn focus-ring-inset"
                     aria-expanded={open}
@@ -372,15 +351,9 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
                       <span className={`tsc-row-kind tsc-tone--${tone}`}>{row.kindLabel}</span>
                       <span className="tsc-row-title">{row.title}</span>
                     </span>
-                    <Icon
-                      name="ph:caret-right"
-                      width={10}
-                      className={`tsc-caret${open ? " tsc-caret--open" : ""}`}
-                      aria-hidden
-                    />
                   </button>
                   {open ? (
-                    <div className="tsc-pop" role="group" aria-label={row.title}>
+                    <div data-disclosure-content="" className="tsc-pop" role="group" aria-label={row.title}>
                       <div className={`tsc-pop-meta tsc-tone--${tone}`}>{row.meta}</div>
                       <p className="tsc-pop-detail">{row.detail}</p>
                       {row.resolution ? (
@@ -395,7 +368,7 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
                             variant="secondary"
                             leadingIcon="ph:lightning-fill"
                             disabled={!access.available || launchPending || launchRequested.has(rowKey(row))}
-                            onClick={() => launch([row], `Requested a Chat panel thread to fix ${row.title}.`)}
+                            onClick={() => launch([row], `Started a fix for ${row.title} in its own chat.`)}
                           >
                             Fix in Build
                         </Button>
@@ -443,8 +416,8 @@ export function ThreadSignalCard({ report, onViewFull, onDismiss, onOpenDailyNot
               launch(
                 openCriticals,
                 openCriticals.length === 1
-                  ? `Requested a Chat panel thread to fix ${openCriticals[0].title}.`
-                  : `Requested one Chat panel thread to fix ${openCriticals.length} critical signals.`,
+                  ? `Started a fix for ${openCriticals[0].title} in its own chat.`
+                  : `Started one chat to fix ${openCriticals.length} critical signals.`,
               )
             }
           >

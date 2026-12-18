@@ -74,11 +74,11 @@ test("a row's state is live only while the read is fresh and the latest attempt 
 test("the list says when rows cannot be trusted to show what is running", () => {
   const fmt = () => "12:00";
   assert.equal(inFlightNote(good, at + 1_000, fmt), null);
-  assert.match(String(inFlightNote({ lastGood: null, latest: "unavailable" }, at, fmt)), /Couldn't read what is running/);
+  assert.match(String(inFlightNote({ lastGood: null, latest: "unavailable" }, at, fmt)), /Live run status is unavailable/);
   assert.match(String(inFlightNote({ ...good, latest: "unavailable" }, at, fmt)), /Row states are from 12:00/);
   assert.match(String(inFlightNote(good, at + 61_000, fmt)), /read at 12:00 and may be out of date/);
   assert.match(String(inFlightNote({ ...good, lastGood: { ...good.lastGood!, truncated: ["due"] } }, at, fmt)), /limit of 100 for due occurrences/);
-  assert.match(String(inFlightNote({ lastGood: null, latest: "unsupported" }, at, fmt)), /doesn't report occurrences/);
+  assert.match(String(inFlightNote({ lastGood: null, latest: "unsupported" }, at, fmt)), /does not report live run status/);
 });
 
 test("Cave's own answer is re-validated in the browser", () => {

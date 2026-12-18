@@ -1,3 +1,4 @@
+import { Icon } from "@/lib/icon";
 import { EnvironmentInspector } from "./EnvironmentInspector";
 import { FamiliarChatTranscript } from "./FamiliarChatTranscript";
 import { FollowUpComposer } from "./FollowUpComposer";
@@ -41,9 +42,9 @@ export function FamiliarChatoutCodexSurface({
           <header className={styles.topBar}>
             <div className={styles.topTitle}>{title}</div>
             <div className={styles.topActions} aria-hidden>
-              <span>▣</span>
-              <span>☷</span>
-              <span>⋯</span>
+              <span><Icon name="ph:files" /></span>
+              <span><Icon name="ph:list" /></span>
+              <span><Icon name="ph:dots-three" /></span>
             </div>
           </header>
           <FamiliarChatTranscript entries={entries} />
@@ -65,15 +66,15 @@ function FauxLeftSidebar() {
   return (
     <aside className={styles.leftSidebar} aria-label="Mock chat navigation">
       <div className={styles.sidebarIconRow}>
-        <span>▢</span>
-        <span>‹</span>
-        <span>›</span>
+        <span><Icon name="ph:sidebar" /></span>
+        <span><Icon name="ph:caret-left" /></span>
+        <span><Icon name="ph:caret-right" /></span>
       </div>
       <nav className={styles.sidebarNav}>
-        <div className={styles.sidebarRow}>✎ <span>New chat</span></div>
-        <div className={styles.sidebarRow}>⌕ <span>Search</span></div>
-        <div className={styles.sidebarRow}>◌ <span>Plugins</span></div>
-        <div className={styles.sidebarRow}>◷ <span>Automations</span></div>
+        <div className={styles.sidebarRow}><Icon name="ph:pencil-simple" /> <span>New chat</span></div>
+        <div className={styles.sidebarRow}><Icon name="ph:magnifying-glass" /> <span>Search</span></div>
+        <div className={styles.sidebarRow}><Icon name="ph:puzzle-piece" /> <span>Plugins</span></div>
+        <div className={styles.sidebarRow}><Icon name="ph:clock" /> <span>Automations</span></div>
       </nav>
       <div className={styles.sidebarSection}>opencoven</div>
       <div className={`${styles.sidebarRow} ${styles.sidebarRowActive}`}>
@@ -83,10 +84,10 @@ function FauxLeftSidebar() {
       <div className={styles.sidebarProject}><span>Review PR 75776</span><span>2w</span></div>
       <div className={styles.sidebarProject}><span>macOS Application Pri…</span><span>5d</span></div>
       <div className={styles.sidebarSection}>Projects</div>
-      <div className={styles.sidebarProject}><span>coven-code</span><span>⌁</span></div>
-      <div className={styles.sidebarProject}><span>open-sesame</span><span>⌁</span></div>
-      <div className={styles.sidebarProject}><span>cast-codes</span><span>⌁</span></div>
-      <div className={styles.sidebarProject}><span>coven-dashboard</span><span>⌁</span></div>
+      <div className={styles.sidebarProject}><span>coven-code</span><span><Icon name="ph:link" /></span></div>
+      <div className={styles.sidebarProject}><span>open-sesame</span><span><Icon name="ph:link" /></span></div>
+      <div className={styles.sidebarProject}><span>cast-codes</span><span><Icon name="ph:link" /></span></div>
+      <div className={styles.sidebarProject}><span>coven-dashboard</span><span><Icon name="ph:link" /></span></div>
     </aside>
   );
 }

@@ -170,7 +170,7 @@ assert.match(
 );
 assert.match(
   filesRouteSource,
-  /const CACHE_TTL_MS = 10_000;[\s\S]*Date\.now\(\) - cached\.at < CACHE_TTL_MS/,
+  /const CACHE_TTL_MS = 10_000;[\s\S]*ttlMs:\s*CACHE_TTL_MS/,
   "The route must keep a ~10s module-level cache keyed by root",
 );
 
@@ -187,10 +187,18 @@ assert.match(
   "The send body must use the vetted project root (selected project, minus unregistered session-cwd echoes)",
 );
 assert.match(
-  mentionSource,
-  /new URLSearchParams\(\{ root: mentionRoot, familiarId: familiar\.id \}\)/,
-  "The picker must fetch the file index for the chat's project root scoped to the active familiar",
+  source,
+  /const mentionIndex = useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiar\.id\)/,
+  "composer mentions load the current project through the shared index when the picker is active",
 );
+assert.match(
+  source,
+  /const transcriptProjectIndex = useChatProjectFileIndex\(transcriptFileRoot, familiar\.id\)/,
+  "transcript links index their session project independently of the picker",
+);
+
+const fileIndexSource = readFileSync(new URL("../lib/use-chat-project-file-index.ts", import.meta.url), "utf8");
+assert.match(fileIndexSource, /new URLSearchParams\(\{ root, familiarId \}\)/);
 assert.match(
   mentionSource,
   /id=\{mentionListboxId\} role="listbox" aria-label="Workspace files"/,
@@ -198,7 +206,7 @@ assert.match(
 );
 assert.match(
   mentionSource,
-  /role="option"\s*\n\s*id=\{`\$\{mentionListboxId\}-opt-\$\{i\}`\}\s*\n\s*aria-selected=\{active\}/,
+  /mentionMatches\.map\(\(file, i\) => \(\s*<ChatPickerOption[\s\S]*?listboxId=\{mentionListboxId\}[\s\S]*?active=\{i === mentionActiveIdx\}[\s\S]*?onSelect=\{\(\) => selectMention\(file\)\}/,
   "Mention rows must be aria-selected options with stable ids for aria-activedescendant",
 );
 assert.match(
@@ -223,7 +231,7 @@ assert.match(
 );
 assert.match(
   mentionSource,
-  /const active = i === mentionActiveIdx;/,
+  /(?:const active = index === \(mention \? mentionActiveIdx : slashIdx\);|listboxId=\{mentionListboxId\}[\s\S]{0,120}?active=\{i === mentionActiveIdx\})/,
   "Mention row highlight should use the same clamped active index as aria-activedescendant",
 );
 

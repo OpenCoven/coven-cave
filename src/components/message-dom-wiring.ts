@@ -1,3 +1,6 @@
+import { captureViewerFocus } from "./markdown-viewer-focus";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
+import { staticPhosphorIcon } from "@/lib/static-phosphor-icon";
 import { createContext, useEffect, useRef } from "react";
 import { copyText } from "@/lib/clipboard";
 import { parseFileRef, type FileRef } from "@/lib/file-ref";
@@ -270,10 +273,11 @@ function wireFilePathLinks(container: HTMLElement, resolve: FileLinkResolver | n
   }
 }
 
-function openTableLightbox(scroll: HTMLElement) {
+function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
   const table = scroll.querySelector("table");
   if (!table) return;
-  const overlay = document.createElement("div");
+  const restoreFocus = captureViewerFocus(trigger, ".cave-table-expand-btn");
+  const overlay = document.createElement("dialog");
   overlay.className = "cave-table-lightbox";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -287,7 +291,7 @@ function openTableLightbox(scroll: HTMLElement) {
   title.textContent = "Table";
   const close = document.createElement("button");
   close.type = "button";
-  close.className = "cave-table-lightbox__close focus-ring";
+  close.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-lightbox__close" });
   close.textContent = "Close";
   bar.append(title, close);
   const body = document.createElement("div");
@@ -296,17 +300,19 @@ function openTableLightbox(scroll: HTMLElement) {
   panel.append(bar, body);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
+  overlay.showModal();
   const prevOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
-  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const dismiss = () => {
     document.body.style.overflow = prevOverflow;
     document.removeEventListener("keydown", onKey);
+    overlay.close();
     overlay.remove();
-    returnFocus?.focus();
+    restoreFocus();
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       event.stopPropagation();
       dismiss();
       return;
@@ -332,6 +338,7 @@ function openTableLightbox(scroll: HTMLElement) {
     }
   };
   overlay.addEventListener("click", (event) => { if (event.target === overlay) dismiss(); });
+  overlay.addEventListener("cancel", event => { event.preventDefault(); dismiss(); });
   close.addEventListener("click", dismiss);
   document.addEventListener("keydown", onKey);
   close.focus();
@@ -351,11 +358,13 @@ function openTableLightbox(scroll: HTMLElement) {
  * transcript (which re-wires every block) does not re-fetch the whole file set.
  */
 const DISK_CACHE_TTL_MS = 15_000;
-const diskCache = new Map<string, { at: number; content: Promise<WorkingTreeRead> }>();
+type DiskCacheEntry = { at: number; content: Promise<WorkingTreeRead> };
+const diskCache = new Map<string, DiskCacheEntry>();
+const stalenessChecked = new WeakMap<HTMLElement, { absPath: string; entry: DiskCacheEntry }>();
 
-function readWorkingTree(absPath: string): Promise<WorkingTreeRead> {
+function getWorkingTreeEntry(absPath: string): DiskCacheEntry {
   const hit = diskCache.get(absPath);
-  if (hit && Date.now() - hit.at < DISK_CACHE_TTL_MS) return hit.content;
+  if (hit && Date.now() - hit.at < DISK_CACHE_TTL_MS) return hit;
   const pending = (async (): Promise<WorkingTreeRead> => {
     try {
       const res = await fetch(`/api/project-file?path=${encodeURIComponent(absPath)}`, {
@@ -377,8 +386,9 @@ function readWorkingTree(absPath: string): Promise<WorkingTreeRead> {
       return { kind: "unreadable" };
     }
   })();
-  diskCache.set(absPath, { at: Date.now(), content: pending });
-  return pending;
+  const entry: DiskCacheEntry = { at: Date.now(), content: pending };
+  diskCache.set(absPath, entry);
+  return entry;
 }
 
 /** Join a project root and a repo-relative path without doubling the slash. */
@@ -403,23 +413,34 @@ function codeTextFromWrapEl(wrap: Element): string {
 function markStaleness(wrap: HTMLElement, root: string, relPath: string) {
   const marker = wrap.querySelector<HTMLElement>(".cave-code-stale");
   if (!marker) return;
-  void readWorkingTree(joinProjectPath(root, relPath)).then((read) => {
+  const absPath = joinProjectPath(root, relPath);
+  const entry = getWorkingTreeEntry(absPath);
+  const previous = stalenessChecked.get(wrap);
+  if (previous && previous.absPath === absPath && previous.entry === entry) {
+    return;
+  }
+  stalenessChecked.set(wrap, { absPath, entry });
+  void entry.content.then((read) => {
     // The transcript may have re-rendered under us; the marker we captured is
     // then detached and writing to it is a no-op we skip rather than a crash.
     if (!marker.isConnected) return;
+    if (stalenessChecked.get(wrap)?.entry !== entry) return;
     const state = stalenessForRead(codeTextFromWrapEl(wrap), read);
     const label = stalenessLabel(state);
-    wrap.setAttribute("data-code-staleness", state);
+    if (wrap.getAttribute("data-code-staleness") !== state) {
+      wrap.setAttribute("data-code-staleness", state);
+    }
     if (!label) {
-      marker.hidden = true;
-      marker.textContent = "";
+      if (!marker.hidden) marker.hidden = true;
+      if (marker.textContent !== "") marker.textContent = "";
       return;
     }
-    marker.hidden = false;
-    marker.textContent = label;
-    marker.className = `cave-code-stale cave-code-stale--${state}`;
+    if (marker.hidden) marker.hidden = false;
+    if (marker.textContent !== label) marker.textContent = label;
+    const nextClass = `cave-code-stale cave-code-stale--${state}`;
+    if (marker.className !== nextClass) marker.className = nextClass;
     const title = stalenessTitle(state);
-    if (title) marker.title = title;
+    if (title && marker.title !== title) marker.title = title;
   });
 }
 
@@ -460,11 +481,12 @@ function wireExpandableTables(container: HTMLElement) {
     wrap.appendChild(scroll);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "cave-table-expand-btn";
+    btn.className = buttonVariants({ variant: "outline", density: "compact", class: "cave-table-expand-btn" });
     btn.title = "Expand table";
     btn.setAttribute("aria-label", "Expand table");
-    btn.innerHTML = '<span class="cave-table-expand-glyph" aria-hidden="true">⤢</span> Expand';
-    btn.addEventListener("click", () => openTableLightbox(scroll));
+    btn.innerHTML = staticPhosphorIcon("arrows-out", 14);
+    btn.append("Expand");
+    btn.addEventListener("click", () => openTableLightbox(scroll, btn));
     wrap.appendChild(btn);
   }
 }
@@ -479,22 +501,65 @@ export function useWireCopyButtons(
   resolveOpenUrl?: (url: string) => string | null,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewerFocus = useRef<{ container: HTMLElement; button: HTMLElement; restore: () => void } | null>(null);
   useEffect(() => {
     const el = containerRef.current;
     if (!html || !el) return;
+    const rememberOpener = (event: FocusEvent) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement)) return;
+      const selector = [".cave-table-expand-btn", ".cm-mermaid-expand"].find(name => button.matches(name));
+      if (selector) viewerFocus.current = { container: el, button, restore: captureViewerFocus(button, selector) };
+    };
+    function forgetOnBlur(event: FocusEvent) {
+      const previous = viewerFocus.current;
+      if (!previous || previous.button !== event.target) return;
+      if (event.relatedTarget instanceof Element && event.relatedTarget !== document.body) {
+        viewerFocus.current = null;
+        return;
+      }
+      // Removing a focused node may dispatch blur before it is disconnected.
+      queueMicrotask(() => {
+        if (viewerFocus.current === previous && previous.button.isConnected && document.activeElement !== previous.button) {
+          viewerFocus.current = null;
+        }
+      });
+    }
+    el.addEventListener("focusin", rememberOpener);
+    el.addEventListener("focusout", forgetOnBlur);
+    let activeObserver: MutationObserver | null = null;
+    let wiring = false;
     const wireAll = () => {
-      wireCopyButtons(el);
-      wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
-      wireMermaidDiagrams(el);
-      wireExpandableTables(el);
-      wireFilePathLinks(el, fileLinkResolver);
-      wireCodeReading(el, reading);
+      if (wiring) return;
+      wiring = true;
+      try {
+        wireCopyButtons(el);
+        wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
+        wireMermaidDiagrams(el);
+        wireExpandableTables(el);
+        wireFilePathLinks(el, fileLinkResolver);
+        wireCodeReading(el, reading);
+        const previous = viewerFocus.current;
+        if (previous?.container === el && !previous.button.isConnected) {
+          viewerFocus.current = null;
+          // A newly rendered Markdown tree can replace a button between Tab and Enter.
+          if (document.activeElement === document.body) previous.restore();
+        }
+      } finally {
+        // Discard mutations produced synchronously by our own DOM wiring so
+        // they never schedule an immediate redundant wireAll pass.
+        activeObserver?.takeRecords();
+        wiring = false;
+      }
     };
     wireAll();
     const observer = new MutationObserver(() => wireAll());
+    activeObserver = observer;
     observer.observe(el, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
+      el.removeEventListener("focusin", rememberOpener);
+      el.removeEventListener("focusout", forgetOnBlur);
       cleanupMarkdownLinks(el);
     };
   }, [html, onOpenUrl, fileLinkResolver, reading, resolveOpenUrl]);

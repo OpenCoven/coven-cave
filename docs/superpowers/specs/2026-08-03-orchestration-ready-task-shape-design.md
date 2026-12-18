@@ -1,5 +1,7 @@
 # Orchestration-Ready Task Shape Design
 
+> **Disposition, 2026-12-09:** Shipped. Chart Room overlay was retired under #6258, which the body itself records; the header still says migration remains. Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-08-03 · **Bead:** `cave-wqzf2` · **Status:** core contract, enforcement, and promotion implemented; surface migration remains
 **Reviewers:** Astra (implementation alignment), Sage (research and best practice)
 

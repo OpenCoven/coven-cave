@@ -65,6 +65,11 @@ describe("isFamiliarWorkspaceRoot", () => {
 });
 
 describe("collapseFamiliarWorkspaceSessions", () => {
+  it("keeps explicitly untagged chats when collapsing familiar workspace activity", () => {
+    const chat = { ...row("untagged", ""), noProject: true as const, familiarWorkspace: true };
+    assert.deepEqual(collapseFamiliarWorkspaceSessions([chat], WS_ROOT), [chat]);
+  });
+
   it("drops familiar-workspace sessions but keeps project + rootless ones", () => {
     const sessions = [
       row("journal-nova", `${WS_ROOT}/nova`),
@@ -96,6 +101,29 @@ describe("collapseFamiliarWorkspaceSessions", () => {
     assert.deepEqual(
       kept.map((session) => session.id),
       ["real-project", "rootless"],
+    );
+  });
+
+  it("keeps a person's own chats in a familiar workspace and folds the automated runs (#6588)", () => {
+    // Charm's real chats run in Charm's workspace. Chat mode lists the
+    // collapsed result, so dropping them left the Chats rail empty while one
+    // of those chats was open.
+    const kept = collapseFamiliarWorkspaceSessions(
+      [
+        { ...row("charm-post", `${WS_ROOT}/charm`), familiarId: "charm", hasLocalConversation: true },
+        { ...row("charm-trusted", ""), familiarId: "charm", familiarWorkspace: true, hasLocalConversation: true },
+        { ...row("charm-journal", `${WS_ROOT}/charm`), familiarId: "charm", origin: "journal", hasLocalConversation: true },
+        { ...row("charm-enhance", `${WS_ROOT}/charm`), familiarId: "charm", origin: "enhance", hasLocalConversation: true },
+        { ...row("charm-dispatch", `${WS_ROOT}/charm`), familiarId: "charm", generated: true },
+        { ...row("charm-generated-saved", `${WS_ROOT}/charm`), familiarId: "charm", generated: true, hasLocalConversation: true },
+        row("charm-daemon-only", `${WS_ROOT}/charm`),
+        row("real-project", "/repo/a"),
+      ],
+      WS_ROOT,
+    );
+    assert.deepEqual(
+      kept.map((session) => session.id),
+      ["charm-post", "charm-trusted", "real-project"],
     );
   });
 });

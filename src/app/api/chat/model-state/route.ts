@@ -11,13 +11,16 @@ import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
 } from "@/lib/model-control-capabilities";
-import { covenRunSupportsSpeed } from "@/app/api/chat/send/chat-send-capabilities";
+import { covenRunSupportsPermission, covenRunSupportsSpeed, covenRunSupportsWriteScope } from "@/app/api/chat/send/chat-send-capabilities";
+import { chatBuildAccessFor } from "@/lib/chat-access-escape";
 import {
   NO_DIRECT_REASONING,
   directTransportReasoningGates,
@@ -227,23 +230,49 @@ export async function GET(req: Request) {
       ? await directTransportReasoningGates({ familiarId, harness: state.harness, resumeSessionId })
           .catch(() => NO_DIRECT_REASONING)
       : NO_DIRECT_REASONING;
+  // Build (Full access) for a local Claude binding needs Coven's
+  // `--write-scope`; the send route refuses it otherwise (#6393). Report that
+  // here so Chat never offers a Build that can't run (#6445).
+  const buildLocalBinding =
+    !isSshRuntime(binding.runtime) && !state.runtime?.startsWith("ssh:");
+  const claudeLocal = state.harness === "claude" && buildLocalBinding;
+  const [writeScopeSupported, permissionForwarding] = claudeLocal
+    ? await Promise.all([
+        covenRunSupportsWriteScope().catch(() => false),
+        covenRunSupportsPermission().catch(() => false),
+      ])
+    : [true, true];
+  const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
   const controls = withForwardableRuntimeCliControls(
-    modelControlCapabilities(state.harness, state.effectiveModel)
+    modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
+      // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+      // `coven run` launch (the send route sets it); SSH cannot carry it.
+      ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+      // AGY chats launch directly on this host (#6852), which forwards --effort.
+      ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
     ]),
   );
   return NextResponse.json({
     ok: true,
-    state,
+    state: conversation && sessionId ? {
+      ...state,
+      authentication: {
+        sessionId,
+        mode: conversation.inferenceRouteId === `chat-key:${state.harness}` ? "api-key"
+          : conversation.inferenceRouteId === `native:pinned:${state.harness}` ? "runtime" : "default",
+      },
+    } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
     controls,
     options: inventory.models,
     inventory,
     allowCustom: inventory.allowCustom,
+    access: { build: buildAccess },
   });
 }
 

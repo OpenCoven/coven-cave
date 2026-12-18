@@ -289,7 +289,7 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
           return (
             <div key={group.id}>
               <div className="access-groups__head">
-                <button
+                <button data-disclosure-trigger="verb"
                   type="button"
                   aria-expanded={open}
                   onClick={() => setExpanded(open ? null : group.id)}
@@ -313,7 +313,6 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
                         : ""}
                     </span>
                   </span>
-                  <Icon name="ph:caret-down" width={13} height={13} className="access-groups__caret" aria-hidden />
                 </button>
                 <div className="access-groups__menu">
                   <OverflowMenu
@@ -329,7 +328,7 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
               </div>
 
               {open && (
-                <div className="access-groups__well">
+                <div data-disclosure-content="" className="access-groups__well">
                   {/* Members */}
                   <div>
                     <p className="access-groups__eyebrow">Members</p>

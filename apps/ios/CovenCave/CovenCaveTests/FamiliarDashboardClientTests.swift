@@ -2,25 +2,12 @@ import Foundation
 import XCTest
 @testable import CovenCave
 
-private final class FamiliarDashboardURLProtocol: URLProtocol {
-    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+private final class FamiliarDashboardURLProtocol: StubbedCaveURLProtocol {
+    static var handler: Handler?
 
     override func startLoading() {
-        do {
-            let handler = try XCTUnwrap(Self.handler)
-            let (response, data) = try handler(request)
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch {
-            client?.urlProtocol(self, didFailWithError: error)
-        }
+        respond(using: Self.handler)
     }
-
-    override func stopLoading() {}
 }
 
 /// `CaveClient.familiarDashboard(id:)` — the request it forms and the way it

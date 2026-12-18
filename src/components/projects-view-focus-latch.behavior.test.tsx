@@ -9,7 +9,7 @@
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { CHAT_FOCUS_PROJECT_EVENT, consumeProjectFocusRequest, markProjectFocusPending } from "@/lib/chat-tab-events";
+import { PROJECTS_FOCUS_PROJECT_EVENT, consumeProjectFocusRequest, markProjectFocusPending } from "@/lib/familiar-projects-events";
 import { ProjectsView } from "./projects-view";
 
 const PROJECT = {
@@ -77,7 +77,9 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   });
-  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) } as Response));
+  // A readable, empty access snapshot. An empty object is a malformed read,
+  // which hides the Access rows these cases look for (#6710).
+  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ grants: [], accessGroups: [] }) } as Response));
 });
 
 afterEach(() => {
@@ -208,7 +210,7 @@ test.each(["latch", "event"])("%s focus waits for grants before consuming the de
   if (delivery === "event") {
     await act(async () => {
       markProjectFocusPending(PROJECT.root, "nova");
-      listeners.get(CHAT_FOCUS_PROJECT_EVENT)({ detail: { root: PROJECT.root, familiarId: "nova" } });
+      listeners.get(PROJECTS_FOCUS_PROJECT_EVENT)({ detail: { root: PROJECT.root, familiarId: "nova" } });
       await settle();
     });
   }
@@ -219,5 +221,50 @@ test.each(["latch", "event"])("%s focus waits for grants before consuming the de
   });
   expect(scrolled).toEqual([`project-access-row:${PROJECT.id}`]);
   expect(consumeProjectFocusRequest(), "the ready destination is consumed once").toBeNull();
+  await act(async () => { renderer.unmount(); });
+});
+
+test("a console locked to the page familiar shows no picker and leaves another familiar's request for the page", async () => {
+  // #6731: on Familiar → Projects the page names the familiar and the sidebar
+  // switches it. A request about a different familiar must not flash a row
+  // under the wrong name: the page moves first and mounts a console for it.
+  const familiars = [
+    { id: "nova", display_name: "Nova" },
+    { id: "sage", display_name: "Sage" },
+  ];
+  state.loading = false;
+  state.projects = [PROJECT];
+  const listeners = new Map();
+  window.addEventListener = (type, handler) => { listeners.set(type, handler); };
+  window.removeEventListener = (type) => { listeners.delete(type); };
+
+  let renderer;
+  await act(async () => {
+    renderer = create(<ProjectsView familiars={familiars} activeFamiliarId="nova" lockFamiliar />);
+    await settle();
+  });
+  const pickers = () => renderer.root.findAll((node) => node.type === "select" && node.props.label === "Familiar");
+  expect(renderer.root.findAll((node) => node.props.placeholder === "Find a project…").length, "the Access toolbar is showing").toBeGreaterThan(0);
+  expect(pickers().length, "the locked console offers no familiar picker").toBe(0);
+  expect(
+    renderer.root.findAll((node) => node.type === "h3" && node.props.className === "projects-access-title").length,
+    "the title is a section heading under the familiar's name",
+  ).toBe(1);
+
+  await act(async () => {
+    markProjectFocusPending(PROJECT.root, "sage");
+    listeners.get(PROJECTS_FOCUS_PROJECT_EVENT)({ detail: { root: PROJECT.root, familiarId: "sage" } });
+    await settle();
+  });
+  expect(scrolled, "a request about another familiar scrolls nothing on this one's page").toEqual([]);
+
+  // The page moved to Sage and mounted her console, which finds the latch.
+  await act(async () => { renderer.unmount(); });
+  await act(async () => {
+    renderer = create(<ProjectsView familiars={familiars} activeFamiliarId="sage" lockFamiliar />);
+    await settle();
+  });
+  expect(scrolled, "the request is honoured on the familiar it named").toEqual([`project-access-row:${PROJECT.id}`]);
+  expect(consumeProjectFocusRequest(), "and consumed once").toBeNull();
   await act(async () => { renderer.unmount(); });
 });

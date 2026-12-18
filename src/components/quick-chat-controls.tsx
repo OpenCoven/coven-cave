@@ -1,13 +1,14 @@
 "use client";
 
+import { focusTextareaAfterEdit } from "@/lib/prompt-placeholders";
 import "@/styles/cave-composer.css";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 // The slash menu popover reuses the home composer's .hc-slash-* affordance —
 // this stylesheet is global-scoped, so importing it here makes the menu render
 // identically in the tray window (which never mounts the home composer).
-import "@/styles/home-composer.css";
 // Quick Chat's own composer details (send-blocked reason, project attention,
 // fine-pointer Enhance sizing). Imported after cave-composer.css so its
 // overrides land later in the cascade; only /quick-chat loads it.
@@ -36,7 +37,7 @@ import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-ru
 import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { HomeSlashMenu } from "@/components/home/home-slash-menu";
 import { SLASH_COMMANDS, canonicalize, splitSlashCommandPrompt } from "@/lib/slash-commands";
-import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg } from "@/lib/slash-model";
+import { formatModelList, isRuntimeDefaultModelArg, resolveModelArg, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
   buildComposerSkillPrompt,
   formatSkillList,
@@ -51,6 +52,7 @@ import {
   type PromptOption,
 } from "@/lib/slash-prompt";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
+import { ThinkingLevelControl } from "@/components/thinking-level-control";
 import {
   FamiliarMark,
   QuickChatSelect,
@@ -88,6 +90,7 @@ export function QuickChatControlsRow({
   projects,
   projectsLoading,
   projectsError,
+  projectLocked = false,
   selectedProjectRoot,
   onPickProjectRoot,
   showFamiliarPicker = false,
@@ -101,6 +104,7 @@ export function QuickChatControlsRow({
   projects: CaveProject[];
   projectsLoading: boolean;
   projectsError?: string | null;
+  projectLocked?: boolean;
   selectedProjectRoot: string | null;
   onPickProjectRoot: (root: string | null) => void;
   showFamiliarPicker?: boolean;
@@ -110,9 +114,7 @@ export function QuickChatControlsRow({
   /** id of the composer's "why can't I send" text, described on the picker. */
   projectHintId?: string;
 }) {
-  // Once a project is picked the thread is locked to that context (switching
-  // would reset the conversation), so the menu collapses into a read-only
-  // badge that names the selection instead of offering a pointless re-pick.
+  // The running conversation owns its execution directory.
   const selectedProject = selectedProjectRoot
     ? projects.find((project) => project.root === selectedProjectRoot) ?? null
     : null;
@@ -141,15 +143,15 @@ export function QuickChatControlsRow({
           }
         />
       ) : null}
-      {selectedProject ? (
+      {projectLocked ? (
         <span
           className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2 py-1.5 text-xs"
-          title={selectedProject.root}
-          aria-label={`Project: ${selectedProjectName}, ${selectedProjectAccess} access (locked for this chat)`}
+          title={selectedProject?.root}
+          aria-label={selectedProjectName ? `Project: ${selectedProjectName}, ${selectedProjectAccess} access (locked for this chat)` : "Project: Unavailable (locked for this chat)"}
         >
           <Icon name="ph:folder" width={13} aria-hidden className="shrink-0 text-[var(--fg-muted)]" />
           <span className="min-w-0 truncate">
-            {selectedProjectName} · {selectedProjectAccess}
+            {selectedProjectName ? `${selectedProjectName} · ${selectedProjectAccess}` : "Project unavailable"}
           </span>
           <Icon
             name="ph:lock-simple"
@@ -161,32 +163,24 @@ export function QuickChatControlsRow({
       ) : (
         <QuickChatSelect
           label="Project"
-          value="__choose__"
+          value={selectedProjectRoot ?? ""}
           onChange={(next) => {
-            if (next !== "__choose__") onPickProjectRoot(next);
+            onPickProjectRoot(next);
           }}
-          disabled={projectsLoading || Boolean(projectsError) || projects.length === 0}
+          disabled={!selectedFamiliarId}
           className={projectAttention ? "flex-1 quick-chat-select--attention" : "flex-1"}
           ariaDescribedBy={projectAttention ? projectHintId : undefined}
           triggerIcon="ph:folder"
-          options={
-            projectsLoading && projects.length === 0
-              ? [{ value: "__choose__", label: "Loading projects…", disabled: true }]
-              : projectsError
-                ? [{ value: "__choose__", label: "Projects unavailable", disabled: true }]
-                : projects.length === 0
-                  ? [{ value: "__choose__", label: "No accessible projects", disabled: true }]
-                  : [
-                  { value: "__choose__", label: "Choose project…", disabled: true },
-                  ...projects.map((project) => ({
-                    value: project.root,
-                    label: `${project.name} · ${
-                      project.access ? projectAccessLabel(project.access) : "Unknown"
-                    }`,
-                    icon: "ph:folder" as IconName,
-                  })),
-                ]
-          }
+          options={[
+            ...(projectsLoading || projectsError ? [{ value: "__loading__", label: projectsError ? "Projects unavailable" : "Loading projects…", disabled: true }] : []),
+            ...projects.map((project) => ({
+              value: project.root,
+              label: `${project.name} · ${
+                project.access ? projectAccessLabel(project.access) : "Unknown"
+              }`,
+              icon: "ph:folder" as IconName,
+            })),
+          ]}
         />
       )}
     </div>
@@ -410,16 +404,7 @@ export function QuickChatComposer({
       const ins = promptInsertion(p);
       recordPromptRecent(p.id);
       onDraftChange(ins.text);
-      requestAnimationFrame(() => {
-        const el = composerRef?.current;
-        if (!el) return;
-        el.focus();
-        if (ins.selectStart !== undefined && ins.selectEnd !== undefined) {
-          el.setSelectionRange(ins.selectStart, ins.selectEnd);
-        } else {
-          el.setSelectionRange(ins.text.length, ins.text.length);
-        }
-      });
+      focusTextareaAfterEdit(composerRef, ins);
     },
     [onDraftChange, composerRef],
   );
@@ -483,8 +468,13 @@ export function QuickChatComposer({
             return;
           }
           if (isRuntimeDefaultModelArg(args)) {
+            const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
+            if (noDefault) {
+              onLocalNote?.(noDefault);
+              return;
+            }
             onModelOverrideChange?.("");
-            onLocalNote?.("Model reset to the Runtime default for this thread.");
+            onLocalNote?.("Model reset to the Harness default for this thread.");
             return;
           }
           const id = resolveModelArg(
@@ -770,7 +760,19 @@ export function QuickChatComposer({
             <span className="min-w-0 truncate text-xs text-[var(--fg-muted)]" role="status">
               Loading model controls…
             </span>
-          ) : modelCapabilities.map((capability) => (
+          ) : modelCapabilities.map((capability) => capability.family === "reasoning" ? (
+            <div key={capability.family} className="min-w-0 flex-1">
+              <ThinkingLevelControl
+                compact
+                capability={capability}
+                value={modelControls[capability.family]}
+                disabled={sending || !onModelControlChange}
+                onChange={(value) => onModelControlChange?.(capability.family, value ?? "")}
+                deliveryNote={capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}
+                label={`Thinking · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}
+              />
+            </div>
+          ) : (
             <QuickChatSelect
               key={capability.family}
               label={`${capability.label} · ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`}
@@ -797,7 +799,8 @@ export function QuickChatComposer({
         onDismiss={recommendation.dismiss}
         onRegenerate={recommendation.regenerate}
       />
-      <textarea
+      <Textarea
+        autoGrow
         ref={composerRef}
         id={inputId}
         value={draft}

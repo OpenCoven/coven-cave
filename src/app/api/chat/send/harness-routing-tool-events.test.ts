@@ -20,10 +20,11 @@ import {
   redactSecretsDeep,
 } from "../../../../lib/secret-redaction.ts";
 
-const chatRoute = await readFile(
-  new URL("./route.ts", import.meta.url),
-  "utf8",
-);
+const chatRoute = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 const streamEvents = await readFile(
   new URL("../../../../lib/stream-events.ts", import.meta.url),
   "utf8",
@@ -233,7 +234,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /reportMalformedClaudeStreamFrame = \(frame: unknown\) => \{[\s\S]*?claudeEnvelopeToolsEnabled = false;[\s\S]*?reportUnsupportedClaudeToolFrame = \(frame: unknown\) => \{[\s\S]*?claudeEnvelopeToolsEnabled = false;/,
+  /reportClaudeFrameIncompatibility = \(frame: unknown, reason: "malformed" \| "unsupported"\) => \{\s*claudeEnvelopeToolsEnabled = false;\s*updateActivityAvailability\(\{ tools: claudeHookEvidenceEnabled \? "partial" : "disabled", reasoning: "disabled" \}\);/,
   "a malformed or unknown Claude frame must disable only profile-selected envelope decoding for the rest of the stream",
 );
 
@@ -245,25 +246,25 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /hasUnsupportedClaudeToolFrame\(ev, claudeCompatibility\.profile\)[\s\S]*?reportUnsupportedClaudeToolFrame\(ev\)/,
+  /hasUnsupportedClaudeToolFrame\(ev, claudeCompatibility\.profile\)[\s\S]*?reportClaudeFrameIncompatibility\(ev, "unsupported"\)/,
   "a malformed or unknown profiled tool block should emit one redacted compatibility diagnostic instead of silently creating a bubble",
 );
 
 assert.match(
   chatRoute,
-  /if \(hasUnsupportedClaudeToolFrame\(ev, claudeCompatibility\.profile\)\) \{[\s\S]*?reportUnsupportedClaudeToolFrame\(ev\);[\s\S]*?parseClaudeTextOnlyEnvelope\(ev\)[\s\S]*?return;[\s\S]*?parseClaudeMessageEnvelope\(ev, claudeCompatibility\.profile\)/,
+  /if \(hasUnsupportedClaudeToolFrame\(ev, claudeCompatibility\.profile\)\) \{[\s\S]*?reportClaudeFrameIncompatibility\(ev, "unsupported"\);[\s\S]*?parseClaudeTextOnlyEnvelope\(ev\)[\s\S]*?return;[\s\S]*?parseClaudeMessageEnvelope\(ev, claudeCompatibility\.profile\)/,
   "a partially malformed Claude envelope must fall back to text-only before any tool block is decoded",
 );
 
 assert.match(
   chatRoute,
-  /reportUnsupportedClaudeToolFrame = \(frame: unknown\) => \{[\s\S]*?fingerprint: redactedEventFingerprint\(frame\)[\s\S]*?Claude Code tool frame is not supported/,
+  /Claude tool frame ignored by compatibility profile[\s\S]*?fingerprint: redactedEventFingerprint\(frame\)[\s\S]*?Claude Code tool frame is not supported/,
   "unsupported profiled tool blocks must be logged as redacted fingerprints",
 );
 
 assert.match(
   chatRoute,
-  /reportUnsupportedClaudeToolFrame = \(frame: unknown\) => \{[\s\S]*?pushProgress\([\s\S]*?"claude-runtime-compatibility"[\s\S]*?"notice"/,
+  /reportClaudeFrameIncompatibility = [\s\S]*?pushProgress\([\s\S]*?"claude-runtime-compatibility"[\s\S]*?"notice"/,
   "unsupported profiled tool blocks must be presented as neutral notices",
 );
 assert.match(
@@ -274,13 +275,13 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /Claude stream frame could not be decoded[\s\S]*?fingerprint: redactedEventFingerprint\(frame\)[\s\S]*?stream-json tool bubbles are disabled, but local hook evidence will still be shown[\s\S]*?reportMalformedClaudeStreamFrame\(line\)/,
+  /Claude stream frame could not be decoded[\s\S]*?fingerprint: redactedEventFingerprint\(frame\)[\s\S]*?stream-json tool bubbles are disabled, but local hook evidence will still be shown[\s\S]*?reportClaudeFrameIncompatibility\(line, "malformed"\)/,
   "malformed Claude JSONL must be reduced to a fingerprint and diagnostic rather than falling through to payload-bearing stdout diagnostics",
 );
 
 assert.match(
   chatRoute,
-  /let claudeCompatibilityDiagnosticSent = Boolean\(claudeDiagnostic\);[\s\S]*?reportMalformedClaudeStreamFrame[\s\S]*?if \(claudeCompatibilityDiagnosticSent\) return;[\s\S]*?reportUnsupportedClaudeToolFrame[\s\S]*?if \(claudeCompatibilityDiagnosticSent\) return/,
+  /let claudeCompatibilityDiagnosticSent = Boolean\(claudeDiagnostic\);[\s\S]*?reportClaudeFrameIncompatibility[\s\S]*?if \(claudeUnsupportedFrameDiagnosticSent\) return;[\s\S]*?fingerprint: redactedEventFingerprint\(frame\)[\s\S]*?if \(claudeCompatibilityDiagnosticSent\) return/,
   "a probe or SSH fallback must retain its first truthful diagnostic when a later malformed frame is logged",
 );
 

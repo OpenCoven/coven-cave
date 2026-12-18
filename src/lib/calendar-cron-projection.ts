@@ -1,8 +1,8 @@
 // Cron occurrences, projected onto the calendar's visible window.
 //
 // `Scheduling Spec.dc.html` files the calendar's silence about crons as a P1:
-// *"Agenda with 2 items = 80% void; crons invisible; no link back to Rituals"*,
-// with the fix being that cron occurrences project as toggleable ritual rows so
+// *"Agenda with 2 items = 80% void; crons invisible; no link back to Routines"*,
+// with the fix being that cron occurrences project as toggleable routine rows so
 // the surface is never a void. Until now `calendar-view.tsx` contained no
 // mention of a cron at all.
 //

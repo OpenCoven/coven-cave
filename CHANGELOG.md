@@ -7,8 +7,379 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+### Added
+
+- **The Antigravity CLI is in the trusted runtime registry** (#6860). Cave
+  syncs AGY's accepted entry from coven-runtimes and writes the adapter
+  manifest Coven trusts from it, so Workflows, flows, research missions,
+  Enhance, step suggestions and Rewrite run on AGY once the installed Coven
+  carries the `agy` recipe.
+
+### Security
+
+- **Marketplace tool servers launch an exact version** (#7082). 34 servers
+  launched whatever release was newest each time they started. Each now
+  launches one reviewed version. A command you copied into a runtime's MCP
+  config before this release is unchanged, and Cave doesn't flag it: copy it
+  again from the Familiar **MCP** tab to get the exact version.
+- **The Slack and PostgreSQL tool servers are withdrawn** (#7082). Their
+  publisher archived both with flaws that have no fixed release: Slack can
+  leak private data through link previews (CVE-2025-34072), and a crafted
+  query can escape PostgreSQL's read-only mode. Cave refuses new installs
+  and says why. Removing one in Cave clears Cave's record only, so delete
+  its entry from your runtime's MCP config too. DBHub replaces PostgreSQL.
+
+## [0.5.25] - 2026-12-11
+
+> Familiars can run on the Antigravity CLI, Chat becomes the workspace's home, and Projects gets a page of its own.
+
+Patch release on top of v0.5.24. Headline: **familiar chat runs on the
+Antigravity CLI** (#6871), with its models, quota, install and sign-in in
+Cave. **Chat is the default workspace** (#6656). **Projects has a page of its
+own** (#6820), redesigned before it ships (#6865, #6877, #6879). A **familiar
+column** at the window's left edge replaces the familiar dropdown, in a
+calmer shell (#6794), and **charts move to one system** (#6737).
+
+### Added
+- **The Antigravity CLI is a familiar runtime** (#6848: #6871, #6880,
+  #6882, #6884, #6887). Summon a familiar onto Google's Antigravity CLI
+  (`agy`) on this computer, or switch a chat to it. It chats with streamed
+  tool steps, Stop, resume, a model menu read live from `agy models` with an
+  effort control, and AGY's own quota on the usage chip. Read only blocks
+  every write and shell command. Full access edits files only in folders the
+  familiar can write to, and AGY runs no shell commands in Cave. Settings →
+  Antigravity CLI shows its version and sign-in, opens AGY's sign-in, and
+  installs or updates the Homebrew cask. Board tasks run on it. Workflows,
+  flows, research missions, Enhance, step suggestions and Rewrite run on it
+  with a Coven newer than 0.5.2, and say why when the installed Coven can't
+  run it (#6856, #6899). [docs/agy.md](docs/agy.md) lists what remains.
+- **Chat has a one-press way out of Explore** (#6445, #6450). An Explore chat
+  says it is read only and offers **Switch to Build** for that chat; a
+  finished Claude plan offers **Build this plan**. The composer's Access menu
+  stays the shared default. Each access refusal names the action that clears
+  it. For a read-only project, that is giving the familiar write access,
+  which you confirm first, can undo, and is logged as a desktop grant change.
+  It is refused if the grant changed in the meantime. You can also retry in
+  Explore. When a runtime can't run Build, Chat and the Access menu say why
+  instead of offering it, and a read-only project there offers only Explore.
+  A plan made before you give write access keeps **Build this plan** after
+  the grant.
+- **A Projects page** (#6820, #6865, #6877, #6879). Projects sits in the
+  sidebar after Familiar and in the command palette. The index shows rows or
+  a grid and filters by Active, Needs you and Quiet. Its **Access matrix**
+  (press **A**) shows which familiars can open each project, and edits wait
+  for Save. A project's page leads with one status strip and keeps details
+  on demand. **New project** fills the name and GitHub repository from the
+  folder you choose.
+- **A familiar column** (#6794). The window's left edge holds **All** and one
+  avatar per familiar. Click to select one, ⌘/Ctrl-click to add or remove
+  one, and All to clear. Chat, Weaves and the analytics pages share the
+  selection. Phones keep the dropdown.
+- **A workflow builder in Routines** (#6825). Turn it on in Settings →
+  Routines. Describe a workflow to a familiar in a chat while it drafts the
+  workflow beside it; you save and test it yourself.
+- **A Chart Room planning graph** (#6721): a project-scoped graph with a
+  ranked briefing, a task inspector and read-only replay of recorded Board
+  revisions.
+- **Connectors on iOS** (#6699, #6701). Settings → Wards → Connectors shows
+  whether the paired desktop is connected to GitHub and Asana. The composer's
+  **+ → Connectors** turns a connector on for one chat.
+- **Watch access in Client v1** (#6643). An OpenCoven Watch viewer can verify
+  an approved pairing with the dedicated `watch:read` scope.
+- **Backdrops in Appearance** (#6719). New workspaces start on a static,
+  theme-coloured background. Appearance offers Image, Gradient Waves and
+  Letter Glitch with a full-width preview, and an optional splash cursor
+  that is off by default and respects reduced motion.
+- **Settings from the command palette** (#6875). Type "settings" and press
+  Enter.
+
 ### Changed
-- **Projects won't give a familiar Write access to a folder that holds Cave's private state** (#6451). That folder holds the grants file and each Claude turn's authority files, so Write there would let a familiar change its own access. The rule covers direct grants, access groups, members added to a group, and Supreme's proposals. Read still works, and folders such as Research Missions are unaffected. Write grants made before this stay as they are, but Projects and Access groups now flag them. When one stops a Claude turn in Full access, Chat names the folder and says whether the access comes from the familiar's own grant or an access group, and offers **Open projects**. That opens the Access pane for the chat's familiar at the project, and puts the refused message back in the composer. A project's folder also can't be moved onto Cave's private state while anyone can write to the project.
+- **Chat is the default workspace** (#6656, #6658, #6618, #6620, #6636).
+  Desktop and phone open on Chat. The standalone Home is gone, and old Home
+  links and saved panes open Chat. Cave's workspace uses the shared OpenCoven
+  UI components.
+- **One Chat** (#6901). The right-side Chat rail is gone. Analytics and
+  Thread Signals hand their chats to the main Chat, which can open in a new
+  window, and unsent drafts from the old rail are recovered without sending.
+- **A calmer shell** (#6794, #6696, #6691, #6686, #6678). The title bar reads sidebar
+  toggle, Back and Forward, then search. The sidebar eases open and closed,
+  except with reduced motion. Thread lists are flat, and Group chat moves into
+  the chat list's header on desktop. The familiar workspace is one surface
+  across Chat, Calendar, Research and the desktop navigation.
+- **Weaves** (#6794) gives each familiar a repair path, shows how fresh its
+  data is, links deeply, and adds rail search and keyboard triage.
+- **Chat's tabs** (#6730, #6736, #6739). The CMUX tab is removed, Projects
+  moves from Chat to the Familiar page, and Chat keeps a single header row.
+- **The chat start page** (#6870) offers compact choices and recent chats
+  with faces. The collapsed rail shows icons only.
+- **Harnesses** (#6712, #6895). The composer calls the Codex and Claude Code
+  picker Harnesses, separate from Model. A failed refresh keeps the last model
+  list. On a local Codex backend such as Ollama or LM Studio, Chat no longer
+  offers a default model and asks you to choose one.
+- **One chart system** (#6737, #6740, #6741, #6742, #6753, #6754, #6759,
+  #6834). The dashboard, reports and analytics draw with one set of charts,
+  and every palette has chart colours.
+- **Settings** (#6725). Its sidebar matches the workspace rail, ⌘N opens a
+  new chat, and five themes are retired.
+- **Interface details** (#6893). The smallest project tiles show one
+  readable letter, menu badges are 10px, and each page has one heading.
+- **Workspace setup** (#6792, #6693, #6714, #6677, #6622). Setup is one card
+  with a step indicator. An empty roster offers **Summon a familiar**, and
+  the first message is editable before you pick a starter.
+- **Tasks, Memories and Familiar** (#6702, #6705, #6638). A task's
+  conversation keeps its title, familiar and status together and opens
+  details over the thread. Journal keeps Retry beside its error, and the
+  project pickers focus their search.
+- **Gantt and Calendar** (#6683, #6689) keep deadlines and navigation in step
+  and show undated tasks.
+- **About** (#6642) groups each update status with its next action and offers
+  Retry update and View release when automatic updates are unavailable.
+- **Run skills** (#6650) records each run compactly. Marketplace seed
+  destinations (#6621) and chat search fields (#6635) use the shared
+  controls.
+- **Touch and phones** (#6782, #6783, #6784, #6786, #6799, #6801, #6802,
+  #6883, #6605). Controls are touch-sized, toolbars wrap, the dashboard is
+  one column, and iOS restores edge-swipe Back in stacked Chats.
+- **Lighter pages** (#6878, #6815, #6817, #6818, #6798, #6791, #6832, #6787,
+  #6789). Surfaces load their code and styles when shown, 42 unused icons
+  are gone, and typing while a reply streams is faster without the
+  composer's hidden blur.
+
+### Fixed
+- **A reloaded Chat reattaches to its running turn** (#6598) instead of
+  showing Completed and missing the reply.
+- **A refused first send recovers** (#6640). Chat offers the projects the
+  familiar can open, then sends the message once in the one you choose.
+- **Shared Group Chat turns recover across clients** (#6685, #6709) without
+  sending the prompt again.
+- **Sends stay with the selected familiar** (#6673), and the saved familiar
+  scope holds during startup (#6632).
+- **The Antigravity CLI** (#6885, #6886, #6888, #6889, #6903). Setup checks
+  AGY's own launcher and offers its sign-in terminal. When AGY ends a turn
+  without a reply after a refused action, Chat says why instead of reporting
+  an empty runtime. Board tasks on AGY run in
+  Chat, and surfaces that need a newer Coven say so in words. Full access over Cave's
+  private state is refused.
+- **Setup grants** (#6710) reconcile on retry, and a failed grant read shows
+  access as unavailable.
+- **Changes** (#6681, #6556) validates canonical Git working directories.
+- **A GitHub write** answered `ok: true` with an error status is reported as
+  uncertain (#6770).
+- **The document reader** (#6727) keeps tables and code inside its column.
+- **Project file listings** are streamed and capped (`7e8c5e868`).
+
+### Security
+- **A read-only project grant now limits Full access on every runtime**
+  (#6445). Codex, OpenCode and the other harnesses could start a Full access
+  turn in a project the familiar could only read. With Codex's `sandbox_mode`
+  set to `workspace-write`, that turn could write there. Cave now refuses it
+  before launch, as it already did for Claude. A turn is also refused when
+  the project's grant is removed while the turn is starting. Cave still never
+  widens a runtime's own sandbox.
+- Patched the remaining npm dependency alerts (#6657), updated `ws` to
+  8.23.0 (#6617) and refreshed Babel's locked patch versions (#6716).
+
+### Internal
+- CI, tooling and tests: #6894, #6862, #6816, #6810, #6869, #6831, #6796, #6863,
+  #6891, #6672, #6671, #6634, #6666, #6663, #6694, #6722, #6867, #6644 and
+  `3d1a78e7f`.
+- Release packaging: Windows builds extract their bundled runtimes without
+  `unzip`, which the current Windows runner image no longer has, and the
+  packaged runtime's file ceiling becomes 9,297 for this release's new
+  routes and on-demand chunks (#6906).
+- Docs: #6890, #6756, #6755, #6706, #6698, #6679, #6664, #6629.
+
+## [0.5.24] - 2026-12-03
+
+> Cave now tells you how to recover when a mobile gateway blocks setup or two servers share a discovery record.
+
+### Fixed
+
+- **First-run setup** identifies a mobile gateway startup failure in the dialog and copied diagnostics. If the gateway uses Tailscale, reconnect Tailscale on this computer and click **Retry setup**. If it still fails, check the configured gateway address, port availability, and file permissions. (#6619)
+- **Running two Cave servers** now shows which live server paired clients will find. The second server's web UI remains available. To give both servers independent discovery on macOS, stop the second server and run the command printed in its terminal from its Cave checkout. The command sets a separate `COVEN_CAVE_HOME` and keeps the same port. Settings → Client access also identifies the discovery owner. (#6625)
+
+## [0.5.23] - 2026-11-30
+
+> Home leads with the composer, Chat pops out into its own window, and Board tasks start and settle on their own.
+
+Patch release on top of v0.5.22. Headline: **Home puts the composer first**,
+with what needs you and running work beneath it (#6438). **The right Chat
+panel opens in its own window** (#6480), the **Notifications popover puts
+what needs you first** (#6494), and **Board tasks start from their first
+message and settle when their run ends** (#6565, #6571, #6572, #6573). First
+use is a **shorter three-step setup** (#6489), and an **opt-in shortcut opens
+Quick Chat from any app** (#6535). **Chats now launch only in a confirmed project folder**
+(#6443): if a project's folder was never confirmed, the refusal offers
+Confirm folder in place (#6563).
+
+### Added
+- **A Chat window of its own** (#6480). On the desktop, the right Chat
+  panel's rail has a pop-out button. The window has its own familiar rail,
+  conversation list, filter and New chat (⌘/Ctrl+N). A reply keeps streaming
+  while you switch to another familiar. Its selection and drafts are separate
+  from the main window's, and web links open in your system browser.
+- **A Quick Chat shortcut** (#6535). Settings → General → Chat has a
+  desktop-only toggle. While it is on, ⌘⇧Space on macOS or Ctrl+Shift+Space
+  on Windows and Linux opens Quick Chat from any app. It is off by default,
+  because a global shortcut takes that key from every other app.
+- **Confirm folder where the refusal happens** (#6563). When Chat or a Board
+  task chat is refused because the project's folder was never confirmed, the
+  error offers Confirm folder in place. Before, the only route was through
+  the project's settings.
+- **"GitHub on" can use the desktop's `gh` login** (#6531). A familiar counts
+  as connected to GitHub when `gh` is signed in on this computer. Cave only
+  checks the login status. It never reads the token or passes it on.
+- **Update the Coven CLI from Settings** (#6599). Settings offers Update
+  Coven CLI when a newer version is published, and Check and update for a
+  current one. Cave installs the published version through its usual install
+  path and checks the new executable; a daemon you had stopped stays
+  stopped. If the install fails, you can copy the command and run it
+  yourself.
+- **Sign in when Codex is signed out** (#6548). Chat and Canvas offer a
+  sign-in action, and device login lets you finish on this computer with your
+  security key.
+
+### Changed
+- Home and Chat browse by familiar. Each composer can choose a project or use that familiar’s workspace, and keeps its draft while you browse (#6603).
+- Reviews includes your own open pull requests by default. Settings lets you exclude them. Reviews of your own pull requests use comments (#5932).
+- The packaged sidecar now has an 8,946-file ceiling on all platforms (#6600). Release promotion checks that the final tag points to the validated candidate (#6607).
+- **Home puts the composer first** (#6438). Below it, Home shows what needs
+  your attention, running work, runs whose outcome isn't known yet and how
+  recent that view is. Settled history opens on demand, and Continue is still
+  there. When you switch familiars, the previous familiar's Continue cards
+  stay hidden until the new familiar's work has loaded. Activity is shown in
+  place on Home.
+- **The bell puts what needs you first** (#6494). Replies waiting on you and
+  past-due reminders sit in a Needs you section. Everything else follows under
+  Today, Yesterday and Earlier, and daily summaries fold into one row. The
+  whole row opens its item; a waiting reply opens its chat. Snooze offers
+  5 minutes, 30 minutes, 1 hour or tomorrow at 9am, and you can undo Dismiss
+  and Clear all for 8 seconds.
+- **First use is three steps** (#6489). Choose an assistant, review a project
+  and its Read or Full access, then prepare an editable request in Chat.
+  Choosing a starter never sends it. Progress, conversations and drafts from
+  the earlier guide are kept.
+- **Setup dialogs can be closed for good** (#6512). The first-use guide and
+  the local-component setup each have Close and a choice not to show them
+  again. Settings can reopen either one.
+- **Chat's project and familiar filter is in the title bar** (#6481, #6497).
+  From 1024px wide, Chat shows the project picker and familiar switcher in
+  the title bar, as every other page does, and shares their selection. An
+  existing conversation keeps its own project, familiar and draft.
+- **A refreshed macOS title bar and icon rail** (#6507): a compact title band
+  and a 48px monochrome navigation rail. Navigation and actions are
+  unchanged.
+- **Settings is easier to move around** (#6599). The header names the
+  section you are in, a new section opens at the top, and the arrow keys move
+  between sections when the section list has focus.
+- **Update details in one place** (#6546, #6547). Settings no longer repeats
+  update status across the overview, About and OpenCoven tools, and the
+  desktop sidebar no longer shows a version label.
+- **A Tasks status you filter out disappears** (#6564). On the board it no
+  longer leaves an empty column; on phones it loses its section and tab.
+  Select all brings it back.
+- **The supreme familiar shows its real project access** (#6527, #6529).
+  Projects, on the desktop and on iPhone, said it had full access everywhere.
+  The server never granted that, so its chats could be refused with no way to
+  grant access. It now shows, and can be granted, access like any familiar.
+- **GPT-6 family models** (#6510). Cave recognizes GPT-6.2 Sol and Astra,
+  GPT-6.1 Terra and GPT-6 Luna. The context meter uses the window a turn
+  reports, and marks the default as an estimate when none is reported.
+
+### Removed
+- **The notch Quick Chat** (#6480). The centered notch presentation is gone.
+  The tray's Quick Chat window is unchanged.
+
+### Fixed
+- On macOS and Linux, Cave setup preserves the standalone Coven CLI installed by Chat and installs its own copy in the Cave toolchain (#6514).
+- **Board tasks start, retry and settle** (#6565, #6571, #6572, #6573).
+  - Retrying a failed or cancelled task unblocks it. Before, Dispatch stayed
+    refused.
+  - A task refused because its project folder isn't confirmed records that on
+    the card, and confirming the folder clears it on every task.
+  - Opening an Inbox or waiting task's chat to discuss it no longer starts it.
+  - A running card whose run has ended settles to the run's real outcome.
+    Reopening a task whose first prompt never sent offers it again.
+  - The first message to a task's chat starts the task, from any surface and
+    only once, even with several Cave windows open.
+  - A task link opened while Cave is still starting up sends the task's first
+    prompt, instead of opening the task without it (#6596).
+- **A short Markdown attachment fills the preview** (#6591). A note with no
+  headings opened in a narrow column with every line hyphenated.
+- **A familiar's own chats are listed in Chat** (#6591). The chat list folded
+  away every conversation in a familiar's workspace, including ordinary chats.
+  It now folds only the automated runs, such as journals and reflections.
+- **Loaded chats survive a slow refresh** (#6568). Overlapping refreshes
+  could drop a chat list that had already loaded while a later request
+  stalled.
+- **A working Codex no longer shows as unavailable** (#6497). A missing
+  optional runtime could stall runtime discovery.
+- **Retry survives a trip to Projects** (#6498). When a send is refused over
+  project access, opening Projects and coming back restores Retry for the
+  original chat, with its attachments.
+- **A refused Write grant names the folder in the way** (#6460). Projects
+  blocks new Write grants that overlap Cave's private state and flags
+  existing ones. Chat names the folder and the grant, with an Open projects
+  action.
+- **A signal fix runs once** (#6499). Another click, another window or a
+  remount can't start a second fix for the same signal. A fix says up front
+  when project writes are unavailable, and Retry fix after changes checks
+  again.
+- **Tailscale pairing works beside other apps' Serve listeners** (#6523).
+  Another app's Serve listener on the same computer made Cave refuse to
+  publish its own pairing route, so no pairing QR appeared.
+- **One undo restores your draft after a pre-fill** (#6528).
+- **Chat search no longer matches withheld reasoning** (#6465). Search could
+  match and quote reasoning from older turns that the transcript hides.
+- **Links stay in the browser pane on Linux** (#6548) through resizes and tab
+  switches.
+- **The packaged desktop app has the commands it needs** (#6503, #6525).
+  Windows update recovery, update links, the folder picker, terminal replay
+  and the Tailscale opener worked in development but were refused in the
+  installed app.
+- **Windows update recovery starts with UAC on** (#6505). Its watcher's file
+  name contained "install", and Windows refused to start it without
+  elevation.
+- **The update banner shows real release notes** (#6504). v0.5.18, v0.5.21
+  and v0.5.22 published a placeholder ("Release artifacts are still being
+  assembled") as their notes.
+- **iPhone** (#6479, #6513, #6533, #6574).
+  - An approved iPhone no longer falls back to Pairing needed after the
+    device-authentication prompt.
+  - Swiping a reply to quote it no longer catches vertical scrolls.
+  - Chat filters stay on one row, wide Duo layouts share the navigation rail,
+    and Needs you is always listed in the status menu.
+
+### Security
+- **Chats launch only in the project folder you confirmed** (#6443). A
+  registered project is pinned to its folder. A moved or unconfirmed folder
+  is refused at launch, and confirming a folder or editing a project's root
+  needs Touch ID on macOS. A familiar can't confirm one, and neither can the
+  phone.
+- **A revoked iPhone forgets the conversation** (#6500). When access is
+  denied, the iPhone removes that conversation from its cache and memory.
+- **Prompt Enhance sends tool names and outcomes only** (#6488). It used to
+  include up to three recent tool results with your draft.
+- **Next.js 16.4.5** (#6506) carries upstream security fixes.
+
+### Under the hood
+- Each install builds native modules on its own machine instead of reusing a
+  shared CI cache, and the Windows sidecar archive keeps every file its
+  extractor checks (#6578).
+- The packaged runtime leaves out files Node never loads (#6575), and a
+  generated duplicate of the image library becomes three forwarding files,
+  40 fewer on every platform (#6595).
+- iOS release builds use Xcode 27.1, with an older-SDK compile check (#6513).
+  Native transport tests fail on a missed deadline (#6508), and the iOS
+  performance capture records hitches per span (#6550).
+- Model inventory caches are shared (#6554), and the flow webhooks share
+  request parsing (#6555). Unused code, styles and probes are removed (#6542,
+  #6543, #6544, #6545, #6552).
+- Release acceptance records the v0.5.22 baseline and the local Chat journey
+  (#6549, #6559). The read-only reflection replay is rebuilt (#6536).
+- Test and tooling fixes: #6309, #6520, #6522, #6532, #6551, #6553, #6558,
+  #6582, #6585. Documentation: #6566, #6569, #6570, #6593.
+
 
 ## [0.5.22] - 2026-11-13
 
@@ -47,7 +418,6 @@ with saved project and familiar defaults** (#6458).
   still fails the upload.
 - Saved proposal sources under `artifacts/` are excluded from TypeScript
   checks, so they can't break the build (#6467, #6468).
-
 
 ## [0.5.21] - 2026-11-12
 

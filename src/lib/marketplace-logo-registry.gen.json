@@ -325,7 +325,7 @@
       "monogram": "CF",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "1password": {
       "kind": "brand",
@@ -347,7 +347,7 @@
       "monogram": "CP",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "disk-space-optimizer": {
       "kind": "monogram",
@@ -517,7 +517,7 @@
       "monogram": "OS",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "prompt-engineer": {
       "kind": "monogram",
@@ -569,7 +569,7 @@
       "monogram": "OP",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "prompt-vault": {
       "kind": "monogram",
@@ -597,7 +597,7 @@
       "monogram": "CF",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "coven-memory": {
       "kind": "brand",
@@ -605,7 +605,7 @@
       "monogram": "CK",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "coven-evals": {
       "kind": "brand",
@@ -613,7 +613,7 @@
       "monogram": "CE",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "coven-canvas": {
       "kind": "brand",
@@ -621,7 +621,7 @@
       "monogram": "CC",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "coven-automations": {
       "kind": "brand",
@@ -629,7 +629,7 @@
       "monogram": "CA",
       "slug": "opencoven",
       "assetPath": "/marketplace-logos/opencoven.png",
-      "source": "assets/brand/coven-logo.png"
+      "source": "public/marketplace-logos/opencoven.png"
     },
     "slack": {
       "kind": "monogram",

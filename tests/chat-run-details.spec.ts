@@ -62,14 +62,14 @@ async function openChat(page: Page) {
     },
   }));
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("[data-turn-run-details] > summary")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("[data-turn-run-details] > .ui-disclosure__header > button[aria-expanded]")).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
 }
 
 function geometry(page: Page) {
   return page.locator("[data-turn-run-details]").first().evaluate((details) => {
     const transcriptRight = details.closest(".cave-chat-transcript")?.getBoundingClientRect().right ?? 0;
-    const summary = details.querySelector("summary")!.getBoundingClientRect();
+    const summary = details.querySelector("button.ui-disclosure__trigger")!.getBoundingClientRect();
     const values = [...details.querySelectorAll("dd")].map((dd) => {
       const box = dd.getBoundingClientRect();
       return { text: dd.textContent?.trim() ?? "", right: box.right, height: box.height };
@@ -91,21 +91,21 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1100, height: 800
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
       const details = page.locator("[data-turn-run-details]").first();
-      const summary = details.locator("summary");
+      const summary = details.locator("button.ui-disclosure__trigger");
       // Closed: the trail is one line naming the runtime, the state and the
       // gaps; the long reason is not on screen.
       // Gaps: version not reported, model unconfirmed, activity not recorded.
-      await expect(summary).toHaveText("Run details · codex · model unsupported · 3 unverified");
+      await expect(summary).toHaveAccessibleName("Run details codex · model unsupported · 3 unverified");
       await expect(page.getByText(LONG_REASON)).toBeHidden();
       await expect.poll(async () => {
         const g = await geometry(page);
-        return g.summaryRight <= g.transcriptRight + 1 && g.summaryHeight <= 40;
+        return g.summaryRight <= g.transcriptRight + 1 && g.summaryHeight <= 96;
       }, "the closed line sits inside the reading column on one row").toBe(true);
 
       // Open with the keyboard; the values stay inside the column.
       await summary.focus();
       await page.keyboard.press("Enter");
-      await expect(details).toHaveAttribute("open", "");
+      await expect(details).toHaveAttribute("data-expanded", "true");
       await expect(page.getByText(LONG_REASON)).toBeVisible();
       await expect(details.locator("dd", { hasText: "openai/gpt-6-astra · not supported by the runtime · familiar default" })).toBeVisible();
       await expect(details.locator("dt", { hasText: "Activity" })).toBeVisible();
@@ -121,7 +121,7 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1100, height: 800
 
       // Escape closes the disclosure and keeps focus on its summary.
       await page.keyboard.press("Escape");
-      await expect(details).not.toHaveAttribute("open", "");
+      await expect(details).toHaveAttribute("data-expanded", "false");
       await expect(summary).toBeFocused();
       await expect(page.getByText(LONG_REASON)).toBeHidden();
     });

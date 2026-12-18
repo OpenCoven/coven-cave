@@ -1,19 +1,20 @@
 "use client";
 
+import { requestSummonFamiliar } from "@/lib/summon-events";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
-import { useFirstUse } from "@/components/first-use-provider";
+import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
+import { isModalDialogOpen } from "@/lib/code-shortcuts";
 import { Button } from "@/components/ui/button";
-import { FirstUseGuide, FirstUseNudge } from "@/components/first-use-guide";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
 import { parseGitHubItemUrl } from "@/lib/github-item-url";
 import { filterDeletedSessions, recordDeletedSessionIds } from "@/lib/session-list-deletes";
 import { sameSessionList } from "@/lib/session-list-equal";
 import { invalidateChatAccess } from "@/lib/chat-access-invalidation";
-import { invalidateConversation, loadConversation } from "@/lib/conversation-cache";
+import { invalidateConversation, loadConversation, prefetchConversation } from "@/lib/conversation-cache";
 import {
   mergeDegradedSessionList,
   resolveChatDeepLink,
@@ -24,6 +25,7 @@ import type { ChatRouterHandle } from "@/components/chat-router";
 import type { ChatBrowseScope } from "@/lib/chat-browse-scope";
 import {
   isWorkspaceMode,
+  MODE_ALIASES,
   type WorkspaceMode as WorkspaceModeFromDaemon,
 } from "@/lib/workspace-mode";
 import { workspacePageDefinition, type WorkspacePageVariant } from "@/lib/workspace-page-registry";
@@ -37,6 +39,7 @@ import {
 import {
   clearChatHash,
   clearModeParam,
+  syncWorkspacePageParam,
   readChatHash,
   readModeParam,
   readSplitPageParam,
@@ -49,6 +52,7 @@ import {
   pushWorkspaceNavigation,
   replaceWorkspaceNavigation,
   restoreWorkspaceNavigation,
+  type WorkspaceNavigationHistory,
 } from "@/lib/workspace-navigation-history";
 import {
   CHAT_SESSION_LEVEL,
@@ -58,6 +62,7 @@ import {
   surfaceHistoryGateOpen,
 } from "@/lib/surface-history";
 import { useOverlayHistory, useTrackedSurfaceValue } from "@/lib/use-surface-history";
+import { PaletteTaskAssignment, type AssignmentDraft } from "@/components/palette-task-assignment";
 import type { PaletteIntent } from "@/components/command-palette";
 // Journal retired as an in-shell surface, so JournalView is gone; Grimoire is
 // a new in-shell surface from main.
@@ -74,10 +79,15 @@ import { InboxToastStack, toastFromItem, type Toast } from "@/components/inbox-t
 import { MagicTriggers } from "@/components/magic-triggers";
 import { Shell, type ShellHandle } from "@/components/shell";
 import type { DetailSplitTile } from "@/components/detail-split-host";
+import { SurfaceFocus } from "@/components/ui/surface-focus";
 import { WorkspacePanePage } from "@/components/workspace-pane-page";
 import { MobileBottomTabs } from "@/components/mobile-bottom-tabs";
 import { ChatBrowseFilter } from "@/components/chat-browse-filter";
 import { WorkspaceContextSwitcher, type WorkspaceContextSwitcherProps } from "@/components/workspace-context-switcher";
+import { FamiliarColumn } from "@/components/familiar-column";
+import { FamiliarSwitcher } from "@/components/familiar-switcher";
+import { FloatingNotice } from "@/components/ui/floating-notice";
+import { PENDING_CHAT_NEEDS_FAMILIAR, PendingChatNotice, pendingChatCarriesWork } from "@/components/pending-chat-notice";
 import { openGrimoireDoc } from "@/lib/grimoire-link";
 import {
   FamiliarStudioProvider,
@@ -90,24 +100,19 @@ import { useAnnouncer } from "@/components/ui/live-region";
 import {
   getFamiliarScope,
   setFamiliarScope,
-  setLastSurface,
 } from "@/lib/familiar-memory";
-import { toggleFamiliarSelection } from "@/lib/familiar-multiselect";
+import { selectionForOpenedChat, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import {
   browserWorkspaceStorage,
   readWorkspaceContext,
-  readWorkspaceCrew,
   writeWorkspaceContext,
 } from "@/lib/workspace-context-storage";
 import {
   familiarScopeFromIds,
   resolveActingFamiliar,
 } from "@/lib/workspace-context";
-import {
-  resolveHomeTaskHandoff,
-  type HomeTaskOrigin,
-} from "@/lib/home-task-handoff";
-import { useProjectFamiliars } from "@/lib/use-project-familiars";
+import { parseHomeTaskOrigin } from "@/lib/home-task-handoff";
+import { WORKSPACE_SHORTCUT_ITEMS } from "@/lib/workspace-navigation";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { useMilestoneWatch } from "@/lib/use-milestone-watch";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -147,6 +152,7 @@ import {
   applyChatAttentionSettlementToRows,
   applyChatAttentionProjections,
   chatAttentionProjectionScopeKey,
+  chooseChatAttentionClearBaseline,
   clearSessionAttentionRows,
   createChatAttentionProjectionState,
   forgetChatAttentionProjections,
@@ -171,10 +177,13 @@ import {
   ChatSurface,
   CommandPalette,
   FamiliarsView,
+  ChatFamiliarView,
+  ProjectsPage,
   FamiliarWorkQueueView,
   FamiliarGlyphPicker,
   GrimoireView,
   InboxEscalationsView,
+  WorkflowBuilderStudio,
   MarketplaceView,
   ChatCanvasView,
   MobileHandoffModal,
@@ -188,11 +197,11 @@ import {
   SettingsShell,
   RailTerminalPanel,
 } from "@/components/lazy-surfaces";
-import { CHAT_OPEN_PROJECTS_EVENT, CHAT_FOCUS_PROJECT_EVENT, CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending, markProjectFocusPending, markProjectsTabPending } from "@/lib/chat-tab-events";
-import { HomeComposer } from "@/components/home-composer";
+import { CHAT_OPEN_CONVERSATION_EVENT, CHAT_OPEN_COVEN_EVENT, hasFamiliarSettingsPending, markCovenTabPending } from "@/lib/chat-tab-events";
+import { hasFamiliarProjectsPending, openFamiliarProjects } from "@/lib/familiar-projects-events";
+import { OPEN_WORKFLOW_BUILDER_EVENT, readWorkflowBuilderEnabled, requestOpenWorkflowBuilder } from "@/lib/workflow-builder-pref";
 import { AutoMissionSupervisor } from "@/components/auto-mission-supervisor";
-import { RightChatPanel, type RightChatLaunchRequest, type RightChatPopOutTarget } from "@/components/right-chat-panel";
-import { CHAT_WINDOW_MAIN_REQUEST_EVENT, CHAT_WINDOW_NEW_CHAT, openChatWindow } from "@/lib/chat-window";
+import { CHAT_WINDOW_MAIN_REQUEST_EVENT } from "@/lib/chat-window";
 import { useIsMobile } from "@/lib/use-viewport";
 import { nativeNotify } from "@/lib/native-notify";
 import type { InboxItem, LinkRef } from "@/lib/cave-inbox";
@@ -232,9 +241,9 @@ import { attachGitHubTaskContext } from "@/lib/workspace-github-task-context";
 import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import { useShellBanners } from "@/lib/shell-banners";
 import { TopBar } from "@/components/top-bar";
-import { FamiliarMenuBar } from "@/components/familiar-menu-bar";
 import { NeedsYouPopover } from "@/components/needs-you-popover";
-import { NEEDS_YOU_OPEN_EVENT } from "@/lib/needs-you-inbox";
+import { needsYouItems, requestNeedsYouOpen, unseenNeedsYouItems } from "@/lib/needs-you-inbox";
+import { useNeedsYouSeen } from "@/lib/use-needs-you-seen";
 import { NotificationBell } from "@/components/notification-bell";
 import { StatusBar } from "@/components/status-bar";
 import {
@@ -247,8 +256,8 @@ import { sessionPrStatus } from "@/lib/session-pr-status";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
 import { fetchProjectsFromCache } from "@/lib/use-projects-cache";
 import { FirstProjectGate } from "@/components/first-project-gate";
+import { WorkspacePageHeading } from "@/components/page-heading";
 import { resolveFirstProjectGatePolicy } from "@/lib/first-project-gate-policy";
-import { preferredFirstProjectGateFamiliarId } from "@/lib/first-project-gate-policy";
 import { readSetupOpenOrigin, registerSetupHost, type SetupOpenOrigin } from "@/lib/setup-events";
 import {
   clearPendingFirstProjectAccessSnapshot,
@@ -256,15 +265,15 @@ import {
   resolvePendingFirstProjectAccessSnapshot,
   type PendingFirstProjectAccessSnapshot,
 } from "@/lib/first-project-gate-retry";
+import { BACKGROUND_CHAT_SETTLED_EVENT, type BackgroundChatSettled } from "@/lib/background-chat";
 import type { PendingChatAction } from "@/lib/pending-chat-action";
 import {
-  AGENTS_NEW_RIGHT_CHAT_EVENT,
+  AGENTS_NEW_CHAT_EVENT,
   PENDING_AGENTS_NEW_CHAT_KEY,
-  publishRightChatFailure,
+  announceAgentsNewChatResult,
   clearPendingAgentsNewChat,
-  hasIndependentRightChatProject,
   readPendingAgentsNewChat,
-  resolveRightChatProjectRoot,
+  resolveSourceChatProjectRoot,
   type AgentsNewChatRequest,
 } from "@/lib/agents-new-chat";
 import {
@@ -277,7 +286,6 @@ import {
   enqueuePendingCodeNavigation,
 } from "@/lib/pending-code-navigation";
 import type { ChatAttachment } from "@/lib/chat-attachments";
-import { startVoiceConversation, voiceChatStartErrorMessage } from "@/lib/voice/start-voice-chat";
 import {
   OPEN_IN_APP_BROWSER_EVENT,
   PENDING_IN_APP_BROWSER_URL_KEY,
@@ -288,7 +296,7 @@ import {
   enqueueBrowserNavigation,
   type BrowserNavigationRequest,
 } from "@/lib/browser-navigation-queue";
-import { isRenderablePreviewUrl } from "@/lib/preview-blocks";
+import { isRenderablePreviewUrl } from "@/lib/preview-url";
 import {
   addSecondaryWorkspaceTile,
   removeSecondaryWorkspaceTile,
@@ -313,16 +321,23 @@ import {
 
 type WorkspaceMode = WorkspaceModeFromDaemon;
 
+const PAGE_FOCUS_LABELS: Partial<Record<CaveMode, string>> = {
+  "surface:code": "Coding Desk",
+  familiar: "Familiar",
+  board: "Tasks",
+  "familiar-work-queue": "Tasks",
+  inbox: "Routines",
+  calendar: "Calendar",
+  canvas: "Canvas",
+  grimoire: "Memories",
+};
+
 // Everything the primary detail pane can show: the built-in workspace modes
 // plus registered Role Surfaces via the generic `surface:<id>` mode.
 type CaveMode = WorkspaceMode | RoleSurfaceMode;
 
 function splitTargetTitle(target: WorkspacePaneRequest): string {
   return workspacePageDefinition(target.requestedPageId)?.title ?? target.requestedPageId;
-}
-
-function splitTargetRendersMode(target: WorkspacePaneRequest, mode: WorkspaceMode): boolean {
-  return target.pageId === mode;
 }
 
 // CHAT-D13-05 (axe page-has-heading-one): the shell renders no visible page
@@ -339,6 +354,13 @@ function splitTargetRendersMode(target: WorkspacePaneRequest, mode: WorkspaceMod
 // hidden windows and while the user is composing input.
 const GITHUB_TASKS_POLL_MS = 5 * 60_000;
 
+// Workspace setup is one module: the guide, its nudge, the folder picker and
+// their stylesheet. A returning user sees none of it, so it loads only when
+// the guide opens or the nudge has something to say (#6813).
+const loadFirstUseGuide = () => import("@/components/first-use-guide");
+const FirstUseGuide = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseGuide })));
+const FirstUseNudge = lazy(() => loadFirstUseGuide().then((module) => ({ default: module.FirstUseNudge })));
+
 const FlowExecutionLink = lazy(() => import("./flow-execution-link").then((module) => ({
   default: module.FlowExecutionLink,
 })));
@@ -354,6 +376,14 @@ function requestedWorkspaceProjectId(
 
 /** Familiar scopes whose last list is kept for instant switching. */
 const SESSIONS_SCOPE_SNAPSHOTS = 8;
+/** A launch still checking after this long says so, and can be canceled. */
+const PENDING_CHAT_SLOW_MS = 600;
+/** Whether ⌘N is the workspace's to answer: not when something already took it,
+ *  not behind a dialog, and not a terminal's own Ctrl+N. */
+function newChatKeyIsFree(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || isModalDialogOpen()) return false;
+  return event.metaKey || !(event.target instanceof Element && event.target.closest(".xterm"));
+}
 
 /**
  * Familiar settings asked for by the detached Chat window, which cannot show
@@ -369,8 +399,93 @@ function openRequestedFamiliarSettings(request: unknown): void {
   );
 }
 
+async function runWithCatch<T>(
+  fn: () => Promise<T>,
+  onError?: (error: unknown) => T,
+): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (error) {
+    return onError ? onError(error) : undefined;
+  }
+}
+
+async function fetchFamiliarsRoster(): Promise<
+  | { ok: true; familiars: Familiar[] }
+  | { ok: false; error: string }
+> {
+  try {
+    const res = await fetch("/api/familiars", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const json = await res.json();
+    if (!res.ok || !json.ok || !Array.isArray(json.familiars)) {
+      return { ok: false, error: json.error ?? "daemon offline" };
+    }
+    return { ok: true, familiars: (json.familiars ?? []) as Familiar[] };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "fetch failed" };
+  }
+}
+
+function setWindowLocationHash(hash: string): void {
+  window.location.hash = hash;
+}
+
+async function loadTauriListen() {
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen;
+}
+
+async function runEnrichTasksStream(
+  onProgress: (update: { kind: "start"; total: number } | { kind: "step" } | { kind: "complete" }) => Promise<void> | void,
+): Promise<ReturnType<typeof emptyEnrichTasksTally>> {
+  let tally = emptyEnrichTasksTally();
+  const res = await fetch("/api/board/enrich-steps", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-coven-cave-intent": "board-enrich-steps",
+    },
+    body: JSON.stringify({ intent: "board-enrich-steps", scope: "all" }),
+  });
+  if (!res.ok) throw new Error(`enrich tasks failed (${res.status})`);
+  if (!res.body) throw new Error("enrich tasks: missing response body");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const msg = JSON.parse(trimmed) as Record<string, unknown>;
+        tally = tallyEnrichTasksEvent(tally, msg);
+        if (msg.kind === "start") {
+          await onProgress({ kind: "start", total: tally.total });
+        } else if (msg.kind === "done" || msg.kind === "skip") {
+          await onProgress({ kind: "step" });
+        } else if (msg.kind === "complete") {
+          await onProgress({ kind: "complete" });
+        }
+      } catch {
+        /* ignore malformed progress lines */
+      }
+    }
+  }
+  return tally;
+}
+
 export function Workspace() {
   const firstUse = useFirstUse();
+  // Once the guide has opened it stays mounted, so closing and reopening it
+  // behaves as it did when it was always mounted.
+  const [firstUseGuideMounted, setFirstUseGuideMounted] = useState(false);
+  if (firstUse.open && !firstUseGuideMounted) setFirstUseGuideMounted(true);
+  const firstUseNudgeWanted = !firstUseNudgeHidden(firstUse);
   const nextRouter = useRouter();
   const tauriPlatform = useTauriPlatform();
   useSurfaceCacheInvalidation();
@@ -393,44 +508,12 @@ export function Workspace() {
   const { announce } = useAnnouncer();
   const routerRef = useRef<ChatRouterHandle | null>(null);
   const shellRef = useRef<ShellHandle | null>(null);
-  const [rightChatOpen, setRightChatOpen] = useState(false);
-  const [rightChatLaunchRequest, setRightChatLaunchRequest] = useState<RightChatLaunchRequest | null>(null);
-  const rightChatLaunchNonceRef = useRef(0);
-  // A second window only exists on desktop; a phone's Chat drawer has nowhere
-  // to pop out to.
-  // The detached window exists in the desktop shell (a native window) and in
-  // a browser (a popup). The Tauri mobile shells have neither, even on a wide
-  // iPad, so the control is not offered there.
-  const canPopOutChat =
-    !useIsMobile() && (tauriPlatform === "desktop" || tauriPlatform === "browser");
-  // Popping out moves the conversation into the detached Chat window and
-  // closes the docked panel. From then on the two are independent: nothing
-  // this workspace does (familiar, chat, surface) is sent to that window.
-  const popOutRightChat = useCallback(
-    async (target: RightChatPopOutTarget) => {
-      const opened = await openChatWindow({
-        familiarId: target.familiarId,
-        // With a familiar, null means the panel was composing a new chat: the
-        // window opens one too (and carries its draft), not the latest chat.
-        sessionId: target.familiarId && !target.sessionId ? CHAT_WINDOW_NEW_CHAT : target.sessionId,
-      });
-      if (!opened) {
-        announce(
-          tauriPlatform === "browser"
-            ? "Couldn't open the Chat window. Allow pop-ups for CovenCave and try again."
-            : "Couldn't open the Chat window. Your chat is still here; try again.",
-        );
-        return;
-      }
-      shellRef.current?.closeRightChat();
-      announce("Chat opened in its own window");
-    },
-    [announce, tauriPlatform],
-  );
+  const isMobile = useIsMobile();
+  const [mobileTerminalSlot, setMobileTerminalSlot] = useState<HTMLDivElement | null>(null);
   // ⌘J quick-chat launcher (cave-xsq.6): a ref so the global keydown effect
   // (declared above startFamiliarChat) can call it without a TDZ, and without
   // workspace self-dispatching a chat-nav event. Assigned in an effect below.
-  const quickChatLaunchRef = useRef<() => void>(() => {});
+  const quickChatLaunchRef = useRef<(request?: AgentsNewChatRequest) => void>(() => {});
   // Multiselect familiar scope. Empty set = "All familiars". `activeId` is the
   // derived single "primary" — the lone scoped id, or null when 0 or ≥2 are
   // selected — so all the existing single-familiar chrome/per-familiar state
@@ -443,9 +526,10 @@ export function Workspace() {
   const setActiveId = useCallback((id: string | null) => {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
   }, []);
+  const matchSelectionToOpenedChat = useCallback((familiarId: string) => {
+    setScopeIds((current) => selectionForOpenedChat(current, familiarId));
+  }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
-  const [selectedWorkspaceProjectId, setSelectedWorkspaceProjectId] =
-    useState<string | null>(null);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
   const [actingFamiliarRequestLabel, setActingFamiliarRequestLabel] =
     useState<string | null>(null);
@@ -460,8 +544,13 @@ export function Workspace() {
   const [pendingAgentsNewChat, setPendingAgentsNewChat] =
     useState<AgentsNewChatRequest | null | undefined>(undefined);
   const [pendingAgentsNewChatRetryEpoch, setPendingAgentsNewChatRetryEpoch] = useState(0);
-  const pendingAgentsNewChatAttemptRef = useRef(false);
   const [pendingChatProblem, setPendingChatProblem] = useState<string | null>(null);
+  const [pendingChatSlow, setPendingChatSlow] = useState(false);
+  // The one request the pending-chat effect may launch; undefined until the
+  // first launch. State can't decide this: an effect from an earlier render can
+  // run just after a launch settles and still see the request as pending, which
+  // opened the chat and sent its prompt again (#7055).
+  const launchablePendingChatRef = useRef<AgentsNewChatRequest | null | undefined>(undefined);
   // Blocks writeWorkspaceContext after any storage read or write failure so
   // unknown fallback state is never persisted over real saved data.
   const [workspaceContextPersistenceBlocked, setWorkspaceContextPersistenceBlocked] = useState(false);
@@ -471,7 +560,9 @@ export function Workspace() {
     [familiars, archivedFamiliars],
   );
   const visibleFamiliarsRef = useRef(visibleFamiliars);
-  visibleFamiliarsRef.current = visibleFamiliars;
+  useLayoutEffect(() => {
+    visibleFamiliarsRef.current = visibleFamiliars;
+  }, [visibleFamiliars]);
   // false until the first /api/familiars fetch settles (success or error) —
   // lets the chat boot view hold a quiet frame instead of flashing the
   // "choose a familiar" empty-state copy while the roster is in flight.
@@ -486,7 +577,9 @@ export function Workspace() {
     familiarRosterLoadedSuccessfully,
   );
   const activeIdRef = useRef(activeId);
-  activeIdRef.current = activeId;
+  useLayoutEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
   const resolvedFamiliars = useResolvedFamiliars(visibleFamiliars);
   const {
     projects: registeredProjects,
@@ -496,39 +589,12 @@ export function Workspace() {
     reload: reloadProjects,
     createProjectOrThrow,
   } = useProjects();
-  const selectedWorkspaceProject =
-    registeredProjects.find((project) => project.id === selectedWorkspaceProjectId) ?? null;
-  // Chat uses the same workspace selection as the other pages. Browsing a
-  // new scope does not rebind an established conversation or its draft.
   const chatBrowseScope = useMemo<ChatBrowseScope>(() => ({
-    selection: selectedWorkspaceProjectId ?? "all",
+    selection: "all",
     familiarIds: [...scopeIds],
-    ready: selectedWorkspaceProjectId === null || (projectsLoadedSuccessfully && projectsError === null && selectedWorkspaceProject !== null),
-    loading: selectedWorkspaceProjectId !== null && projectsError === null && !projectsLoadedSuccessfully,
-  }), [selectedWorkspaceProjectId, scopeIds, projectsLoadedSuccessfully, projectsError, selectedWorkspaceProject]);
-  // Project-switch latency (#5448): from a project selection change until the
-  // chat scope for it is ready. The hydrated initial selection is not timed.
-  const projectSwitchSpanRef = useRef<(() => number | null) | null>(null);
-  const projectSwitchBaselineRef = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!workspaceContextHydrated) return;
-    const previous = projectSwitchBaselineRef.current;
-    projectSwitchBaselineRef.current = selectedWorkspaceProjectId;
-    if (previous === undefined || previous === selectedWorkspaceProjectId) return;
-    projectSwitchSpanRef.current = startSpan("chat:project-switch");
-  }, [selectedWorkspaceProjectId, workspaceContextHydrated]);
-  useEffect(() => {
-    if (!chatBrowseScope.ready || !projectSwitchSpanRef.current) return;
-    projectSwitchSpanRef.current();
-    projectSwitchSpanRef.current = null;
-  }, [chatBrowseScope.ready, chatBrowseScope.selection]);
-  const {
-    familiars: projectCrewRecords,
-    loading: projectCrewLoading,
-    error: projectCrewError,
-    loadedSuccessfully: projectCrewLoadedSuccessfully,
-    reload: reloadProjectCrew,
-  } = useProjectFamiliars({ projectId: selectedWorkspaceProject?.id ?? null });
+    ready: workspaceContextHydrated,
+    loading: !workspaceContextHydrated,
+  }), [scopeIds, workspaceContextHydrated]);
   const blockWorkspaceContextPersistence = useCallback((
     message: string,
     error?: unknown,
@@ -539,120 +605,22 @@ export function Workspace() {
     }
     setWorkspaceContextPersistenceBlocked(true);
     announce(message);
-  }, [announce]);
-  const resolvedProjectCrew = useResolvedFamiliars(projectCrewRecords);
-  const resolvedRosterIds = new Set(resolvedFamiliars.map((familiar) => familiar.id));
+  }, [announce, setWorkspaceContextPersistenceBlocked]);
   const workspaceFamiliarScope = familiarScopeFromIds(scopeIds);
-  // Retained query data is not current authority during a reload or failure.
-  // Both actor resolution and the chooser therefore consume the same
-  // success-gated list.
-  const eligibleWorkspaceFamiliars = selectedWorkspaceProjectId === null
-    ? familiarRosterLoadedSuccessfully && !familiarRosterLoading
-      ? resolvedFamiliars
-      : []
-    : projectsLoadedSuccessfully
-        && familiarRosterLoadedSuccessfully
-        && !familiarRosterLoading
-        && !projectsLoading
-        && projectsError === null
-        && selectedWorkspaceProject !== null
-        && projectCrewLoadedSuccessfully
-        && !projectCrewLoading
-        && projectCrewError === null
-      ? resolvedProjectCrew.filter((familiar) => resolvedRosterIds.has(familiar.id))
-      : [];
-  const eligibleFamiliarIds = eligibleWorkspaceFamiliars.map((familiar) => familiar.id);
-  // Effective crew loading for rail controls: keep the crew selector disabled
-  // while a selected project ID exists and any registry trust check is still
-  // unresolved, failed, or stale (including the one render after the project
-  // proves stale and before the clearing effect runs). projectCrewLoading
-  // covers the all-project context and the post-registry fetch once the
-  // selected project has been verified.
-  const effectiveProjectCrewLoading =
-    selectedWorkspaceProjectId !== null && (
-      projectsLoading
-      || !projectsLoadedSuccessfully
-      || projectsError !== null
-      || selectedWorkspaceProject === null
-    )
-      ? true
-      : projectCrewLoading;
-  const configuredDefault = firstUse.payload?.state.defaults;
-  const defaultScopeSelected = configuredDefault?.projectId === selectedWorkspaceProjectId
-    && configuredDefault.familiarIds.length === scopeIds.size
-    && configuredDefault.familiarIds.every((id) => scopeIds.has(id));
+  const eligibleWorkspaceFamiliars = familiarRosterLoadedSuccessfully && !familiarRosterLoading ? resolvedFamiliars : [];
+  const eligibleFamiliarIds = eligibleWorkspaceFamiliars.map(familiar => familiar.id);
   const unavailableSelectedFamiliar = [...scopeIds].some((id) => !eligibleFamiliarIds.includes(id));
   const resolvedActor = resolveActingFamiliar(workspaceFamiliarScope, eligibleFamiliarIds);
-  const actingFamiliar = unavailableSelectedFamiliar
-    ? { kind: "required" as const }
-    : defaultScopeSelected && configuredDefault && eligibleFamiliarIds.includes(configuredDefault.actingFamiliarId)
-      ? { kind: "resolved" as const, familiarId: configuredDefault.actingFamiliarId }
-      : resolvedActor;
-  const actingFamiliarContextKey = JSON.stringify(
-    selectedWorkspaceProjectId === null
-      ? [
-          "all-projects",
-          workspaceContextHydrated,
-          workspaceFamiliarScope,
-          actingFamiliar,
-          familiarRosterLoading,
-          familiarRosterLoadedSuccessfully,
-          projectsLoading,
-          projectsLoadedSuccessfully,
-          projectsError,
-          registeredProjects.map((project) => [project.id, project.root]),
-          eligibleFamiliarIds,
-        ]
-      : [
-          "project",
-          workspaceContextHydrated,
-          workspaceFamiliarScope,
-          selectedWorkspaceProjectId,
-          actingFamiliar,
-          selectedWorkspaceProject?.root ?? null,
-          familiarRosterLoading,
-          familiarRosterLoadedSuccessfully,
-          projectsLoading,
-          projectsLoadedSuccessfully,
-          projectsError,
-          projectCrewLoading,
-          projectCrewLoadedSuccessfully,
-          projectCrewError,
-          eligibleFamiliarIds,
-        ],
-  );
-  const actingFamiliarAuthorityRef = useRef({
-    contextKey: actingFamiliarContextKey,
-    workspaceContextHydrated,
-    selectedWorkspaceProjectId,
-    selectedWorkspaceProject,
-    registeredProjects,
-    familiarRosterLoading,
-    familiarRosterLoadedSuccessfully,
-    projectsLoading,
-    projectsLoadedSuccessfully,
-    projectsError,
-    projectCrewLoading,
-    projectCrewLoadedSuccessfully,
-    projectCrewError,
-    scopeIds: [...scopeIds],
-  });
-  actingFamiliarAuthorityRef.current = {
-    contextKey: actingFamiliarContextKey,
-    workspaceContextHydrated,
-    selectedWorkspaceProjectId,
-    selectedWorkspaceProject,
-    registeredProjects,
-    familiarRosterLoading,
-    familiarRosterLoadedSuccessfully,
-    projectsLoading,
-    projectsLoadedSuccessfully,
-    projectsError,
-    projectCrewLoading,
-    projectCrewLoadedSuccessfully,
-    projectCrewError,
-    scopeIds: [...scopeIds],
-  };
+  const actingFamiliar = unavailableSelectedFamiliar ? { kind: "required" as const } : resolvedActor;
+  const actingFamiliarContextKey = JSON.stringify([workspaceContextHydrated, workspaceFamiliarScope, familiarRosterLoading,
+    familiarRosterLoadedSuccessfully, projectsLoading, projectsLoadedSuccessfully, projectsError,
+    registeredProjects.map(project => [project.id, project.root]), eligibleFamiliarIds]);
+  const authority = { contextKey: actingFamiliarContextKey, workspaceContextHydrated, registeredProjects,
+    familiarRosterLoading, familiarRosterLoadedSuccessfully, projectsLoading, projectsLoadedSuccessfully, projectsError };
+  const actingFamiliarAuthorityRef = useRef(authority);
+  useLayoutEffect(() => {
+    actingFamiliarAuthorityRef.current = authority;
+  }, [authority]);
   const actingFamiliarContextWaitersRef = useRef(new Set<{
     contextKey: string;
     resolve: () => void;
@@ -679,34 +647,7 @@ export function Workspace() {
       pending.resolve({ familiarId: null, outcome: "superseded" });
     }
 
-    if (selectedWorkspaceProjectId !== null) {
-      if (familiarRosterLoading || !familiarRosterLoadedSuccessfully) {
-        announce("Familiar roster is still loading");
-        return Promise.resolve<ActingFamiliarRequestResult>({
-          familiarId: null,
-          outcome: "unavailable",
-        });
-      }
-      if (
-        projectsLoading
-        || !projectsLoadedSuccessfully
-        || projectsError
-        || selectedWorkspaceProject === null
-      ) {
-        announce(projectsError ?? "Project is still loading");
-        return Promise.resolve<ActingFamiliarRequestResult>({
-          familiarId: null,
-          outcome: "unavailable",
-        });
-      }
-      if (projectCrewLoading || !projectCrewLoadedSuccessfully || projectCrewError) {
-        announce(projectCrewError ?? "Project crew is still loading");
-        return Promise.resolve<ActingFamiliarRequestResult>({
-          familiarId: null,
-          outcome: "unavailable",
-        });
-      }
-    } else if (familiarRosterLoading || !familiarRosterLoadedSuccessfully) {
+    if (familiarRosterLoading || !familiarRosterLoadedSuccessfully) {
       announce("Familiar roster is still loading");
       return Promise.resolve<ActingFamiliarRequestResult>({
         familiarId: null,
@@ -740,36 +681,21 @@ export function Workspace() {
     eligibleFamiliarIds,
     familiarRosterLoading,
     familiarRosterLoadedSuccessfully,
-    projectCrewError,
-    projectCrewLoadedSuccessfully,
-    projectsError,
-    projectsLoadedSuccessfully,
-    projectsLoading,
-    selectedWorkspaceProject,
-    selectedWorkspaceProjectId,
+    setActingFamiliarRequestLabel,
   ]);
   const requestActingFamiliarResultRef = useRef(requestActingFamiliarResult);
-  requestActingFamiliarResultRef.current = requestActingFamiliarResult;
-  const selectedWorkspaceProjectRef = useRef(selectedWorkspaceProject);
-  selectedWorkspaceProjectRef.current = selectedWorkspaceProject;
+  useLayoutEffect(() => {
+    requestActingFamiliarResultRef.current = requestActingFamiliarResult;
+  }, [requestActingFamiliarResult]);
   const workspaceChatRequestGenerationRef = useRef(0);
   const workspaceChatLaunchOwnerRef = useRef<{
     generation: number;
-    kind: "live" | "persisted";
-    request?: AgentsNewChatRequest;
   } | null>(null);
   const workspaceMountedRef = useRef(true);
   const projectAccessGenerationRef = useRef({
     all: 0,
     byProject: new Map<string, number>(),
   });
-  const homeActionAuthorityRef = useRef<{
-    authorityId: string;
-    familiarId: string;
-    contextKey: string;
-    accessGeneration: number;
-  } | null>(null);
-  const homeActionRequestGenerationRef = useRef(0);
 
   const finishActingFamiliarRequest = useCallback((familiarId: string | null) => {
     const pending = actingFamiliarRequestRef.current;
@@ -792,7 +718,7 @@ export function Workspace() {
             : "context-changed",
     });
     setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
-  }, [actingFamiliarContextKey, eligibleFamiliarIds]);
+  }, [actingFamiliarContextKey, eligibleFamiliarIds, setActingFamiliarRequestLabel, setPendingAgentsNewChatRetryEpoch]);
 
   useEffect(() => {
     const pending = actingFamiliarRequestRef.current;
@@ -809,10 +735,7 @@ export function Workspace() {
     return () => {
       workspaceMountedRef.current = false;
       workspaceChatRequestGenerationRef.current += 1;
-      publishRightChatFailure(workspaceChatLaunchOwnerRef.current?.request, "The workspace closed before opening the chat. Try again.");
       workspaceChatLaunchOwnerRef.current = null;
-      homeActionAuthorityRef.current = null;
-      homeActionRequestGenerationRef.current += 1;
       actingFamiliarRequestRef.current?.resolve({ familiarId: null, outcome: "unmounted" });
       actingFamiliarRequestRef.current = null;
       for (const waiter of actingFamiliarContextWaitersRef.current) waiter.resolve();
@@ -832,7 +755,12 @@ export function Workspace() {
   } = useProjects({ familiarId: projectGateCandidateFamiliarId });
   const [familiarsError, setFamiliarsError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [sessionsScopeFamiliarId, setSessionsScopeFamiliarId] = useState<string | null | undefined>(undefined);
+  // Refs for listeners — sessions repoll every 4s; listeners should not
+  // resubscribe on every poll tick.
+  const sessionsRef = useRef(sessions);
+  useLayoutEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
   // false until the first /api/sessions/list fetch settles — lets the chat
   // list show a skeleton instead of flashing its empty state on boot.
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
@@ -862,23 +790,10 @@ export function Workspace() {
   const [daemonRunning, setDaemonRunning] = useState<boolean>(false);
   const { pushBanner, dismissBanner } = useShellBanners();
   const [responseNeeded, setResponseNeeded] = useState<Set<string>>(new Set());
+  const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [topSearchQuery, setTopSearchQuery] = useState("");
 
-  // Relocation (cave-ychtl.6): chat/tasks/files/familiars search shortcuts
-  // focus global search with the right type: filter instead of opening a
-  // second search surface. They dispatch a named event; this is the one
-  // listener that opens the palette with the preset query.
-  useEffect(() => {
-    const onGlobalSearchRequest = (event: Event) => {
-      const query = globalSearchRequestFromDetail((event as CustomEvent).detail);
-      if (query === null) return;
-      setTopSearchQuery(query);
-      openPalette();
-    };
-    window.addEventListener(GLOBAL_SEARCH_REQUEST_EVENT, onGlobalSearchRequest);
-    return () => window.removeEventListener(GLOBAL_SEARCH_REQUEST_EVENT, onGlobalSearchRequest);
-  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Back closes an overlay before it navigates. Opening records an entry;
   // Escape or the close button consumes it, so Back never reopens what the
@@ -893,39 +808,55 @@ export function Workspace() {
     open: shortcutsOpen,
     setOpen: setShortcutsOpen,
   });
+  // Relocation (cave-ychtl.6): chat/tasks/files/familiars search shortcuts
+  // focus global search with the right type: filter instead of opening a
+  // second search surface. They dispatch a named event; this is the one
+  // listener that opens the palette with the preset query.
+  useEffect(() => {
+    const onGlobalSearchRequest = (event: Event) => {
+      const query = globalSearchRequestFromDetail((event as CustomEvent).detail);
+      if (query === null) return;
+      setTopSearchQuery(query);
+      openPalette();
+    };
+    window.addEventListener(GLOBAL_SEARCH_REQUEST_EVENT, onGlobalSearchRequest);
+    return () => window.removeEventListener(GLOBAL_SEARCH_REQUEST_EVENT, onGlobalSearchRequest);
+  }, [openPalette]);
   // The ? shortcut toggles from inside a keydown listener that does not
   // resubscribe per render, so it reads the ref rather than a stale capture.
   const shortcutsOpenRef = useRef(shortcutsOpen);
-  shortcutsOpenRef.current = shortcutsOpen;
-  // Home-first boot: every fresh launch (desktop app window or web tab)
-  // opens on the Home surface — the daily overview with the universal
-  // composer — per operator direction (this reverses cave-hsa6's chat-first
-  // boot). Chat stays one step away (⌘2 / nav / the composer submit), and
-  // deep links (?mode=, #chat-…) and cave:navigate-mode override this as
-  // before, so restored sessions and share links still land where they point.
-  const [mode, setModeRaw] = useState<CaveMode>("home");
-  const [homeTaskOrigin, setHomeTaskOrigin] = useState<HomeTaskOrigin | null>(null);
-  useEffect(() => {
-    if (mode !== "home") setHomeTaskOrigin(null);
-  }, [mode]);
+  useLayoutEffect(() => {
+    shortcutsOpenRef.current = shortcutsOpen;
+  }, [shortcutsOpen]);
+  const [mode, setModeRaw] = useState<CaveMode>("chat");
   const [primaryPaneRequest, setPrimaryPaneRequest] = useState<WorkspacePaneRequest | null>(null);
   const primaryPaneRequestRef = useRef(primaryPaneRequest);
-  primaryPaneRequestRef.current = primaryPaneRequest;
-  const modeRef = useRef<CaveMode>("home");
+  useLayoutEffect(() => {
+    primaryPaneRequestRef.current = primaryPaneRequest;
+  }, [primaryPaneRequest]);
+  const modeRef = useRef<CaveMode>("chat");
   const navigationRestoreRef = useRef(false);
   const suppressInitialChatHistoryPushRef = useRef(false);
-  const navigationHistoryRef = useRef(createWorkspaceNavigationHistory<CaveMode>("home"));
-  const [navigationHistory, setNavigationHistory] = useState(navigationHistoryRef.current);
+  const initialNavigationHistory = createWorkspaceNavigationHistory<CaveMode>("chat");
+  const navigationHistoryRef = useRef(initialNavigationHistory);
+  const [navigationHistory, setNavigationHistory] = useState(initialNavigationHistory);
   // Chat hashes retain browser-addressable URLs, but the workspace only asks
   // the browser to traverse entries that it recorded. A direct `#chat-…`
   // launch therefore never walks out into unrelated webview history.
-  const chatNavigationHistoryRef = useRef(createWorkspaceNavigationHistory<string | null>(null));
-  const [chatNavigationHistory, setChatNavigationHistory] = useState(chatNavigationHistoryRef.current);
+  const initialChatNavigationHistory = createWorkspaceNavigationHistory<string | null>(null);
+  const chatNavigationHistoryRef = useRef(initialChatNavigationHistory);
+  const [chatNavigationHistory, setChatNavigationHistory] = useState(initialChatNavigationHistory);
+  const publishChatNavigationHistory = useCallback((next: WorkspaceNavigationHistory<string | null>) => {
+    if (chatNavigationHistoryRef.current === next) return;
+    chatNavigationHistoryRef.current = next;
+    setChatNavigationHistory(next);
+  }, []);
   const pendingChatNavigationDirectionRef = useRef<number | null>(null);
   const chatHashRestoredForCurrentModeRef = useRef(false);
   const commitMode = useCallback((next: CaveMode, historyDestination: CaveMode = next) => {
     primaryPaneRequestRef.current = null;
     setPrimaryPaneRequest(null);
+    syncWorkspacePageParam(next);
     modeRef.current = next;
     setModeRaw(next);
     // The rendered surface can be canonical while the navigation intent selects
@@ -951,12 +882,13 @@ export function Workspace() {
   // source of truth for where every compatibility mode lands. groupchat /
   // journal / flow are rewritten HERE so `mode` never holds them (Group Chat
   // is a tab inside the Chat surface; Journal a tab inside Memories; Flow is
-  // retired). The other aliases (calendar, familiar-work-queue, roles,
+  // retired). The other aliases (familiar-work-queue, roles,
   // capabilities) pass through untouched: the render branches mount their
   // canonical surface on the matching tab, keyed by the alias so deep links
   // remount onto it. workspace-alias-modes.test.ts pins these branches to
   // the table.
-  const setMode = useCallback((next: CaveMode) => {
+  const setMode = useCallback((requested: CaveMode) => {
+    const next = requested === "home" ? MODE_ALIASES.home : requested;
     // Native child WebViews render above React. Deactivate the primary pane
     // before committing a non-Browser surface so there is no paint where the
     // old WebView can intercept the new surface's first clicks.
@@ -986,13 +918,13 @@ export function Workspace() {
       return;
     }
     if (next === "chat") {
-      const familiarSettingsPending = hasFamiliarSettingsPending();
+      // Settings and Projects handoffs belong to the Familiar page. A request
+      // that still names Chat lands there, where the latch is consumed.
+      if (hasFamiliarSettingsPending() || hasFamiliarProjectsPending()) {
+        commitMode("familiar");
+        return;
+      }
       commitMode("chat");
-      // A Studio handoff already has a concrete nested Chat destination. Do
-      // not emit the ordinary conversation landing event after the Chat
-      // surface consumes that handoff, or it would overwrite Familiar with
-      // generic Sessions during the same mount.
-      if (familiarSettingsPending) return;
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_CONVERSATION_EVENT)), 0);
       return;
     }
@@ -1016,15 +948,14 @@ export function Workspace() {
     }
     if (next === "code") {
       // Code is the Coding familiar's room (cave-cc5r): every legacy entry
-      // point (?mode=code deep links, palette intents, cave:navigate-mode,
-      // persisted last-surface) funnels onto the registered Role Surface, so
-      // `mode` state never holds "code". Familiars without the coder role hit
-      // RoleSurfaceHost's explicit closed-room door.
+      // point (?mode=code deep links, palette intents, cave:navigate-mode)
+      // funnels onto the registered Role Surface, so `mode` never holds "code".
+      // Familiars without the coder role hit the explicit closed-room door.
       commitMode(roleSurfaceMode(CODE_SURFACE_ID));
       return;
     }
     commitMode(next);
-  }, [commitMode]);
+  }, [commitMode, setGrimoireView]);
   const navigateWorkspaceHistory = useCallback((direction: -1 | 1) => {
     const current = navigationHistoryRef.current;
     const updated = moveWorkspaceNavigation(current, direction);
@@ -1090,8 +1021,8 @@ export function Workspace() {
     () => true,
   );
   const moveChatNavigation = useCallback((direction: -1 | 1) => {
-    // Chat's scope strip gates this: the session trail is only what the user
-    // sees on the Sessions tab.
+    // Chat's scope gates this: the session trail is only what the user sees
+    // in the chat list, not in Group.
     if (!surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)) return false;
     if (modeRef.current !== "chat" || !canMoveWorkspaceNavigation(chatNavigationHistoryRef.current, direction)) return false;
     const current = chatNavigationHistoryRef.current;
@@ -1103,9 +1034,10 @@ export function Workspace() {
     return true;
   }, []);
   // Back steps up exactly one level, deepest first: the chat session stack,
-  // then any in-surface level a surface registered (Chat's scope strip), then
-  // the mode. Without the middle step, Back from a chat sub-tab left the whole
-  // surface instead of returning to the previous tab.
+  // then any in-surface level a surface registered (the Familiar page's
+  // sections, leaving Group in Chat), then the mode. Without the middle step,
+  // Back from a section left the whole surface instead of returning to the
+  // previous one.
   const goBack = useCallback(() => {
     // The chat stack is browser-backed for shareable hashes, but never lets a
     // direct deep link (which has no app-owned predecessor) escape the app.
@@ -1120,16 +1052,10 @@ export function Workspace() {
   }, [moveChatNavigation, navigateWorkspaceHistory]);
   useEffect(() => {
     const onChatHistoryPush = () => {
-      const updated = pushWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash());
-      if (updated === chatNavigationHistoryRef.current) return;
-      chatNavigationHistoryRef.current = updated;
-      setChatNavigationHistory(updated);
+      publishChatNavigationHistory(pushWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash()));
     };
     const onChatHistoryReplace = () => {
-      const updated = replaceWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash());
-      if (updated === chatNavigationHistoryRef.current) return;
-      chatNavigationHistoryRef.current = updated;
-      setChatNavigationHistory(updated);
+      publishChatNavigationHistory(replaceWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash()));
     };
     window.addEventListener("cave:chat-history-push", onChatHistoryPush);
     window.addEventListener("cave:chat-history-replace", onChatHistoryReplace);
@@ -1140,41 +1066,23 @@ export function Workspace() {
       suppressInitialChatHistoryPushRef.current = true;
       navigationHistoryRef.current = createWorkspaceNavigationHistory<CaveMode>("chat");
       setNavigationHistory(navigationHistoryRef.current);
-      const initialChatHistory = createWorkspaceNavigationHistory<string | null>(initialChatId);
-      chatNavigationHistoryRef.current = initialChatHistory;
-      setChatNavigationHistory(initialChatHistory);
+      publishChatNavigationHistory(createWorkspaceNavigationHistory(initialChatId));
     }
     return () => {
       window.removeEventListener("cave:chat-history-push", onChatHistoryPush);
       window.removeEventListener("cave:chat-history-replace", onChatHistoryReplace);
     };
-  }, []);
+  }, [publishChatNavigationHistory]);
   useEffect(() => {
     const onChatAttentionClear = (event: Event) => {
       const detail = attentionClearFromEvent(event);
       const sessionId = detail?.sessionId ?? attentionClearedSessionId(event);
       if (!sessionId) return;
       if (detail) {
-        // Workspace's own accepted canonical row (from the latest /api/sessions/list
-        // poll it has patched into baseSessionsRef) is fresher authority than a
-        // baseline carried on the clear event: that event was built from ChatView's
-        // local snapshot at emit time, which can predate a poll that already
-        // resolved a real, non-none attention row (the race this guards against —
-        // an accepted poll lands, then a stale "none" event arrives after it). Only
-        // fall back to the event's baseline when Workspace has no row for this
-        // session (absent — e.g. a different familiar's off-list session) or its
-        // own row is "none" and so cannot represent pre-clear canonical state
-        // (either truly no attention ever existed, or it was already patched to
-        // none by an earlier optimistic clear and tells us nothing new).
+        // An accepted non-none poll has fresher evidence than the event.
+        // Otherwise prefer its pre-clear snapshot over a cached none.
         const acceptedRow = baseSessionsRef.current.find((session) => session.id === detail.sessionId);
-        // Guard rows that carry no attention record (e.g. minimal list mocks):
-        // missing attention reads as "none" for baseline purposes, never a crash.
-        const acceptedCanonical = acceptedRow?.attention && acceptedRow.attention.state !== "none"
-          ? acceptedRow.attention
-          : null;
-        const baselineAttention = acceptedCanonical ??
-          detail.baselineAttention ??
-          acceptedRow?.attention ??
+        const baselineAttention = chooseChatAttentionClearBaseline(acceptedRow?.attention, detail.baselineAttention) ??
           sessionsRef.current.find((session) => session.id === detail.sessionId)?.attention;
         // Preserve the scope of the request that actually supplied this row.
         // A row's familiar identity is not request provenance: all-familiars
@@ -1265,21 +1173,24 @@ export function Workspace() {
   const daemonTravelReconcileRequesterRef = useRef<ReturnType<typeof createDaemonTravelReconcileRequester> | null>(null);
   const startDaemonRef = useRef<({ automatic }?: { automatic?: boolean }) => Promise<void>>(async () => {});
   const daemonAutoStartCoordinatorRef = useRef<ReturnType<typeof createDaemonDesktopAutoStartCoordinator> | null>(null);
-  if (daemonAutoStartCoordinatorRef.current === null) {
-    daemonAutoStartCoordinatorRef.current = createDaemonDesktopAutoStartCoordinator(
-      () => {
-        void startDaemonRef.current({ automatic: true });
-      },
-      {
-        // Read per decision, not captured: Settings → Daemon → Automation can
-        // flip this mid-session and the next 5s poll must respect it
-        // (cave-bqywj). Off by default; boot auto-start is unaffected either
-        // way.
-        autoRestartEnabled: () => readDaemonAutomation().autoRestart,
-        now: () => Date.now(),
-      },
-    );
-  }
+  const getDaemonAutoStartCoordinator = useCallback(() => {
+    if (daemonAutoStartCoordinatorRef.current === null) {
+      daemonAutoStartCoordinatorRef.current = createDaemonDesktopAutoStartCoordinator(
+        () => {
+          void startDaemonRef.current({ automatic: true });
+        },
+        {
+          // Read per decision, not captured: Settings → Daemon → Automation can
+          // flip this mid-session and the next 5s poll must respect it
+          // (cave-bqywj). Off by default; boot auto-start is unaffected either
+          // way.
+          autoRestartEnabled: () => readDaemonAutomation().autoRestart,
+          now: () => Date.now(),
+        },
+      );
+    }
+    return daemonAutoStartCoordinatorRef.current;
+  }, []);
   const browserPaneRef = useRef<BrowserPaneHandle>(null);
   const browserNavigationIdRef = useRef(Date.now() * 1024);
   const [browserNavigationQueue, setBrowserNavigationQueue] = useState<BrowserNavigationRequest[]>([]);
@@ -1310,13 +1221,25 @@ export function Workspace() {
   const [splitTargets, setSplitTargets] = useState<WorkspacePaneRequest[]>([]);
   const [splitSide, setSplitSide] = useState<"left" | "right">("right");
   const addSplitTarget = useCallback((target: WorkspacePaneRequest, side: "left" | "right" = "right") => {
-    if (chatProjectBlockedRef.current && splitTargetRendersMode(target, "chat")) {
-      setMode("home");
-      return;
-    }
     setSplitSide(side);
     setSplitTargets((prev) => addSecondaryWorkspaceTile(prev, target, workspacePaneRequestKey));
   }, []);
+  const [pendingProjectChatRoot, setPendingProjectChatRoot] = useState<string | null>(null);
+  const [pendingChatAction, setPendingChatAction] = useState<PendingChatAction>(null);
+  // The session the chat surface is showing, mirrored as state so the sidebar
+  // highlight moves the instant a row is clicked. Set optimistically by the
+  // open/new-chat producers below and reconciled by ChatRouter's
+  // onActiveSessionChange (new-chat promotion, back-to-list, in-router opens).
+  // Never read routerRef.currentSessionId() during render for this — the
+  // router applies opens in a deferred hop, so render-time ref reads always
+  // lagged one update behind (the n-1 highlight bug).
+  const [activeChatSessionId, setActiveChatSessionId] = useState<string | null>(null);
+  // Mirror for the []-dep file-open listener below: opens raised mid-chat
+  // attach the CURRENT session without re-subscribing on every change.
+  const activeChatSessionIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    activeChatSessionIdRef.current = activeChatSessionId;
+  }, [activeChatSessionId]);
   const openPreviewBeside = useCallback((url: string) => {
     const previewUrl = url.trim();
     if (!isRenderablePreviewUrl(previewUrl)) return;
@@ -1333,28 +1256,9 @@ export function Workspace() {
     }
     shellRef.current?.dismissNavMobile();
   }, [addSplitTarget]);
-  const [pendingProjectChatRoot, setPendingProjectChatRoot] = useState<string | null>(null);
-  const [pendingChatAction, setPendingChatAction] = useState<PendingChatAction>(null);
-  // The session the chat surface is showing, mirrored as state so the sidebar
-  // highlight moves the instant a row is clicked. Set optimistically by the
-  // open/new-chat producers below and reconciled by ChatRouter's
-  // onActiveSessionChange (new-chat promotion, back-to-list, in-router opens).
-  // Never read routerRef.currentSessionId() during render for this — the
-  // router applies opens in a deferred hop, so render-time ref reads always
-  // lagged one update behind (the n-1 highlight bug).
-  const [activeChatSessionId, setActiveChatSessionId] = useState<string | null>(null);
-  // Mirror for the []-dep file-open listener below: opens raised mid-chat
-  // attach the CURRENT session without re-subscribing on every change.
-  const activeChatSessionIdRef = useRef<string | null>(null);
-  activeChatSessionIdRef.current = activeChatSessionId;
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   // Who opened the setup dialog (#5982); decides whether closing it redirects.
   const onboardingOriginRef = useRef<SetupOpenOrigin>("surface");
-  // Home asked for a project while its candidate familiar has none (#5982):
-  // the explicit request lets the gate open without an active familiar.
-  const [requestedGateFamiliarId, setRequestedGateFamiliarId] = useState<string | null>(null);
-  // Monotonic counter: each increment asks the titlebar ProjectPicker to open.
-  const [projectPickerOpenRequest, setProjectPickerOpenRequest] = useState(0);
   const onboardingResolved = true;
   // Lazy-load onboarding on first use, then keep its host mounted while closed.
   // Server-owned bootstrap progress persists independently; keeping the host
@@ -1364,16 +1268,15 @@ export function Workspace() {
   const [pendingFirstProjectGrant, setPendingFirstProjectGrant] = useState<PendingFirstProjectAccessSnapshot | null>(() => readPendingFirstProjectAccessSnapshot());
   const [inboxItems, setInboxItems] = useState<InboxItem[]>([]);
   // A failed /api/inbox read must not render as an empty calendar (#5527).
-  const [inboxLoadFailed, setInboxLoadFailed] = useState(false);
-  // Set once any read (stream snapshot or /api/inbox) succeeds; a later
-  // reconnect error is then transient, not "reminders never loaded".
-  const inboxReadOnceRef = useRef(false);
+  const [inboxCanWrite, setInboxCanWrite] = useState(false);
+  const [inboxRead, setInboxRead] = useState<"loading" | "ready" | "failed">("loading");
   const [escalationsUnresolved, setEscalationsUnresolved] = useState(0);
   // Open (not-done) board cards, kept with their familiar so the Tasks badge can
   // show a per-familiar count when a familiar is scoped, and the grand total
   // only when "All familiars" is selected.
   const [openTaskCards, setOpenTaskCards] = useState<{ familiarId: string | null }[]>([]);
   // Board cards carrying an endDate, surfaced as read-only deadline markers on the calendar.
+  const [deadlineRead, setDeadlineRead] = useState<"loading" | "ready" | "failed">("loading");
   const [boardDeadlines, setBoardDeadlines] = useState<CalendarDeadline[]>([]);
   const [enrichingTasks, setEnrichingTasks] = useState(false);
   const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null);
@@ -1413,7 +1316,9 @@ export function Workspace() {
   const [mobileModeHost, setMobileModeHost] = useState<string | null>(null);
   const [mobileModeError, setMobileModeError] = useState<string | null>(null);
   const responseNeededRef = useRef(responseNeeded);
-  responseNeededRef.current = responseNeeded;
+  useLayoutEffect(() => {
+    responseNeededRef.current = responseNeeded;
+  }, [responseNeeded]);
   // Deep-link target captured at mount, held until the async sessions fetch
   // settles (loadSessions → sessionsLoaded) so the restore can resolve it.
   const pendingChatDeepLinkRef = useRef<string | null>(readChatHash());
@@ -1427,12 +1332,14 @@ export function Workspace() {
   // Home flash.
   const [chatDeepLinkPending, setChatDeepLinkPending] = useState(false);
   useLayoutEffect(() => {
-    if (pendingChatDeepLinkRef.current !== null) setChatDeepLinkPending(true);
+    const sid = pendingChatDeepLinkRef.current;
+    if (sid === null) return;
+    setChatDeepLinkPending(true);
+    // The person is waiting for this chat's text, so ask for it before the
+    // requests the page's other effects start. The chat view shares it.
+    void prefetchConversation(sid);
   }, []);
-  // Refs for the popstate listener — sessions repoll every 4s and mode flips
-  // often; the listener should not resubscribe on either.
-  const sessionsRef = useRef(sessions);
-  sessionsRef.current = sessions;
+  // (sessionsRef hoisted above effects right after sessions state)
   // Daily-summary refresh state: the day key whose cycle we're in, the input
   // signature and time of the last POST attempt, and an in-flight latch. All
   // reset when the day key rolls over (midnight).
@@ -1443,8 +1350,10 @@ export function Workspace() {
   const narrativeInFlightRef = useRef(false);
   const narrativeAttemptAtRef = useRef(0);
   const sessionsLoadedRef = useRef(sessionsLoaded);
-  sessionsLoadedRef.current = sessionsLoaded;
-  modeRef.current = mode;
+  useLayoutEffect(() => {
+    sessionsLoadedRef.current = sessionsLoaded;
+    modeRef.current = mode;
+  }, [sessionsLoaded, mode]);
   // Keep an already-open role room from undoing an explicit switch to the All
   // or multi-familiar scope. The room can stay honestly unavailable until the
   // user selects a unique owner row; deep links and mode changes still narrow.
@@ -1513,7 +1422,7 @@ export function Workspace() {
     const result = classifyDaemonStatusPoll(poll);
     // The coordinator pins this first accepted decision. Later polls may update
     // live UI state, but can never turn into a delayed automatic restart.
-    daemonAutoStartCoordinatorRef.current!.observeStatus(result);
+    getDaemonAutoStartCoordinator().observeStatus(result);
     if (result.kind === "running") {
       daemonConfirmedRunningRef.current = true;
       setDaemonRecovery((current) => daemonRecoveryPresentation(current, { type: "running" }));
@@ -1606,10 +1515,12 @@ export function Workspace() {
       setDaemonRecovery((current) => daemonRecoveryPresentation(current, { type: "start-outcome", outcome }));
     }
   }, [dismissBanner, pushBanner, refreshDaemonStatus, openDaemonSetup]);
-  startDaemonRef.current = startDaemon;
+  useLayoutEffect(() => {
+    startDaemonRef.current = startDaemon;
+  }, [startDaemon]);
 
   useEffect(() => {
-    daemonAutoStartCoordinatorRef.current!.observePlatform(tauriPlatform);
+    getDaemonAutoStartCoordinator().observePlatform(tauriPlatform);
   }, [tauriPlatform]);
 
   useEffect(() => {
@@ -1698,8 +1609,9 @@ export function Workspace() {
     if (storage === null) {
       blockWorkspaceContextPersistence("Couldn't restore saved workspace context. Using your familiar scope.");
     } else {
+      const firstUseDefaults = firstUse.payload?.state.defaults;
       try {
-        restored = readWorkspaceContext(storage, getFamiliarScope(), firstUse.payload?.state.defaults);
+        restored = readWorkspaceContext(storage, getFamiliarScope(), firstUseDefaults);
       } catch (err) {
         blockWorkspaceContextPersistence(
           "Couldn't restore saved workspace context. Using your familiar scope.",
@@ -1708,8 +1620,9 @@ export function Workspace() {
         );
       }
     }
-    setSelectedWorkspaceProjectId(restored.projectId);
-    setScopeIds(new Set(restored.familiarIds));
+    const link = new URLSearchParams(window.location.search);
+    const linkedFamiliar = (link.get("mode") === "calendar" || link.get("split") === "calendar") && link.get("familiar");
+    setScopeIds(new Set(linkedFamiliar ? [linkedFamiliar] : restored.familiarIds));
     setActiveFamiliarHydrated(true);
     setWorkspaceContextHydrated(true);
   }, [blockWorkspaceContextPersistence, firstUse.loaded, firstUse.payload, workspaceContextHydrated]);
@@ -1723,7 +1636,7 @@ export function Workspace() {
       } else {
         try {
           writeWorkspaceContext(storage, {
-            projectId: selectedWorkspaceProjectId,
+            projectId: null,
             familiarIds: [...scopeIds],
           });
         } catch (err) {
@@ -1738,7 +1651,6 @@ export function Workspace() {
     setFamiliarScope([...scopeIds]);
   }, [
     blockWorkspaceContextPersistence,
-    selectedWorkspaceProjectId,
     scopeIds,
     workspaceContextHydrated,
     workspaceContextPersistenceBlocked,
@@ -1803,25 +1715,27 @@ export function Workspace() {
     const primary = target
       ? normalizeWorkspacePaneRequest("workspace-primary-link", target)
       : null;
+    const secondary = splitTarget
+      ? normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget)
+      : null;
     if (primary && target && !executionOwnerLink) {
-      if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
+      if (target === "groupchat" && secondary?.pageId === "chat" && secondary.variant === "default") {
+        // Keep the Group variant in the primary pane when the other pane is
+        // ordinary Chat, including when a legacy Home pane resolves to it.
+        commitMode("chat", "groupchat");
+        primaryPaneRequestRef.current = primary;
+        setPrimaryPaneRequest(primary);
+      } else if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
       else {
         primaryPaneRequestRef.current = primary;
         setPrimaryPaneRequest(primary);
       }
     }
 
-    if (splitTarget) {
-      const secondary = normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget);
-      if (
-        secondary &&
-        (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))
-      ) {
-        addSplitTarget(secondary, readSplitSideParam());
-      }
+    if (secondary && (!primary || workspacePaneRequestKey(primary) !== workspacePaneRequestKey(secondary))) {
+      addSplitTarget(secondary, readSplitSideParam());
     }
-    clearModeParam();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (target !== "calendar" && target !== "browser" && splitTarget !== "calendar" && splitTarget !== "browser") clearModeParam();
   }, []);
 
   // `/#card-<id>` deep link (daily-report pages, dashboard action inbox):
@@ -1836,7 +1750,6 @@ export function Workspace() {
     if (typeof window === "undefined") return;
     if (/^#card-/.test(window.location.hash)) setMode("board");
     else if (window.location.hash.startsWith("#grimoire:")) setMode("grimoire");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // File/diff links land on the Code room (cave-ohcj, cave-cc5r): every open —
@@ -1933,45 +1846,37 @@ export function Workspace() {
     // after a settings write still supersede a read started before that write.
     if (!options?.fresh && loadFamiliarsInFlightRef.current) return loadFamiliarsInFlightRef.current;
     const requestGeneration = ++loadFamiliarsReqRef.current;
+    const isCurrent = () =>
+      isLatestFamiliarRosterRequest(
+        requestGeneration,
+        loadFamiliarsReqRef.current,
+      );
     const promise = (async () => {
       setFamiliarRosterLoading(true);
       setFamiliarRosterLoadedSuccessfully(false);
-      const isCurrent = () =>
-        isLatestFamiliarRosterRequest(
-          requestGeneration,
-          loadFamiliarsReqRef.current,
-        );
-      try {
-        const res = await fetch("/api/familiars", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-        const json = await res.json();
-        if (!isCurrent()) return;
-        if (!res.ok || !json.ok || !Array.isArray(json.familiars)) {
-          // Keep the last-known-good roster: a failed load means "can't see the
-          // familiars right now", not "there are none". Clearing here made three
-          // surfaces show first-run copy over an intact roster (cave-atzv).
-          setFamiliarsError(json.error ?? "daemon offline");
-          setFamiliarRosterLoadedSuccessfully(false);
-          return;
-        }
-        setFamiliarsError(null);
-        setFamiliars((json.familiars ?? []) as Familiar[]);
-        setFamiliarRosterLoadedSuccessfully(true);
-      } catch (err) {
-        if (!isCurrent()) return;
-        setFamiliarsError(err instanceof Error ? err.message : "fetch failed");
+      const result = await fetchFamiliarsRoster();
+      if (!isCurrent()) return;
+      if (!result.ok) {
+        // Keep the last-known-good roster: a failed load means "can't see the
+        // familiars right now", not "there are none". Clearing here made three
+        // surfaces show first-run copy over an intact roster (cave-atzv).
+        setFamiliarsError(result.error);
         setFamiliarRosterLoadedSuccessfully(false);
-      } finally {
-        if (isCurrent()) {
-          setFamiliarsLoaded(true);
-          setFamiliarRosterLoading(false);
-        }
+        return;
       }
+      setFamiliarsError(null);
+      setFamiliars(result.familiars);
+      setFamiliarRosterLoadedSuccessfully(true);
     })().finally(() => {
+      if (isCurrent()) {
+        setFamiliarsLoaded(true);
+        setFamiliarRosterLoading(false);
+      }
       if (loadFamiliarsInFlightRef.current === promise) loadFamiliarsInFlightRef.current = null;
     });
     loadFamiliarsInFlightRef.current = promise;
     return promise;
-  }, []);
+  }, [setFamiliarRosterLoading, setFamiliarRosterLoadedSuccessfully, setFamiliars, setFamiliarsLoaded]);
 
   // A roster load that failed (or raced the daemon's boot) self-heals once the
   // daemon is reachable again — without this, one transient failure left the
@@ -1998,10 +1903,12 @@ export function Workspace() {
         : null;
     }
     setScopeIds((prev) => (id == null ? new Set<string>() : toggleFamiliarSelection(prev, id, opts?.multi ?? false)));
-    // Only an explicit single-familiar switch starts a fresh compose. Project
-    // crew restoration and asynchronous roster hydration are browse changes.
-    if (id && id !== routerRef.current?.currentFamiliarId() && !opts?.multi && !opts?.preserveSurface) {
-      routerRef.current?.newChat(undefined, undefined, id);
+    const router = routerRef.current;
+    if (modeRef.current === "chat" && router && id && !opts?.multi && !opts?.preserveSurface
+      && (router.currentFamiliarId() !== id || workspaceChatLaunchOwnerRef.current)) {
+      // Retire the old composer while the launch checks roster and project access.
+      router.goToList();
+      quickChatLaunchRef.current({ familiarId: id });
     }
   }, []);
 
@@ -2016,7 +1923,7 @@ export function Workspace() {
       : loadGitHubTasksForceEpochRef.current;
     const startedDuringForcedRefresh = !force && loadGitHubTasksForceInFlightRef.current > 0;
     if (force) loadGitHubTasksForceInFlightRef.current += 1;
-    try {
+    await runWithCatch(async () => {
       const res = await fetch("/api/github/tasks", {
         method: force ? "POST" : "GET",
         cache: "no-store",
@@ -2028,24 +1935,20 @@ export function Workspace() {
         : startedDuringForcedRefresh ||
           forceEpoch !== loadGitHubTasksForceEpochRef.current ||
           reqId !== loadGitHubTasksReqRef.current;
-      if (!res.ok || !json || json.ok === false || superseded) return;
-
-      const tasks = normalizeGitHubTasks(json);
-      githubTasksRef.current = tasks;
-      setSessions((currentSessions) => {
-        const baseSessions = baseSessionsRef.current.length > 0
-          ? baseSessionsRef.current
-          : currentSessions;
-        const visibleBaseSessions = filterDeletedSessions(baseSessions, locallyDeletedSessionIdsRef.current);
-        const enriched = attachGitHubTaskContext(visibleBaseSessions, tasks);
-        return sameSessionList(currentSessions, enriched) ? currentSessions : enriched;
-      });
-    } catch {
-      // Keep the last-known-good session context. The next scheduled or
-      // explicit refresh will retry without blanking GitHub metadata.
-    } finally {
-      if (force) loadGitHubTasksForceInFlightRef.current -= 1;
-    }
+      if (res.ok && json && json.ok !== false && !superseded) {
+        const tasks = normalizeGitHubTasks(json);
+        githubTasksRef.current = tasks;
+        setSessions((currentSessions) => {
+          const baseSessions = baseSessionsRef.current.length > 0
+            ? baseSessionsRef.current
+            : currentSessions;
+          const visibleBaseSessions = filterDeletedSessions(baseSessions, locallyDeletedSessionIdsRef.current);
+          const enriched = attachGitHubTaskContext(visibleBaseSessions, tasks);
+          return sameSessionList(currentSessions, enriched) ? currentSessions : enriched;
+        });
+      }
+    });
+    if (force) loadGitHubTasksForceInFlightRef.current -= 1;
   }, []);
 
   // The last accepted list payload and its ETag, per scope (#5571). A matching
@@ -2084,9 +1987,10 @@ export function Workspace() {
       currentScopeKey: chatAttentionProjectionScopeKey(modeRef.current === "chat" ? null : activeIdRef.current),
     });
 
+
+    let baseSessionsApplied = false;
     return (async () => {
-      let baseSessionsApplied = false;
-      try {
+      await runWithCatch(async () => {
         // Chat browses the operator-wide list; other surfaces retain the active
         // familiar's project scope. Conversation/send authorization stays on
         // the server. With no captured actor the unscoped list is returned,
@@ -2105,6 +2009,24 @@ export function Workspace() {
           signal: AbortSignal.timeout(15_000),
           ...(cachedList ? { headers: { "If-None-Match": cachedList.etag } } : {}),
         });
+        if (!sessionsResult.ok && sessionsResult.status !== 304) {
+          if (isCurrent()) {
+            if (sessionsResult.status === 401 || sessionsResult.status === 403) {
+              // A refusal is not an offline cache policy. Clear only UI read
+              // snapshots; records, drafts and admitted execution stay owned by
+              // their existing consumers and producers.
+              baseSessionsRef.current = [];
+              baseSessionScopeKeyByIdRef.current.clear();
+              sessionsByScopeRef.current.clear();
+              sessionsListEtagRef.current = null;
+              setSessions([]);
+            }
+            setSessionsError(true);
+            setSessionsAuthoritative(false);
+            setSessionsFailureStreak((streak) => streak + 1);
+          }
+          return;
+        }
         let json;
         if (sessionsResult.status === 304 && cachedList) {
           json = cachedList.payload;
@@ -2160,7 +2082,6 @@ export function Workspace() {
         // reference when nothing changed so an unchanged list doesn't re-render
         // every sessions consumer (chat list, rails, badges) for nothing.
         setSessions((prev) => (sameSessionList(prev, visibleSessions) ? prev : visibleSessions));
-        setSessionsScopeFamiliarId(capturedActiveId);
         setSessionsLoaded(true);
         baseSessionsApplied = true;
         if (!degraded) {
@@ -2173,17 +2094,17 @@ export function Workspace() {
           familiarSwitchSpanRef.current.end();
           familiarSwitchSpanRef.current = null;
         }
-      } catch {
+      }, () => {
         if (isCurrent()) {
           // Transient — the poll retries, backing off.
           setSessionsError(true);
           setSessionsAuthoritative(false);
           setSessionsFailureStreak((streak) => streak + 1);
         }
-      } finally {
-        if (!baseSessionsApplied && isCurrent()) setSessionsLoaded(true);
-      }
-    })();
+      });
+    })().finally(() => {
+      if (!baseSessionsApplied && isCurrent()) setSessionsLoaded(true);
+    });
   }, []);
 
   const handleSessionsDeleted = useCallback((sessionIds: readonly string[]) => {
@@ -2231,7 +2152,6 @@ export function Workspace() {
       baseSessionScopeKeyByIdRef.current = new Map(base.map((session) => [session.id, scopeKey]));
       const rows = filterDeletedSessions(snapshot.visible, locallyDeletedSessionIdsRef.current);
       setSessions((prev) => (sameSessionList(prev, rows) ? prev : rows));
-      setSessionsScopeFamiliarId(listFamiliarId);
     }
   }, [activeId, mode]);
   useEffect(() => {
@@ -2292,7 +2212,7 @@ export function Workspace() {
     let unlistenNew: (() => void) | undefined;
     void (async () => {
       try {
-        const { listen } = await import("@tauri-apps/api/event");
+        const listen = await loadTauriListen();
         unlistenOpen = await listen("tray:open-inbox", () => setMode("inbox"));
         unlistenNew = await listen("tray:new-reminder", () => {
           setReminderModalDefaults({ fireAt: "", title: "", whenText: "" });
@@ -2311,7 +2231,9 @@ export function Workspace() {
   // Keep prefs accessible to the SSE callback without re-subscribing on every
   // mute toggle.
   const inboxPrefsRef = useRef(inboxPrefs);
-  inboxPrefsRef.current = inboxPrefs;
+  useLayoutEffect(() => {
+    inboxPrefsRef.current = inboxPrefs;
+  }, [inboxPrefs]);
 
   // cave-fy1q phase 3: first-run funnel anchor — written once ever, and only
   // while onboarding is still undismissed (the lib guards both), so
@@ -2327,7 +2249,7 @@ export function Workspace() {
     // The first snapshot is the calendar's initial read. Until a read lands, a
     // stream error means reminders never loaded, not that there are none.
     es.onerror = () => {
-      if (!inboxReadOnceRef.current) setInboxLoadFailed(true);
+      setInboxRead("failed");
     };
     // Quiet delivery, not suppression: muted items still land in the inbox and
     // bell — they just skip the toast/native-notification/sound moment.
@@ -2351,7 +2273,7 @@ export function Workspace() {
       }
       if (!event || typeof event !== "object") return;
       const e = event as
-        | { type: "snapshot"; items: InboxItem[] }
+        | { type: "snapshot"; items: InboxItem[]; canWrite?: boolean }
         | { type: "fired"; items: InboxItem[] }
         | { type: "created"; item: InboxItem }
         | { type: "updated"; item: InboxItem }
@@ -2361,12 +2283,12 @@ export function Workspace() {
       // stale, even when Schedules itself is unmounted.
       publishSchedulesChanged();
       if (e.type === "snapshot") {
+        setInboxCanWrite(e.canWrite === true);
         // Reconnect snapshots usually carry what we already have — keep the
         // reference so inboxItemsWithEphemeral consumers don't re-render
         // (companion to #2762's content-equal guard on `updated` echoes).
         setInboxItems((prev) => (arrayContentEqual(prev, e.items) ? prev : e.items));
-        inboxReadOnceRef.current = true;
-        setInboxLoadFailed(false);
+        setInboxRead("ready");
         return;
       }
       if (e.type === "created") {
@@ -2516,35 +2438,33 @@ export function Workspace() {
     narrativeAttemptAtRef.current = now.getTime();
     narrativeInFlightRef.current = true;
     void (async () => {
-      try {
-        const dayLabel = new Intl.DateTimeFormat([], { month: "short", day: "numeric" }).format(
-          now,
-        );
-        const { text, error } = await generateDailyNarrative({
-          familiarId: familiar.id,
-          report,
-          stats,
-          dayLabel,
-        });
-        if (error || !text) return;
-        await fetch("/api/inbox/daily-summary", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            sessions: sessionsRef.current,
-            date: dateSlug(now),
-            narrative: {
-              text,
-              familiarId: familiar.id,
-              familiarName: familiar.display_name || familiar.name,
-              factsHash: report.factsHash,
-            },
-          }),
-        }).catch(() => undefined);
-      } finally {
-        narrativeInFlightRef.current = false;
-      }
-    })();
+      const dayLabel = new Intl.DateTimeFormat([], { month: "short", day: "numeric" }).format(
+        now,
+      );
+      const { text, error } = await generateDailyNarrative({
+        familiarId: familiar.id,
+        report,
+        stats,
+        dayLabel,
+      });
+      if (error || !text) return;
+      await fetch("/api/inbox/daily-summary", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessions: sessionsRef.current,
+          date: dateSlug(now),
+          narrative: {
+            text,
+            familiarId: familiar.id,
+            familiarName: familiar.display_name || familiar.name,
+            factsHash: report.factsHash,
+          },
+        }),
+      }).catch(() => undefined);
+    })().finally(() => {
+      narrativeInFlightRef.current = false;
+    });
   }, [inboxItems, sessionsLoaded, daemonOffline, familiars, activeId, narrativeStartupElapsed]);
 
   const openOnboarding = useCallback(() => {
@@ -2568,53 +2488,6 @@ export function Workspace() {
   useEffect(() => {
     if (!projectsLoading) setProjectsInitiallyResolved(true);
   }, [projectsLoading]);
-
-  // Home's "Choose a project…" toast now also acts (#5982): when the familiar
-  // that would run the chat has no accessible project, open the first-project
-  // gate for it; otherwise open the titlebar project picker. Never auto-select.
-  // The decision waits for the roster and the candidate's access read to
-  // settle — a send during a cold boot must not fall through to the picker
-  // just because the familiar-scoped projects fetch is still in flight.
-  const [projectRequestPending, setProjectRequestPending] = useState(false);
-  const requestProjectForHome = useCallback(() => {
-    setProjectRequestPending(true);
-  }, []);
-  useEffect(() => {
-    if (!projectRequestPending) return;
-    if (!familiarsLoaded || accessibleGateProjectsLoading) return;
-    // "Not loading" is not "settled": when the roster lands the candidate
-    // flips from none to a familiar, and for one render the scoped read has
-    // neither started nor finished for it. Deciding then sent a first-run send
-    // to the picker instead of the gate (#5890 CI). Wait for this familiar's
-    // read to succeed or fail.
-    if (!accessibleGateProjectsLoadedSuccessfully && !accessibleGateProjectsError) return;
-    setProjectRequestPending(false);
-    const candidate = preferredFirstProjectGateFamiliarId(activeId, visibleFamiliars);
-    const accessKnownEmpty =
-      !accessibleGateProjectsError && accessibleGateProjectsLoadedSuccessfully && accessibleGateProjects.length === 0;
-    if (candidate && accessKnownEmpty) {
-      setRequestedGateFamiliarId(candidate);
-      return;
-    }
-    setProjectPickerOpenRequest((count) => count + 1);
-  }, [
-    accessibleGateProjects.length,
-    accessibleGateProjectsError,
-    accessibleGateProjectsLoadedSuccessfully,
-    accessibleGateProjectsLoading,
-    activeId,
-    familiarsLoaded,
-    projectRequestPending,
-    visibleFamiliars,
-  ]);
-  useEffect(() => {
-    if (!requestedGateFamiliarId) return;
-    const stillCandidate = preferredFirstProjectGateFamiliarId(activeId, visibleFamiliars) === requestedGateFamiliarId;
-    const offHomeOrChat = mode !== "home" && mode !== "chat";
-    if (offHomeOrChat || !stillCandidate || accessibleGateProjects.length > 0) {
-      setRequestedGateFamiliarId(null);
-    }
-  }, [accessibleGateProjects.length, activeId, mode, requestedGateFamiliarId, visibleFamiliars]);
 
   const canReconcilePendingFirstProjectGrant = familiarsLoaded && familiarRosterLoadedSuccessfully && projectsLoadedSuccessfully;
   const reconciledPendingFirstProjectGrant = resolvePendingFirstProjectAccessSnapshot({
@@ -2651,8 +2524,7 @@ export function Workspace() {
         // ⌘J (Ctrl+J off-Mac) → jump straight into a fresh chat with the active
         // familiar, from anywhere. cave-xsq.6 retired the parallel quick-chat
         // overlay in favor of the real (now ChatGPT-clean) chat surface; this
-        // reuses the tested new-chat plumbing (workspace handles it off-chat,
-        // ChatSurface handles it in-chat — see the cave:agents-new-chat wiring).
+        // uses the workspace's shared actor and project launch gate.
         if (k === "j") {
           e.preventDefault();
           quickChatLaunchRef.current();
@@ -2684,20 +2556,20 @@ export function Workspace() {
   void setFamiliarResponse;
 
   const refreshInbox = useCallback(async () => {
-    try {
+    await runWithCatch(async () => {
       const res = await fetch("/api/inbox", { cache: "no-store" });
       const json = await res.json();
       if (res.ok && json.ok) {
+        setInboxCanWrite(json.canWrite === true);
         setInboxItems(json.items ?? []);
-        inboxReadOnceRef.current = true;
-        setInboxLoadFailed(false);
+        setInboxRead("ready");
       } else {
-        setInboxLoadFailed(true);
+        setInboxRead("failed");
       }
-    } catch {
+    }, () => {
       // SSE still reconciles on its next event; until then say the read failed.
-      setInboxLoadFailed(true);
-    }
+      setInboxRead("failed");
+    });
   }, []);
 
   // Calendar item actions — optimistic local update + verified POST; the
@@ -2707,34 +2579,6 @@ export function Workspace() {
   // fire-and-forget left items visually done and told AT "Marked done."
   // regardless (cave-x6k5). Announcements stay generic on purpose: the
   // callbacks are [] -deps'd and only carry the id.
-  const selectWorkspaceProject = useCallback((projectId: string | null) => {
-    const storage = browserWorkspaceStorage();
-    let storedCrew: string[] | null = null;
-    let crewReadFailed = storage === null;
-    if (storage === null) {
-      setWorkspaceContextPersistenceBlocked(true);
-    } else {
-      try {
-        storedCrew = readWorkspaceCrew(storage, projectId);
-      } catch (err) {
-        console.error("[workspace] readWorkspaceCrew failed during project selection:", err);
-        crewReadFailed = true;
-        setWorkspaceContextPersistenceBlocked(true);
-      }
-    }
-    setScopeIds(new Set(storedCrew ?? []));
-    setSelectedWorkspaceProjectId(projectId);
-    const changeMessage = projectId
-      ? `Project changed to ${registeredProjects.find((project) => project.id === projectId)?.name ?? "selected project"}`
-      : "Showing all projects";
-    announce(crewReadFailed
-      ? `${changeMessage}. Couldn't restore project context.`
-      : changeMessage);
-  }, [announce, registeredProjects]);
-
-  // A removed project remains selected by ID until an explicit repair. Never
-  // turn a missing launch context into the All projects browsing overview.
-
   const verifyInboxWrite = useCallback((req: Promise<Response>, failureNote: string) => {
     void req
       .then((res) => {
@@ -2771,13 +2615,13 @@ export function Workspace() {
   // it pending there (clearing any snooze). Optimistic; verified like the rest.
   const rescheduleInboxItem = useCallback((id: string, fireAtIso: string) => {
     setInboxItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, fireAt: fireAtIso, status: "pending", snoozeUntil: null } : it)),
+      prev.map((it) => (it.id === id ? { ...it, fireAt: fireAtIso, status: "pending", snoozeUntil: null, allDay: false } : it)),
     );
     verifyInboxWrite(
       fetch(`/api/inbox/${id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fireAt: fireAtIso, status: "pending", snoozeUntil: null }),
+        body: JSON.stringify({ fireAt: fireAtIso, status: "pending", snoozeUntil: null, allDay: false }),
       }),
       "Couldn't reschedule — restored.",
     );
@@ -2787,7 +2631,7 @@ export function Workspace() {
   // sidebar/daemon-bar Inbox badge. Cheap GET every 30s; the route
   // already de-dupes via reconcileEscalations(). Pauses in a hidden tab.
   const refreshEscalations = useCallback(async () => {
-    try {
+    await runWithCatch(async () => {
       const res = await fetch("/api/escalations", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const json = await res.json();
       if (json.ok && Array.isArray(json.items)) {
@@ -2804,9 +2648,7 @@ export function Workspace() {
         }).length;
         setEscalationsUnresolved(unresolved);
       }
-    } catch {
-      /* keep last value on transient failure */
-    }
+    });
   }, []);
   useEffect(() => {
     void refreshEscalations();
@@ -2817,7 +2659,7 @@ export function Workspace() {
   });
 
   const refreshOpenTaskCards = useCallback(async (opts?: { force?: boolean }) => {
-    try {
+    await runWithCatch(async () => {
       const { data: json } = await readSurfaceResource<{
         ok?: boolean;
         cards?: Array<{
@@ -2826,9 +2668,11 @@ export function Workspace() {
           status?: string;
           familiarId?: string | null;
           endDate?: string | null;
+          projectId?: string | null;
         }>;
       }>("board:cards", opts?.force === true);
       if (json.ok && Array.isArray(json.cards)) {
+        setDeadlineRead("ready");
         const cards = json.cards;
         // The 60s board poll rebuilds these arrays each tick; keep the previous
         // reference when the content is unchanged so an idle board doesn't
@@ -2847,20 +2691,22 @@ export function Workspace() {
             date: c.endDate as string,
             familiarId: c.familiarId ?? null,
             status: c.status,
+            projectId: c.projectId ?? null,
           }));
         setBoardDeadlines((prev) => (arrayContentEqual(prev, nextDeadlines) ? prev : nextDeadlines));
-      }
-    } catch {
-      /* keep last value on transient failure */
-    }
+      } else setDeadlineRead("failed");
+    }, () => {
+      setDeadlineRead("failed");
+    });
   }, []);
 
   // Poll the board for the count of open task cards (anything not yet "done")
   // — drives the desktop menu bar's Tasks badge. Cheap GET every 60s; pauses
   // in a hidden tab.
+  const calendarOpen = mode === "calendar" || splitTargets.some(target => target.pageId === "calendar");
   useEffect(() => {
-    void refreshOpenTaskCards();
-  }, [refreshOpenTaskCards]);
+    void refreshOpenTaskCards({ force: calendarOpen });
+  }, [calendarOpen, refreshOpenTaskCards]);
   // The badge reads the board, so the board topic covers it like the Board
   // view's own poll (#5869, under Val's board-only decision in #5858). In
   // primary mode with the topic ready, an invalidation refreshes it and the
@@ -2883,6 +2729,25 @@ export function Workspace() {
     setToasts((prev) => [...prev, { id, title }]);
   }, []);
 
+  // A fix started behind this page says when it ends; Open goes to its chat.
+  useEffect(() => {
+    const onSettled = (event: Event) => {
+      const { sessionId, familiarId, ok } = (event as CustomEvent<BackgroundChatSettled>).detail;
+      loadSessions();
+      setToasts((prev) => [...prev, {
+        id: `eph:background-chat-${sessionId}`,
+        title: ok ? "The fix finished" : "The fix stopped before finishing",
+        body: ok ? "Open its chat to review what changed." : "Open its chat to see why and try again.",
+        sessionId,
+        familiarId,
+        iconName: ok ? "ph:check-circle" : "ph:warning-circle",
+        kind: ok ? "milestone" : "reminder",
+      }]);
+    };
+    window.addEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+    return () => window.removeEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+  }, [loadSessions]);
+
   const handleEnrichTasks = useCallback(async () => {
     if (enrichingTasks) return;
     if (!firstUse.ensureIntroduction()) return;
@@ -2894,55 +2759,25 @@ export function Workspace() {
     // feedback").
     // Every open task is swept, each by its own assigned familiar (#5629), and
     // the tally accounts for all of them in the closing toast.
-    let tally = emptyEnrichTasksTally();
-    try {
-      const res = await fetch("/api/board/enrich-steps", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-coven-cave-intent": "board-enrich-steps",
-        },
-        body: JSON.stringify({ intent: "board-enrich-steps", scope: "all" }),
-      });
-      if (!res.ok) throw new Error(`enrich tasks failed (${res.status})`);
-      if (!res.body) throw new Error("enrich tasks: missing response body");
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed) continue;
-          try {
-            const msg = JSON.parse(trimmed) as Record<string, unknown>;
-            tally = tallyEnrichTasksEvent(tally, msg);
-            if (msg.kind === "start") {
-              setEnrichProgress({ done: 0, total: tally.total });
-            } else if (msg.kind === "done" || msg.kind === "skip") {
-              setEnrichProgress((prev) => prev ? { ...prev, done: prev.done + 1 } : prev);
-            } else if (msg.kind === "complete") {
-              window.dispatchEvent(new CustomEvent("cave:board:reload"));
-              await refreshOpenTaskCards();
-            }
-          } catch {
-            /* ignore malformed progress lines */
-          }
+    await runWithCatch(async () => {
+      const tally = await runEnrichTasksStream(async (update) => {
+        if (update.kind === "start") {
+          setEnrichProgress({ done: 0, total: update.total });
+        } else if (update.kind === "step") {
+          setEnrichProgress((prev) => prev ? { ...prev, done: prev.done + 1 } : prev);
+        } else if (update.kind === "complete") {
+          window.dispatchEvent(new CustomEvent("cave:board:reload"));
+          await refreshOpenTaskCards();
         }
-      }
+      });
       // Close the loop: the live label disappears when the run ends, so state
       // the outcome — especially the two "nothing happened" shapes that read
       // as a silent failure.
       pushToast(enrichTasksSummary(tally));
-    } catch {
+    }, () => {
       pushToast("Enhance tasks failed — check the daemon banner and try again.");
-    } finally {
-      setEnrichingTasks(false);
-    }
+    });
+    setEnrichingTasks(false);
   }, [firstUse, enrichingTasks, pushToast, refreshOpenTaskCards]);
 
   const openReminderModal = useCallback((title = "", whenText = "", fireAt = "") => {
@@ -2992,7 +2827,6 @@ export function Workspace() {
 
   const openFamiliarSession = useCallback((sessionId: string, familiarId?: string | null, findQuery?: string) => {
     chatHashRestoredForCurrentModeRef.current = true;
-    if (familiarId) setActiveId(familiarId);
     setActiveChatSessionId(sessionId);
     setPendingChatAction({
       kind: "open",
@@ -3002,73 +2836,29 @@ export function Workspace() {
       nonce: Date.now(),
     });
     setMode("chat");
-  }, []);
+  }, [setMode]);
 
-  // Cross-surface navigation bridge: surfaces that don't own setMode (e.g. the
-  // chat rail's nav block) announce a target mode and the Workspace switches to
-  // it. Keeps those surfaces decoupled from the mode state owner.
-  useEffect(() => {
-    const onNavigate = (e: Event) => {
-      const targetMode = (e as CustomEvent<{ mode?: string }>).detail?.mode;
-      if (!targetMode) return;
-      const task = (e as CustomEvent<{ task?: unknown }>).detail?.task;
-      if (targetMode === "home" && task !== undefined) {
-        const handoff = resolveHomeTaskHandoff(task, {
-          projects: registeredProjects,
-          currentProjectId: selectedWorkspaceProjectId,
-          familiars,
-          currentFamiliarId: activeId,
-        });
-        if (handoff) {
-          setHomeTaskOrigin(handoff.origin);
-          if (handoff.projectId !== selectedWorkspaceProjectId) {
-            selectWorkspaceProject(handoff.projectId);
-          }
-          if (handoff.familiarId) setActiveId(handoff.familiarId);
-        } else {
-          setHomeTaskOrigin(null);
-        }
-      } else if (targetMode === "home") {
-        setHomeTaskOrigin(null);
-      }
-      // Alias modes (flow, journal, groupchat, github, …) need no
-      // special-casing: setMode's alias funnel routes them via MODE_ALIASES.
-      setMode(targetMode as WorkspaceMode);
-    };
-    window.addEventListener("cave:navigate-mode", onNavigate as EventListener);
-    return () => window.removeEventListener("cave:navigate-mode", onNavigate as EventListener);
-  }, [
-    activeId,
-    familiars,
-    registeredProjects,
-    selectWorkspaceProject,
-    selectedWorkspaceProjectId,
-    setMode,
-  ]);
+
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     // @ts-expect-error Tauri injects this at runtime
     if (!window.__TAURI_INTERNALS__) return;
     let unlisten: (() => void) | undefined;
-    void (async () => {
-      try {
-        const { listen } = await import("@tauri-apps/api/event");
-        unlisten = await listen("quick-chat:open-session", (event) => {
-          const payload = event.payload as {
-            sessionId?: string;
-            familiarId?: string | null;
-            firstUse?: boolean;
-            familiarSettings?: unknown;
-          };
-          if (payload?.firstUse) firstUse.openGuide();
-          if (payload?.sessionId) openFamiliarSession(payload.sessionId, payload.familiarId);
-          if (payload?.familiarSettings) openRequestedFamiliarSettings(payload.familiarSettings);
-        });
-      } catch {
-        /* harmless in browser dev */
-      }
-    })();
+    void runWithCatch(async () => {
+      const listen = await loadTauriListen();
+      unlisten = await listen("quick-chat:open-session", (event) => {
+        const payload = event.payload as {
+          sessionId?: string;
+          familiarId?: string | null;
+          firstUse?: boolean;
+          familiarSettings?: unknown;
+        };
+        if (payload?.firstUse) firstUse.openGuide();
+        if (payload?.sessionId) openFamiliarSession(payload.sessionId, payload.familiarId);
+        if (payload?.familiarSettings) openRequestedFamiliarSettings(payload.familiarSettings);
+      });
+    });
     return () => unlisten?.();
   }, [openFamiliarSession, firstUse.openGuide]);
 
@@ -3130,14 +2920,14 @@ export function Workspace() {
       // Link button that did nothing (cave-gg5d). Grimoire is the memory reader.
       openGrimoireDoc("memory", link.ref);
     }
-  }, [nextRouter, openFamiliarSession, openUrlInAppBrowser, openGitHubTarget]);
+  }, [nextRouter, openFamiliarSession, openUrlInAppBrowser, openGitHubTarget, setMode]);
 
   // Where a bell row opens (#6483). The bell is a triage list, not a chat
-  // launcher (cave-ipze, #3067): a row lands on Rituals with that item's
+  // launcher (cave-ipze, #3067): a row lands on Routines with that item's
   // detail open. Two kinds have a truer home. A daily report opens the report
-  // page, which is what its Rituals row does too. A waiting reply is built
-  // from the session and never exists in Rituals, so it opens the chat that
-  // is waiting instead of a Rituals page without it.
+  // page, which is what its Routines row does too. A waiting reply is built
+  // from the session and never exists in Routines, so it opens the chat that
+  // is waiting instead of a Routines page without it.
   const [inboxFocus, setInboxFocus] = useState<{ id: string; nonce: number } | null>(null);
   const clearInboxFocus = useCallback(() => setInboxFocus(null), []);
   const openBellItem = useCallback((item: InboxItem) => {
@@ -3168,7 +2958,6 @@ export function Workspace() {
     initialAttachments?: ChatAttachment[] | null,
     origin?: SessionOrigin,
     actorHasProjectAccess?: boolean,
-    destination?: AgentsNewChatRequest["destination"],
     initialDraft?: string,
   ) => {
     if (!firstUse.ensureIntroduction()) return false;
@@ -3177,35 +2966,10 @@ export function Workspace() {
       announce("Choose one acting familiar before starting a chat. Your draft is kept.", "assertive");
       return false;
     }
-    if (!projectRoot && !selectedWorkspaceProjectRef.current) {
-      firstUse.openGuide();
-      announce("Choose a concrete project before starting a chat. Your draft is kept.", "assertive");
+    if (actorHasProjectAccess === false) {
+      announce("This familiar cannot access the selected project.", "assertive");
       return false;
     }
-    projectRoot = projectRoot ?? selectedWorkspaceProjectRef.current?.root;
-    if (destination === "right-panel") {
-      if (!familiarId || actorHasProjectAccess !== true) {
-        const message = "Add a project this familiar can access before opening the Chat panel";
-        announce(message, "assertive");
-        pushToast(message);
-        return false;
-      }
-      setRightChatLaunchRequest({
-        familiarId, projectRoot, initialPrompt, initialControls, origin,
-        nonce: ++rightChatLaunchNonceRef.current,
-      });
-      shellRef.current?.openRightChat();
-      return true;
-    }
-    if (
-      actorHasProjectAccess === false
-      || (actorHasProjectAccess === undefined && chatProjectBlockedRef.current)
-    ) {
-      if (familiarId) setActiveId(familiarId);
-      setMode("home");
-      return false;
-    }
-    if (familiarId) setActiveId(familiarId);
     setPendingProjectChatRoot(projectRoot ?? null);
     setActiveChatSessionId(null);
     setPendingChatAction({
@@ -3221,15 +2985,16 @@ export function Workspace() {
     });
     setMode("chat");
     return true;
-  }, [announce, pushToast, firstUse.ensureIntroduction, firstUse.openGuide]);
+  }, [announce, firstUse, setMode]);
 
   const resolveActorProjectAccess = useCallback(async (
     familiarId: string,
     projectId: string | null,
     projectRoot?: string,
   ): Promise<boolean | null> => {
-    if (projectId !== null && projectRoot === undefined) return true;
-    try {
+    if (projectId === null) return true;
+    if (!projectRoot) return false;
+    return (await runWithCatch(async () => {
       const payload = await fetchProjectsFromCache(familiarId, { force: true });
       if (payload.ok === false || !Array.isArray(payload.projects)) {
         if (workspaceMountedRef.current) {
@@ -3237,21 +3002,30 @@ export function Workspace() {
         }
         return null;
       }
-      return projectId !== null
-        ? requestedWorkspaceProjectId(projectRoot ?? null, payload.projects) === projectId
-        : payload.projects.length > 0;
-    } catch {
+      return payload.projects.some(project => project.id === projectId && normalizeProjectRoot(project.root) === normalizeProjectRoot(projectRoot) && project.access !== undefined);
+    }, () => {
       if (workspaceMountedRef.current) announce("Project access is unavailable");
       return null;
-    }
+    })) ?? null;
   }, [announce]);
 
-  const startIndependentRightChat = useCallback(async (
+  const startSourceProjectChat = useCallback(async (
     request: AgentsNewChatRequest,
     generation: number,
   ): Promise<boolean> => {
-    try {
-      const projectRoot = await resolveRightChatProjectRoot(request);
+    const reportLaunchError = (message: string): false => {
+      if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
+        announceAgentsNewChatResult(request, { ok: false, error: message });
+        launchablePendingChatRef.current = null;
+        setPendingChatProblem(message);
+        // The notice says it on screen; a toast with the same words would
+        // stack over the notice's own actions (#7078).
+        announce(message, "assertive");
+      }
+      return false;
+    };
+    return (await runWithCatch(async () => {
+      const projectRoot = await resolveSourceChatProjectRoot(request);
       while (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
         const authority = actingFamiliarAuthorityRef.current;
         if (!authority.workspaceContextHydrated || authority.projectsLoading || authority.familiarRosterLoading) {
@@ -3259,13 +3033,13 @@ export function Workspace() {
           continue;
         }
         if (!authority.projectsLoadedSuccessfully || authority.projectsError || !authority.familiarRosterLoadedSuccessfully) {
-          throw new Error(authority.projectsError ?? "Project or familiar authority is unavailable. Try again.");
+          return reportLaunchError(authority.projectsError ?? "Cave couldn't check the project and familiar. Try again.");
         }
         const projectId = requestedWorkspaceProjectId(projectRoot, authority.registeredProjects);
-        if (!projectId) throw new Error("That project is no longer available.");
+        if (!projectId) return reportLaunchError("That project is no longer available.");
         const familiarId = request.familiarId ?? activeIdRef.current;
         if (!familiarId || !visibleFamiliarsRef.current.some((entry) => entry.id === familiarId)) {
-          throw new Error("Choose an available familiar for this fix thread.");
+          return reportLaunchError("That familiar isn't available. Use your saved defaults, or discard this chat.");
         }
         const accessGeneration = projectAccessGenerationRef.current.byProject.get(projectId) ?? 0;
         // The main scope's crew proves nothing about this target. Force a
@@ -3277,119 +3051,25 @@ export function Workspace() {
           || (projectAccessGenerationRef.current.byProject.get(projectId) ?? 0) !== accessGeneration
         ) continue;
         if (!visibleFamiliarsRef.current.some((entry) => entry.id === familiarId)) {
-          throw new Error("The requested familiar is no longer available.");
+          return reportLaunchError("That familiar isn't available any more.");
         }
         if (!allowed) {
-          throw new Error(allowed === null
-            ? "Project access is unavailable. Try again."
-            : "This familiar cannot access the fix thread's project. Grant access and try again.");
+          return reportLaunchError(allowed === null
+            ? "Cave couldn't check project access. Try again."
+            : "This familiar can't open that project yet. Grant it access, then try again.");
         }
         return startFamiliarChat(
           familiarId, projectRoot, request.initialPrompt, request.initialControls,
-          null, request.origin, true, "right-panel",
+          null, request.origin, true, request.initialDraft,
         );
       }
-    } catch (error) {
-      if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
-        const message = error instanceof Error ? error.message : "Couldn't open the Chat panel. Try again.";
-        publishRightChatFailure(request, message);
-        setPendingChatProblem(message);
-        announce(message, "assertive");
-        pushToast(message);
-      }
-    }
-    return false;
-  }, [announce, pushToast, resolveActorProjectAccess, startFamiliarChat, waitForActingFamiliarContextChange]);
-
-  const requestActingFamiliar = useCallback(async (
-    actionLabel: string,
-    authorityId: string,
-    requiresProjectAccess: boolean,
-  ) => {
-    const requestGeneration = ++homeActionRequestGenerationRef.current;
-    homeActionAuthorityRef.current = null;
-    const result = await requestActingFamiliarResult(actionLabel);
-    if (
-      requestGeneration !== homeActionRequestGenerationRef.current
-      || !result.familiarId
-      || !workspaceMountedRef.current
-    ) return null;
-
-    const authority = actingFamiliarAuthorityRef.current;
-    const projectId = authority.selectedWorkspaceProjectId;
-    const accessGeneration = projectId === null
-      ? projectAccessGenerationRef.current.all
-      : projectAccessGenerationRef.current.byProject.get(projectId) ?? 0;
-    const actorHasProjectAccess = requiresProjectAccess
-      ? await resolveActorProjectAccess(result.familiarId, projectId)
-      : true;
-    if (
-      requestGeneration !== homeActionRequestGenerationRef.current
-      || !workspaceMountedRef.current
-    ) return null;
-    if (actingFamiliarAuthorityRef.current.contextKey !== authority.contextKey) return null;
-    const currentAccessGeneration = projectId === null
-      ? projectAccessGenerationRef.current.all
-      : projectAccessGenerationRef.current.byProject.get(projectId) ?? 0;
-    if (currentAccessGeneration !== accessGeneration || actorHasProjectAccess === null) return null;
-    if (!actorHasProjectAccess) {
-      setActiveId(result.familiarId);
-      announce("Add a project this familiar can access before continuing");
-      return null;
-    }
-    homeActionAuthorityRef.current = {
-      authorityId,
-      familiarId: result.familiarId,
-      contextKey: authority.contextKey,
-      accessGeneration,
-    };
-    return result.familiarId;
-  }, [announce, requestActingFamiliarResult, resolveActorProjectAccess]);
-
-  const validateActingFamiliar = useCallback(async (
-    familiarId: string,
-    authorityId: string,
-  ) => {
-    if (!firstUse.ensureIntroduction()) return false;
-    const authority = homeActionAuthorityRef.current;
-    if (
-      !authority
-      || authority.authorityId !== authorityId
-      || authority.familiarId !== familiarId
-      || !workspaceMountedRef.current
-    ) {
       return false;
-    }
-    homeActionAuthorityRef.current = null;
-    const current = actingFamiliarAuthorityRef.current;
-    const currentAccessGeneration = current.selectedWorkspaceProjectId === null
-      ? projectAccessGenerationRef.current.all
-      : projectAccessGenerationRef.current.byProject.get(current.selectedWorkspaceProjectId) ?? 0;
-    if (current.contextKey !== authority.contextKey || currentAccessGeneration !== authority.accessGeneration) return false;
-    const saved = firstUse.payload?.state.defaults;
-    const usingSavedScope = saved?.projectId === current.selectedWorkspaceProjectId
-      && saved.familiarIds.length === current.scopeIds.length
-      && saved.familiarIds.every((id) => current.scopeIds.includes(id));
-    if (usingSavedScope) {
-      const requestGeneration = homeActionRequestGenerationRef.current;
-      const latest = await firstUse.refresh();
-      if (!workspaceMountedRef.current || homeActionRequestGenerationRef.current !== requestGeneration
-        || actingFamiliarAuthorityRef.current.contextKey !== current.contextKey) return false;
-      if (!latest || latest.resolution.kind !== "ready" || JSON.stringify(latest.state.defaults) !== JSON.stringify(saved)) {
-        firstUse.openGuide();
-        announce(latest?.resolution.kind === "repair" ? latest.resolution.message : "Couldn't verify the saved default context. Review it before starting; your draft is kept.", "assertive");
-        return false;
-      }
-      const afterReadAccessGeneration = current.selectedWorkspaceProjectId === null
-        ? projectAccessGenerationRef.current.all
-        : projectAccessGenerationRef.current.byProject.get(current.selectedWorkspaceProjectId) ?? 0;
-      if (afterReadAccessGeneration !== authority.accessGeneration) return false;
-    }
-    return true;
-  }, [announce, firstUse]);
+    }, (error) => reportLaunchError(error instanceof Error ? error.message : "Couldn't open the chat. Try again."))) ?? false;
+  }, [announce, pushToast, resolveActorProjectAccess, setPendingChatProblem, startFamiliarChat, waitForActingFamiliarContextChange]);
 
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
+    launchablePendingChatRef.current = request;
     setPendingChatProblem(null);
     try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request)); } catch { /* Keep the in-window handoff when storage is unavailable. */ }
     setPendingAgentsNewChat(request);
@@ -3399,40 +3079,39 @@ export function Workspace() {
       setPendingAgentsNewChat(request);
       return;
     }
+    const generation = ++workspaceChatRequestGenerationRef.current;
+    workspaceChatLaunchOwnerRef.current = { generation };
+    setPendingChatSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (workspaceChatLaunchOwnerRef.current?.generation === generation) setPendingChatSlow(true);
+    }, PENDING_CHAT_SLOW_MS);
     const reportProblem = (message: string) => {
+      if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+      launchablePendingChatRef.current = null;
       setPendingChatProblem(message);
       announce(message, "assertive");
-      if (request.destination === "right-panel") pushToast(message);
+      announceAgentsNewChatResult(request, { ok: false, error: message });
     };
-    const generation = ++workspaceChatRequestGenerationRef.current;
-    publishRightChatFailure(workspaceChatLaunchOwnerRef.current?.request, "Another chat request replaced this one. Try again.");
-    workspaceChatLaunchOwnerRef.current = { generation, kind: "live", request };
     const pendingActorRequest = actingFamiliarRequestRef.current;
     if (pendingActorRequest) {
       actingFamiliarRequestRef.current = null;
       setActingFamiliarRequestLabel(null);
       pendingActorRequest.resolve({ familiarId: null, outcome: "superseded" });
     }
-    void (async () => {
-      try {
-        const defaults = await firstUse.refresh();
-        if (!defaults) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
-        const authority = actingFamiliarAuthorityRef.current;
-        const saved = defaults.state.defaults;
-        const usingSavedScope = saved?.projectId === authority.selectedWorkspaceProjectId
-          && saved.familiarIds.length === authority.scopeIds.length
-          && saved.familiarIds.every((id) => authority.scopeIds.includes(id));
-        if (request.projectRoot === undefined && !request.familiarId
-          && (authority.selectedWorkspaceProjectId === null || usingSavedScope)
-          && defaults.resolution.kind === "repair") {
-          firstUse.openGuide();
-          reportProblem(defaults.resolution.message);
-          return;
-        }
-        if (hasIndependentRightChatProject(request)) {
-          if (await startIndependentRightChat(request, generation)) {
+    void runWithCatch(async () => {
+        // Only a launch that sends by itself needs the saved setup read again.
+        // A blank chat sends nothing: setup is already known to be complete, and
+        // Send and the server check access when there is a message (#7065).
+        const sendsByItself = Boolean(request.initialPrompt || request.sourceSessionId);
+        const verified = !sendsByItself || await firstUse.verify() !== null;
+        if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+        if (!verified) { reportProblem("Cave couldn't check your saved defaults. Try again to start this chat."); firstUse.openGuide(); return; }
+        if (request.sourceSessionId || (request.projectRoot && request.initialPrompt && request.familiarId)) {
+          if (await startSourceProjectChat(request, generation)) {
             clearPendingAgentsNewChat();
             setPendingAgentsNewChat(null);
+            announceAgentsNewChatResult(request, { ok: true });
+            launchablePendingChatRef.current = null;
           }
           return;
         }
@@ -3442,8 +3121,7 @@ export function Workspace() {
           await waitForActingFamiliarContextChange(authority.contextKey);
           continue;
         }
-        let requestedProjectId: string | null | undefined =
-          authority.selectedWorkspaceProjectId;
+        let requestedProjectId: string | null | undefined = null;
         if (request.projectRoot !== undefined) {
           if (
             request.projectRoot !== null
@@ -3465,44 +3143,17 @@ export function Workspace() {
             return;
           }
         }
-        if (requestedProjectId !== authority.selectedWorkspaceProjectId) {
-          if (request.destination === "right-panel") {
-            reportProblem("Select that project before opening the Chat panel");
-            return;
-          }
-          selectWorkspaceProject(requestedProjectId);
+        if (authority.familiarRosterLoading) {
           await waitForActingFamiliarContextChange(authority.contextKey);
           continue;
         }
-        if (requestedProjectId === null && request.projectRoot === undefined) {
-          setPendingAgentsNewChat(request);
-          reportProblem("Choose a project before starting a chat");
+        if (!authority.familiarRosterLoadedSuccessfully) {
+          reportProblem("Cave couldn't load your familiars. Try again.");
           return;
         }
-        const authorityLoading =
-          authority.familiarRosterLoading
-          || (requestedProjectId !== null
-            && (authority.projectsLoading || authority.projectCrewLoading));
-        if (authorityLoading) {
-          await waitForActingFamiliarContextChange(authority.contextKey);
-          continue;
-        }
-        const authorityFailed =
-          !authority.familiarRosterLoadedSuccessfully
-          || (requestedProjectId !== null
-            && (
-              !authority.projectsLoadedSuccessfully
-              || authority.projectsError !== null
-              || authority.selectedWorkspaceProject === null
-              || !authority.projectCrewLoadedSuccessfully
-              || authority.projectCrewError !== null
-            ));
-        if (authorityFailed) {
-          reportProblem(
-            authority.projectsError
-            ?? authority.projectCrewError
-            ?? "Familiar eligibility is unavailable",
-          );
+        if (request.origin === "board" && request.initialDraft && request.familiarId
+          && !visibleFamiliarsRef.current.some((familiar) => familiar.id === request.familiarId)) {
+          reportProblem("The task's familiar is unavailable. Update the task before opening its draft.");
           return;
         }
         const result = await requestActingFamiliarResultRef.current(
@@ -3511,33 +3162,37 @@ export function Workspace() {
         );
         if (generation !== workspaceChatRequestGenerationRef.current) return;
         if (result.outcome === "context-changed") continue;
-        if (!result.familiarId) { reportProblem("Choose an acting familiar to continue this pending chat."); return; }
+        if (!result.familiarId) {
+          // Closing the chooser on a bare New Chat closes the chat: there is
+          // nothing to keep. A brief, a draft or a waiting caller stays for review.
+          if (result.outcome === "cancelled" && !pendingChatCarriesWork(request)) {
+            if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+            launchablePendingChatRef.current = null;
+            clearPendingAgentsNewChat();
+            setPendingAgentsNewChat(null);
+            return;
+          }
+          reportProblem(PENDING_CHAT_NEEDS_FAMILIAR); return;
+        }
         const accessGeneration = requestedProjectId === null
           ? projectAccessGenerationRef.current.all
           : projectAccessGenerationRef.current.byProject.get(requestedProjectId) ?? 0;
         const actorHasProjectAccess = await resolveActorProjectAccess(
           result.familiarId,
           requestedProjectId,
+          request.projectRoot ?? undefined,
         );
         if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
         if (actingFamiliarAuthorityRef.current.contextKey !== authority.contextKey) continue;
         const currentAccessGeneration = requestedProjectId === null
           ? projectAccessGenerationRef.current.all
           : projectAccessGenerationRef.current.byProject.get(requestedProjectId) ?? 0;
-        if (currentAccessGeneration !== accessGeneration) {
-          if (requestedProjectId !== null) {
-            await waitForActingFamiliarContextChange(authority.contextKey);
-          }
-          continue;
-        }
+        if (currentAccessGeneration !== accessGeneration) continue;
         if (actorHasProjectAccess === null) {
-          reportProblem("Project access is unavailable. Try again.");
+          reportProblem("Cave couldn't check project access. Try again.");
           return;
         }
-        const projectRoot =
-          request.projectRoot !== undefined
-            ? request.projectRoot
-            : selectedWorkspaceProjectRef.current?.root ?? null;
+        const projectRoot = request.projectRoot;
         const launched = startFamiliarChat(
           result.familiarId,
           projectRoot,
@@ -3546,54 +3201,89 @@ export function Workspace() {
           null,
           request.origin,
           actorHasProjectAccess,
-          request.destination,
+          request.initialDraft,
         );
-        if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
-        else reportProblem("Review the requested actor and project before continuing this pending chat.");
+        if (launched) { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
+        else reportProblem("This chat couldn't start with that familiar and project. Check them, then try again.");
         return;
         }
-      } catch {
+      }, () => {
         reportProblem("Couldn't open the chat. Try again.");
-      } finally {
-        if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
-          workspaceChatLaunchOwnerRef.current = null;
-          setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
-        }
+      }).finally(() => {
+      window.clearTimeout(slowTimer);
+      if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
+        workspaceChatLaunchOwnerRef.current = null;
+        setPendingChatSlow(false);
+        setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
       }
-    })();
+    });
   }, [
     announce,
+    firstUse,
     pushToast,
     resolveActorProjectAccess,
-    selectWorkspaceProject,
+    setActingFamiliarRequestLabel,
+    setPendingAgentsNewChat,
+    setPendingAgentsNewChatRetryEpoch,
+    setPendingChatProblem,
+    setPendingChatSlow,
     startFamiliarChat,
-    startIndependentRightChat,
+    startSourceProjectChat,
     waitForActingFamiliarContextChange,
-    firstUse.ensureIntroduction,
-    firstUse.openGuide,
-    firstUse.refresh,
   ]);
 
-  // Voice new-chat: create the empty conversation the call will attach to,
-  // then route to chat with autoVoice so the overlay opens on arrival. On
-  // failure stay on Home — no navigation, no orphan state. The mint is an
-  // awaited round-trip, so re-check modeRef before navigating: if the user
-  // already left Home while it was in flight, don't yank them back into a
-  // chat they didn't ask for.
-  const startVoiceChat = useCallback(async (familiarId: string, projectRoot: string | null) => {
-    if (!firstUse.ensureIntroduction()) return;
-    const result = await startVoiceConversation(familiarId, projectRoot);
-    if (!result.ok) {
-      pushToast(voiceChatStartErrorMessage(result.error));
-      return;
-    }
-    if (modeRef.current !== "home") return;
-    setActiveId(familiarId);
-    setPendingProjectChatRoot(projectRoot ?? null);
-    setActiveChatSessionId(result.sessionId);
-    setPendingChatAction({ kind: "open", sessionId: result.sessionId, familiarId, autoVoice: true, nonce: Date.now() });
-    setMode("chat");
-  }, [pushToast, firstUse.ensureIntroduction]);
+  const cancelPendingChat = useCallback(() => {
+    workspaceChatRequestGenerationRef.current += 1;
+    workspaceChatLaunchOwnerRef.current = null;
+    launchablePendingChatRef.current = null;
+    clearPendingAgentsNewChat();
+    setPendingChatSlow(false);
+    if (pendingAgentsNewChat) announceAgentsNewChatResult(pendingAgentsNewChat, { ok: false, error: "The new chat was canceled." });
+    setPendingAgentsNewChat(null);
+    announce("New chat canceled.", "polite");
+  }, [announce, pendingAgentsNewChat, setPendingAgentsNewChat, setPendingChatSlow]);
+
+  // Keep legacy navigation events working through the main Chat launch gate.
+  useEffect(() => {
+    const onNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: string; task?: unknown }>).detail;
+      const target = detail?.mode;
+      if (!target) return;
+      if ((target === "home" || target === "chat") && detail.task !== undefined) {
+        const task = parseHomeTaskOrigin(detail.task);
+        if (!task) return;
+        startWorkspaceChat({
+          familiarId: task.familiarId,
+          projectRoot: task.projectRoot,
+          initialDraft: task.title,
+          origin: "board",
+        });
+        return;
+      }
+      if (isWorkspaceMode(target) || isRoleSurfaceMode(target)) setMode(target);
+    };
+    window.addEventListener("cave:navigate-mode", onNavigate);
+    return () => window.removeEventListener("cave:navigate-mode", onNavigate);
+  }, [setMode, startWorkspaceChat]);
+
+  const [savedWorkflow, setSavedWorkflow] = useState<import("@/lib/flow/flow-doc").FlowDoc>();
+  const [workflowStudioOpen, setWorkflowStudioOpen] = useState(false);
+  // Routines' New menu and ⌘K open the workflow builder studio (#6821). The
+  // preference is checked again here, so a stale event can't open it while off.
+  useEffect(() => {
+    const onOpenStudio = (event: Event) => {
+      if (!readWorkflowBuilderEnabled()) return;
+      setSavedWorkflow((event as CustomEvent<import("@/lib/flow/flow-doc").FlowDoc | undefined>).detail ?? undefined);
+      setWorkflowStudioOpen(true);
+      setMode("inbox");
+    };
+    window.addEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+    return () => window.removeEventListener(OPEN_WORKFLOW_BUILDER_EVENT, onOpenStudio);
+  }, [setMode]);
+  // Leaving Routines closes the studio; its draft stays on this device.
+  useEffect(() => {
+    if (mode !== "inbox") setWorkflowStudioOpen(false);
+  }, [mode]);
 
   // Keep the global quick-chat shortcut on the same project/actor gate as every
   // visible blank-chat action.
@@ -3601,19 +3291,14 @@ export function Workspace() {
     quickChatLaunchRef.current = startWorkspaceChat;
   }, [startWorkspaceChat]);
 
-  // Bridge `cave:agents-new-chat` from surfaces that aren't the chat view.
-  // ChatSurface owns this event, but it only mounts when mode === "chat", so a
-  // dispatch from the Familiar Studio drawer (e.g. the Contract tab's
-  // rehabilitation button) or other non-chat surfaces would otherwise be lost.
-  // When already in chat, ChatSurface handles it directly — skip here to avoid
-  // opening the new chat twice.
+  // The shell owns new-chat events even while the first Chat surface loads.
   useEffect(() => {
     const onAgentsNewChat = (e: Event) => {
-      if (modeRef.current === "chat") return;
+      e.preventDefault();
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
       startWorkspaceChat(d ?? {});
     };
-    window.addEventListener("cave:agents-new-chat", onAgentsNewChat);
+    window.addEventListener(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat);
     // Chat overflow → "Continue on phone": open the pairing modal with the
     // active conversation's deep link on the QR.
     const onContinueOnPhone = (event: Event) => {
@@ -3623,21 +3308,10 @@ export function Workspace() {
     };
     window.addEventListener("cave:continue-on-phone", onContinueOnPhone as EventListener);
     return () => {
-      window.removeEventListener("cave:agents-new-chat", onAgentsNewChat);
+      window.removeEventListener(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat);
       window.removeEventListener("cave:continue-on-phone", onContinueOnPhone as EventListener);
     };
   }, [startFamiliarChat, startWorkspaceChat]);
-
-  useEffect(() => {
-    const onRightChat = (event: Event) => {
-      const detail = (event as CustomEvent<AgentsNewChatRequest>).detail;
-      if (detail?.destination !== "right-panel") return;
-      event.preventDefault();
-      startWorkspaceChat(detail);
-    };
-    window.addEventListener(AGENTS_NEW_RIGHT_CHAT_EVENT, onRightChat);
-    return () => window.removeEventListener(AGENTS_NEW_RIGHT_CHAT_EVENT, onRightChat);
-  }, [startWorkspaceChat]);
 
   // Read a cross-page "new chat" handoff without clearing it. Ownerless actions
   // may arrive before actor authority has loaded, so the request remains durable
@@ -3668,7 +3342,7 @@ export function Workspace() {
     if (
       !pending
       || pendingChatProblem
-      || pendingAgentsNewChatAttemptRef.current
+      || (launchablePendingChatRef.current !== undefined && launchablePendingChatRef.current !== pending)
       || workspaceChatLaunchOwnerRef.current !== null
     ) return;
     if (!firstUse.loaded) return;
@@ -3676,215 +3350,12 @@ export function Workspace() {
       firstUse.ensureIntroduction();
       return;
     }
-    if (hasIndependentRightChatProject(pending)) {
-      const generation = ++workspaceChatRequestGenerationRef.current;
-      workspaceChatLaunchOwnerRef.current = { generation, kind: "persisted", request: pending };
-      pendingAgentsNewChatAttemptRef.current = true;
-      void startIndependentRightChat(pending, generation).then((launched) => {
-        if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
-        if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
-      }).finally(() => {
-        pendingAgentsNewChatAttemptRef.current = false;
-        if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
-          workspaceChatLaunchOwnerRef.current = null;
-        }
-      });
-      return;
-    }
-    const reportProblem = (message: string) => {
-      setPendingChatProblem(message);
-      announce(message, "assertive");
-      if (pending.destination === "right-panel") pushToast(message);
-    };
-    if (pending.projectRoot !== undefined) {
-      if (
-        pending.projectRoot !== null
-        && (projectsLoading || !projectsLoadedSuccessfully)
-      ) {
-        if (projectsLoading) return;
-        reportProblem(projectsError ?? "Project registry is unavailable");
-        return;
-      }
-      const requestedProjectId = requestedWorkspaceProjectId(
-        pending.projectRoot,
-        registeredProjects,
-      );
-      if (requestedProjectId === undefined) {
-        reportProblem("That project is no longer available");
-        return;
-      }
-      if (requestedProjectId !== selectedWorkspaceProjectId) {
-        if (pending.destination === "right-panel") {
-          reportProblem("Select that project before opening the Chat panel");
-          return;
-        }
-        selectWorkspaceProject(requestedProjectId);
-        return;
-      }
-    }
-    if (pending.projectRoot === undefined && selectedWorkspaceProjectId === null) {
-      reportProblem("Choose a project to continue the pending chat");
-      return;
-    }
-    const authorityLoading =
-      !workspaceContextHydrated
-      || familiarRosterLoading
-      || (selectedWorkspaceProjectId !== null && (projectsLoading || projectCrewLoading));
-    if (authorityLoading) return;
-    const authorityFailed =
-      !familiarRosterLoadedSuccessfully
-      || (selectedWorkspaceProjectId !== null
-        && (
-          !projectsLoadedSuccessfully
-          || projectsError !== null
-          || selectedWorkspaceProject === null
-          || !projectCrewLoadedSuccessfully
-          || projectCrewError !== null
-        ));
-    if (authorityFailed) {
-      reportProblem(
-        projectsError
-        ?? projectCrewError
-        ?? "Familiar eligibility is unavailable",
-      );
-      return;
-    }
-    const authorityReady =
-      workspaceContextHydrated
-      && !authorityLoading
-      && !authorityFailed;
-    if (!authorityReady) return;
-
-    const attemptGeneration = ++workspaceChatRequestGenerationRef.current;
-    workspaceChatLaunchOwnerRef.current = {
-      generation: attemptGeneration,
-      kind: "persisted",
-    };
-    const attemptContextKey = actingFamiliarAuthorityRef.current.contextKey;
-    const accessGeneration = selectedWorkspaceProjectId === null
-      ? projectAccessGenerationRef.current.all
-      : projectAccessGenerationRef.current.byProject.get(selectedWorkspaceProjectId) ?? 0;
-    pendingAgentsNewChatAttemptRef.current = true;
-    void (async () => {
-      let retryAfterFinish = false;
-      try {
-        const latest = await firstUse.refresh();
-        if (!latest) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
-        const saved = latest.state.defaults;
-        const usingSavedScope = saved?.projectId === selectedWorkspaceProjectId && saved.familiarIds.length === scopeIds.size && saved.familiarIds.every((id) => scopeIds.has(id));
-        if (pending.projectRoot === undefined && !pending.familiarId && (selectedWorkspaceProjectId === null || usingSavedScope) && latest.resolution.kind === "repair") {
-          reportProblem(latest.resolution.message); firstUse.openGuide(); return;
-        }
-        const result = await requestActingFamiliarResult("New chat", pending.familiarId);
-        if (
-          workspaceChatLaunchOwnerRef.current?.generation !== attemptGeneration
-          || workspaceChatLaunchOwnerRef.current.kind !== "persisted"
-        ) return;
-        if (result.outcome === "cancelled") {
-          reportProblem("The actor choice was cancelled. Your pending chat is kept.");
-          return;
-        }
-        if (!result.familiarId) {
-          retryAfterFinish = result.outcome === "context-changed";
-          return;
-        }
-        const actorHasProjectAccess = await resolveActorProjectAccess(
-          result.familiarId,
-          selectedWorkspaceProjectId,
-        );
-        if (
-          workspaceChatLaunchOwnerRef.current?.generation !== attemptGeneration
-          || workspaceChatLaunchOwnerRef.current.kind !== "persisted"
-        ) return;
-        const currentAccessGeneration = selectedWorkspaceProjectId === null
-          ? projectAccessGenerationRef.current.all
-          : projectAccessGenerationRef.current.byProject.get(selectedWorkspaceProjectId) ?? 0;
-        if (
-          actingFamiliarAuthorityRef.current.contextKey !== attemptContextKey
-          || currentAccessGeneration !== accessGeneration
-        ) {
-          retryAfterFinish = true;
-          return;
-        }
-        if (actorHasProjectAccess === null) {
-          reportProblem("Project access is unavailable. Try again.");
-          return;
-        }
-        const projectRoot =
-          pending.projectRoot !== undefined
-            ? pending.projectRoot
-            : selectedWorkspaceProject?.root ?? null;
-        const launched = startFamiliarChat(
-          result.familiarId,
-          projectRoot,
-          pending.initialPrompt ?? null,
-          pending.initialControls ?? null,
-          null,
-          pending.origin,
-          actorHasProjectAccess,
-          pending.destination,
-        );
-        if (!launched) return;
-        clearPendingAgentsNewChat();
-        setPendingAgentsNewChat(null);
-      } catch {
-        reportProblem("Couldn't open the chat. Try again.");
-      } finally {
-        pendingAgentsNewChatAttemptRef.current = false;
-        if (
-          workspaceChatLaunchOwnerRef.current?.generation === attemptGeneration
-          && workspaceChatLaunchOwnerRef.current.kind === "persisted"
-        ) {
-          workspaceChatLaunchOwnerRef.current = null;
-          if (retryAfterFinish) {
-            setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
-          }
-        } else if (
-          workspaceMountedRef.current
-          && workspaceChatLaunchOwnerRef.current === null
-        ) {
-          setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
-        }
-      }
-    })();
-  }, [
-    announce,
-    familiarRosterLoadedSuccessfully,
-    familiarRosterLoading,
-    pendingAgentsNewChat,
-    pendingAgentsNewChatRetryEpoch,
-    pendingChatProblem,
-    firstUse.refresh,
-    firstUse.openGuide,
-    scopeIds,
-    pushToast,
-    projectCrewError,
-    projectCrewLoadedSuccessfully,
-    projectCrewLoading,
-    projectsError,
-    projectsLoadedSuccessfully,
-    projectsLoading,
-    requestActingFamiliarResult,
-    registeredProjects,
-    resolveActorProjectAccess,
-    selectedWorkspaceProject,
-    selectedWorkspaceProjectId,
-    selectWorkspaceProject,
-    startFamiliarChat,
-    startIndependentRightChat,
-    workspaceContextHydrated,
-    firstUse.loaded,
-    firstUse.payload?.state.step,
-    firstUse.ensureIntroduction,
-  ]);
+    startWorkspaceChat(pending);
+  }, [pendingAgentsNewChat, pendingChatProblem, pendingAgentsNewChatRetryEpoch, startWorkspaceChat,
+    firstUse.loaded, firstUse.payload?.state.step, firstUse.ensureIntroduction]);
 
   useEffect(() => {
-    // ⌘1..⌘5 in the order surfaces appear top-to-bottom in the left sidebar
-    // (Work group, then Tools group). ⌘9 is Projects; Journal/Roles/Workflows
-    // are unshortcut.
-    const SURFACE_ORDER: WorkspaceMode[] = [
-      "home", "chat", "board", "inbox", "browser",
-    ];
+    const surfaceOrder = WORKSPACE_SHORTCUT_ITEMS.map(({ id }) => id);
 
     const onKey = (e: KeyboardEvent) => {
       const meta = e.metaKey || e.ctrlKey;
@@ -3892,16 +3363,13 @@ export function Workspace() {
 
       // ⌘1..⌘9 -> sidebar surface
       if (meta && !alt && /^[1-9]$/.test(e.key)) {
-        // ⌘9 -> Projects tab inside chat surface (no SURFACE_ORDER lookup needed)
+        // ⌘9 -> Projects section of the Familiar page (no surfaceOrder lookup needed)
         if (e.key === "9") {
           e.preventDefault();
-          markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-          setMode("chat");
-          window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+          openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
           return;
         }
-        const idx = parseInt(e.key, 10) - 1;
-        const target = SURFACE_ORDER[idx];
+        const target = WORKSPACE_SHORTCUT_ITEMS.find(({ kbd }) => kbd === `⌘${e.key}`)?.id;
         if (target) {
           e.preventDefault();
           setMode(target);
@@ -3909,17 +3377,17 @@ export function Workspace() {
         return;
       }
 
-      // ⌘[ / ⌘] -> previous / next surface, cycling through SURFACE_ORDER in the
-      // same top-to-bottom order as ⌘1..⌘5 (wraps at the ends). From an off-list
+      // ⌘[ / ⌘] cycles through the same destinations as the numbered keys.
+      // From an off-list
       // surface (Journal/Roles/Workflows), ⌘] lands on the first surface and ⌘[
       // on the last.
       if (meta && !alt && (e.key === "[" || e.key === "]")) {
         e.preventDefault();
         const step = e.key === "]" ? 1 : -1;
-        const cur = SURFACE_ORDER.indexOf(mode as WorkspaceMode);
+        const cur = surfaceOrder.indexOf(mode as WorkspaceMode);
         const base = cur === -1 ? (step === 1 ? -1 : 0) : cur;
-        const next = (base + step + SURFACE_ORDER.length) % SURFACE_ORDER.length;
-        setMode(SURFACE_ORDER[next]);
+        const next = (base + step + surfaceOrder.length) % surfaceOrder.length;
+        setMode(surfaceOrder[next]);
         return;
       }
 
@@ -3957,12 +3425,15 @@ export function Workspace() {
       // wired to fix. The popover owns its open state and listens for the ask.
       if (meta && e.shiftKey && !alt && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        window.dispatchEvent(new Event(NEEDS_YOU_OPEN_EVENT));
+        // The inbox lives in Chat, so ask there first from any other page.
+        if (mode !== "chat") setMode("chat");
+        requestNeedsYouOpen();
         return;
       }
 
-      // ⌘N → new chat (only on Chat surface)
-      if (meta && !alt && e.key.toLowerCase() === "n" && mode === "chat") {
+      // ⌘N → new chat, from every page: the rail shows the hint on all of them
+      // (#7065). A dialog keeps its keys, and so does a terminal's Ctrl+N.
+      if (meta && !alt && !e.shiftKey && newChatKeyIsFree(e) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         startWorkspaceChat();
         return;
@@ -3977,7 +3448,7 @@ export function Workspace() {
     setActiveChatSessionId(null);
     setPendingChatAction({ kind: "list", nonce: Date.now() });
     setMode("chat");
-  }, []);
+  }, [setMode]);
 
   // Open a `#chat-<id>` target. The loaded list is scoped to the active
   // familiar and may have failed or be degraded, so a miss asks the
@@ -4044,10 +3515,7 @@ export function Workspace() {
       const expectedDirection = pendingChatNavigationDirectionRef.current;
       pendingChatNavigationDirectionRef.current = null;
       const chatEntry = sid ?? null;
-      const currentChatHistory = chatNavigationHistoryRef.current;
-      const restored = restoreWorkspaceNavigation(currentChatHistory, chatEntry, expectedDirection);
-      chatNavigationHistoryRef.current = restored;
-      setChatNavigationHistory(restored);
+      publishChatNavigationHistory(restoreWorkspaceNavigation(chatNavigationHistoryRef.current, chatEntry, expectedDirection));
       if (sid) {
         if (!sessionsLoadedRef.current && !sessionsRef.current.some((s) => s.id === sid)) {
           pendingChatDeepLinkRef.current = sid;
@@ -4077,7 +3545,7 @@ export function Workspace() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [openChatHashTarget, showFamiliarChatList]);
+  }, [openChatHashTarget, publishChatNavigationHistory, showFamiliarChatList]);
 
   // Leaving the chat surface invalidates a chat hash — clear it in place
   // (replace, not push) so a reload restores the surface the user actually
@@ -4085,22 +3553,23 @@ export function Workspace() {
   useEffect(() => {
     if (mode === "chat" || pendingChatDeepLinkRef.current) return;
     clearChatHash();
-    const listHistory = createWorkspaceNavigationHistory<string | null>(null);
-    chatNavigationHistoryRef.current = listHistory;
-    setChatNavigationHistory(listHistory);
-  }, [mode]);
+    publishChatNavigationHistory(createWorkspaceNavigationHistory(null));
+  }, [mode, publishChatNavigationHistory]);
 
   const openToastTarget = useCallback((toast: Toast) => {
     setToasts((prev) => prev.filter((t) => t.id !== toast.id));
     markInboxItemRead(toast.itemId);
     if (toast.link) {
       openReminderLink(toast.link);
+    } else if (toast.surface) {
+      setMode(toast.surface.mode as WorkspaceMode);
+      if (toast.surface.familiarId) selectFamiliarScope(toast.surface.familiarId, { preserveSurface: true });
     } else if (toast.sessionId) {
       openFamiliarSession(toast.sessionId, toast.familiarId);
     } else {
       setMode("inbox");
     }
-  }, [openFamiliarSession, openReminderLink, markInboxItemRead]);
+  }, [openFamiliarSession, openReminderLink, markInboxItemRead, selectFamiliarScope, setMode]);
 
   // Open a page in the split beside the current surface (drag-to-split drop).
   const openSplitPage = useCallback(
@@ -4199,56 +3668,25 @@ export function Workspace() {
       return;
     }
     if (intent.kind === "open-project") {
-      // Open the Chat surface's Projects tab, then ask it to expand + scroll the
-      // chosen project into view once it has mounted.
-      const root = intent.root;
-      markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-      // Same discipline for the destination WITHIN the tab. Set before the mode
-      // flips, so a lazily-mounted ProjectsView can consume it once its rows
-      // exist; the event below still covers the already-mounted, already-loaded
-      // case and fires first when it wins.
-      markProjectFocusPending(root);
-      setMode("chat");
+      // Open Familiar → Projects, then ask it to expand + scroll the chosen
+      // project into view once it has mounted. Both latches are set before the
+      // mode flips, so a lazily-mounted ProjectsView can consume the focus once
+      // its rows exist; the events cover the already-mounted, already-loaded
+      // case and fire first when they win.
+      openFamiliarProjects({ root: intent.root });
       shellRef.current?.dismissNavMobile();
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT));
-        window.dispatchEvent(new CustomEvent(CHAT_FOCUS_PROJECT_EVENT, { detail: { root } }));
-      }, 0);
       return;
     }
     if (intent.kind === "focus-card") {
       // Navigate to the board and signal which card to focus via URL hash.
       // BoardView listens for `#card-<id>` and selects the matching card.
       setMode("board");
-      window.location.hash = `card-${intent.cardId}`;
+      setWindowLocationHash(`card-${intent.cardId}`);
       return;
     }
     if (intent.kind === "create-task") {
-      const title = intent.title.trim();
-      if (!title) return;
-      const familiarId = activeId;
-      void (async () => {
-        try {
-          const res = await fetch("/api/board", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ title, familiarId }),
-          });
-          const json = (await res.json().catch(() => ({ ok: false }))) as {
-            ok: boolean;
-            card?: { id: string };
-          };
-          if (!json.ok || !json.card) {
-            pushToast("Task creation failed.");
-            return;
-          }
-          setMode("board");
-          window.dispatchEvent(new Event("cave:board:reload"));
-          window.location.hash = `card-${json.card.id}`;
-        } catch {
-          pushToast("Task creation failed.");
-        }
-      })();
+      setAssignmentDraft({ title: intent.title, familiarId: intent.familiarId ?? familiars.find(entry => entry.id === activeId)?.id });
+      if (firstUse.payload?.state.step !== "complete" || firstUse.payload.resolution.kind !== "ready" || !familiars.length) firstUse.openGuide();
       return;
     }
     if (intent.kind === "open-memory-file") {
@@ -4267,6 +3705,19 @@ export function Workspace() {
     }
     if (intent.kind === "slash") {
       handleSlashIntent(intent.command, intent.args);
+      return;
+    }
+    if (intent.kind === "links-saved") {
+      // ⌘K saved links to the Research Desk (#7110). Open goes to the desk
+      // when this scope has one; otherwise the toast only reports.
+      setToasts((prev) => [...prev, {
+        id: `eph:links-saved-${Date.now()}`,
+        title: intent.title,
+        ...(intent.body ? { body: intent.body } : {}),
+        iconName: "ph:bookmark-simple",
+        kind: "milestone",
+        ...(intent.surface ? { surface: intent.surface } : { openable: false }),
+      }]);
       return;
     }
   };
@@ -4295,6 +3746,7 @@ export function Workspace() {
       case "/chat":
         showFamiliarChatList();
         return true;
+      case "/routines":
       case "/rituals":
       case "/schedules":
       case "/automations":
@@ -4316,9 +3768,7 @@ export function Workspace() {
         openShortcuts();
         return true;
       case "/projects":
-        markProjectsTabPending(); // latch beats the fresh-mount race (cave-c2zf)
-        setMode("chat");
-        window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_PROJECTS_EVENT)), 0);
+        openFamiliarProjects(); // latch beats the fresh-mount race (cave-c2zf)
         return true;
       case "/quit":
         showFamiliarChatList();
@@ -4380,18 +3830,21 @@ export function Workspace() {
   };
 
   const active = visibleFamiliars.find((f) => f.id === activeId) ?? null;
+  const [deadlineTaskId, setDeadlineTaskId] = useState<string | null>(null);
+  const clearDeadlineTask = useCallback(() => setDeadlineTaskId(null), [setDeadlineTaskId]);
+  const [routineTarget, setRoutineTarget] = useState<{ id?: string } | null>(null);
+  // Workflow builder studio (#6821): shown in place of Routines while open.
+  // (savedWorkflow / workflowStudioOpen hoisted above workflow builder effect)
   const calendarFamiliarId = activeId ?? visibleFamiliars[0]?.id ?? null;
   const {
     open: legacyFirstProjectGateOpen,
     familiarId: projectGateFamiliarId,
-    blockChatLaunch: chatProjectBlocked,
   } = resolveFirstProjectGatePolicy({
     activeFamiliarId: activeId,
     visibleFamiliars,
     registeredProjects,
     accessibleProjects: accessibleGateProjects,
     pendingGrant: reconciledPendingFirstProjectGrant,
-    requestedFamiliarId: requestedGateFamiliarId,
     onboardingResolved,
     onboardingOpen,
     mode,
@@ -4401,19 +3854,8 @@ export function Workspace() {
     accessibleProjectsInitiallyResolved:
       !accessibleGateProjectsLoading && !accessibleGateProjectsError && accessibleGateProjectsLoadedSuccessfully,
   });
-  const firstProjectGateOpen = legacyFirstProjectGateOpen && firstUse.loaded
+  const firstProjectGateOpen = Boolean(reconciledPendingFirstProjectGrant) && legacyFirstProjectGateOpen && firstUse.loaded
     && firstUse.payload?.state.step === "complete";
-  const chatProjectBlockedRef = useRef(chatProjectBlocked);
-  chatProjectBlockedRef.current = chatProjectBlocked;
-
-  useEffect(() => {
-    if (!chatProjectBlocked) return;
-    setSplitTargets((prev) => {
-      const next = prev.filter((target) => !splitTargetRendersMode(target, "chat"));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [chatProjectBlocked]);
-
   // Tasks badge count: scoped to the active familiar's open cards, or the grand
   // total of all open cards when "All familiars" (activeId === null) is selected.
   const boardTaskCount = useMemo(
@@ -4467,6 +3909,13 @@ export function Workspace() {
     [inboxItemsWithEphemeral],
   );
   const scheduleNeedsCount = inboxNeedsYou.length;
+  // Chats stopped on you, counted on the sidebar's Chat row from every page.
+  // Same list and dismissals as the inbox in the chat list.
+  const needsYouSeen = useNeedsYouSeen();
+  const chatNeedsCount = useMemo(
+    () => unseenNeedsYouItems(needsYouItems(sessions), needsYouSeen).length,
+    [sessions, needsYouSeen],
+  );
 
   // Mood C three-pane Shell:
   //   nav   = always present (mode switcher + command launchers)
@@ -4496,7 +3945,9 @@ export function Workspace() {
   // `onPaletteIntent` is re-created every render, so the room's focus-card
   // service goes through a ref to keep the context identity stable.
   const onPaletteIntentRef = useRef<(intent: PaletteIntent) => void>(() => {});
-  onPaletteIntentRef.current = onPaletteIntent;
+  useLayoutEffect(() => {
+    onPaletteIntentRef.current = onPaletteIntent;
+  }, [onPaletteIntent]);
   const focusCardFromRoom = useCallback((cardId: string) => {
     onPaletteIntentRef.current({ kind: "focus-card", cardId });
   }, []);
@@ -4513,6 +3964,8 @@ export function Workspace() {
     [scopeIds, visibleFamiliars],
   );
   const roleSurfaceSession = useRoleSurfaceSession({
+    sessionsLoading: !sessionsLoaded && !sessionsError,
+    sessionsFailed: sessionsError,
     familiar: active,
     familiars: roleSurfaceFamiliars,
     sessions,
@@ -4531,7 +3984,7 @@ export function Workspace() {
   // A room can be launched from a deep link while the scope is still All (or
   // multi-select). Resolve a unique owner before the host renders its
   // familiar-bound context. Sidebar/palette clicks do this in the same event;
-  // this effect covers restored URLs and persisted last-surface state.
+  // this effect covers restored URLs.
   useLayoutEffect(() => {
     const suppressedMode = roleSurfaceScopeChangeSuppressedModeRef.current;
     if (suppressedMode !== null && suppressedMode !== mode) {
@@ -4546,26 +3999,6 @@ export function Workspace() {
       selectFamiliarScope(owners[0]!, { preserveSurface: true });
     }
   }, [activeId, mode, roleSurfaceSession.surfaceFamiliarIds, selectFamiliarScope]);
-
-  useEffect(() => {
-    if (!activeId) return;
-    if (!isRoleSurfaceMode(mode)) {
-      setLastSurface(activeId, mode);
-      return;
-    }
-    const roleSurfaceId = parseRoleSurfaceMode(mode);
-    if (!roleSurfaceId) return;
-    if (!roleSurfaceSession.rolesLoaded) return;
-    if (!roleSurfaceSession.rolesLoadedSuccessfully) return;
-    if (!roleSurfaceSession.visibleSurfaces.some((surface) => surface.id === roleSurfaceId)) return;
-    setLastSurface(activeId, mode);
-  }, [
-    activeId,
-    mode,
-    roleSurfaceSession.rolesLoaded,
-    roleSurfaceSession.rolesLoadedSuccessfully,
-    roleSurfaceSession.visibleSurfaces,
-  ]);
 
   useEffect(() => {
     // setMode("github") updates modeRef.current synchronously before React
@@ -4647,32 +4080,20 @@ export function Workspace() {
   const [, setNavOpen] = useState(true);
 
   // One context across pages and both responsive placements. A Chat scope
-  // change filters the list while the open conversation keeps its identity.
+  // click on one familiar opens their chat. Multi-select only filters the list.
   const workspaceContextProps: WorkspaceContextSwitcherProps = {
-    projects: registeredProjects,
-    projectId: selectedWorkspaceProjectId,
-    project: selectedWorkspaceProject,
-    onProjectChange: selectWorkspaceProject,
-    projectLoading: projectsLoading,
-    projectError: projectsError,
-    reloadProjects,
-    createProjectOrThrow,
     allFamiliars: resolvedFamiliars,
-    projectCrew: resolvedProjectCrew,
-    projectCrewLoading: effectiveProjectCrewLoading,
-    projectCrewError,
-    reloadProjectCrew,
     activeFamiliarId: activeId,
     selectedFamiliarIds: scopeIds,
-    onSelectFamiliar: (id, opts) => selectFamiliarScope(id, { ...opts, preserveSurface: modeRef.current === "chat" }),
+    onSelectFamiliar: selectFamiliarScope,
     sessions,
     responseNeeded,
-    projectOpenRequest: projectPickerOpenRequest,
   };
   const sidebar = (
     <SidebarMinimal
       mode={mode}
       splitPageModes={splitPageModes}
+      onSplitPage={isMobile ? undefined : openSplitPage}
       // No chat-list wiring here any more: the full thread list is docked
       // inside the chat screen (chat-list.tsx), which owns those mutations.
       // The sidebar keeps only the read-only recent rollup.
@@ -4719,18 +4140,7 @@ export function Workspace() {
       onNotificationPrefsChanged={refreshPrefs}
       boardOpenCount={boardTaskCount}
       scheduleNeedsCount={scheduleNeedsCount}
-      projects={registeredProjects}
-      projectId={selectedWorkspaceProjectId}
-      project={selectedWorkspaceProject}
-      projectLoading={projectsLoading}
-      projectError={projectsError}
-      reloadProjects={reloadProjects}
-      onProjectChange={selectWorkspaceProject}
-      createProjectOrThrow={createProjectOrThrow}
-      projectCrew={resolvedProjectCrew}
-      projectCrewLoading={effectiveProjectCrewLoading}
-      projectCrewError={projectCrewError}
-      reloadProjectCrew={reloadProjectCrew}
+      chatNeedsCount={chatNeedsCount}
       contextNotice={null}
     />
   );
@@ -4764,7 +4174,7 @@ export function Workspace() {
   // renderSurface maps a workspace mode to its surface element. Extracted so the
   // same machinery renders both the primary detail and a dragged-in split
   // secondary.
-  const renderSurface = (
+  const renderSurfaceContent = (
     mode: CaveMode,
     { variant = "default", instanceId }: { variant?: WorkspacePageVariant; instanceId?: string } = {},
   ): ReactNode =>
@@ -4776,8 +4186,25 @@ export function Workspace() {
         visibleSurfaces={roleSurfaceSession.visibleSurfaces}
         rolesLoaded={roleSurfaceSession.rolesLoaded}
         contextPending={!familiarsLoaded}
-        onLeave={() => setMode("home")}
+        onLeave={() => setMode("chat")}
       />
+    ) : mode === "familiar" ? (
+      <section className="h-full min-w-0 min-h-0" aria-label="Familiar">
+        <ChatFamiliarView familiar={active} familiars={familiars} selectedFamiliarIds={scopeIds}
+          familiarsLoaded={familiarsLoaded} familiarsError={familiarsError} daemonRunning={daemonRunning}
+          onRetryFamiliars={() => void loadFamiliars()} onCreateFamiliar={requestSummonFamiliar}
+          onOpenOnboarding={openOnboarding} onFamiliarScopeChange={selectFamiliarScope}
+          onStartChat={familiarId => startWorkspaceChat({ familiarId })} onRosterChanged={() => void loadFamiliars({ fresh: true })} />
+      </section>
+    ) : mode === "projects" ? (
+      <section className="h-full min-w-0 min-h-0" aria-label="Projects">
+        <ProjectsPage familiars={resolvedFamiliars} sessions={sessions} activeFamiliarId={activeId}
+          onStartChat={request => startWorkspaceChat(request)}
+          onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
+          onOpenTask={cardId => onPaletteIntent({ kind: "focus-card", cardId })}
+          onOpenTasksPage={() => setMode("board")} onOpenFamiliarAccess={() => openFamiliarProjects()}
+          onSessionsChanged={loadSessions} />
+      </section>
     ) : mode === "agents" ? (
       <FamiliarsView
         familiars={familiars}
@@ -4806,10 +4233,8 @@ export function Workspace() {
         sessions={sessions}
         browseFilter={<ChatBrowseFilter {...workspaceContextProps} />}
         browseScope={chatBrowseScope}
-        composeProjectRoot={selectedWorkspaceProject?.root ?? null}
         activeFamiliar={active}
         activeFamiliarId={activeId}
-        selectedFamiliarIds={scopeIds}
         daemonRunning={daemonRunning}
         routerRef={routerRef}
         // The thread-rail suppression flag is deliberately NOT set any more.
@@ -4828,9 +4253,9 @@ export function Workspace() {
         pendingProjectRoot={pendingProjectChatRoot}
         pendingChatAction={pendingChatAction}
         onSetActiveFamiliar={setActiveId}
-        onFamiliarScopeChange={selectFamiliarScope}
         onPendingChatActionHandled={() => setPendingChatAction(null)}
         onActiveSessionChange={setActiveChatSessionId}
+        onChatFamiliarOpened={workspaceContextHydrated ? matchSelectionToOpenedChat : undefined}
         onSlashFromChat={handleSlashIntent}
         onOpenOnboarding={openOnboarding}
         onSessionStarted={loadSessions}
@@ -4848,6 +4273,14 @@ export function Workspace() {
         onOpenPreview={openPreviewBeside}
         initialScope={variant === "group" ? "coven" : "conversation"}
         scopeHistoryId={instanceId ? `chat:scope:${instanceId}` : undefined}
+        needsYou={isMobile ? null : (
+          <NeedsYouPopover
+            sessions={sessions}
+            familiars={familiars}
+            onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
+            onOpenSessions={showFamiliarChatList}
+          />
+        )}
       />
     ) : mode === "board" || mode === "familiar-work-queue" ? (
       // Tasks and the Work Queue are one surface (cave-oa1z, the Schedules
@@ -4856,6 +4289,8 @@ export function Workspace() {
       <BoardView
         key={mode}
         initialTab={mode === "familiar-work-queue" || variant === "queue" ? "queue" : "tasks"}
+        requestedCardId={instanceId ? null : deadlineTaskId}
+        onRequestedCardHandled={clearDeadlineTask}
         queueSlot={<FamiliarWorkQueueView familiars={resolvedFamiliars} onOpenUrl={openUrlInAppBrowser} embedded activeFamiliarId={activeId} />}
         familiars={familiars}
         sessions={sessions}
@@ -4870,6 +4305,9 @@ export function Workspace() {
         onJumpToSession={(sessionId, familiarId) => {
           openFamiliarSession(sessionId, familiarId);
         }}
+        onEnrichTasks={handleEnrichTasks}
+        enrichingTasks={enrichingTasks}
+        enrichProgress={enrichProgress}
       />
     ) : mode === "grimoire" ? (
       <GrimoireView
@@ -4879,43 +4317,30 @@ export function Workspace() {
         activeFamiliarId={activeId}
         scopeFamiliarIds={scopeIds}
       />
-    ) : mode === "inbox" || mode === "calendar" ? (
-      // Calendar and crons are one Schedules surface. The "calendar" mode still resolves
-      // here (nav button / deep links) but opens that tab; keying on the mode
-      // remounts so the deep link lands on it.
-      <InboxEscalationsView
-        key={mode}
-        initialTab={mode === "calendar" || variant === "calendar" ? "calendar" : "overview"}
-        familiars={familiars}
-        onNewReminder={() => openReminderModal()}
-        onEditReminder={(item) => {
-          setEditingReminder(item);
-          showReminderOverlay();
-        }}
-        onOpenLink={openReminderLink}
-        focusItem={inboxFocus}
-        onFocusItemConsumed={clearInboxFocus}
-        calendarSlot={
+    ) : mode === "calendar" || (mode === "inbox" && variant === "calendar") ? (
           <CalendarView
+            onOpenRoutine={(id) => { setRoutineTarget({ id }); setMode("inbox"); }}
             items={inboxItems}
-            itemsLoadFailed={inboxLoadFailed}
+            itemsLoadFailed={inboxRead === "failed"}
             onRetryItems={() => void refreshInbox()}
             familiars={familiars}
             activeFamiliarId={calendarFamiliarId}
             scopeFamiliarIds={scopeIds}
             deadlines={boardDeadlines}
+            itemsLoading={inboxRead === "loading"}
+            deadlineRead={deadlineRead}
+            onRetryDeadlines={() => void refreshOpenTaskCards({force:true})}
             onOpenDeadline={(id) => {
+              setDeadlineTaskId(id);
               setMode("board");
-              window.dispatchEvent(new Event("cave:board:reload"));
-              window.location.hash = `card-${id}`;
             }}
-            onAddEntry={(defaults) => {
+            onAddEntry={inboxCanWrite ? (defaults) => {
               openReminderModal(
                 defaults?.title ?? "",
                 defaults?.whenText ?? "",
                 defaults?.fireAt ?? "",
               );
-            }}
+            } : undefined}
             onOpenItem={(item) => {
               if (item.sessionId) {
                 openFamiliarSession(item.sessionId, item.familiarId);
@@ -4925,12 +4350,59 @@ export function Workspace() {
                 openReminderLink(item.link);
               }
             }}
-            onComplete={completeInboxItem}
-            onDismiss={dismissInboxItem}
-            onSnooze={snoozeInboxItem}
-            onReschedule={rescheduleInboxItem}
+            onComplete={inboxCanWrite ? completeInboxItem : undefined}
+            onDismiss={inboxCanWrite ? dismissInboxItem : undefined}
+            onSnooze={inboxCanWrite ? snoozeInboxItem : undefined}
+            onReschedule={inboxCanWrite ? rescheduleInboxItem : undefined}
           />
-        }
+    ) : mode === "inbox" && workflowStudioOpen ? (
+      <WorkflowBuilderStudio
+        savedFlow={savedWorkflow}
+        familiars={familiars}
+        activeFamiliar={active}
+        familiarsLoaded={familiarsLoaded}
+        familiarsError={familiarsError}
+        daemonRunning={daemonRunning}
+        onExit={() => setWorkflowStudioOpen(false)}
+        onOpenRoutine={(id) => { setRoutineTarget({ id }); setWorkflowStudioOpen(false); }}
+        onRetryFamiliars={() => void loadFamiliars()}
+        onSessionsChanged={loadSessions}
+        onSessionsDeleted={handleSessionsDeleted}
+        onSlashFromChat={handleSlashIntent}
+        onOpenOnboarding={openOnboarding}
+        onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
+        onOpenUrl={(url) => {
+          shellRef.current?.dismissNavMobile();
+          openUrlInApp(url);
+        }}
+      />
+    ) : mode === "inbox" ? (
+      <InboxEscalationsView
+        onBuildWorkflow={requestOpenWorkflowBuilder}
+        key={mode}
+        initialTab={routineTarget ? "crons" : "overview"}
+        routineTarget={routineTarget}
+        onRoutineTargetHandled={() => setRoutineTarget(null)}
+        familiars={familiars}
+        onNewReminder={() => openReminderModal()}
+        onEditReminder={(item) => {
+          setEditingReminder(item);
+          showReminderOverlay();
+        }}
+        onOpenLink={openReminderLink}
+        focusItem={inboxFocus}
+        onFocusItemConsumed={clearInboxFocus}
+        notifications={isMobile ? null : (
+          <NotificationBell
+            items={inboxItemsWithEphemeral}
+            familiars={familiars}
+            prefs={inboxPrefs}
+            badgeCount={notificationUnreadCount}
+            onOpenInbox={() => setMode("inbox")}
+            onOpenItem={openBellItem}
+            onPrefsChanged={refreshPrefs}
+          />
+        )}
       />
     ) : mode === "browser" ? (
       <BrowserPane
@@ -4965,39 +4437,16 @@ export function Workspace() {
       <OpenCovenSubmissionPage />
     ) : mode === "salem" ? (
       <AskSalemView />
-    ) : (
-      <HomeComposer
-        familiars={resolvedFamiliars}
-        rosterReady={familiarsLoaded && familiarRosterLoadedSuccessfully}
-        project={selectedWorkspaceProject}
-        onRequestProject={requestProjectForHome}
-        taskOrigin={homeTaskOrigin}
-        actingFamiliarId={
-          actingFamiliar.kind === "resolved" ? actingFamiliar.familiarId : null
-        }
-        activeFamiliarId={activeId}
-        onSetActiveFamiliar={setActiveId}
-        onRequestActingFamiliar={requestActingFamiliar}
-        onValidateActingFamiliar={validateActingFamiliar}
-        sessions={sessions}
-        onStartChat={(prompt, fid, projectRoot, opts) =>
-          startFamiliarChat(
-            fid,
-            projectRoot,
-            prompt,
-            opts?.initialControls ?? null,
-            opts?.initialAttachments ?? null,
-            undefined,
-            true,
-          )
-        }
-        onStartVoiceCall={(fid, projectRoot) => startVoiceChat(fid, projectRoot)}
-        onNavigateToBoard={() => setMode("board")}
-        onToast={pushToast}
-        onSlash={handleSlashIntent}
-        onOpenSession={(sessionId, familiarId) => openFamiliarSession(sessionId, familiarId)}
-      />
-    );
+    ) : null;
+
+  const renderSurface = (
+    mode: CaveMode,
+    options?: Parameters<typeof renderSurfaceContent>[1],
+  ): ReactNode => {
+    const content = renderSurfaceContent(mode, options);
+    const label = PAGE_FOCUS_LABELS[mode === "inbox" && options?.variant === "calendar" ? "calendar" : mode];
+    return label ? <SurfaceFocus key={label} label={label}>{content}</SurfaceFocus> : content;
+  };
 
   // ── Bottom status bar (chat-revamp phase D) ────────────────────────────────
   // Quiet context strip under the Home/Chat detail column. Chat feeds it the
@@ -5020,34 +4469,23 @@ export function Workspace() {
   const statusPr = sessionPrStatus(statusSession?.pullRequest);
   const primaryStatusPageId = primaryPaneRequest?.requestedPageId ?? mode;
   const statusBarVisibility = statusContextPolicy(primaryStatusPageId);
-  // One home per scope item (#5954): in Chat the composer owns the selected
-  // model and the project, so the status bar keeps branch, PR and Tasks.
-  const statusModel =
-    mode === "home"
-      ? statusSession?.model ?? active?.model ?? null
-      : null;
   const statusBarHasContext = Boolean(
     statusProject?.name
-    || selectedWorkspaceProject?.name
-    || statusModel
     || (statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null)
     || statusSession?.project_root
     || statusPr
-    || covenRun
-    || boardTaskCount > 0,
+    || covenRun,
   );
   const statusBar =
     statusBarVisibility === "hidden"
       ? null
       : statusBarVisibility === "persistent" || (statusBarVisibility === "contextual" && statusBarHasContext) ? (
       <StatusBar
-        projectName={mode === "chat" ? null : statusProject?.name ?? selectedWorkspaceProject?.name ?? null}
-        model={statusModel}
+        terminal={mode === "chat" ? { sessionId: statusSessionId, projectRoot: statusSession?.project_root ?? null, mobileSlot: mobileTerminalSlot } : undefined}
+        projectName={mode === "chat" ? null : statusProject?.name ?? null}
         branch={statusSession ? statusSession.workBranch ?? statusSession.git?.branch ?? null : null}
         cwd={statusSession?.project_root ?? null}
         pr={statusPr}
-        taskCount={boardTaskCount}
-        onViewTasks={() => setMode("board")}
         onOpenPr={(url) => openUrlInApp(url)}
         run={covenRun}
         onJumpToRun={() => {
@@ -5071,47 +4509,78 @@ export function Workspace() {
       landmark={primaryDefinition?.landmark ?? "Workspace"}
     >
       <div className="cave-mode-fade relative h-full min-h-0 flex flex-col overflow-hidden">
-        <h1 className="sr-only">{primaryDefinition?.title ?? "CovenCave"}</h1>
-        {firstProjectGateOpen ? (
-          <FirstProjectGate
-            open={firstProjectGateOpen}
-            familiarId={projectGateFamiliarId}
-            pendingGrant={reconciledPendingFirstProjectGrant}
-            onPendingGrantChange={setPendingFirstProjectGrant}
-            loadingProjects={projectsLoading}
-            projectsError={projectsError}
-            registeredProjects={registeredProjects}
-            createProjectOrThrow={createProjectOrThrow}
-            reloadProjects={reloadProjects}
-            onOpenTasks={() => {
-              setMode("board");
-              // The gate hands focus to the destination (#5528): land keyboard
-              // users on the main region once Tasks has rendered, so the next
-              // Tab goes into Tasks rather than starting over from <body>.
-              window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(() => {
-                  document.getElementById("shell-main-content")?.focus({ preventScroll: true });
-                });
-              });
-            }}
-          />
-        ) : null}
-        <div
-          className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"
-          aria-hidden={firstProjectGateOpen ? true : undefined}
-          inert={firstProjectGateOpen || undefined}
+        {/* One h1 per page (#6781): a visually hidden one naming the surface,
+            unless the surface draws its own (registry heading: "surface").
+            The first-project gate makes the surface inert, so the shell keeps
+            the heading while it is open. */}
+        <WorkspacePageHeading
+          title={primaryDefinition?.title ?? "CovenCave"}
+          surfaceOwnsHeading={primaryDefinition?.heading === "surface" && !firstProjectGateOpen}
         >
-          {pendingAgentsNewChat && pendingChatProblem ? <section role="region" aria-label="Pending chat needs review" className="first-use-nudge"><div><p>{pendingChatProblem}</p>{pendingAgentsNewChat.projectRoot ? <p>Requested project: <code>{pendingAgentsNewChat.projectRoot}</code></p> : null}{pendingAgentsNewChat.familiarId ? <p>Requested actor: {pendingAgentsNewChat.familiarId}</p> : null}{pendingAgentsNewChat.initialPrompt ? <p>{pendingAgentsNewChat.initialPrompt}</p> : null}<p>Retry keeps this context. Using the saved default explicitly replaces the project and actor for this brief.</p></div><Button variant="ghost" size="xs" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button><Button variant="ghost" size="xs" onClick={firstUse.openGuide}>Review default context</Button><Button variant="ghost" size="xs" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
-            const payload = firstUse.payload;
-            if (payload?.resolution.kind !== "ready" || !payload.project) return;
-            const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
-            try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
-            setPendingAgentsNewChat(revised);
-            setPendingChatProblem(null);
-          }}>Use saved default context for this brief</Button><Button variant="ghost" size="xs" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard pending chat</Button></section> : null}
-          {mode === "home" || (mode === "chat" && !activeChatSessionId) ? <FirstUseNudge /> : null}
-          {detailContent}
-        </div>
+          {firstProjectGateOpen ? (
+            <FirstProjectGate
+              open={firstProjectGateOpen}
+              familiarId={projectGateFamiliarId}
+              pendingGrant={reconciledPendingFirstProjectGrant}
+              onPendingGrantChange={setPendingFirstProjectGrant}
+              loadingProjects={projectsLoading}
+              projectsError={projectsError}
+              registeredProjects={registeredProjects}
+              createProjectOrThrow={createProjectOrThrow}
+              reloadProjects={reloadProjects}
+              onOpenTasks={() => {
+                setMode("board");
+                // The gate hands focus to the destination (#5528): land keyboard
+                // users on the main region once Tasks has rendered, so the next
+                // Tab goes into Tasks rather than starting over from <body>.
+                window.requestAnimationFrame(() => {
+                  window.requestAnimationFrame(() => {
+                    document.getElementById("shell-main-content")?.focus({ preventScroll: true });
+                  });
+                });
+              }}
+            />
+          ) : null}
+          <div
+            className="workspace-detail-content flex h-full min-h-0 min-w-0 flex-1 flex-col"
+            aria-hidden={firstProjectGateOpen ? true : undefined}
+            inert={firstProjectGateOpen || undefined}
+          >
+            {pendingAgentsNewChat && pendingChatProblem ? (
+              <PendingChatNotice
+                request={pendingAgentsNewChat}
+                problem={pendingChatProblem}
+                familiars={resolvedFamiliars}
+                projects={registeredProjects}
+                savedDefault={firstUse.payload?.resolution.kind === "ready" && firstUse.payload.project
+                  ? { familiarId: firstUse.payload.resolution.context.actingFamiliarId, projectRoot: firstUse.payload.project.root, projectName: firstUse.payload.project.name }
+                  : null}
+                onRetry={() => { launchablePendingChatRef.current = pendingAgentsNewChat; setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}
+                onUseSavedDefault={() => {
+                  const payload = firstUse.payload;
+                  if (payload?.resolution.kind !== "ready" || !payload.project) return;
+                  const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
+                  try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
+                  launchablePendingChatRef.current = revised;
+                  setPendingAgentsNewChat(revised);
+                  setPendingChatProblem(null);
+                }}
+                onEditDefaults={firstUse.openGuide}
+                onDiscard={() => { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}
+              />
+            ) : null}
+            {pendingAgentsNewChat && pendingChatSlow && !pendingChatProblem && actingFamiliarRequestLabel === null ? (
+              <FloatingNotice
+                label="Opening a new chat"
+                title="Opening your new chat…"
+                actions={<Button variant="secondary" size="sm" onClick={cancelPendingChat}>Cancel</Button>}
+              >
+                <p role="status">Checking the project and familiar first.</p>
+              </FloatingNotice>
+            ) : null}
+            {detailContent}
+          </div>
+        </WorkspacePageHeading>
       </div>
     </WorkspacePanePage>
   );
@@ -5209,39 +4678,14 @@ export function Workspace() {
     .filter((tile) => tile.content != null);
 
   const mobileTabs = (
-    <MobileBottomTabs
-      mode={mode}
-      onSelect={(id) => setMode(id as WorkspaceMode)}
-      inboxBadgeCount={inboxBadgeCount}
-    />
-  );
-  const rightChat = (
-    <RightChatPanel
-      launchRequest={rightChatLaunchRequest}
-      onFollowMainChat={() => setRightChatLaunchRequest(null)}
-      open={rightChatOpen}
-      familiars={familiars}
-      activeFamiliar={active}
-      sessions={sessions}
-      sessionsLoaded={sessionsLoaded}
-      sessionsError={sessionsError}
-      sessionsScopeFamiliarId={sessionsScopeFamiliarId}
-      familiarsLoaded={familiarsLoaded}
-      familiarsError={familiarsError}
-      daemonRunning={daemonRunning}
-      onClose={() => shellRef.current?.closeRightChat()}
-      onSetActiveFamiliar={setActiveId}
-      onRetryFamiliars={() => void loadFamiliars()}
-      onRetrySessions={() => void loadSessions()}
-      onSessionStarted={loadSessions}
-      onSessionsChanged={loadSessions}
-      onSessionsDeleted={handleSessionsDeleted}
-      onSlashFromChat={handleSlashIntent}
-      onOpenOnboarding={openOnboarding}
-      onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
-      onOpenUrl={openUrlInApp}
-      onPopOut={canPopOutChat ? popOutRightChat : undefined}
-    />
+    <div className="workspace-mobile-footer">
+      <MobileBottomTabs
+        mode={mode}
+        onSelect={(id) => setMode(id as WorkspaceMode)}
+        inboxBadgeCount={inboxBadgeCount}
+      />
+      {isMobile && mode === "chat" && <div className="workspace-mobile-footer__terminal" ref={setMobileTerminalSlot} />}
+    </div>
   );
   // The standalone "Manage familiars" drawer is gone — Chat → Familiar →
   // Settings is the single source of truth. `redirectToChat` routes every
@@ -5265,7 +4709,7 @@ export function Workspace() {
           store (cave-backdrop.ts). In chat, a single-familiar scope with its
           own backdrop overrides the app-wide image (generic = fallback). */}
       <CaveBackdropLayer
-        active={mode === "home" || mode === "chat"}
+        active={mode === "chat"}
         familiarId={mode === "chat" ? activeId : null}
         // Same resolved color the rail ring uses, so a familiar with no
         // uploaded image still tints the room recognisably. Scoped to the
@@ -5278,7 +4722,10 @@ export function Workspace() {
         }
       />
       <Shell
+        setupNotice={mode === "chat" && !activeChatSessionId && firstUseNudgeWanted ? <Suspense fallback={null}><FirstUseNudge /></Suspense> : null}
+        defaultOpenNavWidth={primaryStatusPageId === "surface:code" || primaryStatusPageId === "code" ? 220 : undefined}
         ref={shellRef}
+        onOpenSearch={openPalette}
         historyNavigation={{
           // Mirror goBack/goForward exactly, gate included — a button enabled
           // for a stack the traversal then refuses reads as a dead control.
@@ -5311,72 +4758,43 @@ export function Workspace() {
         // The policy itself stays supported; Chat just no longer needs it.
         navPolicy="remembered"
         onNavOpenChange={setNavOpen}
-        rightChat={rightChat}
-        onRightChatOpenChange={setRightChatOpen}
+        familiarColumn={
+          <FamiliarColumn
+            familiars={resolvedFamiliars}
+            selectedIds={scopeIds}
+            onSelect={selectFamiliarScope}
+            menu={
+              <FamiliarSwitcher
+                familiars={resolvedFamiliars}
+                activeFamiliarId={activeId}
+                selectedFamiliarIds={scopeIds}
+                sessions={sessions}
+                responseNeeded={responseNeeded}
+                onSelectFamiliar={selectFamiliarScope}
+                aggregateLabel="All familiars"
+                placement="top-start"
+                triggerIcon="ph:dots-three"
+              />
+            }
+          />
+        }
         topBar={({ navDrawerOpen }) => (
           <>
-            <div
-              className="workspace-titlebar-context"
-              // On Chat the two selectors filter the chat list; say so, since
-              // their own labels read "Switch project" and "Switch familiar".
-              role={mode === "chat" ? "group" : undefined}
-              aria-label={mode === "chat" ? "Filter chats" : undefined}
-            >
-              {/* The Home/Chat switcher used to sit here. It duplicated the
-                  sidebar's own Home row (both rendered active at once) and,
-                  because it swapped the whole sidebar component, it hid the
-                  chat list on Home and every non-coding room on Chat. Both are
-                  permanent sidebar rows now — see cave-fh9so. */}
-              <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" />
-            </div>
-            <FamiliarMenuBar
-              // Needs you: the bell opens the attention inbox — sessions that
-              // are blocked, failed or awaiting you, oldest wait first — with
-              // the running count demoted to footer text (cave-21rp; the
-              // design handoff's frame 2c — the frame is named in
-              // docs/design-handoff/IMPLEMENTATION-STATUS.md and in
-              // needs-you-popover.tsx, because spelling it here would put the
-              // two-word brand in a file that owes the one-word one).
-              //
-              // This slot used to hold RunningActivityPopover, which listed
-              // everything in flight. The handoff's diagnosis was that such a
-              // list is never empty, so its badge stopped being a signal and
-              // the popover stopped being a popover. Running work is still
-              // counted here, in the footer, where it reads as context rather
-              // than as a demand.
-              runningStatus={
-                <NeedsYouPopover
-                  sessions={sessions}
-                  familiars={familiars}
-                  onOpenSession={(sessionId, familiarId) =>
-                    openFamiliarSession(sessionId, familiarId)
-                  }
-                  onOpenSessions={showFamiliarChatList}
-                />
-              }
-              // Desktop notifications: the same NotificationBell the mobile
-              // TopBar hosts, mounted in this bar's right status cluster.
-              bell={
-                <NotificationBell
-                  items={inboxItemsWithEphemeral}
-                  familiars={familiars}
-                  prefs={inboxPrefs}
-                  badgeCount={notificationUnreadCount}
-                  onOpenInbox={() => setMode("inbox")}
-                  onOpenItem={openBellItem}
-                  onPrefsChanged={refreshPrefs}
-                />
-              }
-              onOpenSearch={() => openPalette()}
-              searchQuery={topSearchQuery}
-              onSearchQueryChange={(query) => {
-                setTopSearchQuery(query);
-                openPalette();
-              }}
-              onEnrichTasks={handleEnrichTasks}
-              enrichingTasks={enrichingTasks}
-              enrichProgress={enrichProgress}
-            />
+            {/* Desktop: the familiar column at the window's edge is the
+                selector (Shell's familiarColumn below). The mobile bar keeps
+                the dropdown. The Home/Chat switcher that once sat here
+                duplicated the sidebar's own rows; see cave-fh9so. */}
+            {isMobile ? (
+              <div
+                className="workspace-titlebar-context"
+                // On Chat the selector filters the chat list; say so, since
+                // its own label reads "Switch familiar".
+                role={mode === "chat" ? "group" : undefined}
+                aria-label={mode === "chat" ? "Filter chats" : undefined}
+              >
+                <WorkspaceContextSwitcher {...workspaceContextProps} variant="titlebar" />
+              </div>
+            ) : null}
             <TopBar
               onOpenPalette={() => openPalette()}
               searchQuery={topSearchQuery}
@@ -5422,7 +4840,7 @@ export function Workspace() {
         open={actingFamiliarRequestLabel !== null}
         actionLabel={actingFamiliarRequestLabel ?? "Choose familiar"}
         eligibleFamiliars={eligibleWorkspaceFamiliars}
-        projectName={selectedWorkspaceProject?.name ?? null}
+        projectName={null}
         onChoose={(familiarId) => finishActingFamiliarRequest(familiarId)}
         onClose={() => finishActingFamiliarRequest(null)}
       />
@@ -5448,29 +4866,49 @@ export function Workspace() {
         />
       )}
 
+      {assignmentDraft && <PaletteTaskAssignment draft={assignmentDraft} familiars={familiars} verifyProject={resolveActorProjectAccess}
+        onClose={() => setAssignmentDraft(null)}
+        onCheckTasks={() => { setAssignmentDraft(null); setMode("board"); }}
+        onCreated={(id, familiar) => {
+          setAssignmentDraft(null);
+          selectFamiliarScope(familiar.id, { preserveSurface: true });
+          onPaletteIntent({ kind: "focus-card", cardId: id });
+          window.dispatchEvent(new Event("cave:board:reload"));
+          pushToast(`Task assigned to ${familiar.display_name}.`);
+        }} />}
+
       {shortcutsOpen && <ShortcutsSheet open onClose={closeShortcuts} />}
 
-      <FirstUseGuide
-        familiars={resolvedFamiliars}
-        canShow={onboardingResolved && !onboardingOpen}
-        onManageFamiliars={() => setMode("agents")}
-        onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
-        onStartChat={async (defaults, draft) => {
-          const current = await firstUse.refresh();
-          if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
-            || current.state.defaults?.projectId !== defaults.projectId
-            || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
-            || !current.project) return false;
-          const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
-          if (access !== true) return false;
-          return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, "main", draft);
-        }}
-        onUseDefaults={(defaults) => {
-          if (activeChatSessionId) return;
-          setSelectedWorkspaceProjectId(defaults.projectId);
-          setScopeIds(new Set(defaults.familiarIds));
-        }}
-      />
+      {firstUseGuideMounted ? (
+        <Suspense fallback={null}>
+          <FirstUseGuide
+            familiars={resolvedFamiliars}
+            rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
+            canShow={onboardingResolved && !onboardingOpen}
+            onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
+            onOpenCommands={() => {
+              firstUse.closeGuide();
+              setTopSearchQuery("");
+              openPalette();
+            }}
+            onStartChat={async (defaults, draft) => {
+              const current = await firstUse.refresh();
+              if (!current || current.state.step !== "complete" || current.resolution.kind !== "ready"
+                || current.state.defaults?.projectId !== defaults.projectId
+                || current.state.defaults.actingFamiliarId !== defaults.actingFamiliarId
+                || !current.project) return false;
+              const access = await resolveActorProjectAccess(defaults.actingFamiliarId, defaults.projectId, current.project.root);
+              if (access !== true) return false;
+              return startFamiliarChat(defaults.actingFamiliarId, current.project.root, null, { permissionMode: current.state.permissionMode ?? "read" }, null, "chat", true, draft);
+            }}
+            onUseDefaults={(defaults) => {
+              if (assignmentDraft) firstUse.closeGuide();
+              if (activeChatSessionId) return;
+              setScopeIds(new Set(defaults.familiarIds));
+            }}
+          />
+        </Suspense>
+      ) : null}
       {(onboardingOpen || onboardingMounted) && (
         <OnboardingOverlay
           open={onboardingOpen}
@@ -5506,7 +4944,7 @@ export function Workspace() {
               : undefined
           }
           onUpdate={async (id, draft) => {
-            await fetch(`/api/inbox/${id}`, {
+            const response = await fetch(`/api/inbox/${id}`, {
               method: "PATCH",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
@@ -5517,10 +4955,11 @@ export function Workspace() {
                 link: draft.link ?? null,
               }),
             });
+            if (!response.ok) throw new Error("Could not update the reminder. Try again.");
             // SSE `updated` event refreshes the row; mirror the create path.
           }}
           onCreate={async (draft) => {
-            await fetch("/api/inbox", {
+            const response = await fetch("/api/inbox", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
@@ -5528,6 +4967,7 @@ export function Workspace() {
                 title: draft.title,
                 body: draft.body,
                 fireAt: draft.fireAt,
+                allDay: false,
                 familiarId: draft.familiarId,
                 recurrence: draft.recurrence ?? { type: "none" },
                 whenText: draft.whenText ?? null,
@@ -5535,6 +4975,7 @@ export function Workspace() {
                 source: "user",
               }),
             });
+            if (!response.ok) throw new Error("Could not create the reminder. Try again.");
             // SSE `created` event will append the row; no manual refresh needed.
           }}
         />

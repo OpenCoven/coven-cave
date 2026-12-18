@@ -1,3 +1,4 @@
+import { familiarWorkspaceProjects } from "@/lib/server/familiar-workspace-projects";
 import { NextResponse } from "next/server";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -60,11 +61,17 @@ export async function GET(req: Request) {
         { status: rosterResult.status },
       );
     }
+    // A hub transport failure can also normalize to “daemon offline”.
+    // Only suggest local startup for an unreachable local socket.
+    const reason = rosterResult.target.mode === "local" && rosterResult.status === 0 && rosterResult.error === "daemon offline"
+      ? "local_daemon_offline"
+      : undefined;
     return NextResponse.json(
-      { ok: false, error: rosterResult.error, familiars: [] },
+      { ok: false, error: rosterResult.error, reason, familiars: [] },
       { status: 503 },
     );
   }
+  await familiarWorkspaceProjects(rosterResult.roster, rosterResult.target.mode === "local");
   const { config } = rosterResult;
   const projectIds = [...new Set(
     new URL(req.url).searchParams
@@ -309,5 +316,6 @@ export async function POST(req: Request) {
     /* non-fatal — identity files can be authored later via the Contract tab */
   }
 
+  await familiarWorkspaceProjects([{ id: draft.id, display_name: draft.displayName }]);
   return NextResponse.json({ ok: true, id: draft.id, contractWrote });
 }

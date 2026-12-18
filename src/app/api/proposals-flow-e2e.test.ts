@@ -40,36 +40,27 @@ afterEach(() => {
 });
 
 describe("route-source pins: handlers are exactly the composition under test", () => {
-  const routeFiles = [
-    "proposals/route.ts",
-    "proposals/[id]/approve/route.ts",
-    "proposals/[id]/reject/route.ts",
-  ];
+  const index = readFileSync(new URL("./proposals/route.ts", import.meta.url), "utf8");
+  const decision = readFileSync(new URL("./proposals/[id]/proposal-decision-route.ts", import.meta.url), "utf8");
 
-  it("every proposals route answers via activeThreadsAdapter + httpStatusForEnvelope", () => {
-    for (const file of routeFiles) {
-      const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
-      assert.match(source, /activeThreadsAdapter\(\)/, `${file} uses the env-selected adapter`);
-      assert.match(source, /httpStatusForEnvelope\(envelope, "(GET|POST)"\)/, `${file} maps status via the shared mapper`);
-      assert.doesNotMatch(source, /node:fs|writeFile|unlink|node:sqlite/, `${file} performs no I/O of its own`);
+  it("proposal lists and decisions use the env-selected adapter and shared status mapper", () => {
+    for (const [source, method] of [[index, "GET"], [decision, "POST"]] as const) {
+      assert.match(source, /activeThreadsAdapter\(\)/);
+      assert.ok(source.includes(`httpStatusForEnvelope(envelope, "${method}")`));
+      assert.doesNotMatch(source, /node:fs|writeFile|unlink|node:sqlite/);
     }
   });
 
-  it("decision routes preserve their local guard and forward the shared parser result exactly", () => {
-    for (const file of ["proposals/[id]/approve/route.ts", "proposals/[id]/reject/route.ts"]) {
-      const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
-      assert.match(source, /rejectNonLocalRequest\(req\)/, `${file} keeps the local-origin guard`);
-      assert.match(
-        source,
-        /parseProposalDecisionBody\(await req\.text\(\)\)/,
-        `${file} parses the optional body through the shared pure helper`,
-      );
-      assert.match(
-        source,
-        /\.(approve|reject)\(id, decision\.expectedRevision, decision\.note\)/,
-        `${file} forwards the parser's exact expectedRevision + note result`,
-      );
+  it("each decision route keeps the guard and forwards the parsed revision and note", () => {
+    for (const kind of ["approve", "reject"]) {
+      const source = readFileSync(new URL(`./proposals/[id]/${kind}/route.ts`, import.meta.url), "utf8");
+      assert.match(source, /import \{ forwardProposalDecision \} from "\.\.\/proposal-decision-route";/);
+      assert.match(source, /rejectNonLocalRequest\(req\)/);
+      assert.match(source, /if \(rejected\) return rejected;\s*return forwardProposalDecision\(/);
+      assert.ok(source.includes(`return forwardProposalDecision(req, params, "${kind}");`));
     }
+    assert.match(decision, /parseProposalDecisionBody\(await req\.text\(\)\)/);
+    assert.match(decision, /activeThreadsAdapter\(\)\[operation\]\(id, decision\.expectedRevision, decision\.note\)/);
   });
 });
 

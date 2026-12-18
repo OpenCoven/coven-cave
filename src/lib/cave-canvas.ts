@@ -7,7 +7,7 @@
 import { mkdir, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "./coven-paths.ts";
-import { writeJsonAtomic } from "./server/atomic-write.ts";
+import { createTransactionQueue, writeJsonAtomic } from "./server/atomic-write.ts";
 import { corruptAsidePath } from "./server/corrupt-aside.ts";
 
 import type { CanvasPosition, CanvasPositions } from "@/lib/canvas-layout";
@@ -109,12 +109,7 @@ export async function loadCanvas(): Promise<CanvasFile> {
 // Serialize writes: each mutation does load → merge → save, so without a lock
 // two concurrent saves both read the same snapshot and the later one drops the
 // earlier one's points. Same pattern as cave-board / cave-inbox.
-let writeChain: Promise<unknown> = Promise.resolve();
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = writeChain.then(fn, fn);
-  writeChain = next.catch(() => undefined);
-  return next;
-}
+const withLock = createTransactionQueue();
 
 export async function saveCanvas(file: CanvasFile): Promise<void> {
   await ensureDir();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { createDefaultPreferences } from "../src/lib/preferences-schema";
 
 // Verifies the chat surface landing: opening chat (home-first boot means via
 // ?mode=chat) paints the brand-new-chat dashboard (ChatNewDashboard — the
@@ -81,11 +82,11 @@ const BOARD = {
 const ACCESSIBLE_PROJECT = {
   ok: true,
   projects: [
-    { id: "p1", name: "Queue", root: "/repo/queue", access: "write" },
+    { id: "p1", name: "Queue", root: "/repo/queue", access: "write", workspaceFamiliarIds: ["nova"] },
   ],
 };
 
-async function seedWithoutActiveFamiliar(page: Page) {
+async function seedCompletedJourney(page: Page) {
   const defaults = { projectId: "p1", familiarIds: ["nova"], actingFamiliarId: "nova" };
   const state = {
     version: 2,
@@ -98,13 +99,6 @@ async function seedWithoutActiveFamiliar(page: Page) {
     practice: { approvalHeld: false, stopped: false, retried: false, verified: false },
     completedAt: new Date(NOW).toISOString(),
   };
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cave:onboarding:dismissed", "1");
-    // An explicit browsing choice keeps this fixture actor-free even when the
-    // installation has a configured default familiar for new work.
-    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
-    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
-  });
   await page.route("**/api/onboarding/journey", (route) => route.fulfill({ json: {
     ok: true,
     state,
@@ -113,13 +107,26 @@ async function seedWithoutActiveFamiliar(page: Page) {
     access: [{ familiarId: "nova", level: "write", direct: "write", groups: [], supreme: false }],
     starterRoot: "/repo/cave-starter",
   } }));
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: FAMILIARS_TWO }));
-  await page.route("**/api/board**", (route) => route.fulfill({ json: BOARD }));
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: ACCESSIBLE_PROJECT }));
 }
 
+async function seedWithoutActiveFamiliar(page: Page) {
+  await seedCompletedJourney(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem("cave:onboarding:dismissed", "1");
+    // An explicit browsing choice keeps this fixture actor-free even when the
+    // installation has a configured default familiar for new work.
+    window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
+    window.localStorage.setItem("cave:workspace:familiar-scope-by-project:v1", JSON.stringify({ "__all-projects__": [] }));
+  });
+  await page.route("**/api/familiars/*/backdrop", route => route.fulfill({ status: 204 }));
+  await page.route(/\/api\/familiars(\?|$)/, (route) => route.fulfill({ json: FAMILIARS_TWO }));
+  await page.route("**/api/board**", (route) => route.fulfill({ json: BOARD }));
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+}
+
 async function seed(page: Page) {
+  await seedCompletedJourney(page);
   await page.addInitScript(() => {
     window.localStorage.setItem("cave:active-familiar", "nova");
     window.localStorage.setItem("cave:onboarding:dismissed", "1");
@@ -130,12 +137,14 @@ async function seed(page: Page) {
       },
     });
   });
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: FAMILIARS }));
+  await page.route("**/api/familiars/*/backdrop", route => route.fulfill({ status: 204 }));
+  await page.route(/\/api\/familiars(\?|$)/, (route) => route.fulfill({ json: FAMILIARS }));
   await page.route("**/api/board**", (route) => route.fulfill({ json: BOARD }));
 }
 
 test.describe("chat boot landing", () => {
   test("dismissed E2E baseline keeps onboarding closed with the seeded Queue project", async ({ page }) => {
+    await page.route("**/api/preferences", route => route.fulfill({ json: { ok: true, preferences: createDefaultPreferences(true) } }));
     await seed(page);
     await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
 
@@ -145,6 +154,8 @@ test.describe("chat boot landing", () => {
     // renders its own ChatNewDashboard while unopened, so an unscoped
     // page-wide `chat-new-dashboard` query now matches two elements.
     await expect(page.getByTestId("chat-main").getByTestId("chat-new-dashboard")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId("chat-main").locator(".cave-chat-transcript")).toHaveCSS("background-image", /^radial-gradient/);
+    await expect(page.locator(".cave-backdrop-layer canvas, [data-empty-workspace] .cave-ripple")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
@@ -253,7 +264,7 @@ test.describe("chat boot landing", () => {
     // The source switcher states how much of the source there is, so the hero
     // no longer repeats a count that is already there.
     await expect(tasksSource.locator(".cave-sf__source-count")).toHaveText("1");
-    await expect(dash.locator(".home-dash__headline")).toContainText("What should we begin?");
+    await expect(dash.locator(".home-dash__headline")).toContainText("Chat with ");
 
     // The context rail is retired: no quick-start rows, no rail project
     // picker — the composer owns those affordances.
@@ -327,16 +338,58 @@ test("booting with no active familiar asks which one instead of picking", async 
   // shut, not merely not-yet-open.
   await expect(launch).toBeVisible();
   await expect(page.getByRole("heading", { name: "Start a new chat" })).toBeVisible();
+  await expect(launch).toHaveCSS("background-image", /^radial-gradient/);
 
-  // The launcher no longer lists familiars inline — it delegates actor choice to
-  // the shared acting-familiar gate, and that wiring is pinned separately by
-  // acting-familiar-gate.test.ts. What this surface must still prove is the
-  // thing this test exists for: that it chose nobody. The control is a generic
-  // prompt rather than a familiar's name, and no composer is bound to one.
-  await expect(launch.getByRole("button", { name: "Choose familiar" })).toBeVisible();
-  await expect(launch.getByText("Aster")).toHaveCount(0);
-  await expect(launch.getByText("Nova")).toHaveCount(0);
+  // The launcher shows every familiar as a card (#7075), and that is all it
+  // does: each card is a button that starts a chat only when pressed. What
+  // this test exists for still holds: it chose nobody. No card is marked
+  // current, and no composer is bound to a familiar.
+  const cards = launch.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Start a chat with / });
+  await expect(cards).toHaveCount(2);
+  await expect(launch.locator('[aria-current], [aria-pressed="true"], [aria-selected="true"]')).toHaveCount(0);
 
   // And no composer is sitting there already bound to one of them.
   await expect(page.getByTestId("chat-new-dashboard")).toHaveCount(0);
+});
+
+// The chat start page (#6846, #7075): familiar cards in one row, and a resume
+// list with faces that opens and archives from each row.
+test("the start page resumes and archives recent chats from their rows", async ({ page }) => {
+  await seedWithoutActiveFamiliar(page);
+  const archived: string[] = [];
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const sessions = [
+    { id: "s-rail", title: "Rail refactor pairing", status: "completed", familiarId: "nova", project_root: "/repo/cave-starter", harness: "claude", archived_at: null, created_at: at(60_000), updated_at: at(60_000), attention: { state: "none", since: null, reason: null } },
+    { id: "s-docs", title: "Docs pass", status: "completed", familiarId: "aster", project_root: "/repo/cave-starter", harness: "claude", archived_at: null, created_at: at(3_600_000), updated_at: at(3_600_000), attention: { state: "none", since: null, reason: null } },
+  ];
+  await page.route("**/api/sessions/list**", (route) =>
+    route.fulfill({ json: { ok: true, sessions: sessions.filter((s) => !archived.includes(s.id)) } }),
+  );
+  await page.route("**/api/sessions/s-*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    if ((route.request().postDataJSON() as { archived?: boolean }).archived) archived.push(id);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+
+  const launch = page.locator(".cave-launch");
+  await expect(launch).toBeVisible({ timeout: 45_000 });
+  const cards = launch.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Start a chat with / });
+  await expect(cards).toHaveCount(2);
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1)), "the cards share one row").toBeLessThanOrEqual(1);
+  // The familiar from the latest chat is marked on its card.
+  await expect(launch.getByRole("button", { name: "Start a chat with Nova" })).toHaveAccessibleDescription(/Your latest chat/);
+
+  const rows = launch.locator(".cave-launch__recent");
+  await expect(rows).toHaveCount(2);
+  const face = await rows.first().locator(".cave-launch__recent-face").boundingBox();
+  expect(face?.width).toBeGreaterThanOrEqual(24);
+  expect(face?.width).toBeLessThanOrEqual(28);
+
+  await launch.getByRole("button", { name: "Archive “Docs pass”" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect.poll(() => archived).toEqual(["s-docs"]);
+  await expect(launch.getByRole("button", { name: "Open “Rail refactor pairing”" })).toBeVisible();
 });

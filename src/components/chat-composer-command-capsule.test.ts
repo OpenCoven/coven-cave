@@ -13,18 +13,18 @@ const activityCss = read("../styles/cave-chat/activity.css");
 
 assert.match(
   source,
-  /const composerResponseSections:[\s\S]*?id:\s*"access"[\s\S]*?label:\s*"Access"[\s\S]*?value:\s*permissionMode[\s\S]*?value:\s*"read",\s*label:\s*"Explore · read only"[\s\S]*?value:\s*"full",\s*label:\s*"Build · full access"[\s\S]*?setPermissionMode\(value\)/,
-  "the functional access modes live in the low-profile Response options surface",
+  /const composerResponseSections:[\s\S]*?id:\s*"access"[\s\S]*?label:\s*"Access"[\s\S]*?value:\s*effectivePermissionMode[\s\S]*?value:\s*"read",\s*label:\s*"Explore · read only"[\s\S]*?value:\s*"full",\s*label:\s*"Build · full access"[\s\S]*?setPermissionMode\(value\);\s*setChatAccess\(null\);/,
+  "the functional access modes live in the low-profile Response options surface; the menu shows this chat's access and a pick sets the shared default and ends the chat's in-place override (#6445)",
 );
 assert.doesNotMatch(source, /cave-composer-mode-switch|cave-composer-mode-option/, "access mode should not consume the composer command rail");
 assert.match(
   source,
-  /className="cave-composer-send cave-composer-send--busy[\s\S]*?<span>esc · stop<\/span>/,
+  /variant="destructive"\s+className="cave-composer-stop"[\s\S]*?esc · stop\s+<\/CovenButton>/,
   "streaming uses the reference-style labelled stop control",
 );
 assert.match(
   source,
-  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label="Send message"/,
+  /<EnhanceControl[\s\S]*?className="cave-composer-footer-action focus-ring"[\s\S]*?<Icon name="ph:microphone"[\s\S]*?aria-label=\{planSelected \? "Draft plan" : "Send message"\}/,
   "the right action rail keeps Enhance, microphone, and Send together",
 );
 assert.match(
@@ -69,8 +69,8 @@ assert.match(
   "desktop Chat uses a compact 40px writing field",
 );
 assert.match(
-  transcriptCss,
-  /\.cave-chat-linear \.cave-composer-send--busy[\s\S]*?width:\s*auto;[\s\S]*?padding-inline:\s*var\(--space-2\);[\s\S]*?font-size:\s*var\(--text-xs\);/,
+  css,
+  /\.cave-composer-stop[\s\S]*?width:\s*auto;[\s\S]*?padding-inline:\s*var\(--space-2\);[\s\S]*?font-size:\s*var\(--text-xs\);/,
   "the stop action expands into a readable danger pill while streaming",
 );
 

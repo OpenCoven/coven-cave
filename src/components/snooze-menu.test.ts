@@ -17,7 +17,7 @@ assert.match(menu, /aria-label="Snooze for"/, "menu is named");
 assert.match(menu, /role="menuitem"/, "options are menu items");
 assert.match(
   menu,
-  /useFocusTrap\(open, menuRef, \{ onEscape: \(\) => setOpen\(false\) \}\)/,
+  /const close = useCallback\(\(\) => setOpen\(false\), \[\]\);\s*useFocusTrap\(open, menuRef, \{ onEscape: close \}\)/,
   "the shared focus trap owns keyboard behaviour: focus-first, Tab cycle, Escape closes + returns focus",
 );
 assert.match(

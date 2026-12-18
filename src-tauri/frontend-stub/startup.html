@@ -180,15 +180,11 @@
         display: none;
       }
 
-      details {
-        color: var(--fg-muted);
-        font-size: 12px;
-        line-height: 1.45;
-      }
-
-      summary {
-        cursor: default;
-      }
+      .reveal-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; color: inherit; text-align: left; background: transparent; border: 1px solid var(--border, rgba(128, 128, 128, .45)); border-radius: 8px; cursor: pointer; }
+      .reveal-button small { margin-inline-start: auto; font-weight: normal; }
+      .reveal-verb { font-size: 12px; }
+      .reveal-panel { padding: 12px 16px; line-height: 1.5; overflow-wrap: anywhere; }
+      .reveal-panel[hidden], .reveal-section[hidden] { display: none; }
 
       pre {
         max-height: 180px;
@@ -232,14 +228,32 @@
       <p class="hint" id="hint" hidden>
         Retry starts the local services again. Closing this window quits CovenCave.
       </p>
-      <details id="diagnostics" hidden>
-        <summary>Startup diagnostics</summary>
+      <section id="diagnostics" hidden class="reveal-section">
+        <button class="reveal-button" type="button" aria-controls="diagnostic-panel" aria-expanded="false"><span>Startup diagnostics</span><small>1 report</small><span class="reveal-verb" aria-hidden="true">Show</span></button>
+        <div class="reveal-panel" id="diagnostic-panel" hidden>
         <pre id="diagnostic-message"></pre>
         <button class="secondary copy" id="copy" type="button">Copy details</button>
-      </details>
+        </div>
+      </section>
     </main>
 
     <script>
+      for (const trigger of document.querySelectorAll(".reveal-button")) {
+        const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+        function setExpanded(expanded) {
+          trigger.setAttribute("aria-expanded", String(expanded));
+          trigger.querySelector(".reveal-verb").textContent = expanded ? "Hide" : "Show";
+          panel.hidden = !expanded;
+        }
+        trigger.addEventListener("click", () => setExpanded(panel.hidden));
+        trigger.parentElement.addEventListener("keydown", event => {
+          if (event.key !== "Escape" || panel.hidden) return;
+          event.preventDefault();
+          setExpanded(false);
+          trigger.focus();
+        });
+      }
+
       (() => {
         const eventName = "sidecar-startup-progress";
         const fallbackMessage = "Preparing CovenCave…";

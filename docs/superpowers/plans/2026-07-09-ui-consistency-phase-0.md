@@ -1,5 +1,7 @@
 # UI consistency Phase 0 implementation plan
 
+> **Disposition, 2026-12-09:** Shipped. Phase 0 merged in #2951; the header still points progress at a Beads issue, and Beads tracking was retired (commit 9fdc0a4ac). Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: use
 > `superpowers:subagent-driven-development` or
 > `superpowers:executing-plans` to implement this plan step by step.

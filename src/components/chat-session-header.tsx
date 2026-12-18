@@ -10,9 +10,7 @@ import type { Familiar, SessionRow } from "@/lib/types";
 import { FamiliarIcon } from "@/components/familiar-icon";
 import { ProjectPickerPopover } from "@/components/project-picker";
 import { Popover, PopoverBody, PopoverItem, PopoverLabel, PopoverSeparator } from "@/components/ui/popover";
-
-const ENABLED_MENU_ITEM_SELECTOR =
-  '[role="menuitem"]:not(:disabled):not([aria-disabled="true"]), [role="menuitemradio"]:not(:disabled):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not(:disabled):not([aria-disabled="true"])';
+import { useMenuKeyboard } from "@/components/ui/use-menu-keyboard";
 
 /** Slim overflow kebab (cave-zolo): secondary tools, plus Delete in its own
  *  danger section (#5953). Archive and the voice call are direct header
@@ -21,6 +19,7 @@ const ENABLED_MENU_ITEM_SELECTOR =
  *  small popover on the kebab. Item lists come from the pure
  *  chat-session-menu-model so the contents are testable without React. */
 export function SessionOverflowMenu({
+  familiarId,
   projects,
   projectId,
   onProjectChange,
@@ -30,6 +29,7 @@ export function SessionOverflowMenu({
   sessionId,
   hasTurns,
   onOpenDebug,
+  onOpenInNewWindow,
   onOpenGuidance,
   guidanceLabel = "Working with familiars",
   promotableFamiliars,
@@ -39,6 +39,7 @@ export function SessionOverflowMenu({
   deleting = false,
   onDelete,
 }: {
+  familiarId: string;
   projects: CaveProject[];
   projectId: string | null;
   onProjectChange: (value: string) => void;
@@ -53,6 +54,7 @@ export function SessionOverflowMenu({
   /** Gates the Show-thinking toggle — pointless on an empty transcript. */
   hasTurns: boolean;
   onOpenDebug: () => void;
+  onOpenInNewWindow?: () => void;
   onOpenGuidance?: () => void;
   guidanceLabel?: string;
   promotableFamiliars: Familiar[];
@@ -69,13 +71,12 @@ export function SessionOverflowMenu({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showThinking, setShowThinking] = useShowThinking();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const keyboardOpenRequested = useRef(false);
   const activeProject =
     (projectId ? chatProjectById(projectId, projects) : projects[0]) ?? null;
 
   const sections = sessionMenuSections({
     sessionId: sessionId ?? null,
+    openInNewWindowAvailable: Boolean(onOpenInNewWindow),
     projectPickerAvailable: projects.length > 0 || Boolean(onAddProject),
     projectName: activeProject?.name ?? null,
     projectRoot: activeProject?.root ?? null,
@@ -93,61 +94,7 @@ export function SessionOverflowMenu({
     setOpen(next);
   }, []);
 
-  const getEnabledItems = useCallback(
-    () =>
-      Array.from(
-        menuRef.current?.querySelectorAll<HTMLElement>(ENABLED_MENU_ITEM_SELECTOR) ?? [],
-      ),
-    [],
-  );
-
-  const focusFirstEnabledItem = useCallback(() => {
-    keyboardOpenRequested.current = false;
-    getEnabledItems()[0]?.focus();
-  }, [getEnabledItems]);
-
-  useEffect(() => {
-    if (!open || !keyboardOpenRequested.current) return;
-    const focusFrame = requestAnimationFrame(focusFirstEnabledItem);
-    return () => cancelAnimationFrame(focusFrame);
-  }, [focusFirstEnabledItem, open]);
-
-  const onTriggerKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
-        keyboardOpenRequested.current = true;
-        e.stopPropagation();
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (open) {
-          requestAnimationFrame(focusFirstEnabledItem);
-        } else {
-          setSessionMenuOpen(true);
-        }
-      }
-    },
-    [focusFirstEnabledItem, open, setSessionMenuOpen],
-  );
-
-  const onBodyKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-      const items = getEnabledItems();
-      if (items.length === 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-      let nextIndex: number;
-      if (e.key === "Home") nextIndex = 0;
-      else if (e.key === "End") nextIndex = items.length - 1;
-      else if (e.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
-      else nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
-      items[nextIndex]?.focus();
-    },
-    [getEnabledItems],
-  );
+  const { menuRef, onTriggerKeyDown, onTriggerPointerDown, onBodyKeyDown } = useMenuKeyboard(open, setSessionMenuOpen);
 
   const handlers: Record<SessionMenuItemId, () => void> = {
     "continue-on-phone": () => {
@@ -157,6 +104,10 @@ export function SessionOverflowMenu({
       window.dispatchEvent(
         new CustomEvent("cave:continue-on-phone", { detail: { chatId: sessionId } }),
       );
+    },
+    "open-in-new-window": () => {
+      close();
+      onOpenInNewWindow?.();
     },
     project: () => {
       // Chain popovers: the kebab closes on this click; the picker
@@ -185,6 +136,25 @@ export function SessionOverflowMenu({
     },
   };
 
+  const leadingSections = sections.filter((section) => !section.some((item) => item.danger));
+  const dangerSections = sections.filter((section) => section.some((item) => item.danger));
+  const renderItem = (item: (typeof sections)[number][number]) => (
+    <PopoverItem
+      key={item.id}
+      icon={item.icon}
+      checked={item.checked}
+      // Only `thinking` carries `checked` here, and it is an
+      // independent on/off toggle, not one of a set.
+      checkedRole="checkbox"
+      disabled={item.disabled}
+      danger={item.danger}
+      title={item.title}
+      onSelect={handlers[item.id]}
+    >
+      {item.label}
+    </PopoverItem>
+  );
+
   return (
     <>
       <button
@@ -195,9 +165,7 @@ export function SessionOverflowMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         title="Session options"
-        onPointerDown={() => {
-          keyboardOpenRequested.current = false;
-        }}
+        onPointerDown={onTriggerPointerDown}
         onKeyDown={onTriggerKeyDown}
         onClick={() => {
           setSessionMenuOpen(!open);
@@ -215,27 +183,13 @@ export function SessionOverflowMenu({
       >
         <div ref={menuRef} onKeyDown={onBodyKeyDown}>
           <PopoverBody role="menu" ariaLabel="Chat options">
-            {sections.map((section, si) => (
+            {leadingSections.map((section, si) => (
               <Fragment key={si}>
                 {si > 0 ? <PopoverSeparator /> : null}
-                {section.map((item) => (
-                  <PopoverItem
-                    key={item.id}
-                    icon={item.icon}
-                    checked={item.checked}
-                    // Only `thinking` carries `checked` here, and it is an
-                    // independent on/off toggle, not one of a set.
-                    checkedRole="checkbox"
-                    disabled={item.disabled}
-                    danger={item.danger}
-                    title={item.title}
-                    onSelect={handlers[item.id]}
-                  >
-                    {item.label}
-                  </PopoverItem>
-                ))}
+                {section.map(renderItem)}
               </Fragment>
             ))}
+            {open && sessionId && <ReplyRetentionItem key={sessionId} sessionId={sessionId} />}
             {onOpenGuidance ? <><PopoverSeparator /><PopoverItem onSelect={() => { close(); onOpenGuidance(); }}>{guidanceLabel}</PopoverItem></> : null}
             {promotableFamiliars.length > 0 ? (
               <>
@@ -256,6 +210,15 @@ export function SessionOverflowMenu({
                 ))}
               </>
             ) : null}
+            {/* Delete is always last and alone (#6927). The guidance row and
+                the coven list used to render after it, leaving the only
+                destructive item mid-menu. */}
+            {dangerSections.map((section, si) => (
+              <Fragment key={`danger-${si}`}>
+                <PopoverSeparator />
+                {section.map(renderItem)}
+              </Fragment>
+            ))}
           </PopoverBody>
         </div>
       </Popover>
@@ -279,6 +242,7 @@ export function SessionOverflowMenu({
       </Popover>
       <ProjectPickerPopover
         open={projectPickerOpen}
+        preferenceFamiliarId={familiarId}
         onOpenChange={setProjectPickerOpen}
         anchorRef={triggerRef}
         projects={projects}
@@ -605,5 +569,41 @@ export function ChatTitleEditable({
         </button>
       ) : null}
     </span>
+  );
+}
+
+function ReplyRetentionItem({ sessionId }: { sessionId: string }) {
+  const url = "/api/chat/conversation/" + encodeURIComponent(sessionId) + "/attribution";
+  const [enabled, setEnabled] = useState<boolean>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(url, { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(value => {
+        if (!controller.signal.aborted && typeof value?.enabled === "boolean") setEnabled(value.enabled);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [url]);
+  if (enabled === undefined) return null;
+  async function toggle() {
+    if (busy || failed) return;
+    setBusy(true);
+    try {
+      const response = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !enabled }) });
+      if (!response.ok || (await response.json()).enabled !== !enabled) setFailed(true);
+      else setEnabled(!enabled);
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  return (
+    <PopoverItem checked={enabled} checkedRole="checkbox" disabled={busy || failed} onSelect={() => void toggle()}
+      title="For this chat only. Supported local Coven runs store the final redacted assistant reply for verification. Turning this off affects future runs.">
+      <span className="inline-block max-w-36 whitespace-normal text-left">
+        {failed ? "Reopen to check saving status" : "Save redacted replies in Coven"}
+      </span>
+    </PopoverItem>
   );
 }

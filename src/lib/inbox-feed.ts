@@ -264,7 +264,7 @@ export function buildInboxGroups(
  * Split Needs you into the items that ask for something and the
  * session-finished notifications (#5873). A finished chat is news, not a
  * question, and they arrive one per chat: on a busy desk they outnumber
- * everything else in the tier many times over. The Rituals overview shows the
+ * everything else in the tier many times over. The Routines overview shows the
  * asks one by one and gathers the finished ones into a single group that can
  * be dismissed at once. Order is preserved within each list.
  */

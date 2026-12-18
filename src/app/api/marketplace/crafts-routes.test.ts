@@ -17,16 +17,18 @@ assert.match(plan, /error\.code === "unknown_craft"/, "only the catalog-miss fal
 assert.match(plan, /planCraftDraft\(id\)/, "local drafts plan through the draft-aware planner (docs/craft-ux.md F1)");
 assert.match(plan, /draftDiagnostics/, "draft plans disclose unverifiable local references");
 
-for (const [name, source, method] of [
-  ["install", install, "install"],
-  ["uninstall", uninstall, "uninstall"],
-] as const) {
+const transaction = readFileSync(new URL("./crafts/craft-transaction-route.ts", import.meta.url), "utf8");
+for (const [operation, source] of [["install", install], ["uninstall", uninstall]] as const) {
   assert.match(source, /export async function POST/);
-  assert.match(source, /rejectNonLocalRequest\(req\)/, `${name} is local-origin guarded`);
-  assert.match(source, /readJsonBody/, `${name} uses the bounded JSON-body helper`);
-  assert.match(source, new RegExp(`craftInstallService\\.${method}\\(id\\)`));
-  assert.match(source, /CraftTransactionError/, `${name} returns structured transaction diagnostics`);
+  assert.match(source, /import \{ applyCraftTransaction \} from "\.\.\/craft-transaction-route";/);
+  assert.match(source, /if \(forbidden\) return forbidden;\s*return applyCraftTransaction\(req,/, `${operation} rejects non-local requests before dispatch`);
+  assert.match(source, /rejectNonLocalRequest\(req\)/, `${operation} is local-origin guarded`);
+  assert.ok(source.includes(`return applyCraftTransaction(req, "${operation}");`));
 }
+assert.match(transaction, /readJsonBody<\{ id\?: unknown \}>\(req, 4 \* 1024\)/);
+assert.match(transaction, /craftInstallService\[operation\]\(id\)/);
+assert.match(transaction, /if \(error instanceof CraftTransactionError\)/);
+assert.match(transaction, /diagnostic: error\.diagnostic/);
 
 assert.match(drafts, /export async function GET/);
 assert.match(drafts, /export async function POST/);

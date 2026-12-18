@@ -1,3 +1,5 @@
+import { asciiSlug } from "./ascii-slug.ts";
+
 // Pure helpers for Codex automation scheduling and prompt authoring.
 // Extracted from automations-view.tsx so they can be tested independently
 // and reused across other surfaces (e.g. automation authoring dialogs).
@@ -30,6 +32,8 @@ export function parseCodexRrule(rrule: string | null): {
   const days = raw.match(/BYDAY=([^;]+)/)?.[1]?.split(",").filter(Boolean) ?? [];
   const time = `${(hour ?? "9").padStart(2, "0")}:${(min ?? "0").padStart(2, "0")}`;
 
+  // A single time input would silently erase every other scheduled hour.
+  if (/BYHOUR=\d+,/.test(raw)) return { mode: "raw", days, time, raw };
   if (freq === "DAILY" && hour !== undefined) return { mode: "daily", days: [], time, raw };
   if (freq === "WEEKLY" && hour !== undefined) {
     return {
@@ -106,10 +110,6 @@ export function composeAutomationPrompt(
 
 /** Lowercase kebab id from a name, safe as an automation dir name. */
 export function slugifyAutomationId(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .replace(/-{2,}/g, "-");
+  const slug = asciiSlug(name);
   return slug.length > 0 ? slug.slice(0, 80) : "automation";
 }

@@ -1,5 +1,9 @@
 # Research Desk App redesign — implementation plan (cave-dl74)
 
+> **Historical.** The five-tab redesign shipped in #3620 (2026-07-21) and was
+> rebuilt in #4417. Research then left core for an optional package in #6025, so
+> the surface's implementation no longer lives in this repository.
+
 Source design: Claude Design project `dddf83d9-20fe-42eb-91ab-5fbf6584075f`
 ("Research Desk App Review"), primary file `Research Desk App.dc.html`.
 Local copy: `/tmp/research-desk-handoff/research-desk-app-review/project/`.

@@ -19,6 +19,7 @@ export function conversationEtag(
   fileDigest: string,
   recentToolOutputsOnly: boolean,
   context: unknown,
+  running?: { runId: string | null },
 ): string {
   const hash = createHash("sha256")
     .update(PROCESS_SALT)
@@ -28,5 +29,6 @@ export function conversationEtag(
     .update(recentToolOutputsOnly ? "recent" : "full")
     .update("\0")
     .update(JSON.stringify(context ?? null));
+  if (running) hash.update("\0running\0").update(running.runId ?? "");
   return `"c-${hash.digest("base64url").slice(0, 32)}"`;
 }

@@ -568,22 +568,22 @@ assert.doesNotMatch(
 );
 assert.match(
   changesRoute,
-  /import \{ resolveAllowedProjectPath \} from "@\/lib\/server\/project-paths"/,
+  /import \{ resolveAllowedProjectSubpath \} from "@\/lib\/server\/project-paths"/,
   "Changes API must reuse the repo-standard project-root allow-list",
 );
 assert.match(
   changesRoute,
-  /const allowedRoot = await isAllowed\(projectRoot\);[\s\S]*?if \(!allowedRoot\)[\s\S]*?status: 403/,
+  /const allowedRoot = await allowedDirectory\(projectRoot\);[\s\S]*?if \(!allowedRoot\)[\s\S]*?status: 403/,
   "projectRoot must be denied before git access when it is outside the allowed roots",
 );
 assert.match(
   changesRoute,
-  /const isAllowed = async[\s\S]*?resolveAllowedProjectPath\(candidate\)[\s\S]*?resolveWithinSessionRoots\(candidate, sessionRoots\)/,
+  /const allowedDirectory = async[\s\S]*?resolveAllowedProjectSubpath\(candidate\)[\s\S]*?resolveSessionRootSubpath\(candidate, sessionRoots\)/,
   "the allow check must fall back from the static workspace allow-list to daemon-known session roots",
 );
 assert.match(
   changesRoute,
-  /fs\.statSync\(real\)[\s\S]*?catch/,
+  /fs\.statSync\(\/\* turbopackIgnore: true \*\/ real\)[\s\S]*?catch/,
   "projectRoot stat failures must return structured JSON errors instead of throwing",
 );
 assert.match(

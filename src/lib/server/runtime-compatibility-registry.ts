@@ -14,7 +14,11 @@ import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { hostname } from "node:os";
 import path from "node:path";
 import { caveHome } from "../coven-paths.ts";
-import { runtimeEventProtocolSchemas } from "../copilot-stream.ts";
+import {
+  compareRuntimeClientVersions,
+  isRuntimeClientVersion,
+  runtimeEventProtocolSchemas,
+} from "../copilot-stream.ts";
 import { writeJsonAtomic } from "./atomic-write.ts";
 import { upstreamFetch } from "./upstream-fetch.ts";
 
@@ -81,51 +85,6 @@ export type RuntimeCompatibilityOptions = {
   ttlMs?: number;
 };
 
-type Semver = { major: string; minor: string; patch: string; prerelease: string[] | null };
-const SEMVER_NUMBER = "(?:0|[1-9]\\d*)";
-
-function versionParts(value: string): Semver | null {
-  const match = new RegExp(`^(${SEMVER_NUMBER})\\.(${SEMVER_NUMBER})\\.(${SEMVER_NUMBER})(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$`).exec(value);
-  if (!match) return null;
-  const prerelease = match[4]?.split(".") ?? null;
-  if (prerelease?.some((identifier) => /^0\d+$/.test(identifier))) return null;
-  return { major: match[1]!, minor: match[2]!, patch: match[3]!, prerelease };
-}
-
-function compareNumericIdentifier(left: string, right: string): number {
-  if (left.length !== right.length) return left.length - right.length;
-  return compareAscii(left, right);
-}
-
-/** SemVer identifiers are ASCII; locale collation is not SemVer ordering. */
-function compareAscii(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
-function compareVersions(left: string, right: string): number | null {
-  const a = versionParts(left);
-  const b = versionParts(right);
-  if (!a || !b) return null;
-  for (const key of ["major", "minor", "patch"] as const) {
-    if (a[key] !== b[key]) return compareNumericIdentifier(a[key], b[key]);
-  }
-  if (a.prerelease === null && b.prerelease === null) return 0;
-  if (a.prerelease === null) return 1;
-  if (b.prerelease === null) return -1;
-  for (let index = 0; index < Math.min(a.prerelease.length, b.prerelease.length); index += 1) {
-    const leftId = a.prerelease[index]!;
-    const rightId = b.prerelease[index]!;
-    if (leftId === rightId) continue;
-    const leftNumeric = /^\d+$/.test(leftId);
-    const rightNumeric = /^\d+$/.test(rightId);
-    if (leftNumeric && rightNumeric) return compareNumericIdentifier(leftId, rightId);
-    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
-    return compareAscii(leftId, rightId);
-  }
-  return a.prerelease.length - b.prerelease.length;
-}
-
 function cachePayload(snapshot: Omit<RuntimeCompatibilitySnapshot, "contentHash">): string {
   return JSON.stringify(snapshot);
 }
@@ -166,7 +125,7 @@ export function validateRuntimeCompatibilitySnapshot(
   if (
     snapshot.format !== 1 ||
     !/^[a-z0-9][a-z0-9-]*$/.test(snapshot.runtimeId ?? "") ||
-    !versionParts(snapshot.runtimeVersion ?? "") ||
+    !isRuntimeClientVersion(snapshot.runtimeVersion ?? "") ||
     snapshot.source?.repo !== REGISTRY_REPO ||
     !/^[a-f0-9]{40}$/i.test(snapshot.source.blobSha ?? "") ||
     !Array.isArray(snapshot.eventProtocols) ||
@@ -213,7 +172,7 @@ function selectAdapter(index: unknown, runtimeId: string): { version: string; ev
   const eventProtocols: unknown[] = [];
   for (const candidate of candidates) {
     const candidateProtocols = candidate && !candidate.yanked ? eventProtocolsForAdapter(runtimeId, candidate.adapter) : null;
-    if (!candidate || !versionParts(candidate.version) || candidateProtocols === null) continue;
+    if (!candidate || !isRuntimeClientVersion(candidate.version) || candidateProtocols === null) continue;
     for (const protocol of candidateProtocols) {
       const key = JSON.stringify(protocol);
       if (!protocolKeys.has(key)) {
@@ -221,7 +180,7 @@ function selectAdapter(index: unknown, runtimeId: string): { version: string; ev
         eventProtocols.push(protocol);
       }
     }
-    if (!selected || (compareVersions(candidate.version, selected.version) ?? -1) > 0) {
+    if (!selected || (compareRuntimeClientVersions(candidate.version, selected.version) ?? -1) > 0) {
       selected = { version: candidate.version, eventProtocols: [] };
     }
   }
@@ -295,7 +254,7 @@ async function refreshRuntimeCompatibilityOnce(
     return await withCacheLock(target, async (lease) => {
       const current = await readSnapshot(runtimeId, { ...options, now }, true);
       if (current) {
-        const comparison = compareVersions(selected.version, current.runtimeVersion);
+        const comparison = compareRuntimeClientVersions(selected.version, current.runtimeVersion);
         // Only a strictly newer runtime revision can replace LKG. Revisions
         // with the same version but different content need a new immutable
         // registry version; the same blob can safely renew its expiry.

@@ -138,8 +138,14 @@ assert.match(
 );
 assert.match(
   chatView,
-  /new URLSearchParams\(\{ root: mentionRoot, familiarId: familiar\.id \}\)/,
-  "chat mention file index should pass the active familiarId",
+  /useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiar\.id\)/,
+  "chat mention file index should pass the active familiarId to the loader",
+);
+const chatFileIndex = await readFile(new URL("../../lib/use-chat-project-file-index.ts", import.meta.url), "utf8");
+assert.match(
+  chatFileIndex,
+  /const params = new URLSearchParams\(\{ root, familiarId \}\);\s*void fetch\(`\/api\/project\/files\?\$\{params\}`/,
+  "the file-index request must carry the familiarId through to the project permission check",
 );
 
 console.log("project-permission-routes.test.ts: ok");

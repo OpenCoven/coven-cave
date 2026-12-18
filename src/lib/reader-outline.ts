@@ -1,3 +1,5 @@
+import { asciiSlug } from "./ascii-slug.ts";
+
 // Pure model for the Expand reader's left rail (Reader.dc.html 3a): the
 // contents list and the "N words · M min read" line under it.
 //
@@ -64,12 +66,7 @@ function stripInline(text: string): string {
 /** Slug for the heading's scroll anchor. Collisions get a numeric suffix so
  *  two "Notes" headings stay independently reachable. */
 function slugify(text: string, taken: Set<string>): string {
-  const base =
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "section";
+  const base = asciiSlug(text).slice(0, 48) || "section";
   let id = base;
   let n = 2;
   while (taken.has(id)) id = `${base}-${n++}`;

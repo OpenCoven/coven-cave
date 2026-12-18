@@ -209,6 +209,24 @@ For local integration work, `COVEN_MARKETPLACE_PLUGINS_DIR` can point to that
 checkout’s `marketplace/plugins` directory. This explicit override bypasses
 downloads; normal installs always use the pinned release.
 
+## Pinned and withdrawn tool servers
+
+Every tool server in the catalog launches an exact version. The marketplace
+repository refuses an unpinned launch; Cave’s tests check that its MCP export
+matches the released manifests.
+
+Cave never writes a tool server into a runtime’s config. Installing one records
+the choice, and a person copies its launch command from the Familiar **MCP &
+plugins** tab. A command copied earlier is therefore unaffected by a Cave
+update: it keeps running, unpinned if it was copied before `payloads-v2`, until
+the person copies it again.
+
+A withdrawn entry carries `withdrawn.reason` in `marketplace.json` and
+`policy.installation: "NOT_AVAILABLE"`. `POST /api/marketplace/install` refuses
+it with that reason, its card and detail show it, and a search in the server
+directory names it. People who already installed it can still remove it, on
+desktop and iPhone.
+
 ## Local Install State
 
 Cave records local marketplace installs in `~/.coven/cave/config.json` under `marketplace.installed`. This records which package the user chose so Cave can layer configuration, export application, and harness setup on top. It never stores raw secrets — see Configuration & Validation below.
@@ -235,7 +253,7 @@ All package-id → filesystem-path lookups go through the path-injection-safe `r
 
 ## Prompt packs
 
-Packs whose capability is `prompts` ship reusable composer templates. The detail pane previews each template (icon, description, body snippet, tags) via `GET /api/marketplace/pack-prompts?id=<pack>` — which works pre-install — and offers a **Try it** that hands the body to the Home composer. See [`prompt-packs.md`](prompt-packs.md) for the file format, the `{{placeholder|default}}` grammar and Tab flow, precedence rules, and how to author a pack.
+Packs whose capability is `prompts` ship reusable composer templates. The detail pane previews each template (icon, description, body snippet, tags) via `GET /api/marketplace/pack-prompts?id=<pack>` — which works pre-install — and offers a **Try it** that opens the body in an editable Chat draft. See [`prompt-packs.md`](prompt-packs.md) for the file format, the `{{placeholder|default}}` grammar and Tab flow, precedence rules, and how to author a pack.
 
 ## Deferred / future work
 

@@ -56,12 +56,7 @@ const PALETTE_DESTINATIONS = Object.freeze(
     .map(attachDestinationMetadata),
 );
 
-// One ordered list, in registry order (cave-fh9so). The sidebar used to split
-// these into a Home room and a Code room behind a titlebar toggle, which meant
-// half the destinations were unreachable at any moment and Home was rendered
-// twice — once as a tab, once as the first row. The registry order already
-// reads correctly top to bottom (Home, Chat, Tasks, Rituals, …), so removing
-// the partition is all it took to put Chat directly under Home.
+// The sidebar follows the canonical destination order.
 const SIDEBAR_DESTINATIONS: readonly WorkspaceDestinationDefinition[] = Object.freeze(
   WORKSPACE_NAVIGATION_PAGE_DEFINITIONS.map(attachDestinationMetadata),
 );

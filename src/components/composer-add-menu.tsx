@@ -2,13 +2,12 @@
 
 import "@/styles/cave-composer.css";
 
-// ComposerAddMenu — the shared hierarchical "+" menu body (chat + home
-// composers). Mirrors the reference design's cascade: attach on top, then
+// ComposerAddMenu — the shared hierarchical "+" menu body for
+// Chat. Mirrors the reference design's cascade: attach on top, then
 // "Add to project ›", "Add from GitHub", and Skills/Connectors flyouts, with
 // the relocated legacy utilities (dictation, call, snippets, Model & tuning,
-// enhance) grouped below. Hosts own the trigger button and Popover shell —
-// this renders only the menu content, so chat keeps its indicator/summary
-// trigger and chained pickers while home keeps its options-panel anchor.
+// enhance) grouped below. The host owns the trigger, Popover shell,
+// and chained picker anchors. This component renders the menu content.
 //
 // Skills/connectors data loads lazily on first open (useComposerSkills /
 // useComposerConnectors); picking a skill inserts `/skill <id> ` into the
@@ -16,7 +15,7 @@ import "@/styles/cave-composer.css";
 
 import { type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
-import { PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
+import { PopoverLabel, PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
 import { ENHANCE_INTENTS, type EnhanceIntent } from "@/lib/prompt-enhancer";
 import {
   useComposerConnectors,
@@ -34,21 +33,20 @@ function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
 
-/** Route "Manage skills" to Chat's Skills tab (familiar scope). Latch-then-
- *  event, same shape as the Workspace's coven-tab handoff, so a fresh-mounting
- *  ChatSurface still lands on the right tab. */
+/** Keep the destination pending while the Familiar page mounts. */
 function openSkillsTab() {
   markSkillsTabPending();
-  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
+  window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
   window.setTimeout(() => window.dispatchEvent(new CustomEvent(CHAT_OPEN_SKILLS_EVENT)), 0);
 }
 
-/** Menu row: icon · label · trailing hint. Same classes as the original
- *  ComposerPlusMenu rows so the existing cave-composer.css styling carries. */
+/** Menu row with an icon, label, and optional shortcut or hint. */
 export function AddMenuRow({
   icon,
   label,
   hint,
+  shortcut,
+  description,
   disabled,
   onSelect,
   ariaLabel,
@@ -62,6 +60,8 @@ export function AddMenuRow({
   label: ReactNode;
   /** Trailing shortcut hint, monospace muted (e.g. "⌘⇧A" or "/"). */
   hint?: string;
+  shortcut?: string;
+  description?: string | null;
   disabled?: boolean;
   onSelect: () => void;
   ariaLabel?: string;
@@ -91,7 +91,8 @@ export function AddMenuRow({
         aria-hidden
         className={live ? "composer-plus__icon--live" : undefined}
       />
-      <span className="composer-plus__item-label">{label}</span>
+      <span className="composer-plus__item-label">{label}{description && <small className="composer-plus__description">{description}</small>}</span>
+      {shortcut && <kbd className="composer-plus__shortcut" aria-hidden>{shortcut}</kbd>}
       {hint ? (
         <span className="composer-plus__hint" aria-hidden>
           {hint}
@@ -205,9 +206,7 @@ export function ComposerAddMenu({
   const skillData = useComposerSkills(open && Boolean(skills));
   const connectorData = useComposerConnectors(open && Boolean(connectors));
   const enhanceUnavailable = legacy?.enhance?.loading ? null : legacy?.enhance?.unavailableReason ?? null;
-  const enhanceDisabled = Boolean(
-    legacy?.enhance && !legacy.enhance.loading && (legacy.enhance.disabled || enhanceUnavailable),
-  );
+  const enhanceDisabled = Boolean(legacy?.enhance && (legacy.enhance.loading || legacy.enhance.disabled || enhanceUnavailable));
 
   return (
     <>
@@ -266,7 +265,7 @@ export function ComposerAddMenu({
       <AddMenuRow
         icon="ph:paperclip"
         label="Add files or photos"
-        hint={attach.hint}
+        shortcut={attach.hint}
         ariaLabel="Attach images, videos, or files"
         disabled={attach.disabled}
         onSelect={() => {
@@ -342,7 +341,6 @@ export function ComposerAddMenu({
           />
         )
       ) : null}
-      {skills || connectors ? <PopoverSeparator /> : null}
       {skills ? (
         <PopoverSubmenu icon="ph:puzzle-piece" label="Skills" minWidth={230}>
           {skillData.loading ? <MenuNote>Loading skills…</MenuNote> : null}
@@ -412,11 +410,11 @@ export function ComposerAddMenu({
       ) : null}
       {legacy ? (
         <>
-          <PopoverSeparator />
+          {(legacy.dictation || legacy.call) && <PopoverLabel>Voice</PopoverLabel>}
           {legacy.dictation ? (
             <AddMenuRow
               icon="ph:microphone"
-              label={legacy.dictation.listening ? "Stop dictation" : "Voice message"}
+              label={legacy.dictation.listening ? "Stop dictation" : "Dictate message"}
               role="menuitemcheckbox"
               checked={legacy.dictation.listening}
               ariaLabel={legacy.dictation.listening ? "Stop dictation" : "Dictate your message"}
@@ -441,11 +439,12 @@ export function ComposerAddMenu({
               }}
             />
           ) : null}
+          {(legacy.promptSnippets || legacy.enhance || legacy.onOpenModelTuning) && <PopoverLabel>Writing</PopoverLabel>}
           {legacy.promptSnippets ? (
             <AddMenuRow
               icon="ph:chat-centered-text"
               label="Prompt snippets"
-              hint="/"
+              shortcut="/"
               disabled={legacy.promptSnippets.disabled}
               onSelect={() => {
                 onClose();
@@ -474,13 +473,13 @@ export function ComposerAddMenu({
                 label={legacy.enhance.loading ? "Enhancing…" : "Enhance prompt"}
                 live={legacy.enhance.loading}
                 disabled={enhanceDisabled}
-                title={enhanceUnavailable ?? undefined}
+                description={enhanceUnavailable}
                 onSelect={() => {
                   onClose();
                   legacy.enhance!.onEnhance("auto");
                 }}
               />
-              <PopoverSubmenu
+              {!enhanceDisabled && !legacy.enhance.loading && <PopoverSubmenu
                 icon="ph:sparkle-bold"
                 label="Enhance options"
                 disabled={enhanceDisabled}
@@ -498,8 +497,7 @@ export function ComposerAddMenu({
                     }}
                   />
                 ))}
-              </PopoverSubmenu>
-              {enhanceUnavailable ? <MenuNote>{enhanceUnavailable}</MenuNote> : null}
+              </PopoverSubmenu>}
             </>
           ) : null}
         </>

@@ -28,11 +28,11 @@ test("the first-project gate is a detail-scoped dialog with no dismiss path", ()
   assert.doesNotMatch(src, />\s*Skip\s*</, "does not offer a skip action");
 });
 
-test("the gate copy makes project creation mandatory for chat", () => {
+test("the gate copy explains when a project is required", () => {
   const src = read("./first-project-gate.tsx");
   assert.match(src, /Create your first project/, "the no-project state names the first-project task directly");
   assert.match(src, /Give this familiar project access/, "an existing project gets an explicit access-recovery state");
-  assert.match(src, /Chat requires a project/, "copy explains that chat cannot proceed without a project");
+  assert.match(src, /This action requires a project/, "copy explains the requirement for the requested operation");
   assert.match(src, /Grant access so this familiar can use it in chat/, "registered-but-inaccessible projects are explained truthfully");
 });
 
@@ -125,13 +125,13 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(
     src,
-    /const \{[\s\S]*open: legacyFirstProjectGateOpen,[\s\S]*familiarId: projectGateFamiliarId,[\s\S]*blockChatLaunch: chatProjectBlocked,[\s\S]*\} = resolveFirstProjectGatePolicy\(\{[\s\S]*pendingGrant: reconciledPendingFirstProjectGrant,[\s\S]*\}\);/,
-    "workspace policy derives both gate visibility and the central chat-block condition from the shared helper",
+    /const \{[\s\S]*open: legacyFirstProjectGateOpen,[\s\S]*familiarId: projectGateFamiliarId,[\s\S]*\} = resolveFirstProjectGatePolicy\(\{[\s\S]*pendingGrant: reconciledPendingFirstProjectGrant,[\s\S]*\}\);/,
+    "workspace delegates project-gate access and actor selection to the shared policy",
   );
   assert.match(
     src,
-    /useEffect\(\(\) => \{\s*if \(!chatProjectBlocked\) return;[\s\S]*setSplitTargets\(\(prev\) => \{[\s\S]*prev\.filter\(\(target\) => !splitTargetRendersMode\(target, "chat"\)\)[\s\S]*return next\.length === prev\.length \? prev : next;[\s\S]*\}\);\s*\}, \[chatProjectBlocked\]\);/,
-    "when chat becomes authoritatively blocked, workspace prunes any existing chat-rendering split tiles while preserving non-chat ordering",
+    /const firstProjectGateOpen = Boolean\(reconciledPendingFirstProjectGrant\) && legacyFirstProjectGateOpen && firstUse.loaded/,
+    "an existing pending grant still opens the repair gate",
   );
   assert.match(
     src,
@@ -145,7 +145,7 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
   assert.match(src, /mode === "chat" \? \(\s*<ChatSurface/, "Chat stays a direct render branch");
   assert.match(src, /mode === "browser" \? \(\s*<BrowserPane/, "Browser stays a direct render branch");
-  assert.match(src, /\) : \(\s*<HomeComposer/, "Home stays the fallback direct render branch");
+  assert.doesNotMatch(src, /<HomeComposer/, "the legacy gate does not mount Home");
   assert.doesNotMatch(
     src,
     /\{\(onboardingOpen \|\| onboardingMounted\) && \([\s\S]*<OnboardingOverlay[\s\S]*\)\}\s*\n\s*<FirstProjectGate/,
@@ -153,9 +153,56 @@ test("workspace wires the first-project gate through pending-aware policy and re
   );
 });
 
+test("workspace setup loads only when its guide opens or its nudge has something to say (#6813)", () => {
+  const workspace = read("./workspace.tsx");
+  const provider = read("./first-use-provider.tsx");
+  const guide = read("./first-use-guide.tsx");
+  assert.doesNotMatch(
+    workspace,
+    /import \{[^}]*\} from "@\/components\/first-use-guide";/,
+    "workspace does not carry the setup guide in Home's first load",
+  );
+  assert.match(
+    workspace,
+    /const loadFirstUseGuide = \(\) => import\("@\/components\/first-use-guide"\);[\s\S]{0,400}const FirstUseGuide = lazy\([\s\S]{0,200}const FirstUseNudge = lazy\(/,
+    "the guide and its nudge come from one lazily loaded module",
+  );
+  assert.match(
+    workspace,
+    /if \(firstUse\.open && !firstUseGuideMounted\) setFirstUseGuideMounted\(true\);/,
+    "the guide mounts when it first opens and stays mounted",
+  );
+  assert.match(
+    workspace,
+    /\{firstUseGuideMounted \? \(\s*<Suspense fallback=\{null\}>\s*<FirstUseGuide/,
+    "the guide renders only once mounted",
+  );
+  assert.match(
+    workspace,
+    /const firstUseNudgeWanted = !firstUseNudgeHidden\(firstUse\);[\s\S]*setupNotice=\{mode === "chat" && !activeChatSessionId && firstUseNudgeWanted \? <Suspense fallback=\{null\}><FirstUseNudge \/><\/Suspense> : null\}/,
+    "the nudge is fetched only when it would show",
+  );
+  assert.match(provider, /export function firstUseNudgeHidden\(/, "the provider owns when the nudge is hidden");
+  assert.match(
+    guide,
+    /export function FirstUseNudge\(\) \{[\s\S]{0,400}if \(firstUseNudgeHidden\(firstUse\)\) return null;/,
+    "the nudge and the loader share one rule, so they cannot drift",
+  );
+});
+
 test("the gate browses with native shell fallback and seeds the drafts from the chosen path", () => {
   const src = read("./first-project-gate.tsx");
-  assert.match(src, /import \{ DirectoryPickerModal \} from "@\/components\/directory-picker-modal"/, "imports the shared web directory picker");
+  assert.match(
+    src,
+    /const DirectoryPickerModal = lazy\(\(\) =>\s*import\("@\/components\/directory-picker-modal"\)/,
+    "loads the shared web directory picker when it is first opened (#6813)",
+  );
+  assert.doesNotMatch(src, /import \{ DirectoryPickerModal \} from/, "the gate does not carry the folder browser in its own bundle");
+  assert.match(
+    src,
+    /if \(pickerOpen && !pickerMounted\) setPickerMounted\(true\);[\s\S]*\{pickerMounted \? \(\s*<Suspense fallback=\{null\}>\s*<DirectoryPickerModal/,
+    "the folder browser mounts on its first opening and stays mounted",
+  );
   assert.match(src, /import \{ isTauri \} from "@\/lib\/tauri-platform"/, "checks the current platform");
   assert.match(src, /invoke<string \| null>\("shell_pick_directory"\)/, "uses the native folder chooser in Tauri");
   assert.match(src, /catch \{[\s\S]*setPickerOpen\(true\);/, "falls back to the web directory picker if the native dialog fails");

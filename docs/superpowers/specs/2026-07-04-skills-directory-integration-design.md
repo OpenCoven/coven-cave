@@ -1,5 +1,7 @@
 # Skills Directory Integration Design
 
+> **Disposition, 2026-12-09:** Shipped. Directory feed shipped; SkillBrowser later deleted (#3868) and the Marketplace Skills preview removed (#5426). Status text below this note is the original and is kept as history; see the [ledger](../DISPOSITIONS.md).
+
 **Date:** 2026-07-04
 **Status:** Approved direction; pending written-spec review
 **Surfaces:** `MarketplaceViewSurface`, `SkillBrowser`, role skill chips, workflow skill pickers, `/api/skills/*`

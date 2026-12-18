@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Rituals → Overview → Needs you gathers session-finished notifications into
+// Routines → Overview → Needs you gathers session-finished notifications into
 // one Finished row with a one-click Dismiss all (#5873). The asks keep their
 // own rows, and the heading counts only them.
 //
@@ -56,6 +56,8 @@ async function openRituals(page: Page) {
   await page.route(/\/api\/inbox\/(?!bulk)[^?]+/, async (route) => {
     if (route.request().method() === "GET") return route.fallback();
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/")[3] ?? "");
+    // The daily summary scheduler uses its own collection action, independently of item dismissals.
+    if (id === "daily-summary") return route.fulfill({ json: { ok: true, created: false } });
     singleWrites.push(id);
     inbox = inbox.map((item) => (item.id === id ? { ...item, status: "dismissed" } : item));
     const item = inbox.find((entry) => entry.id === id);
@@ -67,12 +69,12 @@ async function openRituals(page: Page) {
     route.request().method() === "GET" ? route.fulfill({ json: { ok: true, automations: [] } }) : route.fallback());
   await page.goto("/?mode=inbox", { waitUntil: "domcontentloaded" });
   const needs = page.locator(".rituals-overview__needs");
-  // The lazy Rituals chunk compiles on first visit under `next dev`.
+  // The lazy Routines chunk compiles on first visit under `next dev`.
   await expect(needs).toBeVisible({ timeout: 90_000 });
   return { needs, dismissals, singleWrites };
 }
 
-test.describe("Rituals · Needs you · Finished group (#5873)", () => {
+test.describe("Routines · Needs you · Finished group (#5873)", () => {
   test.setTimeout(150_000);
   test("finished notifications collapse into one row after the asks", async ({ page }) => {
     const { needs } = await openRituals(page);
@@ -85,6 +87,15 @@ test.describe("Rituals · Needs you · Finished group (#5873)", () => {
     // The group comes after every ask.
     const rows = await needs.locator(":scope > ul > li").allTextContents();
     expect(rows.at(-1)).toContain("Finished · 25");
+  });
+
+  test("Routines is the page's one h1 (#6781)", async ({ page }) => {
+    // The surface draws its own title, so the workspace shell drops its hidden copy.
+    await openRituals(page);
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Routines");
+    await expect(h1).toBeVisible();
   });
 
   test("opening lists them a page at a time, and one can be dismissed", async ({ page }) => {

@@ -9,13 +9,7 @@ import {
 } from "./daemon-connection-supervisor.ts";
 import type { DaemonReliabilityMeasurementInput } from "./daemon-reliability.ts";
 
-type Deferred<T> = {
-  promise: Promise<T>;
-  resolve: (value: T) => void;
-  reject: (reason?: unknown) => void;
-};
-
-type RequestRecord = Deferred<DaemonConnectionPoll> & {
+type RequestRecord = PromiseWithResolvers<DaemonConnectionPoll> & {
   fresh: boolean;
   signal: AbortSignal;
 };
@@ -27,16 +21,6 @@ type TimerRecord = {
   cancelled: boolean;
   fired: boolean;
 };
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
@@ -132,7 +116,7 @@ function createRig(options: { random?: () => number; visible?: boolean } = {}) {
 
   const supervisor = createDaemonConnectionSupervisor({
     request({ signal, fresh }) {
-      const pending = deferred<DaemonConnectionPoll>();
+      const pending = Promise.withResolvers<DaemonConnectionPoll>();
       requests.push({ ...pending, signal, fresh });
       inFlight += 1;
       peakInFlight = Math.max(peakInFlight, inFlight);
@@ -396,8 +380,8 @@ for (const cancel of ["stop", "hide", "fresh"] as const) {
 }
 
 test("a stalled HTTP body is disconnected before a later healthy poll", { timeout: 10_000 }, async (t) => {
-  const readingBody = deferred<void>();
-  const disconnected = deferred<void>();
+  const readingBody = Promise.withResolvers<void>();
+  const disconnected = Promise.withResolvers<void>();
   const timers = new Map<number, { callback: () => void; delayMs: number }>();
   const published: DaemonConnectionPoll[] = [];
   let sequence = 0;

@@ -5,7 +5,6 @@ import { PassThrough } from "node:stream";
 import {
   clearClaudeModelCache,
   listClaudeModelInventory,
-  listClaudeModels,
 } from "./claude-models.ts";
 
 type FakeChild = EventEmitter & {
@@ -85,7 +84,7 @@ assert.equal(capturedEnv?.PATH, "/canonical");
 assert.equal(capturedEnv?.ANTHROPIC_API_KEY, undefined, "metadata probes never inherit provider credentials");
 
 clearClaudeModelCache();
-const foundryWithoutMapping = await listClaudeModels("sage", {
+const { models: foundryWithoutMapping } = await listClaudeModelInventory("sage", {
   scopedEnv: () => ({ CLAUDE_CODE_USE_FOUNDRY: "1" }),
   probeEnv: () => ({ PATH: "/canonical" }),
   spawnImpl: versionSpawn("2.1.219 (Claude Code)\n"),
@@ -96,7 +95,7 @@ assert.ok(
 );
 
 clearClaudeModelCache();
-const foundryWithMapping = await listClaudeModels("sage", {
+const { models: foundryWithMapping } = await listClaudeModelInventory("sage", {
   scopedEnv: () => ({
     CLAUDE_CODE_USE_FOUNDRY: "1",
     ANTHROPIC_DEFAULT_OPUS_MODEL: "prod-claude-opus-5",
@@ -113,12 +112,12 @@ const slowSpawn = versionSpawn("2.1.219 (Claude Code)\n", {
   onSpawn: () => { coalescedSpawns += 1; },
 });
 const [first, second] = await Promise.all([
-  listClaudeModels("nova", {
+  listClaudeModelInventory("nova", {
     scopedEnv: () => ({}),
     probeEnv: () => ({ PATH: "/canonical" }),
     spawnImpl: slowSpawn,
   }),
-  listClaudeModels("nova", {
+  listClaudeModelInventory("nova", {
     scopedEnv: () => ({}),
     probeEnv: () => ({ PATH: "/canonical" }),
     spawnImpl: slowSpawn,
@@ -126,7 +125,7 @@ const [first, second] = await Promise.all([
 ]);
 assert.deepEqual(first, second);
 assert.equal(coalescedSpawns, 1, "concurrent identical inventories share one version probe");
-await listClaudeModels("nova", {
+await listClaudeModelInventory("nova", {
   scopedEnv: () => ({}),
   probeEnv: () => ({ PATH: "/canonical" }),
   spawnImpl: (() => { throw new Error("successful result should be cached"); }) as typeof import("node:child_process").spawn,
@@ -143,11 +142,11 @@ const capacityDependencies = {
   spawnImpl: capacitySpawn,
   maxCacheEntries: 2,
 };
-await listClaudeModels("capacity-a", capacityDependencies);
-await listClaudeModels("capacity-b", capacityDependencies);
-await listClaudeModels("capacity-a", capacityDependencies);
-await listClaudeModels("capacity-c", capacityDependencies);
-await listClaudeModels("capacity-b", capacityDependencies);
+await listClaudeModelInventory("capacity-a", capacityDependencies);
+await listClaudeModelInventory("capacity-b", capacityDependencies);
+await listClaudeModelInventory("capacity-a", capacityDependencies);
+await listClaudeModelInventory("capacity-c", capacityDependencies);
+await listClaudeModelInventory("capacity-b", capacityDependencies);
 assert.equal(capacitySpawns, 4, "the bounded cache evicts its least-recent entry");
 
 clearClaudeModelCache();
@@ -162,11 +161,11 @@ const expiryDependencies = {
   now: () => expiryNow,
   maxCacheEntries: 2,
 };
-await listClaudeModels("expiry-live", { ...expiryDependencies, cacheMs: 100 });
-await listClaudeModels("expiry-stale", { ...expiryDependencies, cacheMs: 1 });
+await listClaudeModelInventory("expiry-live", { ...expiryDependencies, cacheMs: 100 });
+await listClaudeModelInventory("expiry-stale", { ...expiryDependencies, cacheMs: 1 });
 expiryNow = 2;
-await listClaudeModels("expiry-new", { ...expiryDependencies, cacheMs: 100 });
-await listClaudeModels("expiry-live", { ...expiryDependencies, cacheMs: 100 });
+await listClaudeModelInventory("expiry-new", { ...expiryDependencies, cacheMs: 100 });
+await listClaudeModelInventory("expiry-live", { ...expiryDependencies, cacheMs: 100 });
 assert.equal(expirySpawns, 3, "expired entries are pruned before LRU eviction");
 
 clearClaudeModelCache();
@@ -181,8 +180,8 @@ const boundedDependencies = {
   spawnImpl: boundedSpawn,
   maxConcurrentDiscoveries: 1,
 };
-const boundedFirst = listClaudeModels("bounded-a", boundedDependencies);
-const boundedOverflow = await listClaudeModels("bounded-b", boundedDependencies);
+const boundedFirst = listClaudeModelInventory("bounded-a", boundedDependencies);
+const { models: boundedOverflow } = await listClaudeModelInventory("bounded-b", boundedDependencies);
 assert.ok(
   !boundedOverflow.some((model) => model.id === "anthropic/claude-opus-5"),
   "a distinct discovery above the global limit fails soft to the seed",
@@ -192,7 +191,7 @@ assert.equal(boundedSpawns, 1, "the global discovery limit bounds subprocess fan
 
 clearClaudeModelCache();
 const timeoutSignals: Array<NodeJS.Signals | undefined> = [];
-const timedOut = await listClaudeModels("sage", {
+const { models: timedOut } = await listClaudeModelInventory("sage", {
   scopedEnv: () => ({}),
   probeEnv: () => ({ PATH: "/canonical" }),
   spawnImpl: versionSpawn(null, { signals: timeoutSignals }),
@@ -212,7 +211,7 @@ assert.deepEqual(timeoutSignals, ["SIGTERM", "SIGKILL"]);
 
 clearClaudeModelCache();
 const oversizedSignals: Array<NodeJS.Signals | undefined> = [];
-const oversized = await listClaudeModels("sage", {
+const { models: oversized } = await listClaudeModelInventory("sage", {
   scopedEnv: () => ({}),
   probeEnv: () => ({ PATH: "/canonical" }),
   spawnImpl: versionSpawn("x".repeat(5_000), { signals: oversizedSignals }),

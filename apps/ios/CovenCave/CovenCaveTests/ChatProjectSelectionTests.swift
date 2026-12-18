@@ -8,14 +8,7 @@ final class ChatProjectSelectionTests: XCTestCase {
         _ access: ProjectAccessLevel,
         updatedAt: String? = nil
     ) -> ProjectInfo {
-        ProjectInfo(
-            id: id,
-            name: name,
-            root: "/repos/\(id)",
-            color: nil,
-            updatedAt: updatedAt,
-            access: access
-        )
+        makeProject(id, name, updatedAt: updatedAt, access: access)
     }
 
     func testSharedProjectsIntersectByIdAndKeepLeastAccess() {

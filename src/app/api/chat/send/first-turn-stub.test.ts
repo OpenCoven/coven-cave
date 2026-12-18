@@ -6,7 +6,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const chatRoute = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+const chatRoute = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(
   chatRoute,
@@ -57,8 +61,14 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /const ownsFirstExchangeTitle =\s*body\.sessionId == null \|\|\s*\(\s*body\.startNewConversation === true &&\s*existingConversation == null &&\s*taskCard != null\s*\);/,
-  "the route must derive title ownership from submitted-session provenance while preserving Board reservations",
+  /const ownsFirstExchangeTitle =\s*body\.sessionId == null \|\|\s*\(\s*body\.startNewConversation === true &&\s*existingConversation == null &&\s*\(taskCard != null \|\| groupAdmission\)\s*\);/,
+  "the route must derive title ownership from submitted-session provenance while preserving Board and Group Chat reservations",
+);
+
+assert.match(
+  chatRoute,
+  /await claimGroupReply\(body\.groupRoomId, body\.runId, body\.familiarId, \{[\s\S]{0,640}groupAdmission = true;/,
+  "only a server-claimed Group Chat reservation can own the first exchange",
 );
 
 assert.match(

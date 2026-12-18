@@ -1,5 +1,7 @@
 # Shell left panels: pixel-based widths for full-width content usage
 
+> **Disposition, 2026-12-09:** Shipped. Pixel panels merged the day it was written; widths were retuned since (188px, #6010) and the layout key is now v3. Status text below this note is the original and is kept as history; see the [ledger](README.md#dispositions).
+
 - **Date:** 2026-07-03
 - **Status:** Approved design, pending implementation
 - **Surface:** App shell (`src/components/shell.tsx`) — left nav panel and list panel

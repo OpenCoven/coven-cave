@@ -1,0 +1,279 @@
+{
+  "candidate": {
+    "version": "0.5.23",
+    "tag": "v0.5.23",
+    "commit": "36e930793e2bb94f09c9fc7911b0454f637d6901"
+  },
+  "artifacts": [
+    {
+      "name": "CovenCave-v0.5.23-aarch64.dmg",
+      "sha256": "ef9aea50b7f3e6cec2198495bded883a1df13abb599fbd7021bac2b636fbdab0"
+    },
+    {
+      "name": "CovenCave-v0.5.23-x86_64.dmg",
+      "sha256": "fdc4755c98a6617269c783ca2e954cb3f620113712e980a795dda3271fed775b"
+    },
+    {
+      "name": "CovenCave_0.5.23_amd64.AppImage",
+      "sha256": "a6df391c626d7a3f53fc16d4749b035e5ddd5a431a60beaabe0ad10803827c6a"
+    },
+    {
+      "name": "CovenCave_0.5.23_x64_en-US.msi",
+      "sha256": "e42396800f85abaf413de17cba85a1c28148011c251a9dd1171da95aec0b7244"
+    },
+    {
+      "name": "CovenCave_0.5.22_amd64.AppImage",
+      "sha256": "615d8f1fc6ea6271a96576ada648776a3a133e4ffbadd5dad27a31402a1fb5ba"
+    },
+    {
+      "name": "CovenCave_0.5.22_x64_en-US.msi",
+      "sha256": "28461699281ef384901b85a7c2164b7086d0a470258ea38a786ea73ff8a94674"
+    },
+    {
+      "name": "CovenCave-v0.5.22-aarch64.dmg",
+      "sha256": "8d01951225c8cde0c38978e82ea2afcdc1ad145d91422cff53f30794a1d417b6"
+    },
+    {
+      "name": "OpenCoven.Chat_0.1.1_aarch64.dmg",
+      "sha256": "c4da5aa5e87ec150e35e53311613a59039b11d685ae1dd32389b02e8b5a74bff"
+    },
+    {
+      "name": "OpenCoven.Chat_0.1.1_amd64.deb",
+      "sha256": "f991879cbb59fbb417ba8cd431c729b64c1ce4e09bad26c843fa1fc6280da9cd"
+    },
+    {
+      "name": "Coven.Chat_0.1.2_amd64.deb",
+      "sha256": "69468a02784846a57682f28beb6c3bcf864efb8b1a76966f9283efb2f9d71f47"
+    },
+    {
+      "name": "OpenCoven.Chat_0.1.1_x64_en-US.msi",
+      "sha256": "bcb84196be53f609ff2edf6e5dfd16b26ec1203ece6d7f6775188696c9d20bb2"
+    },
+    {
+      "name": "Coven.Chat_0.1.2_x64_en-US.msi",
+      "sha256": "2e82c3be8e243a23fae72f05d4e9ee9fbf04143304d6cafbf3093a2d74e863c6"
+    },
+    {
+      "name": "Coven.Chat_0.1.4_aarch64.dmg",
+      "sha256": "5c95228582c214e24a0ccab4e88ed77453b0c03da8ba77ab37e92264841e2365"
+    },
+    {
+      "name": "Coven.Chat_0.1.5_aarch64.dmg",
+      "sha256": "cb5240e53f55cceafa85a64081d5903f257f70c75100468709bc8f77c506fe31"
+    },
+    {
+      "name": "Coven.Chat_0.1.5_x64_en-US.msi",
+      "sha256": "6d93908f9092bb62df045926bb2dd42461492dc52a1da3a53129761e127b6492"
+    },
+    {
+      "name": "Coven.Chat_0.1.5_amd64.deb",
+      "sha256": "11c6ce6674153081d8d47d6361b6ec9468220cc0dd67e5d52c3da2123d79aa6c"
+    }
+  ],
+  "runs": [
+    {
+      "os": "macos",
+      "osVersion": "macOS 27.2.1 (26B131), arm64",
+      "caveVersion": "0.5.23",
+      "chatVersion": "0.1.5",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Upgraded the signed Apple Silicon Cave v0.5.22 installation to the published v0.5.23 DMG. Verified the installer digest, bundle signature and Gatekeeper assessment, and opened the native app."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The clean Mac received the published v0.1.1, v0.1.4 and v0.1.5 disk images in the approved replacement journey. Opened the installed v0.1.5 bundle alongside public Cave. The guest acquired Command Line Tools after both app installs during subsequent test instrumentation."
+        },
+        "runtime-setup": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The installed Chat showed Coven CLI v0.5.2, engine v0.9.3 and the Birch familiar."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Used an authenticated local test model endpoint from the guest. Birch received actual provider replies and executed tools through the installed engine. The final test used a guest-scoped credential and local gpt-oss:20b."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Birch appeared in the familiar sidebar. Selecting its conversation showed the existing transcript, workspace and Message Birch composer."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a new message in the restored conversation from the native composer. Birch returned JUNIPER in a separately rendered reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Temporarily returned HTTP 503 from the dedicated local model endpoint. The run failed and Chat retained the unsent text. Restored the endpoint and used the retained composer to retry once. Birch returned FIR. The failed and successful attempts each recorded one user input."
+        },
+        "restart-history": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Quit both installed applications and relaunched them. The restored conversation retained FIR. Asked for the previous reply and received FIR again. The canonical transcript linked the new input to the successful retry."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the historical 21-byte attachment and read cave-4781-attachment. Uploaded the 58-byte release fixture through the native chooser and reopened its card. Its preview read “Cave v0.5.23 attachment for the public installer journey.”"
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The initial provider printed tool syntax and created no file. Repeated the test with a tool-capable local model. Chat recorded Write and Read. The file contained the seven bytes JUNIPER in the disposable repository."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the test chat and verified it disappeared from the active list. Enabled Show archived chats, reopened the history and used Restore chat. Returned to the active list and verified the recovered conversation and composer."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The replacement Mac continued the same real conversation across published Chat v0.1.1, v0.1.4 and v0.1.5. In a supplemental per-user installation, selected Large text in v0.1.4 and clicked Restart to update. The signed update installed v0.1.5, retained Large and preserved all 15 pre-update transcript and attachment digests. The updated conversation returned MAPLE using the dedicated local model credential supplied from the guest Keychain."
+        }
+      }
+    },
+    {
+      "os": "windows",
+      "osVersion": "Windows 11 Pro 26H2 (26300.9974), ARM64 with x64 MSI",
+      "caveVersion": "0.5.23",
+      "chatVersion": "0.1.5",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Upgraded the v0.5.22 installation with the public v0.5.23 x64 MSI. Verified the installer digest and Authenticode signature. Launched the installed executable and reopened it after quitting."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The release guest received the published Chat v0.1.5 MSI over the v0.1.2 installation. Launched Chat from Program Files without building the application on the guest."
+        },
+        "runtime-setup": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Completed the native Update Coven action in Chat setup. Verified CLI v0.5.2, engine v0.9.3 and the Release tester familiar."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The installed Chat recognized the retained test-account sign-in. A real provider request in the restored familiar returned a reply."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Release tester and the saved conversation appeared in the native sidebar. Opening the conversation displayed its earlier replies and active composer."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a message with the release attachment from the native composer. Release tester returned JUNIPER in a separate assistant reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Disconnected only the release VM network adapter. The native conversation failed and displayed Try again. Restored the adapter and used Try again once. The transcript linked the failure to the successful FIR reply and recorded one input per attempt."
+        },
+        "restart-history": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Quit both installed applications and relaunched them. The restored conversation retained FIR. Asked for the previous reply and received FIR again. The canonical transcript linked the new input to the successful retry."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the historical 21-byte attachment and read cave-4781-attachment. Uploaded the 58-byte release fixture through the native chooser and reopened its card. Its preview read “Cave v0.5.23 attachment for the public installer journey.”"
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The real installed engine recorded Read, Glob, Write and Read in the disposable fixture repository. Verified the new file release-proof-v0523.txt and the JUNIPER reply."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the test chat and verified it disappeared from the active list. Enabled Show archived chats, reopened the history and used Restore chat. Returned to the active list and verified the recovered conversation and composer."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "All eight tracked files matched the pre-upgrade digests before the first v0.1.5 launch. Verified the signed-in runtime, selected Large text preference, both attachment cards and a new reply in the old conversation after restart."
+        }
+      }
+    },
+    {
+      "os": "linux",
+      "osVersion": "Ubuntu 24.04.5 LTS, x86_64",
+      "caveVersion": "0.5.23",
+      "chatVersion": "0.1.5",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Started the v0.5.22 AppImage, installed the public v0.5.23 AppImage in the guest, verified its SHA-256 and launched its native window."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Installed the public Chat v0.1.5 amd64 Debian package over v0.1.2 in the clean release guest and opened the native application."
+        },
+        "runtime-setup": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Completed the native Update Coven action in Chat setup. Verified CLI v0.5.2, engine v0.9.3 and the Release tester familiar."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The installed Chat recognized the retained test-account sign-in. A real provider request in the restored familiar returned a reply."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Release tester and the saved conversation appeared in the native sidebar. Opening the conversation displayed its earlier replies and active composer."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a message with the release attachment from the native composer. Release tester returned JUNIPER in a separate assistant reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Interrupted the guest provider connection, observed a failed turn, restored connectivity and used Try again. The successful FIR turn linked to the failure and each attempt recorded one input."
+        },
+        "restart-history": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Quit both installed applications and relaunched them. The restored conversation retained FIR. Asked for the previous reply and received FIR again. The canonical transcript linked the new input to the successful retry."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the historical 21-byte attachment and read cave-4781-attachment. Uploaded the 58-byte release fixture through the native chooser and reopened its card. Its preview read “Cave v0.5.23 attachment for the public installer journey.”"
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The real installed engine recorded Read, Glob, Write and Read in the disposable fixture repository. Verified the new file release-proof-v0523.txt and the JUNIPER reply."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the test chat and verified it disappeared from the active list. Enabled Show archived chats, reopened the history and used Restore chat. Returned to the active list and verified the recovered conversation and composer."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "All twelve tracked files matched the pre-upgrade digests before launch. Verified the signed-in runtime and retained Large text preference. Both attachment cards remained readable and the old conversation accepted a new turn after restart."
+        }
+      }
+    }
+  ]
+}

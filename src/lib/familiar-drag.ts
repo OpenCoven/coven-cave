@@ -12,6 +12,8 @@
  * chat. Group chat owns the explicit add-familiar control once a coven is open.
  */
 
+import { windowDragEvents } from "./window-drag-events.ts";
+
 /** DataTransfer type carried by a familiar drag (value = the familiar id). */
 export const FAMILIAR_DRAG_MIME = "application/x-cave-familiar";
 
@@ -28,13 +30,11 @@ export type FamiliarDragDetail = {
   name: string;
 };
 
-export function emitFamiliarDragStart(detail: FamiliarDragDetail): void {
-  window.dispatchEvent(new CustomEvent<FamiliarDragDetail>(FAMILIAR_DRAG_START, { detail }));
-}
-
-export function emitFamiliarDragEnd(): void {
-  window.dispatchEvent(new Event(FAMILIAR_DRAG_END));
-}
+export const {
+  start: emitFamiliarDragStart,
+  end: emitFamiliarDragEnd,
+  listen: listenForFamiliarDrag,
+} = windowDragEvents<FamiliarDragDetail>(FAMILIAR_DRAG_START, FAMILIAR_DRAG_END);
 
 /**
  * Read the dragged familiar id out of a DataTransfer.

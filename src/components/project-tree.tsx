@@ -362,7 +362,7 @@ export const ProjectTree = forwardRef<ProjectTreeHandle, Props>(
             role="alert"
             className="mx-1 mb-1 flex items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-danger)]/12 px-2 py-1 text-[length:var(--text-xs)] text-[var(--color-danger)]"
           >
-            <Icon name="ph:warning" width={12} className="shrink-0" />
+            <Icon name="ph:warning" width={12} height={12} className="shrink-0" />
             <span className="truncate">{moveError}</span>
           </div>
         ) : null}
@@ -665,16 +665,10 @@ function TreeRowView({
                 className="animate-spin text-[var(--text-muted)]"
               />
             ) : (
-              <svg
-                width="8"
-                height="8"
-                viewBox="0 0 8 8"
+              <Icon name="ph:caret-right-fill" width={8} height={8}
                 className="shrink-0 text-[var(--text-muted)] transition-transform duration-150"
                 style={{ transform: expanded ? "rotate(90deg)" : "rotate(0deg)" }}
-              >
-                {/* Solid right-pointing triangle — mirrors macOS disclosure triangle */}
-                <polygon points="1,1 7,4 1,7" fill="currentColor" />
-              </svg>
+              />
             )
           )}
         </span>
@@ -688,12 +682,12 @@ function TreeRowView({
         >
           {entry.isDir ? (
             expanded ? (
-              <Icon name="ph:folder-open" width={13} />
+              <Icon name="ph:folder-open" width={13} height={13} />
             ) : (
-              <Icon name="ph:folder" width={13} />
+              <Icon name="ph:folder" width={13} height={13} />
             )
           ) : (
-            <Icon name={fileIcon(entry.name)} width={12} />
+            <Icon name={fileIcon(entry.name)} width={12} height={12} />
           )}
         </span>
 

@@ -64,8 +64,8 @@ for (const view of ["AgendaView", "DayView", "WeekView", "MonthView"]) {
 
 assert.match(
   calendar,
-  /scopedItems\.filter\(\(i\) => i\.status === "pending"\)/,
-  "Calendar's pending pill count must derive from scopedItems too",
+  /<CalendarPlanningRail[\s\S]{0,150}items=\{scopedItems\} deadlines=\{scopedDeadlines\}/,
+  "The planning rail uses the same scoped reminders and deadlines as the grid",
 );
 
 // ───────── Workspace wiring ─────────

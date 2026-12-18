@@ -1,5 +1,7 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { SearchField } from "@opencoven/ui/components/search-field";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/lib/icon";
 import { useCopy } from "@/lib/use-copy";
@@ -162,13 +164,13 @@ function Section({
   return (
     <section className="border-b border-[var(--border-hairline)]">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <button
+        <button data-disclosure-trigger="verb"
           type="button"
           className="focus-ring flex items-center gap-1.5 rounded text-[length:var(--text-2xs)] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
-          <Icon name={open ? "ph:caret-down" : "ph:caret-right"} width={10} aria-hidden />
+
           {title}
           {typeof count === "number" ? (
             <span className="font-mono font-normal normal-case text-[var(--text-muted)]">{count}</span>
@@ -724,13 +726,9 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
               <span className="min-w-0 truncate" title={streamStatusError}>
                 stream status: {streamStatusError}
               </span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchStreamStatus()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchStreamStatus()}>
                 Retry
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {streamStatus ? (
@@ -781,24 +779,19 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
               <span className="min-w-0 truncate" title={eventsError}>
                 events: {eventsError}
               </span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchEvents()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchEvents()}>
                 Retry
-              </button>
+              </CovenButton>
             </div>
           ) : null}
           {events.length > 0 ? (
             <div className="mb-1.5 flex items-center gap-2">
-              <input
-                type="search"
+              <SearchField
                 value={eventQuery}
                 onChange={(e) => setEventQuery(e.target.value)}
                 placeholder="Filter events (kind or payload)"
                 aria-label="Filter events by kind or payload text"
-                className="ui-search-field focus-ring min-w-0 flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-2xs)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="min-w-0 flex-1"
               />
               {eventQuery.trim() ? (
                 <span className="shrink-0 font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
@@ -823,13 +816,9 @@ function DebugPaneInner({ paneKey, snapshot }: { paneKey: string; snapshot: Debu
           {tailCapped ? (
             <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
               <span>Long event tail — showing the first {events.length} events.</span>
-              <button
-                type="button"
-                className="focus-ring shrink-0 underline"
-                onClick={() => void fetchEvents()}
-              >
+              <CovenButton variant="link" density="compact" onClick={() => void fetchEvents()}>
                 Load more
-              </button>
+              </CovenButton>
             </div>
           ) : null}
         </Section>

@@ -53,7 +53,7 @@ assert.match(
 
 assert.match(
   source,
-  /const chatFamiliar = boundFamiliarId\s*\? sessionFamiliar \?\? selectedViewFamiliar[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
+  /const chatFamiliar = boundFamiliarId\s*\? familiars\.find\(\(entry\) => entry\.id === boundFamiliarId\)[\s\S]*?retainedFamiliarRef\.current\?\.id === boundFamiliarId/,
   "An opened session keeps its own familiar even if the current browse roster temporarily omits it",
 );
 
@@ -212,8 +212,8 @@ assert.match(
 // before first paint, so the takeover still appears without a Home flash.
 assert.match(
   workspaceSource,
-  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*if \(pendingChatDeepLinkRef\.current !== null\) setChatDeepLinkPending\(true\);\s*\}, \[\]\);/,
-  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect",
+  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*const sid = pendingChatDeepLinkRef\.current;\s*if \(sid === null\) return;\s*setChatDeepLinkPending\(true\);[^}]*?void prefetchConversation\(sid\);\s*\}, \[\]\);/,
+  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect, which also asks for the chat first",
 );
 assert.doesNotMatch(
   workspaceSource,
@@ -247,7 +247,7 @@ assert.match(
 
 const popstateEffect =
   workspaceSource.match(
-    /useEffect\(\(\) => \{\s*const onPopState = \(\) => \{[\s\S]*?\};\s*window\.addEventListener\("popstate", onPopState\);[\s\S]*?\}, \[openChatHashTarget, showFamiliarChatList\]\);/,
+    /const onPopState = \(\) => \{[\s\S]*?\};\s*window\.addEventListener\("popstate", onPopState\);/,
   )?.[0] ?? "";
 
 assert.match(
@@ -314,7 +314,7 @@ assert.deepEqual(
 // moving find out of the cluster entirely instead of squeezing it in.
 assert.match(
   chatViewSource,
-  /<\/header>[\s\S]{0,600}?<ChatFindBand/,
+  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
   "the find band renders under the title row, outside the action cluster",
 );
 assert.doesNotMatch(chatViewSource, /<ChatFindBar/, "the inline find widget is retired");
@@ -347,7 +347,7 @@ assert.match(
 //    preventDefault, NOT a window-level listener (ChatList's ⌘F session
 //    search and browser-native find elsewhere must keep working).
 const sectionKeyHandler =
-  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[openFind\],\s*\);/)?.[0] ?? "";
+  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[openFind(?:,\s*setExpandedAvatarTurnId)?\],\s*\);/)?.[0] ?? "";
 
 assert.ok(
   sectionKeyHandler.length > 0,

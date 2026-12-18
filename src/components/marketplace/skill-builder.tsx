@@ -20,6 +20,8 @@
 //  - a dry-run tester on the success panel — trigger check + narration-only
 //    walkthrough through POST /api/skills/dry-run (cave-cyfc).
 
+import { Input } from "@opencoven/ui/components/ui/input";
+import { Textarea } from "@opencoven/ui/components/ui/textarea";
 import { firstUseAllowsExecution } from "@/lib/first-use-execution";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
@@ -46,9 +48,6 @@ const ROOT_HELP: Record<SkillBuildRootId, string> = {
   codex: "Codex's user skills — loaded by Codex sessions.",
   agents: "The cross-agent ~/.agents root shared by Skills-CLI harnesses.",
 };
-
-const INPUT_CLASS =
-  "focus-ring w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2.5 py-1.5 text-[length:var(--text-base)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-strong)]";
 
 /** What the success panel needs to keep testing the skill after the save. */
 type SavedSkill = {
@@ -366,13 +365,13 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
         <label htmlFor="skill-draft-goal" className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
           Draft with AI <span className="font-normal text-[var(--text-muted)]">— describe the skill; a reviewable draft fills the form</span>
         </label>
-        <textarea
+        <Textarea
           id="skill-draft-goal"
           value={draftGoal}
           onChange={(e) => setDraftGoal(e.target.value)}
           rows={2}
           placeholder="e.g. Turning merged PRs into user-facing release notes, grouped by area, with links."
-          className={`${INPUT_CLASS} resize-y`}
+          density="compact"
         />
         {draftError ? (
           <p role="alert" className="text-[length:var(--text-xs)] text-[var(--danger-text)]">
@@ -423,25 +422,24 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
         >
           <label className="flex flex-col gap-1.5">
             <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">Name</span>
-            <input
+            <Input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={MAX_SKILL_NAME_CHARS}
               placeholder="e.g. Release Notes Writer"
-              className={INPUT_CLASS}
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">Description</span>
-            <textarea
+            <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={MAX_SKILL_DESCRIPTION_CHARS}
               rows={2}
               placeholder="When should a familiar reach for this skill? Agents pick skills by this line."
-              className={`${INPUT_CLASS} resize-y`}
+              density="compact"
             />
           </label>
 
@@ -449,12 +447,11 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
             <span className="text-[length:var(--text-sm)] font-medium text-[var(--text-primary)]">
               Tags <span className="font-normal text-[var(--text-muted)]">(optional, comma-separated)</span>
             </span>
-            <input
+            <Input
               type="text"
               value={tagsText}
               onChange={(e) => setTagsText(e.target.value)}
               placeholder="e.g. release, notes"
-              className={INPUT_CLASS}
             />
           </label>
 
@@ -464,7 +461,7 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
               label="Destination skill root"
               value={root}
               onChange={(next) => setRoot(next as SkillBuildRootId)}
-              className="focus-ring w-full cursor-pointer rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)] px-2.5 py-1.5 text-[length:var(--text-base)] text-[var(--text-primary)]"
+              className="w-full"
               options={SKILL_BUILD_ROOTS.map((entry) => ({
                 value: entry.id,
                 label: `${entry.label} (${entry.pathHint})`,
@@ -523,7 +520,7 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
                 </button>
               ))}
             </div>
-            <textarea
+            <Textarea
               id="skill-builder-instructions"
               ref={instructionsRef}
               value={instructions}
@@ -531,7 +528,7 @@ export function SkillBuilder({ onSaved, onViewSkills, activeFamiliarId = null }:
               onKeyDown={(e) => handlePlaceholderTab(e, instructionsRef.current, setInstructions)}
               rows={12}
               placeholder="Markdown the familiar follows — when to use the skill, the steps, and how to verify the result."
-              className={`${INPUT_CLASS} resize-y font-mono text-[length:var(--text-sm)] leading-relaxed`}
+              className="font-mono leading-relaxed"
             />
             {enhancer.unavailableReason ? (
               <p id="skill-builder-enhance-unavailable" role="note" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
@@ -692,13 +689,12 @@ export function SkillDryRunTester({
         Test this skill{" "}
         <span className="font-normal text-[var(--text-muted)]">— would a familiar pick it up?</span>
       </p>
-      <input
+      <Input
         type="text"
         value={scenario}
         onChange={(e) => setScenario(e.target.value)}
         placeholder="A scenario, e.g. “the user asks for release notes for last week's merges”"
         aria-label="Dry-run scenario"
-        className={INPUT_CLASS}
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button

@@ -62,7 +62,7 @@ function entryMeta(entry: FileMemoryEntry): string {
   return `${entry.sourceKindLabel} · ${relativeTime(entry.modified)}`;
 }
 
-export function FamiliarMemorySection({ familiar }: { familiar: Familiar }) {
+export function FamiliarMemorySection({ familiar, onSaved }: { familiar: Familiar; onSaved: (path: string) => void }) {
   const [list, setList] = useState<ListState>({ entries: [], loaded: false, error: null });
   const [listOpen, setListOpen] = useState(true);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -212,6 +212,7 @@ export function FamiliarMemorySection({ familiar }: { familiar: Familiar }) {
             ),
           ),
         }));
+        onSaved(selectedPath);
         return true;
       } catch (err) {
         committedDraftRef.current = null;
@@ -221,7 +222,7 @@ export function FamiliarMemorySection({ familiar }: { familiar: Familiar }) {
         return false;
       }
     },
-    [selectedPath, file.text, file.mtimeMs],
+    [selectedPath, file.text, file.mtimeMs, onSaved],
   );
 
   const reloadSelectedFile = useCallback(() => {

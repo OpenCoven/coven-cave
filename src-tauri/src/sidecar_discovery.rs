@@ -75,6 +75,45 @@ pub(super) fn bundled_kokoro_path(resource_dir: &Path) -> PathBuf {
         .join("sherpa-onnx-offline-tts")
 }
 
+// NVM discovery considers the last version directory in lexical order.
+// If that install lacks the executable, callers continue to their fallbacks.
+#[cfg(desktop)]
+fn latest_nvm_binary(versions: PathBuf, executable: &str) -> Option<PathBuf> {
+    let latest = std::fs::read_dir(versions)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .max()?;
+    let path = latest.join(executable);
+    path.exists().then_some(path)
+}
+
+#[cfg(desktop)]
+fn host_path_binary(query: &str) -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    let output = windows_command::hidden_system32_command("where.exe")
+        .arg(query)
+        .output()
+        .ok()?;
+    #[cfg(not(target_os = "windows"))]
+    let output = Command::new("/bin/zsh")
+        .args(["-lic", query])
+        .output()
+        .ok()?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    #[cfg(target_os = "windows")]
+    let stdout = stdout.lines().next()?;
+
+    let path = stdout.trim();
+    if path.is_empty() {
+        return None;
+    }
+    let path = PathBuf::from(path);
+    path.exists().then_some(path)
+}
+
 /// Find a usable `node` binary. Release builds include a Node runtime under
 /// bundled resources so clean user machines can boot the sidecar. Development
 /// builds can still fall back to common local Node installs.
@@ -91,19 +130,8 @@ pub(super) fn find_node(resource_dir: &Path) -> Option<PathBuf> {
 
         // nvm-windows stores versions under %APPDATA%\nvm\v<version>\node.exe
         let nvm_root = PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("nvm");
-        if let Ok(entries) = std::fs::read_dir(&nvm_root) {
-            let mut versions: Vec<PathBuf> = entries
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| p.is_dir())
-                .collect();
-            versions.sort(); // lexicographic; good enough for v20 < v24, etc.
-            if let Some(latest) = versions.into_iter().next_back() {
-                let node = latest.join("node.exe");
-                if node.exists() {
-                    return Some(node);
-                }
-            }
+        if let Some(path) = latest_nvm_binary(nvm_root, "node.exe") {
+            return Some(path);
         }
 
         // Standard / tool-manager install locations
@@ -122,32 +150,12 @@ pub(super) fn find_node(resource_dir: &Path) -> Option<PathBuf> {
             PathBuf::from(format!("{}\\.volta\\bin\\node.exe", home)),
             PathBuf::from(format!("{}\\.bun\\bin\\node.exe", home)),
         ];
-        for c in candidates.iter() {
-            if c.exists() {
-                return Some(c.clone());
-            }
+        if let Some(path) = candidates.into_iter().find(|path| path.exists()) {
+            return Some(path);
         }
 
         // Last ditch: where.exe (Windows equivalent of `which`)
-        if let Ok(out) = windows_command::hidden_system32_command("where.exe")
-            .arg("node")
-            .output()
-        {
-            let path = String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            if !path.is_empty() {
-                let pb = PathBuf::from(&path);
-                if pb.exists() {
-                    return Some(pb);
-                }
-            }
-        }
-
-        None
+        host_path_binary("node")
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -160,19 +168,8 @@ pub(super) fn find_node(resource_dir: &Path) -> Option<PathBuf> {
         // whatever the developer used to build CovenCave's bundled
         // node_modules.
         let nvm_root = PathBuf::from(format!("{}/.nvm/versions/node", home));
-        if let Ok(entries) = std::fs::read_dir(&nvm_root) {
-            let mut versions: Vec<PathBuf> = entries
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| p.is_dir())
-                .collect();
-            versions.sort();
-            if let Some(latest) = versions.into_iter().next_back() {
-                let node = latest.join("bin").join("node");
-                if node.exists() {
-                    return Some(node);
-                }
-            }
+        if let Some(path) = latest_nvm_binary(nvm_root, "bin/node") {
+            return Some(path);
         }
 
         // Other fixed install locations, in order of likelihood
@@ -183,27 +180,12 @@ pub(super) fn find_node(resource_dir: &Path) -> Option<PathBuf> {
             PathBuf::from("/opt/homebrew/bin/node"),
             PathBuf::from("/usr/local/bin/node"),
         ];
-        for c in candidates.iter() {
-            if c.exists() {
-                return Some(c.clone());
-            }
+        if let Some(path) = candidates.into_iter().find(|path| path.exists()) {
+            return Some(path);
         }
 
         // Last ditch: ask a login shell where node lives
-        if let Ok(out) = Command::new("/bin/zsh")
-            .args(["-lic", "command -v node"])
-            .output()
-        {
-            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !path.is_empty() {
-                let pb = PathBuf::from(path);
-                if pb.exists() {
-                    return Some(pb);
-                }
-            }
-        }
-
-        None
+        host_path_binary("command -v node")
     }
 }
 /// Which lane produced the resolved `coven`. Startup logs this alongside the
@@ -535,35 +517,16 @@ fn find_coven_by_discovery() -> Option<CovenBinary> {
             PathBuf::from(format!("{}\\.bun\\bin\\coven.exe", home)),
             PathBuf::from(format!("{}\\.cargo\\bin\\coven.exe", home)),
         ]);
-        for c in candidates.iter() {
-            if c.exists() {
-                return Some(CovenBinary {
-                    path: c.clone(),
-                    source: CovenSource::Candidate,
-                });
-            }
+        if let Some(path) = candidates.into_iter().find(|path| path.exists()) {
+            return Some(CovenBinary {
+                path,
+                source: CovenSource::Candidate,
+            });
         }
-        if let Ok(out) = windows_command::hidden_system32_command("where.exe")
-            .arg("coven")
-            .output()
-        {
-            let path = String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            if !path.is_empty() {
-                let pb = PathBuf::from(&path);
-                if pb.exists() {
-                    return Some(CovenBinary {
-                        path: pb,
-                        source: CovenSource::PathLookup,
-                    });
-                }
-            }
-        }
-        None
+        host_path_binary("coven").map(|path| CovenBinary {
+            path,
+            source: CovenSource::PathLookup,
+        })
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -581,22 +544,11 @@ fn find_coven_by_discovery() -> Option<CovenBinary> {
 
         let home = std::env::var("HOME").ok()?;
         let nvm_root = PathBuf::from(format!("{}/.nvm/versions/node", home));
-        if let Ok(entries) = std::fs::read_dir(&nvm_root) {
-            let mut versions: Vec<PathBuf> = entries
-                .filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| p.is_dir())
-                .collect();
-            versions.sort();
-            if let Some(latest) = versions.into_iter().next_back() {
-                let coven = latest.join("bin").join("coven");
-                if coven.exists() {
-                    return Some(CovenBinary {
-                        path: coven,
-                        source: CovenSource::Candidate,
-                    });
-                }
-            }
+        if let Some(path) = latest_nvm_binary(nvm_root, "bin/coven") {
+            return Some(CovenBinary {
+                path,
+                source: CovenSource::Candidate,
+            });
         }
 
         let candidates = [
@@ -607,30 +559,16 @@ fn find_coven_by_discovery() -> Option<CovenBinary> {
             // ~/.cargo/bin often holds an older Rust-installed Coven CLI.
             PathBuf::from(format!("{}/.cargo/bin/coven", home)),
         ];
-        for c in candidates.iter() {
-            if c.exists() {
-                return Some(CovenBinary {
-                    path: c.clone(),
-                    source: CovenSource::Candidate,
-                });
-            }
+        if let Some(path) = candidates.into_iter().find(|path| path.exists()) {
+            return Some(CovenBinary {
+                path,
+                source: CovenSource::Candidate,
+            });
         }
-        if let Ok(out) = Command::new("/bin/zsh")
-            .args(["-lic", "command -v coven"])
-            .output()
-        {
-            let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !path.is_empty() {
-                let pb = PathBuf::from(path);
-                if pb.exists() {
-                    return Some(CovenBinary {
-                        path: pb,
-                        source: CovenSource::PathLookup,
-                    });
-                }
-            }
-        }
-        None
+        host_path_binary("command -v coven").map(|path| CovenBinary {
+            path,
+            source: CovenSource::PathLookup,
+        })
     }
 }
 
@@ -642,6 +580,32 @@ mod coven_binary_tests {
         move |_| PathProbe::File {
             canonical: canonical.to_string(),
         }
+    }
+
+    #[test]
+    fn nvm_discovery_only_uses_the_last_version_directory() {
+        let root = std::env::temp_dir().join(format!("cave-test-nvm-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let earlier = root.join("v24.10.0");
+        let latest = root.join("v24.9.0");
+        for version in [&earlier, &latest] {
+            std::fs::create_dir_all(version.join("bin")).unwrap();
+        }
+        std::fs::write(earlier.join("bin/coven"), "").unwrap();
+        std::fs::write(latest.join("bin/node"), "").unwrap();
+        std::fs::write(latest.join("node.exe"), "").unwrap();
+        std::fs::write(root.join("zzz"), "").unwrap();
+
+        assert_eq!(
+            latest_nvm_binary(root.clone(), "bin/node"),
+            Some(latest.join("bin/node"))
+        );
+        assert_eq!(
+            latest_nvm_binary(root.clone(), "node.exe"),
+            Some(latest.join("node.exe"))
+        );
+        assert_eq!(latest_nvm_binary(root.clone(), "bin/coven"), None);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

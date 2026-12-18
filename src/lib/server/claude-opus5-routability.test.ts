@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import {
   claudeOpus5Routability,
   clearClaudeModelCache,
-  listClaudeModels,
+  listClaudeModelInventory,
 } from "./claude-models.ts";
 import { needsClaudeOpus5Routability } from "../../app/api/chat/send/chat-send-models.ts";
 
@@ -140,7 +140,7 @@ assert.equal(
 // Prove the above is not vacuous: the same degraded inputs make the model
 // inventory drop Opus 5, which is exactly why it must not be the verdict.
 clearClaudeModelCache();
-const degradedInventory = await listClaudeModels("sage", {
+const { models: degradedInventory } = await listClaudeModelInventory("sage", {
   scopedEnv: () => ({ PATH: "/scoped" }),
   probeEnv,
   spawnImpl: versionSpawn("claude: command not found\n", { code: 127 }),
@@ -160,7 +160,7 @@ const counted = {
   probeEnv,
   spawnImpl: versionSpawn("2.1.219 (Claude Code)\n", { onSpawn: () => { spawns += 1; } }),
 };
-await listClaudeModels("sage", counted);
+await listClaudeModelInventory("sage", counted);
 const spawnsAfterDiscovery = spawns;
 assert.equal(await claudeOpus5Routability("sage", counted), "available");
 assert.equal(

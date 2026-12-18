@@ -1,78 +1,60 @@
 use super::*;
+use crate::sidecar_port_lock::lock_is_contended;
 
 pub(super) struct CacheLock {
     _file: File,
 }
 
-fn lock_is_contended(error: &io::Error) -> bool {
-    let expected = fs2::lock_contended_error();
-    match (error.raw_os_error(), expected.raw_os_error()) {
-        (Some(actual), Some(expected)) => actual == expected,
-        _ => error.kind() == expected.kind(),
+fn open_cache_lock(cache_root: &Path) -> Result<(PathBuf, File), String> {
+    let lock_path = cache_root.join(".runtime-cache.lock");
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|error| {
+            format!(
+                "could not open sidecar cache lock {}: {error}",
+                lock_path.display()
+            )
+        })?;
+    Ok((lock_path, file))
+}
+
+fn try_lock_cache_file(lock_path: &Path, file: &File) -> Result<bool, String> {
+    match Fs2FileExt::try_lock_exclusive(file) {
+        Ok(()) => Ok(true),
+        Err(error) if lock_is_contended(&error) => Ok(false),
+        Err(error) => Err(format!(
+            "could not lock sidecar runtime cache {}: {error}",
+            lock_path.display()
+        )),
     }
 }
 
 pub(super) fn acquire_cache_lock(cache_root: &Path) -> Result<CacheLock, String> {
     // Advisory OS locks are released when a crashed process closes its handle,
     // unlike sentinel directories that can strand every later startup.
-    let lock_path = cache_root.join(".runtime-cache.lock");
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|error| {
-            format!(
-                "could not open sidecar cache lock {}: {error}",
-                lock_path.display()
-            )
-        })?;
+    let (lock_path, file) = open_cache_lock(cache_root)?;
     let started = Instant::now();
     loop {
-        match Fs2FileExt::try_lock_exclusive(&file) {
-            Ok(()) => return Ok(CacheLock { _file: file }),
-            Err(error) if lock_is_contended(&error) && started.elapsed() < CACHE_LOCK_TIMEOUT => {
-                thread::sleep(CACHE_LOCK_RETRY);
-            }
-            Err(error) if lock_is_contended(&error) => {
-                return Err(format!(
-                    "timed out waiting for another process to prepare the sidecar runtime after {} seconds",
-                    CACHE_LOCK_TIMEOUT.as_secs()
-                ));
-            }
-            Err(error) => {
-                return Err(format!(
-                    "could not lock sidecar runtime cache {}: {error}",
-                    lock_path.display()
-                ));
-            }
+        if try_lock_cache_file(&lock_path, &file)? {
+            return Ok(CacheLock { _file: file });
         }
+        if started.elapsed() >= CACHE_LOCK_TIMEOUT {
+            return Err(format!(
+                "timed out waiting for another process to prepare the sidecar runtime after {} seconds",
+                CACHE_LOCK_TIMEOUT.as_secs()
+            ));
+        }
+        thread::sleep(CACHE_LOCK_RETRY);
     }
 }
 
 pub(super) fn try_acquire_cache_lock(cache_root: &Path) -> Result<Option<CacheLock>, String> {
-    let lock_path = cache_root.join(".runtime-cache.lock");
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|error| {
-            format!(
-                "could not open sidecar cache lock {}: {error}",
-                lock_path.display()
-            )
-        })?;
-    match Fs2FileExt::try_lock_exclusive(&file) {
-        Ok(()) => Ok(Some(CacheLock { _file: file })),
-        Err(error) if lock_is_contended(&error) => Ok(None),
-        Err(error) => Err(format!(
-            "could not lock sidecar runtime cache {}: {error}",
-            lock_path.display()
-        )),
-    }
+    let (lock_path, file) = open_cache_lock(cache_root)?;
+    Ok(try_lock_cache_file(&lock_path, &file)?.then_some(CacheLock { _file: file }))
 }
 
 pub(super) fn required_free_space(manifest: &SidecarArchiveManifest) -> Result<u64, String> {

@@ -15,7 +15,7 @@ const desktopCommands = [...desktopSlash.matchAll(/name: "(\/[^"]+)"/g)]
   // while the Library feature lives on feature/library — ios-library-isolation
   // asserts the catalog mentions neither, so listing them here would make the
   // two guards contradict each other.
-  .filter((name) => !["/canvas", "/save", "/research", "/rituals", "/projects", "/terminal"].includes(name));
+  .filter((name) => !["/canvas", "/save", "/research", "/routines", "/projects", "/terminal"].includes(name));
 
 for (const command of desktopCommands) {
   assert.match(

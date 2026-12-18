@@ -1,3 +1,14 @@
+type ProcessWriteChainKey = `__${string}WriteChain`;
+const processWriteChains = globalThis as typeof globalThis & Partial<Record<ProcessWriteChainKey, Promise<unknown>>>;
+
+/** Keep the existing queue slot across hot reloads, including work already in flight. */
+export function runProcessWrite<T>(key: ProcessWriteChainKey, operation: () => Promise<T>): Promise<T> {
+  const previous = processWriteChains[key] ?? Promise.resolve();
+  const next = previous.then(operation, operation);
+  processWriteChains[key] = next.catch(() => undefined);
+  return next;
+}
+
 export type KeyedTransactionLock = <T>(
   key: string,
   operation: () => Promise<T>,

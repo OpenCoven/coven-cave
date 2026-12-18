@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   const items = filter
     ? file.items.filter((i) => i.status === filter)
     : file.items;
-  return NextResponse.json({ ok: true, items });
+  return NextResponse.json({ ok: true, items, canWrite: isLocalOrigin(req) });
 }
 
 export async function POST(req: Request) {
@@ -50,6 +50,7 @@ export async function POST(req: Request) {
     title?: string;
     body?: string;
     fireAt?: string | null;
+    allDay?: boolean;
     recurrence?: Recurrence;
     whenText?: string | null;
     source?: "user" | "agent" | "system";
@@ -67,6 +68,9 @@ export async function POST(req: Request) {
   if (!body.title || !body.title.trim()) {
     return NextResponse.json({ ok: false, error: "title required" }, { status: 400 });
   }
+  if (body.allDay !== undefined && typeof body.allDay !== "boolean") {
+    return NextResponse.json({ ok: false, error: "allDay must be a boolean" }, {status:400});
+  }
   const kind: ItemKind = body.kind ?? "reminder";
   if (kind === "reminder" && !body.fireAt) {
     return NextResponse.json(
@@ -81,6 +85,7 @@ export async function POST(req: Request) {
       title: body.title,
       body: body.body,
       fireAt: body.fireAt,
+      allDay: body.allDay,
       recurrence: body.recurrence,
       whenText: typeof body.whenText === "string" ? body.whenText : null,
       source: body.source ?? (kind === "agent" ? "agent" : "user"),
