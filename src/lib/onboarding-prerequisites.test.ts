@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { probeLinuxDesktop } from "./server/onboarding-prerequisite-probes.ts";
 import {
   MANAGED_NODE_VERSION,
   nodeArchiveFor,
@@ -70,4 +71,40 @@ test("npm installers are exact manifest records and Hermes remains manual-only",
     );
   }
   assert.equal(prerequisiteById("runtime-codex").dependsOn?.includes("coven-cli"), true);
+});
+
+const webkit = "\tlibwebkit2gtk-4.1.so.0 (libc6,x86-64) => /lib/libwebkit2gtk-4.1.so.0";
+
+test("an extracted Linux desktop works without the AppImage library", async () => {
+  const report = await probeLinuxDesktop(":1", async () => [
+    webkit,
+    "libfuse3.so.4 (libc6,x86-64) => /lib/libfuse3.so.4",
+    "libfuse.so.20 (libc6,x86-64) => /lib/libfuse.so.20",
+    "libother.so (libc6,x86-64) => /other/libfuse.so.2",
+  ].join("\n"));
+  assert.equal(report.state, "pass");
+  assert.match(report.detail, /does not list libfuse\.so\.2/);
+  assert.match(report.detail, /AppImage/);
+  assert.doesNotMatch(report.detail, /FUSE support detected/);
+});
+
+test("a FUSE 2 library listing does not prove a mount", async () => {
+  const report = await probeLinuxDesktop("wayland-0", async () =>
+    `${webkit}\n\tlibfuse.so.2 (libc6,x86-64) => /lib/libfuse.so.2`);
+  assert.equal(report.state, "pass");
+  assert.match(report.detail, /lists libfuse\.so\.2/);
+  assert.doesNotMatch(report.detail, /FUSE support detected/);
+});
+
+test("an unavailable library cache, missing WebKit and missing display have distinct recovery", async () => {
+  const unavailable = await probeLinuxDesktop(":1", async () => { throw new Error("ENOENT"); });
+  assert.equal(unavailable.state, "unknown");
+  const missing = await probeLinuxDesktop(":1", async () => "libwebkit2gtk-4.10.so.0 (libc6) => /lib/other");
+  assert.equal(missing.state, "fail");
+  assert.match(missing.detail, /WebKitGTK 4\.1/);
+  assert.doesNotMatch(missing.detail, /fuse/i);
+  const headless = await probeLinuxDesktop(undefined, async () => webkit);
+  assert.equal(headless.state, "fail");
+  assert.match(headless.detail, /graphical/);
+  assert.doesNotMatch(headless.detail, /install/i);
 });
