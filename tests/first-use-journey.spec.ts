@@ -125,7 +125,7 @@ test("each first-chat starter card holds its own icon, title and description", a
   await page.addInitScript(() => localStorage.setItem("cave:active-familiar", "nova"));
   await page.goto("/?mode=chat");
   // A phone opens Chat on its list; the empty chat is one tap away.
-  if (testInfo.project.name.includes("iphone")) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole("button", { name: "New session", exact: true }).click();
   const starters = page.getByRole("region", { name: "Choose a starting point" });
   const cards = starters.getByRole("button");
   await expect(cards).toHaveCount(3);
