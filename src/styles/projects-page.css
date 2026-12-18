@@ -1941,8 +1941,8 @@
   gap: var(--space-2);
 }
 
-/* One row at every width, so Choose folder… always sits beside the field at
-   its height rather than wrapping under it at a smaller one. */
+/* Choose folder… sits beside the field at its height. On a phone the folder
+   field keeps the full width and Choose folder sits under it (issue 7164). */
 .cave-projects__dialog-folder {
   display: flex;
   align-items: stretch;
@@ -1964,6 +1964,21 @@
   min-width: 0;
 }
 
+@media (max-width: 599px) {
+  .cave-projects__dialog-folder {
+    flex-direction: column;
+  }
+
+  .cave-projects__dialog-folder > :first-child {
+    flex: none;
+  }
+
+  .cave-projects__dialog-folder > button {
+    width: 100%;
+    min-height: var(--touch-target);
+  }
+}
+
 .cave-projects__dialog-access {
   display: flex;
   flex-direction: column;
@@ -1974,6 +1989,18 @@
 .cave-projects__dialog-label {
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+.cave-projects__dialog-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cave-projects__dialog-who {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */

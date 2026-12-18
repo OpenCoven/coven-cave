@@ -433,9 +433,10 @@ test("the New project dialog infers, then asks, and validates politely", async (
   // Add project waits for a valid folder, and nothing is sent until then.
   const add = dialog.getByRole("button", { name: "Add project" });
   await expect(add).toBeDisabled();
-  // The repository waits under More options until there's a reason to show it.
+  // The folder comes first: the rest waits until there is one (issue 7164).
   await expect(dialog.getByRole("textbox", { name: "GitHub repository" })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "More options" })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "More options" })).toHaveCount(0);
 
   // Validation speaks once you leave the field, never mid-typing.
   await folder.fill("code/app");
@@ -447,11 +448,22 @@ test("the New project dialog infers, then asks, and validates politely", async (
   await expect(add).toBeDisabled();
   expect(store.requests).toHaveLength(0);
 
-  // Choose folder… sits beside the field at its height, on phones too.
-  const field = await folder.boundingBox();
-  const choose = await dialog.getByRole("button", { name: "Choose folder…" }).boundingBox();
-  expect(Math.abs(field!.height - choose!.height)).toBeLessThanOrEqual(1);
-  expect(Math.abs(field!.y - choose!.y)).toBeLessThanOrEqual(1);
+  // Choose folder… sits beside the field at its height; on a phone the field
+  // keeps the full width and Choose folder sits under it (issue 7164).
+  // Measure the settled dialog: its entrance scale can still be running here.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).map((a) => a.finished.catch(() => undefined))),
+  );
+  const field = (await folder.boundingBox())!;
+  const choose = (await dialog.getByRole("button", { name: "Choose folder…" }).boundingBox())!;
+  if (isPhone(page)) {
+    expect(choose.y).toBeGreaterThanOrEqual(field.y + field.height);
+    expect(Math.abs(choose.width - field.width)).toBeLessThanOrEqual(1);
+    expect(choose.height, "a full touch target").toBeGreaterThanOrEqual(44);
+  } else {
+    expect(Math.abs(field.height - choose.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(field.y - choose.y)).toBeLessThanOrEqual(1);
+  }
 
   // The name follows the folder until someone types their own, marked as detected.
   await folder.fill("/workspace/grimoire");
@@ -468,7 +480,8 @@ test("the New project dialog infers, then asks, and validates politely", async (
   await expect(dialog.getByText("Detected from the folder’s git remote.")).toBeVisible();
   await expect(add).toBeEnabled();
   // The active familiar's access is offered once the roster has loaded, and starts at Full.
-  await expect(dialog.getByText("Nova’s access")).toBeVisible();
+  await expect(dialog.getByText("Who can work here?")).toBeVisible();
+  await expect(dialog.getByText("Nova can read and edit files here. You can add others later.")).toBeVisible();
   await dialog.getByRole("button", { name: "Add project" }).click();
 
   await expect(dialog).toHaveCount(0);
@@ -530,6 +543,23 @@ test("Choose folder opens the folder window on top of New project, and Escape cl
   await expect(dialog.getByRole("textbox", { name: "Folder" })).toHaveValue("/home/cave/grimoire");
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
   await expect(dialog.getByRole("button", { name: "Add project" })).toBeEnabled();
+});
+
+test("a typed name survives clearing the folder, and the access line follows the choice", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  const folder = dialog.getByRole("textbox", { name: "Folder" });
+  await folder.fill("/workspace/grimoire");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Grimoire");
+  await folder.fill("");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Grimoire");
+  const access = dialog.getByRole("group", { name: "Nova’s access" });
+  await access.getByRole("button", { name: "Nova’s access: Read" }).click();
+  await expect(dialog.getByText("Nova can read files here but not change them. You can add others later.")).toBeVisible();
+  await access.getByRole("button", { name: "Nova’s access: None" }).click();
+  await expect(dialog.getByText("No one can work here yet. You can choose later.")).toBeVisible();
+  await expect(dialog.getByText(/Read at most/)).toHaveCount(0);
 });
 
 test("More options reveals the repository field and moves focus into it", async ({ page }) => {
