@@ -186,8 +186,12 @@
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
+/* issue 7164: wrap a long sentence rather than clip it and Undo with it.
+   Notice is a flex row, so the content needs its own room to shrink. */
 .ui-undo-toast__content {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
   padding: 10px var(--space-3);
@@ -201,11 +205,11 @@
 
 .ui-undo-toast__label {
   flex: 1;
-  overflow: hidden;
+  min-width: 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .ui-undo-toast__label strong {
