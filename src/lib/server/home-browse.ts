@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 import { homedir } from "node:os";
+
+const execFileAsync = promisify(execFile);
 
 // Non-dot build-artifact / noise directories the folder browser always hides.
 // Dot-prefixed folders are hidden separately, and only by default: they are
@@ -259,10 +262,26 @@ type Probe<T> = { at: number; value: T };
 
 let userShellFoldersProbe: Probe<Map<string, string>> | null = null;
 let driveLabelProbe: Probe<Map<string, string>> | null = null;
+let inFlightWindowsProbes: Promise<void> | null = null;
 
 /** Expand the `%VAR%` references a REG_EXPAND_SZ value carries. */
 function expandWindowsEnv(value: string): string {
   return value.replace(/%([^%]+)%/g, (whole, name: string) => process.env[name] ?? whole);
+}
+
+const USER_SHELL_FOLDERS_REG_ARGS = [
+  "query",
+  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders",
+];
+
+function parseUserShellFoldersStdout(stdout: string): Map<string, string> {
+  const values = new Map<string, string>();
+  for (const line of stdout.split(/\r?\n/)) {
+    // "    Personal    REG_EXPAND_SZ    %USERPROFILE%\Documents"
+    const match = /^\s+(\S.*?)\s{2,}REG_(?:EXPAND_)?SZ\s{2,}(.+?)\s*$/.exec(line);
+    if (match) values.set(match[1], expandWindowsEnv(match[2]));
+  }
+  return values;
 }
 
 /**
@@ -279,21 +298,14 @@ function readUserShellFolders(): Map<string, string> {
   if (userShellFoldersProbe && now - userShellFoldersProbe.at < PLACE_PROBE_TTL_MS) {
     return userShellFoldersProbe.value;
   }
-  const values = new Map<string, string>();
+  let values = new Map<string, string>();
   try {
-    const probe = spawnSync(
-      "reg.exe",
-      [
-        "query",
-        "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders",
-      ],
-      { encoding: "utf8", timeout: 4_000, windowsHide: true },
-    );
-    for (const line of (probe.stdout ?? "").split(/\r?\n/)) {
-      // "    Personal    REG_EXPAND_SZ    %USERPROFILE%\Documents"
-      const match = /^\s+(\S.*?)\s{2,}REG_(?:EXPAND_)?SZ\s{2,}(.+?)\s*$/.exec(line);
-      if (match) values.set(match[1], expandWindowsEnv(match[2]));
-    }
+    const probe = spawnSync("reg.exe", USER_SHELL_FOLDERS_REG_ARGS, {
+      encoding: "utf8",
+      timeout: 4_000,
+      windowsHide: true,
+    });
+    values = parseUserShellFoldersStdout(probe.stdout ?? "");
   } catch {
     /* reg.exe missing or blocked — the $HOME-relative fallback still works */
   }
@@ -367,6 +379,35 @@ const DRIVE_TYPE_LABELS: Record<number, string> = {
   6: "RAM Disk",
 };
 
+const DRIVE_LABELS_POWERSHELL_ARGS = [
+  "-NoProfile",
+  "-NonInteractive",
+  "-Command",
+  // -InputObject @(...) keeps a single-drive machine an array instead of
+  // collapsing to a bare object the way a piped ConvertTo-Json would.
+  "ConvertTo-Json -Compress -InputObject @(Get-CimInstance -ClassName Win32_LogicalDisk | Select-Object DeviceID,VolumeName,DriveType)",
+];
+
+function parseDriveLabelsStdout(stdout: string): Map<string, string> {
+  const labels = new Map<string, string>();
+  const parsed: unknown = JSON.parse(stdout.trim() || "[]");
+  for (const row of Array.isArray(parsed) ? parsed : [parsed]) {
+    if (!row || typeof row !== "object") continue;
+    const { DeviceID, VolumeName, DriveType } = row as {
+      DeviceID?: unknown;
+      VolumeName?: unknown;
+      DriveType?: unknown;
+    };
+    if (typeof DeviceID !== "string") continue;
+    const label =
+      (typeof VolumeName === "string" && VolumeName.trim()) ||
+      (typeof DriveType === "number" ? DRIVE_TYPE_LABELS[DriveType] : undefined) ||
+      "Disk";
+    labels.set(`${DeviceID}\\`.toUpperCase(), label);
+  }
+  return labels;
+}
+
 /**
  * Volume label per drive root (`C:\` → "Local Disk", `D:\` → "Games"), so the
  * sidebar reads like Explorer's instead of listing bare letters. Node exposes
@@ -376,40 +417,69 @@ const DRIVE_TYPE_LABELS: Record<number, string> = {
 function readDriveLabels(): Map<string, string> {
   const now = Date.now();
   if (driveLabelProbe && now - driveLabelProbe.at < PLACE_PROBE_TTL_MS) return driveLabelProbe.value;
-  const labels = new Map<string, string>();
+  let labels = new Map<string, string>();
   try {
-    const probe = spawnSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        // -InputObject @(...) keeps a single-drive machine an array instead of
-        // collapsing to a bare object the way a piped ConvertTo-Json would.
-        "ConvertTo-Json -Compress -InputObject @(Get-CimInstance -ClassName Win32_LogicalDisk | Select-Object DeviceID,VolumeName,DriveType)",
-      ],
-      { encoding: "utf8", timeout: 8_000, windowsHide: true },
-    );
-    const parsed: unknown = JSON.parse(probe.stdout?.trim() || "[]");
-    for (const row of Array.isArray(parsed) ? parsed : [parsed]) {
-      if (!row || typeof row !== "object") continue;
-      const { DeviceID, VolumeName, DriveType } = row as {
-        DeviceID?: unknown;
-        VolumeName?: unknown;
-        DriveType?: unknown;
-      };
-      if (typeof DeviceID !== "string") continue;
-      const label =
-        (typeof VolumeName === "string" && VolumeName.trim()) ||
-        (typeof DriveType === "number" ? DRIVE_TYPE_LABELS[DriveType] : undefined) ||
-        "Disk";
-      labels.set(`${DeviceID}\\`.toUpperCase(), label);
-    }
+    const probe = spawnSync("powershell.exe", DRIVE_LABELS_POWERSHELL_ARGS, {
+      encoding: "utf8",
+      timeout: 8_000,
+      windowsHide: true,
+    });
+    labels = parseDriveLabelsStdout(probe.stdout ?? "");
   } catch {
     /* PowerShell or CIM unavailable — unlabeled rows are still navigable */
   }
   driveLabelProbe = { at: now, value: labels };
   return labels;
+}
+
+/**
+ * Populate the Windows known-folder registry and drive-label caches off the
+ * Node event loop (in parallel) so HTTP handlers like `/api/fs-browse?places=1`
+ * never stall active SSE streams on `spawnSync("reg.exe")` / `spawnSync("powershell.exe")`.
+ */
+export async function warmWindowsBrowseProbesAsync(): Promise<void> {
+  if (process.platform !== "win32") return;
+  const now = Date.now();
+  const needShellFolders = !userShellFoldersProbe || now - userShellFoldersProbe.at >= PLACE_PROBE_TTL_MS;
+  const needDriveLabels = !driveLabelProbe || now - driveLabelProbe.at >= PLACE_PROBE_TTL_MS;
+  if (!needShellFolders && !needDriveLabels) return;
+  if (inFlightWindowsProbes) return inFlightWindowsProbes;
+
+  const task = Promise.all([
+    needShellFolders
+      ? execFileAsync("reg.exe", USER_SHELL_FOLDERS_REG_ARGS, {
+          encoding: "utf8",
+          timeout: 4_000,
+          windowsHide: true,
+        })
+          .then(({ stdout }) => {
+            userShellFoldersProbe = { at: Date.now(), value: parseUserShellFoldersStdout(stdout ?? "") };
+          })
+          .catch(() => {
+            userShellFoldersProbe = { at: Date.now(), value: new Map<string, string>() };
+          })
+      : Promise.resolve(),
+    needDriveLabels
+      ? execFileAsync("powershell.exe", DRIVE_LABELS_POWERSHELL_ARGS, {
+          encoding: "utf8",
+          timeout: 8_000,
+          windowsHide: true,
+        })
+          .then(({ stdout }) => {
+            driveLabelProbe = { at: Date.now(), value: parseDriveLabelsStdout(stdout ?? "") };
+          })
+          .catch(() => {
+            driveLabelProbe = { at: Date.now(), value: new Map<string, string>() };
+          })
+      : Promise.resolve(),
+  ])
+    .then(() => undefined)
+    .finally(() => {
+      if (inFlightWindowsProbes === task) inFlightWindowsProbes = null;
+    });
+
+  inFlightWindowsProbes = task;
+  return task;
 }
 
 /** Volume roots as sidebar places: "Local Disk (C:)" on win32, "/" elsewhere. */
