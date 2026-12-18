@@ -68,63 +68,56 @@ export function safeUnlisten(un: (() => void) | undefined): void {
  * mount load is the caller's job — this hook only fires on RE-focus.
  */
 type FocusListener = () => void;
-type FocusHub = {
+type NativeFocusHub = {
   listeners: Set<FocusListener>;
   detach: () => void;
 };
-const focusHubsByWindow = new WeakMap<object, FocusHub>();
+const nativeFocusHubsByWindow = new WeakMap<object, NativeFocusHub>();
 
-function subscribeFocusHub(listener: FocusListener): () => void {
-  if (typeof window === "undefined") return () => {};
+/**
+ * One Tauri `tauri://focus` listener shared by every caller: each `listen` is
+ * a call into the native shell, so it is registered once, not per caller.
+ * Only the native event is shared. The web listeners stay per caller, in the
+ * order each caller mounts: a surface that reads in its own visibilitychange
+ * handler and joins that read from its poll needs its handler to run first,
+ * and one shared web listener added by an earlier caller ran ahead of it
+ * (issue 7148: the Coding Desk read its change list three times).
+ */
+function subscribeNativeFocus(listener: FocusListener): () => void {
   const win = window;
-  const doc = typeof document !== "undefined" ? document : null;
-  let hub = focusHubsByWindow.get(win);
+  let hub = nativeFocusHubsByWindow.get(win);
   if (!hub) {
     let disposed = false;
     const listeners = new Set<FocusListener>();
-    const run = () => {
-      for (const fn of [...listeners]) fn();
-    };
-    const onVisible = () => {
-      if (doc && doc.visibilityState === "visible") run();
-    };
-    window.addEventListener("focus", run);
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisible);
-    }
-
     let unlisten: (() => void) | undefined;
-    if (isTauri()) {
-      void (async () => {
-        try {
-          const { getCurrentWindow } = await import("@tauri-apps/api/window");
-          const un = await getCurrentWindow().listen("tauri://focus", () => run());
-          if (disposed) safeUnlisten(un);
-          else unlisten = un;
-        } catch {
-          /* Tauri window API unavailable — the web listeners still cover most cases. */
-        }
-      })();
-    }
-
+    void (async () => {
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const un = await getCurrentWindow().listen("tauri://focus", () => {
+          for (const fn of [...listeners]) fn();
+        });
+        if (disposed) safeUnlisten(un);
+        else unlisten = un;
+      } catch {
+        /* Tauri window API unavailable — the web listeners still cover most cases. */
+      }
+    })();
     hub = {
       listeners,
       detach: () => {
         disposed = true;
-        win.removeEventListener("focus", run);
-        doc?.removeEventListener("visibilitychange", onVisible);
         safeUnlisten(unlisten);
       },
     };
-    focusHubsByWindow.set(win, hub);
+    nativeFocusHubsByWindow.set(win, hub);
   }
   hub.listeners.add(listener);
   const currentHub = hub;
   return () => {
     currentHub.listeners.delete(listener);
     if (currentHub.listeners.size === 0) {
-      if (focusHubsByWindow.get(win) === currentHub) {
-        focusHubsByWindow.delete(win);
+      if (nativeFocusHubsByWindow.get(win) === currentHub) {
+        nativeFocusHubsByWindow.delete(win);
       }
       currentHub.detach();
     }
@@ -143,12 +136,23 @@ export function useRefreshOnFocus(
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
-    const onFocusSignal = () => {
+    const run = () => {
       const now = Date.now();
       if (!shouldRefresh(lastRef.current, now, minIntervalMs)) return;
       lastRef.current = now;
       runRefreshSafely(refreshRef.current);
     };
-    return subscribeFocusHub(onFocusSignal);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    window.addEventListener("focus", run);
+    document.addEventListener("visibilitychange", onVisible);
+    let unsubscribeNative = () => {};
+    if (isTauri()) unsubscribeNative = subscribeNativeFocus(run);
+    return () => {
+      window.removeEventListener("focus", run);
+      document.removeEventListener("visibilitychange", onVisible);
+      unsubscribeNative();
+    };
   }, [enabled, minIntervalMs]);
 }

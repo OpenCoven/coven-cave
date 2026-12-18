@@ -63,10 +63,11 @@ test("the open chat's text is asked for first", async ({ page }) => {
 
   // The list of chats is still on its way.
   await expect.poll(() => asked.includes("/api/chat/conversation/s-first"), { timeout: 30_000 }).toBe(true);
-  // Only the look of the page goes ahead of it. A browser sends six requests at
-  // once, so a later place would wait behind the whole start-up batch.
+  // Only the page's own reads, made before the workspace mounts, go ahead of
+  // it: its look and the old-Home check. How many of them arrive first varies.
   const place = asked.indexOf("/api/chat/conversation/s-first");
-  expect(place).toBeLessThan(6);
+  const PAGE_READS = new Set(["/api/preferences", "/api/preferences/backdrop", "/api/theme", "/api/profile", "/api/profile/avatar", "/api/cave-home-migration"]);
+  expect(asked.slice(0, place).filter((path) => !PAGE_READS.has(path))).toEqual([]);
   for (const path of ["/api/projects", "/api/familiars", "/api/sessions/list"]) {
     await expect.poll(() => asked.indexOf(path), { message: path, timeout: 30_000 }).toBeGreaterThan(place);
   }
@@ -74,12 +75,24 @@ test("the open chat's text is asked for first", async ({ page }) => {
   await expect(page.getByText("The demo is ready.")).toBeVisible({ timeout: 30_000 });
 });
 
-test("a page without an open chat asks for no chat", async ({ page }) => {
+test("a page without an open chat asks for no chat before the list of chats", async ({ page }) => {
+  // Once the list arrives, Chat resumes the last chat and reads it. That read
+  // is meant to wait for the list, so the list is held: until it answers,
+  // nothing may ask for a chat.
+  let release = () => {};
+  const listReady = new Promise<void>((resolve) => { release = resolve; });
   const asked: string[] = [];
-  await openChat(page, "unused", Promise.resolve(), asked);
+  await openChat(page, "unused", listReady, asked);
+  // Let the first page finish its own start-up, so none of it is counted below.
+  for (const path of ["/api/chat/conversation/s-first", "/api/sessions/list"]) {
+    await expect.poll(() => asked.includes(path), { message: path, timeout: 30_000 }).toBe(true);
+  }
   await page.evaluate(() => history.replaceState(null, "", "/?mode=home"));
   asked.length = 0;
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect.poll(() => asked.includes("/api/sessions/list"), { timeout: 30_000 }).toBe(true);
+  for (const path of ["/api/projects", "/api/familiars", "/api/sessions/list"]) {
+    await expect.poll(() => asked.includes(path), { message: path, timeout: 30_000 }).toBe(true);
+  }
   expect(asked.filter((path) => path.startsWith("/api/chat/conversation/"))).toEqual([]);
+  release();
 });
