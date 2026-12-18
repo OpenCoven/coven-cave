@@ -171,6 +171,11 @@ export function ProjectsPage({
   const route = projectsState.loading && projects.length === 0
     ? INDEX_ROUTE
     : resolveProjectsRoute(requestedRoute, knownIds);
+  // Undo of a just-added project leaves its page only if you are still on it.
+  const routeProjectRef = useRef<string | null>(null);
+  useEffect(() => {
+    routeProjectRef.current = route.projectId ?? null;
+  }, [route.projectId]);
 
   const [view, setView] = useState<IndexView>("rows");
   // The layout Access returns to; Access itself is a separate mode (#6843).
@@ -514,6 +519,8 @@ export function ProjectsPage({
     setQuery("");
     setFilter("all");
     setFlashId(created.id);
+    // A new project opens on its own page (issue 7164).
+    openProject(created.id);
     announce(`Project added.${note}`);
     setToast({
       id: Date.now(),
@@ -522,6 +529,7 @@ export function ProjectsPage({
         void (async () => {
           const ok = await projectsState.deleteProject(created.id);
           void grantsState.reload();
+          if (ok && routeProjectRef.current === created.id) history.show("");
           announce(ok ? `${created.name} removed from the registry.` : "Couldn’t undo. Remove the project from its Settings tab.", ok ? "polite" : "assertive");
         })();
       },
@@ -585,6 +593,7 @@ export function ProjectsPage({
   const toastNode = toast ? (
     <UndoToast
       key={toast.id}
+      icon="ph:check-circle"
       message={toast.message}
       onUndo={() => {
         toast.undo();

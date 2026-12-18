@@ -164,14 +164,23 @@
 }
 
 /* ---- Shared undo toast ---- */
+/* issue 7164: the Notice underneath is a flex row, which set the message and
+   the countdown side by side; stack them so the message keeps the width and
+   the countdown runs along the bottom edge. Sized to its sentence, up to the
+   viewport less a margin, like the save toast below. */
 .ui-undo-toast {
   position: fixed;
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 200;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: max-content;
   min-width: 280px;
-  max-width: 420px;
+  max-width: min(420px, calc(100% - var(--space-8)));
+  padding: 0;
   border-radius: var(--radius-control);
   border: 1px solid var(--border-strong);
   background: var(--glass-elevated);
@@ -181,16 +190,22 @@
   animation: ui-undo-toast-enter 0.18s var(--ease-decelerate, ease-out);
 }
 
+/* issue 7164: below 1024px the shell shows its bottom tab bar (60px plus its
+   safe-area padding, as notification-bell.css measures it); rest above it. */
+@media (max-width: 1023px) {
+  .ui-undo-toast {
+    bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + var(--space-3));
+  }
+}
+
 @keyframes ui-undo-toast-enter {
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
-/* issue 7164: wrap a long sentence rather than clip it and Undo with it.
-   Notice is a flex row, so the content needs its own room to shrink. */
+/* issue 7164: wrap a long sentence rather than clip it and Undo with it. */
 .ui-undo-toast__content {
   display: flex;
-  flex: 1;
   min-width: 0;
   align-items: center;
   gap: var(--space-2);

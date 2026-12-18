@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Issue 7164: the undo toast sits inside Notice, a flex row. Without a
-// min-width its content row grew to the sentence's full width, the toast
-// clipped it at 420px, and Undo went with the clipped part.
+// Issue 7164: the undo toast sits inside Notice, a flex row that set the
+// message and the countdown bar side by side. The bar squeezed the message,
+// which clipped it and Undo with it, and was squeezed to nothing itself.
 const css = readFileSync(new URL("../../styles/globals/shared-pickers-and-toasts.css", import.meta.url), "utf8");
 const rule = (selector) => {
   const start = css.indexOf(`\n${selector} {`);
@@ -13,10 +13,12 @@ const rule = (selector) => {
   return css.slice(start, css.indexOf("}", start) + 1);
 };
 
-test("the toast's content row may shrink to the toast's width", () => {
-  const content = rule(".ui-undo-toast__content");
-  assert.match(content, /flex: 1;/);
-  assert.match(content, /min-width: 0;/);
+test("the message sits over the countdown, not beside it", () => {
+  const toast = rule(".ui-undo-toast");
+  assert.match(toast, /flex-direction: column;/);
+  assert.match(toast, /align-items: stretch;/);
+  assert.match(toast, /padding: 0;/);
+  assert.match(rule(".ui-undo-toast__content"), /min-width: 0;/);
 });
 
 test("a long sentence wraps instead of running under the edge", () => {

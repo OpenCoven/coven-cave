@@ -485,7 +485,8 @@ test("the New project dialog infers, then asks, and validates politely", async (
   await dialog.getByRole("button", { name: "Add project" }).click();
 
   await expect(dialog).toHaveCount(0);
-  await expect(projectRow(page, "Grimoire")).toBeVisible();
+  // A new project opens on its own page (issue 7164).
+  await expect(page.getByRole("heading", { level: 2, name: "Grimoire" })).toBeVisible();
   expect(store.requests.find((r) => r.path === "/api/projects")?.body).toMatchObject({
     name: "Grimoire",
     root: "/workspace/grimoire-app",
@@ -496,8 +497,10 @@ test("the New project dialog infers, then asks, and validates politely", async (
     access: "write",
   });
 
-  // Undo takes the registration back.
+  // Undo takes the registration back and returns to the list.
   await page.getByRole("status").filter({ hasText: "Added Grimoire." }).getByRole("button", { name: /Undo/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+  await expect(projectRow(page, "Coven Cave")).toBeVisible();
   await expect(projectRow(page, "Grimoire")).toHaveCount(0);
   expect(store.projects.some((p) => p.name === "Grimoire")).toBe(false);
 });
@@ -544,6 +547,65 @@ test("Choose folder opens the folder window on top of New project, and Escape cl
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("grimoire");
   await expect(dialog.getByRole("button", { name: "Add project" })).toBeEnabled();
 });
+
+test("Undo after moving on to another project leaves you there", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire");
+  await dialog.getByRole("button", { name: "Add project" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "grimoire" })).toBeVisible();
+  const toList = () => page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "Projects" }).click();
+  await toList();
+  await openProject(page, "Atlas");
+  await page.getByRole("status").filter({ hasText: "Added grimoire." }).getByRole("button", { name: /Undo/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Atlas" })).toBeVisible();
+  await toList();
+  await expect(projectRow(page, "Coven Cave")).toBeVisible();
+  await expect(projectRow(page, "grimoire")).toHaveCount(0);
+});
+
+for (const [caseLabel, reply, expected] of [
+  ["a refused grant", { status: 503, json: { ok: false, error: "unavailable" } }, "Access wasn’t granted"],
+  ["a private-state folder", { status: 409, json: { ok: false, code: "cave_private_state_write", error: "This folder holds Cave’s private state." } }, "access here is Read only"],
+] as const) {
+  test(`after ${caseLabel}, the confirmation wraps and keeps Undo in view`, async ({ page }) => {
+    await openProjectsPage(page);
+    // Refuse only the Full grant, so the private-state case's Read retry goes through.
+    await page.route("**/api/project-grants**", (route) =>
+      route.request().method() === "POST" && route.request().postDataJSON()?.access === "write" ? route.fulfill(reply) : route.fallback());
+    await page.getByRole("button", { name: "New project" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire");
+    // The grant is offered once the roster has loaded.
+    await expect(dialog.getByText("Who can work here?")).toBeVisible();
+    await dialog.getByRole("button", { name: "Add project" }).click();
+    const toast = page.getByRole("status").filter({ hasText: "Added grimoire." });
+    await expect(toast).toBeVisible();
+    const undo = toast.getByRole("button", { name: /Undo/ });
+    await expect(undo).toBeVisible();
+    const t = (await toast.boundingBox())!;
+    const u = (await undo.boundingBox())!;
+    expect(u.x + u.width, "Undo inside the toast").toBeLessThanOrEqual(t.x + t.width);
+    const label = toast.locator(".ui-undo-toast__label");
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(label).toContainText(expected);
+    // The whole toast stays on screen, and the countdown runs under the
+    // message rather than squeezing beside it.
+    const view = page.viewportSize()!;
+    expect(t.y).toBeGreaterThanOrEqual(0);
+    expect(t.y + t.height).toBeLessThanOrEqual(view.height);
+    expect(t.x).toBeGreaterThanOrEqual(0);
+    expect(t.x + t.width).toBeLessThanOrEqual(view.width);
+    const l = (await label.boundingBox())!;
+    const bar = (await toast.locator(".ui-undo-toast__progress").boundingBox())!;
+    expect(bar.y).toBeGreaterThanOrEqual(l.y + l.height);
+    expect(bar.x - t.x, "the countdown starts at the toast's left edge").toBeLessThanOrEqual(2);
+    // On a phone it rests above the bottom tabs, not over them.
+    const tabs = page.locator(".mobile-bottom-tabs");
+    if (await tabs.isVisible()) expect(t.y + t.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
+  });
+}
 
 test("a typed name survives clearing the folder, and the access line follows the choice", async ({ page }) => {
   await openProjectsPage(page);
