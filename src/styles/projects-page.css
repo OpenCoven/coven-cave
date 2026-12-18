@@ -156,6 +156,12 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+/* With no toolbar under it (the welcome, a load), the header keeps its own room
+   above the line (issue 7164). */
+.cave-projects__head[data-bare] {
+  padding-bottom: var(--space-5);
+}
+
 .cave-projects__head-row {
   display: flex;
   align-items: flex-end;
@@ -189,6 +195,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  /* Stays at the right edge when the filters are hidden (issue 7164). */
+  margin-left: auto;
   padding-bottom: var(--space-2);
 }
 
@@ -675,6 +683,11 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* The status keeps the right edge whether or not a count sits before it (issue 7164). */
+.cave-projects__card-foot .cave-projects__status {
+  margin-left: auto;
 }
 
 .cave-projects__card-meta {
@@ -2069,6 +2082,11 @@
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
+  }
+
+  /* View matches the search beside it, a full touch target (issue 7164). */
+  .cave-projects__view .standard-select-trigger {
+    min-height: var(--touch-target);
   }
 
   /* Set on the rows, not the page: a container query cannot restyle its own container. */

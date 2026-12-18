@@ -55,6 +55,8 @@ export type ProjectDetailProps = {
   pendingKeys: ReadonlySet<string>;
   accessBusy: boolean;
   accessUnavailable: boolean;
+  /** True until the first read of project access has come back. */
+  accessLoading: boolean;
   writeBlocked: boolean;
   /** This project's chats a person can open, newest first. */
   chats: readonly SessionRow[];
@@ -129,7 +131,7 @@ export function ProjectDetail(props: ProjectDetailProps) {
         : null;
   const chatBlockedId = `${idPrefix}-chat-blocked`;
   // A confirmed project nobody can work in leads with that one step (issue 7164).
-  const needsAccess = Boolean(project.rootRealpath) && !props.accessUnavailable && !chatFamiliarId;
+  const needsAccess = Boolean(project.rootRealpath) && !props.accessUnavailable && !props.accessLoading && !chatFamiliarId;
   const starters = useMemo<ChatStarter[]>(() => reach
     .map((cell) => ({ familiar: familiarById.get(cell.familiarId), canEdit: cell.state === "write" }))
     .filter((starter): starter is ChatStarter => Boolean(starter.familiar))
@@ -142,6 +144,12 @@ export function ProjectDetail(props: ProjectDetailProps) {
   const goTab = (next: ProjectTab) => {
     if (next !== "tasks") setTaskFilter(null);
     props.onTab(next);
+  };
+  // The header's access step hides on the Access tab, so focus moves to that
+  // tab rather than falling back to the page (issue 7164).
+  const chooseAccess = () => {
+    goTab("access");
+    document.getElementById(`${idPrefix}-tab-access`)?.focus();
   };
   // The same three blocks as New chat's, each with its fix.
   const chatBlock: ChatBlock | null = !chatBlocked ? null : {
@@ -237,7 +245,7 @@ export function ProjectDetail(props: ProjectDetailProps) {
                 variant="primary"
                 size="sm"
                 leadingIcon={needsAccess ? "ph:users-three" : "ph:plus-bold"}
-                onClick={needsAccess ? () => goTab("access") : newTask}
+                onClick={needsAccess ? chooseAccess : newTask}
               >
                 {needsAccess ? "Choose who can work here" : "New task"}
               </Button>

@@ -513,7 +513,9 @@ export function ProjectsPage({
         }
       }
       publishProjectAccessChanged(created.id);
-      void grantsState.reload();
+      // Land with the new grant already read, so the page never asks for the
+      // access just chosen (issue 7164).
+      await grantsState.reload();
     }
     setDialogOpen(false);
     setQuery("");
@@ -629,6 +631,7 @@ export function ProjectsPage({
           pendingKeys={pendingKeys}
           accessBusy={pendingKeys.size > 0}
           accessUnavailable={grantsState.data === null && grantsState.failed}
+          accessLoading={grantsState.data === null && !grantsState.failed}
           writeBlocked={snapshot.privateStateProjectIds.has(project.id)}
           chats={projectChats}
           tasks={projectTasks}
@@ -722,7 +725,7 @@ export function ProjectsPage({
 
   return (
     <div className="cave-projects" data-projects-route="index">
-      <header className="cave-projects__head">
+      <header className="cave-projects__head" data-bare={hasProjects ? undefined : true}>
         <div className="cave-projects__head-row">
           <div className="cave-projects__head-text">
             <h2 className="cave-projects__title">Projects</h2>

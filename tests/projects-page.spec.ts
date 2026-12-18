@@ -565,6 +565,51 @@ test("Undo after moving on to another project leaves you there", async ({ page }
   await expect(projectRow(page, "grimoire")).toHaveCount(0);
 });
 
+test("a project added with access lands ready to chat, never asking for access first", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog", { name: "New project" });
+  await dialog.getByRole("textbox", { name: "Folder" }).fill("/workspace/grimoire");
+  await expect(dialog.getByText("Who can work here?")).toBeVisible();
+  // A slow re-read of the grants after the grant itself.
+  await page.route("**/api/project-grants**", async (route) => {
+    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fallback();
+  });
+  await dialog.getByRole("button", { name: "Add project" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "grimoire" })).toBeVisible();
+  const actions = page.locator(".cave-projects__actions");
+  expect(await actions.getByRole("button", { name: "Choose who can work here" }).count(), "never asks on arrival").toBe(0);
+  await expect(actions.getByRole("button", { name: "New chat" })).toBeEnabled();
+});
+
+test("a project opened before access has loaded never asks for access", async ({ page }) => {
+  await openProjectsPage(page);
+  await page.route("**/api/project-grants**", async (route) => {
+    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.fallback();
+  });
+  // A fresh visit, so the grants are read again (?mode= applies once per load).
+  await page.goto("/?mode=projects");
+  await expect(page.locator(".cave-projects")).toBeVisible({ timeout: 180_000 });
+  await openProject(page, "Coven Cave");
+  const actions = page.locator(".cave-projects__actions");
+  expect(await actions.getByRole("button", { name: "Choose who can work here" }).count(), "not while loading").toBe(0);
+  await expect(actions.getByRole("button", { name: "New chat" })).toBeEnabled({ timeout: 10_000 });
+});
+
+test("a grid card with nothing to count keeps its status at the right", async ({ page }) => {
+  await openProjectsPage(page);
+  await chooseView(page, "Grid");
+  const statusInset = async (name: string) => {
+    const card = page.locator(".cave-projects__card", { has: page.getByRole("button", { name, exact: true }) });
+    const c = (await card.boundingBox())!;
+    const s = (await card.locator(".cave-projects__card-foot .cave-projects__status").boundingBox())!;
+    return c.x + c.width - (s.x + s.width);
+  };
+  expect(Math.abs((await statusInset("Atlas")) - (await statusInset("Coven Cave")))).toBeLessThanOrEqual(2);
+});
+
 for (const [caseLabel, reply, expected] of [
   ["a refused grant", { status: 503, json: { ok: false, error: "unavailable" } }, "Access wasn’t granted"],
   ["a private-state folder", { status: 409, json: { ok: false, code: "cave_private_state_write", error: "This folder holds Cave’s private state." } }, "access here is Read only"],
@@ -657,6 +702,12 @@ test("a failed load says so and recovers on Retry; an empty registry invites the
   const rest = (await welcome.boundingBox())!;
   expect(Math.abs((rest.x + rest.width / 2) - (floor.x + floor.width / 2))).toBeLessThan(4);
   expect(rest.y - floor.y, "not stuck to the header").toBeGreaterThan(40);
+  // The title never sits on the header's line.
+  const head = page.locator(".cave-projects__head");
+  const title = (await page.locator(".cave-projects__title").boundingBox())!;
+  const headBox = (await head.boundingBox())!;
+  const ruled = await head.evaluate((el) => getComputedStyle(el).borderBottomWidth !== "0px");
+  if (ruled) expect(headBox.y + headBox.height - (title.y + title.height), "room above the line").toBeGreaterThanOrEqual(12);
   await page.getByRole("main").getByRole("button", { name: "New project" }).last().click();
   await expect(page.getByRole("dialog")).toContainText("New project");
 });
@@ -679,6 +730,12 @@ test("filters hide when every project is in the same state", async ({ page }) =>
   await openProjectsPage(page, { projects: seedProjects().filter((p) => ["repo-atlas", "repo-ui"].includes(p.id)) });
   await expect(page.locator(".cave-projects__row:not(.cave-projects__row--head)")).toHaveCount(2);
   await expect(page.getByRole("tablist", { name: "Filter projects by status" })).toHaveCount(0);
+  // Search and View keep their place at the right, as when the filters show.
+  if (!isPhone(page)) {
+    const view = (await viewMenu(page).boundingBox())!;
+    const add = (await page.getByRole("main").getByRole("button", { name: "New project" }).boundingBox())!;
+    expect(Math.abs((view.x + view.width) - (add.x + add.width))).toBeLessThanOrEqual(2);
+  }
 });
 
 test("on a phone the search and View share one row", async ({ page }) => {
@@ -687,6 +744,7 @@ test("on a phone the search and View share one row", async ({ page }) => {
   const search = (await page.getByRole("searchbox", { name: "Filter projects" }).boundingBox())!;
   const view = (await viewMenu(page).boundingBox())!;
   expect(Math.abs((search.y + search.height / 2) - (view.y + view.height / 2))).toBeLessThanOrEqual(4);
+  expect(view.height, "View is a full touch target").toBeGreaterThanOrEqual(44);
   expect(await page.locator(".cave-projects").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   // Its menu stays on screen, with every choice whole.
   await viewMenu(page).click();
@@ -844,8 +902,11 @@ test("a project nobody can work in leads with Choose who can work here, once", a
   await expect(page.getByRole("button", { name: "Choose who can work here" })).toHaveCount(1);
   await expect(firstChat(page)).toContainText("Choose who can work here to start chatting.");
   await expect(page.getByText("Familiars here")).toHaveCount(0);
-  await actions.getByRole("button", { name: "Choose who can work here" }).click();
+  // From the keyboard, focus lands on the Access tab rather than the page.
+  await actions.getByRole("button", { name: "Choose who can work here" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: /^Access/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /^Access/ })).toBeFocused();
   await page.getByRole("group", { name: "Set every familiar’s own grant" }).getByRole("button", { name: "Full" }).click();
   await page.getByRole("tab", { name: /^Overview/ }).click();
   await expect(actions.getByRole("button", { name: "New chat" })).toBeEnabled();
@@ -870,7 +931,7 @@ test("a project with no chats names who will work there and starts with them", a
   if (isPhone(page)) {
     // Measure once the panel's slide-in settles: mid-slide, a fractional
     // offset can read a 44px box as 43.99997.
-    await page.getByRole("tabpanel").evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+    await page.getByRole("tabpanel").evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
     const box = (await card.getByRole("button", { name: / instead/ }).boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
