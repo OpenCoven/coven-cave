@@ -720,6 +720,9 @@ test("a project with no chats names who will work there and starts with them", a
   const inner = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(inner).toBeLessThanOrEqual(0);
   if (isPhone(page)) {
+    // Measure once the panel's slide-in settles: mid-slide, a fractional
+    // offset can read a 44px box as 43.99997.
+    await page.getByRole("tabpanel").evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
     const box = (await card.getByRole("button", { name: / instead/ }).boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
