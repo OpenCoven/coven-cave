@@ -320,7 +320,7 @@ export function FamiliarsView({
               type="button"
               onClick={() => setCreateOpen(true)}
               title="Open the summoning circle"
-              className="focus-ring inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-2.5 text-[length:var(--text-xs)] font-medium text-[var(--bg-base)] hover:opacity-90"
+              className="focus-ring cave-action-primary inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[length:var(--text-xs)] font-medium"
             >
               <Icon name="ph:magic-wand-fill" width={12} />
               Summon familiar
