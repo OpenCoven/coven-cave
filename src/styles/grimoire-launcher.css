@@ -660,15 +660,8 @@
   cursor: pointer;
 }
 
-.gl-primary-action {
-  border: 1px solid var(--accent-presence);
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
-}
+/* Painted by .cave-action-primary (issue 7116). */
 
-.gl-primary-action:hover {
-  background: var(--accent-presence-hover);
-}
 
 .gl-quiet-action {
   border: 1px solid var(--border-hairline);

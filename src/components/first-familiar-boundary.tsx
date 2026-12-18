@@ -50,10 +50,23 @@ function CheckFirstFamiliar() {
   const generation = useRef(0);
   const refresh = useCallback(async (): Promise<Familiar[] | null> => {
     const current = ++generation.current;
+    const failed = (status?: number, reason?: unknown) => {
+      if (current !== generation.current) return null;
+      showedSetup.current = true;
+      let guidance = "Check your connection and retry.";
+      if (status === 503 && reason === "local_daemon_offline") {
+        guidance = "The local Coven daemon is offline. On the computer running Cave, open a terminal and run “coven daemon start”. Then retry.";
+      } else if ((status === 401 || status === 403) && reason === "unauthorized") {
+        guidance = "Reconnect to the hub or run setup again, then retry.";
+      }
+      setError(`Couldn’t load your familiars. ${guidance}`);
+      setState("required");
+      return null;
+    };
     try {
       const response = await fetch("/api/familiars", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const data = await response.json();
-      if (!response.ok || !data.ok || !Array.isArray(data.familiars)) throw new Error("Cave couldn’t verify your familiars. Check the local connection and retry.");
+      if (!response.ok || data?.ok !== true || !Array.isArray(data.familiars)) return failed(response.status, data?.reason);
       if (current !== generation.current) return null;
       setError("");
       if (data.familiars.some((f: Familiar) => typeof f?.id === "string" && f.id.trim())) {
@@ -65,12 +78,7 @@ function CheckFirstFamiliar() {
       }
       return data.familiars;
     } catch {
-      if (current === generation.current) {
-        showedSetup.current = true;
-        setError("Couldn’t load your familiars");
-        setState("required");
-      }
-      return null;
+      return failed();
     }
   }, [recordAdmission]);
   useEffect(() => { void refresh(); return () => { generation.current++; }; }, [refresh]);

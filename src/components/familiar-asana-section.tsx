@@ -180,7 +180,7 @@ export function FamiliarAsanaSection({ familiar }: { familiar: ResolvedFamiliar 
               type="button"
               onClick={() => void connect()}
               disabled={!pat.trim() || connecting}
-              className="familiar-asana__connect-btn focus-ring"
+              className="familiar-asana__connect-btn cave-action-primary focus-ring"
             >
               {connecting ? "Verifying…" : "Connect"}
             </button>
