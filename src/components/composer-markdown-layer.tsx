@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import {
+  composerDecorationText,
   decorateComposerMarkdown,
+  groupComposerFences,
   type ComposerDecoration,
 } from "@/lib/composer-markdown-decorations";
 import {
   METRIC_PROBE_SAMPLE,
   MIRRORED_LAYER_STYLE_PROPERTIES,
   composerLayerAligned,
+  composerLayerTolerance,
   emphasisIsMetricSafe,
 } from "@/lib/composer-markdown-layer";
 
@@ -30,6 +33,14 @@ export type ComposerMarkdownLayerProps = {
 function tokenClassName(decoration: ComposerDecoration): string {
   const inline = `cave-md-tok cave-md-tok--${decoration.kind}`;
   return decoration.block ? `${inline} cave-md-blk--${decoration.block}` : inline;
+}
+
+function DecorationRuns({ decorations }: { decorations: ComposerDecoration[] }) {
+  return decorations.map((decoration, index) => (
+    <span key={index} className={tokenClassName(decoration)}>
+      {decoration.text}
+    </span>
+  ));
 }
 
 /**
@@ -60,6 +71,14 @@ export function ComposerMarkdownLayer({
     () => decorations.some((d) => d.kind !== "text" || d.block !== undefined),
     [decorations],
   );
+
+  const groups = useMemo(() => groupComposerFences(decorations), [decorations]);
+  // The layer ends with one extra line break (see below). When the draft ends
+  // inside a code block, that line is the block's, so the container holds it.
+  const lastGroup = groups.at(-1);
+  const endsInFence =
+    lastGroup?.type === "fence" &&
+    (!lastGroup.closed || !composerDecorationText(lastGroup.decorations).endsWith("\n"));
 
   /** Copy the textarea's resolved text metrics onto the layer. */
   const mirrorStyles = useCallback(() => {
@@ -121,7 +140,9 @@ export function ComposerMarkdownLayer({
     layer.style.height = `${textarea.offsetHeight}px`;
     layer.scrollTop = textarea.scrollTop;
     layer.scrollLeft = textarea.scrollLeft;
-    setAligned(composerLayerAligned(textarea.scrollHeight, layer.scrollHeight));
+    // The layer's inline line height is the text box's own, already mirrored.
+    const tolerance = composerLayerTolerance(textarea.scrollHeight, Number.parseFloat(layer.style.lineHeight));
+    setAligned(composerLayerAligned(textarea.scrollHeight, layer.scrollHeight, tolerance));
   }, [textareaRef]);
 
   // Mirror on mount, and again whenever the thing being mirrored can change:
@@ -196,16 +217,21 @@ export function ComposerMarkdownLayer({
       data-metric-safe={metricSafe ? "true" : "false"}
       aria-hidden="true"
     >
-      {decorations.map((decoration, index) => (
-        <span key={index} className={tokenClassName(decoration)}>
-          {decoration.text}
-        </span>
-      ))}
+      {groups.map((group, index) =>
+        group.type === "fence" ? (
+          <span key={index} className="cave-md-fence" data-label={group.label ?? undefined}>
+            <DecorationRuns decorations={group.decorations} />
+            {endsInFence && group === lastGroup ? "\n" : null}
+          </span>
+        ) : (
+          <DecorationRuns key={index} decorations={group.decorations} />
+        ),
+      )}
       {/* A trailing newline gives the draft's final empty line a line box, the
           way a textarea already reserves one. Without it the layer is one line
           short the moment the user presses Enter, and the whole thing reads as
           misaligned. */}
-      {"\n"}
+      {endsInFence ? null : "\n"}
     </div>
   );
 }
