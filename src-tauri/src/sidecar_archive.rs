@@ -102,6 +102,10 @@ impl<R> HashingReader<R> {
     fn finish(self) -> String {
         hex_digest(self.hasher.finalize())
     }
+
+    fn finish_with_inner(self) -> (String, R) {
+        (hex_digest(self.hasher.finalize()), self.inner)
+    }
 }
 
 impl<R: Read> Read for HashingReader<R> {
@@ -120,6 +124,7 @@ fn hex_digest(digest: impl AsRef<[u8]>) -> String {
         .collect()
 }
 
+#[cfg(test)]
 fn sha256_file(path: &Path) -> Result<String, String> {
     let mut file = File::open(path)
         .map_err(|error| format!("could not open sidecar archive {}: {error}", path.display()))?;

@@ -16,7 +16,7 @@ all from one native app.
 
 [**Install**](#install) · [**Features**](#what-it-does) · [**Architecture**](#architecture) · [**Development**](#development) · [**FAQ**](#faq)
 
-<img src="screenshots/home.png" alt="Coven Cave home surface" width="820">
+<img src="screenshots/home.png" alt="Starting a new chat by choosing a familiar" width="820">
 
 </div>
 

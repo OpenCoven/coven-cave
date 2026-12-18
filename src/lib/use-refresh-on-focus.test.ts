@@ -1,7 +1,9 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runRefreshSafely, shouldRefresh, safeUnlisten } from "./use-refresh-on-focus.ts";
+import { createElement } from "react";
+import { act, create } from "react-test-renderer";
+import { runRefreshSafely, shouldRefresh, safeUnlisten, useRefreshOnFocus } from "./use-refresh-on-focus.ts";
 
 // ── shouldRefresh: throttle gate ──
 assert.equal(shouldRefresh(0, 1500, 1500), true, "fires once the interval has elapsed");
@@ -61,6 +63,50 @@ assert.doesNotThrow(
   await new Promise((resolve) => setImmediate(resolve));
   process.off("unhandledRejection", onUnhandled);
   assert.equal(unhandled, undefined, "swallows the async rejection from Tauri v2's async unlisten fn");
+}
+
+// ── Each caller's web listeners keep their place (issue 7148) ──
+// A surface that reads in its own visibilitychange handler, then joins that
+// read from its focus refresh, needs its handler to run first. One shared
+// listener, added by an earlier caller, ran every refresh ahead of it.
+{
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  globalThis.window = win;
+  globalThis.document = doc;
+  const order: string[] = [];
+  function Caller({ name }: { name: string }) {
+    useRefreshOnFocus(() => { order.push(name); });
+    return null;
+  }
+  let earlier;
+  let later;
+  try {
+    await act(async () => { earlier = create(createElement(Caller, { name: "earlier refresh" })); });
+    // The later surface adds its own handler, then mounts its focus refresh.
+    doc.addEventListener("visibilitychange", () => order.push("own handler"));
+    await act(async () => { later = create(createElement(Caller, { name: "later refresh" })); });
+    doc.dispatchEvent(new Event("visibilitychange"));
+    assert.deepEqual(
+      order,
+      ["earlier refresh", "own handler", "later refresh"],
+      "each caller's refresh runs in the place its listener was added",
+    );
+
+    order.length = 0;
+    await act(async () => { later.unmount(); earlier.unmount(); });
+    doc.dispatchEvent(new Event("visibilitychange"));
+    win.dispatchEvent(new Event("focus"));
+    assert.deepEqual(order, ["own handler"], "unmounted callers leave no listener behind");
+  } finally {
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+  }
 }
 
 // ── source wiring: all three foreground signals + Tauri focus ──

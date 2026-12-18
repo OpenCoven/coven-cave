@@ -339,14 +339,14 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
                     : "gap-2 py-[6px] text-[length:var(--text-sm)]"
                 } ${
                   section === s.id && !showPicker
-                    ? "bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]"
+                    ? "bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--accent-presence)_30%,transparent)]"
                     : "text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                 }`}
               >
                 <Icon
                   name={s.icon as Parameters<typeof Icon>[0]["name"]}
                   width={showPicker ? 18 : 13}
-                  className={section === s.id && !showPicker ? "text-[var(--accent-presence-foreground)] opacity-70" : "text-[var(--text-muted)]"}
+                  className={section === s.id && !showPicker ? "text-[var(--accent-presence)]" : "text-[var(--text-muted)]"}
                 />
                 <span className="flex-1">{s.label}</span>
                 {showPicker ? (

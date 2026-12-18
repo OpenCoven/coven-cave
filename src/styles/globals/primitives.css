@@ -515,6 +515,45 @@
   cursor: default;
   pointer-events: none;
 }
+/* ---- Quiet primary (issue 7116) -----------------------------------
+   The New chat recipe for every primary action: a top-lit accent tint, one
+   accent-tinted hairline, primary ink and a soft lift, never a solid block
+   of accent. Mixed where it is used, so a subtree's own accent carries. */
+.ui-btn--primary,
+[data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]),
+.ui-icon-btn--primary,
+.vault-btn--primary,
+.cave-action-primary {
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 16%, transparent), color-mix(in oklch, var(--accent-presence) 8%, transparent));
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 7%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 16%, transparent);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    translate var(--duration-fast) var(--ease-standard);
+}
+:is(.ui-btn--primary, [data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]), .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in oklch, var(--accent-presence) 52%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 25%, transparent), color-mix(in oklch, var(--accent-presence) 14%, transparent));
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 9%, transparent),
+    0 6px 18px -10px color-mix(in oklch, var(--accent-presence) 65%, transparent);
+}
+:is(.ui-btn--primary, [data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]), .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: inset 0 1px 2px color-mix(in oklch, var(--shadow-color) 22%, transparent);
+}
+/* The glyph carries the accent; the words stay in primary ink. */
+:is(.ui-btn--primary, [data-slot="button"][data-variant="primary"], .ui-icon-btn--primary, .cave-action-primary) svg {
+  color: var(--accent-presence);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui-btn--primary, [data-slot="button"][data-variant="primary"], .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):active:not(:disabled) { translate: none; }
+}
 .ui-btn--xs { height: 22px; padding: 0 var(--space-2); font-size: var(--text-xs); gap: 4px; }
 .ui-btn--sm { height: 26px; padding: 0 10px; font-size: var(--text-xs); }
 .ui-btn--lg { height: 38px; padding: 0 var(--space-4); font-size: var(--text-md); }
@@ -525,11 +564,13 @@
    through Button/ghost, whose unlayered transparent background beats the
    Tailwind accent utilities the rows pass in — so the selected segment showed
    no selection (cave-q42g). Unlayered + !important wins the state back;
-   parity with the shared Segmented control (Corner radius). */
+   parity with the shared Segmented control (Corner radius). Since issue 7116 it
+   is the Theme toggle's tint, not a solid fill. */
 .settings-segment[aria-pressed="true"],
 .settings-segment[aria-pressed="true"]:hover {
-  background: var(--accent-presence) !important;
-  color: var(--accent-presence-foreground) !important;
+  background: color-mix(in oklch, var(--accent-presence) 20%, var(--bg-raised)) !important;
+  border-color: color-mix(in oklch, var(--accent-presence) 44%, var(--border-strong)) !important;
+  color: var(--text-primary) !important;
 }
 
 .mode-toggle__option[aria-pressed="true"] {
@@ -630,14 +671,6 @@
 }
 .ui-icon-btn--secondary:hover {
   background: var(--bg-elevated);
-}
-.ui-icon-btn--primary {
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
-}
-.ui-icon-btn--primary:hover {
-  background: var(--accent-presence-hover);
-  color: var(--accent-presence-foreground);
 }
 .ui-icon-btn:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);

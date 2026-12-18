@@ -74,9 +74,12 @@ assert.match(
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const { nodes } = postcss.parse(globals);
   const pressed = '.settings-segment[aria-pressed="true"]';
+  // #7116: the Theme toggle's tint and accent edge under primary ink, not a
+  // solid accent block.
   const declarations = [
-    ["background", "var(--accent-presence)"],
-    ["color", "var(--accent-presence-foreground)"],
+    ["background", "color-mix(in oklch, var(--accent-presence) 20%, var(--bg-raised))"],
+    ["border-color", "color-mix(in oklch, var(--accent-presence) 44%, var(--border-strong))"],
+    ["color", "var(--text-primary)"],
   ];
   for (const selector of [pressed, `${pressed}:hover`]) {
     const rule = nodes.some((node) =>
@@ -87,7 +90,7 @@ assert.match(
         ),
       ),
     );
-    assert.ok(rule, `${selector} uses the unlayered accent fill and foreground over Button/ghost`);
+    assert.ok(rule, `${selector} uses the unlayered accent tint, edge and ink over Button/ghost`);
   }
 }
 
