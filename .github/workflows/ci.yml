@@ -134,7 +134,12 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: ./.github/actions/setup-cave-node
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Enable Corepack (pnpm)
+        run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
         env:
