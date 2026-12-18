@@ -16,7 +16,7 @@ type MemoryRowItemProps = {
   age: string;
   /** On the timeline (#7095) a row is a point on the day's line: it shows its
    *  time of day instead of an age, and leaves the folder to the reader. */
-  timeline?: { time: string; stamp: string };
+  timeline?: { title: string; time: string; stamp: string };
   selected: boolean;
   onSelect: () => void;
   onExpand: () => void;
@@ -63,7 +63,7 @@ export function MemoryRowItem({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="fm-memory-row__title block min-w-0 flex-1 truncate" title={row.title}>
-              {row.title}
+              {timeline?.title ?? row.title}
             </span>
             {timeline ? (
               <time className="fm-memory-row__age shrink-0" dateTime={row.sortTime} title={timeline.stamp}>{timeline.time}</time>

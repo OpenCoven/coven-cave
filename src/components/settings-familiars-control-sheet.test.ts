@@ -50,11 +50,14 @@ assert.match(
   "Grimoire file state comes from the real familiar contract route",
 );
 
-assert.match(settings, /<VaultPanel familiarId=\{familiar\.id\}/, "Vault receives the selected familiar scope");
-assert.match(vault, /export function VaultPanel\(\{ familiarId \}/, "Vault accepts a familiar scope");
+assert.match(settings, /<VaultPanel familiarId=\{familiar\.id\} familiarName=\{familiar\.display_name\}/, "Vault receives the selected familiar, by id and name");
+assert.match(vault, /export function VaultPanel\(\{ familiarId, familiarName \}/, "Vault accepts a familiar scope");
 assert.match(vault, /method: "PATCH"/, "Familiar Vault grants update scope without rewriting or deleting the secret");
 assert.match(vault, /Grant to familiar/, "Familiar Vault can grant an existing scoped key");
 assert.match(vault, /Revoke from familiar/, "Familiar Vault can revoke only the selected familiar's grant");
+// #7112: the change is a visible word beside the key, and who can use it is a sentence.
+assert.match(vault, /\{granted \? "Revoke" : "Grant"\}\s*<\/Button>/);
+assert.match(vault, /"Every familiar can use this"/);
 assert.match(
   vault,
   /familiarId \?[\s\S]*?updateFamiliarGrant[\s\S]*?:[\s\S]*?handleDelete/,
