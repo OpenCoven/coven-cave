@@ -129,6 +129,31 @@ against that release's `SHA256SUMS`.
 Windows on ARM and Linux on ARM do not currently have published desktop
 artifacts.
 
+#### Start the Linux AppImage
+
+Use a graphical desktop with GTK 3 and WebKitGTK 4.1. In the download directory, replace the example filename with the asset you downloaded. Compare the printed SHA-256 hash with the matching entry in the release’s `SHA256SUMS` before continuing.
+
+```sh
+app="$PWD/CovenCave_0.5.26_amd64.AppImage"
+sha256sum "$app"
+```
+
+If the checksum matches, run Cave as your regular user.
+
+```sh
+chmod u+x "$app"
+"$app"
+```
+
+If the launcher cannot load `libfuse.so.2`, use your distribution’s FUSE 2 compatibility library (for example, `libfuse2t64` on Ubuntu 26.10). Keep FUSE 3 installed. Having `fusermount3` alone does not supply this library.
+
+If you cannot mount the AppImage, run the verified download from the same terminal without FUSE. Extract into a fresh directory and keep its contents together.
+
+```sh
+mkdir -m 700 cave-extracted && cd cave-extracted &&
+  "$app" --appimage-extract && ./squashfs-root/AppRun
+```
+
 ### iOS
 
 The native iOS client is under active development. Maintainer builds use
