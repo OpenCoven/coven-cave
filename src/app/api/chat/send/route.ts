@@ -269,6 +269,7 @@ import {
   writeAttachmentsToRuntime,
 } from "./chat-send-attachments";
 import {
+  codexSupportsAppServerStdio,
   covenRunSupportsAddDir,
   covenRunModelFlagOutcome,
   hermesChatSupportsModel,
@@ -279,6 +280,12 @@ import {
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
+import {
+  buildCodexAppServerPolicyKey,
+  getSharedCodexAppServerPool,
+  warmCodexAppServerEnabled,
+  type CodexAppServerWorker,
+} from "@/lib/server/codex-app-server-pool";
 import {
   buildWarmWorkerPolicyKey,
   getSharedHarnessWorkerPool,
@@ -2200,6 +2207,17 @@ async function postAdmittedChat(
     localRuntimePlan?.runner === "coven" &&
     isWarmStreamInputHarness(binding.harness) &&
     await probeCovenCapability(covenRunSupportsStreamJsonInput);
+  const warmCodexAppServerEligible =
+    warmCodexAppServerEnabled() &&
+    codexDirect &&
+    !sshRuntime &&
+    !metaRun &&
+    localRuntimePlan?.runner === "codex" &&
+    await codexSupportsAppServerStdio({
+      command: localRuntimePlan.command,
+      fixedArgs: localRuntimePlan.fixedArgs,
+      env: localRuntimePlan.env,
+    });
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -4271,12 +4289,18 @@ async function postAdmittedChat(
       // turn finishes and persists, bounded by the detach cap.
       let currentChild: ReturnType<typeof spawn> | null = null;
       let currentWarmWorker: WarmHarnessWorker | null = null;
+      let currentCodexWarmWorker: CodexAppServerWorker | null = null;
+      let codexAppServerFallbackUsed = false;
       let currentHermesAbort: AbortController | null = null;
       const killCurrentChild = () => {
         try {
           if (currentWarmWorker) {
             getSharedHarnessWorkerPool().destroy(currentWarmWorker, true);
             currentWarmWorker = null;
+          }
+          if (currentCodexWarmWorker) {
+            getSharedCodexAppServerPool().destroy(currentCodexWarmWorker, true);
+            currentCodexWarmWorker = null;
           }
           currentChild?.kill("SIGTERM");
           currentHermesAbort?.abort();
@@ -4824,6 +4848,202 @@ async function postAdmittedChat(
                     // one. Every research familiar step spawns through here.
                     windowsHide: true,
                   } as const;
+                  if (warmCodexAppServerEligible && !codexAppServerFallbackUsed && codexDirect) {
+                    handledByWarmWorker = true;
+                    const pool = getSharedCodexAppServerPool();
+                    const configArgs = [
+                      ...(localCodexKey && !wrappedCodexKey ? codexKeyConfigArgs : []),
+                      ...(localCodexConfigArgs ?? []),
+                    ];
+                    const permissionMode: "read" | "full" = body.permissionMode === "read" ? "read" : "full";
+                    const policyKey = buildCodexAppServerPolicyKey({
+                      harness: binding.harness,
+                      familiarId: body.familiarId,
+                      cwd: spawnOptions.cwd,
+                      command: localPlan.command,
+                      fixedArgs: localPlan.fixedArgs,
+                      configArgs,
+                      permissionMode,
+                      grantDirs,
+                      runtimeAccessFingerprint,
+                      env: launchEnv,
+                    });
+                    const resumeThreadId =
+                      spawnArgs[0] === "exec" && spawnArgs[1] === "resume" && typeof spawnArgs[2] === "string"
+                        ? spawnArgs[2]
+                        : null;
+                    const conversationKeys = [
+                      body.sessionId,
+                      existingConversation?.harnessSessionId,
+                      codexSessionId,
+                      sessionId,
+                    ];
+                    if (freshNativeSessionRequired || !resumeThreadId) {
+                      pool.evictKeys(conversationKeys, false);
+                    }
+                    const turnParams = {
+                      prompt: apiPrompt,
+                      resumeThreadId,
+                      cwd: spawnOptions.cwd,
+                      model: codexDirectLaunchModel ?? null,
+                      effort: forwardReasoning ?? null,
+                      readOnly: permissionMode === "read",
+                      grantDirs,
+                    };
+                    const handleCodexWarmStderr = (data: Buffer) => {
+                      const text = stripAnsi(data.toString("utf8"));
+                      if (RESUME_ERR_RE.test(text)) resumeFailed = true;
+                      for (const line of text.split(/\r?\n/)) {
+                        const trimmed = line.trim();
+                        if (!trimmed) continue;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
+                        recordUsageLimit(trimmed);
+                        stderrTail.push(trimmed);
+                        if (stderrTail.length > STDERR_KEEP) stderrTail.shift();
+                      }
+                    };
+                    const turnCallbacks = {
+                      onSession: (threadId: string) => {
+                        codexSessionId = threadId;
+                        if (!sessionId) announceSession(threadId);
+                      },
+                      onTextDelta: (delta: string) => {
+                        assistantText += delta;
+                        push({ kind: "assistant_chunk", text: delta });
+                      },
+                      onReasoning: (event: { id: string; phase: "running" | "complete"; text: string }) => {
+                        observeReasoning(event);
+                      },
+                      onToolStart: (event: { id: string; name: string; input: unknown }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const input = formatToolInputValue(event.input);
+                        const started = toolTracker.envelopeToolStart(event.id, event.name, input, assistantText.length);
+                        if (started) push({ kind: "tool_use", ...started });
+                        else {
+                          const updated = toolTracker.envelopeToolInput(event.id, input);
+                          if (updated) push({ kind: "tool_use", ...updated });
+                        }
+                        const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
+                        if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
+                      },
+                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const started = toolTracker.envelopeToolUse(
+                          event.id,
+                          event.name,
+                          formatToolInputValue(event.input),
+                          assistantText.length,
+                        );
+                        if (started) push({ kind: "tool_use", ...started });
+                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError);
+                        if (ended) push({ kind: "tool_use", ...ended });
+                      },
+                      onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => {
+                        result = { ...result, usage: parseStreamJsonUsage(usage) };
+                      },
+                      onFailure: (message: string) => {
+                        if (RESUME_ERR_RE.test(message)) resumeFailed = true;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(message, binding.harness)?.kind);
+                        recordUsageLimit(message);
+                        result = { ...result, is_error: true };
+                        recordStdoutErrorTail("Codex reported a failure event", true);
+                      },
+                      onStderr: handleCodexWarmStderr,
+                    };
+                    const onCodexAbort = () => {
+                      armDetachKill();
+                    };
+                    req.signal.addEventListener("abort", onCodexAbort, { once: true });
+                    void (async () => {
+                      let fallBackToExec = false;
+                      try {
+                        let worker: CodexAppServerWorker | null = null;
+                        if (!freshNativeSessionRequired && resumeThreadId) {
+                          worker = pool.checkout(conversationKeys, policyKey);
+                        }
+                        if (worker) {
+                          currentCodexWarmWorker = worker;
+                          currentChild = worker.child;
+                          const warmOutcome = await worker.runTurn(turnParams, turnCallbacks);
+                          if (!warmOutcome.completed && !warmOutcome.receivedAnyOutput && !runHandle.stopRequested) {
+                            pool.destroy(worker, true);
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            worker = null;
+                          } else {
+                            if (warmOutcome.durationMs !== undefined) result.duration_ms = warmOutcome.durationMs;
+                            if (warmOutcome.completed && !result.is_error && !runHandle.stopRequested && !resumeFailed && !worker.isClosed) {
+                              pool.park(worker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                              pushProgress("harness-start", `${binding.harness} warm turn finished`, "done", undefined, Date.now() - attemptStartedAt);
+                            } else {
+                              if (!warmOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                              pool.destroy(worker, true);
+                              pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                            }
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            return;
+                          }
+                        }
+
+                        // Cold miss: spawn a persistent `codex app-server --stdio` worker.
+                        let freshWorker: CodexAppServerWorker;
+                        try {
+                          freshWorker = pool.spawnWorker({
+                            command: localPlan.command,
+                            fixedArgs: localPlan.fixedArgs,
+                            configArgs,
+                            cwd: spawnOptions.cwd,
+                            env: launchEnv,
+                            policyKey,
+                            launcherCleanup: launcher?.cleanup,
+                          });
+                        } catch {
+                          launcher?.cleanup();
+                          fallBackToExec = true;
+                          return;
+                        }
+                        currentCodexWarmWorker = freshWorker;
+                        currentChild = freshWorker.child;
+                        const coldOutcome = await freshWorker.runTurn(turnParams, turnCallbacks);
+                        if (!coldOutcome.completed && !coldOutcome.receivedAnyOutput && !runHandle.stopRequested && !resumeFailed) {
+                          // Fail-closed: if app-server init/RPC failed before emitting
+                          // any output, transparently fall back to `codex exec --json`.
+                          pool.destroy(freshWorker, true);
+                          if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                          if (currentChild === freshWorker.child) currentChild = null;
+                          fallBackToExec = true;
+                          return;
+                        }
+                        if (coldOutcome.durationMs !== undefined) result.duration_ms = coldOutcome.durationMs;
+                        if (
+                          coldOutcome.completed &&
+                          !result.is_error &&
+                          !runHandle.stopRequested &&
+                          !resumeFailed &&
+                          !freshWorker.isClosed &&
+                          Boolean(body.sessionId || codexSessionId || sessionId || existingConversation?.harnessSessionId)
+                        ) {
+                          pool.park(freshWorker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                        } else {
+                          if (!coldOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                          pool.destroy(freshWorker, true);
+                        }
+                        pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                        if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                        if (currentChild === freshWorker.child) currentChild = null;
+                      } finally {
+                        req.signal.removeEventListener("abort", onCodexAbort);
+                        if (fallBackToExec) {
+                          codexAppServerFallbackUsed = true;
+                          void runAttempt(spawnArgs, apiPrompt, true).then(resolve, resolve);
+                        } else {
+                          resolve();
+                        }
+                      }
+                    })();
+                    return null;
+                  }
                   if (warmCovenStreamEligible && !openCodeDirect) {
                     handledByWarmWorker = true;
                     const pool = getSharedHarnessWorkerPool();
