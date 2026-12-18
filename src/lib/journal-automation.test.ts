@@ -11,11 +11,13 @@ import {
   JOURNAL_ROUTINE_PROMPT_MARKER,
   JOURNAL_ROUTINE_PROMPT_VERSION,
   JOURNAL_STAGGER_HOURS,
+  journalContextCommand,
   journalRoutineId,
   parseJournalRRule,
   suggestedJournalHour,
 } from "./journal-automation.ts";
 import { JOURNAL_FORMAT_RULES } from "./journal-prompt.ts";
+import { JOURNAL_CONTEXT_SCRIPT, installRoutineScript } from "./server/routine-scripts.ts";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,24 +71,32 @@ assert.ok(
   "a coven's familiars don't all land on the same hour",
 );
 
-// ── The routine prompt (v3): yesterday, grounded, bounded to entry files ─────
+// ── The routine prompt (v4): one simple command, bounded to entry files ─────
+const SCRIPT = "/Users/val/.coven/cave/routine-scripts/journal-context.sh";
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 {
-  const prompt = buildJournalRoutinePrompt({
+  const input = {
     familiarId: "astra",
     familiarName: "Astra",
     journalDir: "/Users/val/.coven/journal/familiars/astra/",
     workspaceDir: "/Users/val/.coven/workspaces/familiars/astra",
     boardPath: "/Users/val/.coven/cave/board.json",
-  });
+    contextScriptPath: SCRIPT,
+  };
+  const prompt = buildJournalRoutinePrompt(input);
+  const command = `${SCRIPT} astra /Users/val/.coven/journal/familiars/astra /Users/val/.coven/workspaces/familiars/astra /Users/val/.coven/cave/board.json`;
+  assert.equal(journalContextCommand(input), command, "plain words, trailing slash trimmed, no quoting needed");
   assert.match(prompt, /^You are Astra, writing yesterday's entry in your own journal\./, "speaks as the familiar, about yesterday");
-  assert.match(prompt, /JD='\/Users\/val\/\.coven\/journal\/familiars\/astra';/, "names the exact journal dir (trailing slash trimmed, shell-quoted)");
+  const blocks = [...prompt.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+  assert.deepEqual(blocks, [command], "exactly one shell block, and it is the one command");
+  for (const compound of [/\$\(/, /\$\{/, /;\s/, /\|/, /&&/, /\bfor\b/, /\bjq\b/]) {
+    assert.doesNotMatch(blocks[0], compound, `the command has no ${compound} for a permission checker to refuse`);
+  }
   assert.match(prompt, /`\/Users\/val\/\.coven\/journal\/familiars\/astra\/<day>\.md`/, "names the exact entry path");
   assert.match(prompt, /"HUMAN" means a person wrote it: never touch it/, "never overwrites a person's entry");
-  assert.match(prompt, /coven sessions --all --json \| jq -r --arg fid 'astra'/, "reads its own sessions from the ledger");
-  assert.match(prompt, /'\/Users\/val\/\.coven\/cave\/board\.json'/, "reads the board cards it touched");
-  assert.match(prompt, /find '\/Users\/val\/\.coven\/workspaces\/familiars\/astra' -type f -newermt/, "reads its workspace changes");
-  assert.equal(prompt.match(/\nJD=/g)?.length, 3, "every shell block sets its own variables (each call starts a fresh shell)");
-  assert.match(prompt, /Never invent activity\./, "claims must trace to the commands' output");
+  assert.match(prompt, /prints a line starting `failed:` or exits non-zero, reply `failed: <what failed>; nothing written` and stop/, "stops on the script's own failure");
+  assert.match(prompt, /Never invent activity\./, "claims must trace to the command's output");
+  assert.match(prompt, /No web, no MCP tools, no subagents/);
   assert.match(prompt, /At most one backfill per run\./, "heals at most one missed day per run");
   assert.match(prompt, /A quiet day: no sessions, board cards, or workspace changes\./, "an empty day still gets a one-line entry");
   assert.match(prompt, /Never call a day with activity quiet\./);
@@ -101,36 +111,46 @@ assert.ok(
   assert.match(prompt, /Write no other file: do not create, edit, or delete anything else/, "never touches any other file");
   assert.match(prompt, /do not commit/, "never commits");
   assert.ok(prompt.endsWith(JOURNAL_ROUTINE_PROMPT_MARKER), "carries the version marker");
-  assert.equal(JOURNAL_ROUTINE_PROMPT_VERSION, 3);
+  assert.equal(JOURNAL_ROUTINE_PROMPT_VERSION, 4);
+  assert.match(JOURNAL_ROUTINE_PROMPT_MARKER, /instructions v4\)$/);
+
 }
 {
-  const prompt = buildJournalRoutinePrompt({ familiarId: "nova", journalDir: "/j/familiars/nova" });
+  const prompt = buildJournalRoutinePrompt({ familiarId: "nova", journalDir: "/j/familiars/nova", contextScriptPath: SCRIPT });
   assert.match(prompt, /^You are nova,/, "falls back to the id without a display name");
-  assert.match(prompt, /echo 'no board'/, "works without a known board");
-  assert.match(prompt, /echo 'no workspace'/, "works without a known workspace path");
+  assert.match(prompt, new RegExp(`${escapeRegExp(SCRIPT)} nova /j/familiars/nova - -\\n`), "a missing workspace and board are passed as -");
   assert.match(prompt, /reflectedBy: nova\n/, "attributes the entry to the familiar id, not the display name");
 }
 {
-  const prompt = buildJournalRoutinePrompt({ familiarId: "o'brien", journalDir: "/j/it's" });
-  assert.match(prompt, /JD='\/j\/it'\\''s';/, "quotes are escaped for the shell");
-  assert.match(prompt, /--arg fid 'o'\\''brien'/);
+  const input = { familiarId: "o'brien", journalDir: "/j/it's", contextScriptPath: SCRIPT };
+  assert.equal(journalContextCommand(input), `${SCRIPT} 'o'\\''brien' '/j/it'\\''s' - -`, "quotes are escaped for the shell");
 }
 
-// ── The prompt's shell steps run, and print what the model needs ─────────────
-// Executes each ```sh block exactly as the routine will, against a scratch
-// journal, a fake `coven` on PATH, and a board file.
-test("the prompt's shell steps run in bash and zsh against fixtures", () => {
-  const jq = spawnSync("jq", ["--version"]);
-  if (jq.status !== 0) return; // jq is a documented prerequisite of the routine
+// ── The embedded script: safe to embed, read-only, fails loudly ──────────────
+assert.match(JOURNAL_CONTEXT_SCRIPT.content, /^#!\/bin\/sh\n/);
+assert.ok(!JOURNAL_CONTEXT_SCRIPT.content.includes("${") && !JOURNAL_CONTEXT_SCRIPT.content.includes("`"), "nothing String.raw could interpolate");
+assert.doesNotMatch(JOURNAL_CONTEXT_SCRIPT.content, /\b(rm|mv|cp|curl|wget|tee|touch|mkdir)\b|>\s*"?\$|>>/, "writes nothing and uses no network");
+
+// ── The command runs, and prints what the model needs ────────────────────────
+// Installs the embedded script into a scratch dir and runs the prompt's one
+// command exactly as written, against a scratch journal, a fake `coven` on
+// PATH, and a board file.
+test("the prompt's one command runs in bash and zsh against fixtures", async (t) => {
+  // jq is a documented prerequisite of the routine; report the gap, don't pass silently.
+  if (spawnSync("jq", ["--version"]).status !== 0) {
+    t.skip("jq is not installed");
+    return;
+  }
   const root = mkdtempSync(path.join(tmpdir(), "journal-prompt-"));
   try {
     const journal = path.join(root, "journal");
     const workspace = path.join(root, "workspace");
     const bin = path.join(root, "bin");
     for (const dir of [journal, workspace, bin]) mkdirSync(dir, { recursive: true });
+    const script = await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, path.join(root, "routine-scripts"));
     const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
     const at = (n, hm) => `${day(n)}T${hm}:00.123Z`;
-    writeFileSync(path.join(journal, `${day(2)}.md`), "---\nreflectedBy: astra\ngeneratedAt: 2026-01-01T00:00:00Z\n---\n\nTwo days ago, generated.\n");
+    writeFileSync(path.join(journal, `${day(2)}.md`), "---\nreflectedBy: astra\ngeneratedAt: 2026-01-01T00:00:00Z\n---\n\nTwo days ago, generated.\nfailed: to sleep early, a person's note\n");
     writeFileSync(path.join(journal, `${day(3)}.md`), "---\nreflectedBy: astra\n---\n\nWritten by a person.\n");
     writeFileSync(path.join(workspace, "notes.md"), "touched yesterday");
     const yesterdayNoon = new Date(`${day(1)}T12:00:00Z`);
@@ -154,35 +174,110 @@ test("the prompt's shell steps run in bash and zsh against fixtures", () => {
         { familiarId: "nova", updatedAt: at(1, "13:00"), status: "doing", title: "Not mine" },
       ],
     }));
-    const prompt = buildJournalRoutinePrompt({ familiarId: "astra", journalDir: journal, workspaceDir: workspace, boardPath: board });
+    const input = { familiarId: "astra", journalDir: journal, workspaceDir: workspace, boardPath: board, contextScriptPath: script };
+    const prompt = buildJournalRoutinePrompt(input);
     const blocks = [...prompt.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
-    assert.equal(blocks.length, 3, "three shell steps");
+    assert.deepEqual(blocks, [journalContextCommand(input)], "one shell step");
+    const before = JSON.stringify(spawnSync("ls", ["-lAR", root], { encoding: "utf8" }).stdout);
     for (const shell of ["bash", "zsh"]) {
       if (spawnSync(shell, ["-c", "true"]).status !== 0) continue;
-      const run = (script) => {
-        const res = spawnSync(shell, ["-c", script], { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}` } });
-        assert.equal(res.stderr, "", `${shell}: no errors`);
-        return res.stdout;
-      };
-      const [dates, ledger, activity] = blocks.map(run);
-      assert.match(dates, new RegExp(`DATE=${day(1)} FROM=${day(4)} NOW=\\d{4}-`), `${shell}: DATE is yesterday`);
-      assert.match(dates, new RegExp(`${day(1)}: missing`), `${shell}: yesterday is writable`);
-      assert.match(dates, new RegExp(`${day(2)}: generated`), `${shell}: a generated entry is recognised`);
-      assert.match(dates, new RegExp(`${day(3)}: HUMAN`), `${shell}: a person's entry is recognised`);
-      assert.match(dates, new RegExp(`${day(4)}: missing`));
-      assert.match(dates, new RegExp(`PREV=.*${day(2)}\\.md\\n+Two days ago, generated\\.`), `${shell}: the previous entry's body is shown`);
-      assert.match(ledger, new RegExp(`== ${day(1)}: 2 sessions, 1 failed`), `${shell}: own sessions counted, the routine's own runs excluded`);
-      assert.match(ledger, /1x \d\d:\d\d \(untitled run\) \[failed\]/, `${shell}: boilerplate titles are labelled`);
-      assert.match(ledger, /Fix the flaky test \[completed\]/);
-      assert.doesNotMatch(ledger, /Not mine|Too old|routine run/, `${shell}: other familiars and old days are left out`);
-      assert.match(activity, new RegExp(`== ${day(1)}: 1 board cards touched`), `${shell}: board cards counted`);
-      assert.match(activity, /\[blocked\] NEEDS-HUMAN Ship the journal fix -> Val reviews the PR BLOCKED-BY card-9/);
-      assert.match(activity, /workspace\/notes\.md/, `${shell}: workspace changes listed`);
-      assert.doesNotMatch(activity, /today\.md/, `${shell}: today's changes wait for tomorrow's run`);
+      const res = spawnSync(shell, ["-c", blocks[0]], { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}` } });
+      assert.equal(res.status, 0, `${shell}: exits 0`);
+      assert.equal(res.stderr, "", `${shell}: no errors`);
+      const out = res.stdout;
+      for (const heading of ["DATES", "ENTRIES", "PREV", "SESSIONS", "BOARD", "FILES"]) {
+        assert.match(out, new RegExp(`^== ${heading}$`, "m"), `${shell}: prints the ${heading} block`);
+      }
+      assert.match(out, new RegExp(`DATE=${day(1)} FROM=${day(4)} NOW=\\d{4}-`), `${shell}: DATE is yesterday`);
+      assert.match(out, new RegExp(`${day(1)}: missing`), `${shell}: yesterday is writable`);
+      assert.match(out, new RegExp(`${day(2)}: generated`), `${shell}: a generated entry is recognised`);
+      assert.match(out, new RegExp(`${day(3)}: HUMAN`), `${shell}: a person's entry is recognised`);
+      assert.match(out, new RegExp(`${day(4)}: missing`));
+      assert.match(out, new RegExp(`PREV=.*${day(2)}\\.md\\n+   Two days ago, generated\\.`), `${shell}: the previous entry's body is shown, indented`);
+      assert.doesNotMatch(out, /^failed:/m, `${shell}: an entry's own "failed:" line can't read as a script failure`);
+      assert.match(out, new RegExp(`== ${day(1)}: 2 sessions, 1 failed`), `${shell}: own sessions counted, the routine's own runs excluded`);
+      assert.match(out, /1x \d\d:\d\d \(untitled run\) \[failed\]/, `${shell}: boilerplate titles are labelled`);
+      assert.match(out, /Fix the flaky test \[completed\]/);
+      assert.doesNotMatch(out, /Not mine|Too old|routine run/, `${shell}: other familiars and old days are left out`);
+      assert.match(out, new RegExp(`== ${day(1)}: 1 board cards touched`), `${shell}: board cards counted`);
+      assert.match(out, /\[blocked\] NEEDS-HUMAN Ship the journal fix -> Val reviews the PR BLOCKED-BY card-9/);
+      assert.match(out, /workspace\/notes\.md/, `${shell}: workspace changes listed`);
+      assert.doesNotMatch(out, /today\.md/, `${shell}: today's changes wait for tomorrow's run`);
     }
+    assert.equal(JSON.stringify(spawnSync("ls", ["-lAR", root], { encoding: "utf8" }).stdout), before, "the command wrote nothing");
+
+    // A configured board or workspace that is missing says so, unlike "none configured".
+    const absent = spawnSync(script, ["astra", journal, path.join(root, "gone"), path.join(root, "gone.json")], { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(absent.status, 0);
+    assert.match(absent.stdout, /^board not found: .*gone\.json$/m);
+    assert.match(absent.stdout, /^workspace not found: .*gone$/m);
+    assert.doesNotMatch(absent.stdout, /^no (board|workspace)$/m);
+
+    // Its own errors: one `failed:` line and a non-zero exit.
+    const failing = (args, env = {}) => spawnSync(script, args, { encoding: "utf8", env: { ...process.env, TZ: "UTC", PATH: `${bin}:${process.env.PATH}`, ...env } });
+    for (const [args, env, reason] of [
+      [["astra"], {}, /^failed: usage: /],
+      [["astra", path.join(root, "absent")], {}, /^failed: journal directory not found: /],
+      [["bad id", journal], {}, /^failed: invalid familiar id$/],
+    ]) {
+      const res = failing(args, env);
+      assert.notEqual(res.status, 0);
+      assert.match(res.stdout.trim().split("\n").at(-1), reason);
+    }
+    writeFileSync(path.join(bin, "coven"), "#!/bin/sh\nexit 3\n", { mode: 0o755 });
+    const broken = failing(["astra", journal, "-", "-"]);
+    assert.notEqual(broken.status, 0, "a failing session ledger fails the script");
+    assert.equal(broken.stdout.trim().split("\n").at(-1), "failed: coven sessions --all --json failed");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("installRoutineScript writes the script once, executable, and replaces a changed copy", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "routine-scripts-"));
+  try {
+    const dir = path.join(root, "routine-scripts");
+    const target = await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir);
+    assert.equal(target, path.join(dir, "journal-context.sh"));
+    const { readFileSync, statSync } = await import("node:fs");
+    assert.equal(readFileSync(target, "utf8"), JOURNAL_CONTEXT_SCRIPT.content);
+    assert.equal(statSync(target).mode & 0o777, 0o755);
+    const first = statSync(target).mtimeMs;
+    await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir);
+    assert.equal(statSync(target).mtimeMs, first, "an identical copy is left alone");
+    writeFileSync(target, "#!/bin/sh\necho tampered\n");
+    await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir);
+    assert.equal(readFileSync(target, "utf8"), JOURNAL_CONTEXT_SCRIPT.content, "a changed copy is replaced");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("concurrent installs of the same script all succeed", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "routine-scripts-"));
+  try {
+    const dir = path.join(root, "routine-scripts");
+    const targets = await Promise.all(Array.from({ length: 8 }, () => installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir)));
+    assert.deepEqual(new Set(targets), new Set([path.join(dir, "journal-context.sh")]));
+    const { readFileSync, readdirSync } = await import("node:fs");
+    assert.equal(readFileSync(targets[0], "utf8"), JOURNAL_CONTEXT_SCRIPT.content);
+    assert.deepEqual(readdirSync(dir), ["journal-context.sh"], "no temporary file is left behind");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a path with a space is single-quoted as one word", () => {
+  const command = journalContextCommand({
+    familiarId: "astra",
+    journalDir: "/Users/val/Library/Application Support/Cave/journal/",
+    workspaceDir: "/Users/val/My Work",
+    contextScriptPath: "/Users/val/.coven/cave/routine-scripts/journal-context.sh",
+  });
+  assert.equal(
+    command,
+    "/Users/val/.coven/cave/routine-scripts/journal-context.sh astra '/Users/val/Library/Application Support/Cave/journal' '/Users/val/My Work' -",
+  );
 });
 
 console.log("journal-automation.test.ts: ok");
