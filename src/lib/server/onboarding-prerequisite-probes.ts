@@ -78,12 +78,45 @@ async function linuxRecoveryHint(): Promise<string> {
         : family.includes("arch")
           ? LINUX_DESKTOP_RECOVERY_PACKAGES.arch
           : null;
-    if (packages) return `Install the distribution packages: ${packages.join(", ")}, then relaunch Cave.`;
+    if (packages) return `Install ${packages.join(" and ")} and relaunch Cave.`;
   } catch {
     // A container or minimal distro may not expose os-release. Fall through to
     // the manifest's platform-neutral recovery guidance.
   }
-  return "Install your distribution's GTK 3, WebKitGTK 4.1, and FUSE/AppImage runtime packages, then relaunch Cave.";
+  return "Install your distribution's GTK 3 and WebKitGTK 4.1 packages, then relaunch Cave.";
+}
+
+async function linuxLibraryCache(): Promise<string> {
+  // Desktop launchers often omit sbin. Skip login-shell discovery and its PATH cache.
+  const { stdout } = await execFileAsync("ldconfig", ["-p"], {
+    env: { NODE_ENV: process.env.NODE_ENV, PATH: "/usr/sbin:/sbin:/usr/bin:/bin" },
+    timeout: PROBE_TIMEOUT_MS,
+  });
+  return stdout;
+}
+
+export async function probeLinuxDesktop(
+  session: string | undefined,
+  readLibraries = linuxLibraryCache,
+): Promise<Pick<PrerequisiteProbeResult, "state" | "detail">> {
+  if (!session) return { state: "fail", detail: "Open Cave from a graphical Linux session using X11 or Wayland." };
+
+  let listing: string;
+  try {
+    listing = await readLibraries();
+  } catch {
+    return { state: "unknown", detail: "Cave could not query the Linux library cache. Check the desktop prerequisites for your distribution." };
+  }
+  const names = listing.split("\n").map((line) => line.trimStart().split(/\s/, 1)[0]);
+  if (!names.some((name) => name === "libwebkit2gtk-4.1.so" || name.startsWith("libwebkit2gtk-4.1.so."))) {
+    return { state: "fail", detail: `WebKitGTK 4.1 was not found in the library cache. ${await linuxRecoveryHint()}` };
+  }
+
+  // An extracted AppImage needs no mount. A listed library alone cannot prove one works.
+  const fuse = names.includes("libfuse.so.2")
+    ? "The library cache lists libfuse.so.2. AppImage mounting was not tested."
+    : "The library cache does not list libfuse.so.2. If the AppImage cannot start, install the FUSE 2 compatibility library or extract the AppImage.";
+  return { state: "pass", detail: `WebKitGTK 4.1 detected. ${fuse}` };
 }
 
 async function desktopNativeProbe(definition: PrerequisiteDefinition): Promise<Pick<PrerequisiteProbeResult, "state" | "detail">> {
@@ -106,21 +139,7 @@ async function desktopNativeProbe(definition: PrerequisiteDefinition): Promise<P
     }
   }
   if (definition.id === "linux-desktop-runtime") {
-    const session = process.env.WAYLAND_DISPLAY || process.env.DISPLAY;
-    try {
-      const { stdout } = await execFileAsync("ldconfig", ["-p"], { windowsHide: true, timeout: PROBE_TIMEOUT_MS });
-      const webkit = /libwebkit2gtk-4\.1/i.test(stdout);
-      const fuse = await commandPath("fusermount3") ?? await commandPath("fusermount");
-      if (!webkit || !session) {
-        const reason = !session
-          ? "No supported graphical Linux session was detected."
-          : "WebKitGTK 4.1 is missing; Cave cannot render onboarding.";
-        return { state: "fail", detail: `${reason} ${await linuxRecoveryHint()}` };
-      }
-      return { state: "pass", detail: `GTK/WebKit desktop runtime${fuse ? " and FUSE support" : ""} detected.` };
-    } catch {
-      return { state: "unknown", detail: "Linux runtime libraries could not be queried; use the distribution recovery instructions before relaunching Cave." };
-    }
+    return probeLinuxDesktop(process.env.WAYLAND_DISPLAY || process.env.DISPLAY);
   }
   return { state: "pass", detail: "Native app runtime and writable user-data location are available." };
 }
