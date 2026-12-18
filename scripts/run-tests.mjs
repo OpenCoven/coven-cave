@@ -1002,6 +1002,7 @@ export const SUITES = {
     "src/components/project-tree-keynav.test.ts",
     "src/components/a11y-audit-fixes.test.ts",
     "src/components/quiet-primary-buttons.test.ts",
+    "src/components/first-chat-starters.test.ts",
     "src/components/evals-removal.test.ts",
     "src/components/debug-pane.test.ts",
     "src/components/workspace-mode-fade.test.ts",
