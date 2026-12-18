@@ -105,7 +105,7 @@ export function selectedSpecFiles(value) {
 }
 
 // Playwright reads a file argument as a regular expression on the path.
-const fileFilter = file => `${file.replace(/[.]/g, "\\.")}$`;
+const fileFilter = file => `${file.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}$`;
 
 // Playwright drops a file argument that no project owns when another one
 // matches, and the setup projects alone make a non-empty plan. Neither may
