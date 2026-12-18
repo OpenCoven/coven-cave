@@ -214,13 +214,7 @@ export function ProjectDetail(props: ProjectDetailProps) {
               size="sm"
               onClick={props.onTogglePin}
             />
-            {needsAccess ? (
-              tab !== "access" ? (
-                <Button variant="primary" size="sm" leadingIcon="ph:users-three" onClick={() => goTab("access")}>
-                  Choose who can work here
-                </Button>
-              ) : null
-            ) : (
+            {needsAccess ? null : (
               <>
                 <Button
                   variant="ghost"
@@ -234,10 +228,19 @@ export function ProjectDetail(props: ProjectDetailProps) {
                   New chat
                 </Button>
                 {chatBlocked ? <span id={chatBlockedId} className="sr-only">{chatBlocked}</span> : null}
-                <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" onClick={newTask}>
-                  New task
-                </Button>
               </>
+            )}
+            {/* The header's one primary action: the access step while nobody can
+                work here, otherwise New task (issue 7164). */}
+            {needsAccess && tab === "access" ? null : (
+              <Button
+                variant="primary"
+                size="sm"
+                leadingIcon={needsAccess ? "ph:users-three" : "ph:plus-bold"}
+                onClick={needsAccess ? () => goTab("access") : newTask}
+              >
+                {needsAccess ? "Choose who can work here" : "New task"}
+              </Button>
             )}
           </div>
         </div>
