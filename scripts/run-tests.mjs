@@ -341,6 +341,8 @@ export const SUITES = {
     "src/lib/session-finished-inbox.test.ts",
     "src/lib/session-finished-inbox-emit.test.ts",
     "src/lib/project-permissions.test.ts",
+    "src/lib/project-sources.test.ts",
+    "src/components/projects/project-sources-tab.test.ts",
     "src/lib/cave-private-state-grants.test.ts",
     "src/lib/cave-private-state-paths.test.ts",
     "src/lib/project-grant-audit.test.ts",
@@ -1854,6 +1856,7 @@ export const SUITES = {
     "src/lib/process-execution.test.ts",
     "src/lib/process-boundary-contracts.test.ts",
     "src/app/api/projects/route.test.ts",
+    "src/app/api/projects/[id]/sources/route.integration.test.ts",
     "src/app/api/projects/route-pin.integration.test.ts",
     "src/app/api/coven/exec/route.test.ts",
     "src/lib/coven-daemon.test.ts",
@@ -2441,6 +2444,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/app/api/projects/[id]/sources/route.integration.test.ts",
   "src/lib/agy-bin.test.ts",
   "src/lib/server/agy-models.test.ts",
   "src/lib/server/agy-quota.test.ts",

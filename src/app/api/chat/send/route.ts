@@ -156,6 +156,8 @@ import { buildPromptWithCovenIdentityCanon } from "@/lib/coven-identity-canon";
 import { buildPromptWithDeliveryEvidenceContract } from "@/lib/delivery-evidence-contract";
 import { buildFamiliarContractContext, buildPromptWithFamiliarContract, familiarContractNotice } from "@/lib/server/familiar-contract-context";
 import { buildPromptWithKnowledgeVault, listCollections, readKnowledgeVaultForPrompt } from "@/lib/server/knowledge-vault";
+import { buildPromptWithProjectSources, canUseProjectSources } from "@/lib/project-sources";
+import { listProjectSources } from "@/lib/server/project-sources-store";
 import { parseAgentAttachments } from "@/lib/server/agent-attachments";
 import {
   tryRegisterChatRun,
@@ -1992,6 +1994,20 @@ async function postAdmittedChat(
   const knowledgeVaultCollectionsPromise = skipKnowledgeVault
     ? Promise.resolve([])
     : listCollections();
+  // Project sources — the project's shared familiar knowledge base. Only a
+  // familiar holding Full (write) access to this chat's project receives
+  // them; Read access or no grant gets nothing, matching the API route's
+  // "project-sources" surface. Skipped for `enhance` like the vault.
+  const projectSourcesProject = authorizedProjectId
+    ? projects.find((project) => project.id === authorizedProjectId)
+    : undefined;
+  const projectSourcesPromise =
+    skipKnowledgeVault || !projectSourcesProject || !canUseProjectSources(primaryProjectAccess)
+      ? Promise.resolve([])
+      : listProjectSources(projectSourcesProject.id).catch((error) => {
+          console.warn("[chat/send] could not read project sources:", error instanceof Error ? error.message : error);
+          return [];
+        });
   const familiarContract =
     body.sessionId || body.origin === "enhance"
       ? { block: null, loaded: [], clamped: [] }
@@ -2000,10 +2016,12 @@ async function postAdmittedChat(
     dailyMemoryContext,
     knowledgeVaultEntries,
     knowledgeVaultCollections,
+    projectSourcesForPrompt,
   ] = await Promise.all([
     dailyMemoryPromise,
     knowledgeVaultEntriesPromise,
     knowledgeVaultCollectionsPromise,
+    projectSourcesPromise,
   ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
@@ -2025,24 +2043,31 @@ async function postAdmittedChat(
         // applied outermost and therefore still leads the assembled prompt.
         buildPromptWithFamiliarContract(
           buildTaskAwarePrompt(
-            buildPromptWithKnowledgeVault(
-              buildPromptWithFamiliarStartupContext(
-                appendMentionedFilesBlock(
-                  buildPromptWithResponseControls(
-                    buildPromptWithAttachments(promptText, attachments, {
-                      imagesSupported,
-                      filesSupported: imagesSupported,
-                      attachmentFilePaths,
-                    }),
-                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
-                    { origin: generationOrigin },
+            buildPromptWithProjectSources(
+              buildPromptWithKnowledgeVault(
+                buildPromptWithFamiliarStartupContext(
+                  appendMentionedFilesBlock(
+                    buildPromptWithResponseControls(
+                      buildPromptWithAttachments(promptText, attachments, {
+                        imagesSupported,
+                        filesSupported: imagesSupported,
+                        attachmentFilePaths,
+                      }),
+                      { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
+                      { origin: generationOrigin },
+                    ),
+                    mentionedFiles,
                   ),
-                  mentionedFiles,
+                  [operatorProfileContext, dailyMemoryContext],
                 ),
-                [operatorProfileContext, dailyMemoryContext],
+                knowledgeVaultEntries,
+                knowledgeVaultCollections,
               ),
-              knowledgeVaultEntries,
-              knowledgeVaultCollections,
+              {
+                projectName: projectSourcesProject?.name ?? "",
+                access: primaryProjectAccess,
+                sources: projectSourcesForPrompt,
+              },
             ),
             taskContext,
           ),
