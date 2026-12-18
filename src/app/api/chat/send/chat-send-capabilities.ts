@@ -14,6 +14,7 @@ import {
   covenRunSupportsAddDirFlag,
   covenRunSupportsModelFlag,
   covenRunSupportsPermissionFlag,
+  covenRunSupportsStreamJsonInputFlag,
   covenRunSupportsWriteScopeFlag,
   covenRunSupportsSpeedFlag,
 } from "@/lib/harness-adapters";
@@ -817,6 +818,9 @@ export const covenRunSupportsAddDir = cachedCovenRunHelpProbe(covenRunSupportsAd
 /** `coven run --speed`: the Speed control's wire flag. Probed the same way as
  * --permission so the model-state and send routes agree on what is offered. */
 export const covenRunSupportsSpeed = cachedCovenRunHelpProbe(covenRunSupportsSpeedFlag);
+
+/** `coven run --stream-json-input`: persistent multi-turn JSONL stdin support. */
+export const covenRunSupportsStreamJsonInput = cachedCovenRunHelpProbe(covenRunSupportsStreamJsonInputFlag);
 
 /** Hermes runs directly, so probe its own CLI rather than coven run. */
 export function hermesHelpSupportsModel(help: string): boolean {
