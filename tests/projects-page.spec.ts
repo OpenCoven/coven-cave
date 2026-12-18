@@ -688,6 +688,19 @@ test("on a phone the search and View share one row", async ({ page }) => {
   const view = (await viewMenu(page).boundingBox())!;
   expect(Math.abs((search.y + search.height / 2) - (view.y + view.height / 2))).toBeLessThanOrEqual(4);
   expect(await page.locator(".cave-projects").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // Its menu stays on screen, with every choice whole.
+  await viewMenu(page).click();
+  const menu = page.getByRole("menu", { name: "View options" });
+  await expect(menu).toBeVisible();
+  const width = page.viewportSize()!.width;
+  // It settles a frame after it opens, once its content has laid out.
+  const edges = () => menu.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const items = [...el.querySelectorAll('[role="menuitemradio"]')].map((item) => item.getBoundingClientRect().right);
+    return { left: r.left, right: Math.max(r.right, ...items) };
+  });
+  await expect.poll(async () => (await edges()).right, { timeout: 2_000 }).toBeLessThanOrEqual(width);
+  expect((await edges()).left).toBeGreaterThanOrEqual(0);
 });
 
 test("keyboard: slash filters, arrows move through rows, Enter opens, N starts a project", async ({ page }) => {
