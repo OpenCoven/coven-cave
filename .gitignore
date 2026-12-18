@@ -169,3 +169,5 @@ __verify-chat-detail.mjs
 
 # pdf.js worker staged from the pinned dependency
 /public/pdf.worker.min.mjs
+/.agy-check.1sU3kf
+/.nova-receipts
