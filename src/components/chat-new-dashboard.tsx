@@ -26,12 +26,16 @@ import "@/styles/first-use-chat.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { CovenMark } from "@/components/coven-mark";
+import { FamiliarAvatar } from "@/components/familiar-avatar";
+import type { CaveProject } from "@/lib/cave-projects-types";
+import { useResolvedFamiliars } from "@/lib/familiar-resolve";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { groupInboxFeed } from "@/lib/inbox-feed";
 import { relativeAge } from "@/lib/rss";
-import { filterVisibleChatSessions } from "@/lib/chat-projects";
+import { filterVisibleChatSessions, projectForRoot } from "@/lib/chat-projects";
 import { startFromGroup, startFromProjectLabel, startFromSub, taskTileBadge } from "@/lib/chat-start-from";
 import {
   ChatStartFromBands,
@@ -138,6 +142,8 @@ const markInboxItemRead = (id: string) => {
 export function ChatNewDashboard({
   familiar,
   sessions = [],
+  projects = [],
+  onShowAllChats,
   composer = null,
   onSaveDefaults,
   defaultsSaved = false,
@@ -147,6 +153,10 @@ export function ChatNewDashboard({
   familiar: Familiar;
   /** Workspace-owned session list; powers Recent threads without a fetch. */
   sessions?: SessionRow[];
+  /** Names each thread's project the way the chat list does. */
+  projects?: CaveProject[];
+  /** Opens the full chat list. Absent where there is no list to go to. */
+  onShowAllChats?: () => void;
   /** ChatView's own composer, rendered inline under the hero (Chat.dc.html 2b
    *  puts the brief there and has no dock). Handed down rather than rebuilt so
    *  there is exactly one draft, one project/model/branch selection and one
@@ -162,6 +172,8 @@ export function ChatNewDashboard({
   onPrompt?: (text: string) => void;
 }) {
   const keys = useKeySymbols();
+  const roster = useMemo(() => [familiar], [familiar]);
+  const face = useResolvedFamiliars(roster, { includeArchived: true })[0];
   const [nowMs] = useState(() => Date.now());
 
   // ── Dashboard model (launcher 3a) ──────────────────────────────────────────
@@ -221,20 +233,16 @@ export function ChatNewDashboard({
   );
   // Recent threads: this familiar's freshest titled sessions, newest-first,
   // capped after applying the shared chat visibility contract.
-  const recentThreads = useMemo(() => {
-    return filterVisibleChatSessions(sessions, familiar.id)
-      .filter((s) => Boolean(s.title?.trim()))
-      .slice(0, RECENT_THREADS_CAP);
-  }, [sessions, familiar.id]);
+  const titledThreads = useMemo(
+    () => filterVisibleChatSessions(sessions, familiar.id).filter((s) => Boolean(s.title?.trim())),
+    [sessions, familiar.id],
+  );
+  const recentThreads = titledThreads.slice(0, RECENT_THREADS_CAP);
 
   // Group headers come from the same pure model the zero-turn starting page
   // uses, so the two new-session surfaces can't disagree about their counts.
   const tasksGroup = startFromGroup("tasks", visibleWork.length, openWork.length);
-  const chatsGroup = startFromGroup(
-    "chats",
-    recentThreads.length,
-    filterVisibleChatSessions(sessions, familiar.id).filter((s) => Boolean(s.title?.trim())).length,
-  );
+  const chatsGroup = startFromGroup("chats", recentThreads.length, titledThreads.length);
   // Queue (cave-3lonn): parked follow-ups from the Queue's own project. The
   // group is absent when no Queue project is chosen or nothing is parked —
   // this page never shows chrome for an empty source.
@@ -258,10 +266,14 @@ export function ChatNewDashboard({
         title: s.title ?? "Untitled thread",
         // Where the thread lives, then how fresh it is: a bare age gave three
         // identical-looking tiles no way to tell projects apart.
-        sub: startFromSub([startFromProjectLabel(s.project_root), relativeAge(s.updated_at, nowMs)]),
+        place: projectForRoot(s.project_root, projects)?.name ?? startFromProjectLabel(s.project_root),
+        sub: relativeAge(s.updated_at, nowMs),
         ariaLabel: `Resume '${s.title}'`,
         onPick: () => openSession(s.id, s.familiarId ?? null),
       })),
+      viewAll: onShowAllChats && titledThreads.length > recentThreads.length
+        ? { label: "All chats", onOpen: onShowAllChats }
+        : null,
     });
   }
 
@@ -328,6 +340,11 @@ export function ChatNewDashboard({
   }
 
   return (
+    <>
+    {/* Outside the body, whose padding would cut it short of the pane's edge. */}
+    <span className="home-dash__crown-field" aria-hidden>
+      <CovenMark className="home-dash__crown" />
+    </span>
     <div className="home-dash__body home-dash--embed select-none" data-testid="chat-new-dashboard">
 
       {/* Work board */}
@@ -335,6 +352,11 @@ export function ChatNewDashboard({
         <div className="home-dash__board-inner">
 
           <div className="home-dash__board-head">
+            {face ? (
+              <span className="home-dash__avatar" aria-hidden>
+                <FamiliarAvatar familiar={face} size="lg" />
+              </span>
+            ) : null}
             <div className="home-dash__head-text">
               <h1 className="home-dash__headline">Chat with {familiar.display_name}</h1>
               {firstUse ? (
@@ -404,5 +426,6 @@ export function ChatNewDashboard({
         </div>
       </main>
     </div>
+    </>
   );
 }

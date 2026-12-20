@@ -340,20 +340,19 @@ test("booting with no active familiar asks which one instead of picking", async 
   await expect(page.getByRole("heading", { name: "Start a new chat" })).toBeVisible();
   await expect(launch).toHaveCSS("background-image", /^radial-gradient/);
 
-  // The launcher no longer lists familiars inline — it delegates actor choice to
-  // the shared acting-familiar gate, and that wiring is pinned separately by
-  // acting-familiar-gate.test.ts. What this surface must still prove is the
-  // thing this test exists for: that it chose nobody. The control is a generic
-  // prompt rather than a familiar's name, and no composer is bound to one.
-  await expect(launch.getByRole("button", { name: "Choose familiar" })).toBeVisible();
-  await expect(launch.getByText("Aster")).toHaveCount(0);
-  await expect(launch.getByText("Nova")).toHaveCount(0);
+  // The launcher shows every familiar as a card (#7075), and that is all it
+  // does: each card is a button that starts a chat only when pressed. What
+  // this test exists for still holds: it chose nobody. No card is marked
+  // current, and no composer is bound to a familiar.
+  const cards = launch.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Start a chat with / });
+  await expect(cards).toHaveCount(2);
+  await expect(launch.locator('[aria-current], [aria-pressed="true"], [aria-selected="true"]')).toHaveCount(0);
 
   // And no composer is sitting there already bound to one of them.
   await expect(page.getByTestId("chat-new-dashboard")).toHaveCount(0);
 });
 
-// The chat start page (#6846): two compact choices in one row, and a resume
+// The chat start page (#6846, #7075): familiar cards in one row, and a resume
 // list with faces that opens and archives from each row.
 test("the start page resumes and archives recent chats from their rows", async ({ page }) => {
   await seedWithoutActiveFamiliar(page);
@@ -376,11 +375,12 @@ test("the start page resumes and archives recent chats from their rows", async (
 
   const launch = page.locator(".cave-launch");
   await expect(launch).toBeVisible({ timeout: 45_000 });
-  const choices = launch.locator(".cave-launch__choices").getByRole("button");
-  await expect(choices).toHaveCount(2);
-  const [first, second] = [await choices.nth(0).boundingBox(), await choices.nth(1).boundingBox()];
-  expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1)), "the two choices share one row").toBeLessThanOrEqual(1);
-  expect(first?.height ?? 99, "compact, not a tall card").toBeLessThanOrEqual(44);
+  const cards = launch.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Start a chat with / });
+  await expect(cards).toHaveCount(2);
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1)), "the cards share one row").toBeLessThanOrEqual(1);
+  // The familiar from the latest chat is marked on its card.
+  await expect(launch.getByRole("button", { name: "Start a chat with Nova" })).toHaveAccessibleDescription(/Your latest chat/);
 
   const rows = launch.locator(".cave-launch__recent");
   await expect(rows).toHaveCount(2);

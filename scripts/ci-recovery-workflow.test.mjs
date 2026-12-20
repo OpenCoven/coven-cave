@@ -59,6 +59,10 @@ const frontendBuild = ciWorkflow.jobs.build;
 const paths = ciWorkflow.jobs.paths;
 assert.equal(prChecks.name, "PR checks");
 assert.equal(frontendBuild.name, "Frontend build");
+const buildNodeSetup = frontendBuild.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
+assert.equal(buildNodeSetup.with["node-version"], 24);
+assert.equal(buildNodeSetup.with.cache, undefined, "the gate must not cache an unused pnpm store");
+assert.ok(!frontendBuild.steps.some((step) => step.uses?.startsWith("pnpm/action-setup@")));
 assert.deepEqual(ciWorkflow.permissions, {
   actions: "read",
   contents: "read",
@@ -300,7 +304,7 @@ assert.equal(
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
-  "api-tests": "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "api-tests": "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "pr-checks":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
@@ -308,7 +312,7 @@ const expectedSubordinateJobGuards = {
   "frontend-validation":
     "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
-    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "needs.paths.outputs.frontend_bundle == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-build":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
@@ -400,10 +404,12 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  API_ENABLED: "true",
   API_RESULT: "success",
   PR_CHECKS_RESULT: "success",
   VALIDATION_LANES: '[{"name":"protocol conformance","command":"test:conformance"}]',
   FRONTEND_VALIDATION_RESULT: "success",
+  FRONTEND_BUNDLE_ENABLED: "true",
   FRONTEND_BUNDLE_RESULT: "success",
   WINDOWS_ENABLED: "true",
   WINDOWS_CONFORMANCE_RESULT: "success",
@@ -436,10 +442,12 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    API_ENABLED: "false",
     API_RESULT: "skipped",
     PR_CHECKS_RESULT: "skipped",
     VALIDATION_LANES: "[]",
     FRONTEND_VALIDATION_RESULT: "skipped",
+    FRONTEND_BUNDLE_ENABLED: "false",
     FRONTEND_BUNDLE_RESULT: "skipped",
     WINDOWS_ENABLED: "false",
     WINDOWS_CONFORMANCE_RESULT: "skipped",
@@ -451,6 +459,23 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
     IOS_RESULT: "skipped",
   },
 }).status, 0, "genuinely unselected lanes do not block documentation-only changes");
+// Unselected frontend sub-lanes (API tests / bundle build) pass when explicitly
+// false, while missing/empty sub-lane flags fail closed.
+assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
+  env: {
+    ...aggregateEnvironment,
+    API_ENABLED: "false",
+    API_RESULT: "skipped",
+    FRONTEND_BUNDLE_ENABLED: "false",
+    FRONTEND_BUNDLE_RESULT: "skipped",
+  },
+}).status, 0, "unselected frontend sub-lanes do not block a frontend PR");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
+  env: { ...aggregateEnvironment, API_ENABLED: "", API_RESULT: "skipped" },
+}).status, 0, "missing API_ENABLED fails closed when frontend is enabled");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
+  env: { ...aggregateEnvironment, FRONTEND_BUNDLE_ENABLED: "", FRONTEND_BUNDLE_RESULT: "skipped" },
+}).status, 0, "missing FRONTEND_BUNDLE_ENABLED fails closed when frontend is enabled");
 // A frontend change that selects none of the slice lanes passes without them,
 // and a lost selector output fails closed rather than skipping the matrix.
 assert.equal(spawnSync("bash", ["-c", prerequisite.run], {

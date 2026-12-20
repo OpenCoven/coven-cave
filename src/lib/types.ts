@@ -9,6 +9,9 @@ export type Familiar = {
   role: string;
   description?: string;
   pronouns?: string;
+  /** The identity beneath Cave's overrides. Sent only when one is set, so an
+   *  editor can offer the way back and say what it is. */
+  original?: { display_name?: string; role?: string; pronouns?: string; description?: string };
   color?: string;
   status?: string;
   last_seen?: string;
@@ -85,6 +88,9 @@ export type SessionRow = {
   model?: string | null;
   runtime?: string | null;
   title: string;
+  /** A longer line from the chat's opening message, present only when `title`
+   *  is an automatic shortening of it (#7091). Display only; never saved. */
+  longTitle?: string;
   /** Cave title ownership revision observed alongside title. */
   titleRevision?: number;
   status: string;

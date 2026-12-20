@@ -120,7 +120,8 @@ pub(super) fn extract_archive(
             archive_path.display()
         )
     })?;
-    let decoder = ZstdDecoder::new(archive_file)
+    let archive_hasher = HashingReader::new(archive_file);
+    let decoder = ZstdDecoder::new(archive_hasher)
         .map_err(|error| format!("could not initialize sidecar zstd decoder: {error}"))?;
     let hashing_reader = HashingReader::new(decoder);
     let mut archive = tar::Archive::new(hashing_reader);
@@ -228,7 +229,14 @@ pub(super) fn extract_archive(
     let mut hashing_reader = archive.into_inner();
     io::copy(&mut hashing_reader, &mut io::sink())
         .map_err(|error| format!("could not finish hashing sidecar payload: {error}"))?;
-    let payload_sha256 = hashing_reader.finish();
+    let (payload_sha256, decoder) = hashing_reader.finish_with_inner();
+    let mut archive_hasher = decoder.finish().into_inner();
+    io::copy(&mut archive_hasher, &mut io::sink())
+        .map_err(|error| format!("could not finish hashing sidecar archive: {error}"))?;
+    let archive_sha256 = archive_hasher.finish();
+    if archive_sha256 != manifest.archive_sha256 {
+        return Err("sidecar archive SHA-256 does not match its manifest".to_string());
+    }
     if payload_sha256 != manifest.payload_sha256 {
         return Err("sidecar payload SHA-256 does not match its manifest".to_string());
     }

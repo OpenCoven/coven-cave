@@ -819,7 +819,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         <div className="flex items-center gap-2">
           <button
             onClick={() => requestSummonFamiliar()}
-            className="rounded-md bg-[var(--accent-presence)] px-3 py-1.5 text-[length:var(--text-sm)] font-medium text-[var(--bg-base)] hover:opacity-90"
+            className="cave-action-primary rounded-md px-3 py-1.5 text-[length:var(--text-sm)] font-medium"
           >
             Summon a familiar
           </button>
@@ -889,6 +889,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         sessions={browseSessions}
         pendingProjectRoot={pendingProjectRoot}
         onRequestActor={onRequestNewChat}
+        onSeeAll={() => setView({ kind: "list" })}
         onPick={(familiarId) => {
           const next = selectFamiliarForChat(familiarId);
           setView({

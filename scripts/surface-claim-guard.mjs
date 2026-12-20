@@ -9,7 +9,8 @@
  * edits across 7 concurrent sessions is what prompted this). This hook makes the
  * protocol automatic and zero-discipline:
  *
- *   • On every Edit/Write/NotebookEdit to the SHARED primary checkout, it
+ *   • SessionEnd releases only the exiting session’s entry.
+ *   • On every Edit/Write/NotebookEdit in the primary or a linked checkout, it
  *     records this session's claim on the target file (keyed by session id).
  *   • If another live (non-expired) session already claimed that same file, it
  *     surfaces a collision warning to the user AND the model — so the second
@@ -28,10 +29,10 @@
  * the ledger lives in the primary checkout so every session shares one view.
  *
  * Hook wiring lives in .claude/settings.json (PreToolUse, matcher
- * Edit|Write|NotebookEdit). claims.json stays gitignored — never committed.
+ * Edit|Write|NotebookEdit, plus SessionEnd for owner release). claims.json stays gitignored — never committed.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -67,6 +68,59 @@ function relAge(ms, now) {
   return `${hrs}h ago`;
 }
 
+// Atomic replacement alone cannot prevent two writers reading the same snapshot.
+// Never steal a lock, even if the previous process appears to have exited.
+function acquire(lock) {
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try {
+      mkdirSync(lock, { mode: 0o700 });
+      return true;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      Atomics.wait(wait, 0, 0, 10);
+    }
+  }
+  return false;
+}
+
+function validEntry(entry) {
+  const timestamp = entry?.updated ?? entry?.started;
+  return typeof timestamp === "string" && Number.isFinite(Date.parse(timestamp)) &&
+    Array.isArray(entry.surfaces) &&
+    entry.surfaces.every((surface) => typeof surface === "string");
+}
+
+function updateClaims(repoRoot, exiting, mutate) {
+  if (!lstatSync(repoRoot).isDirectory()) return;
+  const dir = path.join(repoRoot, ".claude");
+  if (!exiting) mkdirSync(dir, { recursive: true });
+  if (!lstatSync(dir).isDirectory()) return;
+  const lock = path.join(dir, ".claims.lock");
+  if (!acquire(lock)) return;
+  try {
+    const file = path.join(dir, "claims.json");
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (stat && (!stat.isFile() || stat.nlink !== 1)) return;
+    if (!stat && exiting) return;
+    const claims = stat ? JSON.parse(readFileSync(file, "utf8")) : {};
+    if (!claims || typeof claims !== "object" || Array.isArray(claims)) return;
+    if (!Object.entries(claims).every(([id, entry]) => id.startsWith("_") ? typeof entry === "string" : validEntry(entry))) return;
+    if (!mutate(claims)) return;
+
+    const tmp = path.join(dir, ".claims." + randomBytes(12).toString("hex") + ".tmp");
+    writeFileSync(tmp, JSON.stringify(claims, null, 2), { flag: "wx", mode: 0o600 });
+    try {
+      renameSync(tmp, file);
+    } catch (error) {
+      unlinkSync(tmp);
+      throw error;
+    }
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
 function main() {
   let input;
   try {
@@ -76,7 +130,28 @@ function main() {
   }
   if (!input || typeof input !== "object") return done();
 
-  const sessionId = typeof input.session_id === "string" ? input.session_id : "unknown";
+  const sessionId = input.session_id;
+  if (typeof sessionId !== "string" || !sessionId.trim() || sessionId !== sessionId.trim() ||
+      sessionId === "unknown" || sessionId.startsWith("_") || Object.hasOwn(Object.prototype, sessionId)) return done();
+
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || input.cwd;
+  if (typeof projectRoot !== "string" || !path.isAbsolute(projectRoot)) return done();
+  const project = path.resolve(projectRoot);
+  const parent = path.dirname(project);
+  const repoRoot = path.basename(parent) === ".worktrees" ? path.dirname(parent) : project;
+  if (!repoRoot || repoRoot === path.parse(repoRoot).root) return done();
+
+  if (process.argv[2] === "--session-end") {
+    if (input.hook_event_name !== "SessionEnd" || !process.env.CLAUDE_PROJECT_DIR) return done();
+    updateClaims(repoRoot, true, (claims) => {
+      if (!Object.hasOwn(claims, sessionId)) return false;
+      delete claims[sessionId];
+      return true;
+    });
+    return done();
+  }
+  if (input.hook_event_name && input.hook_event_name !== "PreToolUse") return done();
+
   const toolInput = input.tool_input && typeof input.tool_input === "object" ? input.tool_input : {};
   const rawTarget =
     (typeof toolInput.file_path === "string" && toolInput.file_path) ||
@@ -84,7 +159,6 @@ function main() {
     "";
   if (!rawTarget) return done();
 
-  const projectRoot = process.env.CLAUDE_PROJECT_DIR || (typeof input.cwd === "string" ? input.cwd : process.cwd());
   const absTarget = path.resolve(projectRoot, rawTarget);
 
   // Worktree edits are canonicalised, not skipped (cave-ahc91).
@@ -101,91 +175,56 @@ function main() {
   // the same file in different worktrees are still duplicating effort, so both
   // map to one canonical surface: the path relative to the repository, with any
   // `.worktrees/<unit>/` prefix stripped.
-  const segments = absTarget.split(path.sep);
-  const wtIndex = segments.indexOf(".worktrees");
-  const inWorktree = wtIndex !== -1 && segments.length > wtIndex + 2;
-  const worktreeUnit = inWorktree ? segments[wtIndex + 1] : null;
-  const relPath = inWorktree
-    ? segments.slice(wtIndex + 2).join(path.sep)
-    : path.relative(projectRoot, absTarget);
-
-  // The ledger must live in ONE place or it cannot correlate anything. Deriving
-  // it from projectRoot would give a worktree-rooted session its own
-  // .claude/claims.json inside the worktree, so no session would ever see
-  // another's claims — the same inertness by a different route.
-  const repoRoot = wtIndex !== -1 ? segments.slice(0, wtIndex).join(path.sep) : projectRoot;
+  const relative = path.relative(repoRoot, absTarget);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return done();
+  const segments = relative.split(path.sep);
+  const worktreeUnit = segments[0] === ".worktrees" ? segments[1] : null;
+  const relPath = worktreeUnit ? segments.slice(2).join(path.sep) : relative;
   // Outside the project, or coordination plumbing itself — don't track.
   if (!relPath || relPath.startsWith("..") || relPath.startsWith(".claude" + path.sep) || relPath.startsWith("node_modules" + path.sep)) {
     return done();
   }
   const surface = relPath.split(path.sep).join("/");
 
-  const claimsDir = path.join(repoRoot, ".claude");
-  const claimsPath = path.join(claimsDir, "claims.json");
-  const now = Date.now();
-
-  // ── Load + prune ────────────────────────────────────────────────────────────
-  let claims = {};
-  if (existsSync(claimsPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(claimsPath, "utf8"));
-      if (parsed && typeof parsed === "object") claims = parsed;
-    } catch {
-      claims = {}; // Corrupt file — start fresh rather than break the edit.
-    }
-  }
-
-  const isMeta = (k) => k.startsWith("_");
-  const liveAt = (entry) => {
-    const t = Date.parse(entry?.updated || entry?.started || "");
-    return Number.isFinite(t) ? t : 0;
-  };
-  for (const key of Object.keys(claims)) {
-    if (isMeta(key)) continue;
-    if (now - liveAt(claims[key]) > TTL_MS) delete claims[key];
-  }
-
-  // ── Collision check (other live sessions claiming this exact surface) ─────────
   const collisions = [];
-  for (const [key, entry] of Object.entries(claims)) {
-    if (isMeta(key) || key === sessionId) continue;
-    const surfaces = Array.isArray(entry?.surfaces) ? entry.surfaces : [];
-    if (surfaces.includes(surface)) {
-      collisions.push({
-        session: shortId(key),
-        age: relAge(liveAt(entry), now),
-        intent: entry?.intent,
-        worktree: typeof entry?.worktree === "string" ? entry.worktree : null,
-      });
+  updateClaims(repoRoot, false, (claims) => {
+    const now = Date.now();
+    const isMeta = (k) => k.startsWith("_");
+    const liveAt = (entry) => Date.parse(entry.updated ?? entry.started);
+    for (const key of Object.keys(claims)) {
+      if (isMeta(key)) continue;
+      if (now - liveAt(claims[key]) > TTL_MS) delete claims[key];
     }
-  }
 
-  // ── Record / refresh this session's claim ─────────────────────────────────────
-  const mine = claims[sessionId] && typeof claims[sessionId] === "object" ? claims[sessionId] : null;
-  const surfaces = mine && Array.isArray(mine.surfaces) ? mine.surfaces : [];
-  if (!surfaces.includes(surface)) surfaces.push(surface);
-  claims[sessionId] = {
-    started: mine?.started || new Date(now).toISOString(),
-    updated: new Date(now).toISOString(),
-    surfaces: surfaces.slice(-MAX_SURFACES),
-    ...(worktreeUnit ? { worktree: worktreeUnit } : {}),
-    ...(mine?.intent ? { intent: mine.intent } : {}),
-  };
-  claims._protocol =
-    "Surface-claim coordination (docs/multi-session-coordination.md §1), auto-maintained by scripts/surface-claim-guard.mjs. Gitignored — never committed. Entries expire after ~2h of inactivity.";
-  claims._updated = new Date(now).toISOString();
+    // ── Collision check (other live sessions claiming this exact surface) ─────────
+    for (const [key, entry] of Object.entries(claims)) {
+      if (isMeta(key) || key === sessionId) continue;
+      if (entry.surfaces.includes(surface)) {
+        collisions.push({
+          session: shortId(key),
+          age: relAge(liveAt(entry), now),
+          intent: entry?.intent,
+          worktree: typeof entry?.worktree === "string" ? entry.worktree : null,
+        });
+      }
+    }
 
-  // Atomic write with a unique tmp name (concurrent writers must not collide on a
-  // fixed tmp path — see the /api/theme write-race incident). Best-effort: any
-  // failure is swallowed so a write hiccup never blocks the edit.
-  try {
-    if (!existsSync(claimsDir)) mkdirSync(claimsDir, { recursive: true });
-    const tmp = path.join(claimsDir, `.claims.${process.pid}.${randomBytes(4).toString("hex")}.tmp`);
-    writeFileSync(tmp, JSON.stringify(claims, null, 2));
-    renameSync(tmp, claimsPath);
-  } catch {
-    /* best effort — never break the edit over a claims write */
-  }
+    // ── Record / refresh this session's claim ─────────────────────────────────────
+    const mine = claims[sessionId];
+    const surfaces = mine?.surfaces ?? [];
+    if (!surfaces.includes(surface)) surfaces.push(surface);
+    claims[sessionId] = {
+      started: mine?.started || new Date(now).toISOString(),
+      updated: new Date(now).toISOString(),
+      surfaces: surfaces.slice(-MAX_SURFACES),
+      ...(worktreeUnit ? { worktree: worktreeUnit } : {}),
+      ...(mine?.intent ? { intent: mine.intent } : {}),
+    };
+    claims._protocol =
+      "Surface-claim coordination (docs/multi-session-coordination.md §1), auto-maintained by scripts/surface-claim-guard.mjs. Gitignored — never committed. Entries expire after ~2h of inactivity.";
+    claims._updated = new Date(now).toISOString();
+    return true;
+  });
 
   if (collisions.length === 0) return done(); // Silent in the common case.
 

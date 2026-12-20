@@ -209,11 +209,10 @@ fn prepare_leased_runtime_with_space(
             manifest.archive_bytes
         ));
     }
-    let actual_sha256 = sha256_file(archive_path)?;
-    if actual_sha256 != manifest.archive_sha256 {
-        return Err("sidecar archive SHA-256 does not match its manifest".to_string());
-    }
 
+    // `extract_archive` verifies both `manifest.archive_sha256` and
+    // `manifest.payload_sha256` in a single streaming read pass, failing closed
+    // and cleaning up `staging` below on any digest mismatch.
     let staging = create_staging_directory(cache_root, &key)?;
 
     let extraction = (|| -> Result<(), String> {

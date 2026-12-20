@@ -171,3 +171,18 @@ test("strip: a cut-off proposal fragment is hidden even when a complete sibling 
   // Prose that merely mentions a prefix mid-sentence is not a fragment.
   assert.equal(stripIncompleteProposalReviewMarker(`use <coven:pro tags ${preview}`), `use <coven:pro tags ${preview}`);
 });
+
+// A search from before the first character starts again at 0, so a marker at
+// the very start used to be found for ever and the page never drew again. The
+// vm limit turns a loop into a failure instead of a hung run.
+test("strip: text that starts with another marker ends the search", async () => {
+  const { stripIncompleteProposalReviewMarker, stripProposalReviewMarkers } = await import("./proposal-review-blocks.ts");
+  const { runInNewContext } = await import("node:vm");
+  const within = (run: () => string): string => runInNewContext("run()", { run }, { timeout: 2_000 });
+  const preview = '<coven:preview url="http://127.0.0.1:3000/" title="App" />';
+  for (const text of [preview, `${preview} and prose`, `${preview}\n${preview}`, "<coven:pull/>", "<coven:pro tags"]) {
+    assert.equal(within(() => stripIncompleteProposalReviewMarker(text)), text, text);
+    assert.equal(within(() => stripProposalReviewMarkers(text)), text, text);
+  }
+  assert.equal(within(() => stripProposalReviewMarkers("<coven:prop")), "", "a cut-off proposal at the start is still hidden");
+});

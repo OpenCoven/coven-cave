@@ -65,7 +65,11 @@ test("each PR validation suite runs once, and Frontend build requires PR checks 
   const prChecks = ci.jobs["pr-checks"];
   const build = ci.jobs.build;
   const api = ci.jobs["api-tests"];
-  assert.equal(api.if, prChecks.if);
+  assert.equal(
+    api.if,
+    "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "API tests run when API-relevant paths are selected, and never for a moved recovery head",
+  );
   assert.equal(api.needs, "paths");
   assert.deepEqual(pnpmCommands(api), ["pnpm install --frozen-lockfile", "pnpm test:api"]);
   const prSuites = [...pnpmCommands(prChecks), ...pnpmCommands(api)]
@@ -111,12 +115,51 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
   assert.match(nightly.on.schedule[0].cron, /^\d+ \d+ \* \* \*$/, "once a day");
   assert.deepEqual(nightly.permissions, { actions: "read", contents: "read" });
   assert.deepEqual(nightly.concurrency, { group: "nightly-validation", "cancel-in-progress": false });
-  assert.deepEqual(Object.keys(nightly.jobs), ["validate"]);
+  assert.deepEqual(Object.keys(nightly.jobs), ["gate", "validate"]);
+  assert.equal(nightly.jobs.gate["runs-on"], "ubuntu-latest");
+  assert.equal(nightly.jobs.validate.needs, "gate");
+  assert.equal(nightly.jobs.validate.if, "needs.gate.outputs.run == 'true'");
   assert.equal(nightly.jobs.validate.uses, "./.github/workflows/full-validation.yml");
   assert.deepEqual(nightly.jobs.validate.with, { ref: "${{ github.sha }}" });
 
   const health = await workflow("main-health.yml");
   assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
+});
+
+test("the runtime lane accepts the commit its run started from, and checks it before checkout (#7069)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const steps = (await workflow("sidecar-qualification.yml")).jobs.runtime.steps;
+  const checkoutIndex = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+  const guards = steps.slice(0, checkoutIndex).filter((step) => typeof step.run === "string");
+  assert.ok(guards.some((step) => step.id === "trusted_ref"), "the trusted-ref guard runs before any checked-out code");
+  assert.ok(!steps.slice(checkoutIndex).some((step) => step.id === "trusted_ref"));
+  for (const step of guards) {
+    assert.doesNotMatch(step.run, /\$\{\{/, `${step.name ?? step.id} reads inputs through env, never inline`);
+  }
+
+  const expressions = (ref, workflowSha) => ({
+    "${{ inputs.ref }}": ref,
+    "${{ inputs.platform }}": "ubuntu-24.04",
+    "${{ github.workflow_sha }}": workflowSha,
+  });
+  // Every pre-checkout guard must accept one and the same value: requiring
+  // both a commit SHA and the literal "main" refused every caller (#7069).
+  const passes = (ref, workflowSha) => guards.every((step) => {
+    const values = expressions(ref, workflowSha);
+    const env = Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => {
+      assert.ok(value in values, `unmodelled expression ${value}`);
+      return [name, values[value]];
+    }));
+    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
+      env: { PATH: process.env.PATH, RUNNER_OS: "Linux", ...env },
+      encoding: "utf8",
+    });
+    return result.status === 0;
+  });
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  assert.equal(passes(commit, commit), true, "nightly and tag-pushed candidates pass their run's own commit");
+  assert.equal(passes("main", commit), false, "a branch name is not an immutable revision");
+  assert.equal(passes("fedcba9876543210fedcba9876543210fedcba98", commit), false, "another commit is refused");
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
@@ -390,6 +433,19 @@ test("final publishing is final-tag-only and transitively promotion-authorized",
   }
 });
 
+test("web validation rejects mutable refs before checking out the requested revision", async () => {
+  const { jobs } = await workflow("validate-web.yml");
+  const [guard, checkout] = jobs.web.steps;
+  assert.equal(guard.env?.INPUT_REF, "${{ inputs.ref }}");
+  assert.equal(guard.if, undefined, "validation must run on every invocation");
+  assert.equal(guard["continue-on-error"], undefined, "a rejected ref must stop the job");
+  // Inspect the workflow as data. Never run shell code from a candidate in this test.
+  const lines = guard.run.trim().split("\n").map((line) => line.trim());
+  assert.equal(lines[0], 'if [[ ! "$INPUT_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then');
+  assert.deepEqual(lines.slice(-2), ["exit 1", "fi"]);
+  assert.match(checkout.uses, /^actions\/checkout@[0-9a-f]{40}$/);
+});
+
 test("release and candidate validation run the Client v1 gates after the web build and before any installer", async () => {
   const [release, full, shared] = await Promise.all([
     workflow("release.yml"),
@@ -401,7 +457,8 @@ test("release and candidate validation run the Client v1 gates after the web bui
   assert.deepEqual(shared.permissions, { actions: "read", contents: "read" });
   assert.equal(shared.on.workflow_call.inputs.candidate.default, false);
   assert.equal(shared.on.workflow_call.inputs.ref.required, true);
-  assert.deepEqual(job.steps[0].with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
+  const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.deepEqual(checkout?.with, { ref: "${{ inputs.ref }}", "persist-credentials": false });
   assert.equal(job["cache-mode"], "none", "the selected release revision cannot access shared Actions caches");
   const setupNode = job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
   assert.equal(setupNode?.with?.cache, undefined, "web validation installs without a package cache");

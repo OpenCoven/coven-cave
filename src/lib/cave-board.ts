@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
@@ -420,9 +420,37 @@ export async function loadBoard(options?: { requireComplete?: boolean }): Promis
   });
 }
 
+export const BOARD_REPLAY_PATH = path.join(/* turbopackIgnore: true */ path.dirname(BOARD_PATH), "board-replay.json");
+
+async function readExternalBoardReplay(): Promise<BoardReplay | undefined> {
+  try {
+    const raw = await readFile(/* turbopackIgnore: true */ BOARD_REPLAY_PATH, "utf8");
+    const parsed = JSON.parse(raw) as BoardReplay | null;
+    if (parsed && typeof parsed === "object" && Array.isArray(parsed.projects)) {
+      return parsed;
+    }
+  } catch {
+    /* absent or unreadable — fall back to legacy embedded replay if any */
+  }
+  return undefined;
+}
+
+type SavedBoardSnapshot = {
+  path: string;
+  mtimeMs: number;
+  size: number;
+  cards: Card[];
+  chartReplay?: BoardReplay;
+};
+let lastSavedBoardSnapshot: SavedBoardSnapshot | null = null;
+
 export async function loadProjectReplay(projectId: string | null) {
   const board = await readStoredBoard(true);
-  const stream = board.chartReplay?.projects.find(project => project.projectId === projectId);
+  // Prefer legacy embedded chartReplay when explicitly present in board.json
+  // (backwards compatibility with pre-split files), otherwise read the
+  // dedicated board-replay.json sibling so board.json stays lean.
+  const replayStore = board.chartReplay ?? await readExternalBoardReplay();
+  const stream = replayStore?.projects.find(project => project.projectId === projectId);
   if (!stream) return null;
   if (!replayMatchesProject(stream, projectId)) throw new Error("Replay contains tasks outside the project");
   const live = projectReplaySteps(board.cards).filter(step => step.projectId === projectId);
@@ -472,9 +500,53 @@ export async function saveBoard(board: BoardFile, changedIds?: readonly string[]
   // parse it and falls back to an empty board — cards momentarily "vanish" (e.g.
   // a task-chat POST 404ing on a card that exists). The write lock above
   // serializes mutations; writeJsonAtomic makes each write torn-read-safe.
-  const previous = await readStoredBoard(true);
-  const chartReplay = captureBoardReplay(previous.chartReplay, previous.cards, board.cards, new Date().toISOString(), randomUUID);
-  await writeJsonAtomic(BOARD_PATH, { ...board, chartReplay });
+  let previousCards: Card[];
+  let previousReplay: BoardReplay | undefined;
+  let reusedSnapshot = false;
+  if (lastSavedBoardSnapshot && lastSavedBoardSnapshot.path === BOARD_PATH) {
+    try {
+      const info = await stat(/* turbopackIgnore: true */ BOARD_PATH);
+      if (
+        info.mtimeMs === lastSavedBoardSnapshot.mtimeMs
+        && info.size === lastSavedBoardSnapshot.size
+      ) {
+        previousCards = lastSavedBoardSnapshot.cards;
+        previousReplay = lastSavedBoardSnapshot.chartReplay;
+        reusedSnapshot = true;
+      } else {
+        previousCards = [];
+      }
+    } catch {
+      previousCards = [];
+    }
+  } else {
+    previousCards = [];
+  }
+  if (!reusedSnapshot) {
+    const previous = await readStoredBoard(true);
+    previousCards = previous.cards;
+    previousReplay = previous.chartReplay ?? await readExternalBoardReplay();
+  }
+  const chartReplay = captureBoardReplay(previousReplay, previousCards, board.cards, new Date().toISOString(), randomUUID);
+  // Keep chartReplay out of board.json so routine loadBoard() reads never
+  // parse 128 historical revisions per project just to discard them.
+  const cleanBoard: BoardFile = { version: board.version, cards: board.cards };
+  await writeJsonAtomic(BOARD_PATH, cleanBoard);
+  if (chartReplay !== previousReplay) {
+    await writeJsonAtomic(BOARD_REPLAY_PATH, chartReplay);
+  }
+  try {
+    const info = await stat(/* turbopackIgnore: true */ BOARD_PATH);
+    lastSavedBoardSnapshot = {
+      path: BOARD_PATH,
+      mtimeMs: info.mtimeMs,
+      size: info.size,
+      cards: board.cards,
+      chartReplay,
+    };
+  } catch {
+    lastSavedBoardSnapshot = null;
+  }
   markResourceChanged("board", changedIds);
 }
 

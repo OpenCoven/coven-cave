@@ -1,6 +1,6 @@
 {
   "name": "e2b",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run code in secure, ephemeral E2B cloud sandboxes for execution and testing.",
   "author": {
     "name": "OpenCoven"
@@ -43,7 +43,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@e2b/mcp-server"
+        "@e2b/mcp-server@0.2.3"
       ],
       "type": "stdio",
       "env": {

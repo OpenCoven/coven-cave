@@ -53,6 +53,23 @@ jobs:
             git config --global core.autocrlf false
           fi
 
+      # Run only the commit this workflow run was started from: nightly passes
+      # the main commit and a candidate its tag's commit, both equal to
+      # github.workflow_sha. Checked before checkout, so no other code runs.
+      # Requiring the literal "main" here failed every caller (#7069).
+      - name: Enforce trusted ref
+        id: trusted_ref
+        shell: bash
+        env:
+          REVISION: ${{ inputs.ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          [[ "$WORKFLOW_SHA" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$REVISION" != "$WORKFLOW_SHA" ]]; then
+            echo "Ref $REVISION is not this run's own commit ($WORKFLOW_SHA); refusing to run it in this privileged workflow."
+            exit 1
+          fi
+
       - id: checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -79,15 +96,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-
-      - name: Enforce trusted ref
-        id: trusted_ref
-        shell: bash
-        run: |
-          if [[ "${{ inputs.ref }}" != "main" ]]; then
-            echo "Untrusted ref '${{ inputs.ref }}' is not allowed in this privileged workflow."
-            exit 1
-          fi
 
       - name: Check platform archive extraction
         id: fixtures
