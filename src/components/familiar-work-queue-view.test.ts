@@ -226,4 +226,17 @@ assert.match(
   "claim passes the familiar (or none) and the current labels it replaces",
 );
 
+// ── The server caches both lists for 60 seconds ──────────────────────────────
+// Refresh asks GitHub again; the 30 s poll does not. "Updated" is the age of
+// the data, so a cached answer never reads as a new one.
+assert.match(view, /title="Refresh queue" onClick=\{\(\) => void load\(\{ refresh: true \}\)\}/, "Refresh bypasses the cache");
+assert.match(view, /usePausablePoll\(\(\) => void load\(\), 30_000/, "the poll uses it");
+assert.match(view, /\$\{refresh \? "&refresh=1" : ""\}/, "both list reads carry the refresh");
+assert.match(view, /setLastUpdated\(new Date\(readAtMs\)\.toISOString\(\)\)/, "the readout shows when GitHub was read");
+const prsRoute = readFileSync(new URL("../app/api/queue/prs/route.ts", import.meta.url), "utf8");
+for (const route of [issuesRoute, prsRoute]) {
+  assert.match(route, /searchParams\.get\("refresh"\) === "1" \? QUEUE_REFRESH_MAX_AGE_MS : undefined/);
+  assert.match(route, /ageMs: Math\.max\(0, Date\.now\(\) - readAtMs\)/);
+}
+
 console.log("familiar-work-queue-view.test.ts: ok");

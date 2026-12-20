@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { caveToolSpawnEnvAsync } from "@/lib/coven-bin";
+import { clearQueueLists, readQueueList, type QueueRead } from "@/lib/server/github-queue-cache";
 
 /**
  * The Queue and Work surfaces read and write GitHub Issues through the `gh`
@@ -14,6 +15,9 @@ import { caveToolSpawnEnvAsync } from "@/lib/coven-bin";
  *     (Unranked) when the issue has none;
  *   - ready / blocked: an open issue is blocked while any issue in its
  *     `blockedBy` dependency list is still open.
+ *
+ * Surfaces read the list through `readSharedIssueQueue`, and every write here
+ * clears what it cached.
  */
 
 const execFileAsync = promisify(execFile);
@@ -56,6 +60,7 @@ export type IssueBlockerRecord = {
   id: string;
   title: string;
   status: "open" | "closed";
+  /** Null when unranked, and when the blocker is not among the issues read. */
   priority: number | null;
   url: string;
 };
@@ -67,7 +72,9 @@ export type IssueQueueSnapshot = {
   blockers: IssueBlockerRecord[];
 };
 
-type Runner = (repoRoot: string, args: string[]) => Promise<GhResult>;
+export type IssueQueueResult = { ok: true; snapshot: IssueQueueSnapshot } | Extract<GhResult, { ok: false }>;
+
+export type Runner = (repoRoot: string, args: string[]) => Promise<GhResult>;
 
 export async function runGh(repoRoot: string, args: string[]): Promise<GhResult> {
   try {
@@ -147,10 +154,10 @@ type RawIssueRef = {
   state?: string;
   url?: string;
   repository?: { nameWithOwner?: string } | null;
-  labels?: { nodes?: Array<{ name?: string } | null> } | null;
 };
 
 type RawIssue = RawIssueRef & {
+  labels?: { nodes?: Array<{ name?: string } | null> } | null;
   body?: string | null;
   updatedAt?: string | null;
   assignees?: { nodes?: Array<{ login?: string } | null> } | null;
@@ -159,7 +166,7 @@ type RawIssue = RawIssueRef & {
   blockedBy?: { nodes?: Array<RawIssueRef | null> } | null;
 };
 
-function labelNames(raw: RawIssueRef): string[] {
+function labelNames(raw: RawIssue): string[] {
   return (raw.labels?.nodes ?? [])
     .map((node) => node?.name?.trim() ?? "")
     .filter(Boolean);
@@ -197,6 +204,8 @@ export function issueItemFromGraph(raw: RawIssue, repository: string): IssueQueu
   };
 }
 
+// `blockedBy` must not ask for labels: GitHub prices a query by its nested
+// lists, and that one took a page of the queue from 3 points to 23.
 const ISSUE_FIELDS = `
   number title state url body updatedAt
   repository { nameWithOwner }
@@ -204,7 +213,7 @@ const ISSUE_FIELDS = `
   labels(first: 30) { nodes { name } }
   comments { totalCount }
   issueType { name }
-  blockedBy(first: 20) { nodes { number title state url repository { nameWithOwner } labels(first: 30) { nodes { name } } } }
+  blockedBy(first: 20) { nodes { number title state url repository { nameWithOwner } } }
 `;
 
 const QUEUE_QUERY = `query($owner: String!, $name: String!, $after: String) {
@@ -239,11 +248,11 @@ function parseGraph(stdout: string): Record<string, unknown> | null {
   }
 }
 
-/** Every open issue, split into ready and blocked, with blockers named. */
-export async function readIssueQueue(
-  repoRoot: string,
-  run: Runner = runGh,
-): Promise<{ ok: true; snapshot: IssueQueueSnapshot } | Extract<GhResult, { ok: false }>> {
+/**
+ * Every open issue, split into ready and blocked, with blockers named. Always
+ * asks GitHub; surfaces use `readSharedIssueQueue`.
+ */
+export async function readIssueQueue(repoRoot: string, run: Runner = runGh): Promise<IssueQueueResult> {
   const repository = await resolveGitHubRepository(repoRoot, run);
   if (!repository.ok) return repository;
   const raws: RawIssue[] = [];
@@ -264,9 +273,14 @@ export async function readIssueQueue(
   const ready: IssueQueueItem[] = [];
   const blocked: IssueQueueItem[] = [];
   const blockers = new Map<string, IssueBlockerRecord>();
-  for (const raw of raws) {
+  const open = raws.flatMap((raw) => {
     const item = issueItemFromGraph(raw, repository.nameWithOwner);
-    if (!item) continue;
+    return item ? [{ raw, item }] : [];
+  });
+  // A blocker can be on a later page than the issue it blocks, so every
+  // priority is known before any blocker is named.
+  const priorities = new Map<string, number | null>(open.map(({ item }) => [item.id, item.priority]));
+  for (const { raw, item } of open) {
     (item.blocked_by.length > 0 ? blocked : ready).push(item);
     for (const node of raw.blockedBy?.nodes ?? []) {
       if (!node || node.state !== "OPEN" || typeof node.number !== "number") continue;
@@ -275,12 +289,40 @@ export async function readIssueQueue(
         id,
         title: node.title ?? id,
         status: "open",
-        priority: priorityFromLabels(labelNames(node)),
+        // In another repository, or past the page cap: not known, so not guessed.
+        priority: priorities.get(id) ?? null,
         url: node.url ?? "",
       });
     }
   }
   return { ok: true, snapshot: { repository: repository.nameWithOwner, ready, blocked, blockers: [...blockers.values()] } };
+}
+
+/**
+ * The issue queue from the shared 60-second cache, or no older than
+ * `maxAgeMs`. Ready, blocked and the readiness check all read through here.
+ */
+export function readSharedIssueQueue(
+  repoRoot: string,
+  options: { maxAgeMs?: number; run?: Runner; now?: () => number } = {},
+): Promise<QueueRead<IssueQueueResult>> {
+  return readQueueList<IssueQueueResult>("issues", repoRoot, () => readIssueQueue(repoRoot, options.run), {
+    repositoryOf: (result) => (result.ok ? result.snapshot.repository : null),
+    maxAgeMs: options.maxAgeMs,
+    now: options.now,
+  });
+}
+
+/**
+ * Runs a `gh` command that changes an issue, then drops the cached list. It is
+ * dropped after a failure too: a command that timed out may still have landed.
+ */
+async function runIssueWrite(repoRoot: string, args: string[], run: Runner): Promise<GhResult> {
+  try {
+    return await run(repoRoot, args);
+  } finally {
+    clearQueueLists({ repoRoot, repository: repositoryCache.get(repoRoot)?.nameWithOwner }, ["issues"]);
+  }
 }
 
 export async function readIssue(
@@ -309,12 +351,12 @@ async function editLabels(
   const args = ["issue", "edit", String(number)];
   for (const label of add) args.push("--add-label", label);
   for (const label of remove) args.push("--remove-label", label);
-  let result = await run(repoRoot, args);
+  let result = await runIssueWrite(repoRoot, args, run);
   if (!result.ok && add.length > 0 && /not found/i.test(result.error + result.stderr)) {
     for (const label of add) {
       await run(repoRoot, ["label", "create", label]);
     }
-    result = await run(repoRoot, args);
+    result = await runIssueWrite(repoRoot, args, run);
   }
   return result;
 }
@@ -345,7 +387,7 @@ export async function claimIssue(
   currentLabels: readonly string[],
   run: Runner = runGh,
 ): Promise<GhResult> {
-  const assigned = await run(repoRoot, ["issue", "edit", String(number), "--add-assignee", "@me"]);
+  const assigned = await runIssueWrite(repoRoot, ["issue", "edit", String(number), "--add-assignee", "@me"], run);
   if (!assigned.ok || !familiarId) return assigned;
   const wanted = familiarLabel(familiarId);
   const remove = currentLabels.filter((label) => label.startsWith(FAMILIAR_LABEL_PREFIX) && label !== wanted);
@@ -355,11 +397,11 @@ export async function claimIssue(
 }
 
 export async function commentOnIssue(repoRoot: string, number: number, body: string, run: Runner = runGh): Promise<GhResult> {
-  return run(repoRoot, ["issue", "comment", String(number), "--body", body]);
+  return runIssueWrite(repoRoot, ["issue", "comment", String(number), "--body", body], run);
 }
 
 export async function closeIssue(repoRoot: string, number: number, reason: string, run: Runner = runGh): Promise<GhResult> {
-  return run(repoRoot, ["issue", "close", String(number), "--reason", "completed", "--comment", reason]);
+  return runIssueWrite(repoRoot, ["issue", "close", String(number), "--reason", "completed", "--comment", reason], run);
 }
 
 /** Creates an issue and returns its number and URL from gh's printed URL. */
@@ -370,10 +412,10 @@ export async function createIssue(
 ): Promise<{ ok: true; number: number; url: string } | Extract<GhResult, { ok: false }>> {
   const args = ["issue", "create", "--title", input.title, "--body", input.body];
   for (const label of input.labels) args.push("--label", label);
-  let result = await run(repoRoot, args);
+  let result = await runIssueWrite(repoRoot, args, run);
   if (!result.ok && input.labels.length > 0 && /not found/i.test(result.error + result.stderr)) {
     for (const label of input.labels) await run(repoRoot, ["label", "create", label]);
-    result = await run(repoRoot, args);
+    result = await runIssueWrite(repoRoot, args, run);
   }
   if (!result.ok) return result;
   const url = result.stdout.trim().split("\n").pop() ?? "";

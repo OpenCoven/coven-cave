@@ -63,6 +63,16 @@ export function hasVerificationEvidence(issue: ReadyIssue | undefined | null): b
   return (issue?.comment_count ?? 0) > 0;
 }
 
+/**
+ * When a Queue answer's data was read from GitHub, by this device's clock. The
+ * server caches its lists and sends their age rather than a timestamp, because
+ * the two clocks can differ. An answer without an age counts as read now.
+ */
+export function queueReadAtMs(answer: { ageMs?: unknown }, nowMs: number): number {
+  const { ageMs } = answer;
+  return typeof ageMs === "number" && Number.isFinite(ageMs) && ageMs > 0 ? nowMs - ageMs : nowMs;
+}
+
 /** A recently-merged PR, reduced to what the cleanup lane needs. */
 export type MergedPrRef = {
   number: number;
