@@ -96,7 +96,7 @@ for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphi
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Save your credentials, then close the Vault and retry your message.")).toBeVisible();
-    await expect(dialog.getByText("No environment variables added", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("No keys yet", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`vault-${theme}-${mode}.png`), animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

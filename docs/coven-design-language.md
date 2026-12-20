@@ -36,10 +36,15 @@ letting it drift.**
 - **The accent is presence first, call-to-action sparingly.**
   `--accent-presence` (`#9386d0` dark / `#6859ac` light — "OpenCoven
   lavender") marks familiar presence — presence dots, the health strip — and
-  may fill **at most one designated primary CTA per surface** (the New chat
-  button is the shipped example, cave-xr5z) using the pre-audited trio
-  `--accent-presence` + `--accent-presence-foreground` +
-  `--accent-presence-hover` (WCAG-AA pair, cave-c7hy). Never for secondary
+  may tint **at most one designated primary CTA per surface**. A primary is a
+  **quiet primary**, never a solid block of accent: a top-lit accent tint
+  (16% → 8%), one accent-tinted hairline, `--text-primary` ink with the glyph
+  in the accent, and a soft lift on hover (#7116). New chat set the recipe;
+  `Button variant="primary"`, `IconButton variant="primary"` and the
+  `.cave-action-primary` class for hand-made buttons all share it, from
+  `primitives.css`. The `--accent-presence` + `--accent-presence-foreground` +
+  `--accent-presence-hover` trio (WCAG-AA pair, cave-c7hy) stays for the rare
+  solid mark that must carry text, such as a selected day. Never for secondary
   buttons, links, or decorative color: the brand color signals that something
   is alive, or the one thing to do next.
 - **Desktop-app density.** Body baseline is **13px** (`--text-base`), labels

@@ -72,7 +72,9 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   const panel = page.locator(".familiar-tab__main");
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
-  const section = settings.getByRole("combobox", { name: "Studio section" });
+  // #7112: one section bar at every width; the open section is its selected tab.
+  const bar = settings.getByRole("tablist", { name: "Studio sections" });
+  const section = bar.getByRole("tab", { selected: true });
   await expect(section).toBeVisible();
   await section.focus();
   await expect(section).toBeFocused();
@@ -83,8 +85,13 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   }));
   expect(bounds!.y).toBeGreaterThanOrEqual(visualViewport.top);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(visualViewport.bottom);
-  await expect(section).toHaveValue("identity");
-  await expect(section.locator("option")).toHaveText(["Identity", "Brain", "Memory", "Vault", "Chat"]);
+  await expect(section).toHaveText("Identity");
+  await expect(bar.getByRole("tab")).toHaveText(["Identity", "Brain", "Memory", "Vault", "Chat"]);
+  for (const tab of await bar.getByRole("tab").all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(visualViewport.bottom);
+  }
   await expect(settings.getByRole("heading", { name: "Identity", exact: true })).toBeVisible();
 
   const name = settings.getByRole("textbox", { name: "Display name", exact: true });
@@ -130,8 +137,8 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await expect.poll(() => body.evaluate(element => element.scrollTop)).toBe(savedScroll);
   await expect(name).toHaveValue("Keyboard draft");
 
-  await section.selectOption("memory");
-  await expect(section).toHaveValue("memory");
+  await bar.getByRole("tab", { name: "Memory", exact: true }).click();
+  await expect(section).toHaveText("Memory");
   await expect(settings.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
 });
 

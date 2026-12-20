@@ -1,6 +1,6 @@
 {
   "name": "coven-cave",
-  "version": "0.5.25",
+  "version": "0.5.26",
   "private": true,
   "type": "module",
   "description": "Desktop control room for OpenCoven familiars, workflows, memory, and local agent sessions.",
@@ -255,6 +255,6 @@
     }
   },
   "optionalDependencies": {
-    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz"
+    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.4/opencoven-research-0.2.4.tgz"
   }
 }

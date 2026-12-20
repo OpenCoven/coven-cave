@@ -1,13 +1,13 @@
 // @ts-nocheck
 // The new-session "Start from" launcher (Chat.dc.html 2b) counts honestly:
-// "3 of 12" only when 12 really exist, and a tile badge says one thing.
+// a tab says how much there is, and a tile badge says one thing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { startFromCount, startFromGroup, startFromProjectLabel, startFromSub, taskTileBadge } from "./chat-start-from.ts";
 
-test("counts read '3 of 12' only when the strip is actually capped", () => {
-  assert.equal(startFromCount(3, 12), "3 of 12");
+test("a tab's count is the whole source, whatever fits on screen (issue 7117)", () => {
+  assert.equal(startFromCount(3, 12), "12");
   assert.equal(startFromCount(3, 3), "3");
   assert.equal(startFromCount(0, 0), "0");
   // A total that lags the shown count (stale snapshot) never reads backwards.
@@ -17,7 +17,7 @@ test("counts read '3 of 12' only when the strip is actually capped", () => {
 test("group headers name the source of the work", () => {
   const chats = startFromGroup("chats", 3, 12);
   assert.equal(chats.label, "Chats");
-  assert.equal(chats.count, "3 of 12");
+  assert.equal(chats.count, "12");
   assert.match(chats.note, /12 threads/);
   const tasks = startFromGroup("tasks", 1, 1);
   assert.equal(tasks.label, "Tasks");

@@ -14,6 +14,7 @@ import {
   covenRunSupportsAddDirFlag,
   covenRunSupportsModelFlag,
   covenRunSupportsPermissionFlag,
+  covenRunSupportsStreamJsonInputFlag,
   covenRunSupportsWriteScopeFlag,
   covenRunSupportsSpeedFlag,
 } from "@/lib/harness-adapters";
@@ -32,6 +33,7 @@ let openCodeModelFlagProbe: Promise<boolean> | null = null;
 const MAX_STAT_KEYED_HELP_PROBES = 32;
 const covenRunHelpOutputCache = new Map<string, Promise<ProbeOutput>>();
 const hermesModelSupportCache = new Map<string, Promise<boolean>>();
+const codexAppServerSupportCache = new Map<string, Promise<boolean>>();
 
 async function resolveExecutableStatIdentity(
   command: string,
@@ -817,6 +819,57 @@ export const covenRunSupportsAddDir = cachedCovenRunHelpProbe(covenRunSupportsAd
 /** `coven run --speed`: the Speed control's wire flag. Probed the same way as
  * --permission so the model-state and send routes agree on what is offered. */
 export const covenRunSupportsSpeed = cachedCovenRunHelpProbe(covenRunSupportsSpeedFlag);
+
+/** `coven run --stream-json-input`: persistent multi-turn JSONL stdin support. */
+export const covenRunSupportsStreamJsonInput = cachedCovenRunHelpProbe(covenRunSupportsStreamJsonInputFlag);
+
+export function codexAppServerHelpSupportsStdio(help: string): boolean {
+  return typeof help === "string"
+    && /\bapp-server\b/i.test(help)
+    && /(^|\s)--stdio(?![\w-])/m.test(help);
+}
+
+/** Stat-keyed probe for `codex app-server --stdio` support. Never caches
+ *  negative/incomplete results so upgrades take effect immediately while
+ *  steady-state turns incur zero extra subprocess spawns. */
+export function codexSupportsAppServerStdio(launch: {
+  command: string;
+  fixedArgs: readonly string[];
+  env: NodeJS.ProcessEnv;
+}): Promise<boolean> {
+  return resolveExecutableStatIdentity(launch.command, launch.env, launch.fixedArgs).then((statId) => {
+    if (statId) {
+      const existing = codexAppServerSupportCache.get(statId);
+      if (existing) return existing;
+    }
+    const run = probeHelp(
+      launch.command,
+      [...launch.fixedArgs, "app-server", "--help"],
+      codexAppServerHelpSupportsStdio,
+      launch.env,
+      undefined,
+      false,
+    ).then(
+      (supported) => {
+        if (!supported && statId && codexAppServerSupportCache.get(statId) === run) {
+          codexAppServerSupportCache.delete(statId);
+        }
+        return supported;
+      },
+      (error: unknown) => {
+        if (statId && codexAppServerSupportCache.get(statId) === run) {
+          codexAppServerSupportCache.delete(statId);
+        }
+        throw error;
+      },
+    );
+    if (statId) {
+      setNewestMapEntry(codexAppServerSupportCache, statId, run);
+      trimOldestMapEntries(codexAppServerSupportCache, MAX_STAT_KEYED_HELP_PROBES);
+    }
+    return run;
+  });
+}
 
 /** Hermes runs directly, so probe its own CLI rather than coven run. */
 export function hermesHelpSupportsModel(help: string): boolean {
