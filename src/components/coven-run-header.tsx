@@ -9,7 +9,8 @@
  * answers were scattered across the page in prose (design proposal §2).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Popover, PopoverBody, PopoverItem } from "@/components/ui/popover";
@@ -36,11 +37,7 @@ import { covenStopItems, type CovenStopScope } from "@/lib/coven-stop-scope";
 function useCovenElapsed(run: CovenRun): string {
   const [now, setNow] = useState(() => Date.now());
   const active = run.active;
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [active]);
+  useVisibleInterval(() => setNow(Date.now()), 1000, active);
   if (!active) return formatCovenDuration(covenRunElapsedMs(run.agents.map((a) => a.reply)));
   const starts = run.agents
     .map((a) => Date.parse(a.reply.createdAt))

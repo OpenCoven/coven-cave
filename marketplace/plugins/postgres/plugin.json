@@ -1,6 +1,6 @@
 {
   "name": "postgres",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only SQL introspection and queries against a PostgreSQL database for analysis and debugging.",
   "author": {
     "name": "OpenCoven"
@@ -35,6 +35,10 @@
       "codex": true,
       "mcp": true,
       "rolePatch": false
+    },
+    "withdrawn": {
+      "reason": "Its publisher archived this server with a known flaw that has no fixed release: a crafted query can escape its read-only mode and change the database. Use DBHub instead.",
+      "replacement": "dbhub"
     }
   },
   "mcpServers": {
@@ -42,7 +46,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-postgres",
+        "@modelcontextprotocol/server-postgres@0.6.2",
         "${POSTGRES_CONNECTION_STRING}"
       ],
       "type": "stdio"

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon } from "@/lib/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { formatElapsed, type LiveRunView } from "@/lib/automations/live-run";
@@ -33,11 +34,7 @@ export function LiveRunCard({ view, onDismiss, onOpenCron }: Props) {
   // Tick only while unsettled, so a finished card is not re-rendering forever
   // in the corner of the surface.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    if (view.settled) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [view.settled]);
+  useVisibleInterval(() => setTick((n) => n + 1), 1000, !view.settled);
 
   return (
     <div aria-hidden className={`live-run-card live-run-card--${view.phase}`}>

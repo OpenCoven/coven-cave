@@ -61,8 +61,13 @@ export async function GET(req: Request) {
         { status: rosterResult.status },
       );
     }
+    // A hub transport failure can also normalize to “daemon offline”.
+    // Only suggest local startup for an unreachable local socket.
+    const reason = rosterResult.target.mode === "local" && rosterResult.status === 0 && rosterResult.error === "daemon offline"
+      ? "local_daemon_offline"
+      : undefined;
     return NextResponse.json(
-      { ok: false, error: rosterResult.error, familiars: [] },
+      { ok: false, error: rosterResult.error, reason, familiars: [] },
       { status: 503 },
     );
   }
@@ -104,8 +109,14 @@ export async function GET(req: Request) {
     const configEntry = config.familiars[f.id] ?? {};
     const binding = bindingFor(config, f.id);
     const avatar = await resolveFamiliarAvatar(f.id);
+    const overridden = [binding.display_name, binding.role, binding.pronouns, binding.description]
+      .some((value) => value !== undefined && value !== null);
     return {
       ...f,
+      // What an override replaced, so Studio can offer the way back by name.
+      ...(overridden
+        ? { original: { display_name: f.display_name, role: f.role, pronouns: f.pronouns, description: f.description } }
+        : {}),
       display_name: binding.display_name ?? f.display_name,
       role: binding.role ?? f.role,
       familiarType: binding.familiarType,

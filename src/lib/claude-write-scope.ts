@@ -392,6 +392,9 @@ export function prepareClaudeWriteScopeFile(
   if (mcpPath) unwritten.set(mcpPath, JSON.stringify({ mcpServers: confined }));
   unwritten.set(filePath, JSON.stringify(scope));
   const digests = new Map([...unwritten].map(([target, contents]) => [target, sha256(contents)]));
+  // Stable across turns for identical authority + confined MCP configs (independent
+  // of the per-turn random authority directory name), used to key warm workers.
+  const stableDigest = sha256(JSON.stringify({ scope: baseScope, confinedMcpServers: confined }));
   // Tracked from the moment a file exists. Null means its identity isn't known
   // yet, as after a partial write or a failed stat.
   const allocated = new Map<string, { dev: number; ino: number } | null>();
@@ -427,6 +430,7 @@ export function prepareClaudeWriteScopeFile(
 
   return {
     path: filePath,
+    digest: stableDigest,
     excludedMcpServers: excluded,
     async create() {
       // Claimed before it exists, so a concurrent sweep never takes it for a predecessor's.

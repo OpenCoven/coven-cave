@@ -10,7 +10,10 @@ async function source(url: URL): Promise<string> {
   }
 }
 
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+].join("\n");
 const linkedWork = await source(new URL("./composer-linked-work-actions.tsx", import.meta.url));
 const chatRouter = await readFile(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "utf8");
@@ -123,7 +126,7 @@ assert.match(
 
 assert.match(
   workspace,
-  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*window\.location\.hash = `card-\$\{intent\.cardId\}`/,
+  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*(?:window\.location\.hash = `card-\$\{intent\.cardId\}`|setWindowLocationHash\(`card-\$\{intent\.cardId\}`\))/,
   "Workspace should open the board view and focus the linked task card",
 );
 

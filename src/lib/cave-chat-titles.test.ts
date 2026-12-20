@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { buildPromptWithCovenIdentityCanon } from "./coven-identity-canon.ts";
 import {
+  chatOpeningTitle,
   chatSummaryTitle,
+  expandedChatTitle,
+  MAX_OPENING_TITLE_LENGTH,
   defaultChatTitleForSession,
   disambiguateSessionTitles,
   MAX_SUMMARY_TITLE_LENGTH,
@@ -1405,6 +1408,44 @@ assert.equal(
     `${"界".repeat(32)}…`,
     "summary keeps the existing 40-code-unit cap and word-boundary truncation",
   );
+}
+
+// A cut-off summary title can be shown at more length, from the same opening
+// message and through the same cleaning, so the short title is its prefix.
+{
+  const prompt =
+    "Can you close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved over? Then check the board.";
+  const summary = chatSummaryTitle({ userText: prompt });
+  const opening = chatOpeningTitle(prompt);
+  assert.equal(summary, "Close issue #99 if #153 fully covers…");
+  assert.ok(opening !== null && opening.startsWith("Close issue #99 if #153 fully covers it"), opening);
+  assert.ok(opening.length <= MAX_OPENING_TITLE_LENGTH, "opening keeps its own cap");
+  assert.equal(expandedChatTitle(summary, opening), opening, "a cut-off auto title expands");
+
+  assert.equal(chatOpeningTitle("please fix the parser"), "Fix the parser", "short openings are cleaned the same way");
+  assert.equal(chatOpeningTitle(""), null);
+  assert.equal(chatOpeningTitle(null), null);
+  assert.ok(
+    !chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today")?.includes("abcdefghij"),
+    "secrets stay redacted",
+  );
+  const long = chatOpeningTitle(`Review ${"the very long opening message ".repeat(20)}`);
+  assert.ok(long !== null && long.endsWith("…") && long.length <= MAX_OPENING_TITLE_LENGTH, "long openings are cut with an ellipsis");
+
+  // Only a genuine shortening of the opening expands.
+  assert.equal(expandedChatTitle("Close issue #99 if #153 fully covers it", opening), null, "a title without an ellipsis is kept");
+  assert.equal(expandedChatTitle("My own name for this…", opening), null, "a title the user chose is kept");
+  assert.equal(expandedChatTitle("Close issue #99 if #153 fully cov…", opening), null, "a stem that ends mid-word does not match");
+  assert.equal(expandedChatTitle("close  issue #99 if #153 FULLY covers…", opening), opening, "case and spacing do not matter");
+  assert.equal(expandedChatTitle("Fix the parser…", "Fix the parser"), null, "nothing longer to show");
+  assert.equal(expandedChatTitle(summary, null), null);
+  // Only the start of a very long message is read; the line is the same.
+  assert.equal(
+    chatOpeningTitle(`${prompt} ${"x ".repeat(200_000)}`),
+    "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved over? Then check the board…",
+    "a huge paste reads only its start, and is shown as cut",
+  );
+  assert.equal(expandedChatTitle("…", opening), null);
 }
 
 console.log("cave-chat-titles.test.ts ok");

@@ -1,27 +1,25 @@
 /* Familiar Settings tabs and shared panels. */
 
-.familiar-studio-memory {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: var(--space-3);
+/* Memory fills the section: the list and the reader scroll, the page doesn't. */
+.familiar-tab__settings > .familiar-tab__settings-body[data-studio-section="memory"] { display: flex; overflow: hidden; scrollbar-gutter: auto; padding: 0 0 var(--space-2); }
+.familiar-tab__settings-body[data-studio-section="memory"] > .familiar-settings-panel:not([hidden]) { display: flex; flex: 1; min-height: 0; }
+.familiar-studio-memory { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.familiar-tab__main[data-short-viewport="true"] .familiar-studio-memory { min-height: 24rem; }
+.familiar-studio-memory .fm-workspace { --fm-list-width: minmax(300px, 0.62fr); overflow: visible; background: none; }
+.familiar-studio-memory .fm-header { padding: 0 0 var(--space-3); border: 0; background: none; }
+.familiar-studio-memory .fm-content { gap: var(--space-4); background: none; }
+.familiar-studio-memory .fm-content > section, .familiar-studio-memory .fm-reader-shell { border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--bg-raised); box-shadow: var(--studio-shadow); overflow: hidden; }
+.familiar-studio-memory .fm-content > section > :last-child { border-top: 0; scrollbar-width: thin; }
+.familiar-studio-memory .fm-memory-row, .familiar-studio-memory .fm-timeline__day-label { background: var(--bg-raised); backdrop-filter: none; }
+.familiar-studio-memory .fm-memory-row:hover { background: var(--bg-hover); }
+.familiar-studio-memory .fm-memory-row.is-selected { background: color-mix(in oklch, var(--accent-presence) 10%, var(--bg-raised)); }
+.familiar-studio-memory .fm-memory-row::after { display: none; }
+/* The time holds the row's edge; its actions take the place on intent. */
+@media (hover: hover) and (pointer: fine) {
+  .familiar-studio-memory .fm-memory-row[data-timeline] .fm-memory-row__actions { position: absolute; inset-block: 0; right: var(--space-1); }
+  .familiar-studio-memory .fm-memory-row[data-timeline]:is(:hover, :has(.fm-memory-row__actions :focus-visible)) .fm-memory-row__age { opacity: 0; }
 }
-
-.familiar-studio-memory__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
-.familiar-studio-memory__toolbar p {
-  min-width: 0;
-  flex: 1 1 auto;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
+@container memview (max-width: 560px) { .familiar-studio-memory .fm-header .ui-search-control { flex: 1 0 100%; } }
 
 .familiar-studio-note-editor {
   display: flex;

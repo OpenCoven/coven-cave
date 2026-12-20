@@ -143,5 +143,14 @@ EOF
   exit 1
 fi
 
+# Keep the Git-only guards usable in a fresh checkout without node_modules.
+if [ -f scripts/check-security-policy.mjs ]; then
+  if command -v node >/dev/null && [ -d node_modules/typescript ] && [ -d node_modules/yaml ] && [ -d node_modules/@eslint-community/regexpp ]; then
+    node scripts/check-security-policy.mjs --staged || exit 1
+  else
+    warn "Security conventions require pnpm install --frozen-lockfile. PR lint still enforces them."
+  fi
+fi
+
 info "ok (${#STAGED_FILES[@]} files scanned)"
 exit 0

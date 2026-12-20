@@ -66,10 +66,17 @@ export function normalizeProjectRoot(root: string | null | undefined): string {
   return root?.trim().replace(/\\/g, "/").replace(/\/+$/, "") || "/";
 }
 
+// Share the bound comparison function across sorts in this runtime. Passing
+// options to localeCompare sets up collation again on every comparison.
+export const compareProjectLabels = new Intl.Collator(undefined, {
+  sensitivity: "base",
+  numeric: true,
+}).compare;
+
 export function compareProjectsAlphabetically(a: CaveProject, b: CaveProject): number {
-  const byName = a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+  const byName = compareProjectLabels(a.name, b.name);
   if (byName !== 0) return byName;
-  return a.root.localeCompare(b.root, undefined, { sensitivity: "base", numeric: true });
+  return compareProjectLabels(a.root, b.root);
 }
 
 function projectTimestamp(project: CaveProject): number {

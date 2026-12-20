@@ -520,14 +520,14 @@ export function ComposerContextChips(props: ComposerContextProps) {
             className="cave-context-chip cave-context-chip--control text-muted-foreground"
             data-control={capability.family}
             disabled={props.disabled || context.config.modelDisabled}
-            aria-haspopup="menu"
+            aria-haspopup={capability.family === "reasoning" ? "dialog" : "menu"}
             aria-expanded={menu === view}
             aria-label={`${label}: ${valueLabel} — change ${label.toLowerCase()}`}
             title={`${label}: ${valueLabel} · ${controlDeliveryNote(capability)}`}
             onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === view ? null : view)); }}
           >
             <span className="cave-context-chip__lead" aria-hidden>
-              <ControlChipIcon capability={capability} />
+              <ControlChipIcon capability={capability} value={props.modelControls?.[capability.family]} />
             </span>
             <span className="cave-context-chip__text">{label} · {valueLabel}</span>
             <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />

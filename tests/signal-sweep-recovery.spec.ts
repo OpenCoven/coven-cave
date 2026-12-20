@@ -117,6 +117,54 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
+test("a fix started from analytics leaves the page open (#7061)", async ({ page, context }, testInfo) => {
+  const report = signalReport();
+  const firstUse = completedFirstUsePayload({ project: { id: "synthetic-project", name: "Synthetic project", root: "/synthetic/project" },
+    familiarIds: ["nova"], actingFamiliarId: "nova", harness: "claude", permissionMode: "full" });
+  const sends: Record<string, unknown>[] = [];
+  const receiptActions: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
+  await context.route("**/api/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/api/chat/send") {
+      sends.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "text/event-stream", body: [{ kind: "session", sessionId: "synthetic-fix" }, { kind: "done", sessionId: "synthetic-fix", isError: false }]
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+    }
+    if (pathname === "/api/chat/signal-sweeps") {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ok: true, available: true } });
+      const body = route.request().postDataJSON();
+      receiptActions.push(body.action);
+      return route.fulfill({ json: { ok: true, requestId: "11111111-1111-4111-8111-111111111111", accepted: body.identities ?? [] } });
+    }
+    if (pathname === "/api/onboarding/journey") return route.fulfill({ json: { ok: true, ...firstUse } });
+    if (pathname === "/api/familiars") return route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "claude", status: "active" }] } });
+    if (pathname.endsWith("/self-reports")) return route.fulfill({ json: { ok: true, reports: [report], total: 1 } });
+    if (pathname === "/api/sessions/list") return route.fulfill({ json: { ok: true, sessions: [{ id: report.sessionId, familiarId: "nova", project_root: "/synthetic/project", title: "Synthetic source", status: "idle", created_at: report.reportedAt, updated_at: report.reportedAt }] } });
+    if (pathname.endsWith("/self-reports/snapshots")) return route.fulfill({ json: { ok: true, snapshots: [], total: 0 } });
+    if (pathname.endsWith("/outcomes")) return route.fulfill({ json: { ok: true, outcomes: [] } });
+    return route.fulfill({ json: { ok: false } });
+  });
+  await page.goto("/dashboard/familiars/nova/analytics");
+  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
+  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  const queue = page.locator(".fa-thread-review");
+  await queue.getByRole("button", { name: "Resolve Synthetic auth prerequisite", exact: true }).click();
+  await expect(queue.getByText("The fix started in its own chat.", { exact: false })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/dashboard/familiars/nova/analytics");
+  expect(sends).toHaveLength(1);
+  expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: "/synthetic/project", permissionMode: "full", origin: "chat" });
+  expect(receiptActions).toEqual(["prepare", "commit"]);
+  await page.screenshot({ path: testInfo.outputPath("analytics-fix-started.png"), animations: "disabled" });
+  const open = queue.getByRole("button", { name: "Open chat", exact: true });
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    const box = await open.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  }
+  await open.click();
+  await page.waitForURL("**/#chat-synthetic-fix");
+});
+
 test("the in-chat signal card explains unavailable writes without covering the composer", async ({ page }, testInfo) => {
   const iso = new Date().toISOString();
   const sourceId = "synthetic-card-source";

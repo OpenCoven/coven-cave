@@ -24,6 +24,10 @@ export type Toast = {
   media?: InboxMedia | null;
   /** Inbox kind — drives announcement urgency (response-needed → assertive). */
   kind?: InboxItem["kind"];
+  /** A workspace room Open goes to, such as the Research Desk. */
+  surface?: { mode: `surface:${string}`; familiarId?: string };
+  /** False for a report with nowhere to open, so it shows no Open. */
+  openable?: boolean;
 };
 
 type Props = {
@@ -164,11 +168,15 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
             <p className="mb-2.5 line-clamp-3 break-words pl-[34px] text-[length:var(--text-xs)] leading-relaxed text-[var(--text-secondary)]">{t.body}</p>
           ) : null}
           <div className="flex items-center justify-end gap-1.5">
-            <SnoozeMenu
-              onSnooze={(untilIso) => onSnooze(t, untilIso)}
-              triggerClassName="inbox-toast__action focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            />
-            {onOpen ? (
+            {/* Snooze brings an inbox item back later. A notice with no item
+                behind it has nothing to bring back, so it offers none. */}
+            {t.itemId && !t.itemId.startsWith("eph:") ? (
+              <SnoozeMenu
+                onSnooze={(untilIso) => onSnooze(t, untilIso)}
+                triggerClassName="inbox-toast__action focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              />
+            ) : null}
+            {onOpen && t.openable !== false ? (
               <Button
                 type="button"
                 variant="outline"

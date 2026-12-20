@@ -1,6 +1,6 @@
-type LoadableLanguageHighlighter<Language> = {
+type LoadableLanguageHighlighter<Grammar> = {
   getLoadedLanguages(): string[];
-  loadLanguage(...languages: Language[]): Promise<void>;
+  loadLanguage(...languages: Grammar[]): Promise<void>;
 };
 
 /**
@@ -11,9 +11,11 @@ type LoadableLanguageHighlighter<Language> = {
  */
 export function createLanguageHighlighterLoader<
   Language extends string,
-  Highlighter extends LoadableLanguageHighlighter<Language>,
+  Grammar = Language,
+  Highlighter extends LoadableLanguageHighlighter<Grammar> = LoadableLanguageHighlighter<Grammar>,
 >(
   loadHighlighter: () => Promise<Highlighter>,
+  resolveGrammar?: (language: Language) => Promise<Grammar>,
 ): (language: Language) => Promise<Highlighter> {
   const inFlight = new Map<Language, Promise<void>>();
 
@@ -23,7 +25,12 @@ export function createLanguageHighlighterLoader<
 
     let languagePromise = inFlight.get(language);
     if (!languagePromise) {
-      languagePromise = highlighter.loadLanguage(language).finally(() => {
+      languagePromise = (async () => {
+        const grammar = resolveGrammar
+          ? await resolveGrammar(language)
+          : (language as unknown as Grammar);
+        await highlighter.loadLanguage(grammar);
+      })().finally(() => {
         if (inFlight.get(language) === languagePromise) inFlight.delete(language);
       });
       inFlight.set(language, languagePromise);

@@ -6,9 +6,10 @@
 // its specific regression, not merely to pass.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 
 // --- One round trip, not N -------------------------------------------------

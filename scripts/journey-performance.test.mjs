@@ -118,7 +118,8 @@ test("the nightly lane grades the journeys on the renderer their budgets were se
   const workflow = parse(readFileSync(new URL("../.github/workflows/cave-performance.yml", import.meta.url), "utf8"));
   const job = workflow.jobs.journeys;
   assert.ok(workflow.on.schedule, "the lane runs nightly");
-  assert.equal(job.if, undefined, "a scheduled run always includes the journeys");
+  assert.equal(job.needs, "gate", "journeys depends on the quiet-day schedule gate");
+  assert.equal(job.if, "needs.gate.outputs.run == 'true'", "a scheduled run includes the journeys whenever the gate approves");
   const measure = job.steps.find((step) => /Measure the six core journeys/.test(step.name ?? ""));
   assert.match(measure.run, /pnpm performance:journeys --renderer software$/m, "the graded command uses the software renderer");
   assert.match(measure.run, /if \[ "\$JOURNEY_RECORD" = "true" \]/, "--record only when a dispatch asks for it");

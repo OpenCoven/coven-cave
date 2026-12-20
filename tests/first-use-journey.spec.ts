@@ -112,6 +112,41 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read" });
 });
 
+// Issue 7160: the starter cards are the shared ghost button, which fixes its
+// height and forbids wrapping. Each card must grow to hold its own icon,
+// title and description instead of spilling them over the band below.
+test("each first-chat starter card holds its own icon, title and description", async ({ page }, testInfo) => {
+  const done = advanceFirstUse(
+    advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" }),
+    { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" },
+  );
+  expect(done.step).toBe("complete");
+  await fixture(page, done);
+  await page.addInitScript(() => localStorage.setItem("cave:active-familiar", "nova"));
+  await page.goto("/?mode=chat");
+  // A phone opens Chat on its list; the empty chat is one tap away.
+  if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole("button", { name: "New session", exact: true }).click();
+  const starters = page.getByRole("region", { name: "Choose a starting point" });
+  const cards = starters.getByRole("button");
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) {
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const spilled = [...element.children].filter((child) => {
+        const part = child.getBoundingClientRect();
+        return part.bottom > box.bottom + 1 || part.top < box.top - 1 || part.right > box.right + 1;
+      });
+      return { height: box.height, content: element.scrollHeight, spilled: spilled.length };
+    });
+    expect(fit.content, "the card is as tall as what it holds").toBeLessThanOrEqual(Math.ceil(fit.height) + 1);
+    expect(fit.spilled, "no part of the card sits outside it").toBe(0);
+  }
+  for (const mode of ["dark", "light"]) {
+    await page.evaluate((next) => { document.documentElement.dataset.mode = next; }, mode);
+    await starters.screenshot({ animations: "disabled", path: testInfo.outputPath(`first-chat-starters-${mode}.png`) });
+  }
+});
+
 test("Close keeps setup available and Hide turns off automatic setup on this browser", async ({ page }) => {
   const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
   const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
@@ -674,12 +709,12 @@ test(`${destination} keeps an unavailable explicit launch for review and explici
   const request = { familiarId: "nova", projectRoot: "/synthetic/deleted", initialPrompt: "Retain this exact brief", destination };
   await page.addInitScript((request) => sessionStorage.setItem("cave:pending-agents-new-chat", JSON.stringify(request)), request);
   await page.goto("/?mode=home");
-  const repair = page.getByRole("region", { name: "Pending chat needs review", exact: true });
+  const repair = page.getByRole("region", { name: "Chat waiting to start", exact: true });
   await expect(repair).toContainText("no longer available");
   await expect(repair).toContainText(request.initialPrompt);
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat") ?? "null"))).toMatchObject(request);
   expect(f.sends).toEqual([]);
-  await repair.getByRole("button", { name: "Use saved default context for this brief", exact: true }).click();
+  await repair.getByRole("button", { name: /^Use Nova in / }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, prompt: request.initialPrompt });
 });
@@ -704,7 +739,8 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
   expect(f.sends).toEqual([]);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await page.goto("/?mode=board");
-    await page.getByRole("button", { name: /Enhance every open task/ }).click();
+    // Desktop names it in the Tasks toolbar; narrower windows keep the top bar's button.
+    await page.getByRole("button", { name: /^Enhance (tasks|every open task)/ }).filter({ visible: true }).first().click();
     await expect(guide).toBeVisible();
   }
   expect(enrichRequests).toBe(0);

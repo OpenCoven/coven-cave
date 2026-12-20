@@ -449,8 +449,8 @@ test("Group chat stop cleanup targets only the retired scope on switch and unmou
     /const retiringScopeId = runScopeRef\.current;[\s\S]{0,600}pauseReleaseRef\.current\?\.\(\);/,
     "switching covens releases any held rotation on the way out",
   );
-  assert.match(view, /const retiringScopeId = runScopeRef\.current;[\s\S]{0,900}runScopeRef\.current \+= 1;[\s\S]{0,900}void stopScopeRuns\(retiringScopeId, \{ quiet: false \}\);/, "coven switches retire the old scope before best-effort stop cleanup");
-  assert.match(view, /useEffect\(\(\) => \(\) => \{[\s\S]{0,300}const retiringScopeId = runScopeRef\.current;[\s\S]{0,120}runScopeRef\.current \+= 1;[\s\S]{0,220}void stopScopeRuns\(retiringScopeId, \{ quiet: true \}\);[\s\S]{0,120}\}, \[flushPendingSave\]\);/, "unmount cleanup posts stops without touching a future scope");
+  assert.match(view, /const retiringScopeId = runScopeRef\.current;[\s\S]{0,900}runScopeRef\.current \+= 1;[\s\S]{0,900}void stopScopeRuns(?:Ref\.current\?\.)?\(retiringScopeId, \{ quiet: false \}\);/, "coven switches retire the old scope before best-effort stop cleanup");
+  assert.match(view, /useEffect\(\(\) => \(\) => \{[\s\S]{0,300}const retiringScopeId = runScopeRef\.current;[\s\S]{0,120}runScopeRef\.current \+= 1;[\s\S]{0,220}void stopScopeRuns(?:Ref\.current\?\.)?\(retiringScopeId, \{ quiet: true \}\);[\s\S]{0,120}\}, \[flushPendingSave\]\);/, "unmount cleanup posts stops without touching a future scope");
   assert.match(view, /scopeId !== runScopeRef\.current/, "late completions from a retired scope are ignored");
   assert.match(view, /registerActiveGroupReplyRun\(/, "each reply registers itself when its stream starts");
   assert.match(view, /updateActiveGroupReplyRunSession\(/, "session announcements update the active stop payload");
@@ -553,7 +553,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // Coven rows are real buttons (keyboard-accessible), with aria-current.
   assert.match(view, /aria-current=\{isActive \? "true" : undefined\}/, "the active coven row is marked aria-current");
   // A failed familiar reply can be retried in place.
-  assert.match(view, /const retryReply = useCallback/, "failed replies can be retried");
+  assert.match(view, /const retryReply = (?:useCallback|async )/, "failed replies can be retried");
   assert.match(
     view,
     /onRetry=\{\(\) => void retryReply\(agent\.reply\)\}/,
@@ -575,7 +575,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   // abort/busy wiring when they still own the active controller.
   assert.match(
     view,
-    /swap transcript when the active group changes[\s\S]*?const retiringScopeId = runScopeRef\.current;\s*\n\s*runScopeRef\.current \+= 1;\s*\n\s*abortRef\.current = null;\s*\n\s*setBusy\(false\);[\s\S]{0,900}void stopScopeRuns\(retiringScopeId, \{ quiet: false \}\);/,
+    /swap transcript when the active group changes[\s\S]*?const retiringScopeId = runScopeRef\.current;\s*\n\s*runScopeRef\.current \+= 1;\s*\n\s*abortRef\.current = null;\s*\n\s*setBusy\(false\);[\s\S]{0,900}void stopScopeRuns(?:Ref\.current\?\.)?\(retiringScopeId, \{ quiet: false \}\);/,
     "changing the active coven retires and stops the in-flight scope before loading the new transcript",
   );
   {
@@ -617,7 +617,7 @@ test("Group chat is a world-class chat surface (a11y + resilience)", () => {
   );
   assert.match(
     view,
-    /useEffect\(\(\) => \(\) => \{[\s\S]*flushPendingSave\(\);[\s\S]*void stopScopeRuns\(retiringScopeId, \{ quiet: true \}\);[\s\S]*\}, \[flushPendingSave\]\);/,
+    /useEffect\(\(\) => \(\) => \{[\s\S]*flushPendingSave\(\);[\s\S]*void stopScopeRuns(?:Ref\.current\?\.)?\(retiringScopeId, \{ quiet: true \}\);[\s\S]*\}, \[flushPendingSave\]\);/,
     "unmount flushes the pending transcript save",
   );
   assert.match(
@@ -760,7 +760,7 @@ test("coven bubbles strip attention markers before next-paths/delegations/Messag
   );
   assert.match(
     view,
-    /catch \(err\)[\s\S]{0,220}replaceGroupReplyText\(r, attentionText\.terminal\(\)\)[\s\S]{0,260}closeGroupReplyStream\(r\)/,
+    /(?:catch \(err\)|else \{)[\s\S]{0,220}replaceGroupReplyText\(r, attentionText\.terminal\(\)\)[\s\S]{0,260}closeGroupReplyStream\(r\)/,
     "error sanitization preserves the terminal error path and its Retry state",
   );
   // The transcript is already attention-safe before render; next-paths then

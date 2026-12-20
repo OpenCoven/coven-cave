@@ -1,6 +1,6 @@
 {
   "name": "slack",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read channels, search history, and post approved messages to Slack workspaces.",
   "author": {
     "name": "OpenCoven"
@@ -35,6 +35,9 @@
       "codex": true,
       "mcp": true,
       "rolePatch": false
+    },
+    "withdrawn": {
+      "reason": "Its publisher archived this server with a known data-leak flaw (CVE-2025-34072) that has no fixed release: a message the agent posts can leak private data through Slack link previews."
     }
   },
   "mcpServers": {
@@ -42,7 +45,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-slack"
+        "@modelcontextprotocol/server-slack@2025.4.25"
       ],
       "type": "stdio",
       "env": {
