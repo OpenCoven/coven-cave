@@ -1,3 +1,4 @@
+import { chooseFamiliar, columnFamiliar } from "./fixtures/chat-filter";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { buildChatUsagePlanSnapshot } from "../src/lib/chat-usage-plan";
@@ -946,6 +947,9 @@ test("a handoff reads cleanly and sends to another familiar as one reviewed mess
     expect.objectContaining({ familiarId: "echo", familiarName: "Echo", projectRoot: PROJECT_ROOT }),
   ]);
 
+  // Echo's chat opened, so the selection followed it there (#7057).
+  await expect(columnFamiliar(page, "Echo")).toHaveAttribute("aria-pressed", "true");
+  await chooseFamiliar(page, "Nova");
   // Back in the source chat, the card says where the handoff went, and a
   // second send to the same place is called out before it happens.
   await page.locator(".chat-sidebar").getByRole("button", { name: new RegExp(SESSION_TITLE) }).first().click();

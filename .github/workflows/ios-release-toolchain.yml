@@ -14,6 +14,7 @@ on:
       - '.github/workflows/release.yml'
   schedule:
     - cron: "41 8 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +24,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  gate:
+    name: Check whether iOS toolchain compile is needed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: gate
+        name: Evaluate toolchain schedule gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node scripts/ci-schedule-gate.mjs \
+            --event "$EVENT_NAME" \
+            --mode schedule-only \
+            --workflow-file ios-release-toolchain.yml \
+            --watch-regex '^(?:apps/ios/|packages/ios-markdown/|scripts/(?:ios-xcodegen\.sh|build-ios-markdown\.mjs|ios-build-ci\.test\.mjs|ci-schedule-gate\.mjs)|\.github/workflows/(?:ios-release-toolchain|release)\.yml$|package\.json$|pnpm-lock\.yaml$)' \
+            --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   compile:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Unsigned iOS compile (Xcode ${{ matrix.version }})
     strategy:
       fail-fast: false

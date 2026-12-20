@@ -369,6 +369,26 @@ export function Popover({
     compute();
   }, [open, compute]);
 
+  // Re-clamp when the popover's own size changes after it opens. The first
+  // measurement can be narrower than the settled menu (content that lays out a
+  // moment later), which left a phone menu running past the screen's edge
+  // (issue 7164). One frame later, so the new position never loops the observer.
+  useEffect(() => {
+    if (!open || typeof ResizeObserver === "undefined") return;
+    const pop = popoverRef.current;
+    if (!pop) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(compute);
+    });
+    observer.observe(pop);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [open, compute]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

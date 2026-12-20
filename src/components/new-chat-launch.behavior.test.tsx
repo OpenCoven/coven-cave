@@ -2,7 +2,7 @@
 // The chat start page (#6846): compact choices, faces on the resume rows, and
 // Open / Archive on each row.
 import { act, create } from "react-test-renderer";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/familiar-avatar", () => ({ FamiliarAvatar: ({ familiar }) => <img alt={familiar.display_name} /> }));
@@ -17,9 +17,24 @@ import { NewChatLaunch } from "./new-chat-launch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let renderer;
+let saved;
+beforeEach(() => {
+  saved = new Map();
+  vi.stubGlobal("document", { activeElement: null, body: {} });
+  vi.stubGlobal("window", Object.assign(new EventTarget(), {
+    setTimeout: (...args) => setTimeout(...args),
+    clearTimeout: (timer) => clearTimeout(timer),
+    localStorage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
+  }));
+});
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+  vi.unstubAllGlobals();
 });
 
 const familiars = [{ id: "nova", display_name: "Nova" }];
@@ -31,13 +46,47 @@ const sessions = [
 const byLabel = (label) => renderer.root.find((node) => node.type === "button" && node.props["aria-label"] === label);
 const hasLabel = (label) => renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === label).length > 0;
 
-test("the two ways to start sit in one compact row", () => {
+test("each familiar card starts a chat with that familiar, and Read-only carries read access (#7075)", () => {
+  const onRequestActor = vi.fn();
+  const roster = [...familiars, { id: "cody", display_name: "Cody", role: "Implementer" }];
   act(() => {
-    renderer = create(<NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+    renderer = create(<NewChatLaunch familiars={roster} sessions={sessions} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} />);
   });
-  const row = renderer.root.find((node) => node.props.className === "cave-launch__choices");
-  const choices = row.findAll((node) => node.type === "button");
-  expect(choices.map((b) => b.props["aria-label"])).toEqual(["Choose familiar", "Start a read-only chat"]);
+  act(() => byLabel("Start a chat with Cody").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "cody" });
+
+  const toggle = renderer.root.find((node) => node.type === "button" && node.props.className === "cave-launch__readonly focus-ring");
+  expect(toggle.props["aria-pressed"]).toBe(false);
+  act(() => toggle.props.onClick());
+  expect(toggle.props["aria-pressed"]).toBe(true);
+  act(() => byLabel("Start a read-only chat with Nova").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova", projectRoot: undefined, initialControls: { permissionMode: "read" } });
+});
+
+test("a pending project rides along with the familiar the card names", () => {
+  const onRequestActor = vi.fn();
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} pendingProjectRoot="/repo/cave" />);
+  });
+  act(() => byLabel("Start a chat with Nova").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova", projectRoot: "/repo/cave" });
+});
+
+test("the latest chat's familiar is marked, and a large roster ends with a search card", () => {
+  const onRequestActor = vi.fn();
+  const roster = Array.from({ length: 7 }, (_, i) => ({ id: i === 0 ? "nova" : `f${i}`, display_name: i === 0 ? "Nova" : `Familiar ${i}` }));
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={roster} sessions={sessions} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} />);
+  });
+  const latest = renderer.root.findAll((node) => node.type === "button" && node.props["data-latest"]);
+  expect(latest.map((node) => node.props["aria-label"])).toEqual(["Start a chat with Nova"]);
+  // One tab stop for the whole strip.
+  const cards = renderer.root.findAll((node) => node.type === "button" && node.props["data-fam-card"]);
+  expect(cards.map((node) => node.props.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1, -1]);
+  const find = cards.at(-1);
+  expect(find.findAll((node) => node.children?.includes?.("Find a familiar")).length).toBeGreaterThan(0);
+  act(() => find.props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith(undefined);
 });
 
 test("each recent chat resumes, opens, and archives from its row", async () => {
@@ -72,6 +121,127 @@ test("without an archive handler the rows offer Open only", () => {
   });
   expect(hasLabel("Open “Rail refactor”")).toBe(true);
   expect(hasLabel("Archive “Rail refactor”")).toBe(false);
+});
+
+const field = () => renderer.root.find((node) => node.type === "textarea");
+const at = (msAgo) => new Date(Date.now() - msAgo).toISOString();
+const titles = () => renderer.root
+  .findAll((node) => node.type === "button" && String(node.props["aria-label"] ?? "").startsWith("Resume "))
+  .map((node) => node.props["aria-label"].slice("Resume ".length));
+const text = (node) => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
+
+test("what you write goes with the card you press, unsent, and blank text adds nothing (#7087)", () => {
+  const onRequestActor = vi.fn();
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={onRequestActor} onResume={() => {}} />);
+  });
+  act(() => field().props.onChange({ target: { value: "   " } }));
+  act(() => byLabel("Start a chat with Nova").props.onClick());
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova" });
+
+  act(() => field().props.onChange({ target: { value: "Tidy the docs" } }));
+  act(() => byLabel("Start a chat with Nova").props.onClick());
+  // A draft, never a prompt: initialPrompt would send by itself.
+  expect(onRequestActor).toHaveBeenLastCalledWith({ familiarId: "nova", initialDraft: "Tidy the docs" });
+  // The page keeps the words in case the chat can't open, but hands over the
+  // saved copy, so the next New Chat starts empty.
+  expect(field().props.value).toBe("Tidy the docs");
+  act(() => renderer.unmount());
+  expect([...saved.values()]).toEqual([]);
+});
+
+test("a half-written message is saved when the page goes away (#7087)", () => {
+  const page = <NewChatLaunch familiars={familiars} sessions={[]} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />;
+  act(() => { renderer = create(page); });
+  act(() => field().props.onChange({ target: { value: "Half a thought" } }));
+  act(() => renderer.unmount());
+  act(() => { renderer = create(page); });
+  expect(field().props.value).toBe("Half a thought");
+});
+
+test("runs nobody started stay out of the list and don't mark a familiar as latest (#7087)", () => {
+  const roster = [...familiars, { id: "cody", display_name: "Cody" }];
+  const rows = [
+    { id: "g", title: "codex run", familiarId: "cody", generated: true, updated_at: at(1_000) },
+    { id: "j", title: "Journal", familiarId: "cody", origin: "journal", updated_at: at(2_000) },
+    { id: "e", title: "Enhance", familiarId: "cody", origin: "enhance", updated_at: at(3_000) },
+    { id: "x", title: "Put away", familiarId: "cody", archived_at: at(1), updated_at: at(4_000) },
+    { id: "c", title: "A real chat", familiarId: "nova", origin: "chat", updated_at: at(60_000) },
+  ];
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={roster} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+  });
+  expect(titles()).toEqual(["A real chat"]);
+  const latest = renderer.root.findAll((node) => node.type === "button" && node.props["data-latest"]);
+  expect(latest.map((node) => node.props["aria-label"])).toEqual(["Start a chat with Nova"]);
+});
+
+test("repeats with the same name and familiar share a row that opens the newest (#7087)", () => {
+  const onResume = vi.fn();
+  const roster = [...familiars, { id: "cody", display_name: "Cody" }];
+  const rows = [
+    { id: "w1", title: "Durable watch wake", familiarId: "cody", updated_at: at(1_000) },
+    { id: "w2", title: "Durable watch wake", familiarId: "cody", updated_at: at(2_000) },
+    { id: "w3", title: "Durable watch wake", familiarId: "nova", updated_at: at(3_000) },
+    { id: "n1", title: "New chat", familiarId: "nova", updated_at: at(4_000) },
+    { id: "n2", title: "", familiarId: "nova", updated_at: at(5_000) },
+  ];
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={roster} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={onResume} />);
+  });
+  // Unnamed chats are different chats that lack a name, so they never merge.
+  expect(titles()).toEqual(["Durable watch wake", "Durable watch wake", "New chat", "New chat"]);
+  const merged = renderer.root.findAll((node) => node.props.className === "cave-launch__recent-meta");
+  expect(text(merged[0])).toContain("1 earlier with this name");
+  expect(text(merged[1])).not.toContain("earlier");
+  act(() => renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Resume Durable watch wake")[0].props.onClick());
+  expect(onResume).toHaveBeenCalledWith("w1");
+});
+
+test("a row names the state of a chat that is live or needs you, and stays quiet otherwise (#7087)", () => {
+  const rows = [
+    { id: "r", title: "Live", familiarId: "nova", status: "running", updated_at: at(1_000) },
+    { id: "a", title: "Asking", familiarId: "nova", status: "completed", attention: { state: "awaiting-human", reason: "input" }, updated_at: at(2_000) },
+    { id: "b", title: "Gated", familiarId: "nova", status: "completed", attention: { state: "awaiting-human", reason: "approval" }, updated_at: at(3_000) },
+    { id: "f", title: "Broke", familiarId: "nova", status: "failed", updated_at: at(4_000) },
+    { id: "d", title: "Done", familiarId: "nova", status: "completed", attention: { state: "none", reason: null }, updated_at: at(5_000) },
+  ];
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+  });
+  const metas = renderer.root.findAll((node) => node.props.className === "cave-launch__recent-meta");
+  const states = metas.map((meta) => meta.findAll((node) => node.props["data-lifecycle"]).map(text)[0] ?? null);
+  expect(states).toEqual(["Running", "Awaiting you", "Blocked", "Failed", null]);
+  // Screen readers hear it too: the row's name is "Resume …", its state the description.
+  expect(byLabel("Resume Live").props["aria-describedby"]).toBe(metas[0].props.id);
+});
+
+test("a title cut short from the opening message shows more of it, and a renamed chat keeps its name (#7091)", () => {
+  const opening = "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved";
+  const rows = [
+    { id: "cut", title: "Close issue #99 if #153 fully covers…", longTitle: opening, familiarId: "nova", updated_at: at(1_000) },
+    // Renamed since the list loaded: the stale longer line no longer extends the name.
+    { id: "renamed", title: "Issue cleanup", longTitle: opening, familiarId: "nova", updated_at: at(2_000) },
+  ];
+  act(() => {
+    renderer = create(<NewChatLaunch familiars={familiars} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
+  });
+  expect(titles()).toEqual([opening, "Issue cleanup"]);
+  expect(byLabel(`Resume ${opening}`).props.title).toBe(opening);
+  expect(hasLabel("Resume Issue cleanup")).toBe(true);
+});
+
+test("See all chats appears only when there are more than the page shows (#7087)", () => {
+  const onSeeAll = vi.fn();
+  const many = Array.from({ length: 7 }, (_, i) => ({ id: `c${i}`, title: `Chat ${i}`, familiarId: "nova", updated_at: at(1_000 * (i + 1)) }));
+  const page = (rows) => <NewChatLaunch familiars={familiars} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} onSeeAll={onSeeAll} />;
+  act(() => { renderer = create(page(many)); });
+  expect(titles()).toHaveLength(5);
+  const seeAll = () => renderer.root.findAll((node) => node.type === "button" && text(node) === "See all 7 chats");
+  act(() => seeAll()[0].props.onClick());
+  expect(onSeeAll).toHaveBeenCalledTimes(1);
+  act(() => renderer.update(page(many.slice(0, 3))));
+  expect(seeAll()).toHaveLength(0);
 });
 
 test("a collapsed inner rail is an icon button whose action is its tooltip, not a sideways wordmark", async () => {

@@ -445,10 +445,14 @@ test("phone composer options expand and return focus without losing the draft", 
   const thinking = main.getByRole("button", { name: /change thinking/ });
   await expect(thinking).toBeInViewport();
   await thinking.click();
-  const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-  await expect(menu).toBeVisible();
+  // Thinking opens as a slider in its own panel, above the composer options.
+  const panel = page.getByRole("dialog", { name: "Thinking", exact: true });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeFocused();
+  // Escape closes the panel alone: the options stay open behind it.
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(thinking).toBeVisible();
   await expect(thinking).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(thinking).toBeHidden();

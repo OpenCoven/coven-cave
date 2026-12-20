@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { SidebarMinimal } from "@/components/sidebar-minimal";
 import { ActingFamiliarGate } from "@/components/acting-familiar-gate";
 import { firstUseNudgeHidden, useFirstUse } from "@/components/first-use-provider";
+import { isModalDialogOpen } from "@/lib/code-shortcuts";
 import { Button } from "@/components/ui/button";
 import { stampFirstOpenOnce } from "@/lib/first-run-stamps";
 import { groupInboxFeed, unreadInboxCount } from "@/lib/inbox-feed";
@@ -13,7 +14,7 @@ import { parseGitHubItemUrl } from "@/lib/github-item-url";
 import { filterDeletedSessions, recordDeletedSessionIds } from "@/lib/session-list-deletes";
 import { sameSessionList } from "@/lib/session-list-equal";
 import { invalidateChatAccess } from "@/lib/chat-access-invalidation";
-import { invalidateConversation, loadConversation } from "@/lib/conversation-cache";
+import { invalidateConversation, loadConversation, prefetchConversation } from "@/lib/conversation-cache";
 import {
   mergeDegradedSessionList,
   resolveChatDeepLink,
@@ -85,8 +86,8 @@ import { ChatBrowseFilter } from "@/components/chat-browse-filter";
 import { WorkspaceContextSwitcher, type WorkspaceContextSwitcherProps } from "@/components/workspace-context-switcher";
 import { FamiliarColumn } from "@/components/familiar-column";
 import { FamiliarSwitcher } from "@/components/familiar-switcher";
-import { FloatingNotice, splitNoticeHeadline } from "@/components/ui/floating-notice";
-import { Icon } from "@/lib/icon";
+import { FloatingNotice } from "@/components/ui/floating-notice";
+import { PENDING_CHAT_NEEDS_FAMILIAR, PendingChatNotice, pendingChatCarriesWork } from "@/components/pending-chat-notice";
 import { openGrimoireDoc } from "@/lib/grimoire-link";
 import {
   FamiliarStudioProvider,
@@ -100,7 +101,7 @@ import {
   getFamiliarScope,
   setFamiliarScope,
 } from "@/lib/familiar-memory";
-import { toggleFamiliarSelection } from "@/lib/familiar-multiselect";
+import { selectionForOpenedChat, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import {
   browserWorkspaceStorage,
   readWorkspaceContext,
@@ -264,6 +265,7 @@ import {
   resolvePendingFirstProjectAccessSnapshot,
   type PendingFirstProjectAccessSnapshot,
 } from "@/lib/first-project-gate-retry";
+import { BACKGROUND_CHAT_SETTLED_EVENT, type BackgroundChatSettled } from "@/lib/background-chat";
 import type { PendingChatAction } from "@/lib/pending-chat-action";
 import {
   AGENTS_NEW_CHAT_EVENT,
@@ -374,6 +376,14 @@ function requestedWorkspaceProjectId(
 
 /** Familiar scopes whose last list is kept for instant switching. */
 const SESSIONS_SCOPE_SNAPSHOTS = 8;
+/** A launch still checking after this long says so, and can be canceled. */
+const PENDING_CHAT_SLOW_MS = 600;
+/** Whether ⌘N is the workspace's to answer: not when something already took it,
+ *  not behind a dialog, and not a terminal's own Ctrl+N. */
+function newChatKeyIsFree(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || isModalDialogOpen()) return false;
+  return event.metaKey || !(event.target instanceof Element && event.target.closest(".xterm"));
+}
 
 /**
  * Familiar settings asked for by the detached Chat window, which cannot show
@@ -516,6 +526,9 @@ export function Workspace() {
   const setActiveId = useCallback((id: string | null) => {
     setScopeIds(id == null ? new Set<string>() : new Set([id]));
   }, []);
+  const matchSelectionToOpenedChat = useCallback((familiarId: string) => {
+    setScopeIds((current) => selectionForOpenedChat(current, familiarId));
+  }, []);
   const [activeFamiliarHydrated, setActiveFamiliarHydrated] = useState(false);
   const [workspaceContextHydrated, setWorkspaceContextHydrated] = useState(false);
   const [actingFamiliarRequestLabel, setActingFamiliarRequestLabel] =
@@ -532,6 +545,12 @@ export function Workspace() {
     useState<AgentsNewChatRequest | null | undefined>(undefined);
   const [pendingAgentsNewChatRetryEpoch, setPendingAgentsNewChatRetryEpoch] = useState(0);
   const [pendingChatProblem, setPendingChatProblem] = useState<string | null>(null);
+  const [pendingChatSlow, setPendingChatSlow] = useState(false);
+  // The one request the pending-chat effect may launch; undefined until the
+  // first launch. State can't decide this: an effect from an earlier render can
+  // run just after a launch settles and still see the request as pending, which
+  // opened the chat and sent its prompt again (#7055).
+  const launchablePendingChatRef = useRef<AgentsNewChatRequest | null | undefined>(undefined);
   // Blocks writeWorkspaceContext after any storage read or write failure so
   // unknown fallback state is never persisted over real saved data.
   const [workspaceContextPersistenceBlocked, setWorkspaceContextPersistenceBlocked] = useState(false);
@@ -1313,7 +1332,12 @@ export function Workspace() {
   // Home flash.
   const [chatDeepLinkPending, setChatDeepLinkPending] = useState(false);
   useLayoutEffect(() => {
-    if (pendingChatDeepLinkRef.current !== null) setChatDeepLinkPending(true);
+    const sid = pendingChatDeepLinkRef.current;
+    if (sid === null) return;
+    setChatDeepLinkPending(true);
+    // The person is waiting for this chat's text, so ask for it before the
+    // requests the page's other effects start. The chat view shares it.
+    void prefetchConversation(sid);
   }, []);
   // (sessionsRef hoisted above effects right after sessions state)
   // Daily-summary refresh state: the day key whose cycle we're in, the input
@@ -2705,6 +2729,25 @@ export function Workspace() {
     setToasts((prev) => [...prev, { id, title }]);
   }, []);
 
+  // A fix started behind this page says when it ends; Open goes to its chat.
+  useEffect(() => {
+    const onSettled = (event: Event) => {
+      const { sessionId, familiarId, ok } = (event as CustomEvent<BackgroundChatSettled>).detail;
+      loadSessions();
+      setToasts((prev) => [...prev, {
+        id: `eph:background-chat-${sessionId}`,
+        title: ok ? "The fix finished" : "The fix stopped before finishing",
+        body: ok ? "Open its chat to review what changed." : "Open its chat to see why and try again.",
+        sessionId,
+        familiarId,
+        iconName: ok ? "ph:check-circle" : "ph:warning-circle",
+        kind: ok ? "milestone" : "reminder",
+      }]);
+    };
+    window.addEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+    return () => window.removeEventListener(BACKGROUND_CHAT_SETTLED_EVENT, onSettled);
+  }, [loadSessions]);
+
   const handleEnrichTasks = useCallback(async () => {
     if (enrichingTasks) return;
     if (!firstUse.ensureIntroduction()) return;
@@ -2973,9 +3016,11 @@ export function Workspace() {
     const reportLaunchError = (message: string): false => {
       if (workspaceMountedRef.current && workspaceChatLaunchOwnerRef.current?.generation === generation) {
         announceAgentsNewChatResult(request, { ok: false, error: message });
+        launchablePendingChatRef.current = null;
         setPendingChatProblem(message);
+        // The notice says it on screen; a toast with the same words would
+        // stack over the notice's own actions (#7078).
         announce(message, "assertive");
-        pushToast(message);
       }
       return false;
     };
@@ -2988,13 +3033,13 @@ export function Workspace() {
           continue;
         }
         if (!authority.projectsLoadedSuccessfully || authority.projectsError || !authority.familiarRosterLoadedSuccessfully) {
-          return reportLaunchError(authority.projectsError ?? "Project or familiar authority is unavailable. Try again.");
+          return reportLaunchError(authority.projectsError ?? "Cave couldn't check the project and familiar. Try again.");
         }
         const projectId = requestedWorkspaceProjectId(projectRoot, authority.registeredProjects);
         if (!projectId) return reportLaunchError("That project is no longer available.");
         const familiarId = request.familiarId ?? activeIdRef.current;
         if (!familiarId || !visibleFamiliarsRef.current.some((entry) => entry.id === familiarId)) {
-          return reportLaunchError("Choose an available familiar for this fix thread.");
+          return reportLaunchError("That familiar isn't available. Use your saved defaults, or discard this chat.");
         }
         const accessGeneration = projectAccessGenerationRef.current.byProject.get(projectId) ?? 0;
         // The main scope's crew proves nothing about this target. Force a
@@ -3006,12 +3051,12 @@ export function Workspace() {
           || (projectAccessGenerationRef.current.byProject.get(projectId) ?? 0) !== accessGeneration
         ) continue;
         if (!visibleFamiliarsRef.current.some((entry) => entry.id === familiarId)) {
-          return reportLaunchError("The requested familiar is no longer available.");
+          return reportLaunchError("That familiar isn't available any more.");
         }
         if (!allowed) {
           return reportLaunchError(allowed === null
-            ? "Project access is unavailable. Try again."
-            : "This familiar cannot access the fix thread's project. Grant access and try again.");
+            ? "Cave couldn't check project access. Try again."
+            : "This familiar can't open that project yet. Grant it access, then try again.");
         }
         return startFamiliarChat(
           familiarId, projectRoot, request.initialPrompt, request.initialControls,
@@ -3024,6 +3069,7 @@ export function Workspace() {
 
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
+    launchablePendingChatRef.current = request;
     setPendingChatProblem(null);
     try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request)); } catch { /* Keep the in-window handoff when storage is unavailable. */ }
     setPendingAgentsNewChat(request);
@@ -3035,11 +3081,15 @@ export function Workspace() {
     }
     const generation = ++workspaceChatRequestGenerationRef.current;
     workspaceChatLaunchOwnerRef.current = { generation };
+    setPendingChatSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (workspaceChatLaunchOwnerRef.current?.generation === generation) setPendingChatSlow(true);
+    }, PENDING_CHAT_SLOW_MS);
     const reportProblem = (message: string) => {
       if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+      launchablePendingChatRef.current = null;
       setPendingChatProblem(message);
       announce(message, "assertive");
-      if (request.initialPrompt || request.requestId) pushToast(message);
       announceAgentsNewChatResult(request, { ok: false, error: message });
     };
     const pendingActorRequest = actingFamiliarRequestRef.current;
@@ -3049,14 +3099,19 @@ export function Workspace() {
       pendingActorRequest.resolve({ familiarId: null, outcome: "superseded" });
     }
     void runWithCatch(async () => {
-      const defaults = await firstUse.refresh();
+        // Only a launch that sends by itself needs the saved setup read again.
+        // A blank chat sends nothing: setup is already known to be complete, and
+        // Send and the server check access when there is a message (#7065).
+        const sendsByItself = Boolean(request.initialPrompt || request.sourceSessionId);
+        const verified = !sendsByItself || await firstUse.verify() !== null;
         if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
-        if (!defaults) { reportProblem("Couldn't verify the saved context. Retry before launching this pending chat."); firstUse.openGuide(); return; }
+        if (!verified) { reportProblem("Cave couldn't check your saved defaults. Try again to start this chat."); firstUse.openGuide(); return; }
         if (request.sourceSessionId || (request.projectRoot && request.initialPrompt && request.familiarId)) {
           if (await startSourceProjectChat(request, generation)) {
             clearPendingAgentsNewChat();
             setPendingAgentsNewChat(null);
             announceAgentsNewChatResult(request, { ok: true });
+            launchablePendingChatRef.current = null;
           }
           return;
         }
@@ -3093,7 +3148,7 @@ export function Workspace() {
           continue;
         }
         if (!authority.familiarRosterLoadedSuccessfully) {
-          reportProblem("Familiar roster is unavailable. Try again.");
+          reportProblem("Cave couldn't load your familiars. Try again.");
           return;
         }
         if (request.origin === "board" && request.initialDraft && request.familiarId
@@ -3107,7 +3162,18 @@ export function Workspace() {
         );
         if (generation !== workspaceChatRequestGenerationRef.current) return;
         if (result.outcome === "context-changed") continue;
-        if (!result.familiarId) { reportProblem("Choose an acting familiar to continue this pending chat."); return; }
+        if (!result.familiarId) {
+          // Closing the chooser on a bare New Chat closes the chat: there is
+          // nothing to keep. A brief, a draft or a waiting caller stays for review.
+          if (result.outcome === "cancelled" && !pendingChatCarriesWork(request)) {
+            if (workspaceChatLaunchOwnerRef.current?.generation !== generation) return;
+            launchablePendingChatRef.current = null;
+            clearPendingAgentsNewChat();
+            setPendingAgentsNewChat(null);
+            return;
+          }
+          reportProblem(PENDING_CHAT_NEEDS_FAMILIAR); return;
+        }
         const accessGeneration = requestedProjectId === null
           ? projectAccessGenerationRef.current.all
           : projectAccessGenerationRef.current.byProject.get(requestedProjectId) ?? 0;
@@ -3123,7 +3189,7 @@ export function Workspace() {
           : projectAccessGenerationRef.current.byProject.get(requestedProjectId) ?? 0;
         if (currentAccessGeneration !== accessGeneration) continue;
         if (actorHasProjectAccess === null) {
-          reportProblem("Project access is unavailable. Try again.");
+          reportProblem("Cave couldn't check project access. Try again.");
           return;
         }
         const projectRoot = request.projectRoot;
@@ -3137,15 +3203,17 @@ export function Workspace() {
           actorHasProjectAccess,
           request.initialDraft,
         );
-        if (launched) { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
-        else reportProblem("Review the requested actor and project before continuing this pending chat.");
+        if (launched) { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
+        else reportProblem("This chat couldn't start with that familiar and project. Check them, then try again.");
         return;
         }
       }, () => {
         reportProblem("Couldn't open the chat. Try again.");
       }).finally(() => {
+      window.clearTimeout(slowTimer);
       if (workspaceChatLaunchOwnerRef.current?.generation === generation) {
         workspaceChatLaunchOwnerRef.current = null;
+        setPendingChatSlow(false);
         setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
       }
     });
@@ -3158,10 +3226,22 @@ export function Workspace() {
     setPendingAgentsNewChat,
     setPendingAgentsNewChatRetryEpoch,
     setPendingChatProblem,
+    setPendingChatSlow,
     startFamiliarChat,
     startSourceProjectChat,
     waitForActingFamiliarContextChange,
   ]);
+
+  const cancelPendingChat = useCallback(() => {
+    workspaceChatRequestGenerationRef.current += 1;
+    workspaceChatLaunchOwnerRef.current = null;
+    launchablePendingChatRef.current = null;
+    clearPendingAgentsNewChat();
+    setPendingChatSlow(false);
+    if (pendingAgentsNewChat) announceAgentsNewChatResult(pendingAgentsNewChat, { ok: false, error: "The new chat was canceled." });
+    setPendingAgentsNewChat(null);
+    announce("New chat canceled.", "polite");
+  }, [announce, pendingAgentsNewChat, setPendingAgentsNewChat, setPendingChatSlow]);
 
   // Keep legacy navigation events working through the main Chat launch gate.
   useEffect(() => {
@@ -3262,6 +3342,7 @@ export function Workspace() {
     if (
       !pending
       || pendingChatProblem
+      || (launchablePendingChatRef.current !== undefined && launchablePendingChatRef.current !== pending)
       || workspaceChatLaunchOwnerRef.current !== null
     ) return;
     if (!firstUse.loaded) return;
@@ -3350,8 +3431,9 @@ export function Workspace() {
         return;
       }
 
-      // ⌘N → new chat (only on Chat surface)
-      if (meta && !alt && e.key.toLowerCase() === "n" && mode === "chat") {
+      // ⌘N → new chat, from every page: the rail shows the hint on all of them
+      // (#7065). A dialog keeps its keys, and so does a terminal's Ctrl+N.
+      if (meta && !alt && !e.shiftKey && newChatKeyIsFree(e) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         startWorkspaceChat();
         return;
@@ -3479,12 +3561,15 @@ export function Workspace() {
     markInboxItemRead(toast.itemId);
     if (toast.link) {
       openReminderLink(toast.link);
+    } else if (toast.surface) {
+      setMode(toast.surface.mode as WorkspaceMode);
+      if (toast.surface.familiarId) selectFamiliarScope(toast.surface.familiarId, { preserveSurface: true });
     } else if (toast.sessionId) {
       openFamiliarSession(toast.sessionId, toast.familiarId);
     } else {
       setMode("inbox");
     }
-  }, [openFamiliarSession, openReminderLink, markInboxItemRead, setMode]);
+  }, [openFamiliarSession, openReminderLink, markInboxItemRead, selectFamiliarScope, setMode]);
 
   // Open a page in the split beside the current surface (drag-to-split drop).
   const openSplitPage = useCallback(
@@ -3620,6 +3705,19 @@ export function Workspace() {
     }
     if (intent.kind === "slash") {
       handleSlashIntent(intent.command, intent.args);
+      return;
+    }
+    if (intent.kind === "links-saved") {
+      // ⌘K saved links to the Research Desk (#7110). Open goes to the desk
+      // when this scope has one; otherwise the toast only reports.
+      setToasts((prev) => [...prev, {
+        id: `eph:links-saved-${Date.now()}`,
+        title: intent.title,
+        ...(intent.body ? { body: intent.body } : {}),
+        iconName: "ph:bookmark-simple",
+        kind: "milestone",
+        ...(intent.surface ? { surface: intent.surface } : { openable: false }),
+      }]);
       return;
     }
   };
@@ -4157,6 +4255,7 @@ export function Workspace() {
         onSetActiveFamiliar={setActiveId}
         onPendingChatActionHandled={() => setPendingChatAction(null)}
         onActiveSessionChange={setActiveChatSessionId}
+        onChatFamiliarOpened={workspaceContextHydrated ? matchSelectionToOpenedChat : undefined}
         onSlashFromChat={handleSlashIntent}
         onOpenOnboarding={openOnboarding}
         onSessionStarted={loadSessions}
@@ -4448,35 +4547,35 @@ export function Workspace() {
             inert={firstProjectGateOpen || undefined}
           >
             {pendingAgentsNewChat && pendingChatProblem ? (
+              <PendingChatNotice
+                request={pendingAgentsNewChat}
+                problem={pendingChatProblem}
+                familiars={resolvedFamiliars}
+                projects={registeredProjects}
+                savedDefault={firstUse.payload?.resolution.kind === "ready" && firstUse.payload.project
+                  ? { familiarId: firstUse.payload.resolution.context.actingFamiliarId, projectRoot: firstUse.payload.project.root, projectName: firstUse.payload.project.name }
+                  : null}
+                onRetry={() => { launchablePendingChatRef.current = pendingAgentsNewChat; setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}
+                onUseSavedDefault={() => {
+                  const payload = firstUse.payload;
+                  if (payload?.resolution.kind !== "ready" || !payload.project) return;
+                  const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
+                  try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
+                  launchablePendingChatRef.current = revised;
+                  setPendingAgentsNewChat(revised);
+                  setPendingChatProblem(null);
+                }}
+                onEditDefaults={firstUse.openGuide}
+                onDiscard={() => { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}
+              />
+            ) : null}
+            {pendingAgentsNewChat && pendingChatSlow && !pendingChatProblem && actingFamiliarRequestLabel === null ? (
               <FloatingNotice
-                label="Pending chat needs review"
-                tone="warning"
-                title={splitNoticeHeadline(pendingChatProblem).headline}
-                actions={
-                  <>
-                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setPendingChatProblem(null); setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1); }}>Retry pending chat</Button>
-                    <Button variant="secondary" size="sm" disabled={firstUse.payload?.resolution.kind !== "ready"} onClick={() => {
-              const payload = firstUse.payload;
-              if (payload?.resolution.kind !== "ready" || !payload.project) return;
-              const revised = { ...pendingAgentsNewChat, projectRoot: payload.project.root, familiarId: payload.resolution.context.actingFamiliarId, sourceSessionId: undefined };
-              try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(revised)); } catch { /* The in-window request remains visible. */ }
-              setPendingAgentsNewChat(revised);
-              setPendingChatProblem(null);
-            }}>Use saved default context for this brief</Button>
-                    <Button variant="ghost" size="sm" onClick={firstUse.openGuide}>Review default context</Button>
-                    <Button variant="danger-ghost" size="sm" data-placement="end" aria-label="Discard pending chat" onClick={() => { clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); setPendingChatProblem(null); }}>Discard</Button>
-                  </>
-                }
+                label="Opening a new chat"
+                title="Opening your new chat…"
+                actions={<Button variant="secondary" size="sm" onClick={cancelPendingChat}>Cancel</Button>}
               >
-                {splitNoticeHeadline(pendingChatProblem).detail ? <p>{splitNoticeHeadline(pendingChatProblem).detail}</p> : null}
-                {pendingAgentsNewChat.projectRoot || pendingAgentsNewChat.familiarId ? (
-                  <ul className="floating-notice__facts" aria-label="Requested context">
-                    {pendingAgentsNewChat.projectRoot ? <li><Icon name="ph:folder-open" width={12} aria-hidden /><span className="sr-only">Requested project:</span><code title={pendingAgentsNewChat.projectRoot}>{pendingAgentsNewChat.projectRoot}</code></li> : null}
-                    {pendingAgentsNewChat.familiarId ? <li><Icon name="ph:user-circle" width={12} aria-hidden /><span className="sr-only">Requested actor:</span>{pendingAgentsNewChat.familiarId}</li> : null}
-                  </ul>
-                ) : null}
-                {pendingAgentsNewChat.initialPrompt ? <p className="floating-notice__quote">{pendingAgentsNewChat.initialPrompt}</p> : null}
-                <p>Retry keeps this context. Using the saved default replaces the project and actor for this brief.</p>
+                <p role="status">Checking the project and familiar first.</p>
               </FloatingNotice>
             ) : null}
             {detailContent}

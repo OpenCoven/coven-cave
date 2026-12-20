@@ -13,9 +13,14 @@
    the pane's height; the board scrolls when its content does not fit. The
    thread's centered reading measure is released — the board wants the pane. */
 .cave-chat-transcript:has(.home-dash--embed) {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
+/* The transcript's own side padding would stack on the board's. The board's
+   one gutter follows the pane instead, so a split or a phone keeps its width
+   for the work. Doubled class: the linear and phone paddings land later. */
+.cave-chat-transcript.cave-chat-transcript:has(.home-dash--embed) { padding-inline: 0; }
 .cave-chat-transcript:has(.home-dash--embed) .cave-chat-thread {
   flex: 1;
   min-height: 0;
@@ -35,15 +40,48 @@
   display: flex;
   align-items: stretch;
 }
+
+/* ── The Coven crown (issue 7117) ───────────────────────────────────────── */
+/* It rests in the pane's corner behind everything, in the text color, and
+   fades toward the work. It lifts a little while you write. Its box is the
+   transcript's, so it meets the pane's real edge. */
+.home-dash__crown-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container: crown-field / size;
+}
+.home-dash__crown {
+  position: absolute;
+  right: -4cqi;
+  bottom: -5cqb;
+  width: clamp(220px, min(46cqi, 74cqb), 640px);
+  height: auto;
+  color: var(--text-primary);
+  opacity: 0.045;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top left, black 18%, transparent 90%);
+  mask-image: linear-gradient(to top left, black 18%, transparent 90%);
+  transition: opacity 600ms var(--ease-standard);
+}
+.cave-chat-transcript:has(.home-dash__composer textarea:not(:placeholder-shown)) .home-dash__crown { opacity: 0.075; }
+/* A short pane has no empty corner, and a picture you chose is the background. */
+@container crown-field (max-height: 400px) { .home-dash__crown { display: none; } }
+html[data-backdrop-on] .home-dash__crown { display: none; }
+
 /* ── Work board ─────────────────────────────────────────────────────────── */
 .home-dash__board {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 0 var(--space-6);
+  padding: 0 clamp(var(--space-3), calc(6cqi - var(--space-4)), var(--space-12));
   scrollbar-width: thin;
   scrollbar-color: var(--border-hairline) transparent;
   container-type: size;
@@ -63,15 +101,26 @@
 }
 .home-dash__board-head {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-4);
-  flex-wrap: wrap;
+}
+/* The familiar's own face, so the page says who is listening. */
+.home-dash__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-12) + var(--space-1));
+  height: calc(var(--space-12) + var(--space-1));
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, var(--bg-raised)), var(--bg-raised));
+  color: var(--text-secondary);
 }
 .home-dash__head-text {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
+  min-width: 0;
 }
 /* The serif heading is the only expressive gesture; the composer owns focus. */
 .home-dash__board-head {
@@ -148,6 +197,21 @@
   -webkit-user-select: text;
 }
 
+/* The brief is this page's one job: it sits a step above everything else, and
+   the accent glows under it while you write. */
+.home-dash__composer .cave-composer-panel {
+  box-shadow:
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 12%, transparent),
+    0 24px 48px -28px color-mix(in oklch, var(--shadow-color) 60%, transparent),
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+.home-dash__composer .cave-composer-panel:focus-within {
+  box-shadow:
+    0 0 0 1px var(--ring-focus-soft),
+    0 28px 56px -32px color-mix(in oklch, var(--accent-presence) 55%, transparent),
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
 /* Where Tools floats on the composer's top edge (phones, or a linked task),
    the tab is lifted by half its height. The docked composer keeps headroom
    for it in the dock's top padding, which this page removes, so the tab sat
@@ -215,17 +279,18 @@
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
-  /* A reminder, not a control: it recedes until you are writing. */
-  opacity: 0.55;
+  /* A reminder, not a control: it waits until there is something to send. */
+  opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
-.home-dash__composer:focus-within .home-dash__start-hint {
+.home-dash__composer:focus-within:has(textarea:not(:placeholder-shown)) .home-dash__start-hint {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-dash__start-hint {
+  .home-dash__start-hint,
+  .home-dash__crown {
     transition: none;
   }
 }
@@ -283,13 +348,14 @@
 }
 
 @container chat-entry (max-width: 640px) {
-  .home-dash__board {
-    padding-inline: var(--space-4);
-  }
-
   .home-dash__save-default {
     min-height: var(--touch-target);
   }
+}
+
+/* Four tiles across need room for their titles; below that they pair up. */
+@container chat-entry (max-width: 44rem) {
+  .home-dash--embed .cave-sf__deck[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @container chat-entry (max-width: 30rem) {

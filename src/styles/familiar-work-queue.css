@@ -1060,18 +1060,11 @@
 .fwq-note-save {
   height: 30px;
   padding: 0 15px;
-  background: var(--primary);
-  border: 0;
   border-radius: var(--radius-control, 6px);
-  color: var(--primary-foreground);
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: filter 0.12s;
-}
-.fwq-note-save:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 .fwq-note-save:disabled,
 .fwq-note-cancel:disabled {

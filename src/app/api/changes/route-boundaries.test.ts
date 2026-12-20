@@ -390,7 +390,7 @@ async function commitAndOpenPr(dir, message = "Desk change") {
   const runs = readFileSync(gitLog, "utf8").trim().split("\n");
   assert.equal(runs.filter((run) => /\bstatus\b/.test(run)).length, 1, `one status for four polls: ${runs.join(" | ")}`);
   assert.equal(runs.filter((run) => /\bdiff\b/.test(run)).length, 1, "one numstat");
-  assert.equal(runs.filter((run) => /^rev-parse/.test(run) && !/--show-toplevel/.test(run)).length, 1, "the branch and worktree in one rev-parse");
+  assert.ok(runs.filter((run) => /^rev-parse/.test(run) && !/--show-toplevel/.test(run)).length <= 1, "branch and worktree resolved in at most one rev-parse (0 when read from .git/HEAD)");
   assert.equal(resolved.filter((target) => target === path.join(dir, "gen")).length, 1, "one real path for the folder of 40 files");
 
   // Kept for a moment: a change made outside Cave shows on a later poll.
