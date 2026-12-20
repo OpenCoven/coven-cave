@@ -8,10 +8,13 @@ const chatRouter = readFileSync(new URL("./chat-router.tsx", import.meta.url), "
 
 test("preview navigation opens Browser as a right split without replacing Chat", () => {
   const callback = workspace.match(
-    /const openPreviewBeside = useCallback\([\s\S]*?\n  }, \[addSplitTarget\]\);/,
+    /const openChatLinkBeside = useCallback\([\s\S]*?\n  }, \[addSplitTarget\]\);/,
   )?.[0] ?? "";
   assert.match(callback, /const previewUrl = url\.trim\(\)/);
-  assert.match(callback, /if \(!isRenderablePreviewUrl\(previewUrl\)\) return/);
+  assert.match(callback, /parseSafeHttpUrl\(previewUrl\)/);
+  assert.match(workspace, /if \(isRenderablePreviewUrl\(url\)\) openChatLinkBeside\(url\)/);
+  assert.match(workspace, /onOpenUrl=\{openChatLinkBeside\}/);
+  assert.match(callback, /dismissNavMobile/);
   assert.match(callback, /enqueueBrowserNavigation/);
   assert.match(callback, /activeChatSessionIdRef\.current/);
   assert.match(callback, /setPendingChatAction\(\{ kind: "open"/);
@@ -32,4 +35,10 @@ test("settled assistant turns replace preview markers with cards", () => {
 
 test("primary and split-pane chats share preview routing", () => {
   assert.equal(chatRouter.match(/onOpenPreview=\{onOpenPreview\}/g)?.length, 2);
+});
+
+test("expand opens the current page in Cave without the chat split", () => {
+  const pane = readFileSync(new URL("./browser-pane.tsx", import.meta.url), "utf8");
+  assert.ok(pane.includes("onOpenDedicated(activeUrl)"));
+  assert.match(workspace, /onOpenDedicated=.*instanceId === instanceId[\s\S]{0,100}closeSplit\(\);\s*openUrlInAppBrowser\(url\)/);
 });

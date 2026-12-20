@@ -296,6 +296,7 @@ import {
   enqueueBrowserNavigation,
   type BrowserNavigationRequest,
 } from "@/lib/browser-navigation-queue";
+import { parseSafeHttpUrl } from "@/lib/url-safety";
 import { isRenderablePreviewUrl } from "@/lib/preview-url";
 import {
   addSecondaryWorkspaceTile,
@@ -1240,9 +1241,10 @@ export function Workspace() {
   useLayoutEffect(() => {
     activeChatSessionIdRef.current = activeChatSessionId;
   }, [activeChatSessionId]);
-  const openPreviewBeside = useCallback((url: string) => {
+  const openChatLinkBeside = useCallback((url: string) => {
     const previewUrl = url.trim();
-    if (!isRenderablePreviewUrl(previewUrl)) return;
+    const parsed = parseSafeHttpUrl(previewUrl);
+    if (!parsed || parsed.username || parsed.password) return;
     browserNavigationIdRef.current += 1;
     const request = { id: browserNavigationIdRef.current, url: previewUrl };
     setBrowserNavigationQueue((queue) => enqueueBrowserNavigation(queue, request));
@@ -1256,6 +1258,9 @@ export function Workspace() {
     }
     shellRef.current?.dismissNavMobile();
   }, [addSplitTarget]);
+  const openPreviewBeside = useCallback((url: string) => {
+    if (isRenderablePreviewUrl(url)) openChatLinkBeside(url);
+  }, [openChatLinkBeside]);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   // Who opened the setup dialog (#5982); decides whether closing it redirects.
   const onboardingOriginRef = useRef<SetupOpenOrigin>("surface");
@@ -4262,14 +4267,7 @@ export function Workspace() {
         onSessionsChanged={loadSessions}
         onSessionsDeleted={handleSessionsDeleted}
         onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
-        // Dismiss the mobile nav BEFORE handing off to the in-app browser. The
-        // retired chat sidebar wrapped this the same way; when its thread list
-        // moved into the surface the wrapper was dropped, which left a PR-badge
-        // tap on mobile opening the browser behind an still-open drawer.
-        onOpenUrl={(url) => {
-          shellRef.current?.dismissNavMobile();
-          openUrlInApp(url);
-        }}
+        onOpenUrl={openChatLinkBeside}
         onOpenPreview={openPreviewBeside}
         initialScope={variant === "group" ? "coven" : "conversation"}
         scopeHistoryId={instanceId ? `chat:scope:${instanceId}` : undefined}
@@ -4411,6 +4409,12 @@ export function Workspace() {
         active={browserVisible}
         navigationRequest={browserNavigationQueue[0] ?? null}
         onNavigationConsumed={acknowledgeBrowserNavigation}
+        onOpenDedicated={splitTargets.some((tile) => tile.instanceId === instanceId)
+          ? (url) => {
+              closeSplit();
+              openUrlInAppBrowser(url);
+            }
+          : undefined}
       />
     ) : mode === "canvas" ? (
       <div className="flex min-h-0 min-w-0 flex-1">
