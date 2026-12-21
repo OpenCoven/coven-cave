@@ -96,7 +96,7 @@ lavender acts. They live in the `html:root[data-theme="coven"]` blocks of
 | `--bg-sunken` | 88% base-toward-black mix | 96% | recessed wells: sticky strips, modal inputs |
 | `--code-surface` | `oklch(0.12 0.012 280 / 92%)` | same | fixed "ink" for code |
 
-Coven's tinted neutrals are written `oklch(L C var(--oc-graphite-hue))`. Keep
+Coven's tinted neutrals are written `oklch(L C var(--graphite-hue))`. Keep
 that form when you add one: Chromium drops the hue of a low-chroma hex when
 `color-mix()` converts it, and the mix comes out pink.
 
