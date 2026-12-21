@@ -52,8 +52,20 @@ assert.equal(countClaudeWriteDenials(null), 0);
 assert.equal(claudeWriteScopeRefusal("writeScope has filesystem-object aliases outside its writable roots PRIVATE_PATH").code, "write_scope_aliases_unsupported");
 assert.doesNotMatch(JSON.stringify(claudeWriteScopeRefusal("writeScope has filesystem-object aliases PRIVATE_PATH")), /PRIVATE_PATH/);
 assert.equal(claudeWriteScopeRefusal("Claude scoped-write profile is unsupported; qualified versions start at 2.1.318").code, "write_scope_profile_unqualified");
-// Its message names updating Coven's runtime support, so Chat offers it (#7104).
-assert.equal(claudeWriteScopeRefusal("Claude scoped-write profile is unsupported; qualified versions start at 2.1.318").fix, "update-coven");
+// Coven refuses here for another platform, an unreadable Claude Code version
+// or one too old. Updating Coven fixes none of them, so Chat offers no Coven
+// update and the words name Claude Code instead (#7104).
+for (const reason of [
+  "Claude scoped-write profile is unsupported; qualified versions start at 2.1.318",
+  "Claude scoped writes are not qualified on this platform",
+  "could not establish the Claude scoped-write profile",
+]) {
+  const refusal = claudeWriteScopeRefusal(reason);
+  assert.equal(refusal.code, "write_scope_profile_unqualified", reason);
+  assert.equal(refusal.fix, undefined, reason);
+  assert.doesNotMatch(refusal.message, /update Coven|Coven's runtime support/i, reason);
+  assert.match(refusal.message, /Claude Code/, reason);
+}
 assert.equal(claudeWriteScopeRefusal("writeScope has filesystem-object aliases outside").fix, undefined);
 assert.equal(claudeWriteScopeRefusal("writeScope root contains unsupported native rule syntax").code, "write_scope_path_unsupported");
 assert.equal(claudeWriteScopeRefusal("unrelated provider error"), null);
