@@ -454,7 +454,7 @@
   border-color: var(--color-success);
 }
 @keyframes cave-next-path-pulse {
-  0%, 100% { border-color: color-mix(in oklch, var(--color-success) 35%, var(--border-hairline)); }
+  0%, 100% { border-color: color-mix(in oklab, var(--color-success) 35%, var(--border-hairline)); }
   50% { border-color: var(--color-success); }
 }
 @media (prefers-reduced-motion: reduce) {

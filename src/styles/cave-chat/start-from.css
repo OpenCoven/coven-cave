@@ -89,7 +89,7 @@
 }
 
 .cave-sf__source[aria-selected="true"] {
-  border-color: color-mix(in oklch, var(--sf-tint) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--sf-tint) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--sf-tint) 12%, transparent);
   color: var(--text-primary);
 }
@@ -115,7 +115,7 @@
     right: anchor(right);
     bottom: anchor(bottom);
     left: anchor(left);
-    border: 1px solid color-mix(in oklch, var(--sf-tint) 30%, var(--border-hairline));
+    border: 1px solid color-mix(in oklab, var(--sf-tint) 30%, var(--border-hairline));
     border-radius: var(--radius-pill);
     background: color-mix(in oklch, var(--foreground) 6%, var(--bg-raised));
     box-shadow: 0 1px 2px color-mix(in oklch, var(--shadow-color) 18%, transparent);
@@ -212,8 +212,8 @@
 
 .cave-sf__tile:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: color-mix(in oklch, var(--sf-tint) 42%, var(--border-hairline));
-  background: color-mix(in oklch, var(--sf-tint) 10%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--sf-tint) 42%, var(--border-hairline));
+  background: color-mix(in oklab, var(--sf-tint) 10%, var(--bg-raised));
 }
 
 .cave-sf__tile:disabled {
@@ -246,7 +246,7 @@
 .cave-sf__tile-badge {
   flex: none;
   padding: 1px var(--space-1);
-  border: 1px solid color-mix(in oklch, var(--sf-tint) 32%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--sf-tint) 32%, var(--border-hairline));
   border-radius: var(--radius-sm);
   color: var(--sf-tint);
   font-family: var(--font-mono);

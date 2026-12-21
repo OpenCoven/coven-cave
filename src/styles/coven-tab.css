@@ -932,7 +932,7 @@
 
 .coven-raw {
   overflow: hidden;
-  border: 1px solid color-mix(in oklch, var(--color-warning) 26%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 26%, var(--border-hairline));
   border-radius: var(--radius-sm);
   background: color-mix(in oklch, var(--color-warning) 5%, transparent);
 }

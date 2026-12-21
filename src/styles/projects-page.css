@@ -1414,7 +1414,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 28%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 28%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 7%, transparent);
 }
@@ -1467,7 +1467,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 36px;
-  border-top: 1px solid color-mix(in oklch, var(--color-warning) 16%, var(--border-hairline));
+  border-top: 1px solid color-mix(in oklab, var(--color-warning) 16%, var(--border-hairline));
 }
 
 .cave-projects__waiting-row .cave-projects__link-title {

@@ -105,7 +105,7 @@ shadows alone. A popover is lighter than a card is lighter than the page.
 
 ### Text
 `--text-primary` (`#f1eff4` dark / `#1c1a21` light) › `--text-secondary`
-(`#c0bbc7` / `#56515d`) › `--text-muted` (`#9c97a4` / `#696470`). Three tiers;
+(`#c0bbc7` / `#56515d`) › `--text-muted` (`#9c97a4` / `#68636f`). Three tiers;
 don't invent a fourth. The shared base mixes `--text-muted` from each palette's
 own foreground, `color-mix(… 72%, transparent)` dark / 76% light, because lower
 mixes failed AA at 10-11px.
@@ -165,8 +165,12 @@ State-colored badges/chips/banners always derive from one solid token:
 ```css
 color:        var(--color-danger);                                     /* text: solid */
 background:   color-mix(in oklch, var(--color-danger) 14%, transparent);  /* fill: 6–18% */
-border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline)); /* border: 30–45% */
+border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline)); /* border: 30–45% */
 ```
+
+Mix a state, tone or familiar colour into another token `in oklab`. `oklch`
+turns the hue on the way, so on a tinted neutral red goes lavender and green
+goes brown (`src/lib/state-tint-space.test.ts`). Accent mixes stay in `oklch`.
 
 Examples: board overdue cards (`src/styles/board/kanban-inspector.css`),
 lifecycle badges (`.ui-lifecycle-badge`, `src/styles/globals/primitives.css`),
@@ -420,9 +424,8 @@ stays reachable in ≤2 interactions.
    suite by `src/lib/undefined-token-reference.test.ts`) resolves every
    `var(--x)` in CSS, in Tailwind arbitrary values and in inline styles
    against the defined set, and fails a token defined only inside a
-   `[data-theme]`/`[data-mode]` block — the default Coven palette has no
-   `[data-theme]` block, so such a token is undefined on the palette a fresh
-   profile gets.
+   `[data-theme]`/`[data-mode]` block — such a token is undefined on every
+   palette that does not define it. Give it a base value in `:root`.
 2. Reuse the primitives (`src/components/ui/`: Button, EmptyState, Skeleton,
    Popover, Modal, ViewHeader, SearchInput…) before writing new ones.
 3. Chrome within budget (§8): ≤3 always-visible actions + one `OverflowMenu`;

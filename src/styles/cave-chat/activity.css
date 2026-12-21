@@ -324,13 +324,13 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-count--running {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
 }
 
 .cave-tool-count--error {
   color: var(--color-danger);
   background: color-mix(in oklch, var(--color-danger) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
 }
 
 /* A call's outcome. Live states and failures carry a tint; a finished,
@@ -484,7 +484,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-run__name {
   min-width: 0;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary));
+  color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary));
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,7 +508,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   background: color-mix(in oklch, var(--tool-accent) 12%, transparent);
   color: var(--tool-accent);
 }
-.cave-tool-name { color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary)); }
+.cave-tool-name { color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary)); }
 
 /* Shared status chip row for work-line and repeated-run summaries. */
 .cave-work-line__status,

@@ -739,12 +739,12 @@
 .fwq-tag--p0,
 .fwq-tag--p1 {
   color: var(--color-warning);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
 }
 .fwq-tag--p0 {
   color: var(--color-danger);
-  border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-danger) 10%, transparent);
 }
 .fwq-tag--ready {

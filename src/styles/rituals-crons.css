@@ -12,8 +12,8 @@
    instead, so the drift ratchets stay flat. Where the frame's number sits
    between two steps it snapped to the nearer one: its 9/9.5px eyebrows →
    --text-2xs, 11.5px → --text-xs, 12.5px → --text-sm, and its 7/9/10/11/13/14px
-   paddings → --space-1..-4. The frame's palette IS our token set (its #9386d0
-   is --accent-presence), so no hex was copied.
+   paddings → --space-1..-4. The frame's colours map onto our tokens (its
+   #9386d0 is --accent-presence), so no hex was copied.
 
    Glass surface header. The frame draws it as a two-stop wash over a blurred,
    saturated backdrop; --glass-blur/--glass-saturate own the filter so the band

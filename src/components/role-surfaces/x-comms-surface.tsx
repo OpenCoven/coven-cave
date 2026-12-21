@@ -900,7 +900,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                     style={
                       {
                         "--x-account-border": quotaWarn
-                          ? "color-mix(in oklch, var(--x-accent) 45%, var(--border))"
+                          ? "color-mix(in oklab, var(--x-accent) 45%, var(--border))"
                           : "var(--border)",
                       } as React.CSSProperties
                     }

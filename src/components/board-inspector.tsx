@@ -1162,7 +1162,7 @@ function StepsSection({
                 gap: 8,
                 padding: "6px 8px",
                 borderRadius: 6,
-                background: step.done ? "color-mix(in oklch, var(--color-success) 6%, var(--bg-elevated))" : "var(--bg-elevated)",
+                background: step.done ? "color-mix(in oklab, var(--color-success) 6%, var(--bg-elevated))" : "var(--bg-elevated)",
                 border: "1px solid var(--border-hairline)",
               }}
             >

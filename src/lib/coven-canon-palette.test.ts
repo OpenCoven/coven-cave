@@ -14,6 +14,8 @@ const css = ["foundations", "themes"]
   .map((name) => readFileSync(new URL(`../styles/globals/${name}.css`, import.meta.url), "utf8"))
   .join("\n");
 
+// One value steps off the canon: light `subtle` is #696470 there, which reads
+// 4.47:1 on the selected surface. One step darker holds 4.5:1.
 const CANON = {
   dark: {
     ground: "#131313", raised: "#1b1b1b", quiet: "#232323", selected: "#2c2c2c",
@@ -24,7 +26,7 @@ const CANON = {
   },
   light: {
     ground: "#f7f6f8", raised: "#ffffff", quiet: "#f0eef2", selected: "#e6e1ee",
-    text: "#1c1a21", muted: "#56515d", subtle: "#696470", hairline: "#dedae3", edge: "#8a8493",
+    text: "#1c1a21", muted: "#56515d", subtle: "#68636f", hairline: "#dedae3", edge: "#8a8493",
     action: "#5d4d9f", actionHover: "#4d3f88", onAction: "#ffffff", focus: "#5d4d9f", presence: "#8a7dc6",
     success: "#17683a", pending: "#6e4a00", blocked: "#8a1c1c", evidence: "#47434f",
     successFill: "#e8f4ec", pendingFill: "#fbf1d6", blockedFill: "#fbeaea", evidenceFill: "#efedf1",
@@ -83,7 +85,7 @@ assert.deepEqual(
 
 // Inks are read on every surface Coven puts them on, not only on the ground.
 const INKS = ["--text-primary", "--text-secondary", "--text-muted", "--accent-presence", "--accent-presence-soft", "--color-success", "--color-warning", "--color-danger"];
-const SURFACES = ["--bg-base", "--bg-panel", "--bg-elevated"];
+const SURFACES = ["--bg-base", "--bg-panel", "--bg-elevated", "--bg-hover"];
 const read = (tokens: TokenMap, token: string) => {
   const color = resolveThemeColor(tokens, token);
   assert.ok(color, `coven: ${token} resolves`);

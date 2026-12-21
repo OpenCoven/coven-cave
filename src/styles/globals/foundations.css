@@ -572,7 +572,8 @@ html:root[data-theme="coven"][data-mode="light"] {
   --oc-surface-3: oklch(0.9175 0.0182 var(--graphite-hue)); /* #e6e1ee */
   --oc-text: oklch(0.2224 0.014 var(--graphite-hue)); /* #1c1a21 */
   --oc-text-muted: oklch(0.4444 0.0202 var(--graphite-hue)); /* #56515d */
-  --text-muted: oklch(0.5123 0.0195 var(--graphite-hue)); /* #696470 */
+  /* The canon's #696470 one step darker, to hold 4.5:1 on the selected fill. */
+  --text-muted: oklch(0.5088 0.0195 var(--graphite-hue)); /* #68636f */
   --border: oklch(0.8946 0.0127 var(--graphite-hue)); /* #dedae3 */
   --border-strong: oklch(0.6237 0.0232 var(--graphite-hue)); /* #8a8493 */
   --oc-action: #5d4d9f;

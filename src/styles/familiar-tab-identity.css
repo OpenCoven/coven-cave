@@ -118,7 +118,7 @@
   height: 18px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 14%, transparent);
   font-size: var(--text-2xs);
   color: var(--color-success);
@@ -177,7 +177,7 @@
   height: 18px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 14%, transparent);
   font-size: var(--text-2xs);
   color: var(--color-success);
@@ -185,7 +185,7 @@
 }
 
 .familiar-identity__contract-pill--fail {
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 14%, transparent);
   color: var(--color-warning);
 }
@@ -225,7 +225,7 @@
 
 .familiar-identity__file-tag--missing {
   color: var(--color-warning);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
 }
 
 .familiar-identity__file-blurb {
