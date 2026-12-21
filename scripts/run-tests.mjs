@@ -181,6 +181,8 @@ export const SUITES = {
     "src/components/github-action-card.behavior.test.tsx",
     "src/lib/chat-composer-prefs.test.ts",
     "src/lib/chat-access-escape.test.ts",
+    "src/lib/chat-refusal.test.ts",
+    "src/lib/server/classify-refusal.test.ts",
     "src/lib/composer-markdown-decorations.test.ts",
     "src/lib/composer-markdown-layer.test.ts",
     "src/components/composer-markdown-layer.test.tsx",
