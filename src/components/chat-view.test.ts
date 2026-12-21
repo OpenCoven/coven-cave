@@ -308,8 +308,8 @@ assert.match(
 );
 assert.match(
   source,
-  /projectRootRequired && projects\.length === 0\s*\? overflowAddProject\.beginAddProject/,
-  "with zero registered projects the strip offers the shared register-a-folder flow instead of a dead select",
+  /projectRootRequired && projects\.every\(\(project\) => project\.root === privateStateChatFolder\)\s*\? overflowAddProject\.beginAddProject/,
+  "with zero registered projects (besides a refused chat folder, #7104) the strip offers the shared register-a-folder flow instead of a dead select",
 );
 
 // ── In-place project setup for ad-hoc chat homes (spec 2026-07-24) ──────────
