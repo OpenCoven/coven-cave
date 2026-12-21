@@ -258,6 +258,9 @@ test("editing one colour of the Coven theme leaves its state and chart colours a
     }
     await route.fulfill({ json: { ok: true, preferences: prefs } });
   });
+  // The edit is also published to the server's own theme file, where it would
+  // outlive this test and change the theme under the next one.
+  await page.route("**/api/theme**", route => route.fulfill({ json: { ok: true, theme: null } }));
   await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "coven");
@@ -822,9 +825,14 @@ test("fresh appearance starts still and previews each backdrop at full width", a
   await expect(preview.locator("canvas")).toHaveCount(0);
   const saved = page.locator(".ui-save-toast");
   await expect(saved).toContainText("Saved automatically.");
-  const toastSize = await saved.boundingBox();
-  expect(toastSize!.width).toBeLessThan(250);
-  expect(toastSize!.height).toBeLessThan(48);
+  // Every pick above saves, and the last save swaps the toast. Measure one that
+  // is on screen, not the gap between the two.
+  await expect(async () => {
+    const toastSize = await saved.boundingBox();
+    expect(toastSize).not.toBeNull();
+    expect(toastSize!.width).toBeLessThan(250);
+    expect(toastSize!.height).toBeLessThan(48);
+  }).toPass({ timeout: 5_000 });
   await saved.getByRole("button", { name: "Dismiss saved notification" }).click();
   await expect(saved).toHaveCount(0);
   for (const width of [390, 1280]) {
