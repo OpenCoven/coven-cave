@@ -106,3 +106,37 @@ export function claudeReportedRefusals(frame: unknown): ReportedRefusal[] {
   }
   return reported;
 }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// The OS's own words when a sandboxed command tries to write: macOS Seatbelt
+// says "Operation not permitted", Linux Landlock "Read-only file system".
+const SANDBOX_DENIAL = /\b(Operation not permitted|Read-only file system)\b/;
+
+/**
+ * A Codex call its sandbox refused (#6824): a file change that failed or was
+ * declined, a declined command, or a command that failed with the OS's
+ * sandbox refusal. Full access passes no sandbox to Codex, so there the
+ * refusal is Codex's own; in Explore it is Explore's read-only sandbox.
+ * A patch Codex rejects before running reports nothing Cave can see.
+ */
+export function codexReportedRefusal(
+  tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string },
+  input: { fullAccess: boolean },
+): ReportedRefusal | null {
+  const refused = tool.isError || tool.outcome === "rejected";
+  if (!refused) return null;
+  const sandbox = input.fullAccess ? { bySandbox: true } : {};
+  if (tool.name === "Edit") {
+    const changes = isRecord(tool.input) && Array.isArray(tool.input.changes) ? tool.input.changes : [];
+    const first = changes.find((change) => isRecord(change) && typeof change.path === "string");
+    const target = first && isRecord(first) ? (first.path as string) : undefined;
+    return { operation: "change", ...(target ? { path: target } : {}), ...sandbox };
+  }
+  if (tool.name === "Bash" && (tool.outcome === "rejected" || SANDBOX_DENIAL.test(tool.output ?? ""))) {
+    return { operation: "command", ...sandbox };
+  }
+  return null;
+}

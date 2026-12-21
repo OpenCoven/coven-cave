@@ -7,6 +7,9 @@ import {
   refusalFixes,
   type RefusedAction,
   type TurnRefusal,
+  CODEX_SANDBOX_BOUNDARY,
+  CODEX_SANDBOX_SENTENCE,
+  CODEX_SANDBOX_GUIDE_URL,
 } from "./chat-refusal.ts";
 
 const refusal = (...actions: RefusedAction[]): TurnRefusal => ({ runtime: "Claude", actions, ended: false });
@@ -125,4 +128,13 @@ test("normalize keeps well-formed records and drops anything it doesn't know", (
   assert.equal(normalizeTurnRefusal({ runtime: "Claude", actions: [{ operation: "change", reason: "made-up" }], ended: false }), null);
   const extra = normalizeTurnRefusal({ runtime: "Claude", ended: true, actions: [{ ...readOnly, path: "/secret/file", projectName: 7 }] });
   assert.deepEqual(extra, { runtime: "Claude", ended: true, actions: [{ operation: "change", reason: "read-only", projectId: "p1" }] });
+});
+
+test("the Codex boundary line and the sandbox card say the same thing (#6824)", () => {
+  const card = refusalCopy({ runtime: "Codex", ended: false, actions: [{ operation: "change", reason: "runtime-sandbox" }] }, "Nova").body;
+  assert.ok(card.startsWith(CODEX_SANDBOX_SENTENCE), card);
+  assert.ok(CODEX_SANDBOX_BOUNDARY.startsWith(CODEX_SANDBOX_SENTENCE));
+  // The familiar stops after one refusal and says what to change.
+  assert.match(CODEX_SANDBOX_BOUNDARY, /don’t retry it another way: stop and tell the user/);
+  assert.ok(CODEX_SANDBOX_BOUNDARY.includes(CODEX_SANDBOX_GUIDE_URL));
 });

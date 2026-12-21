@@ -574,3 +574,35 @@ test("a command Antigravity never runs offers only a way on without it (#7104)",
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe("Continue without running commands. Don’t try that again; tell me what you couldn’t do.");
 });
+
+test("Codex's own sandbox names the setting, opens its guide, and offers no grant (#6824)", async ({ page }) => {
+  // The guide opens in Cave's Browser surface; never fetch the real page.
+  await page.route("https://github.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Guide</title>" }));
+  const { chat, sends, grantWrites } = await setup(page, {
+    harness: "codex",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "text", text: "I couldn't save the file." },
+        { kind: "error", code: "action_refused", harness: "codex",
+          message: "Codex’s own sandbox refused a change in Coven Cave.",
+          refusal: { runtime: "Codex", ended: false, actions: [{ operation: "change", reason: "runtime-sandbox", projectId: "p1", projectName: "Coven Cave" }] } },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Save the fixture.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Codex’s own sandbox refused a change in Coven Cave");
+  await expect(card.getByText("Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset. Change that setting and retry, or continue without it.", { exact: true })).toBeVisible();
+  const strip = chat.locator(".cave-chat-error-strip");
+  // Nova already has write access; a grant can't widen Codex's sandbox.
+  await expect(strip.getByRole("button", { name: /access/ })).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await strip.getByRole("button", { name: "How to change Codex’s sandbox" }).click();
+  // Cave's own Browser surface opens the docs section.
+  await expect(page.getByRole("textbox", { name: "Address bar" })).toHaveValue(
+    "https://github.com/OpenCoven/coven-cave/blob/main/docs/local-models.md#full-access-and-codexs-sandbox",
+  );
+  expect(sends).toHaveLength(1);
+  expect(grantWrites).toEqual([]);
+});

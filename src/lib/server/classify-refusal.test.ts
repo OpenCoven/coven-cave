@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { classifyRefusal, claudeReportedRefusals, turnRefusal, type RefusalContext } from "./classify-refusal.ts";
+import { classifyRefusal, claudeReportedRefusals, codexReportedRefusal, turnRefusal, type RefusalContext } from "./classify-refusal.ts";
 
 const root = path.resolve("/work");
 const covenRoot = path.resolve("/home/val/.coven");
@@ -148,4 +148,28 @@ test("a project registered through a linked folder still contains the turn's rea
     ctx({ cwd: path.join(base, "real", "proj"), projects: [linked] }),
   );
   assert.deepEqual(result, { operation: "change", reason: "read-only", projectId: "pl", projectName: "Linked" });
+});
+
+// #6824: Full access passes no sandbox to Codex, so Codex keeps its own. A
+// refused write there is Codex's sandbox, which no Cave grant can widen.
+test("Codex's refused file change or command is its own sandbox in Full access", () => {
+  const change = { name: "Edit", input: { changes: [{ path: "/w/repo/a.ts", kind: "update" }] }, isError: true };
+  assert.deepEqual(codexReportedRefusal(change, { fullAccess: true }), { operation: "change", path: "/w/repo/a.ts", bySandbox: true });
+  // A declined command never ran: Codex's approval policy refused it.
+  assert.deepEqual(codexReportedRefusal({ name: "Bash", input: { command: "touch x" }, isError: false, outcome: "rejected" }, { fullAccess: true }),
+    { operation: "command", bySandbox: true });
+  // A sandboxed command that tried to write fails with the OS's refusal.
+  for (const output of ["touch: x: Operation not permitted", "cp: cannot create regular file 'x': Read-only file system"]) {
+    assert.deepEqual(codexReportedRefusal({ name: "Bash", input: { command: "touch x" }, output, isError: true }, { fullAccess: true }),
+      { operation: "command", bySandbox: true }, output);
+  }
+  // An ordinary failure is not a refusal.
+  assert.equal(codexReportedRefusal({ name: "Bash", input: { command: "false" }, output: "exit 1", isError: true }, { fullAccess: true }), null);
+  assert.equal(codexReportedRefusal({ ...change, isError: false }, { fullAccess: true }), null);
+  assert.equal(codexReportedRefusal({ name: "WebSearch", input: { query: "q" }, isError: true }, { fullAccess: true }), null);
+});
+
+test("in Explore a refused Codex write is Explore, not the sandbox", () => {
+  const change = { name: "Edit", input: { changes: [{ path: "/w/repo/a.ts", kind: "add" }] }, isError: true };
+  assert.deepEqual(codexReportedRefusal(change, { fullAccess: false }), { operation: "change", path: "/w/repo/a.ts" });
 });

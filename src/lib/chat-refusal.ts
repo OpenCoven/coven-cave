@@ -59,6 +59,16 @@ export type RefusalFix =
 export const CODEX_SANDBOX_GUIDE_URL =
   "https://github.com/OpenCoven/coven-cave/blob/main/docs/local-models.md#full-access-and-codexs-sandbox";
 
+/** Why Full access can't clear a Codex sandbox refusal (#6824). The card and
+ * the familiar's runtime boundary both say it. */
+export const CODEX_SANDBOX_SENTENCE =
+  "Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset.";
+
+/** The Codex boundary line for a Full access turn, so the familiar stops after
+ * one refusal and names the fix instead of retrying (#6824). */
+export const CODEX_SANDBOX_BOUNDARY =
+  `${CODEX_SANDBOX_SENTENCE} If Codex refuses a write, don’t retry it another way: stop and tell the user to change that setting (${CODEX_SANDBOX_GUIDE_URL}).`;
+
 const OPERATIONS: readonly RefusedOperation[] = ["change", "command", "read", "web", "tool"];
 const REASONS: readonly RefusalReason[] = [
   "explore", "read-only", "no-access", "outside-projects", "private-folder", "no-commands", "runtime-guard", "runtime-sandbox",
@@ -137,7 +147,7 @@ function refusalBody(action: RefusedAction, runtime: string, familiar: string): 
     case "outside-projects":
       return `That folder isn’t one of ${familiar}’s projects. Add it in Projects to give access, or continue without it.`;
     case "runtime-sandbox":
-      return "Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset. Change that setting and retry, or continue without it.";
+      return `${CODEX_SANDBOX_SENTENCE} Change that setting and retry, or continue without it.`;
   }
 }
 

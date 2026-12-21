@@ -206,9 +206,9 @@ import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-pl
 import { openClawSessionKey } from "@/lib/openclaw-bridge";
 
 import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
-import { refusalCopy } from "@/lib/chat-refusal";
+import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
-import { claudeReportedRefusals, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
+import { claudeReportedRefusals, codexReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -1920,6 +1920,11 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        // Full access passes no sandbox to Codex, so Codex keeps its own and
+        // the familiar is told so (#6824). Nothing passed to Codex changes.
+        ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
+          ? { runtimeLimits: [CODEX_SANDBOX_BOUNDARY] }
+          : {}),
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths
   // outside the granted roots. Never blocks the stream — violations surface
@@ -2803,6 +2808,12 @@ async function postAdmittedChat(
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
       let agyRefusalTitle: string | null = null;
+      // Calls Codex's sandbox refused this turn (#6824), shown once at its end.
+      const codexRefusedCalls: ReportedRefusal[] = [];
+      const noteCodexRefusal = (tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string }) => {
+        const refused = codexReportedRefusal(tool, { fullAccess: body.permissionMode !== "read" });
+        if (refused) codexRefusedCalls.push(refused);
+      };
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -3958,6 +3969,7 @@ async function postAdmittedChat(
             if (started) push({ kind: "tool_use", ...started });
             const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
             if (ended) push({ kind: "tool_use", ...ended });
+            noteCodexRefusal(event);
             return;
           }
           case "failure": {
@@ -5002,6 +5014,7 @@ async function postAdmittedChat(
                         if (started) push({ kind: "tool_use", ...started });
                         const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError);
                         if (ended) push({ kind: "tool_use", ...ended });
+                        noteCodexRefusal(event);
                       },
                       onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => {
                         result = { ...result, usage: parseStreamJsonUsage(usage) };
@@ -6025,6 +6038,18 @@ async function postAdmittedChat(
         result.is_error = true;
         pushProgress("harness-start", "Grok Build needs interactive sign-in", "error", failure.message);
         push({ kind: "error", code: failure.code, message: failure.message });
+      }
+
+      // Codex's sandbox refused a call: say so once, with the setting to
+      // change, instead of leaving it to the model's prose (#6824, #7104).
+      if (codexRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
+        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), codexRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
+        if (refusal) {
+          const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+          const message = `${copy.title}. ${copy.body}`;
+          pushProgress("runtime-write-denied", copy.title, "error", message);
+          push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+        }
       }
 
       // User cancel (CHAT-D5-02): when the client stops the response

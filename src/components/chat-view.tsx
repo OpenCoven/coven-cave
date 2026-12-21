@@ -233,6 +233,7 @@ import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import type { Card } from "@/lib/cave-board-types";
 import {
   cancelSystemBrowserUrlWindow,
+  openExternalUrl,
   openSystemBrowserUrl,
   reserveSystemBrowserUrlWindow,
 } from "@/lib/open-external";
@@ -6279,9 +6280,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     keepFocusInChat();
   }
 
+  // Cave's own Browser surface, like every other external link in Chat.
   function openExternalGuide(url: string) {
-    if (onOpenUrl) onOpenUrl(url);
-    else window.open(url, "_blank", "noopener,noreferrer");
+    (onOpenUrl ?? openExternalUrl)(url);
   }
 
   function buildThisPlan() {
