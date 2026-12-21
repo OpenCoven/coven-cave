@@ -1845,6 +1845,8 @@ async function postAdmittedChat(
       name: project.name,
       root: project.root,
       access: accessibleProjects.find((entry) => entry.project.id === project.id)?.access ?? null,
+      // Grants refuse Write here, so a refusal never offers it (#7104).
+      privateState: overlapsCavePrivateState(project.root),
     })),
   });
   const assertLaunchFoldersUnchanged = async () => {

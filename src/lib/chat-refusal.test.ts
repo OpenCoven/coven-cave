@@ -138,3 +138,10 @@ test("the Codex boundary line and the sandbox card say the same thing (#6824)", 
   assert.match(CODEX_SANDBOX_BOUNDARY, /don’t retry it another way: stop and tell the user/);
   assert.ok(CODEX_SANDBOX_BOUNDARY.includes(CODEX_SANDBOX_GUIDE_URL));
 });
+
+test("a project that reaches Cave's private folder says why it can't be given (#7104)", () => {
+  const copy = refusalCopy({ runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" }] }, "Nova");
+  assert.equal(copy.title, "Claude Code couldn’t change a file in Dotfiles");
+  assert.equal(copy.body, "Cave never gives familiars write access to Dotfiles, because it reaches Cave’s private folder, which holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.");
+  assert.deepEqual(refusalFixes({ runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" }] }, { buildRunnable: true }), [{ kind: "continue-without" }]);
+});

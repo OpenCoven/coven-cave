@@ -188,3 +188,23 @@ test("OpenCode's auto-reject line gives the kind of action it refused", () => {
   assert.deepEqual(openCodeReportedRefusal("permission requested ... auto-rejecting"), { operation: "tool" });
   assert.equal(openCodeReportedRefusal("Here is a permission requested note"), null);
 });
+
+// Cave never offers access to its private folder (#7104 brief): not through a
+// project that holds it, and never Write to a project grants refuse it for.
+test("a project that holds Cave's private folder never offers it", () => {
+  const home = { id: "home", name: "Home", root: path.resolve("/home/val"), access: "read" as const };
+  assert.deepEqual(
+    classifyRefusal({ operation: "change", path: path.join(covenRoot, "cave", "grants.json") }, ctx({ projects: [home] })),
+    { operation: "change", reason: "private-folder" },
+  );
+  const holds = { id: "pv", name: "Dotfiles", root: path.resolve("/home/val/dotfiles"), access: "read" as const, privateState: true };
+  assert.deepEqual(
+    classifyRefusal({ operation: "change", path: "/home/val/dotfiles/a" }, ctx({ projects: [holds] })),
+    { operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" },
+  );
+  // Reading it stays a normal grant: Read is allowed there.
+  assert.equal(
+    classifyRefusal({ operation: "read", path: "/home/val/dotfiles/a" }, ctx({ projects: [{ ...holds, access: null }] }))?.reason,
+    "no-access",
+  );
+});

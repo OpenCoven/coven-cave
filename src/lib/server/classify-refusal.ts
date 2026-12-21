@@ -25,10 +25,12 @@ export type RefusalContext = {
   runsCommands: boolean;
   /** The turn's working folder. */
   cwd: string;
-  /** Cave's home (~/.coven). Outside a registered project, it is private. */
+  /** Cave's home (~/.coven). Outside a project inside it, it is private. */
   covenRoot: string;
-  /** Every registered project, with this familiar's access to it. */
-  projects: ReadonlyArray<{ id: string; name: string; root: string; access: "read" | "write" | null }>;
+  /** Every registered project, with this familiar's access to it.
+   * `privateState` marks a project grants refuse Write for, because it
+   * reaches Cave's private state. */
+  projects: ReadonlyArray<{ id: string; name: string; root: string; access: "read" | "write" | null; privateState?: boolean }>;
 };
 
 // Compare in the canonical form the runtime's folder uses: on macOS a root
@@ -49,8 +51,16 @@ export function classifyRefusal(reported: ReportedRefusal, ctx: RefusalContext):
   if (operation === "command" && !ctx.runsCommands) return { operation, reason: "no-commands" };
   const target = realpathNativeOrResolve(path.resolve(ctx.cwd, reported.path ?? "."));
   const project = deepestProject(ctx.projects, target);
-  if (!project && isPathWithinRoot(realpathNativeOrResolve(ctx.covenRoot), target)) return { operation, reason: "private-folder" };
+  // Cave's home is private unless a project inside it holds the target. A
+  // project around it, such as the home folder, doesn't make it grantable.
+  const covenRoot = realpathNativeOrResolve(ctx.covenRoot);
+  if (isPathWithinRoot(covenRoot, target)
+    && (!project || isPathWithinRoot(realpathNativeOrResolve(project.root), covenRoot))) {
+    return { operation, reason: "private-folder" };
+  }
   const named = project ? { projectId: project.id, projectName: project.name } : {};
+  // Write can never be given there; Read stays a normal grant.
+  if (project?.privateState && operation !== "read") return { operation, reason: "private-folder", ...named };
   if (reported.bySandbox) return { operation, reason: "runtime-sandbox", ...named };
   if (!project) return { operation, reason: "outside-projects" };
   if (ctx.permissionMode === "read" && operation !== "read") return { operation, reason: "explore", ...named };
