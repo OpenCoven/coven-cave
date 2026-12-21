@@ -144,6 +144,27 @@ test("a denied first send leaves the composer available for a new attempt", asyn
   await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
   await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  // The person's own words come back to the message box (#7104).
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Check Chat access");
+});
+
+// A project grant revoked before the first send: say so in Cave's words, not
+// "Check your project and sign-in". Retry stays dropped (#7104).
+test("a first send refused for a revoked project says so and keeps the words", async ({ page }) => {
+  await seed(page);
+  await page.route("**/api/chat/send", (route) => route.fulfill({ status: 403, json: {
+    ok: false, code: "project_access_denied", error: "This familiar no longer has access to that project. Choose another project.",
+  } }));
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Tidy the changelog");
+  await composer.getByRole("button", { name: "Send message", exact: true }).click();
+
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.getByRole("alert").filter({ hasText: "This familiar no longer has access to that project. Choose another project." })).toBeVisible();
+  await expect(chat.getByText("Check your project and sign-in", { exact: false })).toHaveCount(0);
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Tidy the changelog");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
 });
 
 test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {

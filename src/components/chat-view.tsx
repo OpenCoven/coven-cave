@@ -5623,6 +5623,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       controller.signal.throwIfAborted();
       if ((res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) && !accessLevelRefusal) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
+        // A new chat: say what was refused, and give the person's own words
+        // back to the message box, as a draft they choose to send again.
+        // Retry and attachments stay dropped with the refused request (#7104).
+        if (liveGeneration.sessionId === null && currentSessionRef.current === null) {
+          if (refusalCode === "project_access_denied" && typeof refusalBody?.error === "string" && refusalBody.error.trim()) {
+            setError(refusalBody.error.trim());
+          }
+          if (!opts?.promptOverride && text.trim()) {
+            setInput((current) => current.trim() ? current : text);
+            if (!readComposerDraft(scopedDraftKey)) writeComposerDraft(scopedDraftKey, text);
+          }
+        }
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
         if (res.status === 403) {
