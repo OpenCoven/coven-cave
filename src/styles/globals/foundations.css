@@ -237,6 +237,7 @@
 
      Each is mixed from the state colors above, so light mode and every
      palette that keeps those tokens retunes all five with no second table.
+     Coven's own state colors are inks, so it points --chart-from-* at these.
      `longer hue` takes the long way round the wheel from danger to success,
      which is where violet, pink and blue live; the two short mixes sit between
      neighbouring state hues. The final mix with black sets each slot's
@@ -253,11 +254,14 @@
 
      A state color still means a state. Use --color-success and friends when
      a series is pass or fail, and these when it is only "series 4". */
-  --chart-1: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 55%, var(--color-success)) 92%, black);
-  --chart-2: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 84%, var(--color-success)) 91%, black);
-  --chart-3: color-mix(in oklch, color-mix(in oklch, var(--color-warning) 65%, var(--color-danger)) 84%, black);
-  --chart-4: color-mix(in oklch, color-mix(in oklch longer hue, var(--color-danger) 30%, var(--color-success)) 84%, black);
-  --chart-5: color-mix(in oklch, color-mix(in oklch, var(--color-success) 65%, var(--color-warning)) 84%, black);
+  --chart-from-success: var(--color-success);
+  --chart-from-warning: var(--color-warning);
+  --chart-from-danger: var(--color-danger);
+  --chart-1: color-mix(in oklch, color-mix(in oklch longer hue, var(--chart-from-danger) 55%, var(--chart-from-success)) 92%, black);
+  --chart-2: color-mix(in oklch, color-mix(in oklch longer hue, var(--chart-from-danger) 84%, var(--chart-from-success)) 91%, black);
+  --chart-3: color-mix(in oklch, color-mix(in oklch, var(--chart-from-warning) 65%, var(--chart-from-danger)) 84%, black);
+  --chart-4: color-mix(in oklch, color-mix(in oklch longer hue, var(--chart-from-danger) 30%, var(--chart-from-success)) 84%, black);
+  --chart-5: color-mix(in oklch, color-mix(in oklch, var(--chart-from-success) 65%, var(--chart-from-warning)) 84%, black);
   /* Inline danger-alert vocabulary (craft dossier, marketplace, skill
      builder) — the design-language tint recipe applied to one solid token:
      14% fill, 38% border, solid text. Referenced while undefined
@@ -555,13 +559,11 @@ html:root[data-theme="coven"][data-mode="dark"] {
   --oc-evidence-text: oklch(0.9129 0.014 var(--graphite-hue)); /* #e4e0ea */
   --oc-backdrop: rgba(0, 0, 0, 0.6);
   --accent-presence-soft: var(--oc-presence);
-  /* The status inks above are text colours, too pale to seed a series, so the
-     charts hold the values :root's formulas gave (chart-palette.test.ts). */
-  --chart-1: #9190f7;
-  --chart-2: #dc6ba9;
-  --chart-3: #cd813f;
-  --chart-4: #009cc8;
-  --chart-5: #7ea355;
+  /* The status inks above are text colours, too pale to mix a series from, so
+     the charts keep :root's (chart-palette.test.ts). */
+  --chart-from-success: oklch(0.78 0.14 158);
+  --chart-from-warning: oklch(0.83 0.13 78);
+  --chart-from-danger: oklch(0.74 0.18 24);
 }
 html:root[data-theme="coven"][data-mode="light"] {
   --oc-bg: oklch(0.9746 0.0028 var(--graphite-hue)); /* #f7f6f8 */
@@ -590,12 +592,10 @@ html:root[data-theme="coven"][data-mode="light"] {
   --oc-backdrop: rgba(19, 19, 19, 0.45);
   /* Text wears the soft accent, and light presence is a 3:1 mark, not an ink. */
   --accent-presence-soft: var(--oc-action);
-  /* Too dark to seed a series; see the dark block. */
-  --chart-1: #5349b7;
-  --chart-2: #9c1e6d;
-  --chart-3: #933f00;
-  --chart-4: #005e8d;
-  --chart-5: #3c6400;
+  /* Too dark to mix a series from; see the dark block. */
+  --chart-from-success: oklch(0.52 0.16 158);
+  --chart-from-warning: oklch(0.58 0.16 78);
+  --chart-from-danger: oklch(0.52 0.20 24);
 }
 /* The roles both vocabularies name, tied together. The accent is the action
    lavender, since Cave sets text and solid marks in it; --presence keeps the

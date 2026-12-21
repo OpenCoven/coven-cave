@@ -114,8 +114,8 @@ mixes failed AA at 10-11px.
 `--color-success` (green 158) · `--color-warning` (amber 78) ·
 `--color-danger` (red 24) · `--color-info` (= accent). Each has a `-soft`
 partner. Light mode retunes all of them for contrast — never hardcode a state
-color. In Coven the first three are the canon's status inks, so its chart
-series hold their own values (`chart-palette.test.ts`).
+color. In Coven the first three are the canon's status inks, too pale or dark to
+mix a chart series from, so its `--chart-from-*` tokens keep the shared ones.
 
 ### Structure
 - Borders: `--border-hairline` (Coven `#333333` dark / `#dedae3` light) for

@@ -1189,7 +1189,7 @@ function StepsSection({
                 }}
                 title={step.done ? "Mark incomplete" : "Mark complete"}
               >
-                {step.done && <Icon name="ph:check-bold" width={9} className="text-white" />}
+                {step.done && <Icon name="ph:check-bold" width={9} className="text-[var(--color-success-foreground)]" />}
               </button>
 
               {/* Text */}
