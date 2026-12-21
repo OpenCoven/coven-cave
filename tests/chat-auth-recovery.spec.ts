@@ -59,6 +59,11 @@ test("a sign-in card's fix buttons are Cave's buttons, each icon beside its labe
   const { chat } = await setup(page, false);
   const card = chat.locator(".cave-chat-error-strip");
   await expect(card.getByRole("button", { name: "Sign in to Codex", exact: true })).toBeVisible();
+  // The card's own Retry is the shared Button: the fix rows match it.
+  const retry = await card.getByRole("button", { name: "Retry", exact: true }).evaluate((button) => {
+    const style = getComputedStyle(button);
+    return { height: Math.round(button.getBoundingClientRect().height), border: style.borderTopColor, font: style.fontSize };
+  });
   const shapes = await card.locator(".cave-chat-error-card__fix button").evaluateAll((buttons) => buttons.map((button) => {
     const box = button.getBoundingClientRect();
     const icon = button.querySelector("svg")?.getBoundingClientRect();
@@ -68,12 +73,19 @@ test("a sign-in card's fix buttons are Cave's buttons, each icon beside its labe
       iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
       // Themes paint a button as a colour or a gradient.
       painted: style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backgroundImage !== "none",
+      height: Math.round(box.height),
+      border: style.borderTopColor,
+      font: style.fontSize,
     };
   }));
   expect(shapes.length).toBeGreaterThanOrEqual(1);
   for (const shape of shapes) {
     expect(shape.iconBeside, shape.name).toBe(true);
     expect(shape.painted, shape.name).toBe(true);
+    // Outlined like Retry, at its height and text size (#7104).
+    expect(shape.border, shape.name).toBe(retry.border);
+    expect(shape.height, shape.name).toBe(retry.height);
+    expect(shape.font, shape.name).toBe(retry.font);
   }
 });
 

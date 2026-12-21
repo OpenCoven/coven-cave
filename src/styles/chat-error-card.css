@@ -66,7 +66,9 @@
   gap: var(--space-2);
 }
 
-.cave-chat-error-card__actions button {
+/* Every button on the card, its fix rows included, is one height (#7104). */
+.cave-chat-error-card__actions button,
+.cave-chat-error-card__fix button {
   min-height: var(--space-8);
 }
 

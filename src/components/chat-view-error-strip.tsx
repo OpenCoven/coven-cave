@@ -11,6 +11,7 @@ import { HarnessFixActions } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@opencoven/ui";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
@@ -308,10 +309,12 @@ export function ChatErrorStrip({
 
   // Shared fix rows take button classes, so they match the card's own buttons.
   // The shared Button owns the look (#6618); its class names alone are only
-  // markers, so build the same classes it renders: small is its compact density.
-  const btn = buttonVariants({ variant: "outline", density: "compact", class: "ui-btn ui-btn--secondary ui-btn--sm" });
+  // markers, so build the same classes it renders: small is its compact
+  // density, merged as it merges them, so its outline replaces the base's
+  // transparent border (#7104).
+  const btn = cn(buttonVariants({ variant: "outline", density: "compact", class: "ui-btn ui-btn--secondary ui-btn--sm" }));
   // The one primary action a failure may carry.
-  const primaryBtn = buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" });
+  const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
   const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
   const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
