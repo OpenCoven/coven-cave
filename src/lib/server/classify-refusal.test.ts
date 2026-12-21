@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { classifyRefusal, type RefusalContext } from "./classify-refusal.ts";
+import { classifyRefusal, claudeReportedRefusals, turnRefusal, type RefusalContext } from "./classify-refusal.ts";
 
 const root = path.resolve("/work");
 const covenRoot = path.resolve("/home/val/.coven");
@@ -92,4 +92,60 @@ test("the record never carries the refused path or any tool input", () => {
   ]) {
     assert.doesNotMatch(JSON.stringify(classifyRefusal(reported, ctx())), /PRIVATE_DENIAL_SENTINEL/);
   }
+});
+
+test("Claude's denial frame becomes reported refusals: edits name their file, shell is a command", () => {
+  const frame = {
+    type: "result",
+    permission_denials: [
+      { tool_name: "Edit", tool_input: { file_path: "/work/cave/src/a.ts", old_string: "x" } },
+      { tool_name: "Bash", tool_input: { command: "rm -rf build" } },
+      { tool_name: "NotebookEdit", tool_input: { notebook_path: "/work/cave/n.ipynb" } },
+      { tool_name: "WebFetch", tool_input: { url: "https://example.com" } },
+      { tool_name: "Read", tool_input: { file_path: "/work/ledger/q4.csv" } },
+      { tool_name: "mcp__thing", tool_input: {} },
+      "not a denial",
+    ],
+  };
+  assert.deepEqual(claudeReportedRefusals(frame), [
+    { operation: "change", path: "/work/cave/src/a.ts" },
+    { operation: "command" },
+    { operation: "change", path: "/work/cave/n.ipynb" },
+    { operation: "web" },
+    { operation: "read", path: "/work/ledger/q4.csv" },
+    { operation: "tool" },
+  ]);
+  assert.deepEqual(claudeReportedRefusals({ type: "result" }), []);
+  assert.deepEqual(claudeReportedRefusals(null), []);
+});
+
+test("a turn refusal keeps distinct actions, in order, up to a limit", () => {
+  const reported = [
+    { operation: "change" as const, path: path.join(root, "cave", "a.ts") },
+    { operation: "change" as const, path: path.join(root, "cave", "b.ts") },
+    { operation: "command" as const },
+  ];
+  assert.deepEqual(turnRefusal("Claude", reported, ctx(), { ended: false }), {
+    runtime: "Claude",
+    ended: false,
+    actions: [
+      { operation: "change", reason: "read-only", projectId: "p1", projectName: "Coven Cave" },
+      { operation: "command", reason: "read-only", projectId: "p1", projectName: "Coven Cave" },
+    ],
+  });
+  assert.equal(turnRefusal("Claude", [], ctx(), { ended: false }), null);
+});
+
+test("a project registered through a linked folder still contains the turn's real folder", async () => {
+  const { mkdtemp, mkdir, symlink, realpath } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const base = await realpath(await mkdtemp(path.join(tmpdir(), "cave-refusal-")));
+  await mkdir(path.join(base, "real", "proj"), { recursive: true });
+  await symlink(path.join(base, "real"), path.join(base, "alias"));
+  const linked = { id: "pl", name: "Linked", root: path.join(base, "alias", "proj"), access: "read" as const };
+  const result = classifyRefusal(
+    { operation: "change", path: "a.ts" },
+    ctx({ cwd: path.join(base, "real", "proj"), projects: [linked] }),
+  );
+  assert.deepEqual(result, { operation: "change", reason: "read-only", projectId: "pl", projectName: "Linked" });
 });

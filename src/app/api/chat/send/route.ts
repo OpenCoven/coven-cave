@@ -203,7 +203,10 @@ import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-pl
 
 import { openClawSessionKey } from "@/lib/openclaw-bridge";
 
-import { isTrustedChatHarness, canonicalHarnessId } from "@/lib/harness-adapters";
+import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
+import { refusalCopy } from "@/lib/chat-refusal";
+import { covenHome } from "@/lib/coven-paths";
+import { claudeReportedRefusals, turnRefusal, type RefusalContext } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -1829,6 +1832,19 @@ async function postAdmittedChat(
     return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  // What a refused action fell in, and this familiar's access there (#7104).
+  const refusalContext = (): RefusalContext => ({
+    permissionMode: body.permissionMode === "read" ? "read" : "full",
+    runsCommands: true,
+    cwd,
+    covenRoot: covenHome(),
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      root: project.root,
+      access: accessibleProjects.find((entry) => entry.project.id === project.id)?.access ?? null,
+    })),
+  });
   const assertLaunchFoldersUnchanged = async () => {
     // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
     // access lost or narrowed to Read since the claim refuses this start.
@@ -4041,9 +4057,14 @@ async function postAdmittedChat(
             if (ev.type === "result") {
               if (binding.harness === "claude" && countClaudeWriteDenials(ev) > 0 && !claudeWriteDenied) {
                 claudeWriteDenied = true;
-                const message = "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
-                pushProgress("runtime-write-denied", "Write blocked by runtime permissions", "error", message);
-                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness });
+                // Name the action and the project, never the path (#7104, #6356).
+                const refusal = turnRefusal(runtimeDisplayLabel("claude"), claudeReportedRefusals(ev), refusalContext(), { ended: false });
+                const copy = refusal ? refusalCopy(refusal, binding.display_name?.trim() || body.familiarId) : null;
+                const message = copy
+                  ? `${copy.title}. ${copy.body}`
+                  : "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
+                pushProgress("runtime-write-denied", copy?.title ?? "Write blocked by runtime permissions", "error", message);
+                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness, ...(refusal ? { refusal } : {}) });
               }
               const scopeRefusal = writeScopeFile && ev.is_error === true ? claudeWriteScopeRefusal(ev.error) : null;
               if (scopeRefusal) {
