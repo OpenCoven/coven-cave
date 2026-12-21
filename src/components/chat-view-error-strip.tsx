@@ -14,7 +14,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
-import { describeChatError, retryCanHelp, runtimeUpdateHref, type ModelRefusalFix } from "@/lib/chat-error-copy";
+import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
 import { parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
@@ -330,7 +330,7 @@ export function ChatErrorStrip({
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
     || harnessFailure || authFailure || runtimeMissing || onPickProject || usageLimit
-    || (code === "harness_empty_response" && onOpenSetup) || updateHref,
+    || ((code === "harness_empty_response" || setupCanHelp(code)) && onOpenSetup) || updateHref,
   );
 
   return (
@@ -466,7 +466,8 @@ export function ChatErrorStrip({
         {onStopEarlierRun ? (
           <Button size="sm" variant="primary" leadingIcon="ph:stop-fill" onClick={onStopEarlierRun}>Stop earlier turn</Button>
         ) : null}
-        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || code === "harness_empty_response") ? (
+        {/* Every start failure Setup can repair, not only a missing runtime (#7104). */}
+        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || setupCanHelp(code) || code === "harness_empty_response") ? (
           <Button size="sm" variant="primary" leadingIcon="ph:wrench" onClick={onOpenSetup}>Open Setup</Button>
         ) : null}
         {updateHref && outdatedRuntime && onUpdateRuntime ? (

@@ -186,6 +186,24 @@ async function refuseModel(page: Page, { box = "claude", failSwitch = false } = 
   return { ...started, state };
 }
 
+// A runtime that is installed but won't start: Setup repairs it, like a
+// missing one, and the tip already says so (#7104).
+test("a runtime that failed to start offers Setup", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ contentType: "text/event-stream", body: [
+        { kind: "error", code: "runtime_launch_failed", harness: "codex", message: "Codex CLI failed to start. Check its installation and try again." },
+        { kind: "done", isError: true },
+      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+    },
+  });
+  await expect(card).toContainText("The runtime couldn’t start");
+  await card.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+});
+
 // An Antigravity CLI older than Cave supports is refused before any turn: the
 // card says what it needs and opens its update in Settings (#7104).
 test("an outdated runtime says it needs an update and opens it", async ({ page }) => {

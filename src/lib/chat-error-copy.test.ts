@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chatErrorCode, describeChatError, modelRefusalFix, runtimeUpdateHref } from "./chat-error-copy.ts";
+import { chatErrorCode, describeChatError, modelRefusalFix, runtimeUpdateHref, setupCanHelp } from "./chat-error-copy.ts";
 import { RUNTIME_AVAILABILITY_ERROR_CODES, runtimeProcessFailure } from "./runtime-availability.ts";
 
 const describe = (message: string, code?: string, harness?: string, canRetry = true) => describeChatError({ message, code, harness, canRetry });
@@ -100,4 +100,16 @@ test("an outdated runtime is titled by what it needs and points at its update (#
   assert.equal(runtimeUpdateHref("agy"), "/settings#agy");
   assert.equal(runtimeUpdateHref("claude"), null, "no runtime update screen for it in Cave yet");
   assert.equal(runtimeUpdateHref(null), null);
+});
+
+test("every runtime start failure whose tip names Setup gets Setup itself (#7104)", () => {
+  for (const code of ["runtime_missing", "runtime_coven_missing", "runtime_claude_missing", "runtime_unsupported",
+    "runtime_unlaunchable", "runtime_launch_failed", "runtime_probe_failed", "ENOENT"]) {
+    assert.equal(setupCanHelp(code), true, code);
+    assert.ok(describe("x", code).tips.some((tip) => tip.startsWith("Open Setup")), code);
+  }
+  for (const code of ["runtime_outdated", "runtime_process_failed", "runtime_signed_out", "HTTP 409", null]) {
+    assert.equal(setupCanHelp(code), false, String(code));
+    assert.ok(!describe("x", code ?? undefined).tips.some((tip) => tip.startsWith("Open Setup")), String(code));
+  }
 });
