@@ -119,8 +119,11 @@
 @media (max-width: 767px) {
   .cave-chat-error-strip {
     padding-inline: clamp(12px, 3vw, 18px);
-    /* Tools and the mode switch float above the phone composer's edge. */
-    padding-block-end: calc(var(--touch-target) / 2 + var(--space-2));
+    /* Tools and the mode switch float above the phone composer's edge. A
+       margin, not padding: the card's own scroll space ends above them, so
+       a long card never slides under them mid-scroll (#7104). */
+    margin-block-end: calc(var(--touch-target) / 2);
+    padding-block-end: var(--space-2);
   }
 }
 

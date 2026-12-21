@@ -489,6 +489,31 @@ test("a refusal's fix buttons are Cave's buttons, each icon beside its label", a
   expect(shapes[0].filled, "the first fix is the primary, filled button").toBe(true);
 });
 
+test("a refusal's grant confirmation is never under the composer's floating tools", async ({ page }) => {
+  const { chat } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+      "Claude Code couldn’t change a file in Ledger.",
+    )),
+  });
+  await send(chat, "Save the ledger.");
+  const strip = chat.locator(".cave-chat-error-strip");
+  await strip.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
+  const confirm = strip.getByRole("button", { name: "Confirm write access" });
+  await expect(confirm).toBeFocused();
+  // On phones the tools and mode switch float above the composer's edge; a
+  // long card scrolls in its own space, which must end above them.
+  const covered = await confirm.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    return [[box.left + 4, box.top + 4], [box.right - 4, box.top + 4], [box.left + 4, box.bottom - 4], [box.right - 4, box.bottom - 4]]
+      .map(([x, y]) => document.elementFromPoint(x, y))
+      .filter((hit) => !hit || !button.contains(hit))
+      .map((hit) => hit ? `${hit.tagName.toLowerCase()} ${hit.getAttribute("aria-label") ?? hit.textContent?.trim().slice(0, 30) ?? ""}` : "nothing");
+  });
+  expect(covered).toEqual([]);
+});
+
 test("a refused change names what and where, and grants access to that project (#7104)", async ({ page }) => {
   const { chat, sends, grantWrites } = await setup(page, {
     extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
