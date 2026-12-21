@@ -232,6 +232,22 @@ function extractToolInfo(item: Record<string, unknown>): {
       isError,
     };
   }
+  if (type === "collabAgentToolCall") {
+    const tool = stringField(item, "tool") ?? "collab";
+    const prompt = stringField(item, "prompt");
+    const output = item.error != null
+      ? (typeof item.error === "string" ? item.error : JSON.stringify(item.error))
+      : item.output != null
+        ? (typeof item.output === "string" ? item.output : JSON.stringify(item.output))
+        : undefined;
+    return {
+      id,
+      name: tool,
+      input: prompt ? { tool, prompt } : { tool },
+      output,
+      isError: isError || item.error != null,
+    };
+  }
   return null;
 }
 
