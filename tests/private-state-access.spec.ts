@@ -328,6 +328,43 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await expect(familiarSections(page)).toHaveCount(0);
 });
 
+// The chat's own folder overlaps Cave's private state: no grant to narrow, so
+// the way on is running the chat somewhere else (#7104).
+const CHAT_FOLDER_MESSAGE =
+  "This chat’s folder (/workspace/coven-cave) contains Cave’s private state, so Cave won’t start a Full access turn. Start the chat in another project, then retry. Read only turns still work.";
+
+test("A chat whose own folder overlaps Cave's private state offers another project to run in (#7104)", async ({ page }) => {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: [
+      { kind: "session", sessionId: SESSION_ID },
+      { kind: "assistant_chunk", text: "Ran in Coven home." },
+      { kind: "done", sessionId: SESSION_ID },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+  } });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("tidy the readme");
+  await chat.getByRole("button", { name: "Send message" }).click();
+
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: CHAT_FOLDER_MESSAGE });
+  await expect(strip).toBeVisible();
+  // Retry would run in the same folder and be refused again.
+  await expect(strip.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  const picker = strip.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  // The refused folder is not offered again.
+  await expect(picker.locator("option", { hasText: "Coven Cave" })).toHaveCount(0);
+  await picker.selectOption("home");
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe("tidy the readme");
+  expect(sends[1].projectRoot).toBe("/home/cave/.coven");
+});
+
 test("Back from Projects returns to the refused chat with its Retry", async ({ page }) => {
   // The shell's Back button is a desktop control; phones return through the
   // navigation drawer, which the tests above cover.

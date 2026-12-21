@@ -110,6 +110,7 @@ export function ChatErrorStrip({
   onUseHarness,
   harnessId,
   pickProjectOptions,
+  pickProjectEmptyLabel,
   onPickProject,
   onRegisterProject,
   onStopEarlierRun,
@@ -193,6 +194,8 @@ export function ChatErrorStrip({
    *  root anywhere. Render an inline registered-project picker; choosing one
    *  adopts it for the chat and retries the failed send there (cave-yjnr). */
   pickProjectOptions?: { id: string; name: string }[];
+  /** Words for an empty picker when other projects were left out (#7104). */
+  pickProjectEmptyLabel?: string;
   onPickProject?: (projectId: string) => void;
   /** Zero registered projects: the inline resolve is registering a folder —
    *  opens the shared add-project flow (native picker + web fallback). */
@@ -428,7 +431,7 @@ export function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                This familiar has no projects yet. Add a folder to give it one.
+                {pickProjectEmptyLabel ?? "This familiar has no projects yet. Add a folder to give it one."}
               </span>
               {onRegisterProject ? (
                 <button type="button" onClick={onRegisterProject} className={primaryBtn}>

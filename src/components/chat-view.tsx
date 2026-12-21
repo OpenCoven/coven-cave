@@ -2304,6 +2304,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // error strip renders an inline project picker that retries the send in the
   // chosen project (cave-yjnr).
   const [projectRootRequired, setProjectRootRequired] = useState(false);
+  // The chat's own folder overlaps Cave's private state: the project picker
+  // offers somewhere else to run, never this folder again (#7104).
+  const [privateStateChatFolder, setPrivateStateChatFolder] = useState<string | null>(null);
   const [addingProject, setAddingProject] = useState(false);
   const [voiceCallOpen, setVoiceCallOpen] = useState(false);
   // The session id the OPEN overlay was auto-created for (voice new-chat), or
@@ -5344,6 +5347,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setProjectsFixNeeded(false);
     setFolderConfirm(null);
     setPrivateStateProjectRoot(null);
+    setPrivateStateChatFolder(null);
     setProjectRootRequired(false);
     setEarlierRunSessionId(null);
     setEarlierRunId(null);
@@ -5749,6 +5753,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           if (typeof overlapRefusal.error === "string" && overlapRefusal.error.trim()) surfacedMessage = overlapRefusal.error;
           if (overlapRefusal.overlap?.source === "project" && typeof overlapRefusal.overlap.root === "string") {
             setPrivateStateProjectRoot(overlapRefusal.overlap.root);
+          }
+          // No grant to narrow: running the chat in another project is the way on.
+          if (overlapRefusal.overlap?.source === "chat-folder" && typeof overlapRefusal.overlap.root === "string") {
+            setPrivateStateChatFolder(overlapRefusal.overlap.root);
+            setProjectRootRequired(true);
           }
         }
         setError(surfacedMessage);
@@ -6514,6 +6523,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const failed = lastFailedSend;
     setProjectIdDraft(projectId);
     setProjectRootRequired(false);
+    setPrivateStateChatFolder(null);
     setError(null);
     setDebugError(null);
     setLastFailedSend(null);
@@ -9355,15 +9365,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           pickProjectOptions={
             projectRootRequired
-              ? projects.map((project) => ({
-                  id: project.id,
-                  name: `${project.name} · ${projectAccessLabel(project.access!)}`,
-                }))
+              ? projects
+                  .filter((project) => project.root !== privateStateChatFolder)
+                  .map((project) => ({
+                    id: project.id,
+                    name: `${project.name} · ${projectAccessLabel(project.access!)}`,
+                  }))
               : undefined
+          }
+          pickProjectEmptyLabel={
+            privateStateChatFolder ? "No other project yet. Add a folder to run this chat there." : undefined
           }
           onPickProject={projectRootRequired ? handlePickProjectFix : undefined}
           onRegisterProject={
-            projectRootRequired && projects.length === 0
+            projectRootRequired && projects.every((project) => project.root === privateStateChatFolder)
               ? overflowAddProject.beginAddProject
               : undefined
           }
@@ -9383,6 +9398,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             setProjectsFixNeeded(false);
             setFolderConfirm(null);
             setPrivateStateProjectRoot(null);
+            setPrivateStateChatFolder(null);
             setProjectRootRequired(false);
             setEarlierRunSessionId(null);
             setEarlierRunId(null);
