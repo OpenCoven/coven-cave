@@ -1592,6 +1592,7 @@ export const SUITES = {
     "src/lib/server/chat-stream-buffer.test.ts",
     "src/lib/server/harness-worker-pool.test.ts",
     "src/lib/server/codex-app-server-pool.test.ts",
+    "src/lib/server/warm-worker-governor.test.ts",
     "src/app/api/chat/stop/route.test.ts",
     "src/app/api/chat/stream/route.test.ts",
     "src/app/api/chat/stream/status/route.test.ts",

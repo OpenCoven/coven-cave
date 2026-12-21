@@ -2,6 +2,11 @@ import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
+import {
+  getSharedWarmWorkerGovernor,
+  type GovernedWarmWorker,
+  type WarmWorkerGovernor,
+} from "./warm-worker-governor.ts";
 
 /**
  * Bounded pool of persistent warm harness workers (`coven run <harness>
@@ -432,6 +437,7 @@ export type HarnessWorkerPoolOptions = {
   idleTtlMs?: number;
   now?: () => number;
   spawnImpl?: typeof spawn;
+  governor?: WarmWorkerGovernor;
 };
 
 export class HarnessWorkerPool {
@@ -439,28 +445,51 @@ export class HarnessWorkerPool {
   private readonly byKey = new Map<string, WarmHarnessWorker>();
   private readonly maxWorkers: number;
   private readonly idleTtlMs: number;
+  private readonly explicitIdleTtlMs: boolean;
   private readonly now: () => number;
   private readonly spawnImpl: typeof spawn;
+  private readonly governor: WarmWorkerGovernor | null;
   private hits = 0;
   private misses = 0;
   private evictions = 0;
   private closing = false;
 
   constructor(options: HarnessWorkerPoolOptions = {}) {
+    this.governor = options.governor ?? null;
     this.maxWorkers = options.maxWorkers ?? parseBoundedInt(
       process.env.COVEN_CAVE_MAX_WARM_WORKERS,
-      DEFAULT_MAX_WARM_WORKERS,
+      this.governor?.maxTotalWorkers ?? DEFAULT_MAX_WARM_WORKERS,
       1,
       16,
     );
+    this.explicitIdleTtlMs = options.idleTtlMs !== undefined;
     this.idleTtlMs = options.idleTtlMs ?? parseBoundedInt(
       process.env.COVEN_CAVE_WARM_WORKER_IDLE_MS,
-      DEFAULT_WARM_WORKER_IDLE_TTL_MS,
+      this.governor?.idleTtlMs ?? DEFAULT_WARM_WORKER_IDLE_TTL_MS,
       5_000,
       3_600_000,
     );
     this.now = options.now ?? Date.now;
     this.spawnImpl = options.spawnImpl ?? spawn;
+
+    if (this.governor) {
+      this.governor.registerPool({
+        name: "coven-stream-json",
+        listWorkers: (): GovernedWarmWorker[] =>
+          [...this.workers].map((worker) => ({
+            id: worker.id,
+            pid: worker.pid,
+            state: worker.state,
+            lastUsedAt: worker.lastUsedAt,
+            evictIdle: () => {
+              if (worker.state === "idle") {
+                this.evictions += 1;
+                this.destroy(worker, false);
+              }
+            },
+          })),
+      });
+    }
   }
 
   stats(): WarmWorkerPoolStats {
@@ -562,6 +591,7 @@ export class HarnessWorkerPool {
       onClosed: (closedWorker) => this.detachWorker(closedWorker),
     });
     this.workers.add(worker);
+    this.governor?.enforceGlobalCapacity(worker.id);
     return worker;
   }
 
@@ -589,16 +619,24 @@ export class HarnessWorkerPool {
     }
     worker.state = "idle";
     worker.lastUsedAt = this.now();
+    const effectiveIdleTtlMs =
+      !this.explicitIdleTtlMs && this.governor
+        ? this.governor.effectiveIdleTtlMs()
+        : this.idleTtlMs;
     if (worker.idleTimer) clearTimeout(worker.idleTimer);
     worker.idleTimer = setTimeout(() => {
       if (worker.state === "idle") {
         this.evictions += 1;
         this.destroy(worker, false);
       }
-    }, this.idleTtlMs);
+    }, effectiveIdleTtlMs);
     worker.idleTimer.unref?.();
 
     this.enforceCapacity(worker);
+    if (this.governor) {
+      this.governor.enforceGlobalCapacity(worker.id);
+      void this.governor.reclaimOverBudgetMemory(worker.id);
+    }
     return true;
   }
 
@@ -672,7 +710,7 @@ declare global {
 
 export function getSharedHarnessWorkerPool(): HarnessWorkerPool {
   if (!globalThis.__covenCaveWarmHarnessWorkerPool) {
-    const pool = new HarnessWorkerPool();
+    const pool = new HarnessWorkerPool({ governor: getSharedWarmWorkerGovernor() });
     globalThis.__covenCaveWarmHarnessWorkerPool = pool;
     globalThis.__covenCaveDrainWarmHarnessWorkers = () => pool.drainAll();
     if (!globalThis.__covenCaveWarmHarnessExitHookInstalled) {
