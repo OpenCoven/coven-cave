@@ -119,6 +119,9 @@ import {
 import {
   accessRefusalActions,
   refusalAccessFix,
+  parseAccessBlockerFix,
+  COVEN_UPDATE_SETTINGS_HREF,
+  type AccessBlockerFix,
   type AccessGrantTarget,
   BUILD_PLAN_PROMPT,
   GrantChangeError,
@@ -2045,7 +2048,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
   /** The last refusal Chat can answer with an access action. */
   // `refusal` is what the runtime refused and why, when it said (#7104).
-  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null } | null>(null);
+  // `fix` is a way on the server named, such as updating Coven (#7104).
+  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null; fix?: AccessBlockerFix | null } | null>(null);
   /** A grant made from Chat that Undo can restore. */
   const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
   const [accessActionBusy, setAccessActionBusy] = useState(false);
@@ -5599,7 +5603,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       // Read the refusal body once, before any branch below consumes it.
       const refusalBody = res.ok
         ? null
-        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null;
+        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown; fix?: unknown } | null;
       const refusalCode = refusalBody?.code;
       // A read-only project refuses a Build turn with 403, but the familiar can
       // still read this chat's project: nothing was revoked, so the transcript
@@ -5711,7 +5715,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }
         // Access refusals get an in-place action that can clear them (#6445).
         if (isAccessRefusalCode(refusalCode)) {
-          setAccessRefusal({ code: refusalCode, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+          setAccessRefusal({
+            code: refusalCode,
+            requested: request.controls?.permissionMode ?? effectivePermissionMode,
+            fix: parseAccessBlockerFix(refusalBody?.fix),
+          });
           if (refusalCode === "project_write_access_required") {
             const projectName = requestProject?.name;
             surfacedMessage = projectName
@@ -6283,6 +6291,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Cave's own Browser surface, like every other external link in Chat.
   function openExternalGuide(url: string) {
     (onOpenUrl ?? openExternalUrl)(url);
+  }
+
+  // Settings → About holds Cave's Coven update (#7104). The failed message
+  // keeps its own Retry in the transcript for when the update is done.
+  function openCovenUpdate() {
+    window.location.assign(COVEN_UPDATE_SETTINGS_HREF);
   }
 
   function buildThisPlan() {
@@ -7449,6 +7463,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             code: ev.code,
             requested: request.controls?.permissionMode ?? effectivePermissionMode,
             refusal: normalizeTurnRefusal(ev.refusal),
+            fix: parseAccessBlockerFix(ev.fix),
           });
         }
         markAssistantError(
@@ -8115,6 +8130,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 setGrantUndo(null);
                 priorChatAccessRef.current = null;
               }}
+              onUpdateCoven={openCovenUpdate}
             />
           ) : null}
           {setupCandidateRoot && !setupBannerDismissed ? (
@@ -9232,8 +9248,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               buildAccess,
               projectAccess: accessProject?.access ?? null,
               canGrant: Boolean(accessProject && lastFailedSend),
+              fix: accessRefusal.fix,
             })).filter((action) => action === "open-project-access" || action === "continue-without"
-              || action === "sandbox-guide" || Boolean(lastFailedSend)),
+              || action === "sandbox-guide" || action === "update-coven" || Boolean(lastFailedSend)),
             familiarName: familiar.display_name,
             projectName: fromRefusal ? fromRefusal.grant?.projectName ?? null : accessProject?.name ?? null,
             grantAccess: fromRefusal?.grant?.access ?? "write",
@@ -9246,6 +9263,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
             onContinueWithout: refusal ? () => continueWithoutRefusal(refusal) : undefined,
             onOpenSandboxGuide: () => openExternalGuide(CODEX_SANDBOX_GUIDE_URL),
+            onUpdateCoven: openCovenUpdate,
             onRetryExplore: () => retryWithAccess("read"),
             onRetryBuild: () => retryWithAccess("full"),
             // Familiar → Projects, for this chat's familiar: a split or side

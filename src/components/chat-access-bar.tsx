@@ -64,6 +64,7 @@ export function ChatAccessBar({
   onGrantWrite,
   onUndoGrant,
   onDismissUndo,
+  onUpdateCoven,
 }: {
   mode: "read" | "full";
   familiarName: string;
@@ -82,6 +83,8 @@ export function ChatAccessBar({
   onGrantWrite?: () => void;
   onUndoGrant: () => void;
   onDismissUndo: () => void;
+  /** Open Settings → About when Build waits on a Coven update (#7104). */
+  onUpdateCoven?: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const explore = mode === "read";
@@ -136,6 +139,11 @@ export function ChatAccessBar({
           {body}
         </span>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {explore && buildBlocked && buildAccess?.available === false && buildAccess.fix === "update-coven" && onUpdateCoven ? (
+            <Button size="sm" variant="secondary" leadingIcon="ph:download-simple" onClick={onUpdateCoven}>
+              Update Coven
+            </Button>
+          ) : null}
           {explore && !buildBlocked && projectReadOnly && onGrantWrite ? (
             <Button
               ref={grantTriggerRef}
@@ -210,6 +218,7 @@ export function AccessFixActions({
   grantAccess = "write",
   onContinueWithout,
   onOpenSandboxGuide,
+  onUpdateCoven,
 }: {
   actions: AccessFixAction[];
   familiarName: string;
@@ -220,6 +229,8 @@ export function AccessFixActions({
   onContinueWithout?: () => void;
   /** Open the guide to Codex's own sandbox setting (#6824). */
   onOpenSandboxGuide?: () => void;
+  /** Open Settings → About to update Coven (#7104). */
+  onUpdateCoven?: () => void;
   busy: boolean;
   onGrantWriteAndRetry: () => void;
   onRetryExplore: () => void;
@@ -272,6 +283,12 @@ export function AccessFixActions({
             return onContinueWithout ? (
               <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:arrow-right" disabled={busy} onClick={onContinueWithout}>
                 Continue without it
+              </Button>
+            ) : null;
+          case "update-coven":
+            return onUpdateCoven ? (
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:download-simple" onClick={onUpdateCoven}>
+                Update Coven
               </Button>
             ) : null;
           case "sandbox-guide":

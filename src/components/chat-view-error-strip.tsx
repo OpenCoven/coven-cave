@@ -140,6 +140,8 @@ export function ChatErrorStrip({
     copy?: { title: string; body: string } | null;
     onContinueWithout?: () => void;
     onOpenSandboxGuide?: () => void;
+    /** Open Settings → About to update Coven (#7104). */
+    onUpdateCoven?: () => void;
   };
   code?: string;
   errorSeq: number;
@@ -363,6 +365,7 @@ export function ChatErrorStrip({
           grantAccess={accessFix.grantAccess}
           onContinueWithout={accessFix.onContinueWithout}
           onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
+          onUpdateCoven={accessFix.onUpdateCoven}
         />
       ) : null}
       {usageLimit && onRetryWithModel ? (

@@ -52,6 +52,9 @@ assert.equal(countClaudeWriteDenials(null), 0);
 assert.equal(claudeWriteScopeRefusal("writeScope has filesystem-object aliases outside its writable roots PRIVATE_PATH").code, "write_scope_aliases_unsupported");
 assert.doesNotMatch(JSON.stringify(claudeWriteScopeRefusal("writeScope has filesystem-object aliases PRIVATE_PATH")), /PRIVATE_PATH/);
 assert.equal(claudeWriteScopeRefusal("Claude scoped-write profile is unsupported; qualified versions start at 2.1.318").code, "write_scope_profile_unqualified");
+// Its message names updating Coven's runtime support, so Chat offers it (#7104).
+assert.equal(claudeWriteScopeRefusal("Claude scoped-write profile is unsupported; qualified versions start at 2.1.318").fix, "update-coven");
+assert.equal(claudeWriteScopeRefusal("writeScope has filesystem-object aliases outside").fix, undefined);
 assert.equal(claudeWriteScopeRefusal("writeScope root contains unsupported native rule syntax").code, "write_scope_path_unsupported");
 assert.equal(claudeWriteScopeRefusal("unrelated provider error"), null);
 

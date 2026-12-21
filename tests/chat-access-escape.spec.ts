@@ -22,6 +22,8 @@ type Fixture = {
   projectAccess?: "read" | "write";
   turns?: Turn[];
   buildUnavailable?: string;
+  /** The way on the server names for that blocker (#7104). */
+  buildFix?: "update-coven";
   /** The chat's runtime; Claude unless set. */
   harness?: string;
   /** Open a new chat (no session yet) instead of the saved one. */
@@ -132,7 +134,7 @@ async function setup(page: Page, fixture: Fixture) {
     ok: true,
     state: { familiarId: "nova", runtime: null, harness: fixture.harness ?? "claude", effectiveModel: null, source: "runtime-default", applicationState: "saved", reason: "e2e", familiarDefaultModel: null },
     ...(fixture.buildUnavailable
-      ? { access: { build: { available: false, code: "scoped_write_unavailable", message: fixture.buildUnavailable } } }
+      ? { access: { build: { available: false, code: "scoped_write_unavailable", message: fixture.buildUnavailable, ...(fixture.buildFix ? { fix: fixture.buildFix } : {}) } } }
       : { access: { build: { available: true } } }),
   } }));
   await page.route("**/api/chat/send", (route) => {
@@ -217,6 +219,31 @@ test("a plan-shaped tool trail on another runtime is not a Claude plan", async (
   await expect(bar.getByRole("button", { name: "Switch to Build" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Build this plan" })).toHaveCount(0);
   await expect(bar).not.toContainText("plan");
+});
+
+// A Coven too old to apply Build names its update; Chat opens it (#7104).
+const OLD_COVEN = "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry.";
+
+test("Build that waits on a Coven update opens the update from the access bar (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, { access: "read", buildUnavailable: OLD_COVEN, buildFix: "update-coven", send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await expect(bar).toContainText(OLD_COVEN);
+  await bar.getByRole("button", { name: "Update Coven" }).click();
+  await expect(page).toHaveURL(/\/settings#about$/);
+});
+
+test("a Build turn refused for an old Coven offers the update, and Explore (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, {
+    send: (route) => route.fulfill(stream([
+      { kind: "error", code: "scoped_write_unavailable", harness: "claude", message: OLD_COVEN, fix: "update-coven" },
+      { kind: "done", sessionId: SESSION_ID, isError: true },
+    ])),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  await card.getByRole("button", { name: "Update Coven" }).click();
+  await expect(page).toHaveURL(/\/settings#about$/);
 });
 
 test("a runtime that cannot apply Build explains why instead of offering it", async ({ page }) => {

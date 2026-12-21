@@ -30,6 +30,15 @@ test("build access parses only a well-formed server report", () => {
     parseChatBuildAccess({ access: { build: { available: false, code: "scoped_write_unavailable", message: " Needs a newer Coven. " } } }),
     { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven." },
   );
+  // The way on, when the server names one (#7104); anything else is dropped.
+  assert.deepEqual(
+    parseChatBuildAccess({ access: { build: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven.", fix: "update-coven" } } }),
+    { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven.", fix: "update-coven" },
+  );
+  assert.deepEqual(
+    parseChatBuildAccess({ access: { build: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven.", fix: "rm -rf" } } }),
+    { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven." },
+  );
   // An unavailable report without a reason would hide Build with nothing to say: unknown instead.
   assert.equal(parseChatBuildAccess({ access: { build: { available: false } } }), null);
   assert.equal(parseChatBuildAccess({ ok: true }), null);
@@ -72,6 +81,10 @@ test("each refusal maps to actions that can clear it, and never a Build that can
     ...base, code: "read_only_unavailable", requested: "read",
     buildAccess: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven." },
   }), []);
+  // A Coven too old for write scope: Update Coven first, then Explore still works (#7104).
+  assert.deepEqual(accessRefusalActions({ ...base, code: "scoped_write_unavailable", fix: "update-coven" }), ["update-coven", "retry-explore"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "scoped_write_unavailable", fix: "update-coven", requested: "read" }), ["update-coven"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "write_scope_profile_unqualified", fix: "update-coven" }), ["update-coven", "retry-explore"]);
   for (const code of ["scoped_write_unavailable", "runtime_write_scope_unavailable", "write_scope_aliases_unsupported", "write_scope_profile_unqualified"] as const) {
     assert.deepEqual(accessRefusalActions({ ...base, code }), ["retry-explore"], code);
     assert.deepEqual(accessRefusalActions({ ...base, code, requested: "read" }), [], `${code} in Explore`);
@@ -181,8 +194,11 @@ test("only a local Claude binding without Coven write scope reports Build unavai
   assert.deepEqual(chatBuildAccessFor(claude), {
     available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(true),
   });
-  assert.match(chatBuildAccessFor({ ...claude, permissionForwarding: false }).available === false
-    ? (chatBuildAccessFor({ ...claude, permissionForwarding: false }) as { message: string }).message : "", /Update Coven and restart Cave/);
+  // A Coven too old to apply write scope: updating it is the way on (#7104).
+  assert.deepEqual(chatBuildAccessFor({ ...claude, permissionForwarding: false }), {
+    available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(false), fix: "update-coven",
+  });
+  assert.match(claudeBuildUnavailableMessage(false), /Update Coven and restart Cave/);
   assert.deepEqual(chatBuildAccessFor({ ...claude, writeScopeSupported: true }), { available: true });
   assert.deepEqual(chatBuildAccessFor({ ...claude, localBinding: false }), { available: true }, "SSH bindings keep the send route's own decision");
   assert.deepEqual(chatBuildAccessFor({ ...claude, harness: "codex" }), { available: true });

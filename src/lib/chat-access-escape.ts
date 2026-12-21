@@ -21,10 +21,21 @@
 import type { CommandPermissionMode } from "./command-controls.ts";
 import { refusalFixes, type TurnRefusal } from "./chat-refusal.ts";
 
+/** A way on the server names for a blocker (#7104). */
+export type AccessBlockerFix = "update-coven";
+
 /** Whether this chat's runtime can run a Build turn, as the server reports it. */
 export type ChatBuildAccess =
   | { available: true }
-  | { available: false; code: string; message: string };
+  | { available: false; code: string; message: string; fix?: AccessBlockerFix };
+
+/** Settings → About, where Cave checks for and installs Coven updates. */
+export const COVEN_UPDATE_SETTINGS_HREF = "/settings#about";
+
+/** Read a blocker's named way on; anything unknown is dropped. */
+export function parseAccessBlockerFix(value: unknown): AccessBlockerFix | null {
+  return value === "update-coven" ? value : null;
+}
 
 /**
  * The send route's refusal for a Claude Build turn when the installed Coven
@@ -50,7 +61,13 @@ export function chatBuildAccessFor(input: {
   permissionForwarding: boolean;
 }): ChatBuildAccess {
   if (input.harness !== "claude" || !input.localBinding || input.writeScopeSupported) return { available: true };
-  return { available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(input.permissionForwarding) };
+  return {
+    available: false,
+    code: "scoped_write_unavailable",
+    message: claudeBuildUnavailableMessage(input.permissionForwarding),
+    // Without forwarding, the installed Coven is too old: updating it clears this.
+    ...(input.permissionForwarding ? {} : { fix: "update-coven" as const }),
+  };
 }
 
 /** Read `access.build` from a model-state response. Unknown or malformed -> null (the send route decides). */
@@ -58,13 +75,15 @@ export function parseChatBuildAccess(json: unknown): ChatBuildAccess | null {
   if (!json || typeof json !== "object") return null;
   const build = (json as { access?: { build?: unknown } }).access?.build;
   if (!build || typeof build !== "object") return null;
-  const record = build as { available?: unknown; code?: unknown; message?: unknown };
+  const record = build as { available?: unknown; code?: unknown; message?: unknown; fix?: unknown };
   if (record.available === true) return { available: true };
   if (record.available === false && typeof record.message === "string" && record.message.trim()) {
+    const fix = parseAccessBlockerFix(record.fix);
     return {
       available: false,
       code: typeof record.code === "string" && record.code ? record.code : "build_unavailable",
       message: record.message.trim(),
+      ...(fix ? { fix } : {}),
     };
   }
   return null;
@@ -119,7 +138,9 @@ export type AccessFixAction =
   /** Carry on without the refused action (#7104). */
   | "continue-without"
   /** Codex's own sandbox: how to change it (#6824). */
-  | "sandbox-guide";
+  | "sandbox-guide"
+  /** The installed Coven is too old for this: Settings → About updates it (#7104). */
+  | "update-coven";
 
 /** The project and level a grant from Chat gives. */
 export type AccessGrantTarget = { projectId: string; projectName: string; access: "read" | "write" };
@@ -156,6 +177,8 @@ export function accessRefusalActions(input: {
   projectAccess: "read" | "write" | null;
   /** A registered project and familiar the grant can name. */
   canGrant: boolean;
+  /** The way on the server named for this blocker, if any (#7104). */
+  fix?: AccessBlockerFix | null;
 }): AccessFixAction[] {
   const buildRunnable = input.buildAccess?.available !== false;
   switch (input.code) {
@@ -176,8 +199,12 @@ export function accessRefusalActions(input: {
       // record, when present, replaces these with its own fixes (#7104).
       return ["open-project-access"];
     default:
-      // Every write-scope blocker is a runtime limit. Explore still works.
-      return input.requested === "full" ? ["retry-explore"] : [];
+      // Every write-scope blocker is a runtime limit. Explore still works;
+      // a Coven too old for it updates first (#7104).
+      return [
+        ...(input.fix === "update-coven" ? ["update-coven" as const] : []),
+        ...(input.requested === "full" ? ["retry-explore" as const] : []),
+      ];
   }
 }
 
