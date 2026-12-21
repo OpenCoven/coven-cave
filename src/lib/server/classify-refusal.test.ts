@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { classifyRefusal, claudeReportedRefusals, codexReportedRefusal, turnRefusal, type RefusalContext } from "./classify-refusal.ts";
+import { classifyRefusal, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext } from "./classify-refusal.ts";
 
 const root = path.resolve("/work");
 const covenRoot = path.resolve("/home/val/.coven");
@@ -172,4 +172,19 @@ test("Codex's refused file change or command is its own sandbox in Full access",
 test("in Explore a refused Codex write is Explore, not the sandbox", () => {
   const change = { name: "Edit", input: { changes: [{ path: "/w/repo/a.ts", kind: "add" }] }, isError: true };
   assert.deepEqual(codexReportedRefusal(change, { fullAccess: false }), { operation: "change", path: "/w/repo/a.ts" });
+});
+
+// OpenCode's `run` answers its own permission prompts with a reject and
+// prints one line per refusal. Cave keeps the kind, never the pattern.
+test("OpenCode's auto-reject line gives the kind of action it refused", () => {
+  assert.deepEqual(openCodeReportedRefusal("permission requested: edit (src/a.ts); auto-rejecting"), { operation: "change" });
+  assert.deepEqual(openCodeReportedRefusal("permission requested: bash (rm -rf build); auto-rejecting"), { operation: "command" });
+  assert.deepEqual(openCodeReportedRefusal("permission requested: webfetch (https://x.test); auto-rejecting"), { operation: "web" });
+  assert.deepEqual(openCodeReportedRefusal("permission requested: read (notes.md); auto-rejecting"), { operation: "read" });
+  // A folder outside the project: Cave places it, and shows only a project name.
+  assert.deepEqual(openCodeReportedRefusal("permission requested: external_directory (/w/other/*); auto-rejecting"),
+    { operation: "tool", path: "/w/other" });
+  // An unrecognised wording still counts, as a tool.
+  assert.deepEqual(openCodeReportedRefusal("permission requested ... auto-rejecting"), { operation: "tool" });
+  assert.equal(openCodeReportedRefusal("Here is a permission requested note"), null);
 });

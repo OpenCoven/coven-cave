@@ -140,3 +140,28 @@ export function codexReportedRefusal(
   }
   return null;
 }
+
+const OPENCODE_REFUSAL = /^permission requested\b(?::\s*([\w-]+)(?:\s*\(([^)]*)\))?)?[\s\S]*\bauto-rejecting\b/i;
+const OPENCODE_OPERATIONS: Record<string, RefusedOperation> = {
+  edit: "change", write: "change", patch: "change", multiedit: "change",
+  bash: "command",
+  read: "read", list: "read", glob: "read", grep: "read",
+  webfetch: "web", websearch: "web", codesearch: "web",
+};
+
+/**
+ * OpenCode's `run` answers its own permission prompts by refusing, and says
+ * "permission requested: <kind> (<patterns>); auto-rejecting" (#7104). Only
+ * the kind is kept. An outside folder's pattern is passed on so Cave can say
+ * it lies outside the projects; it is never shown (#6356).
+ */
+export function openCodeReportedRefusal(line: string): ReportedRefusal | null {
+  const match = OPENCODE_REFUSAL.exec(line.trim());
+  if (!match) return null;
+  const kind = match[1]?.toLowerCase() ?? "";
+  if (kind === "external_directory") {
+    const folder = match[2]?.split(",")[0]?.trim().replace(/\/?\*+$/, "");
+    return { operation: "tool", ...(folder && folder.startsWith("/") ? { path: folder } : {}) };
+  }
+  return { operation: OPENCODE_OPERATIONS[kind] ?? "tool" };
+}

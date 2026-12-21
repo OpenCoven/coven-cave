@@ -208,7 +208,7 @@ import { openClawSessionKey } from "@/lib/openclaw-bridge";
 import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
-import { claudeReportedRefusals, codexReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
+import { claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -2808,11 +2808,12 @@ async function postAdmittedChat(
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
       let agyRefusalTitle: string | null = null;
-      // Calls Codex's sandbox refused this turn (#6824), shown once at its end.
-      const codexRefusedCalls: ReportedRefusal[] = [];
+      // Calls Codex's sandbox (#6824) or OpenCode's own permissions refused
+      // this turn (#7104), shown once at its end.
+      const runtimeRefusedCalls: ReportedRefusal[] = [];
       const noteCodexRefusal = (tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string }) => {
         const refused = codexReportedRefusal(tool, { fullAccess: body.permissionMode !== "read" });
-        if (refused) codexRefusedCalls.push(refused);
+        if (refused) runtimeRefusedCalls.push(refused);
       };
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
@@ -3748,7 +3749,12 @@ async function postAdmittedChat(
         }
         // Structured JSON supplies a protocol boundary, so this known CLI
         // control line cannot be mistaken for assistant content.
-        if (/^permission requested\b[\s\S]*\bauto-rejecting\b/i.test(plainText.trim())) return;
+        // It is the runtime's record of a refusal, which the turn's card names.
+        const refusedByOpenCode = openCodeReportedRefusal(plainText);
+        if (refusedByOpenCode) {
+          runtimeRefusedCalls.push(refusedByOpenCode);
+          return;
+        }
         // Current OpenCode writes this human-oriented permission control
         // notice to stdout even in `--format json` mode before it rejects the
         // request. It is neither an event nor assistant output; parsing it as
@@ -6040,10 +6046,10 @@ async function postAdmittedChat(
         push({ kind: "error", code: failure.code, message: failure.message });
       }
 
-      // Codex's sandbox refused a call: say so once, with the setting to
-      // change, instead of leaving it to the model's prose (#6824, #7104).
-      if (codexRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
-        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), codexRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
+      // The runtime refused a call: say what and why once, with the way on,
+      // instead of leaving it to the model's prose (#6824, #7104).
+      if (runtimeRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
+        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), runtimeRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
         if (refusal) {
           const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
           const message = `${copy.title}. ${copy.body}`;
