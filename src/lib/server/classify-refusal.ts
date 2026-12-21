@@ -49,7 +49,7 @@ function deepestProject(projects: RefusalContext["projects"], target: string) {
 export function classifyRefusal(reported: ReportedRefusal, ctx: RefusalContext): RefusedAction {
   const operation = reported.operation;
   if (operation === "command" && !ctx.runsCommands) return { operation, reason: "no-commands" };
-  const target = realpathNativeOrResolve(path.resolve(ctx.cwd, reported.path ?? "."));
+  const target = realpathNativeOrResolve(path.resolve(/* turbopackIgnore: true */ ctx.cwd, reported.path ?? "."));
   const project = deepestProject(ctx.projects, target);
   // Cave's home is private unless a project inside it holds the target. A
   // project around it, such as the home folder, doesn't make it grantable.
