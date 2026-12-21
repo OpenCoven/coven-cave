@@ -19,6 +19,7 @@
  * local desktop (or the opted-in phone).
  */
 import type { CommandPermissionMode } from "./command-controls.ts";
+import { refusalFixes, type TurnRefusal } from "./chat-refusal.ts";
 
 /** Whether this chat's runtime can run a Build turn, as the server reports it. */
 export type ChatBuildAccess =
@@ -101,6 +102,8 @@ export const ACCESS_REFUSAL_CODES = [
   "write_scope_path_unsupported",
   "write_scope_profile_unqualified",
   "write_permission_denied",
+  /** A runtime refused an action; its refusal record says what and why (#7104). */
+  "action_refused",
 ] as const;
 export type AccessRefusalCode = (typeof ACCESS_REFUSAL_CODES)[number];
 
@@ -108,7 +111,37 @@ export function isAccessRefusalCode(code: unknown): code is AccessRefusalCode {
   return typeof code === "string" && (ACCESS_REFUSAL_CODES as readonly string[]).includes(code);
 }
 
-export type AccessFixAction = "grant-write-retry" | "retry-explore" | "retry-build" | "open-project-access";
+export type AccessFixAction =
+  | "grant-write-retry"
+  | "retry-explore"
+  | "retry-build"
+  | "open-project-access"
+  /** Carry on without the refused action (#7104). */
+  | "continue-without"
+  /** Codex's own sandbox: how to change it (#6824). */
+  | "sandbox-guide";
+
+/** The project and level a grant from Chat gives. */
+export type AccessGrantTarget = { projectId: string; projectName: string; access: "read" | "write" };
+
+/**
+ * Chat's buttons for a refusal the runtime reported (#7104). The grant names
+ * the refused project, which can differ from the chat's own.
+ */
+export function refusalAccessFix(
+  refusal: TurnRefusal,
+  input: { buildRunnable: boolean },
+): { actions: AccessFixAction[]; grant: AccessGrantTarget | null } {
+  let grant: AccessGrantTarget | null = null;
+  const actions = refusalFixes(refusal, input).map((fix): AccessFixAction => {
+    if (fix.kind === "grant-retry") {
+      grant = { projectId: fix.projectId, projectName: fix.projectName, access: fix.access };
+      return "grant-write-retry";
+    }
+    return fix.kind;
+  });
+  return { actions, grant };
+}
 
 /**
  * The actions that can clear a refusal. Order is display order; the first is
@@ -134,7 +167,9 @@ export function accessRefusalActions(input: {
       // Build is an escalation the person chooses; offer it only when it can run.
       return buildRunnable && input.projectAccess !== "read" ? ["retry-build"] : [];
     case "write_permission_denied":
-      // The runtime sandbox refused a path outside this familiar's grants.
+    case "action_refused":
+      // The runtime refused a path outside this familiar's grants. A refusal
+      // record, when present, replaces these with its own fixes (#7104).
       return ["open-project-access"];
     default:
       // Every write-scope blocker is a runtime limit. Explore still works.

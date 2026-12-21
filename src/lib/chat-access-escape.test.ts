@@ -12,6 +12,7 @@ import {
   readChatAccessOverride,
   undoProjectGrant,
   writeChatAccessOverride,
+  refusalAccessFix,
 } from "./chat-access-escape.ts";
 
 function memoryStorage() {
@@ -72,6 +73,10 @@ test("each refusal maps to actions that can clear it, and never a Build that can
     assert.deepEqual(accessRefusalActions({ ...base, code, requested: "read" }), [], `${code} in Explore`);
   }
   assert.deepEqual(accessRefusalActions({ ...base, code: "write_permission_denied" }), ["open-project-access"]);
+  // A runtime's refusal of any action (#7104). Its record picks the buttons;
+  // without one, Projects is still a way to look.
+  assert.equal(isAccessRefusalCode("action_refused"), true);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "action_refused" }), ["open-project-access"]);
   assert.equal(isAccessRefusalCode("project_write_access_required"), true);
   assert.equal(isAccessRefusalCode("project_access_denied"), false, "a revoked project keeps its own recovery");
   assert.equal(isAccessRefusalCode(undefined), false);
@@ -177,4 +182,18 @@ test("only a local Claude binding without Coven write scope reports Build unavai
   assert.deepEqual(chatBuildAccessFor({ ...claude, writeScopeSupported: true }), { available: true });
   assert.deepEqual(chatBuildAccessFor({ ...claude, localBinding: false }), { available: true }, "SSH bindings keep the send route's own decision");
   assert.deepEqual(chatBuildAccessFor({ ...claude, harness: "codex" }), { available: true });
+});
+
+test("a refusal record picks Chat's buttons: a grant for the refused project, then ways on (#7104)", () => {
+  const readOnly = { runtime: "Claude Code", ended: false, actions: [{ operation: "change" as const, reason: "read-only" as const, projectId: "p1", projectName: "Ledger" }] };
+  assert.deepEqual(refusalAccessFix(readOnly, { buildRunnable: true }), {
+    actions: ["grant-write-retry", "continue-without", "open-project-access"],
+    grant: { projectId: "p1", projectName: "Ledger", access: "write" },
+  });
+  const read = { ...readOnly, actions: [{ operation: "read" as const, reason: "no-access" as const, projectId: "p3", projectName: "Q4" }] };
+  assert.deepEqual(refusalAccessFix(read, { buildRunnable: false }).grant, { projectId: "p3", projectName: "Q4", access: "read" });
+  const sandbox = { runtime: "Codex", ended: false, actions: [{ operation: "change" as const, reason: "runtime-sandbox" as const }] };
+  assert.deepEqual(refusalAccessFix(sandbox, { buildRunnable: true }), { actions: ["sandbox-guide", "continue-without"], grant: null });
+  const explore = { ...readOnly, actions: [{ operation: "change" as const, reason: "explore" as const }] };
+  assert.deepEqual(refusalAccessFix(explore, { buildRunnable: true }).actions, ["retry-build", "continue-without"]);
 });
