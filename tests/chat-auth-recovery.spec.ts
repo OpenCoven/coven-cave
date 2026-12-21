@@ -53,6 +53,30 @@ async function setup(page: Page, configuration: boolean, empty = false, agy = fa
   return { chat, sends };
 }
 
+// Since the shared Button owns button styles (#6618), the card's bare fix
+// buttons with only its class names rendered unstyled, icon above label (#7104).
+test("a sign-in card's fix buttons are Cave's buttons, each icon beside its label", async ({ page }) => {
+  const { chat } = await setup(page, false);
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Sign in to Codex", exact: true })).toBeVisible();
+  const shapes = await card.locator(".cave-chat-error-card__fix button").evaluateAll((buttons) => buttons.map((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector("svg")?.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return {
+      name: button.textContent?.trim(),
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      // Themes paint a button as a colour or a gradient.
+      painted: style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backgroundImage !== "none",
+    };
+  }));
+  expect(shapes.length).toBeGreaterThanOrEqual(1);
+  for (const shape of shapes) {
+    expect(shape.iconBeside, shape.name).toBe(true);
+    expect(shape.painted, shape.name).toBe(true);
+  }
+});
+
 test("Connect uses the failed runtime and reaps its temporary terminal", async ({ page }) => {
   const frames: Buffer[] = [];
   await page.routeWebSocket("**/api/pty-ws**", (socket) => {
