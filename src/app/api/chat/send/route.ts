@@ -788,6 +788,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "OpenCode does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -1087,6 +1089,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "Hermes does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
