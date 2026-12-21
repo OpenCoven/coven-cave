@@ -304,6 +304,26 @@ test("Explore that the runtime cannot enforce offers Build and retry", async ({ 
   expect(sends[1].permissionMode).toBe("full");
 });
 
+test("Explore the runtime cannot enforce, on a read-only project, offers write access then Build (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    access: "read",
+    projectAccess: "read",
+    send: (route, count) => count === 1
+      ? route.fulfill({ status: 501, json: { ok: false, code: "read_only_unavailable",
+        error: "This runtime cannot enforce Cave's Read-only mode. Switch Access to Full access or update the runtime before running it." } })
+      : ok(route),
+  });
+  await send(chat, "Look at the helper.");
+  // Build alone would be refused here too: the project is read only.
+  await expect(chat.getByRole("button", { name: "Use Build and retry" })).toHaveCount(0);
+  await chat.getByRole("button", { name: "Give Nova write access to Coven Cave and retry" }).click();
+  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await expect.poll(() => grantWrites.length).toBe(1);
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
 test("a runtime write-scope blocker offers Explore, never a Build that cannot run", async ({ page }) => {
   const { chat, sends } = await setup(page, {
     send: (route, count) => count === 1

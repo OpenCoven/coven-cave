@@ -63,7 +63,11 @@ test("each refusal maps to actions that can clear it, and never a Build that can
   }), ["retry-explore"]);
   assert.deepEqual(accessRefusalActions({ ...base, code: "project_write_access_required", projectAccess: "read", buildAccess: null }), ["grant-write-retry", "retry-explore"]);
   assert.deepEqual(accessRefusalActions({ ...base, code: "read_only_unavailable", requested: "read" }), ["retry-build"]);
-  assert.deepEqual(accessRefusalActions({ ...base, code: "read_only_unavailable", requested: "read", projectAccess: "read" }), []);
+  // A runtime that can't run Explore, on a project that is read only for this
+  // familiar: Build alone is refused too, so the way on is the grant, which
+  // retries with Build (#7104).
+  assert.deepEqual(accessRefusalActions({ ...base, code: "read_only_unavailable", requested: "read", projectAccess: "read" }), ["grant-write-retry", "open-project-access"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "read_only_unavailable", requested: "read", projectAccess: "read", canGrant: false }), ["open-project-access"]);
   assert.deepEqual(accessRefusalActions({
     ...base, code: "read_only_unavailable", requested: "read",
     buildAccess: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven." },

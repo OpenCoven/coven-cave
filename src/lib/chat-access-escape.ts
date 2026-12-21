@@ -165,7 +165,11 @@ export function accessRefusalActions(input: {
       return [...(input.canGrant && buildRunnable ? ["grant-write-retry" as const] : []), "retry-explore"];
     case "read_only_unavailable":
       // Build is an escalation the person chooses; offer it only when it can run.
-      return buildRunnable && input.projectAccess !== "read" ? ["retry-build"] : [];
+      if (!buildRunnable) return [];
+      if (input.projectAccess !== "read") return ["retry-build"];
+      // Read only here, so Build alone is refused too: the grant retries with
+      // Build (#7104).
+      return [...(input.canGrant ? ["grant-write-retry" as const] : []), "open-project-access"];
     case "write_permission_denied":
     case "action_refused":
       // The runtime refused a path outside this familiar's grants. A refusal
