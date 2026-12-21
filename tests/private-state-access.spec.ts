@@ -39,6 +39,8 @@ async function setup(page: Page, options: {
   requests?: boolean;
   /** A second familiar, so the selection can differ from the chat's. */
   includeSage?: boolean;
+  /** More registered projects, for Chat's project choices only. */
+  extraProjects?: typeof PROJECTS;
 } = {}) {
   const grants: Grant[] = [{ familiarId: "nova", projectId: "home", access: "write" }];
   const groups: Group[] = [{
@@ -77,8 +79,11 @@ async function setup(page: Page, options: {
     ok: true,
     sessions: [{ id: SESSION_ID, title: "Private state chat", status: "idle", project_root: "/workspace/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/workspace/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }, { id: "other-chat", title: "Other chat", status: "idle", project_root: "/workspace/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/workspace/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
+  // A familiar's list marks folders holding Cave's private state, as the server does (#7104).
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: PROJECTS.map((project) => ({ ...project, access: "write" })),
+    ok: true, projects: [...PROJECTS, ...(options.extraProjects ?? [])].map((project) => ({
+      ...project, access: "write", ...(PRIVATE_STATE.includes(project.id) ? { privateState: true } : {}),
+    })),
   } }));
   await page.route("**/api/project-grants**", async (route) => {
     const request = route.request();
@@ -335,13 +340,13 @@ const CHAT_FOLDER_MESSAGE =
 
 test("A chat whose own folder overlaps Cave's private state offers another project to run in (#7104)", async ({ page }) => {
   const sends: Record<string, unknown>[] = [];
-  await setup(page, { send: (route) => {
+  await setup(page, { extraProjects: [{ id: "notes", name: "Notes", root: "/workspace/notes", createdAt: ISO, updatedAt: ISO }], send: (route) => {
     sends.push(route.request().postDataJSON());
     if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
       overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
     return route.fulfill({ contentType: "text/event-stream", body: [
       { kind: "session", sessionId: SESSION_ID },
-      { kind: "assistant_chunk", text: "Ran in Coven home." },
+      { kind: "assistant_chunk", text: "Ran in Notes." },
       { kind: "done", sessionId: SESSION_ID },
     ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
   } });
@@ -357,12 +362,15 @@ test("A chat whose own folder overlaps Cave's private state offers another proje
   await expect(strip.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(strip.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
   const picker = strip.getByRole("combobox", { name: "Pick a project to run this chat in" });
-  // The refused folder is not offered again.
+  // The refused folder is not offered again, nor another folder holding
+  // Cave's private state: a Full access turn there is refused the same way.
   await expect(picker.locator("option", { hasText: "Coven Cave" })).toHaveCount(0);
-  await picker.selectOption("home");
+  await expect(picker.locator("option", { hasText: "Coven home" })).toHaveCount(0);
+  await expect(picker.locator("option", { hasText: "Cave state" })).toHaveCount(0);
+  await picker.selectOption("notes");
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe("tidy the readme");
-  expect(sends[1].projectRoot).toBe("/home/cave/.coven");
+  expect(sends[1].projectRoot).toBe("/workspace/notes");
 });
 
 test("Back from Projects returns to the refused chat with its Retry", async ({ page }) => {

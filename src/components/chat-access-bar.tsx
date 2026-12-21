@@ -54,6 +54,7 @@ export function ChatAccessBar({
   familiarName,
   projectName,
   projectAccess,
+  projectPrivateState = false,
   buildAccess,
   planReady,
   busy,
@@ -70,6 +71,8 @@ export function ChatAccessBar({
   familiarName: string;
   projectName: string | null;
   projectAccess: "read" | "write" | null;
+  /** The project's folder holds Cave's private state: no grant is offered (#6451, #7104). */
+  projectPrivateState?: boolean;
   buildAccess: ChatBuildAccess | null;
   planReady: boolean;
   /** A turn or an access change is running: Build actions wait. */
@@ -112,6 +115,9 @@ export function ChatAccessBar({
     body = `${grantUndo.familiarName} can now change files in ${grantUndo.projectName}.${planAfterGrant ? " The plan is ready to build." : ""}`;
   } else if (buildBlocked) {
     body = `Build isn't available here: ${buildBlocked}`;
+  } else if (projectReadOnly && projectPrivateState) {
+    // Write can't be given here, so the bar says why and names the way on.
+    body = `${projectName} holds Cave’s private state, so it stays read only for ${familiarName}. Pick another project to use Build.`;
   } else if (projectReadOnly) {
     body = `${projectName} is read only for ${familiarName}. Give ${familiarName} write access to ${planReady ? "build the plan" : "use Build here"}.`;
   } else if (planReady) {
@@ -144,7 +150,7 @@ export function ChatAccessBar({
               Update Coven
             </Button>
           ) : null}
-          {explore && !buildBlocked && projectReadOnly && onGrantWrite ? (
+          {explore && !buildBlocked && projectReadOnly && !projectPrivateState && onGrantWrite ? (
             <Button
               ref={grantTriggerRef}
               size="sm"

@@ -6253,6 +6253,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // from model output, and a grant is confirmed in the UI first.
   const accessProject =
     selectedProject?.access ? selectedProject : null;
+  // A folder holding Cave's private state can't be given Write (#6451), so
+  // Chat never offers that grant (#7104).
+  const grantableProject = accessProject && !accessProject.privateState ? accessProject : null;
+  // A chat refused for its own folder runs elsewhere: not in that folder, nor
+  // in another one holding Cave's private state, refused the same way (#7104).
+  const pickableProjects = privateStateChatFolder
+    ? projects.filter((project) => project.root !== privateStateChatFolder && !project.privateState)
+    : projects;
 
   // The access bar or strip button that had focus unmounts after its action.
   // Return focus to the composer only when that control held focus (keyboard
@@ -6345,7 +6353,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // `target` is the refused project and level from a refusal record (#7104);
   // without one, the chat's own project gets write access.
   async function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
-    const project = target ? { id: target.projectId, name: target.projectName } : accessProject;
+    const project = target ? { id: target.projectId, name: target.projectName } : grantableProject;
     const level = target?.access ?? "write";
     if (!project || accessActionBusy) return;
     setAccessActionBusy(true);
@@ -8153,6 +8161,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               familiarName={familiar.display_name}
               projectName={accessProject?.name ?? null}
               projectAccess={accessProject?.access ?? null}
+              projectPrivateState={accessProject?.privateState === true}
               buildAccess={buildAccess}
               planReady={latestPlanReady}
               busy={busy || accessActionBusy}
@@ -8160,7 +8169,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               grantUndo={grantUndo}
               onSwitchToBuild={switchChatToBuild}
               onBuildPlan={buildThisPlan}
-              onGrantWrite={accessProject ? () => void grantChatProjectWrite(false) : undefined}
+              onGrantWrite={grantableProject ? () => void grantChatProjectWrite(false) : undefined}
               onUndoGrant={() => void undoChatGrant()}
               onDismissUndo={() => {
                 setGrantUndo(null);
@@ -9283,7 +9292,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               requested: accessRefusal.requested,
               buildAccess,
               projectAccess: accessProject?.access ?? null,
-              canGrant: Boolean(accessProject && lastFailedSend),
+              canGrant: Boolean(grantableProject && lastFailedSend),
               fix: accessRefusal.fix,
             })).filter((action) => action === "open-project-access" || action === "continue-without"
               || action === "sandbox-guide" || action === "update-coven" || Boolean(lastFailedSend)),
@@ -9393,8 +9402,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           pickProjectOptions={
             projectRootRequired
-              ? projects
-                  .filter((project) => project.root !== privateStateChatFolder)
+              ? pickableProjects
                   .map((project) => ({
                     id: project.id,
                     name: `${project.name} · ${projectAccessLabel(project.access!)}`,
@@ -9406,7 +9414,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           onPickProject={projectRootRequired ? handlePickProjectFix : undefined}
           onRegisterProject={
-            projectRootRequired && projects.every((project) => project.root === privateStateChatFolder)
+            projectRootRequired && pickableProjects.length === 0
               ? overflowAddProject.beginAddProject
               : undefined
           }

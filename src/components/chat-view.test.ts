@@ -308,8 +308,13 @@ assert.match(
 );
 assert.match(
   source,
-  /projectRootRequired && projects\.every\(\(project\) => project\.root === privateStateChatFolder\)\s*\? overflowAddProject\.beginAddProject/,
-  "with zero registered projects (besides a refused chat folder, #7104) the strip offers the shared register-a-folder flow instead of a dead select",
+  /projectRootRequired && pickableProjects\.length === 0\s*\? overflowAddProject\.beginAddProject/,
+  "with no project to pick (none registered, or only the refused chat folder and private-state folders, #7104) the strip offers the shared register-a-folder flow instead of a dead select",
+);
+assert.match(
+  source,
+  /const pickableProjects = privateStateChatFolder\s*\? projects\.filter\(\(project\) => project\.root !== privateStateChatFolder && !project\.privateState\)\s*: projects;/,
+  "a chat refused for its folder is never offered that folder or another holding Cave's private state (#7104)",
 );
 
 // ── In-place project setup for ad-hoc chat homes (spec 2026-07-24) ──────────

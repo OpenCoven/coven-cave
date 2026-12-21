@@ -20,6 +20,8 @@ type Turn = Record<string, unknown>;
 type Fixture = {
   access?: "read" | "full";
   projectAccess?: "read" | "write";
+  /** The project's folder holds Cave's private state (#6451). */
+  projectPrivateState?: boolean;
   turns?: Turn[];
   buildUnavailable?: string;
   /** The way on the server names for that blocker (#7104). */
@@ -92,7 +94,7 @@ async function setup(page: Page, fixture: Fixture) {
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
     ok: true, projects: [
-      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" },
+      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read", ...(fixture.projectPrivateState ? { privateState: true } : {}) },
       ...(fixture.extraProjects ?? []).map((project) => ({ ...project, access: extraAccess.get(project.id) ?? undefined })),
     ],
   } }));
@@ -352,6 +354,30 @@ test("Explore the runtime cannot enforce, on a read-only project, offers write a
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe(sends[0].prompt);
   expect(sends[1].permissionMode).toBe("full");
+});
+
+test("a read-only project that holds Cave's private state offers no write access, and says why (#7104)", async ({ page }) => {
+  const { chat, grantWrites } = await setup(page, { access: "read", projectAccess: "read", projectPrivateState: true, turns: [PLANNED], send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await expect(bar.getByRole("status")).toHaveText(
+    "Coven Cave holds Cave’s private state, so it stays read only for Nova. Pick another project to use Build.");
+  await expect(bar.getByRole("button", { name: "Give write access…" })).toHaveCount(0);
+  expect(grantWrites).toEqual([]);
+});
+
+test("Explore the runtime cannot enforce, in a folder holding Cave's private state, offers no write access (#7104)", async ({ page }) => {
+  const { chat, grantWrites } = await setup(page, {
+    access: "read",
+    projectAccess: "read",
+    projectPrivateState: true,
+    send: (route) => route.fulfill({ status: 501, json: { ok: false, code: "read_only_unavailable",
+      error: "This runtime cannot enforce Cave's Read-only mode. Switch Access to Full access or update the runtime before running it." } }),
+  });
+  await send(chat, "Look at the helper.");
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Review project access" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /write access/ })).toHaveCount(0);
+  expect(grantWrites).toEqual([]);
 });
 
 test("a runtime write-scope blocker offers Explore, never a Build that cannot run", async ({ page }) => {
