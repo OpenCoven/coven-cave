@@ -73,6 +73,10 @@ test("each refusal maps to actions that can clear it, and never a Build that can
     assert.deepEqual(accessRefusalActions({ ...base, code, requested: "read" }), [], `${code} in Explore`);
   }
   assert.deepEqual(accessRefusalActions({ ...base, code: "write_permission_denied" }), ["open-project-access"]);
+  // A runtime's refusal of any action (#7104). Its record picks the buttons;
+  // without one, Projects is still a way to look.
+  assert.equal(isAccessRefusalCode("action_refused"), true);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "action_refused" }), ["open-project-access"]);
   assert.equal(isAccessRefusalCode("project_write_access_required"), true);
   assert.equal(isAccessRefusalCode("project_access_denied"), false, "a revoked project keeps its own recovery");
   assert.equal(isAccessRefusalCode(undefined), false);

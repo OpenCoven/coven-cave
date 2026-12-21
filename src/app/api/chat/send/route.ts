@@ -70,8 +70,10 @@ import {
 import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
   agyAccessNote,
-  agyDeniedActionsNotice,
-  AGY_REFUSAL_ENDED_TURN_TEXT,
+  agyActionOperation,
+  agyRefusalEndedTurnText,
+  agyRefusedCall,
+  AGY_UNCONFIRMED_CALL_NOTE,
   agyFailureMessage,
   agyIdentityPreamble,
   addAgyUsage,
@@ -206,7 +208,7 @@ import { openClawSessionKey } from "@/lib/openclaw-bridge";
 import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
-import { claudeReportedRefusals, turnRefusal, type RefusalContext } from "@/lib/server/classify-refusal";
+import { claudeReportedRefusals, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -1833,9 +1835,9 @@ async function postAdmittedChat(
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
   // What a refused action fell in, and this familiar's access there (#7104).
-  const refusalContext = (): RefusalContext => ({
+  const refusalContext = (runtime: { runsCommands: boolean } = { runsCommands: true }): RefusalContext => ({
     permissionMode: body.permissionMode === "read" ? "read" : "full",
-    runsCommands: true,
+    runsCommands: runtime.runsCommands,
     cwd,
     covenRoot: covenHome(),
     projects: projects.map((project) => ({
@@ -2791,9 +2793,16 @@ async function postAdmittedChat(
       // resumed turn; per-step usage is not. Sum the steps for this turn.
       let agyTurnUsage: TurnUsage | undefined;
       let agyFailure: AgyFailureKind | null = null;
+      // What AGY refused, read from its refused calls (#7104). A deny rule
+      // (Explore) never reaches `denied_actions`, so the calls are the record.
+      const agyRefusedCalls: ReportedRefusal[] = [];
+      // AGY reports DONE, with no output, for calls a refusal in the same
+      // batch cut short. Such a call counts as done once AGY takes its next
+      // step; a turn the refusal ended leaves it unconfirmed.
+      let agyQuietEnds: string[] = [];
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
-      let agyRefusedAction = false;
+      let agyRefusalTitle: string | null = null;
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -3586,6 +3595,15 @@ async function postAdmittedChat(
       // values are untrusted: tool output goes only to tool bubbles, and an
       // error string is reduced to a fixed category, never shown verbatim.
       const MAX_AGY_FRAME_CHARS = 512 * 1024;
+      // Calls AGY finished with no output count as done once AGY moves on.
+      const flushAgyQuietEnds = () => {
+        for (const id of agyQuietEnds) {
+          const ended = toolTracker.envelopeToolResult(id, "", false);
+          if (ended) push({ kind: "tool_use", ...ended });
+        }
+        agyQuietEnds = [];
+      };
+
       const handleAgyLine = (line: string) => {
         if (line.length > MAX_AGY_FRAME_CHARS || !line.trimStart().startsWith("{")) {
           recordStdoutErrorTail("Antigravity CLI wrote an unframed line", true);
@@ -3607,6 +3625,7 @@ async function postAdmittedChat(
               }
               break;
             case "text":
+              flushAgyQuietEnds();
               assistantText += event.text;
               push({ kind: "assistant_chunk", text: event.text });
               break;
@@ -3624,11 +3643,18 @@ async function postAdmittedChat(
               break;
             }
             case "tool_end": {
+              const refused = event.isError ? agyRefusedCall(event.name, event.input, event.output) : null;
+              if (refused) agyRefusedCalls.push(refused);
+              if (!event.isError && event.output == null && toolTracker.hasOpenEnvelopeCall(event.id)) {
+                agyQuietEnds.push(event.id);
+                break;
+              }
               const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
               if (ended) push({ kind: "tool_use", ...ended });
               break;
             }
             case "step_usage":
+              flushAgyQuietEnds();
               agyTurnUsage = addAgyUsage(agyTurnUsage, event.usage);
               break;
             case "result": {
@@ -3645,13 +3671,31 @@ async function postAdmittedChat(
                 // the summed step usage is this turn's.
                 usage: agyTurnUsage,
               };
-              const notice = agyDeniedActionsNotice(
-                event.deniedActions,
-                body.permissionMode === "read" ? "read" : "full",
+              const reported: ReportedRefusal[] = agyRefusedCalls.length
+                ? agyRefusedCalls
+                : event.deniedActions.map((entry) => ({ operation: agyActionOperation(entry.action) }));
+              const refusal = turnRefusal(
+                runtimeDisplayLabel(binding.harness),
+                reported,
+                // AGY runs no shell commands in Cave in any mode.
+                refusalContext({ runsCommands: false }),
+                { ended: !assistantText.trim() },
               );
-              if (notice) {
-                agyRefusedAction = true;
-                pushProgress("agy-permission", notice, "notice");
+              if (refusal) {
+                // The calls in the refused batch may not have run.
+                for (const id of agyQuietEnds) {
+                  const unconfirmed = toolTracker.envelopeToolUnconfirmed(id, AGY_UNCONFIRMED_CALL_NOTE);
+                  if (unconfirmed) push({ kind: "tool_use", ...unconfirmed });
+                }
+                agyQuietEnds = [];
+                // Name the action and the project, never the path (#7104, #6356).
+                const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+                agyRefusalTitle = copy.title;
+                const message = `${copy.title}. ${copy.body}`;
+                pushProgress("agy-permission", copy.title, "error", message);
+                push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+              } else {
+                flushAgyQuietEnds();
               }
               if (!event.ok && event.failure !== "interrupted") {
                 recordStdoutErrorTail("Antigravity CLI returned an error result", true);
@@ -6000,11 +6044,12 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        if (agyRefusedAction) {
-          // The permission notice above says what AGY refused. This is not a
-          // setup problem, so no setup recovery and no /doctor hint.
+        if (agyRefusalTitle) {
+          // A refusal, not a setup problem: no setup recovery or /doctor
+          // hint. The reply names the refusal itself, so it still reads
+          // right in a reloaded transcript without the live card (#7104).
           pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
-          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          assistantText = agyRefusalEndedTurnText(agyRefusalTitle);
           push({ kind: "assistant_chunk", text: assistantText });
         } else {
           // Empty-response diagnostic: when the harness reports done but never

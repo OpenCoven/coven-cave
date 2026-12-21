@@ -525,3 +525,52 @@ test("Cave's private folder is never offered, and the card says why (#7104)", as
   await expect(chat.getByRole("button", { name: /access/ })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
 });
+
+test("a change refused in Explore offers Build, and Build retries the same message (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    access: "read",
+    harness: "agy",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "error", code: "action_refused", harness: "agy",
+          message: "Antigravity CLI couldn’t change a file in Coven Cave.",
+          refusal: { runtime: "Antigravity CLI", ended: false, actions: [{ operation: "change", reason: "explore", projectId: "p1", projectName: "Coven Cave" }] } },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Antigravity CLI couldn’t change a file in Coven Cave");
+  await expect(card.getByText("Nova is in Explore, which only reads. Use Build and retry, or continue without it.", { exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await chat.getByRole("button", { name: "Use Build and retry" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
+test("a command Antigravity never runs offers only a way on without it (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    harness: "agy",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "error", code: "action_refused", harness: "agy",
+          message: "Antigravity CLI couldn’t run a command.",
+          refusal: { runtime: "Antigravity CLI", ended: true, actions: [{ operation: "command", reason: "no-commands" }] } },
+        { kind: "assistant_chunk", text: "_Antigravity CLI couldn’t run a command, so it stopped without a reply._" },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Run the tests.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Antigravity CLI doesn’t run commands in Cave. Continue without it, or ask for something else.", { exact: true })).toBeVisible();
+  // The card's own row: the composer keeps its access menu.
+  const strip = chat.locator(".cave-chat-error-strip");
+  await expect(strip.getByRole("button", { name: /access|Build|Explore|Retry/ })).toHaveCount(0);
+  await strip.getByRole("button", { name: "Continue without it" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe("Continue without running commands. Don’t try that again; tell me what you couldn’t do.");
+});

@@ -102,6 +102,8 @@ export const ACCESS_REFUSAL_CODES = [
   "write_scope_path_unsupported",
   "write_scope_profile_unqualified",
   "write_permission_denied",
+  /** A runtime refused an action; its refusal record says what and why (#7104). */
+  "action_refused",
 ] as const;
 export type AccessRefusalCode = (typeof ACCESS_REFUSAL_CODES)[number];
 
@@ -165,7 +167,9 @@ export function accessRefusalActions(input: {
       // Build is an escalation the person chooses; offer it only when it can run.
       return buildRunnable && input.projectAccess !== "read" ? ["retry-build"] : [];
     case "write_permission_denied":
-      // The runtime sandbox refused a path outside this familiar's grants.
+    case "action_refused":
+      // The runtime refused a path outside this familiar's grants. A refusal
+      // record, when present, replaces these with its own fixes (#7104).
       return ["open-project-access"];
     default:
       // Every write-scope blocker is a runtime limit. Explore still works.

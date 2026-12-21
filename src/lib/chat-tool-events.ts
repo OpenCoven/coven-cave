@@ -508,6 +508,28 @@ export class ToolCallTracker {
     return settled;
   }
 
+  /** Settle a call its runtime reported finished but that may not have run
+   * (#7104): AGY reports DONE for calls cut short by a refusal in the same
+   * batch. The outcome is Cave's inference, so it stays unknown and carries
+   * the reason, like a call that never settled. */
+  envelopeToolUnconfirmed(toolUseId: string, note: string): ToolStreamEvent | null {
+    const call = this.byEnvelopeId.get(toolUseId);
+    if (!call || this.settledEnvelopeIds.has(toolUseId)) return null;
+    const ev: ToolStreamEvent = {
+      id: call.id,
+      name: call.name,
+      output: projectLiveToolPayload(note, LIVE_TOOL_OUTPUT_CAP),
+      status: "unknown",
+      durationMs: this.now() - call.startedAt,
+    };
+    this.settle(call);
+    this.rememberUnknownEnvelopeCall(call);
+    this.rememberSettledHookCall(call);
+    this.rememberSettledEnvelopeCall(call);
+    this.record(ev, undefined, "application");
+    return ev;
+  }
+
   /** Shift tool positions after an authoritative stream-text correction. */
   rebaseTextOffsets(after: number, delta: number): void {
     rebaseDisplayOffsets(this.recorded, after, delta);
@@ -892,6 +914,11 @@ export class ToolCallTracker {
     };
     this.record(ev);
     return ev;
+  }
+
+  /** True while an envelope call has started and not yet settled. */
+  hasOpenEnvelopeCall(id: string): boolean {
+    return this.byEnvelopeId.has(id) && !this.settledEnvelopeIds.has(id);
   }
 
   /** True after an envelope completion has already been recorded. */

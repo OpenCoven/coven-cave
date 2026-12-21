@@ -52,6 +52,7 @@ const TITLES: Record<string, string> = {
   scoped_write_unavailable: "Build isn’t available here",
   transcript_save_failed: "The reply wasn’t saved",
   write_permission_denied: "A change was blocked",
+  action_refused: "An action was refused",
   ENOENT: "The runtime isn’t installed",
   NO_STREAM: NO_REPLY,
 };
