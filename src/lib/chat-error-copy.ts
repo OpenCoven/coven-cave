@@ -80,9 +80,11 @@ function tipsFor(code: string | null, runtime: string, canRetry: boolean): strin
     case "runtime_unlaunchable":
     case "runtime_launch_failed":
     case "runtime_probe_failed":
-    case "runtime_outdated":
     case "ENOENT":
       return ["Open Setup to install or repair the runtime.", RUNTIME_TIP];
+    case "runtime_outdated":
+      // Setup installs runtimes; it doesn't update one (#7104).
+      return [`Update ${runtime === "the runtime" ? "it" : runtime}, then retry.`, RUNTIME_TIP];
     case "transcript_save_failed":
       return ["Copy anything you need from the reply before you leave this chat.", "Check that your disk has free space."];
     default:
@@ -116,6 +118,11 @@ function plainBody(text: string, code: string | null, runtime: string): string {
   if (/^(?:failed to fetch|load failed|networkerror\b.*|send failed|fetch failed)$/i.test(text)) return "Cave lost its connection. Check that Cave is still running, then try again.";
   if (!text || /^<!doctype|^<html|^[{[]/i.test(text)) return "Cave couldn’t finish the request and got no explanation.";
   return /[.!?…)`]$/.test(text) ? text : `${text}.`;
+}
+
+/** Where Cave updates this runtime, when it can (#7104). */
+export function runtimeUpdateHref(harness: string | null | undefined): string | null {
+  return harness && canonicalHarnessId(harness) === "agy" ? "/settings#agy" : null;
 }
 
 /** Refusals that stay refused however often the same message is sent. */

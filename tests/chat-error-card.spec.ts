@@ -186,6 +186,26 @@ async function refuseModel(page: Page, { box = "claude", failSwitch = false } = 
   return { ...started, state };
 }
 
+// An Antigravity CLI older than Cave supports is refused before any turn: the
+// card says what it needs and opens its update in Settings (#7104).
+test("an outdated runtime says it needs an update and opens it", async ({ page }) => {
+  const outdated = "Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports. Update it the way it was installed (for Homebrew: `brew upgrade --cask antigravity-cli`), then retry.";
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_outdated", harness: "agy", error: outdated,
+      } }));
+    },
+  });
+  await expect(card).toContainText("The runtime needs an update");
+  await expect(card).not.toContainText(/wasn’t sent|HTTP 409|request failed/);
+  await expect(card).toContainText("brew upgrade --cask antigravity-cli");
+  await card.getByRole("button", { name: "Update Antigravity CLI" }).click();
+  await expect(page).toHaveURL(/\/settings#agy$/);
+});
+
 test("a model the chat's runtime can't use offers a runtime that can", async ({ page }, testInfo) => {
   const { chat, card, composer, state } = await refuseModel(page);
   await expect(card).toContainText("This chat’s runtime can’t use that model");

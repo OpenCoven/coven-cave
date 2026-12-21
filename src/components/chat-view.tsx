@@ -5641,7 +5641,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? await res.clone().json().catch(() => null) as Record<string, unknown> | null
           : null;
         const refusal = res.status === 409
-          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
+          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown; harness?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
@@ -5777,11 +5777,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           turnId: assistantId,
           // A signed-out runtime refused before any turn (#6857): keep its
           // code, so the strip offers the sign-in terminal, not only Retry.
-          code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
+          code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
           // The runtime and model the server named, so the card can offer a
           // pair that fits instead of a Retry that is refused again (#7062).
           ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
+          // An outdated runtime names itself, so the card offers its update (#7104).
+          ...(refusal?.code === "runtime_outdated" && typeof refusal.harness === "string" ? { harness: refusal.harness } : {}),
           ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
         });
         publishStreamHealth({
@@ -9306,6 +9308,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
+          // Settings holds a runtime's update; the failed message keeps its Retry (#7104).
+          onUpdateRuntime={(href) => window.location.assign(href)}
           authFamiliarId={familiar.id}
           harnessId={authRecoveryHarness(debugError?.harness, session?.harness, familiar.harness)}
           usageLimitModel={debugError?.model ?? null}

@@ -43,7 +43,7 @@ const args = process.argv.slice(2);
 const dir = ${JSON.stringify(fixtures)};
 const mode = process.env.AGY_TEST_MODE || "turn";
 const read = (name) => fs.readFileSync(path.join(dir, "1.5.27-" + name), "utf8");
-if (args[0] === "--version") { process.stdout.write("1.5.27\\n"); process.exit(0); }
+if (args[0] === "--version") { process.stdout.write(mode === "outdated" ? "1.5.2\\n" : "1.5.27\\n"); process.exit(0); }
 if (args[0] === "usage") {
   if (mode === "signed-out") { process.stderr.write(read("usage-signed-out.stderr.txt")); process.exit(1); }
   process.stdout.write(read("usage.json")); process.exit(0);
@@ -114,6 +114,18 @@ try {
   assert.equal(signedOutBody.code, "runtime_signed_out");
   assert.match(signedOutBody.error, /Run `agy` in a terminal to sign in/);
   assert.equal((await argvCalls()).length, 0, "a signed-out preflight never starts a turn");
+
+  // Too old: refused before any model turn, naming the runtime so Chat can
+  // offer its update (#7104).
+  process.env.AGY_TEST_MODE = "outdated";
+  resetAgyPreflightCache();
+  const outdated = await send({ prompt: "hello" });
+  assert.equal(outdated.status, 409);
+  const outdatedBody = await outdated.json();
+  assert.equal(outdatedBody.code, "runtime_outdated");
+  assert.equal(outdatedBody.harness, "agy");
+  assert.match(outdatedBody.error, /older than/);
+  assert.equal((await argvCalls()).length, 0, "an outdated preflight never starts a turn");
 
   // A first turn in Full access.
   process.env.AGY_TEST_MODE = "turn";

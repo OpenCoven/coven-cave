@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chatErrorCode, describeChatError, modelRefusalFix } from "./chat-error-copy.ts";
+import { chatErrorCode, describeChatError, modelRefusalFix, runtimeUpdateHref } from "./chat-error-copy.ts";
 import { RUNTIME_AVAILABILITY_ERROR_CODES, runtimeProcessFailure } from "./runtime-availability.ts";
 
 const describe = (message: string, code?: string, harness?: string, canRetry = true) => describeChatError({ message, code, harness, canRetry });
@@ -89,4 +89,15 @@ test("a refused model names both sides, and every choice is a pair that fits", (
 test("a runtime's refusal of an action has a plain title when it carries no record (#7104)", () => {
   const shown = describeChatError({ message: "Antigravity CLI couldn’t run a command.", code: "action_refused", harness: "agy", canRetry: true });
   assert.equal(shown.title, "An action was refused");
+});
+
+test("an outdated runtime is titled by what it needs and points at its update (#7104)", () => {
+  const copy = describe("Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports.", "runtime_outdated", "agy");
+  assert.equal(copy.title, "The runtime needs an update");
+  // Its own update, not Setup, which doesn't update a runtime.
+  assert.match(copy.tips[0], /^Update Antigravity CLI, then retry\.$/);
+  assert.ok(!copy.tips.some((tip) => /Open Setup/.test(tip)));
+  assert.equal(runtimeUpdateHref("agy"), "/settings#agy");
+  assert.equal(runtimeUpdateHref("claude"), null, "no runtime update screen for it in Cave yet");
+  assert.equal(runtimeUpdateHref(null), null);
 });

@@ -1033,6 +1033,8 @@ async function postAdmittedChat(
         JSON.stringify({
           ok: false,
           code: preflight.state === "signed_out" ? "runtime_signed_out" : "runtime_outdated",
+          // The runtime, so Chat can offer its own update or sign-in (#7104).
+          harness: "agy",
           error: message,
         }),
         { status: 409, headers: { "content-type": "application/json" } },

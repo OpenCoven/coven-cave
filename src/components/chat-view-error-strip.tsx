@@ -14,7 +14,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
-import { describeChatError, retryCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
+import { describeChatError, retryCanHelp, runtimeUpdateHref, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
 import { parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
@@ -99,6 +99,7 @@ export function ChatErrorStrip({
   onRetry,
   onOpenDebug,
   onOpenSetup,
+  onUpdateRuntime,
   authFamiliarId,
   onDismiss,
   addProjectLabel,
@@ -186,6 +187,8 @@ export function ChatErrorStrip({
   /** Open the Setup wizard overlay (soft, not a route change) when the coven
    *  CLI is unresolvable — the composer message is preserved for retry (#2618). */
   onOpenSetup?: () => void;
+  /** Open where Cave updates an outdated runtime (#7104). */
+  onUpdateRuntime?: (href: string) => void;
   authFamiliarId?: string;
   /** The runtime the failing send used — lets the auth-failure fix row name
    *  it and offer its exact login command (cave-f6ol). */
@@ -312,6 +315,9 @@ export function ChatErrorStrip({
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
   const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
   const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
+  // An outdated runtime Cave can update: its update is the way on (#7104).
+  const outdatedRuntime = code === "runtime_outdated" ? (failedHarness ?? harnessId ?? null) : null;
+  const updateHref = onUpdateRuntime ? runtimeUpdateHref(outdatedRuntime) : null;
   const stayLabel = modelFix?.stay ? runtimeDisplayLabel(modelFix.stay.runtime) : null;
   const tips = modelFix ? [
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
@@ -324,7 +330,7 @@ export function ChatErrorStrip({
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
     || harnessFailure || authFailure || runtimeMissing || onPickProject || usageLimit
-    || (code === "harness_empty_response" && onOpenSetup),
+    || (code === "harness_empty_response" && onOpenSetup) || updateHref,
   );
 
   return (
@@ -462,6 +468,11 @@ export function ChatErrorStrip({
         ) : null}
         {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || code === "harness_empty_response") ? (
           <Button size="sm" variant="primary" leadingIcon="ph:wrench" onClick={onOpenSetup}>Open Setup</Button>
+        ) : null}
+        {updateHref && outdatedRuntime && onUpdateRuntime ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:download-simple" onClick={() => onUpdateRuntime(updateHref)}>
+            Update {runtimeDisplayLabel(outdatedRuntime) ?? "the runtime"}
+          </Button>
         ) : null}
         {modelFix?.move ? (
           <Button size="sm" variant="primary" leadingIcon="ph:arrow-clockwise" aria-busy={modelFix.state === "saving" || undefined} onClick={modelFix.onMove}>
