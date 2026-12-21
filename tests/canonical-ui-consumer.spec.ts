@@ -121,9 +121,10 @@ test("the Coven theme paints the OpenCoven UI v2 canon in both modes", async ({ 
       "--accent-presence": "#b3a7e6", "--oc-action-hover": "#c5bcef", "--ring-focus": "#c9bff2", "--presence": "#a99de0",
       "--color-success": "#93e0b0", "--color-warning": "#f3cd7c", "--color-danger": "#ffb1a8",
     },
+    // Light subtle text is a touch darker than the canon; coven-canon-palette.test.ts says why.
     light: {
       "--background": "#f7f6f8", "--card": "#ffffff", "--popover": "#ffffff", "--secondary": "#f0eef2", "--accent": "#e6e1ee",
-      "--foreground": "#1c1a21", "--muted-foreground": "#56515d", "--text-muted": "#696470", "--border": "#dedae3", "--input": "#8a8493",
+      "--foreground": "#1c1a21", "--muted-foreground": "#56515d", "--text-muted": "#65606c", "--border": "#dedae3", "--input": "#8a8493",
       "--accent-presence": "#5d4d9f", "--oc-action-hover": "#4d3f88", "--ring-focus": "#5d4d9f", "--presence": "#8a7dc6",
       "--color-success": "#17683a", "--color-warning": "#6e4a00", "--color-danger": "#8a1c1c",
     },
