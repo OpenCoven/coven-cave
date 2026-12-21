@@ -26,6 +26,8 @@ type Fixture = {
   harness?: string;
   /** Open a new chat (no session yet) instead of the saved one. */
   draft?: boolean;
+  /** More registered projects, with Nova's direct grant on each. */
+  extraProjects?: Array<{ id: string; name: string; root: string; access: "read" | "write" | null }>;
   send: (route: Route, count: number) => Promise<void> | void;
 };
 
@@ -54,6 +56,7 @@ async function setup(page: Page, fixture: Fixture) {
   const sends: Array<Record<string, unknown>> = [];
   const grantWrites: Array<{ method: string; body: Record<string, unknown> | null }> = [];
   let directAccess: "read" | "write" | null = fixture.projectAccess === "read" ? "read" : "write";
+  const extraAccess = new Map((fixture.extraProjects ?? []).map((project) => [project.id, project.access]));
   await page.addInitScript(({ access, key }) => {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
@@ -86,18 +89,32 @@ async function setup(page: Page, fixture: Fixture) {
     sessions: fixture.draft ? [] : [{ id: SESSION_ID, title: "Access chat", status: "idle", project_root: "/tmp/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: [{ id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" }],
+    ok: true, projects: [
+      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" },
+      ...(fixture.extraProjects ?? []).map((project) => ({ ...project, access: extraAccess.get(project.id) ?? undefined })),
+    ],
   } }));
   await page.route("**/api/project-grants**", async (route) => {
     const request = route.request();
     if (request.method() === "GET") {
       return route.fulfill({ json: {
         ok: true, accessGroups: [], supremeFamiliarId: null, audit: [], grantChanges: [],
-        grants: directAccess ? [{ familiarId: "nova", projectId: "p1", access: directAccess, source: "human", grantedAt: ISO }] : [],
+        grants: [
+          ...(directAccess ? [{ familiarId: "nova", projectId: "p1", access: directAccess, source: "human", grantedAt: ISO }] : []),
+          ...[...extraAccess].flatMap(([projectId, access]) => access ? [{ familiarId: "nova", projectId, access, source: "human", grantedAt: ISO }] : []),
+        ],
       } });
     }
     const body = request.postDataJSON() as Record<string, unknown> | null;
     grantWrites.push({ method: request.method(), body });
+    if (typeof body?.projectId === "string" && extraAccess.has(body.projectId)) {
+      const current = extraAccess.get(body.projectId) ?? null;
+      if ("expectedAccess" in body && body.expectedAccess !== current) {
+        return route.fulfill({ status: 409, json: { ok: false, code: "grant_changed", current, error: "This familiar's access to the project changed after it was shown." } });
+      }
+      extraAccess.set(body.projectId, request.method() === "DELETE" ? null : (body.access as "read" | "write"));
+      return route.fulfill({ json: { ok: true } });
+    }
     // Mirrors the route's compare-and-set: a stale precondition changes nothing.
     if (body && "expectedAccess" in body && body.expectedAccess !== directAccess) {
       return route.fulfill({ status: 409, json: { ok: false, code: "grant_changed", current: directAccess,
@@ -433,4 +450,78 @@ test("a grant made in a new chat keeps its Undo once the retry starts the chat",
   await expect.poll(() => grantWrites.length).toBe(2);
   expect(grantWrites[1]).toEqual({ method: "POST", body: { targetFamiliarId: "nova", projectId: "p1", access: "read", expectedAccess: "write" } });
   await expect(undo).toHaveCount(0);
+});
+
+// #7104: a refusal the runtime reported names the action and the project, and
+// offers the ways on that can work there, never the same message twice.
+function refused(refusal: Record<string, unknown>, message: string) {
+  return stream([
+    { kind: "error", code: "write_permission_denied", harness: "claude", message, refusal },
+    { kind: "done", sessionId: SESSION_ID, isError: true },
+  ]);
+}
+
+test("a refused change names what and where, and grants access to that project (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route, count) => count === 1
+      ? route.fulfill(refused(
+        { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+        "Claude Code couldn’t change a file in Ledger. Ledger is read only for Nova. Give Nova write access and retry, or continue without it.",
+      ))
+      : ok(route),
+  });
+  await send(chat, "Update the ledger.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Claude Code couldn’t change a file in Ledger");
+  await expect(card.getByText("Ledger is read only for Nova. Give Nova write access and retry, or continue without it.", { exact: true })).toBeVisible();
+  // The same Build turn would be refused again, so plain Retry is not offered.
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Review project access" })).toBeVisible();
+  await chat.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
+  // The grant lasts until it is changed, and the confirmation says so.
+  await expect(chat.getByText("Nova will be able to change files in Ledger until you change it in Projects. You can undo this.")).toBeVisible();
+  expect(grantWrites).toEqual([]);
+  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await expect.poll(() => grantWrites.length).toBe(1);
+  expect(grantWrites[0]).toEqual({ method: "POST", body: { targetFamiliarId: "nova", projectId: "p2", access: "write", expectedAccess: "read" } });
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
+test("when no grant can help, Continue without it sends one follow-up instead of the same message (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    send: (route, count) => count === 1
+      ? route.fulfill(refused(
+        { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "runtime-guard", projectId: "p1", projectName: "Coven Cave" }] },
+        "Claude Code couldn’t change a file in Coven Cave.",
+      ))
+      : ok(route),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Nova already has write access to Coven Cave, but Claude Code refused anyway, so changing access won’t help. Continue without it, or ask for something else.", { exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /write access/ })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await chat.getByRole("button", { name: "Continue without it" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe("Continue without changing files in Coven Cave. Don’t try that again; tell me what you couldn’t do.");
+  expect(grantWrites).toEqual([]);
+});
+
+test("Cave's private folder is never offered, and the card says why (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, {
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder" }] },
+      "Claude Code couldn’t change a file in Cave’s private folder.",
+    )),
+  });
+  await send(chat, "Tidy your settings.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Claude Code couldn’t change a file in Cave’s private folder");
+  await expect(card.getByText("Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats.", { exact: false })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /access/ })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
 });

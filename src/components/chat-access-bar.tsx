@@ -17,17 +17,19 @@ import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat
 type GrantConfirmProps = {
   familiarName: string;
   projectName: string;
+  /** The level being granted; write unless a read was refused (#7104). */
+  access?: "read" | "write";
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-function GrantConfirm({ familiarName, projectName, busy, onConfirm, onCancel }: GrantConfirmProps) {
+function GrantConfirm({ familiarName, projectName, access = "write", busy, onConfirm, onCancel }: GrantConfirmProps) {
   return (
     <div
       className="flex flex-wrap items-center gap-2"
       role="group"
-      aria-label="Confirm write access"
+      aria-label={`Confirm ${access} access`}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || busy) return;
         event.stopPropagation();
@@ -35,10 +37,10 @@ function GrantConfirm({ familiarName, projectName, busy, onConfirm, onCancel }: 
       }}
     >
       <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-        {familiarName} will be able to change files in {projectName}. You can undo this.
+        {familiarName} will be able to {access === "read" ? "read" : "change"} files in {projectName} until you change it in Projects. You can undo this.
       </span>
       <Button size="sm" variant="primary" leadingIcon="ph:check-bold" loading={busy} disabled={busy} onClick={onConfirm} autoFocus>
-        Confirm write access
+        Confirm {access} access
       </Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
         Cancel
@@ -207,10 +209,19 @@ export function AccessFixActions({
   onRetryExplore,
   onRetryBuild,
   onOpenProjectAccess,
+  grantAccess = "write",
+  onContinueWithout,
+  onOpenSandboxGuide,
 }: {
   actions: AccessFixAction[];
   familiarName: string;
   projectName: string | null;
+  /** The level the grant gives (#7104). */
+  grantAccess?: "read" | "write";
+  /** Send one follow-up that carries on without the refused action (#7104). */
+  onContinueWithout?: () => void;
+  /** Open the guide to Codex's own sandbox setting (#6824). */
+  onOpenSandboxGuide?: () => void;
   busy: boolean;
   buttonClassName: string;
   primaryClassName: string;
@@ -239,7 +250,7 @@ export function AccessFixActions({
                 onClick={() => setConfirming(true)}
               >
                 <Icon name="ph:key" width={11} aria-hidden />
-                {`Give ${familiarName} write access to ${projectName} and retry`}
+                {`Give ${familiarName} ${grantAccess} access to ${projectName} and retry`}
               </button>
             ) : null;
           case "retry-explore":
@@ -263,6 +274,20 @@ export function AccessFixActions({
                 Review project access
               </button>
             );
+          case "continue-without":
+            return onContinueWithout ? (
+              <button key={action} type="button" className={className(index)} disabled={busy} onClick={onContinueWithout}>
+                <Icon name="ph:arrow-right" width={11} aria-hidden />
+                Continue without it
+              </button>
+            ) : null;
+          case "sandbox-guide":
+            return onOpenSandboxGuide ? (
+              <button key={action} type="button" className={className(index)} onClick={onOpenSandboxGuide}>
+                <Icon name="ph:book-open" width={11} aria-hidden />
+                How to change Codex’s sandbox
+              </button>
+            ) : null;
           default:
             return null;
         }
@@ -272,6 +297,7 @@ export function AccessFixActions({
           <GrantConfirm
             familiarName={familiarName}
             projectName={projectName}
+            access={grantAccess}
             busy={busy}
             onConfirm={() => {
               setConfirming(false);

@@ -110,7 +110,16 @@ import { loadGroups, saveGroups } from "@/lib/group-chat";
 import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
 import { createChatStreamAccessGuard, invalidateChatAccess, subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
 import {
+  CODEX_SANDBOX_GUIDE_URL,
+  continueWithoutPrompt,
+  normalizeTurnRefusal,
+  refusalCopy,
+  type TurnRefusal,
+} from "@/lib/chat-refusal";
+import {
   accessRefusalActions,
+  refusalAccessFix,
+  type AccessGrantTarget,
   BUILD_PLAN_PROMPT,
   GrantChangeError,
   grantProjectAccess,
@@ -2034,7 +2043,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   /** The server's view of Build for this chat (null = not reported; the send route decides). */
   const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
   /** The last refusal Chat can answer with an access action. */
-  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode } | null>(null);
+  // `refusal` is what the runtime refused and why, when it said (#7104).
+  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null } | null>(null);
   /** A grant made from Chat that Undo can restore. */
   const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
   const [accessActionBusy, setAccessActionBusy] = useState(false);
@@ -6258,6 +6268,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     keepFocusInChat();
   }
 
+  // Carry on without the refused action: one new message, never the refused
+  // one again (#7104).
+  function continueWithoutRefusal(refusal: TurnRefusal) {
+    if (busy) return;
+    setAccessRefusal(null);
+    setError(null);
+    setLastFailedSend(null);
+    void sendRaw(continueWithoutPrompt(refusal), [], [], undefined, currentSendControls());
+    keepFocusInChat();
+  }
+
+  function openExternalGuide(url: string) {
+    if (onOpenUrl) onOpenUrl(url);
+    else window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   function buildThisPlan() {
     if (busy) return;
     setChatAccess("full");
@@ -6266,8 +6292,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     keepFocusInChat();
   }
 
-  async function grantChatProjectWrite(retry: boolean) {
-    const project = accessProject;
+  // `target` is the refused project and level from a refusal record (#7104);
+  // without one, the chat's own project gets write access.
+  async function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
+    const project = target ? { id: target.projectId, name: target.projectName } : accessProject;
+    const level = target?.access ?? "write";
     if (!project || accessActionBusy) return;
     setAccessActionBusy(true);
     await runWithFinally(
@@ -6277,14 +6306,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           familiarName: familiar.display_name,
           projectId: project.id,
           projectName: project.name,
-        }, "write");
+        }, level);
         priorChatAccessRef.current = chatAccessOverride;
         setGrantUndo(undo);
         reloadProjects();
-        setChatAccess("full");
+        if (level === "write") setChatAccess("full");
         setAccessRefusal(null);
-        announce(`${familiar.display_name} can now change files in ${project.name}.`, "polite");
-        if (retry) retryFailedSend(undefined, { permissionMode: "full" });
+        announce(`${familiar.display_name} can now ${level === "write" ? "change" : "read"} files in ${project.name}.`, "polite");
+        if (retry) retryFailedSend(undefined, level === "write" ? { permissionMode: "full" } : undefined);
       }, (failure) => {
         const message = `Couldn't change ${familiar.display_name}'s access: ${failure instanceof Error ? failure.message : "the request failed"}`;
         setError(message);
@@ -7415,7 +7444,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setError(ev.message);
         setLastFailedSend(request);
         if (isAccessRefusalCode(ev.code)) {
-          setAccessRefusal({ code: ev.code, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+          setAccessRefusal({
+            code: ev.code,
+            requested: request.controls?.permissionMode ?? effectivePermissionMode,
+            refusal: normalizeTurnRefusal(ev.refusal),
+          });
         }
         markAssistantError(
           assistantId,
@@ -9187,28 +9220,38 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       {error ? (
         <ChatErrorStrip
           message={error}
-          accessFix={accessRefusal ? {
-            actions: accessRefusalActions({
+          accessFix={accessRefusal ? (() => {
+            // A refusal the runtime described picks its own buttons and words (#7104).
+            const refusal = accessRefusal.refusal ?? null;
+            const fromRefusal = refusal ? refusalAccessFix(refusal, { buildRunnable: buildAccess?.available !== false }) : null;
+            return {
+            actions: (fromRefusal?.actions ?? accessRefusalActions({
               code: accessRefusal.code,
               requested: accessRefusal.requested,
               buildAccess,
               projectAccess: accessProject?.access ?? null,
               canGrant: Boolean(accessProject && lastFailedSend),
-            }).filter((action) => action === "open-project-access" || Boolean(lastFailedSend)),
+            })).filter((action) => action === "open-project-access" || action === "continue-without"
+              || action === "sandbox-guide" || Boolean(lastFailedSend)),
             familiarName: familiar.display_name,
-            projectName: accessProject?.name ?? null,
-            // Retry resends the refused Build turn unchanged, so it can only be
+            projectName: fromRefusal ? fromRefusal.grant?.projectName ?? null : accessProject?.name ?? null,
+            grantAccess: fromRefusal?.grant?.access ?? "write",
+            copy: refusal ? refusalCopy(refusal, familiar.display_name) : null,
+            // Retry resends the refused turn unchanged, so it can only be
             // refused again. Runtime blockers keep Retry: it follows a runtime
             // switch in the composer (#6419).
-            replacesRetry: accessRefusal.code === "project_write_access_required",
+            replacesRetry: Boolean(fromRefusal) || accessRefusal.code === "project_write_access_required",
             busy: busy || accessActionBusy,
-            onGrantWriteAndRetry: () => void grantChatProjectWrite(true),
+            onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
+            onContinueWithout: refusal ? () => continueWithoutRefusal(refusal) : undefined,
+            onOpenSandboxGuide: () => openExternalGuide(CODEX_SANDBOX_GUIDE_URL),
             onRetryExplore: () => retryWithAccess("read"),
             onRetryBuild: () => retryWithAccess("full"),
             // Familiar → Projects, for this chat's familiar: a split or side
             // chat can belong to a different one from the sidebar's.
             onOpenProjectAccess: () => openFamiliarProjects({ familiarId: familiar.id }),
-          } : undefined}
+            };
+          })() : undefined}
           code={debugError?.code}
           localRefusal={debugError?.localRefusal}
           errorSeq={debugError?.seq ?? 0}

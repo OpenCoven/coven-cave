@@ -133,6 +133,12 @@ export function ChatErrorStrip({
     onRetryExplore: () => void;
     onRetryBuild: () => void;
     onOpenProjectAccess: () => void;
+    /** The level the grant gives (#7104). */
+    grantAccess?: "read" | "write";
+    /** The refusal's own words: what was refused, where, and why (#7104). */
+    copy?: { title: string; body: string } | null;
+    onContinueWithout?: () => void;
+    onOpenSandboxGuide?: () => void;
   };
   code?: string;
   errorSeq: number;
@@ -218,10 +224,14 @@ export function ChatErrorStrip({
   useEffect(() => {
     setOpen(false);
   }, [errorSeq]);
-  const shown = useMemo(
+  const described = useMemo(
     () => describeChatError({ message, code, harness: failedHarness, canRetry }),
     [message, code, failedHarness, canRetry],
   );
+  // A refusal record says exactly what and where, so its words lead and the
+  // generic tips, which point elsewhere, step aside (#7104).
+  const refusalWords = accessFix?.copy ?? null;
+  const shown = refusalWords ? { ...described, title: refusalWords.title, body: refusalWords.body, tips: [] } : described;
   const currentRuntime = currentHarness ? runtimeDisplayLabel(currentHarness) : null;
   const runtimeChanged = Boolean(failedHarness && currentHarness && canonicalHarnessId(currentHarness) !== canonicalHarnessId(failedHarness));
   // Every line here is fixed copy or a validated launch record.
@@ -347,6 +357,9 @@ export function ChatErrorStrip({
           onRetryExplore={accessFix.onRetryExplore}
           onRetryBuild={accessFix.onRetryBuild}
           onOpenProjectAccess={accessFix.onOpenProjectAccess}
+          grantAccess={accessFix.grantAccess}
+          onContinueWithout={accessFix.onContinueWithout}
+          onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
           buttonClassName={btn}
           primaryClassName={primaryBtn}
         />
