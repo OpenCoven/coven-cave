@@ -275,6 +275,7 @@ async function openDatabase(file: string): Promise<DatabaseHandle> {
     const database = new DatabaseSync(file);
     database.exec("PRAGMA journal_mode = WAL");
     database.exec("PRAGMA foreign_keys = ON");
+    database.exec("PRAGMA cache_size = -4000");
     migrate(database);
     return database;
   };
@@ -492,6 +493,9 @@ export async function openSearchIndex(
           )
           .run(providerId, fingerprint, new Date().toISOString());
         database.exec("COMMIT");
+        if (upserted + removed >= 100) {
+          database.exec("PRAGMA shrink_memory");
+        }
         return { providerId, skipped: false, upserted, removed, stale: false };
       } catch (error) {
         database.exec("ROLLBACK");

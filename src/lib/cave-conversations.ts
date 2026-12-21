@@ -1613,6 +1613,7 @@ async function openConversationSearchDb(): Promise<ConvSearchDbHandle | null> {
       const openFresh = () => {
         const db = new DatabaseSync(CONV_SEARCH_INDEX_PATH);
         db.exec("PRAGMA journal_mode = WAL");
+        db.exec("PRAGMA cache_size = -4000");
         db.exec(CONV_SEARCH_SCHEMA);
         const ver = db
           .prepare("SELECT value FROM conv_search_meta WHERE key = 'version'")
@@ -1854,6 +1855,9 @@ async function searchConversationsWithSqlite(
         convSearchMeta.set(row.fileName, { mtimeMs: row.mtimeMs, size: row.fileSize });
       }
       db.exec("COMMIT");
+      if (pendingUpserts.length + removedNames.length + invalidNames.length >= 100) {
+        db.exec("PRAGMA shrink_memory");
+      }
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
