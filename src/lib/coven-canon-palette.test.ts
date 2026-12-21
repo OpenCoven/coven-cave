@@ -15,7 +15,8 @@ const css = ["foundations", "themes"]
   .join("\n");
 
 // One value steps off the canon: light `subtle` is #696470 there, which reads
-// 4.47:1 on the selected surface. One step darker holds 4.5:1.
+// 4.47:1 on the selected surface and less on a faint accent tint. Four steps
+// darker holds 4.5:1 on both.
 const CANON = {
   dark: {
     ground: "#131313", raised: "#1b1b1b", quiet: "#232323", selected: "#2c2c2c",
@@ -26,7 +27,7 @@ const CANON = {
   },
   light: {
     ground: "#f7f6f8", raised: "#ffffff", quiet: "#f0eef2", selected: "#e6e1ee",
-    text: "#1c1a21", muted: "#56515d", subtle: "#68636f", hairline: "#dedae3", edge: "#8a8493",
+    text: "#1c1a21", muted: "#56515d", subtle: "#65606c", hairline: "#dedae3", edge: "#8a8493",
     action: "#5d4d9f", actionHover: "#4d3f88", onAction: "#ffffff", focus: "#5d4d9f", presence: "#8a7dc6",
     success: "#17683a", pending: "#6e4a00", blocked: "#8a1c1c", evidence: "#47434f",
     successFill: "#e8f4ec", pendingFill: "#fbf1d6", blockedFill: "#fbeaea", evidenceFill: "#efedf1",
@@ -99,9 +100,30 @@ for (const mode of ["dark", "light"] as const) {
       assert.ok(ratio >= 4.5, `coven ${mode}: ${ink} on ${surface} is ${ratio.toFixed(2)}:1, needs 4.5:1`);
     }
   }
+  // Small text also sits on faint accent tints: a chosen filter, an urgent card.
+  const tinted: TokenMap = new Map([...tokens, ["--faint-tint", "color-mix(in oklch, var(--accent-presence) 14%, var(--bg-base))"]]);
+  const onTint = contrastRatio(read(tinted, "--text-muted"), read(tinted, "--faint-tint"));
+  assert.ok(onTint >= 4.5, `coven ${mode}: --text-muted on a faint accent tint is ${onTint.toFixed(2)}:1, needs 4.5:1`);
   for (const status of ["success", "pending", "blocked", "evidence"]) {
     const ratio = contrastRatio(read(tokens, `--oc-${status}-text`), read(tokens, `--oc-${status}-bg`));
     assert.ok(ratio >= 4.5, `coven ${mode}: ${status} ink on its fill is ${ratio.toFixed(2)}:1, needs 4.5:1`);
+  }
+}
+
+// A project's initials are 10px and take any hue (projectTint), so they are
+// read at every one, on the tile's own wash.
+const primitives = readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
+const initialsInk = primitives.match(/\.project-avatar \{[^}]*?\n  color: ([^;]+);/)?.[1] ?? "";
+assert.match(initialsInk, /var\(--tile, var\(--accent-presence\)\)/, "a project's initials take the project's colour");
+for (const mode of ["dark", "light"] as const) {
+  for (let hue = 0; hue < 360; hue += 15) {
+    const tokens: TokenMap = new Map([
+      ...themeTokens(css, "coven", mode),
+      ["--initials", initialsInk.replace("var(--tile, var(--accent-presence))", `oklch(0.74 0.12 ${hue})`)],
+      ["--tile-wash", `color-mix(in oklab, oklch(0.74 0.12 ${hue}) 14%, var(--bg-elevated))`],
+    ]);
+    const ratio = contrastRatio(read(tokens, "--initials"), read(tokens, "--tile-wash"));
+    assert.ok(ratio >= 4.5, `coven ${mode}: project initials at hue ${hue} are ${ratio.toFixed(2)}:1, need 4.5:1`);
   }
 }
 

@@ -1422,7 +1422,7 @@ html[data-backdrop-on] .glass-overlay {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: color-mix(in oklab, var(--tile, var(--accent-presence)) 65%, var(--text-primary));
+  color: color-mix(in oklab, var(--tile, var(--accent-presence)) 50%, var(--text-primary));
   background: color-mix(in oklch, var(--tile, var(--accent-presence)) 14%, transparent);
   border: 1px solid color-mix(in oklch, var(--tile, var(--accent-presence)) 24%, transparent);
 }

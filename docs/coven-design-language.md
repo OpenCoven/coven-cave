@@ -105,7 +105,7 @@ shadows alone. A popover is lighter than a card is lighter than the page.
 
 ### Text
 `--text-primary` (`#f1eff4` dark / `#1c1a21` light) › `--text-secondary`
-(`#c0bbc7` / `#56515d`) › `--text-muted` (`#9c97a4` / `#68636f`). Three tiers;
+(`#c0bbc7` / `#56515d`) › `--text-muted` (`#9c97a4` / `#65606c`). Three tiers;
 don't invent a fourth. The shared base mixes `--text-muted` from each palette's
 own foreground, `color-mix(… 72%, transparent)` dark / 76% light, because lower
 mixes failed AA at 10-11px.
