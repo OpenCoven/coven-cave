@@ -112,6 +112,7 @@ try {
   assert.equal(signedOut.status, 409);
   const signedOutBody = await signedOut.json();
   assert.equal(signedOutBody.code, "runtime_signed_out");
+  assert.equal(signedOutBody.harness, "agy", "the card signs in to the runtime that refused (#7104)");
   assert.match(signedOutBody.error, /Run `agy` in a terminal to sign in/);
   assert.equal((await argvCalls()).length, 0, "a signed-out preflight never starts a turn");
 

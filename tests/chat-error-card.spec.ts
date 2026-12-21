@@ -186,6 +186,24 @@ async function refuseModel(page: Page, { box = "claude", failSwitch = false } = 
   return { ...started, state };
 }
 
+// The saved chat ran Claude Code, but Antigravity refused this send: sign in
+// to the runtime that refused, which the refusal names (#7104).
+test("a signed-out runtime's card signs in to the runtime that refused", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_signed_out", harness: "agy",
+        error: "Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.",
+      } }));
+    },
+  });
+  await expect(card).toContainText("Sign in to continue");
+  await expect(card.getByRole("button", { name: "Sign in to Antigravity CLI", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Sign in to Claude Code", exact: true })).toHaveCount(0);
+});
+
 // A runtime that is installed but won't start: Setup repairs it, like a
 // missing one, and the tip already says so (#7104).
 test("a runtime that failed to start offers Setup", async ({ page }) => {

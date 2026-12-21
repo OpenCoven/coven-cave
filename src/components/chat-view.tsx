@@ -5794,8 +5794,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           // The runtime and model the server named, so the card can offer a
           // pair that fits instead of a Retry that is refused again (#7062).
           ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
-          // An outdated runtime names itself, so the card offers its update (#7104).
-          ...(refusal?.code === "runtime_outdated" && typeof refusal.harness === "string" ? { harness: refusal.harness } : {}),
+          // A runtime's preflight refusal names it, so the card offers that
+          // runtime's own update or sign-in (#7104).
+          ...((refusal?.code === "runtime_outdated" || refusal?.code === "runtime_signed_out") && typeof refusal.harness === "string" ? { harness: refusal.harness } : {}),
           ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
         });
         publishStreamHealth({

@@ -52,12 +52,12 @@ assert.match(
   /const refusal = res\.status === 409[\s\S]{0,300}?\{ blockingRunId\?: unknown; code\?: unknown(?:; projectId\?: unknown)?(?:; error\?: unknown)?(?:; harness\?: unknown)? \}[\s\S]*?\.\.\.\(isLocalCodexRefusalCode\(refusal\?\.code\) \? \{ localRefusal: refusal\.code \} : \{\}\)/,
   "the refusal code comes from the 409 body and only a listed local code is passed on",
 );
-// #7104: the refusal's runtime goes on only for an outdated runtime, so the
-// card can offer that runtime's update.
+// #7104: the refusal's runtime goes on only for a runtime preflight refusal,
+// so the card offers that runtime's own update or sign-in.
 assert.match(
   source,
-  /\.\.\.\(refusal\?\.code === "runtime_outdated" && typeof refusal\.harness === "string" \? \{ harness: refusal\.harness \} : \{\}\)/,
-  "only an outdated runtime's refusal names its runtime",
+  /\.\.\.\(\(refusal\?\.code === "runtime_outdated" \|\| refusal\?\.code === "runtime_signed_out"\) && typeof refusal\.harness === "string" \? \{ harness: refusal\.harness \} : \{\}\)/,
+  "only a runtime preflight refusal names its runtime",
 );
 // #6857: only a runtime preflight refusal (AGY signed out or below its floor)
 // replaces the bridge message, with the route's own fixed copy.
