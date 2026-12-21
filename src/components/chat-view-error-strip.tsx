@@ -360,8 +360,6 @@ export function ChatErrorStrip({
           grantAccess={accessFix.grantAccess}
           onContinueWithout={accessFix.onContinueWithout}
           onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
         />
       ) : null}
       {usageLimit && onRetryWithModel ? (

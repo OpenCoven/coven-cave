@@ -461,6 +461,34 @@ function refused(refusal: Record<string, unknown>, message: string) {
   ]);
 }
 
+test("a refusal's fix buttons are Cave's buttons, each icon beside its label", async ({ page }) => {
+  const { chat } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+      "Claude Code couldn’t change a file in Ledger.",
+    )),
+  });
+  await send(chat, "Save the ledger.");
+  const fix = chat.locator(".cave-chat-error-strip .cave-chat-error-card__fix");
+  await expect(fix.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  // Since the shared primitives own the button styles (#6618), a bare
+  // <button> with their class names renders unstyled, icon above label.
+  const shapes = await fix.getByRole("button").evaluateAll((buttons) => buttons.map((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector("svg")?.getBoundingClientRect();
+    return {
+      name: button.textContent?.trim(),
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      // Themes paint the primary as a colour or a gradient.
+      filled: getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(button).backgroundImage !== "none",
+    };
+  }));
+  expect(shapes.length).toBeGreaterThanOrEqual(3);
+  for (const shape of shapes) expect(shape.iconBeside, shape.name).toBe(true);
+  expect(shapes[0].filled, "the first fix is the primary, filled button").toBe(true);
+});
+
 test("a refused change names what and where, and grants access to that project (#7104)", async ({ page }) => {
   const { chat, sends, grantWrites } = await setup(page, {
     extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],

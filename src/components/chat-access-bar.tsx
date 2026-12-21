@@ -203,8 +203,6 @@ export function AccessFixActions({
   familiarName,
   projectName,
   busy,
-  buttonClassName,
-  primaryClassName,
   onGrantWriteAndRetry,
   onRetryExplore,
   onRetryBuild,
@@ -223,8 +221,6 @@ export function AccessFixActions({
   /** Open the guide to Codex's own sandbox setting (#6824). */
   onOpenSandboxGuide?: () => void;
   busy: boolean;
-  buttonClassName: string;
-  primaryClassName: string;
   onGrantWriteAndRetry: () => void;
   onRetryExplore: () => void;
   onRetryBuild: () => void;
@@ -233,60 +229,56 @@ export function AccessFixActions({
   const [confirming, setConfirming] = useState(false);
   const grantTriggerRef = useRef<HTMLButtonElement>(null);
   if (actions.length === 0) return null;
-  const className = (index: number) => (index === 0 ? primaryClassName : buttonClassName);
+  // The shared Button owns the look (#6618): the first fix is the primary.
+  const variant = (index: number) => (index === 0 ? "primary" : "secondary");
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-5 pb-2 text-xs">
       {actions.map((action, index) => {
         switch (action) {
           case "grant-write-retry":
             return projectName ? (
-              <button
+              <Button
                 key={action}
                 ref={grantTriggerRef}
-                type="button"
-                className={className(index)}
+                size="sm"
+                variant={variant(index)}
+                leadingIcon="ph:key"
                 aria-expanded={confirming}
                 disabled={busy}
                 onClick={() => setConfirming(true)}
               >
-                <Icon name="ph:key" width={11} aria-hidden />
                 {`Give ${familiarName} ${grantAccess} access to ${projectName} and retry`}
-              </button>
+              </Button>
             ) : null;
           case "retry-explore":
             return (
-              <button key={action} type="button" className={className(index)} disabled={busy} onClick={onRetryExplore}>
-                <Icon name="ph:eye" width={11} aria-hidden />
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:eye" disabled={busy} onClick={onRetryExplore}>
                 Use Explore and retry
-              </button>
+              </Button>
             );
           case "retry-build":
             return (
-              <button key={action} type="button" className={className(index)} disabled={busy} onClick={onRetryBuild}>
-                <Icon name="ph:hammer" width={11} aria-hidden />
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:hammer" disabled={busy} onClick={onRetryBuild}>
                 Use Build and retry
-              </button>
+              </Button>
             );
           case "open-project-access":
             return (
-              <button key={action} type="button" className={className(index)} onClick={onOpenProjectAccess}>
-                <Icon name="ph:folders-bold" width={11} aria-hidden />
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:folders-bold" onClick={onOpenProjectAccess}>
                 Review project access
-              </button>
+              </Button>
             );
           case "continue-without":
             return onContinueWithout ? (
-              <button key={action} type="button" className={className(index)} disabled={busy} onClick={onContinueWithout}>
-                <Icon name="ph:arrow-right" width={11} aria-hidden />
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:arrow-right" disabled={busy} onClick={onContinueWithout}>
                 Continue without it
-              </button>
+              </Button>
             ) : null;
           case "sandbox-guide":
             return onOpenSandboxGuide ? (
-              <button key={action} type="button" className={className(index)} onClick={onOpenSandboxGuide}>
-                <Icon name="ph:book-open" width={11} aria-hidden />
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:book-open" onClick={onOpenSandboxGuide}>
                 How to change Codex’s sandbox
-              </button>
+              </Button>
             ) : null;
           default:
             return null;
