@@ -222,6 +222,9 @@ test("an outdated runtime says it needs an update and opens it", async ({ page }
   await expect(card).toContainText("brew upgrade --cask antigravity-cli");
   await card.getByRole("button", { name: "Update Antigravity CLI" }).click();
   await expect(page).toHaveURL(/\/settings#agy$/);
+  // The message waits as this chat's draft for after the update.
+  await page.goBack();
+  await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toHaveValue("Say hello.", { timeout: 45_000 });
 });
 
 test("a model the chat's runtime can't use offers a runtime that can", async ({ page }, testInfo) => {

@@ -244,6 +244,9 @@ test("a Build turn refused for an old Coven offers the update, and Explore (#710
   await expect(card.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
   await card.getByRole("button", { name: "Update Coven" }).click();
   await expect(page).toHaveURL(/\/settings#about$/);
+  // Settings is a page load away, so the message waits as this chat's draft.
+  await page.goBack();
+  await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toHaveValue("Rename the helper.", { timeout: 45_000 });
 });
 
 test("a runtime that cannot apply Build explains why instead of offering it", async ({ page }) => {

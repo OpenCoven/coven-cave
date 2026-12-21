@@ -6316,10 +6316,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     (onOpenUrl ?? openExternalUrl)(url);
   }
 
-  // Settings → About holds Cave's Coven update (#7104). The failed message
-  // keeps its own Retry in the transcript for when the update is done.
+  // Settings is a page load away, which drops the in-memory Retry: the failed
+  // message waits as this chat's draft unless something newer is typed (#7104).
+  function leaveChatForSettings(href: string) {
+    const failed = lastFailedSend;
+    if (failed && !failed.promptOverride && failed.text.trim() && !input.trim()) {
+      // Through the composer, so its own flush on page hide writes this text.
+      setInput(failed.text);
+      writeComposerDraft(scopedDraftKey, failed.text);
+    }
+    window.location.assign(href);
+  }
+
+  // Settings → About holds Cave's Coven update (#7104).
   function openCovenUpdate() {
-    window.location.assign(COVEN_UPDATE_SETTINGS_HREF);
+    leaveChatForSettings(COVEN_UPDATE_SETTINGS_HREF);
   }
 
   function buildThisPlan() {
@@ -9320,8 +9331,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
-          // Settings holds a runtime's update; the failed message keeps its Retry (#7104).
-          onUpdateRuntime={(href) => window.location.assign(href)}
+          // Settings holds a runtime's update (#7104).
+          onUpdateRuntime={leaveChatForSettings}
           authFamiliarId={familiar.id}
           harnessId={authRecoveryHarness(debugError?.harness, session?.harness, familiar.harness)}
           usageLimitModel={debugError?.model ?? null}
