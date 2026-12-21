@@ -9,20 +9,17 @@
      - Issue #14 names: --bg-base, --bg-raised, --border-hairline, --text-*…
    Both resolve to the same colours so they stay in sync.
 
-   Brand: OpenCoven lavender (#9386D0) lives at --accent-presence.
+   Brand: Coven Lavender lives at --accent-presence.
    Presence first (familiar dots, the health strip); solid fills are
    allowed for at most one designated primary CTA per surface (e.g.
    the New chat button, cave-xr5z) via the pre-audited trio
    --accent-presence / -foreground / -hover.
 
-   Palette v1.2 — Coven (default) tuned for editor density at both
-   modes. Dark uses near-black panels with low chroma on surfaces;
-   light mirrors the structure with a near-white panel ladder. Brand
-   hue 293 is preserved in accents so the accent-presence dot still
-   feels OpenCoven without bleeding into every surface. */
+   The colours in :root are the shared base: named and custom palettes
+   inherit whatever they do not set. Coven, the default theme, sets its
+   own in the html:root[data-theme="coven"] blocks below (issue 7180). */
 
 :root {
-  /* Default neutral surfaces follow the Coven presentation on ui.opencoven.ai. */
   --background: #121212;
   --foreground: #ebebeb;
   --card: #191919;
@@ -405,8 +402,8 @@
 }
 
 /* ============================================================
-   Coven (default theme) — LIGHT mode palette.
-   :root above holds the DARK palette; this override flips
+   Shared base — LIGHT mode.
+   :root above holds the DARK base; this override flips
    surfaces, foreground, and accents for light mode. Hue and
    structural tokens (radii, spacing, motion) are inherited.
    ============================================================ */
@@ -517,8 +514,91 @@
   --elevation-1: var(--oc-shadow-1);
   --elevation-2: var(--shadow-popover);
 }
-/* The public presentation stylesheet is scoped to Coven. Other named themes keep their palette. */
-:root[data-theme="coven"] {
+/* Coven — the OpenCoven UI v2 canon (issue 7180). Graphite structures, lavender
+   acts: surfaces, borders and text stay near-neutral, dark grounds are never
+   purple, and lavender marks the next thing you can do.
+
+   Scoped to Coven because :root above is the shared base that the named and
+   custom palettes inherit from. `html` lifts these over the @opencoven/ui Coven
+   sheet, which loads later and still ships older colours.
+
+   The tinted neutrals are oklch, each landing on the canon hex beside it, and
+   share one hue. Chromium drops the hue of a low-chroma colour when color-mix()
+   has to convert it, and every tint mixed from one then comes out pink. The hue
+   is a var() because the CSS build rewrites a plain oklch literal as lab(),
+   which brings that conversion back. */
+html:root[data-theme="coven"][data-mode="dark"] {
+  --oc-bg: #131313;
+  --oc-surface-1: #1b1b1b;
+  --oc-surface-2: #232323;
+  --oc-surface-3: #2c2c2c;
+  --oc-text: oklch(0.9552 0.0069 var(--oc-graphite-hue)); /* #f1eff4 */
+  --oc-text-muted: oklch(0.8001 0.0174 var(--oc-graphite-hue)); /* #c0bbc7 */
+  --oc-text-subtle: oklch(0.6848 0.0196 var(--oc-graphite-hue)); /* #9c97a4 */
+  --oc-border: #333333;
+  --oc-border-strong: #747474;
+  --oc-action: #b3a7e6;
+  --oc-action-hover: #c5bcef;
+  --oc-on-action: #17141f;
+  --oc-focus: #c9bff2;
+  --oc-presence: #a99de0;
+  --oc-on-presence: #17141f;
+  --oc-success-bg: #13231a;
+  --oc-success-text: #93e0b0;
+  --oc-pending-bg: #2a2213;
+  --oc-pending-text: #f3cd7c;
+  --oc-blocked-bg: #2f1819;
+  --oc-blocked-text: #ffb1a8;
+  --oc-evidence-bg: #212121;
+  --oc-evidence-text: oklch(0.9129 0.014 var(--oc-graphite-hue)); /* #e4e0ea */
+  --oc-backdrop: rgba(0, 0, 0, 0.6);
+  --accent-presence-soft: var(--oc-presence);
+  /* The status inks above are text colours, too pale to seed a series, so the
+     charts hold the values :root's formulas gave (chart-palette.test.ts). */
+  --chart-1: #9190f7;
+  --chart-2: #dc6ba9;
+  --chart-3: #cd813f;
+  --chart-4: #009cc8;
+  --chart-5: #7ea355;
+}
+html:root[data-theme="coven"][data-mode="light"] {
+  --oc-bg: oklch(0.9746 0.0028 var(--oc-graphite-hue)); /* #f7f6f8 */
+  --oc-surface-1: #ffffff;
+  --oc-surface-2: oklch(0.9522 0.0055 var(--oc-graphite-hue)); /* #f0eef2 */
+  --oc-surface-3: oklch(0.9175 0.0182 var(--oc-graphite-hue)); /* #e6e1ee */
+  --oc-text: oklch(0.2224 0.014 var(--oc-graphite-hue)); /* #1c1a21 */
+  --oc-text-muted: oklch(0.4444 0.0202 var(--oc-graphite-hue)); /* #56515d */
+  --oc-text-subtle: oklch(0.5123 0.0195 var(--oc-graphite-hue)); /* #696470 */
+  --oc-border: oklch(0.8946 0.0127 var(--oc-graphite-hue)); /* #dedae3 */
+  --oc-border-strong: oklch(0.6237 0.0232 var(--oc-graphite-hue)); /* #8a8493 */
+  --oc-action: #5d4d9f;
+  --oc-action-hover: #4d3f88;
+  --oc-on-action: #ffffff;
+  --oc-focus: #5d4d9f;
+  --oc-presence: #8a7dc6;
+  --oc-on-presence: #ffffff;
+  --oc-success-bg: #e8f4ec;
+  --oc-success-text: #17683a;
+  --oc-pending-bg: #fbf1d6;
+  --oc-pending-text: #6e4a00;
+  --oc-blocked-bg: #fbeaea;
+  --oc-blocked-text: #8a1c1c;
+  --oc-evidence-bg: oklch(0.9491 0.0056 var(--oc-graphite-hue)); /* #efedf1 */
+  --oc-evidence-text: oklch(0.3908 0.0209 var(--oc-graphite-hue)); /* #47434f */
+  --oc-backdrop: rgba(19, 19, 19, 0.45);
+  /* Text wears the soft accent, and light presence is a 3:1 mark, not an ink. */
+  --accent-presence-soft: var(--oc-action);
+  /* Too dark to seed a series; see the dark block. */
+  --chart-1: #5349b7;
+  --chart-2: #9c1e6d;
+  --chart-3: #933f00;
+  --chart-4: #005e8d;
+  --chart-5: #3c6400;
+}
+/* Cave's names for those roles. The accent is the action lavender, since Cave
+   sets text and solid marks in it; --presence keeps the presence one. */
+html:root[data-theme="coven"][data-mode] {
+  --oc-graphite-hue: 303;
   --elevation-1: var(--oc-shadow-1);
   --elevation-2: var(--oc-shadow-2);
   --font-sans: var(--oc-font-reading);
@@ -527,18 +607,35 @@
   --background: var(--oc-bg);
   --foreground: var(--oc-text);
   --card: var(--oc-surface-1);
-  --secondary: var(--oc-surface-2);
-  --muted: var(--oc-surface-2);
+  --card-foreground: var(--oc-text);
+  --popover: var(--oc-surface-1);
+  --popover-foreground: var(--oc-text);
   --primary: var(--oc-action);
   --primary-foreground: var(--oc-on-action);
-  --card-foreground: var(--oc-text);
-  --popover-foreground: var(--oc-text);
+  --secondary: var(--oc-surface-2);
+  --secondary-foreground: var(--oc-text);
+  --muted: var(--oc-surface-2);
+  --muted-foreground: var(--oc-text-muted);
+  --accent: var(--oc-surface-3);
+  --accent-foreground: var(--oc-text);
+  --border: var(--oc-border);
+  --border-strong: var(--oc-border-strong);
+  --input: var(--oc-border-strong);
+  --ring: var(--oc-focus);
   --ring-focus: var(--oc-focus);
   --bg-panel: var(--oc-surface-1);
   --bg-elevated: var(--oc-surface-2);
   --bg-hover: var(--oc-surface-3);
-  --accent-presence: var(--oc-presence);
-  --muted-foreground: var(--oc-text-muted);
+  --text-muted: var(--oc-text-subtle);
+  --presence: var(--oc-presence);
+  --accent-presence: var(--oc-action);
+  --accent-presence-foreground: var(--oc-on-action);
+  --accent-presence-hover: var(--oc-action-hover);
+  --color-success: var(--oc-success-text);
+  --color-warning: var(--oc-pending-text);
+  --color-danger: var(--oc-blocked-text);
+  --color-danger-foreground: var(--oc-bg);
+  --backdrop-scrim: var(--oc-backdrop);
 }
 @theme {
   /* Coven canonical type system (DESIGN.md §4):

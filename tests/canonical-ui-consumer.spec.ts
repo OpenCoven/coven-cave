@@ -108,6 +108,73 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await info.attach("theme-samples", { body: JSON.stringify(samples, null, 2), contentType: "application/json" });
 });
 
+// The package's Coven sheet loads after Cave's and still ships older colours, so
+// only a browser can say which palette wins (issue 7180).
+test("the Coven theme paints the OpenCoven UI v2 canon in both modes", async ({ page }) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "coven");
+  const canon = {
+    dark: {
+      "--background": "#131313", "--card": "#1b1b1b", "--popover": "#1b1b1b", "--secondary": "#232323", "--accent": "#2c2c2c",
+      "--foreground": "#f1eff4", "--muted-foreground": "#c0bbc7", "--text-muted": "#9c97a4", "--border": "#333333", "--input": "#747474",
+      "--accent-presence": "#b3a7e6", "--oc-action-hover": "#c5bcef", "--ring-focus": "#c9bff2", "--presence": "#a99de0",
+      "--color-success": "#93e0b0", "--color-warning": "#f3cd7c", "--color-danger": "#ffb1a8",
+    },
+    light: {
+      "--background": "#f7f6f8", "--card": "#ffffff", "--popover": "#ffffff", "--secondary": "#f0eef2", "--accent": "#e6e1ee",
+      "--foreground": "#1c1a21", "--muted-foreground": "#56515d", "--text-muted": "#696470", "--border": "#dedae3", "--input": "#8a8493",
+      "--accent-presence": "#5d4d9f", "--oc-action-hover": "#4d3f88", "--ring-focus": "#5d4d9f", "--presence": "#8a7dc6",
+      "--color-success": "#17683a", "--color-warning": "#6e4a00", "--color-danger": "#8a1c1c",
+    },
+  };
+  for (const mode of ["dark", "light"] as const) {
+    // Preference hydration can finish while the palette is being sampled.
+    await expect(async () => {
+      const painted = await page.evaluate(([mode, tokens]) => {
+        document.documentElement.dataset.mode = mode;
+        const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        return Object.fromEntries(tokens.map(token => {
+          context.clearRect(0, 0, 1, 1);
+          context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return [token, "#" + [r, g, b].map(channel => channel.toString(16).padStart(2, "0")).join("")];
+        }));
+      }, [mode, Object.keys(canon[mode])] as const);
+      expect(painted, mode).toEqual(canon[mode]);
+    }).toPass({ timeout: 10_000 });
+  }
+});
+
+// Chromium drops the hue of a low-chroma colour it converts to oklch, so a mix
+// of two neutrals written as hex comes out pink. Written as oklch they keep it.
+test("Coven's neutrals mix to graphite, never pink", async ({ page }) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "coven");
+  const warm = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const probe = document.body.appendChild(document.createElement("i"));
+    const pairs = ["--bg-base", "--bg-panel", "--bg-elevated", "--bg-hover"].flatMap(ground =>
+      ["--foreground", "--text-secondary", "--text-muted", "--border-hairline", "--border-strong"].map(ink => [ground, ink]));
+    const found: string[] = [];
+    for (const mode of ["dark", "light"]) {
+      document.documentElement.dataset.mode = mode;
+      for (const [ground, ink] of pairs) for (const share of [10, 30, 60]) {
+        probe.style.color = `color-mix(in oklch, var(${ink}) ${share}%, var(${ground}))`;
+        context.fillStyle = getComputedStyle(probe).color;
+        context.fillRect(0, 0, 1, 1);
+        const [red, , blue] = context.getImageData(0, 0, 1, 1).data;
+        if (red > blue) found.push(`${mode}: ${share}% ${ink} on ${ground} is ${red - blue} redder than blue`);
+      }
+    }
+    probe.remove();
+    return found;
+  });
+  expect(warm).toEqual([]);
+});
+
 test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager", async ({ page, isMobile }, info) => {
   await installChatContext(page);
   const now = new Date().toISOString();

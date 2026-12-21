@@ -1371,6 +1371,7 @@ export const SUITES = {
     "src/components/chat-archive-nudge.test.ts",
     "src/lib/theme-palettes.test.ts",
     "src/lib/theme-contrast-audit.test.ts",
+    "src/lib/coven-canon-palette.test.ts",
     "src/lib/chart-palette.test.ts",
     "src/lib/design-token-drift.test.ts",
     "src/lib/undefined-token-reference.test.ts",
