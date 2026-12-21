@@ -175,6 +175,29 @@ test("Coven's neutrals mix to graphite, never pink", async ({ page }) => {
   expect(warm).toEqual([]);
 });
 
+// The canon keeps its third surface for selected and hovered things (issue 7180).
+test("a resting chat in the rail wears Coven's quiet fill, not the selected one", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones open on the full chat list, not the rail");
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  const row = page.locator(".workspace-sidebar .cnav__thread:not(.is-active):visible").first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  for (const mode of ["dark", "light"] as const) {
+    const [quiet, selected] = await page.evaluate(mode => {
+      document.documentElement.dataset.mode = mode;
+      const probe = document.body.appendChild(document.createElement("i"));
+      const fills = ["--bg-elevated", "--bg-hover"].map(token => {
+        probe.style.backgroundColor = `var(${token})`;
+        return getComputedStyle(probe).backgroundColor;
+      });
+      probe.remove();
+      return fills;
+    }, mode);
+    expect(quiet, mode).not.toBe(selected);
+    await expect(row, mode).toHaveCSS("background-color", quiet);
+  }
+});
+
 test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager", async ({ page, isMobile }, info) => {
   await installChatContext(page);
   const now = new Date().toISOString();

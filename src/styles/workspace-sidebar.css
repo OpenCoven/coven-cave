@@ -28,6 +28,9 @@
   border-radius: var(--radius-card);
   background: var(--group-surface);
 }
+/* Coven's hover fill is the canon's selected surface, so a resting chat takes
+   the quiet one (issue 7180). Both sit one step up from the group's tint. */
+:root[data-theme="coven"] .workspace-sidebar.cnav .cnav__project-group { --row-surface: var(--bg-elevated); }
 /* Folded, the group is its heading alone. If it holds the open chat it takes
    the agenda's selected-day tint, since the row's own highlight is hidden. */
 .workspace-sidebar.cnav .cnav__project-group:not(:has(> ul)) { padding-bottom: 0; }
