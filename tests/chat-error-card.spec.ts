@@ -222,6 +222,23 @@ test("a runtime that failed to start offers Setup", async ({ page }) => {
   await expect(page.getByRole("dialog").last()).toBeVisible();
 });
 
+// The same start failure refused before any turn arrives as a plain JSON
+// refusal; its code still names the fix, so the card offers Setup (#7104).
+test("a runtime refused before any turn offers Setup", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_coven_missing",
+        error: "Coven CLI was not found in Cave's launch environment. Install or repair @opencoven/cli, restart Cave, and try again." } }));
+    },
+  });
+  await expect(card).toContainText("Coven isn’t installed");
+  await card.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+});
+
 // An Antigravity CLI older than Cave supports is refused before any turn: the
 // card says what it needs and opens its update in Settings (#7104).
 test("an outdated runtime says it needs an update and opens it", async ({ page }) => {

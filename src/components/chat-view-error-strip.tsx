@@ -333,7 +333,7 @@ export function ChatErrorStrip({
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
     || harnessFailure || authFailure || runtimeMissing || onPickProject || usageLimit
-    || ((code === "harness_empty_response" || setupCanHelp(code)) && onOpenSetup) || updateHref,
+    || ((code === "harness_empty_response" || setupCanHelp(shown.code)) && onOpenSetup) || updateHref,
   );
 
   return (
@@ -470,7 +470,8 @@ export function ChatErrorStrip({
           <Button size="sm" variant="primary" leadingIcon="ph:stop-fill" onClick={onStopEarlierRun}>Stop earlier turn</Button>
         ) : null}
         {/* Every start failure Setup can repair, not only a missing runtime (#7104). */}
-        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || setupCanHelp(code) || code === "harness_empty_response") ? (
+        {/* The code the card read, so a refusal relayed as plain HTTP still offers Setup (#7104). */}
+        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || setupCanHelp(shown.code) || code === "harness_empty_response") ? (
           <Button size="sm" variant="primary" leadingIcon="ph:wrench" onClick={onOpenSetup}>Open Setup</Button>
         ) : null}
         {updateHref && outdatedRuntime && onUpdateRuntime ? (
