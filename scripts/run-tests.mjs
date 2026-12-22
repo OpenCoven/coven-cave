@@ -2002,6 +2002,7 @@ export const SUITES = {
     "src/lib/chat-short-title.test.ts",
     "src/lib/session-title-canon.test.ts",
     "src/lib/chat-model-state.test.ts",
+    "src/lib/chat-model-replacement.test.ts",
     "src/lib/chat-runtime-identity.test.ts",
     "src/lib/chat-runtime-activity.test.ts",
     "src/lib/chat-run-details.test.ts",
