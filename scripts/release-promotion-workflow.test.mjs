@@ -1416,3 +1416,44 @@ test("promotion reads the digest-verified execution archive and rejects changed 
     assert.equal(check({}, expected, true), false);
   } finally { rmSync(directory, {recursive:true, force:true}); }
 });
+
+test("a rerun shard gets the browser bundle its own build job made, on any attempt (#7159)", async () => {
+  for (const [file, buildName, shardName] of [
+    ["full-validation.yml", "e2e-build", "e2e"],
+    ["ci.yml", "frontend-e2e-build", "frontend-e2e"],
+  ]) {
+    const { jobs } = await workflow(file);
+    const build = jobs[buildName];
+    const shard = jobs[shardName];
+    const upload = build.steps.find((step) => step.name === "Upload shared E2E bundle");
+    const download = shard.steps.find((step) => step.name === "Download shared E2E bundle");
+    assert.ok(needs(shard).includes(buildName), `${file}: a shard waits for the build, so a failed build gives it no bundle`);
+    assert.equal(upload["continue-on-error"], undefined, `${file}: a failed upload fails the build`);
+    assert.deepEqual(Object.keys(download.with).sort(), ["name", "path"], `${file}: a shard asks for one exact artifact, never a pattern`);
+
+    const expand = (text, attempt, outputs = {}) => String(text).replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_match, name) => {
+      const values = { "github.run_id": "77", "github.run_attempt": String(attempt), ...outputs };
+      assert.ok(name in values, `${file}: unmodelled expression ${name}`);
+      return values[name];
+    });
+    // Artifacts belong to the run, so every attempt sees the earlier ones. A
+    // job's outputs are fixed when it finishes, and GitHub carries them forward
+    // with a successful job that a rerun leaves alone.
+    const artifacts = new Map();
+    const runBuild = (attempt) => {
+      const name = expand(upload.with.name, attempt);
+      assert.ok(!artifacts.has(name) || upload.with.overwrite === true, `${file}: attempt ${attempt} cannot upload ${name} twice`);
+      artifacts.set(name, attempt);
+      return Object.fromEntries(Object.entries(build.outputs ?? {}).map(([key, value]) =>
+        [`needs.${buildName}.outputs.${key}`, expand(value, attempt)]));
+    };
+    const bundleFor = (attempt, outputs) => artifacts.get(expand(download.with.name, attempt, outputs));
+
+    const first = runBuild(1);
+    assert.equal(bundleFor(1, first), 1, `${file}: the first attempt tests its own bundle`);
+    assert.equal(bundleFor(2, first), 1, `${file}: "Rerun failed jobs" finds the bundle the carried-forward build made`);
+    const third = runBuild(3);
+    assert.equal(bundleFor(3, third), 3, `${file}: a whole-workflow rerun tests the bundle it just built`);
+    assert.equal(bundleFor(4, third), 3, `${file}: a failed-jobs rerun after that keeps the newest build`);
+  }
+});
