@@ -1962,6 +1962,7 @@ export const SUITES = {
     "src/app/api/chat/send/route-copilot-auth.integration.test.ts",
     "src/app/api/chat/send/route-claude-rate-limit-frame.integration.test.ts",
     "src/app/api/chat/send/route-claude-usage-limit.integration.test.ts",
+    "src/app/api/chat/send/route-claude-signed-out.integration.test.ts",
     "src/app/api/chat/send/route-openclaw-bridge.integration.test.ts",
     "src/app/api/chat/send/route-openclaw-negotiation.integration.test.ts",
     "src/app/api/chat/send/route-openclaw-gateway.integration.test.ts",
@@ -2712,6 +2713,7 @@ const ALIAS_LOADER = new Set([
   "src/app/api/chat/send/route-copilot-auth.integration.test.ts",
   "src/app/api/chat/send/route-claude-rate-limit-frame.integration.test.ts",
   "src/app/api/chat/send/route-claude-usage-limit.integration.test.ts",
+  "src/app/api/chat/send/route-claude-signed-out.integration.test.ts",
   "src/app/api/chat/send/harness-routing-codex-direct.test.ts",
   // These route tests import the send route, whose runtime graph resolves
   // Cave modules through the `@/lib` alias.
