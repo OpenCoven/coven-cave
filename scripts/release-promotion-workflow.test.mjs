@@ -126,40 +126,61 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
   assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
 });
 
-test("the runtime lane accepts the commit its run started from, and checks it before checkout (#7069)", async () => {
+test("every runtime-lane step that reads the ref accepts the commit its run started from (#7069, #7183)", async () => {
   const { spawnSync } = await import("node:child_process");
   const steps = (await workflow("sidecar-qualification.yml")).jobs.runtime.steps;
+  const label = (step) => step.name ?? step.id;
   const checkoutIndex = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
-  const guards = steps.slice(0, checkoutIndex).filter((step) => typeof step.run === "string");
-  assert.ok(guards.some((step) => step.id === "trusted_ref"), "the trusted-ref guard runs before any checked-out code");
+  assert.ok(
+    steps.slice(0, checkoutIndex).some((step) => step.id === "trusted_ref"),
+    "the trusted-ref guard runs before any checked-out code",
+  );
   assert.ok(!steps.slice(checkoutIndex).some((step) => step.id === "trusted_ref"));
-  for (const step of guards) {
-    assert.doesNotMatch(step.run, /\$\{\{/, `${step.name ?? step.id} reads inputs through env, never inline`);
-  }
 
-  const expressions = (ref, workflowSha) => ({
-    "${{ inputs.ref }}": ref,
-    "${{ inputs.platform }}": "ubuntu-24.04",
-    "${{ github.workflow_sha }}": workflowSha,
-  });
-  // Every pre-checkout guard must accept one and the same value: requiring
-  // both a commit SHA and the literal "main" refused every caller (#7069).
-  const passes = (ref, workflowSha) => guards.every((step) => {
-    const values = expressions(ref, workflowSha);
-    const env = Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => {
-      assert.ok(value in values, `unmodelled expression ${value}`);
-      return [name, values[value]];
-    }));
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
-      env: { PATH: process.env.PATH, RUNNER_OS: "Linux", ...env },
-      encoding: "utf8",
+  // A guard can sit anywhere in the job. Reading only the steps before checkout
+  // missed one added after it that accepted nothing but "main" (#7183), so this
+  // runs each step that reads the ref, wherever it is.
+  const refSteps = steps.filter((step) =>
+    typeof step.run === "string" && /inputs\.ref\b/.test(JSON.stringify([step.run, step.env ?? {}])));
+  assert.ok(refSteps.some((step) => step.id === "trusted_ref"));
+
+  const refusals = (ref, workflowSha) => {
+    const values = {
+      "inputs.ref": ref,
+      "inputs.platform": "ubuntu-24.04",
+      "github.workflow_sha": workflowSha,
+    };
+    const expand = (text) => String(text).replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_match, name) => {
+      if (/^steps\.\w+\.outcome$/.test(name)) return "success";
+      assert.ok(name in values, `unmodelled expression ${name}`);
+      return values[name];
     });
-    return result.status === 0;
-  });
+    return refSteps.filter((step) => spawnSync(
+      "bash",
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", expand(step.run)],
+      {
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_OS: "Linux",
+          GITHUB_STEP_SUMMARY: "/dev/null",
+          ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, expand(value)])),
+        },
+        encoding: "utf8",
+      },
+    ).status !== 0).map(label);
+  };
   const commit = "0123456789abcdef0123456789abcdef01234567";
-  assert.equal(passes(commit, commit), true, "nightly and tag-pushed candidates pass their run's own commit");
-  assert.equal(passes("main", commit), false, "a branch name is not an immutable revision");
-  assert.equal(passes("fedcba9876543210fedcba9876543210fedcba98", commit), false, "another commit is refused");
+  assert.deepEqual(refusals(commit, commit), [], "nightly and tag-pushed candidates pass their run's own commit");
+
+  // What the lane must refuse, it refuses before checkout.
+  const guards = steps.slice(0, checkoutIndex).map(label);
+  const refusedBeforeCheckout = (ref) => refusals(ref, commit).some((name) => guards.includes(name));
+  assert.ok(refusedBeforeCheckout("main"), "a branch name is not an immutable revision");
+  assert.ok(refusedBeforeCheckout("fedcba9876543210fedcba9876543210fedcba98"), "another commit is refused");
+
+  for (const step of steps.filter((step) => typeof step.run === "string")) {
+    assert.doesNotMatch(step.run, /\$\{\{\s*inputs\./, `${label(step)} reads inputs through env, never inline`);
+  }
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
