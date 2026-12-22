@@ -1029,7 +1029,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   );
                 })}
               </span>
-              {hasAppliedFilters && !(visibleRows === 0 && !showContentSection) && (
+              {hasAppliedFilters && !(hasAny && visibleRows === 0 && !showContentSection) && (
                 <Button
                   variant="ghost"
                   size="xs"
