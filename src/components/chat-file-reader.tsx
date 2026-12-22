@@ -180,11 +180,10 @@ export function ChatFileReader({
   }, [absPath, isDocument]);
 
   const openInCode = () => {
-    window.dispatchEvent(
-      new CustomEvent("cave:open-project-file", {
-        detail: { path, line },
-      }),
-    );
+    // From a diff to the desk's review of that file, else to the file.
+    window.dispatchEvent(shownMode === "diff" && change.status === "changed"
+      ? new CustomEvent("cave:open-file-diff", { detail: { path } })
+      : new CustomEvent("cave:open-project-file", { detail: { path, line } }));
     onClose();
   };
 

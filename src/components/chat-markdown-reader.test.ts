@@ -89,8 +89,8 @@ assert.match(
 );
 assert.match(
   fileReader,
-  /new CustomEvent\("cave:open-project-file", \{\s*detail: \{ path, line \},/,
-  "that escape hatch reuses the existing shell route",
+  /shownMode === "diff" && change\.status === "changed"\s*\? new CustomEvent\("cave:open-file-diff", \{ detail: \{ path \} \}\)\s*: new CustomEvent\("cave:open-project-file", \{ detail: \{ path, line \} \}\)/,
+  "that escape hatch reuses the existing shell routes: a diff to the desk's review, a file to the file",
 );
 
 console.log("chat-markdown-reader: all assertions passed");
