@@ -405,3 +405,7 @@
   .research-mission-detail__header-actions { justify-content: flex-start; }
   .research-bound-meter, .research-output-shelf { grid-template-columns: 1fr; }
 }
+
+/* Social threads are hidden until their drafts read well; saved ones are kept.
+   Pairs with RESEARCH_HIDDEN_GENERATION_KINDS in research-generations.ts. */
+.research-studio-card[data-kind="thread"] { display: none; }

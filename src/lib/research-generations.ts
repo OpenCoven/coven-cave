@@ -33,6 +33,13 @@ export const RESEARCH_GENERATION_KINDS = [
 
 export type ResearchGenerationKind = (typeof RESEARCH_GENERATION_KINDS)[number];
 
+/**
+ * Kinds the Research page does not offer or list for now. Social threads stay
+ * hidden until their drafts read well. Saved ones are kept, so emptying this
+ * list, with the matching rule in research-room.css, brings them back.
+ */
+export const RESEARCH_HIDDEN_GENERATION_KINDS: readonly ResearchGenerationKind[] = ["thread"];
+
 export function isResearchGenerationKind(value: unknown): value is ResearchGenerationKind {
   return (RESEARCH_GENERATION_KINDS as readonly unknown[]).includes(value);
 }
@@ -786,7 +793,14 @@ export async function listResearchGenerations(
     `/api/research/generations?familiarId=${encodeURIComponent(familiarId)}`,
     { cache: "no-store", signal },
   );
-  return readJson<ResearchGenerationListResponse>(response);
+  const result = await readJson<ResearchGenerationListResponse>(response);
+  if (!result.generations) return result;
+  return {
+    ...result,
+    generations: result.generations.filter(
+      ({ kind }) => !(RESEARCH_HIDDEN_GENERATION_KINDS as readonly string[]).includes(kind),
+    ),
+  };
 }
 
 async function mutateResearchGeneration<T>(

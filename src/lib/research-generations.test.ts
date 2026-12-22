@@ -685,6 +685,20 @@ test("client fetchers hit /api/research/generations with the expected shapes", a
   ]);
 });
 
+test("saved social threads stay out of the list, and other results pass through", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const { listResearchGenerations } = await import("./research-generations.ts");
+  const reply = (body: unknown) => {
+    globalThis.fetch = (async () => Response.json(body)) as typeof fetch;
+  };
+  reply({ ok: true, generations: [{ id: "a", kind: "thread" }, { id: "b", kind: "blog" }, { id: "c", kind: "podcast" }] });
+  const listed = await listResearchGenerations("nova");
+  assert.deepEqual(listed.generations?.map(({ id }) => id), ["b", "c"]);
+  reply({ ok: false, error: "nope" });
+  assert.deepEqual(await listResearchGenerations("nova"), { ok: false, error: "nope" });
+});
+
 // ── ElevenLabs podcast delivery direction (cave-sl7je) ───────────────────────
 
 const BASE_PODCAST_CONFIG = {

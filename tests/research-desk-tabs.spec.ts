@@ -823,7 +823,6 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     blog: { kind: "blog", title: "Research article", markdown: "# Research article\n\nCited findings from the completed research." },
     slides: { kind: "slides", slides: [{ title: "First finding", bullets: ["Cited evidence"] }, { title: "Second finding", bullets: ["Supporting evidence"] }] },
     infographic: { kind: "infographic", stats: [{ value: "42%", context: "A cited research finding" }] },
-    thread: { kind: "thread", posts: [{ pre: "1/2", text: "First cited finding" }, { pre: "2/2", text: "Second cited finding" }] },
   };
   await page.route(/\/api\/research\/generations/, async (route) => {
     if (route.request().url().includes("/readiness")) {
@@ -1530,17 +1529,19 @@ test.describe("research desk tabs", () => {
     }
   });
 
-  test("Studio renders 5 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
+  test("Studio renders 4 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
     const handles = await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
 
     const studio = page.locator(".research-studio");
     await expect(studio).toBeVisible();
 
-    // Five real generation kinds render as enabled buttons (sources exist)…
-    const creatable = studio.locator("button.research-studio-card:not([disabled])");
-    await expect(creatable).toHaveCount(5);
-    for (const label of ["Diagram", "Blog / article", "Slides", "Infographic", "Social thread"]) {
+    // Four generation kinds render as enabled buttons (sources exist)…
+    const creatable = studio.locator("button.research-studio-card:not([disabled])").filter({ visible: true });
+    await expect(creatable).toHaveCount(4);
+    // …social threads are not offered for now…
+    await expect(studio.getByRole("button", { name: /Social thread/ })).toHaveCount(0);
+    for (const label of ["Diagram", "Blog / article", "Slides", "Infographic"]) {
       await expect(creatable.filter({ hasText: label }).first()).toBeEnabled();
     }
     // …and the three media kinds are honest disabled buttons with actionable hints.
@@ -1595,7 +1596,7 @@ test.describe("research desk tabs", () => {
     await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
     const studio = page.locator(".research-studio");
-    for (const kind of ["diagram", "blog", "slides", "infographic", "thread"]) {
+    for (const kind of ["diagram", "blog", "slides", "infographic"]) {
       await studio.locator(`button.research-studio-card[data-kind="${kind}"]`).click();
       const config = page.getByRole("dialog");
       await config.getByLabel("Research run").selectOption(COMPLETED_MISSION.id);
@@ -1652,7 +1653,7 @@ test.describe("research desk tabs", () => {
       expect(await completedMarkdown.failure()).toBeNull();
       const expectedContent: Record<string, string> = {
         diagram: "graph TD;", blog: "Cited findings from the completed research.",
-        slides: "Second finding", infographic: "42%", thread: "Second cited finding",
+        slides: "Second finding", infographic: "42%",
       };
       expect(await readFile((await completedMarkdown.path())!, "utf8")).toContain(expectedContent[kind]);
       await page.keyboard.press("Escape");
