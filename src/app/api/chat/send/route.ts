@@ -3048,6 +3048,19 @@ async function postAdmittedChat(
       const recordUsageLimit = (text: unknown) => {
         recordUsageLimitKind(parseHarnessUsageLimit(text, binding.harness)?.kind);
       };
+      // Claude Code also delivers "Not logged in · Please run /login" as
+      // CLI-authored assistant text (#7201). Cave answers that with its own
+      // sign-in card, so the notice is never part of the reply. Call this only
+      // for `<synthetic>` text: a model that writes those words is a reply.
+      let claudeSignInNotice = false;
+      const withholdSyntheticNotice = (text: string): boolean => {
+        recordUsageLimit(text);
+        const kind = parseHarnessAuthFailure(text, binding.harness)?.kind;
+        if (!kind) return false;
+        recordRuntimeAuthKind(kind);
+        claudeSignInNotice = true;
+        return true;
+      };
       // Some harnesses (notably codex) route their error output through
       // stdout, where the AssistantFilter discards it. Capture any stdout
       // lines that look like errors as a fallback for the diagnostic.
@@ -4245,8 +4258,8 @@ async function postAdmittedChat(
                   syntheticEnvelope = true;
                   continue;
                 }
-                if (claudeEvent.kind === "text" && syntheticEnvelope) {
-                  recordUsageLimit(claudeEvent.text);
+                if (claudeEvent.kind === "text" && syntheticEnvelope && withholdSyntheticNotice(claudeEvent.text)) {
+                  continue;
                 }
                 if (claudeEvent.kind === "model") {
                   responseMetadata.runtimeIdentity = withReportedRuntimeModel(
@@ -4298,7 +4311,7 @@ async function postAdmittedChat(
               }
               const synthetic = isSyntheticClaudeEnvelope(ev);
               for (const text of parseClaudeTextOnlyEnvelope(ev)) {
-                if (synthetic) recordUsageLimit(text);
+                if (synthetic && withholdSyntheticNotice(text)) continue;
                 assistantText += text;
                 push({ kind: "assistant_chunk", text });
               }
@@ -5784,6 +5797,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5853,6 +5867,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5908,7 +5923,16 @@ async function postAdmittedChat(
       }
       }
 
-      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && !assistantText.trim()
+      // A chat on another computer signs in there: Cave's window would sign in
+      // this one instead.
+      if (!launchFailure && sshRuntime && !runHandle.stopRequested && result.is_error && claudeSignInNotice) {
+        const message = "Claude Code is signed out on this chat's remote computer. Run `claude auth login` there, then retry.";
+        launchFailure = { code: "harness_auth_remote_required", message };
+        pushProgress("harness-auth", "Runtime sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
           && ["codex", "claude", "copilot"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
@@ -6322,7 +6346,7 @@ async function postAdmittedChat(
       // reload retains the safe exit diagnostics instead of looking complete.
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
-          covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown")
+          covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
         ),
       );
       let persistedTurnId: string | undefined;

@@ -68,6 +68,16 @@ const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
   { ssr: false },
 );
+// The sign-in window carries a terminal, so it loads only when it is needed:
+// for /login, or for a saved reply that only said to sign in (#7201).
+const HarnessAuthTerminal = dynamic(
+  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
+  { ssr: false },
+);
+const RuntimeSignInNotice = dynamic(
+  () => import("@/components/runtime-sign-in-notice").then((m) => m.RuntimeSignInNotice),
+  { ssr: false },
+);
 // Workflow builder change cards (#6821) load only when a familiar's reply
 // carries a coven:flow-ops block, so ordinary chats never pay for the parser,
 // the node catalog, or the card's stylesheet.
@@ -200,7 +210,7 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { authRecoveryHarness } from "@/lib/harness-failure";
+import { authRecoveryHarness, runtimeSignIn, savedSignInNotice, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -290,7 +300,7 @@ import {
   modelForRuntimeSwitch,
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
-import { canonicalHarnessId } from "@/lib/harness-adapters";
+import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import { VoiceCallOverlay } from "./voice-call-overlay";
@@ -2225,6 +2235,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [queuedMessages, setQueuedMessages] = useState<QueuedChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // /login opens this chat's runtime sign-in (#7201).
+  const [signInFailure, setSignInFailure] = useState<HarnessAuthFailure | null>(null);
   // Debug context for the inline error strip below the chat: which turn failed
   // and an optional machine code. `seq` increments per occurrence so the strip
   // re-expands its detail every time a *new* error fires (not just the first).
@@ -5053,6 +5065,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
         })
         .catch(() => appendSystem("Research couldn't start — is the desktop reachable?"));
+      return true;
+    }
+    if (command === "/login") {
+      setInput("");
+      const label = runtimeDisplayLabel(modelHarness) ?? "This runtime";
+      const signIn = runtimeSignIn(modelHarness);
+      if (composerHostValue !== LOCAL_HOST_ID) {
+        appendSystem(`This chat runs on ${composerHostValue}. Sign in to ${label} in a terminal on that computer.`);
+      } else if (signIn) {
+        setSignInFailure(signIn);
+      } else {
+        appendSystem(`Cave can’t open a sign-in for ${label}. Check its setup in Settings.`);
+      }
       return true;
     }
     if (command === "/doctor" || command === "/daemon") {
@@ -9238,6 +9263,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       ) : null}
 
+      {signInFailure ? (
+        <HarnessAuthTerminal failure={signInFailure} onClose={() => setSignInFailure(null)} />
+      ) : null}
+
       {error ? (
         <ChatErrorStrip
           message={error}
@@ -10424,8 +10453,15 @@ function TurnRowImpl({
         )
       : undefined;
 
+  // A saved "please run /login" is a way to sign in, not a reply (#7201). A
+  // chat on another computer keeps the words: Cave's window signs in this one.
+  const signInNotice = !pending && turn.error && !turn.responseMetadata?.runtime?.startsWith("ssh:")
+    ? savedSignInNotice(visible, turn.responseMetadata?.harness ?? familiar.harness)
+    : null;
   const proseContent =
-    !pending
+    signInNotice
+      ? <RuntimeSignInNotice failure={signInNotice} />
+      : !pending
       ? renderSegments
         ? renderSegments.map((segment, index) =>
             segment.kind === "text" ? (
