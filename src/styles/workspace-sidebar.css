@@ -23,10 +23,15 @@
   --row-awaiting: color-mix(in oklab, var(--status-awaiting) 60%, var(--text-primary));
   --row-blocked: color-mix(in oklab, var(--status-blocked) 60%, var(--text-primary));
   --row-presence: color-mix(in oklch, var(--accent-presence) 60%, var(--text-primary));
-  margin: 0 var(--space-2) var(--space-1);
+  margin: 0 var(--space-2) var(--space-2);
   padding: 0 var(--space-1) var(--space-1);
+  border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   background: var(--group-surface);
+  /* A shallow tray the chats rest in: lit along its rim, darker at its lip. */
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 4%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 10%, transparent);
 }
 /* Coven's hover fill is the canon's selected surface. A resting chat takes the
    quiet one, and a hovered or open chat takes it untinted: an accent wash over
@@ -105,6 +110,10 @@
   background: var(--color-warning);
 }
 .workspace-sidebar.cnav {
+  --row-lift:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 5%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 14%, transparent),
+    0 8px 16px -12px color-mix(in oklch, var(--shadow-color) 55%, transparent);
   --cnav-gutter: var(--space-6);
   --cnav-gutter-mark: var(--space-5);
   --cnav-gutter-top: var(--space-2);
@@ -116,10 +125,11 @@
   position: relative;
   margin: 0;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
   background: var(--row-surface);
   color: var(--text-primary);
+  box-shadow: var(--row-lift);
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-base) var(--ease-standard);
@@ -127,12 +137,17 @@
 .workspace-sidebar.cnav .cnav__thread:hover,
 .workspace-sidebar.cnav .cnav__thread:focus-within {
   background: var(--row-hover);
+  border-color: var(--border-strong);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 7%, transparent),
+    0 2px 4px color-mix(in oklch, var(--shadow-color) 16%, transparent),
+    0 14px 24px -16px color-mix(in oklch, var(--shadow-color) 70%, transparent);
 }
 .workspace-sidebar.cnav .cnav__thread.is-active {
   --cnav-active-background: color-mix(in oklch, var(--accent-presence) 24%, var(--bg-hover));
   background: var(--cnav-active-background);
   border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
-  box-shadow: inset 2px 0 0 var(--accent-presence);
+  box-shadow: inset 2px 0 0 var(--accent-presence), var(--row-lift);
 }
 :root[data-theme="coven"] .workspace-sidebar.cnav .cnav__thread.is-active { --cnav-active-background: var(--bg-hover); }
 .workspace-sidebar.cnav .cnav__thread::before,
