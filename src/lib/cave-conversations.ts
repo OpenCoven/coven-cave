@@ -10,7 +10,9 @@ import {
   chatOpeningTitle,
   MAX_SUMMARY_TITLE_LENGTH,
   MAX_SUMMARY_TITLE_WORDS,
+  chatSummaryTitle,
 } from "./cave-chat-titles.ts";
+import { shortTitleFromText } from "./chat-short-title.ts";
 import { caveHome } from "./coven-paths.ts";
 import { writeFileAtomic, writeJsonAtomic } from "./server/atomic-write.ts";
 import { createKeyedTransactionLock } from "./server/keyed-transaction-lock.ts";
@@ -221,6 +223,8 @@ export type ConversationSummary = {
    *  only when that message is too long for a summary title (#7091). Lists use
    *  it in place of a title that was cut short from the same message. */
   opening?: string;
+  /** The short automatic name that message gives the chat; set with `opening`. */
+  openingTitle?: string;
   origin?: SessionOrigin;
   /** The user chose to run this conversation in the familiar workspace. */
   noProject?: true;
@@ -329,7 +333,7 @@ export function clearConversationListMetadataCache(): void {
 // summaryDerivationSourceDigest() and fails until the version is bumped.
 
 const SUMMARY_INDEX_PATH = path.join(/* turbopackIgnore: true */ caveHome(), "conversation-summary-index.json");
-export const SUMMARY_INDEX_VERSION = 4;
+export const SUMMARY_INDEX_VERSION = 5;
 const SUMMARY_INDEX_WRITE_DELAY_MS = 2_000;
 
 let summaryIndexHydration: Promise<void> | null = null;
@@ -358,6 +362,8 @@ export function summaryDerivationSourceDigest(): string {
     deriveConversationSignals,
     conversationOpeningLine,
     chatOpeningTitle,
+    chatSummaryTitle,
+    shortTitleFromText,
     activeConversationTurns,
     hasDuplicateTurnIds,
     isLegacyLinearHistory,
@@ -529,16 +535,25 @@ function activeConversationTurns(conv: Pick<ConversationFile, "turns" | "activeL
     : [];
 }
 
-/** The longer opening line a summary carries (#7091), or null when the first
- *  user message on the selected path already fits a summary title. */
-function conversationOpeningLine(conv: ConversationFile): string | null {
+/** The longer opening line a summary carries (#7091), with the short name that
+ *  message gives the chat (#7104), so a list can tell a name made from this line
+ *  from any other. Empty when the first user message on the selected path
+ *  already fits a summary title. */
+function conversationOpeningLine(conv: ConversationFile): { opening?: string; openingTitle?: string } {
   const firstUser = activeConversationTurns(conv).find((turn) => turn.role === "user");
   const opening = chatOpeningTitle(firstUser?.text);
-  if (!opening) return null;
+  if (!opening) return {};
   const fits =
     opening.length <= MAX_SUMMARY_TITLE_LENGTH &&
     opening.split(/\s+/).length <= MAX_SUMMARY_TITLE_WORDS;
-  return fits ? null : opening;
+  if (fits) return {};
+  const openingTitle = chatSummaryTitle({ userText: firstUser?.text });
+  return { opening, ...(openingTitle ? { openingTitle } : {}) };
+}
+
+/** What the selected path says about who the chat is waiting on. */
+export function conversationAttentionEvidence(conv: ConversationFile): ChatAttentionEvidence | undefined {
+  return deriveConversationSignals(conv).attentionEvidence;
 }
 
 function deriveConversationSignals(conv: ConversationFile): {
@@ -1316,7 +1331,7 @@ async function readConversationSummary(
         ...(conv.model !== undefined ? { model: conv.model } : {}),
         ...(conv.runtime !== undefined ? { runtime: conv.runtime } : {}),
         ...(conv.title !== undefined ? { title: conv.title } : {}),
-        ...(opening ? { opening } : {}),
+        ...opening,
         ...(conv.noProject ? { noProject: true as const } : {}),
         ...(conv.origin !== undefined ? { origin: conv.origin } : {}),
         ...(conv.flowOutcome ? { flowOutcome: conv.flowOutcome } : {}),

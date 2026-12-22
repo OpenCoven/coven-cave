@@ -23,6 +23,7 @@ import {
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import type { ChatRouterHandle } from "@/components/chat-router";
 import type { ChatBrowseScope } from "@/lib/chat-browse-scope";
+import { savePinsMissingFrom } from "@/lib/chat-session-prefs";
 import {
   isWorkspaceMode,
   MODE_ALIASES,
@@ -755,6 +756,7 @@ export function Workspace() {
   } = useProjects({ familiarId: projectGateCandidateFamiliarId });
   const [familiarsError, setFamiliarsError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  useEffect(() => savePinsMissingFrom(sessions), [sessions]);
   // Refs for listeners — sessions repoll every 4s; listeners should not
   // resubscribe on every poll tick.
   const sessionsRef = useRef(sessions);

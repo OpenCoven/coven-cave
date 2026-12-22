@@ -12,12 +12,12 @@ import {
   sessionTitleRevision,
   setSessionTitleAutoIfOwned,
 } from "@/lib/cave-config";
-import { chatSummaryTitle, chatTitleFromPrompt, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
+import { chatSummaryTitle, chatTitleFromPrompt, defaultChatTitleForSession, legacyChatSummaryTitle } from "@/lib/cave-chat-titles";
 import {
   hasMaterialTitleChange,
   isRenameDueAtTurn,
   normalizeChatAutoRenamePolicy,
-  renameTitleFromLatestExchange,
+  renameTitleFromRecentExchanges,
 } from "@/lib/chat-auto-rename";
 import { resolveActivePath } from "@/lib/conversation-tree";
 import { type ChatAttachment } from "@/lib/chat-attachments";
@@ -341,6 +341,7 @@ export async function autoNameSessionFromFirstExchange(
       [
         chatTitleFromPrompt(promptText),           // legacy prompt-derived default
         chatSummaryTitle({ userText: promptText }), // concise summary from prompt alone
+        legacyChatSummaryTitle(promptText),         // the same, before #7104
         defaultChatTitleForSession(sessionId),      // "New chat"
       ].filter((t): t is string => Boolean(t)),
     );
@@ -384,10 +385,11 @@ export async function maybeAutoRenameFromContext(
     const assistantTurns = turns.filter((t) => t.role === "assistant" && !t.isError && !t.cancelled).length;
     if (!isRenameDueAtTurn(assistantTurns, policy.everyTurns)) return;
 
-    const assistantIndex = turns.findLastIndex((t) => t.role === "assistant" && !t.isError && !t.cancelled);
-    const lastUser = turns.slice(0, assistantIndex).findLast((t) => t.role === "user")?.text ?? null;
-    const lastAssistant = turns[assistantIndex]?.text ?? null;
-    const next = renameTitleFromLatestExchange({ userText: lastUser, assistantText: lastAssistant });
+    const recent = turns.flatMap((turn, index) =>
+      turn.role === "assistant" && !turn.isError && !turn.cancelled
+        ? [{ userText: turns.slice(0, index).findLast((t) => t.role === "user")?.text ?? null, assistantText: turn.text }]
+        : []).slice(-policy.everyTurns).reverse();
+    const next = renameTitleFromRecentExchanges(recent);
     if (!next) return;
     if (!hasMaterialTitleChange(state.sessionTitles[sessionId] ?? conversation?.title, next)) return;
 
@@ -397,6 +399,7 @@ export async function maybeAutoRenameFromContext(
         defaultChatTitleForSession(sessionId),
         chatTitleFromPrompt(firstPrompt),
         chatSummaryTitle({ userText: firstPrompt }),
+        legacyChatSummaryTitle(firstPrompt),
       ].filter(
         (t): t is string => Boolean(t),
       ),
@@ -463,7 +466,7 @@ export async function maybeQueueOfflineChat(args: {
   };
   const queued = await enqueueOfflineTravelItem({
     kind: "chat",
-    summary: chatTitleFromPrompt(args.promptText) ?? `Offline chat with ${args.body.familiarId}`,
+    summary: chatSummaryTitle({ userText: args.promptText }) ?? `Offline chat with ${args.body.familiarId}`,
     payload,
   });
   await persistQueuedOfflineConversation({
@@ -479,7 +482,7 @@ export async function maybeQueueOfflineChat(args: {
     ...(Object.prototype.hasOwnProperty.call(args.responseMetadata, "runtime")
       ? { runtime: args.responseMetadata.runtime ?? undefined }
       : {}),
-    title: chatTitleFromPrompt(args.promptText) ?? defaultChatTitleForSession(sessionId),
+    title: chatSummaryTitle({ userText: args.promptText }) ?? defaultChatTitleForSession(sessionId),
     ...(args.body.origin ? { origin: args.body.origin } : {}),
     createdAt: queued.createdAt,
     userTurn: {
