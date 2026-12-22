@@ -17,16 +17,23 @@
   --group-surface: color-mix(in oklch, var(--accent-presence) 8%, var(--bg-base));
   --row-surface: var(--bg-hover);
   --row-hover: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-hover));
-  --row-success: color-mix(in oklch, var(--color-success) 60%, var(--text-primary));
-  --row-danger: color-mix(in oklch, var(--color-danger) 60%, var(--text-primary));
-  --row-warning: color-mix(in oklch, var(--color-warning) 60%, var(--text-primary));
-  --row-awaiting: color-mix(in oklch, var(--status-awaiting) 60%, var(--text-primary));
-  --row-blocked: color-mix(in oklch, var(--status-blocked) 60%, var(--text-primary));
+  --row-success: color-mix(in oklab, var(--color-success) 60%, var(--text-primary));
+  --row-danger: color-mix(in oklab, var(--color-danger) 60%, var(--text-primary));
+  --row-warning: color-mix(in oklab, var(--color-warning) 60%, var(--text-primary));
+  --row-awaiting: color-mix(in oklab, var(--status-awaiting) 60%, var(--text-primary));
+  --row-blocked: color-mix(in oklab, var(--status-blocked) 60%, var(--text-primary));
   --row-presence: color-mix(in oklch, var(--accent-presence) 60%, var(--text-primary));
   margin: 0 var(--space-2) var(--space-1);
   padding: 0 var(--space-1) var(--space-1);
   border-radius: var(--radius-card);
   background: var(--group-surface);
+}
+/* Coven's hover fill is the canon's selected surface. A resting chat takes the
+   quiet one, and a hovered or open chat takes it untinted: an accent wash over
+   it drops the context line below 4.5:1 (issue 7180). */
+:root[data-theme="coven"] .workspace-sidebar.cnav .cnav__project-group {
+  --row-surface: var(--bg-elevated);
+  --row-hover: var(--bg-hover);
 }
 /* Folded, the group is its heading alone. If it holds the open chat it takes
    the agenda's selected-day tint, since the row's own highlight is hidden. */
@@ -127,6 +134,7 @@
   border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
   box-shadow: inset 2px 0 0 var(--accent-presence);
 }
+:root[data-theme="coven"] .workspace-sidebar.cnav .cnav__thread.is-active { --cnav-active-background: var(--bg-hover); }
 .workspace-sidebar.cnav .cnav__thread::before,
 .workspace-sidebar.cnav .cnav__thread::after,
 .workspace-sidebar.cnav .cnav__tick,

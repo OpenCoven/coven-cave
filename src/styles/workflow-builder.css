@@ -348,15 +348,15 @@
 }
 
 .wfb-step[data-run="active"] {
-  border-color: color-mix(in oklch, var(--status-running) 60%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--status-running) 60%, var(--border-hairline));
 }
 
 .wfb-step[data-run="failed"] {
-  border-color: color-mix(in oklch, var(--color-danger) 60%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 60%, var(--border-hairline));
 }
 
 .wfb-step[data-run="succeeded"] {
-  border-color: color-mix(in oklch, var(--color-success) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 45%, var(--border-hairline));
 }
 
 .wfb-step__icon {

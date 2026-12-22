@@ -278,7 +278,7 @@
 }
 .ui-lifecycle-badge[data-lifecycle="failed"] {
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 30%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger-soft) 30%, var(--border-hairline));
 }
 .ui-lifecycle-badge[data-lifecycle="cancelled"] {
   color: var(--text-muted);
@@ -291,7 +291,7 @@
 
 .ui-lifecycle-badge[data-needs-human="true"] {
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 40%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger-soft) 40%, var(--border-hairline));
 }
 
 .ui-lifecycle-needs-human {
@@ -1422,7 +1422,7 @@ html[data-backdrop-on] .glass-overlay {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tile, var(--accent-presence)) 65%, var(--text-primary));
+  color: color-mix(in oklab, var(--tile, var(--accent-presence)) 50%, var(--text-primary));
   background: color-mix(in oklch, var(--tile, var(--accent-presence)) 14%, transparent);
   border: 1px solid color-mix(in oklch, var(--tile, var(--accent-presence)) 24%, transparent);
 }

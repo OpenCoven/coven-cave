@@ -3073,7 +3073,7 @@
   .fa-thread-review-item > .ui-btn-icon-slot:last-child { transition: none; }
 }
 .fa-thread-review-list li.is-critical .fa-thread-review-item {
-  border-color: color-mix(in oklch, var(--color-danger) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 45%, var(--border-hairline));
 }
 .fa-thread-review-list li.is-critical svg {
   color: var(--color-danger);
@@ -3244,11 +3244,11 @@
   text-transform: capitalize;
 }
 .fa-thread-table__state--critical {
-  border-color: color-mix(in oklch, var(--color-danger) 42%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 42%, var(--border-hairline));
   color: var(--color-danger);
 }
 .fa-thread-table__state--warning {
-  border-color: color-mix(in oklch, var(--color-warning) 46%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 46%, var(--border-hairline));
   color: var(--color-warning);
 }
 .fa-thread-table__state--info {

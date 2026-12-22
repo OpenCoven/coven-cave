@@ -938,16 +938,16 @@
 }
 .workspace-rail-reopen__tab[data-notifying="true"] {
   opacity: 1;
-  background: color-mix(in oklch, var(--color-success) 14%, var(--bg-raised));
-  border-color: color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  background: color-mix(in oklab, var(--color-success) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   animation: code-rail-change-nudge calc(var(--duration-slow) * 3) var(--ease-standard) 2;
 }
 @keyframes code-rail-change-nudge {
   0%, 100% { width: var(--space-6); }
   45% {
     width: calc(var(--space-8) + var(--space-1));
-    background: color-mix(in oklch, var(--color-success) 14%, var(--bg-raised));
-    border-color: color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+    background: color-mix(in oklab, var(--color-success) 14%, var(--bg-raised));
+    border-color: color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

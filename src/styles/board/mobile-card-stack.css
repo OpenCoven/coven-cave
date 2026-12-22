@@ -238,7 +238,7 @@
   font-size: var(--text-2xs);
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 32%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 32%, var(--border-hairline));
   white-space: nowrap;
 }
 

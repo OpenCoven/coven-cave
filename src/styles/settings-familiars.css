@@ -92,7 +92,7 @@
 }
 
 .familiar-studio-grimoire__compliance[data-pass] {
-  border-color: color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 12%, transparent);
   color: var(--color-success);
 }
@@ -113,7 +113,7 @@
 }
 
 .familiar-studio-grimoire__file[data-present] {
-  border-color: color-mix(in oklch, var(--familiar-accent, var(--accent-presence)) 30%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--familiar-accent, var(--accent-presence)) 30%, var(--border-hairline));
 }
 
 .familiar-studio-grimoire__file-head {

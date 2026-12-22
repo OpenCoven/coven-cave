@@ -18,7 +18,7 @@
   max-width: var(--cave-chat-measure);
   margin-inline: auto;
   padding: var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 26%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 26%, var(--border-hairline));
   border-radius: var(--radius-panel);
   background: var(--bg-raised);
   color: var(--text-secondary);
