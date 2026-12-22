@@ -32,6 +32,7 @@
 
 import { memo } from "react";
 import { Icon } from "@/lib/icon";
+import { useHeatTip } from "@/components/ui/heat-tip";
 import { Sparkline } from "@/components/ui/sparkline";
 import {
   densityStep,
@@ -89,6 +90,8 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
   }));
   const fortnightTotal = lattice.fortnight.reduce((sum, day) => sum + day.count, 0);
   const silent = lattice.total === 0;
+  // One tip for the year grid and the fortnight bars, delegated from the host.
+  const { tip: dayTip, gridProps: tipProps } = useHeatTip();
 
   return (
     // The host carries the container, not the grid: a container query cannot
@@ -96,7 +99,7 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
     // to answer for its OWN width rather than the analytics root's. It docks
     // inside a panel narrower than that root, so querying the root would size
     // the lattice against a box it never had.
-    <div className="fa-lattice" data-testid="familiar-activity-lattice">
+    <div className="fa-lattice" data-testid="familiar-activity-lattice" {...tipProps}>
       <div className="fa-lattice__views">
       {/* Year — the density grid. Weeks run left to right, weekdays top to
           bottom, which is the reading most people already have from every
@@ -125,8 +128,10 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
               data-step={densityStep(day.count, lattice.peak)}
               data-selected={day.key === selectedDayKey ? "true" : undefined}
               // Hover reports the day itself — the frame's "every cell and
-              // point reports its own day".
-              title={`${day.label} · ${sessionCount(day.count)}`}
+              // point reports its own day". The shared data tip shows it at
+              // once, styled like the chart tooltip; a native title waits a
+              // second and is drawn by the OS.
+              data-tip={`${day.label} · ${sessionCount(day.count)}`}
               aria-hidden
             />
           ))}
@@ -158,7 +163,7 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
               : `Weekly trend: ${sessionCount(quarterTotal)} across the last ${lattice.quarter.length} weeks, busiest week ${busiestWeekLabel}.`
           }
         >
-          <Sparkline points={quarterPoints} color="var(--accent-presence)" height={72} />
+          <Sparkline points={quarterPoints} color="var(--chart-1)" height={72} />
           <figcaption aria-hidden>
             Sessions per week, oldest to newest · hover for values
           </figcaption>
@@ -184,7 +189,7 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
               data-selected={day.key === selectedDayKey ? "true" : undefined}
               aria-pressed={day.key === selectedDayKey}
               aria-label={`${day.label}, ${sessionCount(day.count)}`}
-              title={`${day.label} · ${sessionCount(day.count)}`}
+              data-tip={`${day.label} · ${sessionCount(day.count)}`}
               onClick={() => onSelectDay(day)}
             >
               <i
@@ -196,6 +201,7 @@ export const FamiliarActivityLattice = memo(function FamiliarActivityLattice({
         </div>
       </section>
       </div>
+      {dayTip}
     </div>
   );
 });
