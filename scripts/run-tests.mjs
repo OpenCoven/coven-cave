@@ -1086,6 +1086,7 @@ export const SUITES = {
     "src/lib/session-pulse.test.ts",
     "src/lib/session-pulse-series.test.ts",
     "src/lib/activity-lattice.test.ts",
+    "src/lib/familiar-analytics-tabs.test.ts",
     "src/components/familiar-activity-lattice.test.ts",
     "src/lib/session-trace.test.ts",
     "src/lib/first-run-stamps.test.ts",

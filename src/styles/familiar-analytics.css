@@ -20,6 +20,11 @@
   font-size: var(--text-base);
   container-type: inline-size;
   container-name: fa;
+  /* One card for the whole page: lit from above, resting on a soft shadow. */
+  --fa-card: linear-gradient(180deg, color-mix(in oklch, var(--bg-elevated) 55%, var(--bg-raised)), var(--bg-raised) 60%);
+  --fa-card-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 5%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 10%, transparent),
+    0 12px 24px -20px color-mix(in oklch, var(--shadow-color) 60%, transparent);
 }
 .fa-frame {
   display: flex;
@@ -86,7 +91,6 @@
 .fa-dock__crumb .fa-icon-btn:last-child { margin-left: auto; }
 
 /* ── Shared controls ────────────────────────────────────────────────────── */
-.fa-icon-btn--accent { color: var(--accent-presence); }
 .fa-icon-btn--foot { margin-top: auto; }
 .fa-icon-btn.is-refreshing svg { animation: fa-spin 900ms linear infinite; }
 @keyframes fa-spin { to { transform: rotate(360deg); } }
@@ -904,10 +908,41 @@
   overflow: hidden;
 }
 
+/* ── Page tabs ──────────────────────────────────────────────────────────── */
+.fa-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+}
+.fa-tabs__meta { font-size: var(--text-xs); color: var(--text-muted); }
+.fa-tabpanel { flex: none; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.fa-evidence__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.fa-evidence__head [role="tablist"] { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fa-evidence__window { flex: none; font-size: var(--text-xs); color: var(--text-muted); }
+@container analytics-stage (max-width: 26rem) {
+  .fa-evidence__window { display: none; }
+}
+@media (pointer: coarse) {
+  .fa-evidence__head [role="tab"] { min-height: var(--touch-target); }
+}
+
 /* ── Scope bar ──────────────────────────────────────────────────────────── */
 .fa-scope { flex: none; }
 .fa-scope .ui-disclosure__trigger {
   display: grid;
+  align-items: center;
   grid-template-columns: auto auto minmax(0, 1fr);
   gap: var(--space-2);
 }
@@ -918,6 +953,7 @@
   gap: 0 var(--space-2);
   grid-column: 1;
 }
+.fa-scope .ui-disclosure__label > svg { align-self: center; flex: none; }
 .fa-scope .ui-disclosure__action { grid-column: 2; grid-row: 1; color: var(--text-secondary); }
 .fa-scope__selection { color: var(--text-secondary); font-size: var(--text-xs); font-weight: 400; }
 .fa-scope .ui-disclosure__preview {
@@ -1002,58 +1038,65 @@
   flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .fa-stat {
-  min-height: 6.5rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+  padding: var(--space-4);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
-  background: linear-gradient(150deg, var(--bg-elevated), var(--bg-raised) 70%);
+  background: var(--fa-card);
+  box-shadow: var(--fa-card-shadow);
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 .fa-stat--flip,
 .fa-stat--link { cursor: pointer; }
-.fa-stat--link:hover { background: var(--bg-hover); }
 .fa-stat--flip { padding: 0; perspective: 700px; }
-/* Six metrics fill every row. Give the chart a longer track where the
-   pane has room, and keep visual and keyboard order identical. */
+:is(.fa-stat--flip, .fa-stat--link):hover {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 7%, transparent),
+    0 2px 4px color-mix(in oklch, var(--shadow-color) 12%, transparent),
+    0 18px 30px -20px color-mix(in oklch, var(--shadow-color) 75%, transparent);
+}
+/* Every tier fills its rows, and the pulse always gets the longest track.
+   Visual and keyboard order stay the same. */
 @container analytics-stage (min-width: 18rem) {
   .fa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fa-stats > :first-child, .fa-stat--pulse { grid-column: span 2; }
 }
-@container analytics-stage (min-width: 38rem) {
+@container analytics-stage (min-width: 42rem) {
   .fa-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@container analytics-stage (min-width: 66rem) {
-  .fa-stats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .fa-stats > :first-child { grid-column: auto; }
+  .fa-stat--pulse { grid-column: span 3; }
 }
+@container analytics-stage (min-width: 88rem) {
+  .fa-stats { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+/* Both faces share one grid cell, so the card is as tall as the taller of the
+   two and neither side can be cut off. */
 .fa-stat__pivot {
-  position: relative;
-  display: block;
+  display: grid;
   width: 100%;
-  height: 102px;
+  height: 100%;
   transform-style: preserve-3d;
   transition: transform var(--duration-slow) var(--ease-standard);
 }
 .fa-stat__pivot.is-flipped { transform: rotateY(180deg); }
 .fa-stat__face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: inherit;
   backface-visibility: hidden;
 }
 /* Same tab-order retirement as the stage panels — a face you cannot see must
@@ -1061,41 +1104,64 @@
 .fa-stat__face { transition: visibility 0s linear var(--duration-slow); }
 .fa-stat__pivot:not(.is-flipped) > .fa-stat__face--back,
 .fa-stat__pivot.is-flipped > .fa-stat__face:not(.fa-stat__face--back) { visibility: hidden; }
-.fa-stat__face--back {
-  transform: rotateY(180deg);
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  background: linear-gradient(150deg, var(--bg-hover), var(--bg-elevated) 70%);
-}
+.fa-stat__face--back { transform: rotateY(180deg); }
 .fa-stat__head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  color: var(--text-muted);
+  min-height: var(--space-6);
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 550;
+  color: var(--text-secondary);
 }
-.fa-stat__hint { margin-left: auto; opacity: 0.45; }
+.fa-stat__label { min-width: 0; }
+.fa-stat__crest {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--foreground) 4%, transparent);
+  color: var(--text-secondary);
+}
+/* What a press does stays quiet until the card is pointed at or focused. */
+.fa-stat__hint {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  opacity: 0.6;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+:is(.fa-stat--flip, .fa-stat--link):is(:hover, :focus-visible) .fa-stat__hint { opacity: 1; }
 .fa-stat__head .fa-icon-btn { margin-left: auto; }
 .fa-stat__value {
-  font-family: var(--font-mono);
   font-size: var(--text-xl);
-  font-weight: 500;
+  font-weight: 550;
   line-height: 1.15;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
 }
 .fa-stat__value.is-good { color: var(--color-success); text-shadow: var(--glow-numeral); }
 .fa-stat__value.is-warn { color: var(--color-warning); text-shadow: var(--glow-numeral); }
 .fa-stat__sub,
-.fa-stat__foot {
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.fa-stat__foot,
+.fa-stat__change {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
 }
+.fa-stat__change { color: var(--text-muted); }
+/* One mark per contract property, and open requests split by severity. Both sit
+   on the card's floor, level with the outcomes meter. */
+.fa-stat__pips, .fa-stat__severity { display: flex; gap: 2px; margin-top: auto; }
+.fa-stat__face > .fa-stat__split { margin-top: auto; }
+.fa-stat__pips i, .fa-stat__severity i { flex: 1 1 0; height: 6px; border-radius: var(--radius-pill); background: var(--color-success); }
+.fa-stat__pips .is-fail, .fa-stat__severity .is-crit { background: var(--color-danger); }
+.fa-stat__severity .is-warn { background: var(--color-warning); }
+.fa-stat__severity .is-info { background: var(--accent-presence); }
 .fa-stat__row {
   display: flex;
   align-items: center;
@@ -1105,7 +1171,8 @@
   color: var(--text-secondary);
 }
 .fa-stat__row b {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -1119,7 +1186,7 @@
 /* Accepted against rejected, by the chart rules: a 2px gap of surface between
    the two parts, and the rejected part hatched as well as red, because red
    beside green is the pair colour-blind readers lose. */
-.fa-stat__split { display: flex; gap: 2px; margin-top: 1px; }
+.fa-stat__split { display: flex; gap: 2px; margin-top: 1px; overflow: hidden; }
 .fa-stat__split i { height: 6px; border-radius: var(--radius-pill); }
 .fa-stat__split .is-pass { flex-grow: var(--fa-pass, 1); background: var(--color-success); }
 .fa-stat__split .is-fail {
@@ -1375,43 +1442,19 @@
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(20rem, auto);
-  gap: var(--space-3);
+    gap: var(--space-3);
 }
-.fa-panel-slot { min-height: 0; min-width: 0; perspective: 1400px; }
-.fa-panel-pivot {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform var(--duration-slow) var(--ease-standard);
-}
-.fa-panel-pivot.is-flipped { transform: rotateY(180deg); }
 .fa-panel {
-  position: absolute;
-  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-height: 0;
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
-  background: var(--bg-raised);
-  overflow: hidden;
-  backface-visibility: hidden;
+  background: var(--fa-card);
+  box-shadow: var(--fa-card-shadow);
 }
-.fa-panel--back {
-  transform: rotateY(180deg);
-  border-color: color-mix(in oklch, var(--accent-presence) 28%, transparent);
-}
-/* backface-visibility hides the away-facing panel visually but leaves its
-   buttons in the tab order. visibility does remove them — delayed by the flip
-   duration so the face is only retired once it has actually turned away. */
-.fa-panel { transition: visibility 0s linear var(--duration-slow); }
-.fa-panel-pivot:not(.is-flipped) > .fa-panel--back,
-.fa-panel-pivot.is-flipped > .fa-panel:not(.fa-panel--back) { visibility: hidden; }
 .fa-panel__head {
   display: flex;
   align-items: center;
@@ -1750,10 +1793,6 @@
   align-items: center;
   padding: var(--space-1) var(--space-2);
 }
-.fa-ledger__head--sessions,
-.fa-ledger__row--sessions {
-  grid-template-columns: 26px minmax(0, 1fr) 92px 74px 30px;
-}
 .fa-ledger__head {
   flex: none;
   border-bottom: 1px solid var(--border-hairline);
@@ -1777,23 +1816,18 @@
 }
 .fa-ledger__row:hover { background: var(--bg-elevated); }
 .fa-ledger__row .is-num { font-size: var(--text-2xs); color: var(--text-secondary); }
-.fa-ledger__when,
-.fa-ledger__n {
+.fa-ledger__when {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
-.fa-ledger__topic,
-.fa-ledger__thread {
+.fa-ledger__topic {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-primary);
 }
-.fa-ledger__thread { display: flex; flex-direction: column; gap: 1px; }
-.fa-ledger__thread a { color: inherit; text-decoration: none; }
-.fa-ledger__thread a:hover { color: var(--accent-presence); }
 .fa-ledger__score {
   display: flex;
   align-items: center;
@@ -1835,30 +1869,6 @@
   color: var(--color-danger);
   border-color: color-mix(in oklch, var(--color-danger) 50%, transparent);
 }
-.fa-ledger__status {
-  justify-self: start;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  padding: 1px var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-}
-.fa-ledger__status--done {
-  color: var(--color-success);
-  border-color: color-mix(in oklch, var(--color-success) 40%, transparent);
-}
-.fa-ledger__status--bad {
-  color: var(--color-danger);
-  border-color: color-mix(in oklch, var(--color-danger) 50%, transparent);
-}
-.fa-ledger__status--run {
-  color: var(--accent-presence);
-  border-color: color-mix(in oklch, var(--accent-presence) 45%, transparent);
-}
-.fa-ledger__diff { color: var(--text-muted); }
 .fa-ledger__group-head {
   display: flex;
   align-items: center;
@@ -1996,7 +2006,6 @@
 }
 .fa-trace-btn:hover { background: color-mix(in oklch, var(--accent-presence) 30%, transparent); }
 .fa-trace-btn:active { transform: scale(0.9); }
-.fa-trace-btn--sm { width: 22px; height: 22px; margin-right: 0; }
 .fa-pager {
   display: flex;
   align-items: center;
@@ -2032,193 +2041,84 @@
 .fa-error-band__body b { font-size: var(--text-sm); font-weight: 650; color: var(--color-danger); }
 .fa-error-band__body span { font-size: var(--text-xs); color: var(--text-secondary); }
 
-.fa-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 46px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: var(--bg-raised);
-  flex-wrap: wrap;
-}
-.fa-foot__legend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.fa-foot__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-elevated);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: border-color var(--duration-base) var(--ease-standard),
-    background var(--duration-base) var(--ease-standard);
-}
-.fa-foot__btn > svg:first-child { color: var(--accent-presence); }
-.fa-foot__btn b { font-size: var(--text-sm); font-weight: 650; }
-.fa-foot__btn:hover { border-color: color-mix(in oklch, var(--accent-presence) 50%, transparent); }
-.fa-foot__btn.is-open {
-  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
-  background: color-mix(in oklch, var(--accent-presence) 14%, transparent);
-}
-.fa-foot__caret {
-  color: var(--text-muted);
-  transition: transform var(--duration-slow) var(--ease-standard);
-}
-.fa-foot__btn.is-open .fa-foot__caret { transform: rotate(180deg); }
-.fa-foot__meta {
-  margin-left: auto;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
-/* ── Floating panels over the stage ─────────────────────────────────────── */
-.fa-foot-panel {
-  position: absolute;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: 74px;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-height: calc(100% - 6rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, transparent);
-  border-radius: var(--radius-card);
-  background: var(--bg-elevated);
-  box-shadow: 0 -18px 50px color-mix(in oklch, var(--color-mix-dark) 55%, transparent);
-  animation: fa-rise var(--duration-slow) var(--ease-standard);
-}
-@keyframes fa-rise {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
-}
-.fa-foot-panel__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.fa-foot-panel__head > svg { color: var(--accent-presence); }
-.fa-foot-panel__head > b { font-size: var(--text-base); font-weight: 650; }
-.fa-foot-panel__head .fa-primary-btn { margin-left: auto; height: 28px; }
-.fa-foot-panel__stats,
-.fa-pulse-panel__stats {
+/* ── Readings: a label, a figure and what it means ──────────────────────── */
+/* One tile for the activity detail, Signals and Runtime. The figure is the
+   text colour unless it reports a state; the state also tints the edge. */
+.fa-readings {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3);
 }
-.fa-pulse-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-left: 3px solid var(--text-muted);
-  border-radius: var(--radius-control);
-  background: var(--bg-raised);
+/* Four readings: two and two, or one row. Never three and a straggler. */
+.fa-pulse-panel__stats { container-type: inline-size; flex: none; }
+.fa-pulse-panel__stats > .fa-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 34rem) {
+  .fa-pulse-panel__stats > .fa-readings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.fa-reading {
   --fa-tone: var(--text-primary);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--fa-card);
+  box-shadow: var(--fa-card-shadow);
 }
-.fa-pulse-stat--good { border-left-color: var(--color-success); --fa-tone: var(--color-success); }
-.fa-pulse-stat--warn { border-left-color: var(--color-warning); --fa-tone: var(--color-warning); }
-.fa-pulse-stat--bad { border-left-color: var(--color-danger); --fa-tone: var(--color-danger); }
-.fa-pulse-stat--accent { border-left-color: var(--accent-presence); --fa-tone: var(--accent-presence); }
-.fa-pulse-stat b {
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  line-height: 1;
+.fa-reading--good { --fa-tone: var(--color-success); }
+.fa-reading--warn { --fa-tone: var(--color-warning); border-color: color-mix(in oklab, var(--color-warning) 30%, var(--border-hairline)); }
+.fa-reading--bad { --fa-tone: var(--color-danger); border-color: color-mix(in oklab, var(--color-danger) 30%, var(--border-hairline)); }
+.fa-reading--zero { --fa-tone: var(--text-muted); }
+.fa-reading__label { font-size: var(--text-xs); color: var(--text-secondary); }
+.fa-reading > b {
+  font-size: var(--text-xl);
+  font-weight: 550;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
   color: var(--fa-tone);
 }
-.fa-pulse-stat > span { font-size: var(--text-2xs); color: var(--text-primary); }
-.fa-pulse-stat small { font-size: var(--text-2xs); color: var(--text-muted); }
+.fa-reading > b i { font-style: normal; font-size: var(--text-sm); color: var(--text-muted); }
+.fa-reading > small { font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
 
+/* ── Activity detail ────────────────────────────────────────────────────── */
+/* Half the screen, beside the stage: the frame gives it a column, so it covers
+   nothing and the sessions a day filters to stay readable next to it. */
 .fa-pulse-panel {
-  position: absolute;
-  right: var(--space-4);
-  left: 41%;
-  top: var(--space-4);
-  z-index: 35;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-height: 52%;
-  padding: var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 28%, transparent);
-  border-radius: var(--radius-panel);
-  background: var(--glass-elevated);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: 0 30px 64px -28px color-mix(in oklch, var(--accent-presence) 22%, transparent),
-    0 10px 26px -12px color-mix(in oklch, var(--color-mix-dark) 50%, transparent);
-  animation: fa-rise var(--duration-slow) var(--ease-standard);
-}
-.fa-pulse-panel__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  box-sizing: border-box;
   flex: none;
-  flex-wrap: wrap;
-}
-.fa-pulse-panel__head > svg { color: var(--accent-presence); }
-.fa-pulse-panel__head > b { font-size: var(--text-md); font-weight: 650; }
-.fa-pulse-panel__head .fa-ghost-btn { margin-left: auto; }
-/* The single 14-bar pulse chart that used to live here is gone: the activity
-   panel now renders the three-view lattice (.fa-lattice*, below), so a rule
-   set for .fa-pulse-panel__chart / .fa-pulse-day would style nothing. Dead
-   CSS that still looks live is how cave-k3a9u shipped a layout rule that had
-   never once applied. */
-/* ── Stage overlays ─────────────────────────────────────────────────────── */
-.fa-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  background: color-mix(in oklch, var(--bg-base) 96%, transparent);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  animation: fa-fade var(--duration-base) var(--ease-decelerate);
-}
-@keyframes fa-fade {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
-}
-.fa-overlay__head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-hairline);
-  flex-wrap: wrap;
-}
-.fa-overlay__title { margin: 0; font-size: var(--text-md); font-weight: 650; }
-.fa-overlay__head .fa-ghost-btn { margin-left: auto; }
-.fa-overlay__body {
-  flex: 1;
+  width: 50vw;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   overflow-y: auto;
-  padding: var(--space-4);
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  animation: fa-slide-in var(--duration-slow) var(--ease-standard);
 }
+.fa-pulse-panel--inline {
+  width: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  overflow: visible;
+  animation: none;
+}
+@keyframes fa-slide-in {
+  from { opacity: 0; transform: translateX(var(--space-4)); }
+  to { opacity: 1; transform: none; }
+}
+.fa-pulse-panel__head { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.fa-pulse-panel__head > h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.fa-pulse-panel__head > .fa-icon-btn { margin-left: auto; }
+
 
 .fa-contract-panel {
   position: absolute;
@@ -2762,8 +2662,25 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+/* Each reading of the runtime is a card of its own, like the rest of the page. */
+.fa-runtime-performance .fa-feedback-group {
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--fa-card);
+  box-shadow: var(--fa-card-shadow);
+}
+.fa-runtime-performance .fa-feedback-group__label {
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-primary);
+}
 .fa-runtime-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: var(--space-4);
 }
@@ -2775,9 +2692,13 @@
 }
 .fa-runtime-coverage {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
+/* Six fields: pairs, threes or one row, so the last row is always full. */
+@container analytics-stage (min-width: 22rem) { .fa-runtime-coverage { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container analytics-stage (min-width: 40rem) { .fa-runtime-coverage { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container analytics-stage (min-width: 72rem) { .fa-runtime-coverage { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .fa-runtime-coverage li {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -2839,8 +2760,6 @@
    than the expanded dock — CSS can't hide a branch that isn't rendered. */
 @media (max-width: 1180px) {
   .fa-stage { overflow-y: auto; }
-  .fa-foot__meta { display: none; }
-  .fa-pulse-panel { left: var(--space-4); }
   .fa-contract-panel { width: calc(100% - var(--space-6)); }
 }
 
@@ -2882,16 +2801,11 @@
   .fa-dock--rail > * { flex: none; }
   .fa-stage { overflow: visible; padding: var(--space-3); }
   .fa-heal-track { height: 200px; }
-  .fa-foot { padding: 10px var(--space-3); }
-  .fa-pulse-panel { position: static; max-height: none; }
   .fa-contract-panel { position: fixed; inset: var(--space-3); width: auto; height: auto; }
   .fa-contract-panel__body { grid-template-columns: minmax(0, 1fr); }
   .fa-contract-panel__list { border-right: 0; border-bottom: 1px solid var(--border-hairline); }
-  .fa-foot-panel { position: static; }
   .fa-modal-facts,
-  .fa-trust-bands,
-  .fa-foot-panel__stats,
-  .fa-pulse-panel__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-trust-bands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fa-thread-analysis__top { grid-template-columns: minmax(0, 1fr); }
   .fa-thread-context-card { align-items: flex-start; flex-direction: column; }
   .fa-thread-contexts { justify-content: flex-start; }
@@ -2905,8 +2819,8 @@
 /* Motion: every flip, grow and shine holds still under reduced motion. The
    flipped state still swaps faces — only the rotation is instant. */
 @media (prefers-reduced-motion: reduce) {
-  .fa-stat__pivot,
-  .fa-panel-pivot { transition: none; }
+  .fa-stat__pivot { transition: none; }
+  .fa-pulse-panel { animation: none; }
   /* With no rotation to wait for, the away face retires immediately. */
   .fa-panel,
   .fa-stat__face { transition: none; }
@@ -3329,7 +3243,7 @@
 .fa-lattice__views {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 .fa-lattice__cell {
   display: flex;
@@ -3350,16 +3264,22 @@
 }
 .fa-lattice__head b {
   color: var(--text-primary);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .fa-lattice__count {
+  margin-left: auto;
+  white-space: nowrap;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 .fa-lattice__hint {
-  margin-left: auto;
+  margin: 0;
   color: var(--text-muted);
+  font-size: var(--text-xs);
 }
+.fa-lattice__change { margin: calc(-1 * var(--space-1)) 0 0; color: var(--text-secondary); font-size: var(--text-xs); }
 
 /* Year: one grid, weeks left to right, weekdays top to bottom. Flowing 364
    cells down columns of 7 needs no per-week wrapper — which also means ONE
@@ -3369,7 +3289,7 @@
 .fa-lattice__grid {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, 1fr);
+  grid-template-rows: var(--fa-lattice-months) repeat(7, 1fr);
   grid-auto-columns: minmax(6px, 1fr);
   gap: 2px;
   min-width: 0;
@@ -3377,6 +3297,36 @@
   scrollbar-width: none;
 }
 .fa-lattice__grid::-webkit-scrollbar { display: none; }
+.fa-lattice__calendar {
+  --fa-lattice-months: var(--space-4);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.fa-lattice__weekdays {
+  display: grid;
+  grid-template-rows: var(--fa-lattice-months) repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--text-muted);
+}
+.fa-lattice__weekdays > span { align-self: center; min-height: 0; height: 0; display: flex; align-items: center; }
+/* Holds the row the month names sit on, so the days start level with theirs. */
+.fa-lattice__weekdays::before { content: ""; }
+/* The month's name starts over the week its first day falls in. */
+.fa-lattice__month {
+  /* One per week, empty until a month starts; the name runs over the next. */
+  grid-row: 1;
+  width: 0;
+  font-style: normal;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+/* The names hold row one, so each week starts under them. */
+.fa-lattice__grid > .fa-lattice__day:nth-of-type(7n + 1) { grid-row-start: 2; }
 .fa-lattice__day {
   aspect-ratio: 1;
   border-radius: 2px;
@@ -3401,16 +3351,30 @@
 }
 .fa-lattice__trend figcaption {
   margin-top: var(--space-1);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-2xs);
 }
 /* Fortnight: daily bars share one fixed-height baseline. */
 .fa-lattice__pulse {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: var(--space-1);
   height: 72px;
 }
+/* The fortnight's average, so a tall bar has something to be tall against. */
+.fa-lattice__mean {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+.fa-lattice__days { display: flex; gap: var(--space-1); margin-top: calc(-1 * var(--space-1)); font-size: var(--text-2xs); color: var(--text-muted); }
+.fa-lattice__days > span { flex: 1; min-width: 0; text-align: center; }
+.fa-lattice__days > [data-today] { color: var(--text-primary); font-weight: 600; }
 /* Only the fortnight draws bars; the quarter is a Sparkline. */
 .fa-lattice__pulse-day {
   display: flex;
@@ -3437,7 +3401,7 @@
   cursor: pointer;
 }
 .fa-lattice__pulse-day:hover i {
-  background: color-mix(in oklch, var(--fa-lattice-color) 70%, var(--text-primary));
+  background: color-mix(in oklab, var(--fa-lattice-color) 70%, var(--text-primary));
 }
 .fa-lattice__pulse-day[data-selected="true"] i {
   background: var(--text-primary);
@@ -3453,8 +3417,6 @@
 }
 
 /* ── issue 6357: one meaning per colour ─────────────────────────────────────── */
-/* Neutral: counts, tokens, durations, selection. Tone borders only for good/bad. */
-.fa-pulse-stat--neutral { border-left-color: var(--border-hairline); --fa-tone: var(--text-primary); }
 .fa-runtime-coverage .fa-runtime-coverage__gap { color: var(--text-secondary); }
 .fa-modal-facts__value--zero { color: var(--text-muted); }
 .fa-trust-row--head > span {
@@ -3475,8 +3437,6 @@
   background: var(--bg-subtle);
   color: var(--text-secondary);
 }
-/* Zero is muted grey, never red (issue 6357). */
-.fa-pulse-stat--zero { border-left-color: var(--border-hairline); --fa-tone: var(--text-muted); }
 .fa-renown-modal__position {
   margin: var(--space-3) 0 0;
   font-size: var(--text-sm);
@@ -3507,13 +3467,9 @@
 }
 
 .fa-stage { container-type: inline-size; container-name: analytics-stage; overflow-y: auto; }
-.fa-stat__sub, .fa-stat__foot { white-space: normal; overflow-wrap: anywhere; }
 .fa-panel__head { flex-wrap: wrap; row-gap: var(--space-1); }
 .fa-panel__title { white-space: normal; overflow: visible; }
 .fa-panel__body > .ui-empty-state { border: 0; background: transparent; }
-.fa-stage-grid[data-empty="true"] { grid-auto-rows: minmax(16rem, auto); }
-.fa-pulse-panel { overflow: auto; max-height: calc(100% - 2 * var(--space-4)); }
-.fa-pulse-panel__stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
 .fa-activity-empty { margin: 0; padding: var(--space-4) 0; color: var(--text-secondary); }
 .fa-lattice__legend { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
 .fa-lattice__legend i { width: var(--space-2); height: var(--space-2); }
@@ -3528,5 +3484,4 @@
 .fa-renown-table tfoot { background: var(--bg-raised); font-weight: 600; }
 .fa-trust-bands--ladder { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem),1fr)); margin-block-start: var(--space-4); }
 @container analytics-stage (max-width: 42rem) {
-  .fa-pulse-panel { left: var(--space-3); right: var(--space-3); }
 }

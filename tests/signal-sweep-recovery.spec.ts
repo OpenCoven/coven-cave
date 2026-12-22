@@ -58,8 +58,7 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
       ? route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Synthetic workspace handoff</title><p>Saved handoff</p>" }) : route.continue());
     const openAnalyticsQueue = async () => {
       await page.goto("/dashboard/familiars/nova/analytics");
-      await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-      await page.getByRole("button", { name: "Open full view", exact: true }).click();
+      await page.getByRole("tab", { name: /^Signals/ }).click();
     };
     await openAnalyticsQueue();
     const queue = page.locator(".fa-thread-review");
@@ -95,11 +94,10 @@ test("signal fixes warn before dispatch, deduplicate remounts, and explicitly re
     }
     await expect(page.locator(".fa-thread-table-wrap").getByText(/already has a requested fix/)).toBeVisible();
     await expect.poll(() => context.pages().length).toBe(1);
-    // Closing and reopening the real overlay remounts both analytics entry points.
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-    await expect(page.getByRole("button", { name: "Open full view", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Open full view", exact: true }).click();
+    // Leaving the tab and coming back remounts the queue and the table.
+    await page.getByRole("tab", { name: "Overview" }).click();
+    await expect(queue).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Signals/ }).click();
     await resolve.click();
     await expect(queue.getByText(/already has a requested fix/)).toBeVisible();
     await expect.poll(() => context.pages().length).toBe(1);
@@ -146,8 +144,7 @@ test("a fix started from analytics leaves the page open (#7061)", async ({ page,
     return route.fulfill({ json: { ok: false } });
   });
   await page.goto("/dashboard/familiars/nova/analytics");
-  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  await page.getByRole("tab", { name: /^Signals/ }).click();
   const queue = page.locator(".fa-thread-review");
   await queue.getByRole("button", { name: "Resolve Synthetic auth prerequisite", exact: true }).click();
   await expect(queue.getByText("The fix started in its own chat.", { exact: false })).toBeVisible();
@@ -265,8 +262,7 @@ test("partial signal selection preserves a pending row and retries a failed task
     return route.fulfill({ json: { ok: false } });
   });
   await page.goto("/dashboard/familiars/nova/analytics");
-  await page.getByRole("button", { name: /^Thread signals/ }).first().click();
-  await page.getByRole("button", { name: "Open full view", exact: true }).click();
+  await page.getByRole("tab", { name: /^Signals/ }).click();
   const table = page.getByRole("table", { name: "Thread signal summary" });
   const blocker = table.getByRole("checkbox", { name: "Select Synthetic auth prerequisite" });
   const capability = table.getByRole("checkbox", { name: "Select provider-api" });

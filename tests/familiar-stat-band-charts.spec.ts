@@ -215,6 +215,59 @@ test("the activity lattice reports a day at once and draws in the pulse's colour
   expect(colours.cell).toBe(colours.series);
 });
 
+test("Signals and Runtime are page tabs that Back and a link both reach", async ({ page }, testInfo) => {
+  await open(page);
+  const tab = (name: RegExp) => page.getByRole("tablist", { name: "Analytics sections" }).getByRole("tab", { name });
+  await expect(tab(/^Overview/)).toHaveAttribute("aria-selected", "true");
+  await tab(/^Signals/).click();
+  await expect(page).toHaveURL(/\?tab=signals$/);
+  await expect(page.getByRole("tabpanel", { name: /^Signals/ })).toBeVisible();
+  await tab(/^Runtime/).click();
+  await expect(page).toHaveURL(/\?tab=runtime$/);
+  // The header's Back is on the desktop shell only.
+  if (!testInfo.project.use.hasTouch) {
+    const back = page.getByRole("button", { name: "Go back" });
+    await back.click();
+    await expect(tab(/^Signals/)).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/\?tab=signals$/);
+    await back.click();
+    await expect(tab(/^Overview/)).toHaveAttribute("aria-selected", "true");
+    await expect(tile(page)).toBeVisible();
+  }
+
+  await page.goto("/dashboard/familiars/nova/analytics?tab=runtime", { waitUntil: "domcontentloaded" });
+  await expect(tab(/^Runtime/)).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+});
+
+test("reports and sessions share one card, with no Requests tab while nothing is open", async ({ page }) => {
+  await open(page);
+  const evidence = page.getByRole("tablist", { name: "Evidence" });
+  await expect(evidence.getByRole("tab")).toHaveText([/^Reports\s*3$/, /^Sessions\s*28$/]);
+  await evidence.getByRole("tab", { name: /^Sessions/ }).click();
+  await expect(page.getByRole("tabpanel", { name: /^Sessions/ })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: /^Reports/ })).toHaveCount(0);
+});
+
+test("the activity detail takes half a wide screen, and a day in it shows that day's sessions", async ({ page }, testInfo) => {
+  await open(page);
+  await page.getByRole("button", { name: "Expand the activity detail" }).click();
+  const panel = page.locator(".fa-pulse-panel");
+  await expect(panel).toBeVisible();
+  if (!testInfo.project.use.hasTouch) {
+    const width = page.viewportSize()!.width;
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(width / 2);
+    // Beside the stage, over none of it.
+    const stage = (await page.locator(".fa-stage").boundingBox())!;
+    expect(stage.x + stage.width).toBeLessThanOrEqual((await panel.boundingBox())!.x + 1);
+  }
+  await panel.getByRole("button", { name: /, 6 sessions$/ }).click();
+  await expect(page.locator(".fa-day-chip")).toContainText("6 sessions");
+  await expect(page.getByRole("tab", { name: /^Sessions/ })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator("[data-activity-toggle]")).toBeFocused();
+});
+
 test("nothing scrolls sideways, reduced motion is still, and the captures are taken", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Record the area's shape the first time it is drawn: an animated one grows into its last.
@@ -261,8 +314,7 @@ test("nothing scrolls sideways, reduced motion is still, and the captures are ta
   await page.getByRole("button", { name: "Expand the activity detail" }).click();
   await expect(page.getByTestId("familiar-activity-lattice")).toBeVisible();
   await page.screenshot({ path: join(dir, `familiar-activity-detail-${testInfo.project.name}-dark.png`), animations: "disabled" });
-  // The detail covers the tile's own toggle, so it is closed from its own header.
-  await page.getByRole("button", { name: "Collapse", exact: true }).click();
+  await page.getByRole("button", { name: "Close activity" }).click();
   await page.locator(".fa-trust-card").click();
   await expect(page.getByRole("dialog").locator(".fa-ring--lg .recharts-radial-bar-sector")).toHaveCount(1, { timeout: 30_000 });
   await page.screenshot({ path: join(dir, `familiar-trust-modal-${testInfo.project.name}-dark.png`), animations: "disabled" });

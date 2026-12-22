@@ -9173,7 +9173,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onDismiss={() => setThreadSignalReport(null)}
             onOpenDailyNote={openFamiliarDailyNote}
             onViewFull={() => {
-              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId });
+              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId, tab: "signals" });
               window.location.href = `/dashboard/familiars/${encodeURIComponent(threadSignalReport.familiarId)}/analytics?${params.toString()}`;
             }}
           />

@@ -90,7 +90,7 @@ assert.match(
 // promise a filter that does not exist, so weeks stay presentational.
 assert.match(
   lattice,
-  /className="fa-lattice__pulse-day focus-ring"[\s\S]{0,400}onClick=\{\(\) => onSelectDay\(day\)\}/,
+  /className="fa-lattice__pulse-day focus-ring"[\s\S]{0,520}onClick=\{\(\) => onSelectDay\(day\)\}/,
   "fortnight days are buttons that select the day",
 );
 assert.doesNotMatch(
