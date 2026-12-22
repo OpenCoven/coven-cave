@@ -240,8 +240,12 @@ button.familiar-mcp__server-trigger .ui-disclosure__action { background: transpa
 
 /* In a narrow column the name comes first and the health sits beneath it. */
 @container (max-width: 560px) {
-  .familiar-mcp__server-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: var(--space-1); }
+  .familiar-mcp__server-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-2); }
   .familiar-mcp__server-heading > .familiar-mcp__health { grid-column: 2; justify-self: start; }
+  /* A long name needs the room more than the button needs its icon. */
+  .familiar-mcp__server { column-gap: 0; }
+  .familiar-mcp__server-connect svg { display: none; }
+  button.familiar-mcp__server-trigger { padding-inline: var(--space-1) 0; gap: var(--space-1); }
 }
 
 .familiar-mcp__server-identity { display: grid; min-width: 0; line-height: 1.35; }

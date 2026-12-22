@@ -128,6 +128,8 @@ test.describe("phone", () => {
     await page.getByRole("button", { name: "Check server health" }).click();
     await expect(page.locator(".familiar-mcp__health").first()).toBeVisible();
     const name = page.locator(".familiar-mcp__server-name", { hasText: "Activepieces" });
+    // Fonts differ by system; the name needs room to spare, not an exact fit.
+    await name.evaluate((el) => { el.style.letterSpacing = "1px"; });
     await name.scrollIntoViewIfNeeded();
     expect((await name.boundingBox())!.height).toBeLessThan(30);
   });
