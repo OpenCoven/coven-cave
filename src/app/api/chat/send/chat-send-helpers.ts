@@ -543,6 +543,8 @@ export function finalizeRuntimeHandoff(
 export type ChatRunAdmission = {
   groupReply?: { roomId: string; runId: string };
   handle: ChatRunHandle | null;
+  /** The saved chat a message was sent to; absent for Cave's own hidden runs. */
+  sentToChat?: string;
   streamOwnsAdmission: boolean;
   transportRegistered: boolean;
 };

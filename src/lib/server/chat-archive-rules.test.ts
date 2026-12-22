@@ -342,6 +342,91 @@ test("an automatic reflection respects more time, a requested one does not need 
   assert.ok(await reflect("reflect-extended", "manual"));
 });
 
+// An automatic reflection lands seconds after a reply, long before the chat is
+// idle, so it is remembered and the list read files the chat once it is.
+const MINUTE = 60_000;
+const minutes = (count) => count / 1440;
+
+async function reflectedChat(id, options = {}) {
+  await chat(id, { days: minutes(1), ...options });
+  assert.equal(await reflect(id, "auto", daysAgo(minutes(1))), null, "not idle yet");
+}
+const later = async (id, count) => {
+  const row = (await poll()).payload.sessions.find((session) => session.id === id);
+  await sweepAutoArchive([row], await config.loadState(), new Date(Date.now() + count * MINUTE));
+};
+
+test("an automatic reflection archives its chat once it has been idle for 30 minutes", async () => {
+  await reflectedChat("auto-idle");
+  await later("auto-idle", 20);
+  assert.equal(await archived("auto-idle"), false, "still inside the wait");
+  await later("auto-idle", 31);
+  assert.equal(await archived("auto-idle"), true);
+});
+
+test("a chat with no reflection does not archive after 30 minutes", async () => {
+  await chat("auto-none", { days: minutes(1) });
+  await later("auto-none", 60);
+  assert.equal(await archived("auto-none"), false);
+});
+
+for (const [change, apply] of [
+  ["a new message", (id) => config.recordChatSendLocal(id)],
+  ["a pin, even one taken off again", async (id) => {
+    await config.setSessionPinnedLocal(id, true);
+    await config.setSessionPinnedLocal(id, false);
+  }],
+  ["a keep, even one taken off again", async (id) => {
+    await config.setSessionKeepLocal(id, true);
+    await config.setSessionKeepLocal(id, false);
+  }],
+  ["more time, even once it has run out", (id) => config.extendSessionAutoArchiveLocal(id, new Date(Date.now() + MINUTE).toISOString())],
+  ["a restore, even after its week of grace", (id) => config.summonSessionLocal(id)],
+]) {
+  test(`${change} cancels an automatic reflection's wait`, async () => {
+    const id = `auto-cancel-${change.split(" ")[1]}`;
+    await reflectedChat(id);
+    await apply(id);
+    await later(id, 8 * 24 * 60);
+    assert.equal(await archived(id), false);
+  });
+}
+
+for (const [reason, request, options] of [
+  ["asks a person for something", { requiresHumanAction: true }, {}],
+  ["is only a check part-way through", { trigger: "periodic" }, {}],
+  ["landed with the setting off", { policy: { ...POLICY, archiveOnReflection: false } }, {}],
+  ["landed on a chat that is waiting on a person", {}, { waiting: true }],
+]) {
+  test(`a reflection that ${reason} never archives later`, async () => {
+    const id = `auto-never-${reason.split(" ").at(-1)}-${reason.length}`;
+    await chat(id, { days: minutes(1), ...options });
+    await config.autoArchiveReflectedSessionLocal(id, {
+      trigger: "auto", policy: POLICY, lastActivityAt: daysAgo(minutes(1)), ...request,
+    });
+    await later(id, 60);
+    assert.equal(await archived(id), false);
+  });
+}
+
+test("a reflection that lands while a new reply is being written does not count", async () => {
+  await chat("auto-replying", { days: minutes(1) });
+  const run = registerChatRun(["auto-replying"], () => {});
+  assert.equal(await reflect("auto-replying", "auto", daysAgo(minutes(1))), null);
+  unregisterChatRun(run);
+  await later("auto-replying", 60);
+  assert.equal(await archived("auto-replying"), false);
+});
+
+test("turning the setting off stops a reflected chat from archiving", async () => {
+  await reflectedChat("auto-off");
+  const saved = await config.loadConfig();
+  await config.saveConfig({ ...saved, chatAutoArchive: { ...POLICY, archiveOnReflection: false } });
+  await later("auto-off", 60);
+  assert.equal(await archived("auto-off"), false);
+  await config.saveConfig({ ...saved, chatAutoArchive: POLICY });
+});
+
 // --- Restore ----------------------------------------------------------------
 
 test("a restored chat is listed again and is not swept straight back", async () => {
@@ -363,4 +448,27 @@ test("a chat Coven archived can be restored, and archived again", async () => {
   assert.equal(await listed("restore-daemon"), true, "restored");
   await patch(sessionRoute, "restore-daemon", { archived: true });
   assert.equal(await listed("restore-daemon"), false, "archived again");
+});
+
+test("a message sent to an archived chat brings it back, whoever archived it", async () => {
+  await chat("send-local", { days: 1 });
+  await patch(sessionRoute, "send-local", { archived: true });
+  assert.equal(await listed("send-local"), false);
+  await config.recordChatSendLocal("send-local");
+  assert.equal(await listed("send-local"), true);
+
+  await chat("send-daemon", { days: 1 });
+  daemonRows.push({
+    id: "send-daemon", project_root: root, harness: "claude", title: "Write to me", status: "completed",
+    exit_code: 0, archived_at: daysAgo(1), created_at: daysAgo(2), updated_at: daysAgo(1),
+  });
+  assert.equal(await listed("send-daemon"), false);
+  await config.recordChatSendLocal("send-daemon");
+  assert.equal(await listed("send-daemon"), true);
+});
+
+test("a message sent to an ordinary chat gives it no extra time", async () => {
+  await chat("send-ordinary", { days: 1 });
+  await config.recordChatSendLocal("send-ordinary");
+  assert.equal((await config.loadState()).sessionArchiveExtendedUntil["send-ordinary"], undefined);
 });

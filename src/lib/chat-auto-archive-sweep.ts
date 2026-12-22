@@ -75,6 +75,7 @@ export async function sweepAutoArchive(
       ...autoArchiveDecisions(rows, policy, {
         keep: state.sessionKeep,
         pinned: state.sessionPinned,
+        reflected: state.sessionReflected,
         extendedUntil: state.sessionArchiveExtendedUntil,
         now,
       }),

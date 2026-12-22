@@ -1013,6 +1013,7 @@ const STATE_MAPS = [
   "sessionKeep",
   "sessionPinned",
   "sessionRestored",
+  "sessionReflected",
   "sessionArchiveExtendedUntil",
   "sessionOwned",
   "sessionFlow",
@@ -1027,6 +1028,7 @@ const TIMESTAMP_STATE_MAPS = new Set<string>([
   "sessionKeep",
   "sessionPinned",
   "sessionRestored",
+  "sessionReflected",
   "sessionArchiveExtendedUntil",
   "sessionOwned",
 ]);
