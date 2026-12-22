@@ -423,9 +423,12 @@
 
   .shell-compact-nav .sidebar-minimal .sidebar-badge {
     position: absolute;
-    top: 0;
-    right: 0;
-    padding: 0 var(--space-1);
+    /* The 14px icon starts 13px down a 40px row: a 12px badge that sits on the
+       row's top edge clears it. */
+    top: -1px;
+    right: -1px;
+    padding: 0 3px;
+    line-height: 12px;
     background: var(--bg-elevated);
     color: var(--text-primary);
   }

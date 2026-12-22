@@ -313,6 +313,10 @@
 
 @container (max-width: 560px) {
   .familiar-tab__hero { flex-wrap: wrap; }
+  /* The actions take their own row. Sharing one with the text left it a single
+     word wide, and the three selects no room for their values. */
+  .familiar-tab__actions { flex: 1 0 100%; }
+  .familiar-tab__actions > button { flex: 1; }
   .familiar-tab__props {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -391,6 +395,11 @@
 
   .familiar-tab__cta {
     padding-block: var(--space-2);
+  }
+
+  .familiar-tab__actions > button,
+  .familiar-tab__props .standard-select-trigger {
+    min-height: var(--touch-target);
   }
 }
 
