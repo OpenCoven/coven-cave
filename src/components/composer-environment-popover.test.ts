@@ -26,13 +26,14 @@ assert.match(popover, /minWidth=\{240\}/, "keeps the HUD's 240px card width");
 assert.match(popover, /<PopoverLabel>Environment<\/PopoverLabel>/, "visible Environment eyebrow");
 assert.ok(
   (popover.match(/semantic="button"/g)?.length ?? 0) >= 4,
-  "rows are PopoverItem semantic=\"button\" (Changes · Branch · Commit or push · PR)",
+  "rows are PopoverItem semantic=\"button\" (Changes · Branch · Commit… · PR)",
 );
 assert.doesNotMatch(popover, /fetch\(/, "no fetch in the popover — the chip's hooks own the network");
 assert.doesNotMatch(popover, /useChangesSummary\(|useBranchPr\(/, "data arrives as props from useComposerContextActions, never a second poll");
 
 // Rows LAUNCH existing surfaces instead of duplicating them.
-assert.match(popover, /closeThen\(onOpenChanges\)/, "Changes and Commit-or-push rows open the code rail's Changes tab");
+assert.match(popover, /closeThen\(onOpenChanges\)/, "the Changes row opens the code rail's Changes tab");
+assert.match(popover, /closeThen\(onOpenCommit\)\}\s*>\s*Commit…\s*</, "the Commit row opens the stage-and-commit sheet (#7104)");
 assert.match(popover, /prRowAction\(pr\)/, "PR row resolved by the pure model (view when OPEN with a URL, else create)");
 assert.match(
   popover,
@@ -61,7 +62,7 @@ assert.match(popover, /onKeyDown=\{moveRowFocus\}/, "roving handler is on the po
 assert.match(popover, /Couldn't load changes/, "failed summary copy");
 assert.match(popover, /onSelect=\{\(\) => onReload\?\.\(\)\}/, "Retry re-reads the summary");
 assert.match(popover, /Not a git repository/, "non-repo roots get a static row");
-assert.match(popover, />\s*Commit or push\s*</, "commit row copy");
+assert.doesNotMatch(popover, />\s*Commit or push\s*</, "nothing here pushes, so no row says so");
 
 // Diffstat: sign in text, color from semantic tokens (never color alone).
 assert.match(popover, /composer-environment__additions[\s\S]*?\+\{totals\.additions\.toLocaleString\(\)\}/, "+N additions");
