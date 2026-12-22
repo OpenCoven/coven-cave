@@ -98,6 +98,43 @@ test("the archive is its own view, and a chat comes back with one press", async 
   await expect(rows(page).filter({ hasText: "Billing export bug" })).toBeVisible();
 });
 
+test("writing in an archived chat brings it back to the list", async ({ page }) => {
+  const state = await boot(page, OLD());
+  const at = ago(900);
+  await page.route("**/api/chat/conversation/**", (route) => route.fulfill({ json: {
+    ok: true, context: { task: null, github: [] },
+    conversation: { sessionId: "old-1", familiarId: "nova", activeLeafId: "a", turns: [
+      { id: "u", role: "user", text: "Why is the export short?", createdAt: at, parentId: null },
+      { id: "a", role: "assistant", text: "It skipped refunds.", createdAt: at, parentId: "u" },
+    ] },
+  } }));
+  // The server restores a chat when it accepts a message for it.
+  await page.route("**/api/chat/send", (route) => {
+    const { sessionId } = route.request().postDataJSON() as { sessionId: string };
+    state.live.push(...state.archived.filter((row) => row.id === sessionId).map((row) => ({ ...row, archived_at: null, updated_at: ago(0) })));
+    state.archived = state.archived.filter((row) => row.id !== sessionId);
+    const events = [{ kind: "session", sessionId }, { kind: "assistant_chunk", text: "Fixed now." }, { kind: "done", isError: false, sessionId }];
+    return route.fulfill({ contentType: "text/event-stream", body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+  });
+  await openList(page);
+  await showArchived(page);
+  await rows(page).filter({ hasText: "Billing export bug" }).click();
+  const main = page.getByTestId("chat-main");
+  // Send works at once: the archived chat keeps its own project.
+  await main.getByRole("textbox", { name: "Message", exact: true }).fill("Please fix it");
+  await main.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect(main.getByText("Fixed now.")).toBeVisible();
+  expect(state.archived.map((row) => row.id)).toEqual(["old-2"]);
+
+  // Back to the list in the same page: a reload would hide a stale list.
+  await page.goBack();
+  const back = page.getByRole("button", { name: "Back to chats" });
+  await expect(rows(page).first()).toBeVisible();
+  if (await back.isVisible()) await back.click();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).filter({ hasText: "Billing export bug" })).toBeVisible();
+});
+
 test("a search that finds nothing can look in the archive", async ({ page }) => {
   await boot(page, OLD());
   await openList(page);
