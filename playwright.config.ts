@@ -111,8 +111,10 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // chat has to work with a finger as well as a mouse.
 // chat-model-replaced joins too (#7192): the notice sits right above the phone
 // message box, and its buttons have to stay reachable there.
+// interface-polish joins too (#7195): the squeezed header, clipped titles and
+// small targets it guards only exist at phone width.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 

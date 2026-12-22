@@ -21,13 +21,15 @@ import { Popover } from "@/components/ui/popover";
 import { type WipLimits, wipState } from "@/lib/board-wip";
 import { sessionStatusTone, sessionStatusWord } from "@/lib/session-status";
 
-const COLUMNS: { id: CardStatus; label: string; hint: string }[] = [
-  { id: "backlog",  label: "Backlog",  hint: "Ideas and work not ready to dispatch." },
-  { id: "inbox",    label: "Inbox",    hint: "Ready for a familiar to pick up." },
-  { id: "running",  label: "Running",  hint: "In use by a familiar right now." },
-  { id: "review",   label: "Review",   hint: "Needs human or maintainer review." },
-  { id: "blocked",  label: "Blocked",  hint: "Waiting, failed, cancelled, or needs help." },
-  { id: "done",     label: "Done",     hint: "Completed work." },
+/** `hint` says what the column is for (its tooltip); `empty` is what an empty
+ *  column says, which must never read as if something were in it. */
+const COLUMNS: { id: CardStatus; label: string; hint: string; empty: string }[] = [
+  { id: "backlog",  label: "Backlog",  hint: "Ideas and work not ready to dispatch.", empty: "No ideas parked here." },
+  { id: "inbox",    label: "Inbox",    hint: "Ready for a familiar to pick up.", empty: "Nothing waiting to be picked up." },
+  { id: "running",  label: "Running",  hint: "In use by a familiar right now.", empty: "No familiar is working on a task." },
+  { id: "review",   label: "Review",   hint: "Needs human or maintainer review.", empty: "Nothing to review." },
+  { id: "blocked",  label: "Blocked",  hint: "Waiting, failed, cancelled, or needs help.", empty: "Nothing is blocked." },
+  { id: "done",     label: "Done",     hint: "Completed work.", empty: "No finished tasks yet." },
 ];
 
 const PRIORITIES: { id: CardPriority; label: string }[] = [
@@ -599,7 +601,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
                                   <span>Drop here</span>
                                 </>
                               ) : (
-                                <span>{col.hint}</span>
+                                <span>{col.empty}</span>
                               )}
                             </li>
                           )}

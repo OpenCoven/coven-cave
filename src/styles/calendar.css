@@ -98,6 +98,10 @@
   background: var(--accent-presence);
 }
 
+@media (pointer: coarse) {
+  .cal-projection-note > button { min-height: var(--touch-target); }
+}
+
 .cal-projection-note__link {
   border: 0;
   background: none;

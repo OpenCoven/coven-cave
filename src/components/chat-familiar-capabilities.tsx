@@ -154,7 +154,7 @@ function FamiliarIdentityHero({
         ) : null}
         {!settingsOpen ? <FamiliarBindingControls familiar={familiar} harnesses={harnesses} /> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="familiar-tab__actions flex shrink-0 items-center gap-2">
         {!settingsOpen ? <Button
           variant="secondary"
           size="sm"
