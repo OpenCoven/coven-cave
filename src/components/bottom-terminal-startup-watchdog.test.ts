@@ -31,6 +31,6 @@ assert.match(src, /\}, \[threadId, platform, pushToMirror, openFind, retryNonce,
 
 // ── The overlay shows the error + a Retry button (not just the spinner) ──────
 assert.match(src, /\{!ready && startError \?/, "the error state replaces the spinner overlay");
-assert.match(src, /onClick=\{retryStart\}[\s\S]*?Retry/, "the error overlay offers a Retry control");
+assert.match(src, /onClick=\{retryStart\}[\s\S]*?Reconnect\s*<\/button>/, "the error overlay offers a Reconnect control");
 
 console.log("bottom-terminal-startup-watchdog.test.ts: ok");
