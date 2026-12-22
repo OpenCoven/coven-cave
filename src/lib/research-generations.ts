@@ -13,6 +13,7 @@
  * an asynchronous kind.
  */
 
+import { caveResearchInfographic, caveResearchSocialThreads } from "./feature-flags.ts";
 import {
   elevenLabsDeliveryPreset,
   isValidElevenLabsModelId,
@@ -34,11 +35,15 @@ export const RESEARCH_GENERATION_KINDS = [
 export type ResearchGenerationKind = (typeof RESEARCH_GENERATION_KINDS)[number];
 
 /**
- * Kinds the Research page does not offer or list for now. Social threads stay
- * hidden until their drafts read well. Saved ones are kept, so emptying this
- * list, with the matching rule in research-room.css, brings them back.
+ * Kinds the Research page neither offers nor lists, because their flag is off.
+ * Saved ones are kept and come back with the flag.
  */
-export const RESEARCH_HIDDEN_GENERATION_KINDS: readonly ResearchGenerationKind[] = ["thread"];
+export function hiddenResearchGenerationKinds(): readonly ResearchGenerationKind[] {
+  const hidden: ResearchGenerationKind[] = [];
+  if (!caveResearchSocialThreads()) hidden.push("thread");
+  if (!caveResearchInfographic()) hidden.push("infographic");
+  return hidden;
+}
 
 export function isResearchGenerationKind(value: unknown): value is ResearchGenerationKind {
   return (RESEARCH_GENERATION_KINDS as readonly unknown[]).includes(value);
@@ -795,12 +800,8 @@ export async function listResearchGenerations(
   );
   const result = await readJson<ResearchGenerationListResponse>(response);
   if (!result.generations) return result;
-  return {
-    ...result,
-    generations: result.generations.filter(
-      ({ kind }) => !(RESEARCH_HIDDEN_GENERATION_KINDS as readonly string[]).includes(kind),
-    ),
-  };
+  const hidden: readonly string[] = hiddenResearchGenerationKinds();
+  return { ...result, generations: result.generations.filter(({ kind }) => !hidden.includes(kind)) };
 }
 
 async function mutateResearchGeneration<T>(

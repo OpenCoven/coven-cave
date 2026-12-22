@@ -685,16 +685,25 @@ test("client fetchers hit /api/research/generations with the expected shapes", a
   ]);
 });
 
-test("saved social threads stay out of the list, and other results pass through", async (t) => {
+test("saved social threads and infographics stay out of the list while their flags are off", async (t) => {
   const originalFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = originalFetch; });
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    delete process.env.NEXT_PUBLIC_CAVE_RESEARCH_SOCIAL_THREADS;
+    delete process.env.NEXT_PUBLIC_CAVE_RESEARCH_INFOGRAPHIC;
+  });
   const { listResearchGenerations } = await import("./research-generations.ts");
   const reply = (body: unknown) => {
     globalThis.fetch = (async () => Response.json(body)) as typeof fetch;
   };
-  reply({ ok: true, generations: [{ id: "a", kind: "thread" }, { id: "b", kind: "blog" }, { id: "c", kind: "podcast" }] });
+  reply({ ok: true, generations: [{ id: "a", kind: "thread" }, { id: "b", kind: "blog" }, { id: "c", kind: "podcast" }, { id: "d", kind: "infographic" }] });
   const listed = await listResearchGenerations("nova");
   assert.deepEqual(listed.generations?.map(({ id }) => id), ["b", "c"]);
+  // Each flag brings back its own format, saved drafts included.
+  process.env.NEXT_PUBLIC_CAVE_RESEARCH_SOCIAL_THREADS = "1";
+  assert.deepEqual((await listResearchGenerations("nova")).generations?.map(({ id }) => id), ["a", "b", "c"]);
+  process.env.NEXT_PUBLIC_CAVE_RESEARCH_INFOGRAPHIC = "1";
+  assert.deepEqual((await listResearchGenerations("nova")).generations?.map(({ id }) => id), ["a", "b", "c", "d"]);
   reply({ ok: false, error: "nope" });
   assert.deepEqual(await listResearchGenerations("nova"), { ok: false, error: "nope" });
 });

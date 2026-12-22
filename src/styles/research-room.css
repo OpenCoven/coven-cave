@@ -406,6 +406,7 @@
   .research-bound-meter, .research-output-shelf { grid-template-columns: 1fr; }
 }
 
-/* Social threads are hidden until their drafts read well; saved ones are kept.
-   Pairs with RESEARCH_HIDDEN_GENERATION_KINDS in research-generations.ts. */
-.research-studio-card[data-kind="thread"] { display: none; }
+/* Studio formats whose flag is off (hiddenResearchGenerationKinds). The package
+   draws every format card, so the host hides them from around it. */
+[data-hidden-formats~="thread"] .research-studio-card[data-kind="thread"],
+[data-hidden-formats~="infographic"] .research-studio-card[data-kind="infographic"] { display: none; }
