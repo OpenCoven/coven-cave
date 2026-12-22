@@ -238,7 +238,7 @@ export function ChatSettingsView() {
           ) : null}
           <div className="familiar-studio-columns">
             <section className="familiar-studio-card chat-settings__card" aria-labelledby={`${id}-archive`}>
-              <CardHead id={`${id}-archive`} title="Auto-archive" hint="Moves finished chats out of the list. A chat marked keep always stays.">
+              <CardHead id={`${id}-archive`} title="Auto-archive" hint="Moves finished chats to the archive. Kept and pinned chats always stay.">
                 <PolicySwitch label="Auto-archive" checked={policy.enabled} onChange={(enabled) => update({ enabled })} />
               </CardHead>
               {policy.enabled ? (
