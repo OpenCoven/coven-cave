@@ -219,6 +219,11 @@ html[data-backdrop-on] .home-dash__crown { display: none; }
 .home-dash__composer:has(.cave-composer-edge-actions:not(:empty)) {
   padding-top: calc(var(--touch-target) / 2 + var(--space-2));
 }
+/* Under a notice the message box keeps that room itself (issue 7163), so the
+   notice sits at the page's normal distance from the heading. */
+.home-dash__composer:has(.cave-composer-dock > * + .cave-composer-shell) {
+  padding-top: 0;
+}
 
 /* The board scrolls and is a size container. Neither reaches
    the pickers: ui/popover portals to document.body, so it is neither clipped
