@@ -4677,6 +4677,7 @@ export function Workspace() {
     .map((request) => ({
       id: workspacePaneRequestKey(request),
       title: splitTargetTitle(request),
+      activationRequest: request.pageId === "browser" ? browserNavigationQueue[0]?.id : undefined,
       content: renderPaneRequest(request, () => closeSplitTile(workspacePaneRequestKey(request))),
     }))
     .filter((tile) => tile.content != null);
