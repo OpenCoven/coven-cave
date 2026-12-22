@@ -88,14 +88,22 @@ const grip = (page: Page) => page.getByRole("separator", { name: "Resize the ter
 const height = async (page: Page) => Math.round((await panel(page).boundingBox())!.height);
 const output = (page: Page) => page.getByRole("region", { name: "Terminal output" });
 
+/** What overlaps or runs off the screen, measured in one frame. */
+const layoutProblems = (page: Page) => page.evaluate(() => {
+  const rect = (selector: string) => Array.from(document.querySelectorAll(selector)).find((el) => el.getClientRects().length)!.getBoundingClientRect();
+  const dock = rect(".cave-composer-dock");
+  const box = rect('[aria-label="Chat terminal"]');
+  return [
+    dock.top < 0 && "the composer starts off screen",
+    dock.bottom > box.top + 1 && "the terminal covers the composer",
+    box.bottom > innerHeight + 1 && "the terminal runs off screen",
+  ].filter(Boolean);
+});
+
 async function expectComposerClear(page: Page) {
-  const dock = (await page.locator(".cave-composer-dock:visible").boundingBox())!;
   const input = page.locator(".cave-composer-input:visible");
-  const box = (await panel(page).boundingBox())!;
-  const view = page.viewportSize()!;
-  expect(dock.y, "the composer starts on screen").toBeGreaterThanOrEqual(0);
-  expect(dock.y + dock.height, "the terminal starts below the composer").toBeLessThanOrEqual(box.y + 1);
-  expect(box.y + box.height).toBeLessThanOrEqual(view.height + 1);
+  // WebKit can paint a key's or a resize's new height a frame later.
+  await expect.poll(() => layoutProblems(page)).toEqual([]);
   await input.click();
   await input.fill("still here");
   await expect(input).toHaveValue("still here");
@@ -120,7 +128,7 @@ test("the terminal can be made taller and shorter, and keeps the height you chos
   await grip(page).focus();
   const dragged = await height(page);
   await page.keyboard.press("ArrowDown");
-  expect(await height(page)).toBe(dragged - 16);
+  await expect.poll(() => height(page)).toBe(dragged - 16);
   await expect(grip(page)).toHaveAttribute("aria-valuenow", String(dragged - 16));
 
   await page.reload();
@@ -139,15 +147,13 @@ test("at its tallest, and in a short window, the terminal leaves the composer us
   await toggle(page).click();
   await expect(output(page)).toContainText("shell for");
   await grip(page).focus();
+  const before = await height(page);
   await page.keyboard.press("End");
+  await expect.poll(() => height(page), "End makes it taller").toBeGreaterThan(before);
   await expectComposerClear(page);
 
   const view = page.viewportSize()!;
   await page.setViewportSize({ width: view.width, height: 460 });
-  await expect.poll(async () => {
-    const dock = (await page.locator(".cave-composer-dock:visible").boundingBox())!;
-    return dock.y >= 0 && dock.y + dock.height <= (await panel(page).boundingBox())!.y + 1;
-  }).toBe(true);
   await expectComposerClear(page);
 
   // The taller choice comes back with the room.
@@ -156,10 +162,7 @@ test("at its tallest, and in a short window, the terminal leaves the composer us
 
   // A long draft makes the composer grow, and the terminal gives way.
   await page.locator(".cave-composer-input:visible").fill(Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n"));
-  await expect.poll(async () => {
-    const dock = (await page.locator(".cave-composer-dock:visible").boundingBox())!;
-    return dock.y >= 0 && dock.y + dock.height <= (await panel(page).boundingBox())!.y + 1;
-  }).toBe(true);
+  await expect.poll(() => layoutProblems(page)).toEqual([]);
 });
 
 test("a terminal that cannot start says why, and Reconnect starts it", async ({ page, isMobile }) => {
