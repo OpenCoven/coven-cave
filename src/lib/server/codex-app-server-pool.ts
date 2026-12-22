@@ -123,6 +123,19 @@ function parseBoundedInt(raw: string | undefined, fallback: number, min: number,
   return Math.max(min, Math.min(max, parsed));
 }
 
+function isSensitiveEnvKey(key: string): boolean {
+  const normalized = key.trim().toUpperCase();
+  return (
+    normalized === "ANTHROPIC_API_KEY" ||
+    normalized === "OPENAI_API_KEY" ||
+    normalized === "CODEX_API_KEY" ||
+    normalized.endsWith("_API_KEY") ||
+    normalized.endsWith("_TOKEN") ||
+    normalized.endsWith("_SECRET") ||
+    normalized.endsWith("_PASSWORD")
+  );
+}
+
 function hashEnv(env: Record<string, string | undefined>): string {
   const hash = createHash("sha256");
   for (const key of Object.keys(env).sort()) {
@@ -130,7 +143,7 @@ function hashEnv(env: Record<string, string | undefined>): string {
     if (value === undefined) continue;
     hash.update(key);
     hash.update("=");
-    hash.update(value);
+    hash.update(isSensitiveEnvKey(key) ? "[REDACTED_SECRET]" : value);
     hash.update("\0");
   }
   return hash.digest("hex");
