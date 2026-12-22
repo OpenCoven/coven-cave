@@ -1258,6 +1258,7 @@ export const SUITES = {
     "src/components/chat-spec-card-wiring.test.ts",
     "src/components/chat-markdown-reader.test.ts",
     "src/lib/file-ref-open.test.ts",
+    "src/lib/chat-file-target.test.ts",
     "src/lib/gh-card-commands.test.ts",
     "src/lib/gh-review-draft.test.ts",
     "src/components/skill-stage-card.test.tsx",

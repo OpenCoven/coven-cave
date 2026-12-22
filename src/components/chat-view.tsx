@@ -386,8 +386,8 @@ import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
 import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
-import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
-import { joinProjectPath } from "@/components/message-dom-wiring";
+import { ChatFileReader } from "@/components/chat-file-reader";
+import { chatFileTarget, type ChatFileTarget } from "@/lib/chat-file-target";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
@@ -4084,32 +4084,26 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     [fileRefIndex, transcriptFileRoot],
   );
 
-  // A `.md` ref reads in the chat's own Markdown reader rather than the Code
-  // workspace (Val, 2026-08-20): docs are read, not edited, at the moment they
-  // are cited. The wiring event is cancelable, so claiming it here is what
-  // keeps every other surface on the Code route — and a path this transcript
-  // cannot resolve stays unclaimed and falls through to that route too.
-  const [documentTarget, setDocumentTarget] = useState<ChatFileReaderTarget | null>(null);
+  // A file named or changed in this chat opens here, not in the Code workspace
+  // (Val, 2026-08-20 for documents; #7104 for every file, since a released
+  // build has no Code workspace). The event is cancelable, so claiming it is
+  // what keeps every other surface on the Code route.
+  const [documentTarget, setDocumentTarget] = useState<ChatFileTarget | null>(null);
   useEffect(() => {
-    const onOpenDocument = (event: Event) => {
+    const onOpenFile = (event: Event) => {
       // A second transcript (the right-hand chat panel) listens too; the first
       // to claim it wins, so two readers never stack over one click.
       if (event.defaultPrevented) return;
-      const detail = (event as CustomEvent<{ path?: string; line?: number }>).detail;
-      const path = typeof detail?.path === "string" ? detail.path : null;
-      if (!path || !transcriptFileRoot || fileRefIndex?.root !== transcriptFileRoot) return;
-      const rel = resolveFileRefTarget({ path }, transcriptFileRoot, fileRefIndex.files);
-      if (!rel) return;
+      const detail = (event as CustomEvent<{ path?: string; line?: number; view?: "changes" }>).detail;
+      const files = fileRefIndex?.root === transcriptFileRoot ? fileRefIndex?.files : null;
+      const target = typeof detail?.path === "string" ? chatFileTarget(detail.path, transcriptFileRoot, files) : null;
+      if (!target) return;
       event.preventDefault();
-      setDocumentTarget({
-        path: rel,
-        absPath: joinProjectPath(transcriptFileRoot, rel),
-        line: typeof detail?.line === "number" ? detail.line : undefined,
-      });
+      setDocumentTarget({ ...target, view: detail.view, line: typeof detail.line === "number" ? detail.line : undefined });
     };
-    window.addEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
+    window.addEventListener("cave:open-chat-file", onOpenFile as EventListener);
     return () => {
-      window.removeEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
+      window.removeEventListener("cave:open-chat-file", onOpenFile as EventListener);
     };
   }, [transcriptFileRoot, fileRefIndex]);
 
@@ -9216,6 +9210,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       {documentTarget ? (
         <ChatFileReader
           target={documentTarget}
+          familiarId={familiar.id}
           onClose={() => setDocumentTarget(null)}
           onOpenUrl={onOpenUrl}
         />
@@ -10572,7 +10567,7 @@ function TurnRowImpl({
                       aria-label={`Review all ${editedFiles.length} changed files in the Changes tab`}
                       onClick={() =>
                         window.dispatchEvent(
-                          new CustomEvent("cave:open-file-diff", { detail: { path: editedFiles[0] } }),
+                          new CustomEvent("cave:changes-open"),
                         )
                       }
                     >
