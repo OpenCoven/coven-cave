@@ -134,7 +134,7 @@ export const ACTIVE_SESSION_STATUSES: ReadonlySet<string> = new Set([
   "waiting",
 ]);
 
-export type AutoArchiveReason = "external" | "idle";
+export type AutoArchiveReason = "external" | "idle" | "reflected";
 
 export type AutoArchiveDecision = {
   sessionId: string;
@@ -148,6 +148,8 @@ export type AutoArchiveContext = {
   pinned?: Record<string, string>;
   /** Per-session extension deadlines: id → ISO auto-archive-not-before. */
   extendedUntil: Record<string, string>;
+  /** Sessions an automatic reflection wrapped up: id → ISO landed-at. */
+  reflected?: Record<string, string>;
   now: Date;
 };
 
@@ -202,7 +204,7 @@ export function autoArchiveDecisions(
   context: AutoArchiveContext,
 ): AutoArchiveDecision[] {
   if (!policy.enabled) return [];
-  if (policy.externalAfterDays === 0 && policy.idleAfterDays === 0) return [];
+  if (policy.externalAfterDays === 0 && policy.idleAfterDays === 0 && !policy.archiveOnReflection) return [];
 
   const decisions: AutoArchiveDecision[] = [];
   for (const row of rows) {
@@ -213,6 +215,14 @@ export function autoArchiveDecisions(
     const idle = daysIdle(row, context.now);
     if (idle == null) continue;
 
+    if (
+      policy.archiveOnReflection &&
+      context.reflected?.[row.id] &&
+      idle * DAY_MS >= REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS
+    ) {
+      decisions.push({ sessionId: row.id, reason: "reflected" });
+      continue;
+    }
     if (
       policy.externalAfterDays > 0 &&
       sessionCreatedExternally(row) &&
@@ -265,7 +275,8 @@ export const REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS = 30 * 60 * 1000;
  * automatically. `periodic` reports are mid-flight health checks — they never
  * archive. `auto` reports only archive threads already idle for
  * REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS (unknown last activity = keep the
- * thread); `manual` reflections are an explicit wrap-up gesture and archive
+ * thread; one still inside the wait is filed later, see
+ * autoArchiveReflectedSessionLocal); `manual` reflections are an explicit wrap-up gesture and archive
  * immediately, so only they pass an extension window. Kept, pinned, replying,
  * waiting and already-archived sessions are left alone whatever the trigger.
  */

@@ -29,6 +29,7 @@ try {
     sessionKeep: {},
     sessionPinned: {},
     sessionRestored: {},
+    sessionReflected: {},
     sessionArchiveExtendedUntil: {},
     sessionOwned: {},
     sessionFlow: {},
@@ -849,6 +850,12 @@ try {
   // Summon grace timestamps vary per run; the shape checks above cover them.
   delete rawState.sessionArchiveExtendedUntil;
   assert.ok(Number.isFinite(Date.parse(rawState.sessionRestored["session-1"])), "a restore is remembered, to outlast Coven's own archive stamp");
+  assert.deepEqual(
+    Object.keys(rawState.sessionReflected),
+    ["reflect-policy-gated"],
+    "only the automatic reflection that landed too soon is remembered, not a refused, periodic or requested one",
+  );
+  delete rawState.sessionReflected;
   delete rawState.sessionRestored;
   assert.ok(
     Object.values(rawState.sessionTitleRevision).every(

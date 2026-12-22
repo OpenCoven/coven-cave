@@ -18,7 +18,7 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { NextResponse } from "next/server";
 import { resolveBackspaces, stripAnsi } from "@/lib/ansi";
-import { bindingFor, loadConfig, recordSessionFamiliar } from "@/lib/cave-config";
+import { bindingFor, loadConfig, recordChatSendLocal, recordSessionFamiliar } from "@/lib/cave-config";
 import { chatSummaryTitle, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
 
 import {
@@ -412,6 +412,13 @@ async function postChat(
         console.warn("[group-chat] could not record reply refusal", error);
       }
     }
+    // An accepted message makes the chat active again (#7104). A failure here
+    // must not cost the person the reply that is already running.
+    if (response.ok && admission.sentToChat) {
+      await recordChatSendLocal(admission.sentToChat).catch((error) => {
+        console.warn("[chat] could not mark the chat active again", error);
+      });
+    }
     return response;
   } finally {
     if (!admission.streamOwnsAdmission && admission.handle) unregisterChatRun(admission.handle);
@@ -615,6 +622,7 @@ async function postAdmittedChat(
       error: "This chat is still running an earlier turn. Wait for it to finish, or stop it, then send again.",
     }, { status: 409 });
   }
+  if (existingConversation && !surfaceOrigin && !metaRun) admission.sentToChat = body.sessionId;
   // Persisted transcripts keep metadata plus a durable store id; base64
   // payloads stay out of the conversation JSON. Reloads and retries can then
   // render images/media or rematerialize source files for a local harness.
