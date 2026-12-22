@@ -229,7 +229,7 @@ for (const [name, versions] of nativeVersions) {
 // Security floors for the dependency families used by Cave (#6139, #6264). Check
 // every resolved copy, not just direct dependencies or override declarations.
 const securityFloors = {
-  "vite": "8.1.6", // GHSA-698v-4r3x-3vcv
+  "vite": "8.1.7", // GHSA-698v-4r3x-3vcv, GHSA-p4f5-76q4-ffq7
   "dompurify": "3.4.17", // GHSA-6688-9rhm-gjv2, GHSA-p98j-92pf-mc4p, GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr
   "next": "16.4.1", // GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, GHSA-p3m5-59mp-jv5r
   "@vitest/mocker": "4.1.12", // GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp
