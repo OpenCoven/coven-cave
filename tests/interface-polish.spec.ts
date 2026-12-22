@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { holdMilestoneToast } from "./fixtures/inbox-toast";
 import { openProjectsPage, projectRow } from "./fixtures/projects-page";
 
 // Layouts a source check cannot see (#7195): text squeezed to a word per line,
@@ -136,11 +137,15 @@ test("Marketplace filters say what they filter, and search fills its row", async
 
 test("phone notifications show one at a time, and a pin takes a finger-sized tap", async ({ page }) => {
   test.skip(!isPhone(page), "The larger hit area is for touch.");
+  // Only these three: the shared test server must not add milestones of its own.
+  await page.route("**/api/milestones**", (route) => route.abort());
+  const release = await holdMilestoneToast(page, ["Circle of three", "Three-day rhythm"]);
   await openProjectsPage(page);
   const row = projectRow(page, "Atlas");
   const pin = row.getByRole("button", { name: "Pin Atlas" });
   await expect(pin).toBeVisible();
-  // The fixture earns three milestones. One card shows at a time on a phone.
+  // Three arrive together. One card shows at a time on a phone.
+  release();
   const cards = page.locator(".inbox-toast-card");
   await expect(cards).toHaveCount(1);
   await expect(page.getByText("+2 more in the bell")).toBeVisible();
