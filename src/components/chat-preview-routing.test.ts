@@ -42,3 +42,11 @@ test("expand opens the current page in Cave without the chat split", () => {
   assert.ok(pane.includes("onOpenDedicated(activeUrl)"));
   assert.match(workspace, /onOpenDedicated=.*instanceId === instanceId[\s\S]{0,100}closeSplit\(\);\s*openUrlInAppBrowser\(url\)/);
 });
+
+test("each queued chat navigation selects the Browser tab on narrow hosts", () => {
+  const host = readFileSync(new URL("./detail-split-host.tsx", import.meta.url), "utf8");
+  assert.ok(workspace.includes('activationRequest: request.pageId === "browser" ? browserNavigationQueue[0]?.id : undefined'));
+  assert.ok(host.includes('presentation === "tabs" && destinationId && activationRequest != null'));
+  assert.ok(host.includes("setActiveTileId(destinationId)"));
+  assert.ok(host.includes("[presentation, destinationId, activationRequest]"));
+});
