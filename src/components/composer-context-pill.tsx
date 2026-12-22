@@ -65,6 +65,9 @@ export type ComposerContextProps = {
   showProject?: boolean;
   allowNoProject?: boolean;
   projectOpenRequest?: number;
+  /** A new object opens the Model menu from another control in the chat. The
+   *  menu sits by that control when the model chip is folded away. */
+  modelMenuRequest?: { from: HTMLElement } | null;
   onRequestProjectActor?: () => void;
   familiarId?: string | null;
   /** From the caller's useProjects(); either creator enables the "Add project…" row. */
@@ -317,6 +320,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
   const branchRef = useRef<HTMLButtonElement | null>(null);
   const runtimeRef = useRef<HTMLButtonElement | null>(null);
   const modelRef = useRef<HTMLButtonElement | null>(null);
+  const modelMenuFromRef = useRef<HTMLElement | null>(null);
+  const [modelMenuRequested, setModelMenuRequested] = useState(false);
   // One stable anchor per control family: the chips are data-driven, so their
   // refs cannot be declared up front like the fixed chips above.
   const controlAnchors = useRef(new Map<ModelControlFamily, RefObject<HTMLButtonElement | null>>());
@@ -335,6 +340,15 @@ export function ComposerContextChips(props: ComposerContextProps) {
       setMenu("project");
     }
   }, [props.projectOpenRequest]);
+  useLayoutEffect(() => {
+    const from = props.modelMenuRequest?.from;
+    if (!from) return;
+    const chip = modelRef.current;
+    if (chip?.getClientRects().length) chip.focus();
+    modelMenuFromRef.current = chip?.getClientRects().length ? chip : from;
+    setModelMenuRequested(true);
+    setMenu("model");
+  }, [props.modelMenuRequest]);
   const projectLabel = context.selectedProjectLabel;
   const projectAccess = context.selectedProject?.access
     ? projectAccessLabel(context.selectedProject.access)
@@ -574,8 +588,11 @@ export function ComposerContextChips(props: ComposerContextProps) {
       />
       <ComposerModelPopover
         open={menu === "model"}
-        onOpenChange={(open) => setMenu(open ? "model" : null)}
-        anchorRef={modelRef}
+        onOpenChange={(open) => {
+          setMenu(open ? "model" : null);
+          if (!open) setModelMenuRequested(false);
+        }}
+        anchorRef={modelMenuRequested ? modelMenuFromRef : modelRef}
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         modelValue={context.config.modelValue}

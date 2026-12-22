@@ -157,6 +157,15 @@ export function lastReportedRuntimeModels(
     ?.map((model) => ({ ...model, ...(model.efforts ? { efforts: [...model.efforts] } : {}) }));
 }
 
+/** The model this runtime lists as its current default, or null when it lists
+ * none. Uses the last list when there is one, so a send rarely waits. */
+export async function listedRuntimeDefaultModel(runtime: string, familiarId?: string | null): Promise<string | null> {
+  const models = lastReportedRuntimeModels(runtime, familiarId)
+    ?? (await listRuntimeModelInventory(runtime, familiarId).catch(() => null))?.models
+    ?? [];
+  return models.find((model) => model.runtimeDefault)?.id ?? null;
+}
+
 function rememberReportedModels(runtime: string, familiarId: string | null | undefined, models: RuntimeModelOption[]): void {
   const key = reportedKey(runtime, familiarId);
   lastReportedModels.delete(key);

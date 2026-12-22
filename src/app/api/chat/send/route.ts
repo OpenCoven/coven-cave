@@ -85,7 +85,8 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
-import { lastReportedRuntimeModels, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { lastReportedRuntimeModels, listedRuntimeDefaultModel, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { modelReplacementMessage } from "@/lib/chat-model-replacement";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -1557,13 +1558,17 @@ async function postAdmittedChat(
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
-  const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
-    body,
-    config,
-    binding,
-    existingConversation,
-    modelForwardingEnabled,
-  });
+  const modelResolution = { body, config, binding, existingConversation, modelForwardingEnabled };
+  let resolvedModel = resolveSendModelMetadata(modelResolution);
+  // A saved model this runtime can't run is replaced by the runtime's listed
+  // default, by name, so the turn runs the model the message box shows (#7192).
+  if (resolvedModel.modelState.replacedModel && !resolvedModel.desiredModel && body.modelOverride == null && !sshRuntime) {
+    resolvedModel = resolveSendModelMetadata({
+      ...modelResolution,
+      runtimeDefaultModel: await listedRuntimeDefaultModel(binding.harness, body.familiarId),
+    });
+  }
+  const { desiredModel, modelState } = resolvedModel;
   const inferenceLaunch = resolveInferenceLaunchPlan({
     routes: config.inferenceRoutes,
     binding,
@@ -1615,20 +1620,7 @@ async function postAdmittedChat(
     modelState,
     harness: binding.harness,
     modelForwardingEnabled,
-    invalidSavedModel,
-    suppressedSavedModel,
   });
-  if (savedModelRejection === "invalid") {
-    return NextResponse.json({
-      ok: false,
-      code: "invalid_saved_model",
-      harness: binding.harness,
-      error: "The saved model selection is not safe for launch.",
-      desiredModel,
-      modelApplicationState: "rejected",
-      modelApplicationReason: "The saved model id failed launch-boundary validation.",
-    }, { status: 400 });
-  }
   // Codex local mode (#6049): the server, the model and its tool support are
   // checked before anything spawns. A session that cannot run locally stops
   // here with what to do; it never falls back to cloud Codex. Both transports
@@ -2682,6 +2674,7 @@ async function postAdmittedChat(
           id === "runtime-process" ||
           id === "runtime-launch-diagnostics" ||
           id === "runtime-grants" ||
+          id === "model-replaced" ||
           id === "runtime-write-denied" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
@@ -2713,6 +2706,8 @@ async function postAdmittedChat(
       };
 
       push({ kind: "user", text: promptText });
+      const replacement = modelReplacementMessage(modelState);
+      if (replacement) pushProgress("model-replaced", "Model changed", "notice", replacement);
       if (omittedGrantCount > 0) {
         pushProgress(
           "runtime-grants",
