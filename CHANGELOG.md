@@ -7,6 +7,61 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+## [0.5.27] - 2026-12-22
+
+> Warm Claude and Codex worker pools make replies start in milliseconds under a bounded memory governor, chat links open beside the conversation, and chat recovery handles unavailable models and idle archiving cleanly.
+
+Patch release on top of v0.5.26. Headline: **persistent warm worker pools**
+for Coven/Claude (`--stream-json-input`, #7157) and Codex (`app-server --stdio`,
+#7158, #7182) cut per-turn startup overhead under a unified cross-pool memory
+and slot governor (#7184), while SQLite search indexing bounds its page cache
+and trims memory after bulk syncs (#7185). **Chat links now open beside the
+conversation** with a dedicated Cave Browser option (#7175), **Projects** gets a
+quieter list and folder-first creation (#7167), and **chat lifecycle & phone
+layouts** receive focused reliability and polish fixes (#7177, #7189, #7191,
+#7193, #7197, #7200).
+
+### Added
+- **Open chat links beside the conversation** (#7175). Links in chat can open
+  in a side pane next to the thread or in a dedicated Cave Browser.
+- **Persistent warm harness worker pools with cross-pool governance** (#7157,
+  #7158, #7182, #7184). Keeps warm `coven --stream-json-input` and Codex
+  `app-server --stdio` workers ready (including `codex-cli 0.179.x` bootstrap
+  schema and collab tool support) under a unified slot and RSS memory governor.
+- **Linux AppImage launch diagnostics** (#7166). Verifies the required Linux
+  AppImage library and explains launch recovery clearly when missing.
+
+### Changed
+- **Projects** (#7167). Refreshes the Projects view with a calmer empty state,
+  quieter list, folder-first New project flow, and an access-first header.
+- **Chat titles, archiving, and runtime recovery** (#7177, #7189, #7191,
+  #7193). Explains runtime refusals with working next steps, keeps short chat
+  names current, brings back archived chats you write into while auto-archiving
+  idle reflected chats, and replaces unavailable saved models while telling you
+  why.
+- **Research Desk** (#7171, #7190). Pins `@opencoven/research` v0.2.5 for
+  clearer per-action **Use in** buttons and results on Resources.
+- **Bounded SQLite search memory** (#7185). Caps SQLite search index page
+  cache size and shrinks retained memory after bulk conversation syncs.
+- **Phone layouts and starter cards** (#7162, #7188, #7197). Lets first-chat
+  starter cards hold their own text, keeps the phone Tools row clear of
+  composer notices, and refines touch targets, sidebar counts, and labels.
+- **README screenshots and CI reliability** (#7161, #7186, #7187). Refreshes
+  README screenshots from `v0.5.26`, fixes nightly validation commit/chart
+  checks, and lets "Rerun failed jobs" resolve the shared browser bundle.
+
+### Fixed
+- **WebKit chat picture layout lag** (#7200). Stops chat images from slowing
+  every layout pass in WebKit.
+
+### Security
+- **Bump `vite` override to `8.1.7`** (#7196). Resolves Dependabot alert #94
+  (`GHSA-p4f5-76q4-ffq7` / `CVE-2026-140097`) and ratchets the `vite` security
+  floor in `scripts/dependency-policy.test.mjs`.
+- **Workflow cache hardening** (#7040). Addresses code scanning alert #297
+  (cache poisoning via execution of untrusted code).
+
+
 ## [0.5.26] - 2026-12-18
 
 > Chats open fast and never freeze, New chat starts from your familiars, and the desktop window gives its title row back to the page.

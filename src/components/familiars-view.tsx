@@ -307,7 +307,7 @@ export function FamiliarsView({
 
   return (
     <div className="familiars-view flex h-full min-h-0 flex-col bg-[var(--bg-base)]">
-      <header className="shrink-0 border-b border-[var(--border-hairline)] px-4 py-3">
+      <header className="familiars-view__head shrink-0 border-b border-[var(--border-hairline)] px-4 py-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="familiars-view__wordmark">Familiars</h1>
@@ -369,7 +369,7 @@ export function FamiliarsView({
             onClick={() => requestGlobalSearch("type:familiar")}
             aria-label="Search all familiars globally"
             title="Search all familiars globally (type:familiar)"
-            className="focus-ring ml-2 shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="focus-ring shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             Search across Cave
           </button>

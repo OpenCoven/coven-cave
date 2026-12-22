@@ -124,7 +124,11 @@
 .familiars-view__card-status:empty { display: none; }
 .familiars-view__card .familiars-view__stat-value { text-shadow: none; font-variant-numeric: tabular-nums; }
 .familiars-view__tagline { font-family: var(--font-sans); letter-spacing: normal; text-transform: none; }
-.familiars-view__card-footer a { min-height: var(--touch-target); display: inline-flex; align-items: center; }
+.familiars-view__card-footer a { min-height: 28px; display: inline-flex; align-items: center; }
+@media (pointer: coarse) {
+  .familiars-view__card-footer a,
+  .familiars-view__head button { min-height: var(--touch-target); }
+}
 
  /* Detail-panel nameplate — the share card's halftone strip, theme-aware. */
 .familiars-view__nameplate {

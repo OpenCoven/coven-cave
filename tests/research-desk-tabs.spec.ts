@@ -1688,6 +1688,28 @@ test.describe("research desk tabs", () => {
     await expect(moved.locator(".research-res-card__note")).toHaveText(`Added to “${RUNNING_MISSION.title}”.`);
   });
 
+  test("each Use in… button names its link, and its list exists only while open (cave#7174)", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const res = page.locator(".research-res");
+    const triggers = res.getByRole("button", { name: /^Use in… “.+”$/ });
+    await expect(triggers.nth(1)).toBeVisible();
+    const names = await triggers.evaluateAll((all) => all.map((button) => button.getAttribute("aria-label")));
+    expect(new Set(names).size).toBe(names.length);
+
+    const lists = page.getByRole("group", { name: "Runs" });
+    await expect(lists).toHaveCount(0);
+    await triggers.first().click();
+    await expect(lists).toHaveCount(1);
+    await expect(lists.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lists).toHaveCount(0);
+    await expect(triggers.first()).toBeFocused();
+
+    await res.getByRole("button", { name: "Add links" }).click();
+    await expect(res.locator("#research-resource-use-in")).toHaveAccessibleDescription("Just save for now");
+  });
+
   test("inside an open link, Use in… is reachable by keyboard and Escape closes only the list (cave#7169)", async ({ page }) => {
     await openResearchDesk(page);
     await deskTab(page, /^Resources/).click();
@@ -1740,7 +1762,7 @@ test.describe("research desk tabs", () => {
 
     const uncited = res.getByRole("region", { name: "Not used yet resources" });
     const used = res.getByRole("region", { name: "Used in runs resources" });
-    await expect(uncited.getByRole("button", { name: /acme\/vector-bench/ })).toBeVisible();
+    await expect(uncited.getByRole("button", { name: /^acme\/vector-bench/ })).toBeVisible();
     await expect(used).toContainText("Qdrant guide");
     await expect(used).toContainText("Efficient ANN search");
     await expect(used.locator(".research-res-card", { hasText: "Qdrant guide" })).toContainText("Used in 1 run");
@@ -1957,7 +1979,7 @@ test.describe("research desk tabs", () => {
     expect(await reader.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
 
     // cave#7169: the run is named at the moment of use, not taken from the Desk.
-    await dialog.getByRole("button", { name: "Use in…", exact: true }).click();
+    await dialog.getByRole("button", { name: `Use in… “${X_ARTICLE_LINK.title}”`, exact: true }).click();
     await page.getByRole("group", { name: "Runs" })
       .getByRole("button", { name: CHECKPOINT_MISSION.title, exact: true }).click();
     await expect.poll(() => handles.missionActionBodies).toEqual([

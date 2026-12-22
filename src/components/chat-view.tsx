@@ -1,5 +1,7 @@
 "use client";
 
+import { ChatLinkContext } from "./chat-link-context";
+
 import "@/styles/thread-signal-card.css";
 
 import "@/styles/empty-workspace.css";
@@ -134,6 +136,7 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { ChatAccessBar } from "@/components/chat-access-bar";
+import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import { publishBoardChanged } from "@/lib/board-cache-events";
@@ -3834,6 +3837,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
       ? modelState.effectiveModel
       : "";
+  const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement } | null>(null);
   const [composerCaret, setComposerCaret] = useState(0);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
     setInput(nextText);
@@ -5164,7 +5168,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? opts.modelOverride
         : hasPendingModelOverride
           ? pendingModelOverride
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? ""
           : (currentModelState?.source === "session" || pendingFamiliarModel) &&
               currentModelState.effectiveModel &&
@@ -5177,7 +5181,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? modelOverrideForRequest ? "session" as const : undefined
         : hasPendingModelOverride
           ? pendingModelScopeRef.current
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? pendingRuntimeDefault && sessionId
             ? "runtime-default" as const
             : "next-message" as const
@@ -6761,7 +6765,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         modelState.effectiveModel &&
         modelState.effectiveModel !== "unknown"
           ? modelState.effectiveModel
-          : modelState?.source === "runtime-default"
+          : modelState?.source === "runtime-default" && !modelState.replacedModel
             ? ""
             : modelState?.source === "familiar-default" &&
                 modelState.applicationState === "pending" &&
@@ -6769,7 +6773,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 modelState.effectiveModel !== "unknown"
               ? modelState.effectiveModel
               : null,
-      ...(modelState?.source === "runtime-default"
+      ...(modelState?.source === "runtime-default" && !modelState.replacedModel
         ? {
             modelOverrideScope:
               modelState.applicationState === "pending" && sessionId
@@ -7932,6 +7936,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelInventory={composerModelInventory}
       onPickRuntime={handleSelectRuntime}
       onPickModel={handleSelectModel}
+      modelMenuRequest={modelMenuRequest}
       promotableModel={promotableModel}
       onPromoteModelToDefault={handlePromoteModelToDefault}
       modelCapabilities={modelCapabilities}
@@ -8115,6 +8120,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 setGrantUndo(null);
                 priorChatAccessRef.current = null;
               }}
+            />
+          ) : null}
+          {pendingModelOverrideState === undefined && modelState ? (
+            <ChatModelReplacedNotice
+              key={`${sessionId ?? "new"}:${modelState.replacedModel?.model ?? ""}`}
+              state={modelState}
+              models={composerModelOptions}
+              busy={busy}
+              onChangeModel={(from) => setModelMenuRequest({ from })}
+              // A chat remembers the model it moved to. A new chat has nothing
+              // of its own to save yet, so there this only hides the message.
+              onKeep={sessionId ? () => handleSelectModel(modelState.effectiveModel || null) : undefined}
+              // The pressed button goes away; a phone would raise its keyboard.
+              onClosed={() => { if (!isMobile) inputRef.current?.focus(); }}
             />
           ) : null}
           {setupCandidateRoot && !setupBannerDismissed ? (
@@ -8581,7 +8600,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                           attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
                           modelControls: { ...modelControls }, permissionMode: effectivePermissionMode,
                           ...(runtimeHost ? { runtimeHost } : {}),
-                          ...(modelState?.source === "runtime-default"
+                          ...(modelState?.source === "runtime-default" && !modelState.effectiveModel
                             ? { modelOverride: "", modelOverrideScope: "next-message" as const }
                             : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
                               ? { modelOverride: modelState.effectiveModel, modelOverrideScope: "next-message" as const } : {}),
@@ -8678,6 +8697,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
 
   return (
+    <ChatLinkContext.Provider value={onOpenUrl}>
     <UiBlockHostContext.Provider value={uiBlockHost}>
     <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
@@ -9471,6 +9491,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     </section>
     </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
+    </ChatLinkContext.Provider>
   );
 });
 

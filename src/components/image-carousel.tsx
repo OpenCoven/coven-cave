@@ -233,7 +233,10 @@ export function ImageCarousel({ images, label }: Props) {
                         <Icon name="ph:image-bold" width={24} />
                       </span>
                     }
-                    className="block h-full w-full object-cover"
+                    // Out of flow on purpose: an in-flow percentage height here
+                    // makes WebKit re-lay out every flex box above it, taking
+                    // each layout of the chat from about 1ms to 300ms.
+                    className="absolute inset-0 block h-full w-full object-cover"
                   />
                 </button>
               ))}

@@ -104,6 +104,14 @@
   }
 }
 
+/* A phone: search takes a row, so the actions stay together below it instead
+   of the last one wrapping alone. */
+@container (max-width: 480px) {
+  .rituals-search-actions .surface-compact-search {
+    flex-basis: 100%;
+  }
+}
+
 .rituals-crons-chip__dot {
   width: 6px;
   height: 6px;
