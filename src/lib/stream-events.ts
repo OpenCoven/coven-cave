@@ -1,4 +1,5 @@
 import type { ChatReasoningBlock } from "./chat-reasoning-blocks.ts";
+import type { TurnRefusal } from "./chat-refusal.ts";
 import type { ToolStatus } from "./chat-tool-state.ts";
 import type { ToolActivity } from "./chat-activity.ts";
 import type { ChatAttachment } from "@/lib/chat-attachments";
@@ -59,4 +60,6 @@ export type StreamEvent =
        *  recovery can exclude it from the one-turn switch (#5938). Null when
        *  the runtime default was used. */
       model?: string | null;
+      /** What was refused and why, when the runtime reported it (#7104). */
+      refusal?: TurnRefusal;
     };

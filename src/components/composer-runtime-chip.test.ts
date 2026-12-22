@@ -76,7 +76,7 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
+  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
   "each chip anchors its own popover from the same context controller",
 );
 // A runtime pick is not a complete switch until a model is chosen (cave-bfwk):

@@ -85,3 +85,8 @@ test("a refused model names both sides, and every choice is a pair that fits", (
   assert.equal(modelRefusalFix({ ...failed, code: "runtime_process_failed", currentHarness: "claude" }), null);
   assert.equal(modelRefusalFix({ ...failed, failedHarness: null, currentHarness: "claude" }), null, "an older server that names no runtime keeps Retry");
 });
+
+test("a runtime's refusal of an action has a plain title when it carries no record (#7104)", () => {
+  const shown = describeChatError({ message: "Antigravity CLI couldn’t run a command.", code: "action_refused", harness: "agy", canRetry: true });
+  assert.equal(shown.title, "An action was refused");
+});
