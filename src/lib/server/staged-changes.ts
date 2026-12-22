@@ -63,6 +63,9 @@ function git(repoRoot: string, args: string[], options: { env?: Record<string, s
     maxBuffer: MAX_GIT_BUFFER,
     env: { ...scrubSidecarInternalEnv({ ...process.env }), ...options.env },
   });
+  // git can quit before it reads this. Its own exit says why; the failed
+  // write would otherwise be an unhandled error that stops the server.
+  pending.child.stdin?.on("error", () => {});
   pending.child.stdin?.end(options.input ?? "");
   return pending;
 }

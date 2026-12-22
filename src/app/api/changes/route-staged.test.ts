@@ -359,6 +359,23 @@ const at = (json, file) => json.files.find((entry) => entry.path === file);
   assert.equal(phone.status, 403);
 }
 
+// ── 12b. A git that quits without reading its input is a failed command ────
+// The write to it fails too, and an unhandled one stops the whole server.
+{
+  const { dir, write } = repo();
+  const names = Array.from({ length: 3000 }, (_, i) => `some/quite/long/folder/name/to/fill/the/pipe/file-${i}.txt`);
+  for (const name of names) write(name, "x");
+  const fakes = path.join(scratch, "fakes");
+  mkdirSync(fakes);
+  const real = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  writeFileSync(path.join(fakes, "git"), `#!/bin/sh\ncase "$*" in *pathspec-from-file*) echo "fatal: no room" >&2; exit 128;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  const before = process.env.PATH;
+  process.env.PATH = `${fakes}${path.delimiter}${before}`;
+  const failed = await stage(dir, ...names);
+  process.env.PATH = before;
+  assert.deepEqual([failed.status, failed.json.code, failed.json.detail], [500, "failed", "fatal: no room"]);
+}
+
 // ── 13. A folder outside every allowed root ─────────────────────────────────
 {
   const outside = path.join(scratch, "elsewhere");
