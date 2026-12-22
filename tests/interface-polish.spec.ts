@@ -74,8 +74,12 @@ async function box(locator: Locator) {
 test("the familiar header keeps its text and menus readable", async ({ page }) => {
   await open(page, "familiar");
   const hero = page.locator(".familiar-tab__hero");
+  // Identity says it in full in About; the header carries it on the other tabs.
+  await expect(page.getByRole("region", { name: "About" }).getByText(FAMILIAR.description)).toBeVisible({ timeout: 45_000 });
+  await expect(hero.getByText(FAMILIAR.description)).toHaveCount(0);
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "MCP" }).click();
   const description = hero.getByText(FAMILIAR.description);
-  await expect(description).toBeVisible({ timeout: 45_000 });
+  await expect(description).toBeVisible();
   // Squeezed beside the buttons on a phone, this was about 50px wide.
   expect((await box(description)).width).toBeGreaterThan(200);
   const triggers = hero.locator(".familiar-tab__props .standard-select-trigger");

@@ -1,7 +1,7 @@
 /* Familiar Settings tabs and shared panels. */
 
 /* Memory fills the section: the list and the reader scroll, the page doesn't. */
-.familiar-tab__settings > .familiar-tab__settings-body[data-studio-section="memory"] { display: flex; overflow: hidden; scrollbar-gutter: auto; padding: 0 0 var(--space-2); }
+.familiar-tab__settings > .familiar-tab__settings-body[data-studio-section="memory"] { display: flex; overflow: hidden; scrollbar-gutter: auto; margin-right: 0; padding: 0 0 var(--space-2); }
 .familiar-tab__settings-body[data-studio-section="memory"] > .familiar-settings-panel:not([hidden]) { display: flex; flex: 1; min-height: 0; }
 .familiar-studio-memory { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
 .familiar-tab__main[data-short-viewport="true"] .familiar-studio-memory { min-height: 24rem; }
