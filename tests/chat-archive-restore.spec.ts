@@ -31,6 +31,8 @@ async function boot(page: Page, archived: Chat[], opts: { failArchive?: boolean;
   ] } }));
   await page.route("**/api/familiars/*/backdrop", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
+  // Otherwise the daily summary's toast can land on the list's toolbar.
+  await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
   await page.route("**/api/chat/search**", (route) => route.fulfill({ json: { ok: true, hits: [] } }));
   await page.route("**/api/sessions/list**", (route) => {
     const all = route.request().url().includes("includeArchived=1");
