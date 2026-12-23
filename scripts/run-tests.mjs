@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 export const SUITES = {
   app: [
     "src/components/reply-attribution.behavior.test.tsx",
+    "src/lib/staged-changes.test.ts",
     "src/lib/signal-sweep-identity.test.ts",
     "src/lib/signal-sweep-launch.test.ts",
     "src/lib/background-chat.test.ts",
@@ -2203,6 +2204,7 @@ export const SUITES = {
     "src/app/api/changes/route.test.ts",
     "src/app/api/changes/route-git-states.test.ts",
     "src/app/api/changes/route-boundaries.test.ts",
+    "src/app/api/changes/route-staged.test.ts",
     "src/app/api/project-file/route-behaviour.test.ts",
     "src/app/api/project-tree/route.test.ts",
     "src/app/api/project-grants/route.test.ts",
@@ -2515,6 +2517,7 @@ const ALIAS_LOADER = new Set([
   // drives the real changes route against real repositories (#5781)
   "src/app/api/changes/route-git-states.test.ts",
   "src/app/api/changes/route-boundaries.test.ts",
+  "src/app/api/changes/route-staged.test.ts",
   "src/app/api/project-file/route-behaviour.test.ts",
   "src/app/api/project-tree/route.test.ts",
   // imports the datetime helpers through the @/ alias (#5756)
