@@ -3821,6 +3821,7 @@ async function postAdmittedChat(
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
               ev.outcome,
+              ev.durationMs,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },

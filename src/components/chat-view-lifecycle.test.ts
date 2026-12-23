@@ -127,7 +127,7 @@ assert.match(
 
 assert.match(
   source,
-  /function DurationText[\s\S]*const duration = fmtDuration\(durationMs\)[\s\S]*return duration \?/,
+  /function DurationText[\s\S]*const duration = durationMs \? formatBatchDuration\(durationMs\) : "";[\s\S]*return duration \?/,
   "Progress and tool rows should render durations through a shared null-safe helper",
 );
 

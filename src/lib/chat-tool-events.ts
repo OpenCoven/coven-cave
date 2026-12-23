@@ -3,6 +3,7 @@ import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
 import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
 import { isKnownToolOutcome, isToolActive, namesRefusal, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
+import { capToolInputJson } from "./tool-input-cap.ts";
 
 // Tool-call event tracking for the native chat SSE stream.
 //
@@ -95,7 +96,12 @@ function projectLiveToolPayload(value: string | undefined, cap: number): string 
   if (value === undefined) return undefined;
   if (utf8Bytes(value) > 256 * 1024) return "[tool payload omitted: disclosure limit exceeded]";
   const projected = projectDisplayText(value, { classification: cap === LIVE_TOOL_INPUT_CAP ? "tool-input" : "tool-output", complete: true });
-  return projected === undefined ? "[tool payload omitted: could not safely inspect]" : capLiveToolPayload(projected, cap);
+  if (projected === undefined) return "[tool payload omitted: could not safely inspect]";
+  if (cap === LIVE_TOOL_INPUT_CAP && utf8Bytes(projected) > cap) {
+    // Cut an input's long values, not its JSON: the card reads its file and diff from it.
+    return capToolInputJson(projected, cap, utf8Bytes) ?? capLiveToolPayload(projected, cap);
+  }
+  return capLiveToolPayload(projected, cap);
 }
 
 function decodeUtf8Prefix(encoded: Uint8Array, byteLimit: number): string {
@@ -884,6 +890,8 @@ export class ToolCallTracker {
     output: string | undefined,
     isError: boolean,
     outcome: ToolOutcome = isError ? "error" : "ok",
+    /** The runtime's own measurement, for one that reports a call only once. */
+    reportedMs?: number,
   ): ToolStreamEvent | null {
     this.pendingEnvelopeResults.prune();
     if (utf8Bytes(toolUseId) > 512 || (this.settledEnvelopeIds.has(toolUseId) && !this.unknownEnvelopeCalls.has(toolUseId))) return null;
@@ -900,7 +908,7 @@ export class ToolCallTracker {
       this.pendingEnvelopeResults.store(toolUseId, { output: boundedOutput, isError, outcome }, pendingBytes);
       return null;
     }
-    const durationMs = this.now() - call.startedAt;
+    const durationMs = reportedMs ?? this.now() - call.startedAt;
     this.unknownEnvelopeCalls.delete(toolUseId);
     this.rememberSettledHookCall(call);
     this.rememberSettledEnvelopeCall(call);
@@ -949,6 +957,11 @@ export class ToolCallTracker {
 export const PERSIST_INPUT_CAP = 2_000;
 export const PERSIST_OUTPUT_CAP = 4_000;
 
+function persistedToolInput(input: string): string {
+  if (input.length <= PERSIST_INPUT_CAP) return input;
+  return capToolInputJson(input, PERSIST_INPUT_CAP) ?? input.slice(0, PERSIST_INPUT_CAP);
+}
+
 /**
  * Shape a tracker snapshot for the saved ChatTurn.
  *
@@ -972,7 +985,7 @@ export function toPersistedTools(
       id: ev.id,
       name: ev.name,
       status: stillRunning ? "unknown" : ev.status,
-      ...(ev.input !== undefined ? { input: ev.input.slice(0, PERSIST_INPUT_CAP) } : {}),
+      ...(ev.input !== undefined ? { input: persistedToolInput(ev.input) } : {}),
       ...(output !== undefined ? { output: output.slice(-PERSIST_OUTPUT_CAP) } : {}),
       ...(ev.durationMs !== undefined ? { durationMs: ev.durationMs } : {}),
       ...(ev.activity ? { activity: stillRunning ? { ...ev.activity, phase: "unknown" as const, source: "application" as const } : ev.activity } : {}),

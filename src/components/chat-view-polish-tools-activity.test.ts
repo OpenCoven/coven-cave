@@ -186,7 +186,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*tool\.name[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
+  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*action\.verb[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<ToolOutput status=\{tool\.status\} output=\{output\} \/>[\s\S]*function ToolOutput[\s\S]*toolReadableFields\(output\) \? <ToolInputView input=\{output\} \/>[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
   "ToolBlock keeps payloads collapsed, renders readable input fields, and pretty-prints output",
 );
 assert.match(

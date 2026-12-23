@@ -66,7 +66,7 @@ test("the rail names its timeline, previews the last command and labels the chat
 
   // Item 10: the heredoc previews its first line; the rest is one click away.
   const step = rail.locator(".cave-runrail__now");
-  await expect(step.locator(".cave-runrail__tool")).toHaveText("Bash");
+  await expect(step.locator(".cave-runrail__tool")).toHaveText("Run a command");
   await expect(step.locator(".cave-runrail__command")).toHaveText("cat <<'EOF' > notes.md");
   const disclose = step.getByRole("button", { name: "Show full command", exact: true });
   await expect(disclose).toHaveAttribute("aria-expanded", "false");
