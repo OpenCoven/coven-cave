@@ -485,6 +485,7 @@ test("familiar analytics keeps session paging labelled and bounded @canonical-la
   ] } }));
   await page.route("**/api/sessions/list?**", route => route.fulfill({ json: { ok: true, sessions } }));
   await page.goto("/dashboard/familiars/sage/analytics");
+  await page.getByRole("tab", { name: /^Sessions/ }).click();
   const previous = page.getByRole("button", { name: "Previous page of sessions" });
   const next = page.getByRole("button", { name: "Next page of sessions" });
   await expect(previous).toHaveAttribute("data-slot", "button");
