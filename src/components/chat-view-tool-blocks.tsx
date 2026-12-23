@@ -12,6 +12,7 @@ import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Modal } from "@/components/ui/modal";
 import { SyntaxBlock } from "@/components/message-bubble";
+import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
 import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import { Icon } from "@/lib/icon";
 import { normalizeToolActivity } from "@/lib/chat-activity";
@@ -285,7 +286,7 @@ export function EditCardActions({
 
   const review = () => {
     if (relPath && targetFile) {
-      window.dispatchEvent(new CustomEvent("cave:open-file-diff", { detail: { path: targetFile } }));
+      openToolFile(targetFile, true, dispatchFileRefEvent);
     } else {
       setReviewOpen(true);
     }
@@ -388,11 +389,7 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
     if (!targetFile) return;
     e.preventDefault();
     e.stopPropagation();
-    window.dispatchEvent(
-      new CustomEvent(isEditTool ? "cave:open-file-diff" : "cave:open-project-file", {
-        detail: { path: targetFile },
-      }),
-    );
+    openToolFile(targetFile, isEditTool, dispatchFileRefEvent);
   };
   const visual = toolVisual(tool.name);
   // A card's body (highlighted input, output and diff) mounts on first open,

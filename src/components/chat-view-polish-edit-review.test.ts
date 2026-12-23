@@ -42,7 +42,7 @@ assert.match(styles, /\.cave-edit-card/, "edit card styling exists");
 // absolute target path exists — so Review is always available.
 assert.match(
   source,
-  /if \(relPath && targetFile\) \{[\s\S]{0,200}cave:open-file-diff[\s\S]{0,200}setReviewOpen\(true\)/,
+  /if \(relPath && targetFile\) \{[\s\S]{0,200}openToolFile\(targetFile, true, dispatchFileRefEvent\)[\s\S]{0,200}setReviewOpen\(true\)/,
   "Review falls back to the in-chat diff modal when the Changes panel can't show the file",
 );
 assert.match(
