@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   buildActivityLattice,
+  comparePeriods,
+  describeComparison,
   densityStep,
   DENSITY_STEPS,
   FORTNIGHT_DAYS,
@@ -120,4 +122,35 @@ test("density saturates at the peak and never exceeds the step count", () => {
 test("density with no peak reads as empty rather than dividing by zero", () => {
   assert.equal(densityStep(0, 0), 0);
   assert.equal(Number.isFinite(densityStep(3, 0)), true);
+});
+
+// MARK: - Labels and comparisons
+
+test("each month is named once, over a week inside the grid", () => {
+  const { months } = buildActivityLattice([], "sage", NOW);
+  assert.ok(months.length >= 11 && months.length <= 13, `${months.length} months over a year`);
+  assert.equal(new Set(months.map((month) => month.key)).size, months.length);
+  assert.ok(months.every((month) => month.week >= 0 && month.week < LATTICE_WEEKS));
+  assert.ok(months.every((month, index) => index === 0 || month.week > months[index - 1].week));
+});
+
+test("a row is named for the weekday its days fall on", () => {
+  const { weekdays } = buildActivityLattice([], "sage", NOW);
+  assert.equal(weekdays.length, 7);
+  // The last row is today: 3 August 2026 is a Monday.
+  assert.match(weekdays[6], /^Mon/);
+});
+
+test("a period is compared with the one of the same length before it", () => {
+  const lattice = buildActivityLattice([session(1), session(2), session(3), session(15)], "sage", NOW);
+  assert.deepEqual(comparePeriods(lattice, 14), { days: 14, current: 3, previous: 1, delta: 2 });
+});
+
+test("a comparison is said in words, and not at all without a before", () => {
+  const at = (current: number, previous: number) =>
+    describeComparison({ days: 14, current, previous, delta: current - previous }, "14 days");
+  assert.equal(at(15, 3), "12 more than the 14 days before");
+  assert.equal(at(3, 15), "12 fewer than the 14 days before");
+  assert.equal(at(3, 3), "Same as the 14 days before");
+  assert.equal(at(3, 0), null);
 });
