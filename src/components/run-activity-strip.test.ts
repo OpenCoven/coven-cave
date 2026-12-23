@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // RunActivityStrip: a persistent, compact "what's the agent doing now" strip
-// pinned above the transcript, with a dismissible last-run summary after settle.
+// on the title row, with the chat's totals and the last run's status after settle.
 const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
 
 // currentProgress is extracted from ProgressGroup and shared with the strip.
@@ -13,13 +13,17 @@ assert.match(src, /const current = currentProgress\(progress\)/, "ProgressGroup 
 assert.match(src, /function RunActivityStrip\(/, "RunActivityStrip component exists");
 assert.match(src, /const live = !!activeTurn/, "strip is live while a turn is pending");
 assert.match(src, /const turn = activeTurn \?\? lastTurn/, "falls back to the last settled turn after settle");
-assert.match(src, /dismissedId === turn\.id/, "the settled last-run summary is dismissible");
+// #6927 D2: the × hid the only way into the last run's details, with no way back.
+assert.doesNotMatch(src, /Dismiss last run summary|dismissedId/, "the run summary cannot be dismissed");
+// #6927 D7: the settled line is the whole chat's; the status is the last run's.
+assert.match(src, /const totals = chatRunTotals\(turns\)/, "totals come from every turn");
+assert.match(src, /\{!live && totals \? <span className="cave-run-activity__totals">\{totals\.line\}<\/span> : null\}/, "a live run keeps its running headline instead");
 assert.match(src, /toolArgSummary\(runningTool\.name, runningTool\.input\)/, "headline shows the running tool's arg summary");
 
 // Reads live turn data directly (not via segmentTurn) so it works for legacy
 // non-segmented turns too.
-assert.match(src, /const tools = turn\.tools \?\? \[\]/, "reads turn.tools directly");
-assert.match(src, /const progress = turn\.progress \?\? \[\]/, "reads turn.progress directly");
+assert.match(src, /const tools = turn\?\.tools \?\? \[\]/, "reads turn.tools directly");
+assert.match(src, /const progress = turn\?\.progress \?\? \[\]/, "reads turn.progress directly");
 
 // Mounted on the title row beside the run stats (#5953), fed by the active +
 // last-settled turns. It is no longer its own band above the transcript: the

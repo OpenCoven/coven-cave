@@ -231,7 +231,7 @@ for (const [width, theme, mode, reducedMotion] of [[1440, "coven", "dark", "no-p
     expect((await position()).top).toBeCloseTo(beforeActivity.top, 0);
     await expect(composer).toHaveValue("Keep this unsent next-message draft");
     await emit(page, { kind: "done", sessionId: "activity-5765", responseMetadata: metadata });
-    await expect(main.getByRole("button", { name: "Last run summary", exact: true })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Run summary", exact: true })).toBeVisible();
     await expect(composer).toHaveValue("Keep this unsent next-message draft");
     expect(await page.evaluate(() => (window as unknown as { activitySendCount: number }).activitySendCount)).toBe(1);
     await info.attach("reading-position", { body: JSON.stringify({ beforeDetails, beforeActivity, afterUpdate }, null, 2), contentType: "application/json" });
