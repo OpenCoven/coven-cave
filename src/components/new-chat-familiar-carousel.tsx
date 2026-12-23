@@ -8,6 +8,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import type { SessionRow } from "@/lib/types";
+import { useDragScroll } from "@/lib/use-drag-scroll";
 import { useScrollStripEdges } from "@/lib/use-scroll-strip-edges";
 
 /** Past this many familiars a search beats scrolling, so the strip ends with
@@ -39,7 +40,8 @@ export function lastChatByFamiliar(sessions: SessionRow[]): Map<string, string> 
  * The familiars as a strip of cards: one press starts a chat with that
  * familiar. It shares its edge measurement with the Routines familiar carousel,
  * so arrows and fades appear only when the strip overflows. The strip holds a
- * single tab stop; arrow keys, Home and End move along it.
+ * single tab stop; arrow keys, Home and End move along it. A mouse can drag it:
+ * it glides on when thrown and settles on a card.
  */
 export function NewChatFamiliarCarousel({ familiars, sessions, readOnly, onStart, onFind }: Props) {
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -48,6 +50,7 @@ export function NewChatFamiliarCarousel({ familiars, sessions, readOnly, onStart
   const showFind = familiars.length > FIND_FAMILIAR_THRESHOLD;
   const cardCount = familiars.length + (showFind ? 1 : 0);
   const { atStart, atEnd, measure } = useScrollStripEdges(listRef, [cardCount]);
+  const stopGlide = useDragScroll(listRef);
   const lastChat = lastChatByFamiliar(sessions);
   let latestId: string | null = null;
   for (const [id, at] of lastChat) {
@@ -60,6 +63,7 @@ export function NewChatFamiliarCarousel({ familiars, sessions, readOnly, onStart
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const el = listRef.current;
+    stopGlide();
     // A page at a time, keeping a sliver of the last card in view as a guide.
     if (el) el.scrollBy({ left: direction * Math.max(el.clientWidth * 0.85, 160), behavior: reduced ? "auto" : "smooth" });
   };
@@ -105,7 +109,7 @@ export function NewChatFamiliarCarousel({ familiars, sessions, readOnly, onStart
         hidden={atEnd}
         onClick={() => scrollBy(1)}
       />
-      <ul ref={listRef} className="cave-fam-strip__scroll" aria-label="Familiars" onScroll={measure} onKeyDown={onKeyDown}>
+      <ul ref={listRef} className="cave-fam-strip__scroll" data-draggable={!(atStart && atEnd) || undefined} aria-label="Familiars" onScroll={measure} onKeyDown={onKeyDown}>
         {familiars.map((familiar, index) => {
           const at = lastChat.get(familiar.id);
           const detailId = `${idBase}-${index}`;
