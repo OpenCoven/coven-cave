@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { callCounts, callOutcomeNotes, callsLabel } from "./run-activity-counts.ts";
-import { chatContextDetails, chatContextStats } from "./chat-session-context.ts";
+import { chatContextDetails, chatRunTotals } from "./chat-session-context.ts";
 import { runRailModel } from "./chat-run-rail.ts";
 
 // The #6927 screenshots' run: three shell calls succeeded, one outcome unknown.
@@ -33,10 +33,9 @@ test("the header and the run rail report the same calls as the shared model", ()
     details.calls?.rows.some((row) => row.label === "outcome unknown" && row.value === callsLabel(counts.unknown)),
     "the header's breakdown shows the unknown outcome",
   );
-  const [stat] = chatContextStats({ turns: TURNS });
-  assert.equal(stat.label, "calls", "D3: the header says calls, not steps");
-  assert.equal(stat.value, "4");
-  assert.equal(stat.title, "4 tool calls · 1 outcome unknown");
+  const totals = chatRunTotals(TURNS);
+  assert.equal(totals?.line, "4 calls · 4m 16s", "D3: the header says calls, not steps");
+  assert.equal(totals?.title, "This chat: 4 tool calls · 1 outcome unknown · 4m 16s spent working");
 
   const rail = runRailModel(TURNS, { nowMs: Date.parse("2026-10-18T12:00:00Z") });
   assert.equal(rail.calls, counts.calls);
