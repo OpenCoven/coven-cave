@@ -1605,6 +1605,7 @@ export const SUITES = {
     "src/components/board-confirm-folder.test.ts",
     "src/components/board-filter-hidden-sections.test.ts",
     "src/lib/board-sections.test.ts",
+    "src/lib/board-project-filter.test.ts",
     "src/components/board-task-dispatch.test.ts",
     "src/components/board-inspector-debug.test.ts",
     "src/components/board-view-display.test.ts",
