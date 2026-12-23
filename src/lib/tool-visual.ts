@@ -31,7 +31,7 @@ const ICON_BY_CATEGORY: Record<ToolCategory, IconName> = {
 };
 
 /** Namespaces a runtime puts before its own built-in tools. */
-const BUILT_IN_NAMESPACE = /^(?:functions|default_api|multi_tool_use)[.:]/i;
+const BUILT_IN_NAMESPACE = /^(?:functions|default_api|multi_tool_use|container)[.:]/i;
 
 /** A tool's own name, without its runtime's built-in namespace. */
 export function bareToolName(name: string): string {

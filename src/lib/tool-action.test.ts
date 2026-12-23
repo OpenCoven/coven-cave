@@ -61,6 +61,7 @@ test("every runtime's edit is filed as an edit", () => {
   for (const name of ["Edit", "file_change", "patch", "create", "search_replace", "str_replace_editor", "replace_file_content", "write_file", "delete_file", "apply_patch", "functions.apply_patch"]) assert.equal(toolCategory(name), "edit", name);
   assert.equal(toolCategory("list"), "read");
   assert.equal(toolCategory("shell_command"), "shell");
+  assert.equal(say("container.exec", { cmd: ["ls", "-la"] }), "Run ls -la", "a runtime's own namespace is not a connected server");
 });
 
 test("each runtime's edit shape shows as a diff", () => {
