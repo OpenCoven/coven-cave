@@ -166,6 +166,73 @@
   padding: var(--space-2) var(--space-3);
 }
 
+/* A turn's activity is one hairline block (#6927 item 13, D4). Its trigger is
+   the block's header row and its body sits under a hairline in the same
+   frame: the shape of .ui-disclosure--card without that card's elevation,
+   which would lift every turn of the transcript. The tool group inside is a
+   row of the block, never a second box. Container only: what opens, and
+   when, stays with the disclosure (#5765). */
+.streaming-turn-activity {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
+}
+.streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.streaming-turn-activity > .ui-disclosure__header .ui-disclosure__action,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header .ui-disclosure__action {
+  background: transparent;
+  padding: 0;
+}
+@media (hover: hover) {
+  .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger:hover,
+  .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+.streaming-turn-activity > .ui-disclosure__body {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+}
+.streaming-turn-activity .cave-tool-group.cave-work-line,
+.streaming-turn-activity .cave-tool-group.cave-work-line[data-expanded="true"] {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.streaming-turn-activity .cave-work-line > .ui-disclosure__body {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 0 var(--space-4);
+}
+/* The run list below draws the one hairline under the group's row. */
+.streaming-turn-activity .cave-tool-group__runs {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+/* Each call is a row too. An opened call's input and output keep their own
+   frame: that is content, not a container. */
+.streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger {
+  border-color: transparent;
+  background: transparent;
+}
+@media (hover: hover) {
+  .streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+
 /* A quiet timeline inside the existing activity disclosure. Intrinsic grid
    tracks must shrink: runtime labels and paths are unbounded input. */
 .cave-progress-group {
