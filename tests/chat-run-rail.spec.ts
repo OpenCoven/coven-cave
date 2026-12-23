@@ -58,7 +58,7 @@ async function openRail(page: Page, tools: FixtureTool[]) {
 test("the rail names its timeline, previews the last command and labels the chat's age", async ({ page }) => {
   const rail = await openRail(page, [READ, SHELL]);
 
-  // Item 9: the axis starts at 0s and every segment names tool, time, outcome.
+  // Item 9: the axis starts at 0s and every segment names category, time, outcome.
   await expect(rail.locator(".cave-runrail__axis > span").first()).toHaveText("0s");
   await expect(rail.locator(".cave-runrail__timeline > .cave-runrail__seg").last()).toHaveAttribute("title", "shell · 10s · Succeeded");
   // Two categories: the mix bar earns its place.
@@ -73,7 +73,13 @@ test("the rail names its timeline, previews the last command and labels the chat
   await disclose.click();
   await expect(step.locator(".cave-runrail__command")).toHaveText(HEREDOC);
   await expect(step.getByRole("button", { name: "Show first line", exact: true })).toHaveAttribute("aria-expanded", "true");
-  await expect(step.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { (window as unknown as { copiedStep: string }).copiedStep = text; } } });
+  });
+  await step.getByRole("button", { name: "Copy command", exact: true }).click();
+  await expect(step.getByRole("button", { name: "Copied command", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copiedStep: string }).copiedStep)).toBe(HEREDOC);
+  await expect(page.getByText("Command copied", { exact: true })).toBeAttached();
 
   // Item 11: the age is the chat's, with its start time as the tooltip.
   const foot = rail.locator(".cave-runrail__foot");

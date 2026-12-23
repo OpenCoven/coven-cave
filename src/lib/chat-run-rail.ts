@@ -55,10 +55,14 @@ export type RunRailMixRow = {
 
 /** The live/last step. Heading mirrors the frame's own three states. */
 export type RunRailNow = {
+  /** The call's own identity: two calls in a row can carry the same command. */
+  id: string;
   heading: "Doing now" | "Requested" | "Rejected" | "Cancelled" | "Outcome unknown" | "Stopped at" | "Last step";
   name: string;
   /** The command or argument line, when the call carried one. */
   command: string | null;
+  /** What `command` holds: a shell line, or another tool's file or query. */
+  kind: "command" | "step";
   durationMs?: number;
 };
 
@@ -131,8 +135,8 @@ export function runRailModel(
   const segments: RunRailSegment[] = [];
   const counts = new Map<ThreadToolCategory, number>();
   let totalMs = 0;
-  let liveCall: { name: string; input?: string; durationMs?: number } | null = null;
-  let lastCall: { name: string; input?: string; durationMs?: number; status: ToolStatus } | null = null;
+  let liveCall: { id: string; name: string; input?: string; durationMs?: number } | null = null;
+  let lastCall: { id: string; name: string; input?: string; durationMs?: number; status: ToolStatus } | null = null;
 
   for (const turn of turns) {
     for (const [toolIndex, tool] of (turn.tools ?? []).entries()) {
@@ -140,8 +144,9 @@ export function runRailModel(
       const durationMs = Math.max(0, tool.durationMs ?? 0);
       totalMs += durationMs;
       counts.set(category, (counts.get(category) ?? 0) + 1);
+      const id = JSON.stringify([turn.id, tool.id, toolIndex]);
       segments.push({
-        id: JSON.stringify([turn.id, tool.id, toolIndex]),
+        id,
         category,
         ratio: 0,
         durationMs,
@@ -149,9 +154,10 @@ export function runRailModel(
       });
       if (toolStatusCounts([tool.status]).running) {
         // Last running call wins: the newest is the one in flight.
-        liveCall = { name: tool.name, input: tool.input, durationMs: tool.durationMs };
+        liveCall = { id, name: tool.name, input: tool.input, durationMs: tool.durationMs };
       }
       lastCall = {
+        id,
         name: tool.name,
         input: tool.input,
         durationMs: tool.durationMs,
@@ -180,14 +186,18 @@ export function runRailModel(
   let now: RunRailNow | null = null;
   if (liveCall) {
     now = {
+      id: liveCall.id,
       heading: "Doing now",
       name: liveCall.name,
+      kind: toolCategory(liveCall.name) === "shell" ? "command" : "step",
       command: runRailCommand(liveCall.input),
       ...(liveCall.durationMs !== undefined ? { durationMs: liveCall.durationMs } : {}),
     };
   } else if (lastCall) {
     const last = toolStatusCounts([lastCall.status]);
     now = {
+      id: lastCall.id,
+      kind: toolCategory(lastCall.name) === "shell" ? "command" : "step",
       heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? "Outcome unknown" : "Last step",
       name: lastCall.name,
       command: runRailCommand(lastCall.input),
@@ -244,8 +254,8 @@ export function runRailTickLabel(ms: number): string | null {
   return ms === 0 ? "0s" : runRailDuration(ms);
 }
 
-/** Hover label for one timeline segment: tool, duration and outcome, so a
- *  segment is identifiable without counting bars (#6927 item 9). */
+/** Hover label for one timeline segment: its category (the legend's word),
+ *  duration and outcome, so a segment is identifiable without counting bars (#6927 item 9). */
 export function runRailSegmentLabel(segment: RunRailSegment): string {
   return `${segment.category} · ${runRailDuration(segment.durationMs) ?? "no measured time"} · ${toolStatusLabel(segment.status)}`;
 }

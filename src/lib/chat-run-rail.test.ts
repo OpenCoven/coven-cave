@@ -210,7 +210,7 @@ assert.equal(runRailTickLabel(14000), "14s", "later ticks use the rail's duratio
 assert.equal(
   runRailSegmentLabel({ id: "a", category: "shell", ratio: 1, durationMs: 10_000, status: "ok" }),
   "shell · 10s · Succeeded",
-  "a segment's label names its tool, duration and outcome",
+  "a segment's label names its category, duration and outcome",
 );
 assert.equal(
   runRailSegmentLabel({ id: "b", category: "edit", ratio: 0.01, durationMs: Number.NaN, status: "unknown" }),

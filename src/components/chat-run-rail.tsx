@@ -8,7 +8,7 @@
  * The plan can appear before any tool calls have been made.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import {
   runRailCommandPreview,
@@ -18,6 +18,7 @@ import {
   runRailTickLabel,
   runRailTicks,
   type RunRailModel,
+  type RunRailNow,
 } from "@/lib/chat-run-rail";
 import { copyText } from "@/lib/clipboard";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -121,23 +122,27 @@ function Counters({ model }: { model: RunRailModel }) {
  *  disclosure and a Copy button (#6927 item 10). Redaction happens upstream,
  *  in the tool input itself, so preview, full text and copy all show the same
  *  already-redacted command. */
-function StepCommand({ name, command }: { name: string; command: string }) {
+function StepCommand({ name, command, kind }: { name: string; command: string; kind: RunRailNow["kind"] }) {
   const { preview, truncated } = runRailCommandPreview(command);
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
   const { announce } = useAnnouncer();
-  const copy = () => {
-    void copyText(command).then((ok) => {
-      if (!ok) return;
-      setCopied(true);
-      announce("Command copied");
-      window.setTimeout(() => setCopied(false), 1500);
+  const text = command.trim();
+  const copyStep = () => {
+    void copyText(text).then((ok) => {
+      setCopy(ok ? "copied" : "failed");
+      announce(ok ? `${kind === "command" ? "Command" : "Step"} copied` : `Couldn't copy the ${kind}`, ok ? "polite" : "assertive");
+      if (settle.current) clearTimeout(settle.current);
+      settle.current = setTimeout(() => setCopy("idle"), 1500);
     });
   };
+  const copyLabel = copy === "copied" ? `Copied ${kind}` : copy === "failed" ? `Couldn't copy the ${kind}` : `Copy ${kind}`;
   return (
     <>
       <span className="cave-runrail__tool">{name}</span>
-      <span className="cave-runrail__command">{expanded ? command.trim() : preview}</span>
+      <span className="cave-runrail__command">{expanded ? text : preview}</span>
       <span className="cave-runrail__command-actions">
         {truncated ? (
           <Button
@@ -147,15 +152,15 @@ function StepCommand({ name, command }: { name: string; command: string }) {
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
           >
-            {expanded ? "Show first line" : "Show full command"}
+            {expanded ? "Show first line" : `Show full ${kind}`}
           </Button>
         ) : null}
         <IconButton
-          icon={copied ? "ph:check" : "ph:copy"}
+          icon={copy === "copied" ? "ph:check" : copy === "failed" ? "ph:warning" : "ph:copy"}
           size="xs"
-          aria-label={copied ? "Copied command" : "Copy command"}
-          title={copied ? "Copied" : "Copy command"}
-          onClick={copy}
+          aria-label={copyLabel}
+          title={copyLabel}
+          onClick={copyStep}
         />
       </span>
     </>
@@ -295,7 +300,7 @@ export function ChatActivityMap({
             >
               {/* The command when the call carried one; otherwise the tool's own
                   name, which is always known — never an empty box. */}
-              {model.now.command ? <StepCommand name={model.now.name} command={model.now.command} /> : model.now.name}
+              {model.now.command ? <StepCommand key={model.now.id} name={model.now.name} command={model.now.command} kind={model.now.kind} /> : model.now.name}
             </div>
           </section>
         ) : null}
