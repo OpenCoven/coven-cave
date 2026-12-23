@@ -69,8 +69,8 @@ assert.match(
   "only inline code is linkified (fenced blocks skipped)",
 );
 // Where the click lands is decided by src/lib/file-ref-open.ts (behavior
-// covered directly in file-ref-open.test.ts): the Code workspace for code, the
-// chat's own reader for a `.md` file the surface claims. The wiring's job is
+// covered directly in file-ref-open.test.ts): the chat's own reader when the
+// surface claims the file, else the Code workspace. The wiring's job is
 // only to raise that decision on the real window.
 assert.match(
   wiring,
@@ -78,8 +78,8 @@ assert.match(
   "clicking a file ref routes through the shared open decision",
 );
 assert.match(
-  wiring,
-  /const dispatchFileRefEvent: FileRefDispatch = \(name, init\) =>\s*window\.dispatchEvent\(new CustomEvent\(name, init\)\);/,
+  await readFile(new URL("../lib/file-ref-open.ts", import.meta.url), "utf8"),
+  /export const dispatchFileRefEvent: FileRefDispatch = \(name, init\) =>\s*window\.dispatchEvent\(new CustomEvent\(name, init\)\);/,
   "that decision is raised as real window events",
 );
 assert.match(wiring, /code\.title = fileRefLinkTitle\(ref!\);/, "the tooltip names the real destination");

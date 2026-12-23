@@ -5,9 +5,9 @@ import { createContext, useEffect, useRef } from "react";
 import { copyText } from "@/lib/clipboard";
 import { parseFileRef, type FileRef } from "@/lib/file-ref";
 import {
+  dispatchFileRefEvent,
   fileRefLinkTitle,
   openFileRef,
-  type FileRefDispatch,
 } from "@/lib/file-ref-open";
 import { toggleCodeBlockCollapse } from "@/lib/code-block-collapse";
 import { localPathFromHref, revealLocalPath, revealLocalPathLabel } from "@/lib/local-path-link";
@@ -231,10 +231,6 @@ function wireMarkdownLinks(
     });
   }
 }
-
-/** Raise the routing decision (src/lib/file-ref-open.ts) on the real window. */
-const dispatchFileRefEvent: FileRefDispatch = (name, init) =>
-  window.dispatchEvent(new CustomEvent(name, init));
 
 function wireFilePathLinks(container: HTMLElement, resolve: FileLinkResolver | null) {
   for (const code of Array.from(container.querySelectorAll<HTMLElement>("code"))) {
