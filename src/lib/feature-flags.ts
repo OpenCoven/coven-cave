@@ -60,6 +60,16 @@ export function caveResearchTopicDiscovery(): boolean {
     && envFlag(process.env.NEXT_PUBLIC_CAVE_RESEARCH_TOPIC_DISCOVERY);
 }
 
+/** Studio's social threads stay hidden until their drafts read well. */
+export function caveResearchSocialThreads(): boolean {
+  return envFlag(process.env.NEXT_PUBLIC_CAVE_RESEARCH_SOCIAL_THREADS);
+}
+
+/** Studio's infographics stay hidden until they are production-ready. */
+export function caveResearchInfographic(): boolean {
+  return envFlag(process.env.NEXT_PUBLIC_CAVE_RESEARCH_INFOGRAPHIC);
+}
+
 /**
  * Hosted runs fail closed until Gate C0 supplies a server-only authority that
  * can prove cloud account, repository, bindings, and authentication-policy

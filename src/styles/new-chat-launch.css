@@ -190,7 +190,16 @@
   scrollbar-width: none;
 }
 .cave-fam-strip__scroll::-webkit-scrollbar { display: none; }
-.cave-fam-strip__item { flex: none; scroll-snap-align: start; }
+.cave-fam-strip__item { flex: none; scroll-snap-align: start; transform: translateX(var(--strip-stretch, 0)); }
+
+/* Dragged with a mouse (useDragScroll): the hand says so, and the cards keep
+   still under it. Snapping waits, or it would fight the glide. */
+@media (hover: hover) and (pointer: fine) {
+  .cave-fam-strip__scroll[data-draggable] .cave-fam-card { cursor: grab; }
+}
+.cave-fam-strip__scroll:is([data-dragging], [data-gliding]) { scroll-snap-type: none; }
+.cave-fam-strip__scroll[data-dragging] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.cave-fam-strip__scroll[data-dragging] .cave-fam-card { pointer-events: none; }
 
 .cave-fam-strip__nav {
   position: absolute;
