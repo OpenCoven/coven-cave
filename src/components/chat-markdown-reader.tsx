@@ -45,6 +45,8 @@ export type ChatMarkdownReaderProps = {
   /** What to render when it differs from `markdown`, e.g. a handoff whose
    *  leading facts are shown in `lead` instead. Defaults to `markdown`. */
   displayMarkdown?: string | null;
+  /** A body of its own in place of the document, e.g. a source file. */
+  content?: ReactNode;
   /** Structured content above the document (key facts, readiness). */
   lead?: ReactNode;
   loading?: boolean;
@@ -74,6 +76,7 @@ export function ChatMarkdownReader({
   subject,
   markdown,
   displayMarkdown,
+  content,
   lead,
   loading = false,
   error = null,
@@ -264,7 +267,7 @@ export function ChatMarkdownReader({
           </button>
         </header>
 
-        <div className="chat-spec-reader__body">
+        {content ? <div className="chat-spec-reader__content">{content}</div> : <div className="chat-spec-reader__body">
           {markdown && outline.length > 0 ? (
             <nav className="chat-spec-reader__contents" aria-label="Contents">
               <span className="chat-spec-reader__eyebrow">Contents</span>
@@ -321,7 +324,7 @@ export function ChatMarkdownReader({
               ) : null}
             </article>
           </div>
-        </div>
+        </div>}
         <span className="sr-only" aria-live="polite">
           {loading ? `Loading ${noun}…` : announcement}
         </span>
