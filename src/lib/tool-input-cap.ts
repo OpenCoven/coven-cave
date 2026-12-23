@@ -4,6 +4,9 @@
 // and every field of the card. Cut the long values inside it instead, and say
 // how much is missing.
 
+import { PATH_KEYS } from "./tool-action.ts";
+
+const WHOLE_KEYS = new Set<string>(PATH_KEYS);
 const CUT_LINES = /… ([\d,]+) more lines? (?:not kept|truncated)$/;
 const CUT_CHARACTERS = /… ([\d,]+) more characters not kept$/;
 const LIMITS = [4_000, 2_000, 1_000, 500, 250, 120, 60] as const;
@@ -29,7 +32,9 @@ function cutDeep(value: unknown, limit: number): unknown {
   if (typeof value === "string") return cutValue(value, limit);
   if (Array.isArray(value)) return value.map((entry) => cutDeep(entry, limit));
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, cutDeep(entry, limit)]));
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) =>
+      // A shortened path would name, and open, a different file.
+      [key, typeof entry === "string" && WHOLE_KEYS.has(key) ? entry : cutDeep(entry, limit)]));
   }
   return value;
 }

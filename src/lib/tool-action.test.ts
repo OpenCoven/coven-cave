@@ -109,6 +109,21 @@ test("capping keeps JSON whole, short values untouched, and refuses what it can'
   assert.ok(capLiveToolPayload("a".repeat(9_000), LIVE_TOOL_INPUT_CAP)!.length <= LIVE_TOOL_INPUT_CAP);
 });
 
+test("capping never cuts a file's path, so its card opens the right file", () => {
+  const file_path = `/Users/someone/projects/${"nested-folder/".repeat(8)}notes.md`;
+  const edits = Array.from({ length: 8 }, (_, i) => ({ old_string: `${i}`.repeat(200), new_string: "n".repeat(200) }));
+  const edit = capToolInputJson(JSON.stringify({ file_path, edits }), 3_300)!;
+  assert.match(edit, /not kept/, "the edits were cut");
+  assert.equal(toolTargetPath("MultiEdit", edit), file_path);
+  const changes = Array.from({ length: 4 }, (_, i) => ({ path: `${file_path}.${i}`, kind: "update", diff: "+x".repeat(400) }));
+  assert.deepEqual(describeToolCall("file_change", capToolInputJson(JSON.stringify({ changes }), 1_400)).paths, changes.map(({ path }) => path));
+});
+
+test("a shortened diff counts changed lines, not the headers of hidden files", () => {
+  const changes = Array.from({ length: 300 }, (_, i) => ({ path: `f${i}.md`, kind: "update", diff: "@@ -1 +1 @@\n-old\n+new" }));
+  assert.deepEqual(diffStat(toolInputAsDiff("file_change", JSON.stringify({ changes }))!), { insertions: 300, deletions: 300 });
+});
+
 test("a chat saved before the fix still names its file and command", () => {
   const cut = JSON.stringify({ file_path: "/w/a.md", old_string: "x".repeat(3_000) }, null, 2).slice(0, 2_000);
   assert.equal(describeToolCall("Edit", cut).title, "Edit /w/a.md");

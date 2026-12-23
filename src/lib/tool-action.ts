@@ -48,7 +48,8 @@ const WORDS: Record<Exclude<ToolActionKind, "mcp" | "other">, { verb: string; on
   skill: { verb: "Use the skill", one: "Use a skill", many: "Use skills" },
 };
 
-const PATH_KEYS = [
+/** How runtimes name the file or folder a call acts on. */
+export const PATH_KEYS = [
   "file_path", "filePath", "path", "notebook_path", "target_file", "absolute_path",
   "Path", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "SearchDirectory",
 ] as const;

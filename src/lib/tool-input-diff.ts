@@ -13,6 +13,7 @@
 // match), so a full-block -/+ diff is faithful.
 
 import { describeToolCall, toolFileChanges, toolInputRecord, toolPatchText, type ToolFileChange } from "./tool-action.ts";
+import { isDiffFileHeader } from "./tool-edit-stat.ts";
 import { cutLineCount } from "./tool-input-cap.ts";
 import { toolCategory } from "./tool-visual.ts";
 
@@ -73,7 +74,7 @@ function capLines(lines: string[]): string {
   const hidden = lines.slice(MAX_DIFF_LINES);
   // Say how much of each side is missing, so the +/− counts still add up.
   const rest = (["-", "+"] as const).flatMap((sign) => {
-    const count = hidden.reduce((sum, line) => line.startsWith(sign) ? sum + cutLineCount(line) : sum, 0);
+    const count = hidden.reduce((sum, line) => line.startsWith(sign) && !isDiffFileHeader(line) ? sum + cutLineCount(line) : sum, 0);
     return count ? [`${sign}… ${count.toLocaleString("en-US")} more ${count === 1 ? "line" : "lines"} truncated`] : [];
   });
   return [...lines.slice(0, MAX_DIFF_LINES), ...rest].join("\n");
