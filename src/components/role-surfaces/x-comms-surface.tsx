@@ -153,7 +153,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
   const [drafts, setDrafts] = useState<XDraft[]>(() => seedDrafts(Date.now()));
   const [selectedId, setSelectedId] = useState<string | null>("x1");
 
-  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [view, setView] = useState<"compose" | "preview">("compose");
   const [queueWidth, setQueueWidth] = useState(280);
   const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<XGroupLabel, boolean>>>({});
@@ -805,7 +804,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
   return (
     <div
       className="x-comms"
-      data-density={density}
       data-queue-open={compactQueueOpen}
       data-rail={railCollapsed ? "collapsed" : "expanded"}
       // The queue is drag-resizable, so its width is the one layout value that
@@ -885,12 +883,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                 </span>
               </span>
               <span className="x-comms-header-tools">
-                <Segmented
-                  ariaLabel="Density"
-                  value={density}
-                  options={["comfortable", "compact"] as const}
-                  onChange={setDensity}
-                />
                 <span className="x-comms-account">
                   <button
                     type="button"

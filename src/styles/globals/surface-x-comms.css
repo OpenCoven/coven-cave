@@ -39,12 +39,12 @@
   --x-state-revoked: var(--color-danger);
   --x-state-failed: var(--color-danger);
 
-  /* Density. The toggle changes rhythm, not type size — AA contrast holds at
-     both, and a smaller body would trade legibility for rows nobody asked for. */
-  --x-row-py: var(--space-2);
-  --x-card-px: var(--space-4);
-  --x-card-py: var(--space-3);
-  --x-gap: var(--space-3);
+  /* The room is always compact: tight rows at full type size, so AA contrast
+     and legibility hold. */
+  --x-row-py: var(--space-1);
+  --x-card-px: var(--space-3);
+  --x-card-py: var(--space-2);
+  --x-gap: var(--space-2);
 
   /* Width of the work queue, dragged between 240 and 360 by the operator. */
   --x-queue-w: 280px;
@@ -54,13 +54,6 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-}
-
-.x-comms[data-density="compact"] {
-  --x-row-py: var(--space-1);
-  --x-card-px: var(--space-3);
-  --x-card-py: var(--space-2);
-  --x-gap: var(--space-2);
 }
 
 /* ── Room shell ──────────────────────────────────────────────────────────── */

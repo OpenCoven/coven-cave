@@ -56,7 +56,8 @@ assert.doesNotMatch(settings, /<Activity/,
 assert.doesNotMatch(settings, /orientation="vertical"|<select\b/);
 assert.match(settings, /variant="segment" indicator="slide"[\s\S]{0,160}ariaLabel="Studio sections"/);
 assert.match(settings, /<h3>\{current\.label\}<\/h3>/, "one heading names the open section");
-assert.match(settings, /<CovenMark className="familiar-studio-crown" \/>/, "the crown rests behind Studio");
+assert.match(surface, /<CovenMark className="familiar-studio-crown" \/>/, "the crown rests behind every section");
+assert.doesNotMatch(settings, /<CovenMark/, "Studio does not draw a second crown over the page's");
 for (const editor of ["FamiliarStudioIdentityTab", "FamiliarStudioBrainTab", "FamiliarStudioMemoryTab", "VaultPanel", "ChatSettingsView"]) {
   assert.match(settings, new RegExp(`const ${editor} = dynamic\\(`), `${editor} loads on demand`);
 }

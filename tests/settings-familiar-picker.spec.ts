@@ -123,8 +123,8 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");
   await expect(name).toHaveValue("Keyboard draft");
-  const body = settings.locator(".familiar-tab__settings-body");
-  const savedScroll = await body.evaluate(element => {
+  // A phone scrolls the page as one, so the panel holds the reader's place.
+  const savedScroll = await panel.evaluate(element => {
     element.scrollTop = 80;
     element.dispatchEvent(new Event("scroll"));
     return element.scrollTop;
@@ -134,7 +134,7 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");
-  await expect.poll(() => body.evaluate(element => element.scrollTop)).toBe(savedScroll);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(savedScroll);
   await expect(name).toHaveValue("Keyboard draft");
 
   await bar.getByRole("tab", { name: "Memory", exact: true }).click();
