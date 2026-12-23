@@ -272,23 +272,18 @@ function AddMappingForm({
               spellCheck={false}
             />
             <div className="vault-paste-actions">
-              <button
-                type="button"
-                className="vault-btn focus-ring vault-paste-button"
+              <Button
+                size="xs"
+                variant="ghost"
                 onClick={toggleInputVisibility}
                 aria-pressed={showInput}
                 aria-label={showInput ? "Hide secret text" : "Show secret text"}
               >
                 {showInput ? "Hide" : "Show"}
-              </button>
-              <button
-                type="button"
-                className="vault-btn focus-ring vault-paste-button"
-                onClick={() => void pasteFromClipboard()}
-              >
-                <Icon name="ph:clipboard-text" width={12} />
+              </Button>
+              <Button size="xs" variant="ghost" leadingIcon="ph:clipboard-text" onClick={() => void pasteFromClipboard()}>
                 Paste
-              </button>
+              </Button>
             </div>
           </div>
           {pasteResult.error ? (
@@ -321,10 +316,10 @@ function AddMappingForm({
         <DisclosureSection>
           <div className="vault-provider-list" role="group" aria-label="Value storage">
             {VAULT_STORAGE_PROVIDERS.map((provider) => (
-              <Button size="sm" variant="secondary"
+              <Button size="sm" variant={activeStorage === provider.id ? "secondary" : "ghost"}
                 key={provider.id}
                 type="button"
-                className={`vault-btn focus-ring${activeStorage === provider.id ? " vault-btn--primary" : ""}`}
+                leadingIcon={activeStorage === provider.id ? "ph:check" : undefined}
                 onClick={() => selectStorage(provider.id)}
                 aria-pressed={activeStorage === provider.id}
                 title={provider.description}
@@ -353,10 +348,10 @@ function AddMappingForm({
       <div className="vault-add-footer">
         {err && <span className="vault-err" id={errorId} role="alert">{err}</span>}
         <div className="[margin-left:auto]! [display:flex]! [gap:6px]!">
-          <button type="button" className="vault-btn focus-ring" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="vault-btn vault-btn--primary focus-ring" disabled={busy}>
+          <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" variant="primary" type="submit" disabled={busy}>
             {busy ? "Saving…" : initial ? "Save changes" : isBatch ? "Save variables" : "Save variable"}
-          </button>
+          </Button>
         </div>
       </div>
     </form>
@@ -619,13 +614,9 @@ export function VaultPanel({ familiarId, familiarName }: { familiarId?: string; 
               )}
               <div className="vault-row-actions">
                 {m.needsConfirmation ? (
-                  <button
-                    type="button"
-                    className="vault-btn focus-ring"
-                    onClick={() => { setEditing(m); setAdding(false); }}
-                  >
+                  <Button size="xs" variant="secondary" onClick={() => { setEditing(m); setAdding(false); }}>
                     Review reference
-                  </button>
+                  </Button>
                 ) : null}
                 {m.ref && (
                   <button

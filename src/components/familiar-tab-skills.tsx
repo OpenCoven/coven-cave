@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import type { FamiliarSectionData, FamiliarSkillRow } from "@/lib/familiar-tab-section-model";
 import { navigateFamiliarSurface } from "@/lib/familiar-surface-navigation";
 import { Segmented } from "@/components/ui/settings-controls";
@@ -19,9 +20,16 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
 import { Icon, type IconName } from "@/lib/icon";
+import { stripFrontmatter } from "@/lib/skill-directory";
 
 import "@/styles/familiar-tab-skills.css";
+
+const MarkdownBlock = dynamic(
+  () => import("@/components/message-bubble").then((module) => module.MarkdownBlock),
+  { ssr: false },
+);
 
 /* ── Source filter ── */
 
@@ -30,10 +38,25 @@ type SourceTab = (typeof SOURCE_TABS)[number];
 
 const TAB_LABEL: Record<SourceTab, string> = {
   all: "All",
-  role: "Role-granted",
+  role: "From roles",
   familiar: "Familiar",
-  global: "Global",
+  global: "Shared",
 };
+
+/** Under All, each skill sits once, beneath where it comes from. */
+const GROUPS = [
+  { kind: "role", icon: "ph:users-three", title: () => "From roles", hint: "Come and go with the role that grants them." },
+  { kind: "familiar", icon: "ph:sparkle", title: (name: string) => `Only ${name}`, hint: "Installed for this familiar alone." },
+  { kind: "global", icon: "ph:globe", title: () => "Shared", hint: "Every familiar in the coven can use these." },
+] as const;
+
+/** A skill can be granted by a role and installed too. Role grants come first. */
+function uniqueSkills(rows: readonly FamiliarSkillRow[]): FamiliarSkillRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.id) && Boolean(seen.add(row.id)));
+}
+
+const TAGS_SHOWN = 3;
 
 /** Search haystack: skills match on name, description, and tags. */
 function rowHaystack(row: FamiliarSkillRow): string {
@@ -47,7 +70,8 @@ function sourcePillClass(kind: FamiliarSkillRow["sourceKind"]): string {
 /** Human provenance line for the modal meta row. */
 function grantedByLabel(row: FamiliarSkillRow): string {
   if (row.sourceKind === "role") return `${row.source} role`;
-  if (row.sourceKind === "familiar") return "familiar";
+  if (row.sourceKind === "familiar") return "this familiar";
+  if (row.source === "runtime") return "its runtime";
   return "Coven (global)";
 }
 
@@ -109,22 +133,28 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
   const [selected, setSelected] = useState<FamiliarSkillRow | null>(null);
 
   const rows = data.skillRows;
+  const everySkill = useMemo(() => uniqueSkills(rows), [rows]);
+  // The filters show the same groups as All, so their counts add up to it.
   const counts = useMemo(
     () => ({
-      all: rows.length,
-      role: rows.filter((r) => r.sourceKind === "role").length,
+      all: everySkill.length,
+      role: everySkill.filter((r) => r.sourceKind === "role").length,
       familiar: rows.filter((r) => r.sourceKind === "familiar").length,
-      global: rows.filter((r) => r.sourceKind === "global").length,
+      global: everySkill.filter((r) => r.sourceKind === "global").length,
     }),
-    [rows],
+    [rows, everySkill],
   );
 
   const q = query.trim().toLowerCase();
   const visible = useMemo(() => {
-    let list = tab === "all" ? rows : rows.filter((r) => r.sourceKind === tab);
+    // A familiar's own skill stays under its filter when a role grants it too.
+    let list = tab === "all" ? everySkill : (tab === "familiar" ? rows : everySkill).filter((r) => r.sourceKind === tab);
     if (q) list = list.filter((r) => rowHaystack(r).includes(q));
     return list;
-  }, [rows, tab, q]);
+  }, [rows, everySkill, tab, q]);
+  const groups = tab === "all"
+    ? GROUPS.map((group) => ({ ...group, rows: visible.filter((row) => row.sourceKind === group.kind) })).filter((group) => group.rows.length > 0)
+    : [];
 
   // The familiar filter with zero familiar-installed skills gets the teach
   // state (recommendations), not a bare "no results" line.
@@ -143,8 +173,8 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
     <section aria-label="Skills" className="familiar-tab__card familiar-skills">
       <div className="familiar-skills__head">
         <div className="familiar-skills__title-group">
-          <span className="familiar-skills__title">Skills</span>
-          <span className="familiar-skills__total">{counts.all}</span>
+          <span className="familiar-tab__tile" aria-hidden><Icon name="ph:lightning" width={16} /></span>
+          <h2 className="familiar-tab__card-title">Skills</h2>
         </div>
         <Segmented
           options={SOURCE_TABS}
@@ -183,29 +213,17 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
         </div>
       ) : (
         <div className="familiar-skills__list">
-          {visible.map((row) => (
-            <button
-              key={`${row.sourceKind}:${row.key}`}
-              type="button"
-              className="familiar-skills__row focus-ring"
-              onClick={() => setSelected(row)}
-              aria-label={`Open skill ${row.name}`}
-            >
-              <span className="familiar-skills__row-main">
-                <span className="familiar-skills__row-title">
-                  <span className="familiar-skills__row-name">{row.name}</span>
-                  <span className="familiar-skills__kind-pill">{row.kind}</span>
-                </span>
-                {row.description ? (
-                  <span className="familiar-skills__row-desc">{row.description}</span>
-                ) : null}
-                {row.tags.length > 0 ? (
-                  <span className="familiar-skills__row-tags">{row.tags.join(" · ")}</span>
-                ) : null}
-              </span>
-              <span className={sourcePillClass(row.sourceKind)}>{row.source}</span>
-            </button>
-          ))}
+          {tab === "all" ? groups.map((group) => (
+            <section key={group.kind} className="familiar-skills__group" aria-label={group.title(data.familiar.display_name)}>
+              <header className="familiar-skills__group-head">
+                <Icon name={group.icon} width={14} aria-hidden />
+                <h3>{group.title(data.familiar.display_name)}</h3>
+                <span className="familiar-tab__count">{group.rows.length}</span>
+                <p>{group.hint}</p>
+              </header>
+              {group.rows.map((row) => <SkillRow key={`${row.sourceKind}:${row.key}`} row={row} onOpen={setSelected} />)}
+            </section>
+          )) : visible.map((row) => <SkillRow key={`${row.sourceKind}:${row.key}`} row={row} onOpen={setSelected} />)}
         </div>
       )}
 
@@ -213,6 +231,37 @@ export function FamiliarSkillsSection({ data }: { data: FamiliarSectionData }) {
         <SkillDetailModal data={data} row={selected} onClose={() => setSelected(null)} />
       ) : null}
     </section>
+  );
+}
+
+function SkillRow({ row, onOpen }: { row: FamiliarSkillRow; onOpen: (row: FamiliarSkillRow) => void }) {
+  return (
+    <button
+      type="button"
+      className="familiar-skills__row focus-ring"
+      onClick={() => onOpen(row)}
+      aria-label={`Open skill ${row.name}`}
+    >
+      <span className="familiar-tab__tile" aria-hidden>
+        <Icon name={row.kind === "agent" ? "ph:sparkle" : "ph:flow-arrow"} width={15} />
+      </span>
+      <span className="familiar-skills__row-main">
+        <span className="familiar-skills__row-title">
+          <span className="familiar-skills__row-name">{row.name}</span>
+          {/* Nearly every skill is an agent skill; only the others say so. */}
+          {row.kind === "agent" ? null : <span className="familiar-skills__kind-pill">{row.kind}</span>}
+        </span>
+        {/* The scan sees files, not grants it can't find: say which it is. */}
+        <span className={`familiar-skills__row-desc${row.description ? "" : " familiar-skills__row-desc--none"}`}>
+          {row.description ?? (row.path ? "No description yet" : "Granted, but not installed on this machine")}
+        </span>
+      </span>
+      <span className="familiar-skills__row-end">
+        {row.tags.slice(0, TAGS_SHOWN).map((tag) => <span key={tag} className="familiar-skills__tag-chip">{tag}</span>)}
+        {row.tags.length > TAGS_SHOWN ? <span className="familiar-skills__tag-more">+{row.tags.length - TAGS_SHOWN}</span> : null}
+        {row.sourceKind === "role" ? <span className={sourcePillClass(row.sourceKind)}>{row.source}</span> : null}
+      </span>
+    </button>
   );
 }
 
@@ -318,9 +367,10 @@ function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
                   className={`familiar-skills__rec-card${i === 0 ? " familiar-skills__rec-card--featured" : ""}`}
                 >
                   <div className="familiar-skills__rec-title">
+                    <MarketplaceLogo id={entry.id} displayName={entry.name} />
                     <span className="familiar-skills__rec-name">{entry.name}</span>
                     {entry.trust?.official ? (
-                      <span className="familiar-skills__kind-pill">official</span>
+                      <span className="familiar-skills__kind-pill">Official</span>
                     ) : null}
                   </div>
                   {entry.description ? (
@@ -408,9 +458,12 @@ function SkillDetailModal({
       <div className="familiar-skills__modal">
         <div className="familiar-skills__modal-head">
           <div className="familiar-skills__modal-title">
-            <span className="familiar-skills__modal-name">{row.name}</span>
-            <span className="familiar-skills__kind-pill">{row.kind}</span>
-            <span className={sourcePillClass(row.sourceKind)}>{row.source}</span>
+            <span>
+              <span className="familiar-skills__meta-label">Granted by </span>
+              {grantedByLabel(row)}
+            </span>
+            {row.kind === "agent" ? null : <span className="familiar-skills__kind-pill">{row.kind}</span>}
+            {row.tags.map((tag) => <span key={tag} className="familiar-skills__tag-chip">{tag}</span>)}
           </div>
           {row.description ? (
             <p className="familiar-skills__modal-desc">{row.description}</p>
@@ -426,30 +479,16 @@ function SkillDetailModal({
           </p>
         )}
 
-        <div className="familiar-skills__modal-meta">
-          <span>
-            <span className="familiar-skills__meta-label">Granted by </span>
-            {grantedByLabel(row)}
-          </span>
-          {row.tags.length > 0 ? (
-            <span className="familiar-skills__meta-tags">
-              {row.tags.map((tag) => (
-                <span key={tag} className="familiar-skills__tag-chip">
-                  {tag}
-                </span>
-              ))}
-            </span>
-          ) : null}
-          {row.path ? (
-            <span className="familiar-skills__meta-path" title={row.path}>
-              {row.path}
-            </span>
-          ) : null}
-        </div>
+        {row.path ? (
+          <p className="familiar-skills__meta-path" title={row.path}>{row.path}</p>
+        ) : null}
       </div>
     </Modal>
   );
 }
+
+const FILE_VIEWS = ["preview", "source"] as const;
+type FileView = (typeof FILE_VIEWS)[number];
 
 /** File rail + content pane, fed by the skills-files route. */
 function SkillFilesPane({ dir }: { dir: string }) {
@@ -460,6 +499,7 @@ function SkillFilesPane({ dir }: { dir: string }) {
   const [fileSize, setFileSize] = useState<number | undefined>(undefined);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
+  const [view, setView] = useState<FileView>("preview");
 
   useEffect(() => {
     let cancelled = false;
@@ -525,6 +565,7 @@ function SkillFilesPane({ dir }: { dir: string }) {
     };
   }, [dir, active]);
 
+  const isMarkdown = active?.kind === "file" && active.name.endsWith(".md");
   const paneMeta =
     active?.kind === "dir"
       ? `${active.children?.length ?? 0} items`
@@ -535,9 +576,6 @@ function SkillFilesPane({ dir }: { dir: string }) {
       <div className="familiar-skills__files-rail">
         <div className="familiar-skills__files-label">Files</div>
         <div className="familiar-skills__files-tree">
-          <div className="familiar-skills__files-dir" title={dir}>
-            {dir}/
-          </div>
           {listError ? (
             <p className="familiar-skills__muted-line">{listError}</p>
           ) : entries === null ? (
@@ -554,7 +592,7 @@ function SkillFilesPane({ dir }: { dir: string }) {
                 onClick={() => setActive(entry)}
               >
                 <span className="familiar-skills__file-icon" aria-hidden>
-                  <Icon name={fileIcon(entry)} width={12} />
+                  <Icon name={fileIcon(entry)} width={14} />
                 </span>
                 <span className="familiar-skills__file-name">
                   {entry.kind === "dir" ? `${entry.name}/` : entry.name}
@@ -570,6 +608,10 @@ function SkillFilesPane({ dir }: { dir: string }) {
             {active ? (active.kind === "dir" ? `${active.name}/` : active.name) : ""}
           </span>
           <span className="familiar-skills__file-pane-meta">{paneMeta}</span>
+          {isMarkdown && fileText ? (
+            <Segmented options={FILE_VIEWS} value={view} onChange={setView} ariaLabel="File view"
+              getLabel={(option) => option === "preview" ? "Preview" : "Source"} />
+          ) : null}
         </div>
         {active?.kind === "dir" ? (
           <ul className="familiar-skills__dir-list">
@@ -584,8 +626,12 @@ function SkillFilesPane({ dir }: { dir: string }) {
           <p className="familiar-skills__muted-line">Loading file…</p>
         ) : fileError ? (
           <p className="familiar-skills__muted-line">{fileError}</p>
+        ) : isMarkdown && fileText && view === "preview" ? (
+          <div className="familiar-skills__file-preview" tabIndex={0} role="region" aria-label={`${active.name} preview`}>
+            <MarkdownBlock text={stripFrontmatter(fileText)} suppressRemoteMedia />
+          </div>
         ) : (
-          <pre className="familiar-skills__file-content">{fileText ?? ""}</pre>
+          <pre className="familiar-skills__file-content" tabIndex={0}>{fileText ?? ""}</pre>
         )}
       </div>
     </div>

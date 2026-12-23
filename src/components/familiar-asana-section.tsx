@@ -4,6 +4,7 @@ import { Switch } from "@opencoven/ui/components/ui/switch";
 import { useCallback, useEffect, useState } from "react";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { AsanaWorkspace, AsanaWorkspacesResponse } from "@/lib/asana-tasks";
+import { Button } from "@/components/ui/button";
 import { StandardSelect } from "@/components/ui/select";
 import { useArmedConfirm } from "@/lib/use-armed-confirm";
 import {
@@ -176,14 +177,9 @@ export function FamiliarAsanaSection({ familiar }: { familiar: ResolvedFamiliar 
               autoComplete="off"
               spellCheck={false}
             />
-            <button
-              type="button"
-              onClick={() => void connect()}
-              disabled={!pat.trim() || connecting}
-              className="familiar-asana__connect-btn cave-action-primary focus-ring"
-            >
+            <Button size="sm" variant="secondary" onClick={() => void connect()} disabled={!pat.trim() || connecting}>
               {connecting ? "Verifying…" : "Connect"}
-            </button>
+            </Button>
           </div>
           <a
             href="https://app.asana.com/0/my-apps"
@@ -239,14 +235,14 @@ export function FamiliarAsanaSection({ familiar }: { familiar: ResolvedFamiliar 
           <div className="familiar-studio-brain__row">
             <span className="familiar-studio-brain__label">Connection</span>
             <div className="familiar-studio-brain__control">
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant={disconnectConfirm.armed ? "danger" : "secondary"}
                 onClick={() => disconnectConfirm.trigger(() => void disconnect())}
                 disabled={disconnecting}
-                className="focus-ring rounded-md border border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-sm)] text-[var(--text-secondary)] hover:text-[var(--color-danger)]"
               >
                 {disconnecting ? "Disconnecting…" : disconnectConfirm.armed ? "Really disconnect?" : "Disconnect Asana"}
-              </button>
+              </Button>
             </div>
           </div>
         </>

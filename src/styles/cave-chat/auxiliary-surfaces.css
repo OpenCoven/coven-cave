@@ -974,6 +974,8 @@
 /* ── Studio → Chat ───────────────────────────────────────────────────────────
    Two Studio cards; a feature's options show only while it is on. */
 .chat-settings { display: flex; flex-direction: column; gap: var(--space-3); }
+/* The two cards end on one line, however many rows each has. */
+.chat-settings > .familiar-studio-columns { align-items: stretch; }
 .chat-settings__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .chat-settings__head > div { min-width: 0; }
 .chat-settings__children { margin-top: var(--space-4); }
