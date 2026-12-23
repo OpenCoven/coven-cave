@@ -24,6 +24,7 @@ const TITLES: Record<string, string> = {
   familiar_unavailable: "This familiar isn’t available",
   flow_session_read_only: "This chat is read only",
   harness_auth_configuration_required: "Sign-in details are missing",
+  harness_auth_remote_required: "Sign in on the remote computer",
   harness_auth_required: "Sign in to continue",
   harness_empty_response: NO_REPLY,
   harness_usage_limit: "Usage limit reached",

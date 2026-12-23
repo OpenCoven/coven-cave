@@ -1,5 +1,7 @@
 "use client";
 
+import { ChatLinkContext } from "./chat-link-context";
+
 import "@/styles/thread-signal-card.css";
 
 import "@/styles/empty-workspace.css";
@@ -64,6 +66,16 @@ import {
 // click, so there is nothing to prerender.
 const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
+  { ssr: false },
+);
+// The sign-in window carries a terminal, so it loads only when it is needed:
+// for /login, or for a saved reply that only said to sign in (#7201).
+const HarnessAuthTerminal = dynamic(
+  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
+  { ssr: false },
+);
+const RuntimeSignInNotice = dynamic(
+  () => import("@/components/runtime-sign-in-notice").then((m) => m.RuntimeSignInNotice),
   { ssr: false },
 );
 // Workflow builder change cards (#6821) load only when a familiar's reply
@@ -137,6 +149,7 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { ChatAccessBar } from "@/components/chat-access-bar";
+import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import { publishBoardChanged } from "@/lib/board-cache-events";
@@ -200,7 +213,7 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { authRecoveryHarness } from "@/lib/harness-failure";
+import { authRecoveryHarness, runtimeSignIn, savedSignInNotice, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -290,7 +303,7 @@ import {
   modelForRuntimeSwitch,
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
-import { canonicalHarnessId } from "@/lib/harness-adapters";
+import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import { VoiceCallOverlay } from "./voice-call-overlay";
@@ -2226,6 +2239,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [queuedMessages, setQueuedMessages] = useState<QueuedChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // /login opens this chat's runtime sign-in (#7201).
+  const [signInFailure, setSignInFailure] = useState<HarnessAuthFailure | null>(null);
   // Debug context for the inline error strip below the chat: which turn failed
   // and an optional machine code. `seq` increments per occurrence so the strip
   // re-expands its detail every time a *new* error fires (not just the first).
@@ -3841,6 +3856,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
       ? modelState.effectiveModel
       : "";
+  const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement } | null>(null);
   const [composerCaret, setComposerCaret] = useState(0);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
     setInput(nextText);
@@ -5058,6 +5074,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         .catch(() => appendSystem("Research couldn't start — is the desktop reachable?"));
       return true;
     }
+    if (command === "/login") {
+      setInput("");
+      const label = runtimeDisplayLabel(modelHarness) ?? "This runtime";
+      const signIn = runtimeSignIn(modelHarness);
+      if (composerHostValue !== LOCAL_HOST_ID) {
+        appendSystem(`This chat runs on ${composerHostValue}. Sign in to ${label} in a terminal on that computer.`);
+      } else if (signIn) {
+        setSignInFailure(signIn);
+      } else {
+        appendSystem(`Cave can’t open a sign-in for ${label}. Check its setup in Settings.`);
+      }
+      return true;
+    }
     if (command === "/doctor" || command === "/daemon") {
       setInput("");
       void runCovenExec(command === "/doctor" ? "doctor" : "daemon");
@@ -5171,7 +5200,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? opts.modelOverride
         : hasPendingModelOverride
           ? pendingModelOverride
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? ""
           : (currentModelState?.source === "session" || pendingFamiliarModel) &&
               currentModelState.effectiveModel &&
@@ -5184,7 +5213,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? modelOverrideForRequest ? "session" as const : undefined
         : hasPendingModelOverride
           ? pendingModelScopeRef.current
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? pendingRuntimeDefault && sessionId
             ? "runtime-default" as const
             : "next-message" as const
@@ -6819,7 +6848,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         modelState.effectiveModel &&
         modelState.effectiveModel !== "unknown"
           ? modelState.effectiveModel
-          : modelState?.source === "runtime-default"
+          : modelState?.source === "runtime-default" && !modelState.replacedModel
             ? ""
             : modelState?.source === "familiar-default" &&
                 modelState.applicationState === "pending" &&
@@ -6827,7 +6856,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 modelState.effectiveModel !== "unknown"
               ? modelState.effectiveModel
               : null,
-      ...(modelState?.source === "runtime-default"
+      ...(modelState?.source === "runtime-default" && !modelState.replacedModel
         ? {
             modelOverrideScope:
               modelState.applicationState === "pending" && sessionId
@@ -7991,6 +8020,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelInventory={composerModelInventory}
       onPickRuntime={handleSelectRuntime}
       onPickModel={handleSelectModel}
+      modelMenuRequest={modelMenuRequest}
       promotableModel={promotableModel}
       onPromoteModelToDefault={handlePromoteModelToDefault}
       modelCapabilities={modelCapabilities}
@@ -8176,6 +8206,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 priorChatAccessRef.current = null;
               }}
               onUpdateCoven={openCovenUpdate}
+            />
+          ) : null}
+          {pendingModelOverrideState === undefined && modelState ? (
+            <ChatModelReplacedNotice
+              key={`${sessionId ?? "new"}:${modelState.replacedModel?.model ?? ""}`}
+              state={modelState}
+              models={composerModelOptions}
+              busy={busy}
+              onChangeModel={(from) => setModelMenuRequest({ from })}
+              // A chat remembers the model it moved to. A new chat has nothing
+              // of its own to save yet, so there this only hides the message.
+              onKeep={sessionId ? () => handleSelectModel(modelState.effectiveModel || null) : undefined}
+              // The pressed button goes away; a phone would raise its keyboard.
+              onClosed={() => { if (!isMobile) inputRef.current?.focus(); }}
             />
           ) : null}
           {setupCandidateRoot && !setupBannerDismissed ? (
@@ -8642,7 +8686,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                           attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
                           modelControls: { ...modelControls }, permissionMode: effectivePermissionMode,
                           ...(runtimeHost ? { runtimeHost } : {}),
-                          ...(modelState?.source === "runtime-default"
+                          ...(modelState?.source === "runtime-default" && !modelState.effectiveModel
                             ? { modelOverride: "", modelOverrideScope: "next-message" as const }
                             : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
                               ? { modelOverride: modelState.effectiveModel, modelOverrideScope: "next-message" as const } : {}),
@@ -8739,6 +8783,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
 
   return (
+    <ChatLinkContext.Provider value={onOpenUrl}>
     <UiBlockHostContext.Provider value={uiBlockHost}>
     <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
@@ -9189,7 +9234,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onDismiss={() => setThreadSignalReport(null)}
             onOpenDailyNote={openFamiliarDailyNote}
             onViewFull={() => {
-              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId });
+              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId, tab: "signals" });
               window.location.href = `/dashboard/familiars/${encodeURIComponent(threadSignalReport.familiarId)}/analytics?${params.toString()}`;
             }}
           />
@@ -9277,6 +9322,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             aria-label="Dismiss reflection error"
           />
         </div>
+      ) : null}
+
+      {signInFailure ? (
+        <HarnessAuthTerminal failure={signInFailure} onClose={() => setSignInFailure(null)} />
       ) : null}
 
       {error ? (
@@ -9541,6 +9590,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     </section>
     </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
+    </ChatLinkContext.Provider>
   );
 });
 
@@ -10473,8 +10523,15 @@ function TurnRowImpl({
         )
       : undefined;
 
+  // A saved "please run /login" is a way to sign in, not a reply (#7201). A
+  // chat on another computer keeps the words: Cave's window signs in this one.
+  const signInNotice = !pending && turn.error && !turn.responseMetadata?.runtime?.startsWith("ssh:")
+    ? savedSignInNotice(visible, turn.responseMetadata?.harness ?? familiar.harness)
+    : null;
   const proseContent =
-    !pending
+    signInNotice
+      ? <RuntimeSignInNotice failure={signInNotice} />
+      : !pending
       ? renderSegments
         ? renderSegments.map((segment, index) =>
             segment.kind === "text" ? (

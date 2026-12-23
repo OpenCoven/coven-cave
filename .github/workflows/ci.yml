@@ -574,6 +574,11 @@ jobs:
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # The shards take the bundle's name from here. "Rerun failed jobs" carries
+    # this output forward with the finished build, so they still find it; a name
+    # made from the shard's own attempt would not exist (#7159).
+    outputs:
+      bundle: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
     env:
       COVEN_CAVE_E2E: "1"
       NEXT_PUBLIC_CAVE_ROOMS: "all"
@@ -664,7 +669,7 @@ jobs:
       - name: Download shared E2E bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.frontend-e2e-build.outputs.bundle }}
           path: ${{ runner.temp }}
       - name: Unpack shared E2E bundle
         run: tar -xzf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz"

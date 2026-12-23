@@ -68,6 +68,20 @@ async function openMainComposer(page: Page) {
   return composer;
 }
 
+test("/login on the new-chat page opens the sign-in window and starts no chat (#7201)", async ({ page }) => {
+  await seed(page);
+  await page.routeWebSocket("**/api/pty-ws**", () => {});
+  let sends = 0;
+  await page.route("**/api/chat/send", (route) => { sends += 1; return route.abort(); });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await openMainComposer(page);
+  const input = page.getByTestId("chat-main").locator(".cave-composer-input:visible");
+  await input.fill("/login");
+  await input.press("Enter");
+  await expect(page.getByRole("dialog", { name: /Codex/ })).toBeVisible();
+  expect(sends).toBe(0);
+});
+
 test("Chat sends its first brief to the chosen familiar and project", async ({ page }) => {
   await seed(page);
   const sends: Record<string, unknown>[] = [];

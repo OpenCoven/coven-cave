@@ -8,7 +8,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { normalizeInboxTitle } from "@/lib/inbox-title";
-import { groupToasts, MAX_VISIBLE_TOAST_GROUPS } from "@/lib/toast-groups";
+import { groupToasts, MAX_VISIBLE_TOAST_GROUPS, MAX_VISIBLE_TOAST_GROUPS_PHONE } from "@/lib/toast-groups";
+import { useIsMobile } from "@/lib/use-viewport";
 import { TOAST_CLEARANCE_HEADER_SELECTOR, toastHeaderClearance } from "@/lib/toast-header-clearance";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -79,6 +80,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
   // together, instead of member timers re-arming the card one removal at a
   // time. Pausing any member (they always pause as a set) holds the group.
   const groups = useMemo(() => groupToasts(toasts), [toasts]);
+  const isMobile = useIsMobile();
   const stackRef = useRef<HTMLDivElement>(null);
   useToastHeaderClearance(stackRef, toasts.length > 0);
 
@@ -93,7 +95,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
 
   if (toasts.length === 0) return null;
 
-  const visible = groups.slice(0, MAX_VISIBLE_TOAST_GROUPS);
+  const visible = groups.slice(0, isMobile ? MAX_VISIBLE_TOAST_GROUPS_PHONE : MAX_VISIBLE_TOAST_GROUPS);
   const overflow = groups.length - visible.length;
 
   return (

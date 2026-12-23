@@ -375,6 +375,8 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
+/* A dimmed card fades its text too, so its small line starts at full ink. */
+.bd-board-card--dim .bd-board-card-sub { color: var(--text-primary); }
 .bd-board-card-sub img,
 .bd-avatar-14 {
   width: 14px;

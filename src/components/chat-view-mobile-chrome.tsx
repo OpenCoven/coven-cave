@@ -8,7 +8,7 @@ import type { ChatHistoryState } from "@/lib/chat/history-load";
 import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import { isSyntheticLocalModel } from "@/lib/chat-model-state";
 import { Icon } from "@/lib/icon";
-import { openExternalUrl } from "@/lib/open-external";
+import { useChatLink } from "./chat-link-context";
 import { useShowThinking } from "@/lib/reasoning-visibility";
 import type { Familiar, SessionRow } from "@/lib/types";
 
@@ -73,6 +73,7 @@ export function MobileChatContextMenu({
   projectRoot?: string;
   onOpenDebug?: () => void;
 }) {
+  const openChatLink = useChatLink();
   const [showThinking, setShowThinking, preferenceReady] = useShowThinking();
   const { announce } = useAnnouncer();
   const github = linkedContext?.github ?? [];
@@ -131,7 +132,7 @@ export function MobileChatContextMenu({
                 className="cave-mobile-context-link"
                 onClick={(event) => {
                   event.preventDefault();
-                  openExternalUrl(item.url);
+                  openChatLink(item.url);
                 }}
               >
                 <Icon name={githubIcon(item.kind)} width={13} aria-hidden />

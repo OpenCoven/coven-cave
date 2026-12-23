@@ -84,9 +84,15 @@
   }
   /* A backdrop image is fixed above this row's paint, so the lip and the
      floor's corner notches would show it. This overlay has the floor's shape
-     and paints only outside it, in the column's tone. */
+     and paints only outside it, in the column's tone. Hosting it lifts the row
+     over the image, so the row and its floor paint nothing here: the overlay,
+     the side panes and the gutter strips (backdrop.css) own that chrome. */
   html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column {
     position: relative;
+    background: transparent;
+  }
+  html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main {
+    background: transparent;
   }
   html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column::after {
     content: "";
@@ -232,7 +238,9 @@
   html[data-backdrop-on] .shell-compact-nav {
     position: relative;
     z-index: 1;
-    box-shadow: 0 0 0 var(--space-2) var(--shell-floor);
+    /* Spread past the gutter, clipped back to it: a spread as thin as the
+       gutter rounds off before the corners and lets the image through. */
+    box-shadow: 0 0 0 var(--space-4) var(--shell-floor);
     clip-path: inset(calc(var(--space-2) * -1) 0);
   }
   /* Light surfaces need less push to read as recessed. */
@@ -423,9 +431,12 @@
 
   .shell-compact-nav .sidebar-minimal .sidebar-badge {
     position: absolute;
-    top: 0;
-    right: 0;
-    padding: 0 var(--space-1);
+    /* The 14px icon starts 13px down a 40px row: a 12px badge that sits on the
+       row's top edge clears it. */
+    top: -1px;
+    right: -1px;
+    padding: 0 3px;
+    line-height: 12px;
     background: var(--bg-elevated);
     color: var(--text-primary);
   }

@@ -822,8 +822,6 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     diagram: DIAGRAM_GENERATION.content,
     blog: { kind: "blog", title: "Research article", markdown: "# Research article\n\nCited findings from the completed research." },
     slides: { kind: "slides", slides: [{ title: "First finding", bullets: ["Cited evidence"] }, { title: "Second finding", bullets: ["Supporting evidence"] }] },
-    infographic: { kind: "infographic", stats: [{ value: "42%", context: "A cited research finding" }] },
-    thread: { kind: "thread", posts: [{ pre: "1/2", text: "First cited finding" }, { pre: "2/2", text: "Second cited finding" }] },
   };
   await page.route(/\/api\/research\/generations/, async (route) => {
     if (route.request().url().includes("/readiness")) {
@@ -1530,17 +1528,19 @@ test.describe("research desk tabs", () => {
     }
   });
 
-  test("Studio renders 5 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
+  test("Studio renders 3 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
     const handles = await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
 
     const studio = page.locator(".research-studio");
     await expect(studio).toBeVisible();
 
-    // Five real generation kinds render as enabled buttons (sources exist)…
-    const creatable = studio.locator("button.research-studio-card:not([disabled])");
-    await expect(creatable).toHaveCount(5);
-    for (const label of ["Diagram", "Blog / article", "Slides", "Infographic", "Social thread"]) {
+    // Three generation kinds render as enabled buttons (sources exist)…
+    const creatable = studio.locator("button.research-studio-card:not([disabled])").filter({ visible: true });
+    await expect(creatable).toHaveCount(3);
+    // …social threads and infographics wait behind their flags…
+    await expect(studio.getByRole("button", { name: /Social thread|Infographic/ })).toHaveCount(0);
+    for (const label of ["Diagram", "Blog / article", "Slides"]) {
       await expect(creatable.filter({ hasText: label }).first()).toBeEnabled();
     }
     // …and the three media kinds are honest disabled buttons with actionable hints.
@@ -1595,7 +1595,7 @@ test.describe("research desk tabs", () => {
     await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
     const studio = page.locator(".research-studio");
-    for (const kind of ["diagram", "blog", "slides", "infographic", "thread"]) {
+    for (const kind of ["diagram", "blog", "slides"]) {
       await studio.locator(`button.research-studio-card[data-kind="${kind}"]`).click();
       const config = page.getByRole("dialog");
       await config.getByLabel("Research run").selectOption(COMPLETED_MISSION.id);
@@ -1636,15 +1636,6 @@ test.describe("research desk tabs", () => {
         await viewer.getByRole("button", { name: "Next slide" }).click();
         await expect(viewer.locator(".research-studio-viewer__slide-title")).toHaveText("Second finding");
       }
-      if (kind === "infographic") {
-        await expect(viewer.getByRole("img", { name: /Infographic poster/ })).toBeVisible();
-        const svg = page.waitForEvent("download");
-        await viewer.getByRole("button", { name: /Download .svg/ }).click();
-        const completedSvg = await svg;
-        expect(completedSvg.suggestedFilename()).toMatch(/\.svg$/);
-        expect(await completedSvg.failure()).toBeNull();
-        expect(await readFile((await completedSvg.path())!, "utf8")).toContain("42% — cited finding");
-      }
       const download = page.waitForEvent("download");
       await viewer.getByRole("button", { name: /Download .md/ }).click();
       const completedMarkdown = await download;
@@ -1652,7 +1643,7 @@ test.describe("research desk tabs", () => {
       expect(await completedMarkdown.failure()).toBeNull();
       const expectedContent: Record<string, string> = {
         diagram: "graph TD;", blog: "Cited findings from the completed research.",
-        slides: "Second finding", infographic: "42%", thread: "Second cited finding",
+        slides: "Second finding",
       };
       expect(await readFile((await completedMarkdown.path())!, "utf8")).toContain(expectedContent[kind]);
       await page.keyboard.press("Escape");
@@ -1686,6 +1677,28 @@ test.describe("research desk tabs", () => {
       .locator(".research-res-card", { hasText: "acme/vector-bench" });
     await expect(moved.getByRole("button", { name: "Use in…" })).toBeFocused();
     await expect(moved.locator(".research-res-card__note")).toHaveText(`Added to “${RUNNING_MISSION.title}”.`);
+  });
+
+  test("each Use in… button names its link, and its list exists only while open (cave#7174)", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const res = page.locator(".research-res");
+    const triggers = res.getByRole("button", { name: /^Use in… “.+”$/ });
+    await expect(triggers.nth(1)).toBeVisible();
+    const names = await triggers.evaluateAll((all) => all.map((button) => button.getAttribute("aria-label")));
+    expect(new Set(names).size).toBe(names.length);
+
+    const lists = page.getByRole("group", { name: "Runs" });
+    await expect(lists).toHaveCount(0);
+    await triggers.first().click();
+    await expect(lists).toHaveCount(1);
+    await expect(lists.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lists).toHaveCount(0);
+    await expect(triggers.first()).toBeFocused();
+
+    await res.getByRole("button", { name: "Add links" }).click();
+    await expect(res.locator("#research-resource-use-in")).toHaveAccessibleDescription("Just save for now");
   });
 
   test("inside an open link, Use in… is reachable by keyboard and Escape closes only the list (cave#7169)", async ({ page }) => {
@@ -1740,7 +1753,7 @@ test.describe("research desk tabs", () => {
 
     const uncited = res.getByRole("region", { name: "Not used yet resources" });
     const used = res.getByRole("region", { name: "Used in runs resources" });
-    await expect(uncited.getByRole("button", { name: /acme\/vector-bench/ })).toBeVisible();
+    await expect(uncited.getByRole("button", { name: /^acme\/vector-bench/ })).toBeVisible();
     await expect(used).toContainText("Qdrant guide");
     await expect(used).toContainText("Efficient ANN search");
     await expect(used.locator(".research-res-card", { hasText: "Qdrant guide" })).toContainText("Used in 1 run");
@@ -1957,7 +1970,7 @@ test.describe("research desk tabs", () => {
     expect(await reader.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
 
     // cave#7169: the run is named at the moment of use, not taken from the Desk.
-    await dialog.getByRole("button", { name: "Use in…", exact: true }).click();
+    await dialog.getByRole("button", { name: `Use in… “${X_ARTICLE_LINK.title}”`, exact: true }).click();
     await page.getByRole("group", { name: "Runs" })
       .getByRole("button", { name: CHECKPOINT_MISSION.title, exact: true }).click();
     await expect.poll(() => handles.missionActionBodies).toEqual([

@@ -91,6 +91,9 @@ export type SessionRow = {
   /** A longer line from the chat's opening message, present only when `title`
    *  is an automatic shortening of it (#7091). Display only; never saved. */
   longTitle?: string;
+  /** The short automatic name `longTitle` stands in for (#7104). A row whose
+   *  title no longer matches it was renamed since, and shows its new name. */
+  longTitleFrom?: string;
   /** Cave title ownership revision observed alongside title. */
   titleRevision?: number;
   status: string;

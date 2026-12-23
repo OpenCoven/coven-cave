@@ -180,8 +180,8 @@ test("X planning radio choices keep the active draft and require explicit public
       expect(touchTarget).toBeGreaterThanOrEqual(44);
     }
   }
-  await choose("Density", "End", "compact");
-  await choose("Density", "ArrowRight", "comfortable");
+  // The room is always compact, so there is no density to choose.
+  await expect(group("Density")).toHaveCount(0);
   const accountState = group("Demo account state");
   if (await accountState.isVisible()) {
     await choose("Demo account state", "ArrowRight", "disconnected");

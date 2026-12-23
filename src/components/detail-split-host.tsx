@@ -39,6 +39,7 @@ export type DetailSplitTile = {
   id: string;
   title: string;
   content: React.ReactNode;
+  activationRequest?: number;
 };
 
 export type DetailSplitHostProps = {
@@ -155,6 +156,16 @@ export function DetailSplitHost({
   const dragStartRatioRef = React.useRef(SPLIT_DEFAULT_RATIO);
   const [dragRatio, setDragRatio] = React.useState<number | null>(null);
   const presentation = splitPresentation(hostWidth);
+  // In tab mode the destination would otherwise load behind the current page.
+  // Depend on the request id so returning to Chat sticks until the next link.
+  const destination = secondaryTiles.find((tile) => tile.activationRequest != null);
+  const destinationId = destination?.id;
+  const activationRequest = destination?.activationRequest;
+  React.useLayoutEffect(() => {
+    if (presentation === "tabs" && destinationId && activationRequest != null) {
+      setActiveTileId(destinationId);
+    }
+  }, [presentation, destinationId, activationRequest]);
 
   const resizeToEvenSplit = React.useCallback(() => {
     const group = groupElRef.current;

@@ -18,6 +18,7 @@ import {
   type CardStep,
   type TaskDependency,
 } from "@/lib/cave-board-types";
+import { handleTaskCompletion } from "@/lib/task-archive-nudge-emit";
 import { normalizeTaskGitHubLinks } from "@/lib/task-github";
 import { bindingFor, loadConfig } from "@/lib/cave-config";
 import { runCovenOneShot, resolveFamiliarWorkspace } from "@/lib/server/coven-oneshot";
@@ -521,7 +522,13 @@ async function finishLifecycleTransition(
   reason: string | undefined,
   written: Card,
 ): Promise<Card> {
-  if (!to) return written;
+  if (!to) {
+    // A review that closed the task files its chat away like any other finish.
+    if (written.lifecycle === "completed" && card.lifecycle !== "completed") {
+      await handleTaskCompletion(written, { offerWhenOff: false });
+    }
+    return written;
+  }
   try {
     return await transitionCard(card.id, { to, reason }) ?? written;
   } catch {

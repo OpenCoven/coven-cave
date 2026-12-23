@@ -197,7 +197,8 @@
 }
 
 /* ============================================================
-   Theme palettes — preset themes (Coven default lives in :root).
+   Theme palettes — preset themes. The shared base is :root in
+   foundations.css, and the default Coven palette has its own blocks there.
    Each theme ships a DARK and a LIGHT palette. Hue is held constant
    per theme; chroma is low on surfaces and saved for the accent.
    Border / input / text-muted derive from --foreground (set in :root)
