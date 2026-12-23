@@ -190,6 +190,7 @@ export const SUITES = {
     "src/lib/chat-assistant-output.test.ts",
     "src/lib/chat-result-markers.test.ts",
     "src/lib/chat-tool-verification.test.ts",
+    "src/lib/tool-status-truth.test.ts",
     "src/lib/streaming-markdown-blocks.test.ts",
     "src/lib/streaming-turn-view-model.test.ts",
     "src/lib/use-stick-to-bottom.test.ts",

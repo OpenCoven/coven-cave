@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
 import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
-import { isKnownToolOutcome, isToolActive, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
+import { isKnownToolOutcome, isToolActive, namesRefusal, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
 
 // Tool-call event tracking for the native chat SSE stream.
 //
@@ -274,8 +274,9 @@ export class ToolCallTracker {
   private open = new Map<string, OpenCall[]>();
   /** Open calls addressable by native envelope tool_use id. */
   private byEnvelopeId = new Map<string, OpenCall>();
-  /** Envelope ids whose calls were already settled (dedup tool_result). */
-  private settledEnvelopeIds = new Set<string>();
+  /** Envelope ids whose calls were already settled (dedup tool_result), with
+   * the stream id each was recorded under. */
+  private settledEnvelopeIds = new Map<string, string>();
   /** Results observed before their matching tool_use block. JSONL transports
    * normally preserve order, but retaining one result prevents an out-of-order
    * pair from leaving a newly announced call running for the whole turn. */
@@ -331,20 +332,20 @@ export class ToolCallTracker {
     }
     if (call.envelopeId) {
       this.byEnvelopeId.delete(call.envelopeId);
-      this.rememberSettledEnvelopeId(call.envelopeId);
+      this.rememberSettledEnvelopeId(call.envelopeId, call.id);
     }
   }
 
-  private rememberSettledEnvelopeId(id: string): void {
-    // Set iteration preserves insertion order. Refresh a retransmitted id and
+  private rememberSettledEnvelopeId(id: string, streamId: string): void {
+    // Map iteration preserves insertion order. Refresh a retransmitted id and
     // evict the oldest terminal id before the tracker can grow for a long run.
     this.settledEnvelopeIds.delete(id);
     while (this.settledEnvelopeIds.size >= MAX_SETTLED_ENVELOPE_IDS) {
-      const oldest = this.settledEnvelopeIds.values().next().value;
+      const oldest = this.settledEnvelopeIds.keys().next().value;
       if (oldest === undefined) break;
       this.settledEnvelopeIds.delete(oldest);
     }
-    this.settledEnvelopeIds.add(id);
+    this.settledEnvelopeIds.set(id, streamId);
   }
 
   private rememberSettledHookCall(call: OpenCall): void {
@@ -733,7 +734,7 @@ export class ToolCallTracker {
     if (settledHookCall) {
       settledHookCall.envelopeId = id;
       settledHookCall.inputFingerprint ??= inputFingerprint;
-      this.rememberSettledEnvelopeId(id);
+      this.rememberSettledEnvelopeId(id, settledHookCall.id);
       this.pendingEnvelopeResults.take(id);
       const prev = this.recorded.get(settledHookCall.id);
       if (prev && prev.input === undefined && input !== undefined) {
@@ -914,6 +915,21 @@ export class ToolCallTracker {
     };
     this.record(ev);
     return ev;
+  }
+
+  /**
+   * The runtime's own record says it refused this call. Settles a call that is
+   * still open, or corrects one the runtime had reported as an error. A call
+   * that finished, or an id this stream never announced, is left alone.
+   */
+  envelopeToolRefused(toolUseId: string): ToolStreamEvent | null {
+    if (this.hasOpenEnvelopeCall(toolUseId)) return this.envelopeToolResult(toolUseId, undefined, true, "rejected");
+    const id = this.settledEnvelopeIds.get(toolUseId);
+    const previous = id === undefined ? undefined : this.recorded.get(id);
+    if (!previous || !namesRefusal(previous.status, "rejected")) return null;
+    const event: ToolStreamEvent = { id: previous.id, name: previous.name, status: "rejected" };
+    this.record(event);
+    return event;
   }
 
   /** True while an envelope call has started and not yet settled. */
