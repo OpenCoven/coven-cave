@@ -359,7 +359,7 @@ assert.match(
   /<VoiceCallButton[\s\S]*<ArchiveChatButton[\s\S]*aria-label="Find in conversation"[\s\S]*<SessionOverflowMenu/,
   "Direct session actions (voice, archive) render beside the find trigger and the kebab",
 );
-// #5953: one title row. The run stats and the Last run summary ride between
+// #5953: one title row. The run stats and the run summary ride between
 // the identity and the actions instead of stacking as two bands under it.
 assert.match(
   source,
