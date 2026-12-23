@@ -113,10 +113,11 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // message box, and its buttons have to stay reachable there.
 // interface-polish joins too (#7195): the squeezed header, clipped titles and
 // small targets it guards only exist at phone width.
-// chat-terminal joins too (#7104): the terminal must leave the phone message box
-// usable, and its resize handle has to work there.
+// chat-terminal, chat-files and chat-commit join too (#7104): the terminal must
+// leave the phone message box usable, and a file's change and a commit's
+// confirmation have to be readable and reachable there.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish|chat-terminal)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish|familiar-tabs|chat-terminal|chat-files|chat-commit)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 

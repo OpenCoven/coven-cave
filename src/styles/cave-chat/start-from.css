@@ -47,6 +47,7 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
   background: color-mix(in oklch, var(--bg-sunken) 70%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in oklch, var(--shadow-color) 22%, transparent);
 }
 
 .cave-sf__source {
@@ -89,7 +90,7 @@
 }
 
 .cave-sf__source[aria-selected="true"] {
-  border-color: color-mix(in oklch, var(--sf-tint) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--sf-tint) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--sf-tint) 12%, transparent);
   color: var(--text-primary);
 }
@@ -115,7 +116,7 @@
     right: anchor(right);
     bottom: anchor(bottom);
     left: anchor(left);
-    border: 1px solid color-mix(in oklch, var(--sf-tint) 30%, var(--border-hairline));
+    border: 1px solid color-mix(in oklab, var(--sf-tint) 30%, var(--border-hairline));
     border-radius: var(--radius-pill);
     background: color-mix(in oklch, var(--foreground) 6%, var(--bg-raised));
     box-shadow: 0 1px 2px color-mix(in oklch, var(--shadow-color) 18%, transparent);
@@ -204,16 +205,25 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 5%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 14%, transparent),
+    0 16px 28px -20px color-mix(in oklch, var(--shadow-color) 65%, transparent);
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
 }
 
 .cave-sf__tile:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: color-mix(in oklch, var(--sf-tint) 42%, var(--border-hairline));
-  background: color-mix(in oklch, var(--sf-tint) 10%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--sf-tint) 42%, var(--border-hairline));
+  background: color-mix(in oklab, var(--sf-tint) 10%, var(--bg-raised));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 2px 4px color-mix(in oklch, var(--shadow-color) 16%, transparent),
+    0 22px 36px -20px color-mix(in oklch, var(--shadow-color) 80%, transparent);
 }
 
 .cave-sf__tile:disabled {
@@ -246,7 +256,7 @@
 .cave-sf__tile-badge {
   flex: none;
   padding: 1px var(--space-1);
-  border: 1px solid color-mix(in oklch, var(--sf-tint) 32%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--sf-tint) 32%, var(--border-hairline));
   border-radius: var(--radius-sm);
   color: var(--sf-tint);
   font-family: var(--font-mono);
@@ -318,6 +328,7 @@
   justify-content: center;
   border-style: dashed;
   background: transparent;
+  box-shadow: none;
 }
 
 .cave-sf__tile-more-label {

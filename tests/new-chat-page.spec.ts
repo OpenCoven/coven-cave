@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { createDefaultPreferences } from "../src/lib/preferences-schema";
 
 // The New chat page (issue 7117): who it opens with, the Coven crown behind it,
 // and how it uses a pane of any width. Runs at desktop and phone size.
@@ -83,7 +84,7 @@ test("the New chat page rests on the Coven crown and keeps every control clear o
     await expect(hint).toHaveCSS("opacity", "1");
   }
 
-  // Your own backdrop replaces the crown.
+  // The chosen picture's own test is below; this is the crown's half of it.
   await page.evaluate(() => { document.documentElement.dataset.backdropOn = "1"; });
   await expect(crown).toBeHidden();
   await page.evaluate(() => { delete document.documentElement.dataset.backdropOn; });
@@ -131,4 +132,46 @@ test("a narrow pane gives its width to the work, and the tabs keep their words",
     expect(at.cut, `tab words cut in a ${at.pane}px pane`).toEqual([]);
     expect(at.spill).toBeLessThanOrEqual(0);
   }
+});
+
+// Your own picture replaces the crown, and it has to reach the eye: the frame
+// once painted over it, which left the page with neither.
+test("a chosen picture shows behind the page, and the crown rests there until one does", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The frame around the page is the desktop shell's.");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let picture = true;
+  const prefs = createDefaultPreferences(true);
+  Object.assign(prefs.appearance.backdrop, { enabled: true, style: "image", intensity: 100, image: { present: true, mime: "image/svg+xml", updatedAt: ago(1) } });
+  await seed(page, 1);
+  await page.route("**/api/preferences", (route) => route.fulfill({ json: { ok: true, preferences: prefs } }));
+  await page.route("**/api/preferences/backdrop", (route) => picture
+    ? route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="1600" height="1000" fill="#e00"/></svg>' })
+    : route.fulfill({ status: 204 }));
+  await openNewChat(page, false);
+  const crown = page.getByTestId("chat-main").locator(".home-dash__crown");
+  await expect(page.locator("html")).toHaveAttribute("data-backdrop-on", "1", { timeout: 45_000 });
+  await expect(crown).toBeHidden();
+
+  // Read real pixels: red in the page, none in the frame around it.
+  const redAt = async (x: number, y: number) => {
+    const shot = (await page.screenshot({ clip: { x, y, width: 1, height: 1 }, animations: "disabled" })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const [r, g] = context.getImageData(0, 0, 1, 1).data;
+      return r - g;
+    }, shot);
+  };
+  await expect.poll(() => redAt(1380, 120)).toBeGreaterThan(60);
+  const strip = (await page.locator(".shell-compact-nav").boundingBox())!;
+  for (const y of [strip.y - 3, strip.y + strip.height + 3]) expect(await redAt(strip.x + strip.width - 2, y)).toBeLessThan(20);
+
+  // The setting is on, but there is no picture: the crown, not an empty page.
+  picture = false;
+  await page.reload();
+  await expect(crown).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-backdrop-on", "1");
 });

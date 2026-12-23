@@ -14,9 +14,6 @@
       "button  [align-items:center]! [background:transparent]! [border:0]! [color:var(--text-primary)]! [cursor:pointer]! [display:inline-flex]! [flex:1]! [gap:6px]! [min-width:0]! [padding:0]! [text-align:left]! board-github-attachment-open": 2,
       "button  board-drawer-chat-cta": 2
     },
-    "src/components/board-kanban.tsx": {
-      "button  board-swimlane-scroll-btn": 2
-    },
     "src/components/bottom-terminal.tsx": {
       "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] place-items-center rounded text-[var(--text-muted)] w-5": 3
     },

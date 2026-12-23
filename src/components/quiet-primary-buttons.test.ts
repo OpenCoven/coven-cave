@@ -93,7 +93,6 @@ for (const [file, count] of [
   ["src/components/github-card-composer.tsx", 1],
   ["src/components/canvas-editor.tsx", 3],
   ["src/components/artifact-comments.tsx", 1],
-  ["src/components/familiar-asana-section.tsx", 1],
   ["src/components/github-stream.tsx", 1],
   ["src/components/chat-familiar-capabilities.tsx", 3],
   ["src/components/chat-artifact-viewer.tsx", 1],
