@@ -12,8 +12,17 @@
 // already minimal context by construction (the harness requires a unique
 // match), so a full-block -/+ diff is faithful.
 
-/** Tool names whose input mutates a file (case-insensitive exact match). */
-const MUTATION_TOOLS = new Set(["edit", "write", "multiedit", "notebookedit"]);
+import { describeToolCall, toolFileChanges, toolInputRecord, toolPatchText, type ToolFileChange } from "./tool-action.ts";
+import { cutLineCount } from "./tool-input-cap.ts";
+import { toolCategory } from "./tool-visual.ts";
+
+/** How each runtime names an edit's before and after text. */
+const EDIT_PAIRS = [
+  ["old_string", "new_string"], ["oldString", "newString"], ["old_str", "new_str"],
+  ["oldText", "newText"], ["TargetContent", "ReplacementContent"],
+] as const;
+const EDIT_LISTS = ["edits", "ReplacementChunks", "replacements"] as const;
+const CONTENT_KEYS = ["content", "new_source", "file_text", "CodeContent", "contents"] as const;
 
 /** Cap rendered diff output; beyond this we truncate with a marker. */
 const MAX_DIFF_LINES = 400;
@@ -22,11 +31,6 @@ type Rec = Record<string, unknown>;
 
 function str(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-/** Best-effort file path from the well-known keys mutation tools use. */
-function filePathOf(record: Rec): string {
-  return str(record.file_path) ?? str(record.path) ?? str(record.notebook_path) ?? "file";
 }
 
 function prefixLines(text: string, prefix: "+" | "-"): string[] {
@@ -46,14 +50,33 @@ function editHunk(oldString: string, newString: string): string[] {
   ];
 }
 
-function isEditLike(record: Rec): record is Rec & { old_string: string; new_string: string } {
-  return typeof record.old_string === "string" && typeof record.new_string === "string";
+function editPair(record: Rec): [string, string] | null {
+  for (const [before, after] of EDIT_PAIRS) {
+    const oldText = str(record[before]);
+    const newText = str(record[after]);
+    if (oldText !== undefined && newText !== undefined) return [oldText, newText];
+  }
+  return null;
+}
+
+/** One file of a Codex change set. An added or deleted file may arrive as its
+ *  plain content; an updated one as unified-diff hunks. */
+function changeDiff({ path, kind, diff = "" }: ToolFileChange): string[] {
+  const hunks = kind === "update" || /^(@@|\+|-)/.test(diff)
+    ? diff.replace(/\n$/, "").split("\n")
+    : prefixLines(diff, kind === "add" ? "+" : "-");
+  return [`--- a/${path}`, `+++ b/${path}`, ...hunks];
 }
 
 function capLines(lines: string[]): string {
   if (lines.length <= MAX_DIFF_LINES) return lines.join("\n");
-  const hidden = lines.length - MAX_DIFF_LINES;
-  return [...lines.slice(0, MAX_DIFF_LINES), `… (${hidden} more lines truncated)`].join("\n");
+  const hidden = lines.slice(MAX_DIFF_LINES);
+  // Say how much of each side is missing, so the +/− counts still add up.
+  const rest = (["-", "+"] as const).flatMap((sign) => {
+    const count = hidden.reduce((sum, line) => line.startsWith(sign) ? sum + cutLineCount(line) : sum, 0);
+    return count ? [`${sign}… ${count.toLocaleString("en-US")} more ${count === 1 ? "line" : "lines"} truncated`] : [];
+  });
+  return [...lines.slice(0, MAX_DIFF_LINES), ...rest].join("\n");
 }
 
 /**
@@ -63,45 +86,38 @@ function capLines(lines: string[]): string {
  * don't recognise — callers fall back to their current raw rendering.
  */
 export function toolInputAsDiff(name: string, input?: string | null): string | null {
-  if (!MUTATION_TOOLS.has(name.toLowerCase())) return null;
-  const raw = (input ?? "").trim();
-  if (!raw) return null;
+  if (toolCategory(name) !== "edit") return null;
+  const patch = toolPatchText(input);
+  if (patch) return capLines(patch.split("\n"));
+  const record = toolInputRecord(input);
+  if (!record) return null;
+  const file = describeToolCall(name, input).paths[0] ?? "file";
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const record = parsed as Rec;
-  const file = filePathOf(record);
+  const changes = toolFileChanges(record).filter((change) => change.diff);
+  if (changes.length) return capLines(changes.flatMap(changeDiff));
 
   // Edit-like: { old_string, new_string } → -old/+new with a/b headers.
-  if (isEditLike(record)) {
-    return capLines([
-      `--- a/${file}`,
-      `+++ b/${file}`,
-      ...editHunk(record.old_string, record.new_string),
-    ]);
-  }
+  const pair = editPair(record);
+  if (pair) return capLines([`--- a/${file}`, `+++ b/${file}`, ...editHunk(...pair)]);
 
   // MultiEdit: { edits: [{ old_string, new_string }, …] } → one hunk per edit.
-  if (Array.isArray(record.edits)) {
-    const edits = record.edits.filter((e): e is Rec & { old_string: string; new_string: string } =>
-      Boolean(e) && typeof e === "object" && isEditLike(e as Rec),
-    );
+  const list = EDIT_LISTS.map((key) => record[key]).find(Array.isArray);
+  if (list) {
+    const edits = list.flatMap((edit) => {
+      const change = edit && typeof edit === "object" ? editPair(edit as Rec) : null;
+      return change ? [change] : [];
+    });
     if (!edits.length) return null;
     const lines = [`--- a/${file}`, `+++ b/${file}`];
     edits.forEach((edit, i) => {
       lines.push(`@@ edit ${i + 1}/${edits.length} @@`);
-      lines.push(...editHunk(edit.old_string, edit.new_string));
+      lines.push(...editHunk(...edit));
     });
     return capLines(lines);
   }
 
   // Write-like: { content } (or NotebookEdit's { new_source }) → all-plus.
-  const content = str(record.content) ?? str(record.new_source);
+  const content = CONTENT_KEYS.map((key) => str(record[key])).find((value) => value !== undefined);
   if (content !== undefined) {
     return capLines([`+++ b/${file}`, ...prefixLines(content, "+")]);
   }
@@ -109,28 +125,14 @@ export function toolInputAsDiff(name: string, input?: string | null): string | n
   return null;
 }
 
-/** Tool names that operate on a single addressable file we can open in the
- *  editor preview (mutations plus the read tool). */
-const FILE_TOOLS = new Set([...MUTATION_TOOLS, "read"]);
-
 /**
  * Best-effort file path a tool call targets, for transcript display. Relative
  * paths are still useful here because mutation diffs should remain visible in
  * chat even when the Code workspace cannot open the file directly.
  */
 export function toolTargetPath(name: string, input?: string | null): string | null {
-  if (!FILE_TOOLS.has(name.toLowerCase())) return null;
-  const raw = (input ?? "").trim();
-  if (!raw) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const path = filePathOf(parsed as Rec);
-  return path !== "file" ? path : null;
+  const action = describeToolCall(name, input);
+  return ["read", "edit", "write"].includes(action.kind) ? action.paths[0] ?? null : null;
 }
 
 /**
