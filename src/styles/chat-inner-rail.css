@@ -239,19 +239,15 @@
 }
 
 .chat-broadcast__send {
-  border: 0;
   border-radius: var(--radius-control);
-  background: var(--accent-presence);
   padding: var(--space-1) var(--space-3);
-  color: var(--accent-presence-foreground);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 .chat-broadcast__send:disabled {
-  background: color-mix(in oklch, var(--text-muted) 22%, transparent);
-  color: var(--text-muted);
+  opacity: 0.5;
   cursor: default;
 }
 

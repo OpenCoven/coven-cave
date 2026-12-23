@@ -466,6 +466,34 @@ function attachmentMimeType(file: File): string | undefined {
   return mimeType || undefined;
 }
 
+const KIND_BY_EXTENSION: Record<string, string> = {
+  md: "Markdown", mdown: "Markdown", markdown: "Markdown",
+  json: "JSON", yaml: "YAML", yml: "YAML", toml: "TOML", csv: "CSV", xml: "XML",
+  html: "HTML", css: "CSS", scss: "CSS", sql: "SQL", log: "Log", txt: "Text", pdf: "PDF",
+  ts: "TypeScript", tsx: "TypeScript", js: "JavaScript", jsx: "JavaScript",
+  py: "Python", rs: "Rust", go: "Go", rb: "Ruby", swift: "Swift", java: "Java", kt: "Kotlin",
+  sh: "Shell script", zsh: "Shell script", fish: "Shell script",
+};
+
+const KIND_BY_MIME: Record<string, string> = {
+  "text/markdown": "Markdown", "application/json": "JSON", "text/csv": "CSV",
+  "application/pdf": "PDF", "text/html": "HTML", "text/plain": "Text",
+};
+
+/** What a file is, in a word a person would use: "Markdown", "JSON",
+ *  "Image". The extension wins over a generic MIME such as text/plain. */
+export function attachmentKindLabel(attachment: Pick<ChatAttachment, "name" | "mimeType" | "type">): string {
+  const extension = /\.([a-z0-9]{1,10})$/i.exec(attachment.name)?.[1]?.toLowerCase();
+  if (extension && KIND_BY_EXTENSION[extension]) return KIND_BY_EXTENSION[extension];
+  const mimeType = (attachment.mimeType ?? attachment.type ?? "").toLowerCase();
+  if (KIND_BY_MIME[mimeType]) return KIND_BY_MIME[mimeType];
+  if (mimeType.startsWith("image/")) return "Image";
+  if (mimeType.startsWith("video/")) return "Video";
+  if (mimeType.startsWith("audio/")) return "Audio";
+  if (mimeType.startsWith("text/")) return "Text";
+  return "File";
+}
+
 /** Phosphor glyph for an attachment chip, by mime/type. */
 export function attachmentIcon(attachment: Pick<ChatAttachment, "mimeType" | "type">): IconName {
   const mimeType = attachment.mimeType ?? attachment.type ?? "";

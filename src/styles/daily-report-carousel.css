@@ -338,7 +338,7 @@
   height: 20px;
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  background: color-mix(in oklch, var(--drd-tone) 22%, var(--bg-panel));
+  background: color-mix(in oklab, var(--drd-tone) 22%, var(--bg-panel));
   color: var(--drd-tone);
 }
 

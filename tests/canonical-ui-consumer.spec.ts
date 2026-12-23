@@ -108,6 +108,195 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await info.attach("theme-samples", { body: JSON.stringify(samples, null, 2), contentType: "application/json" });
 });
 
+// The package's Coven sheet loads after Cave's and still ships older colours, so
+// only a browser can say which palette wins (issue 7180).
+test("the Coven theme paints the OpenCoven UI v2 canon in both modes", async ({ page }) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "coven");
+  const canon = {
+    dark: {
+      "--background": "#131313", "--card": "#1b1b1b", "--popover": "#1b1b1b", "--secondary": "#232323", "--accent": "#2c2c2c",
+      "--foreground": "#f1eff4", "--muted-foreground": "#c0bbc7", "--text-muted": "#9c97a4", "--border": "#333333", "--input": "#747474",
+      "--accent-presence": "#b3a7e6", "--oc-action-hover": "#c5bcef", "--ring-focus": "#c9bff2", "--presence": "#a99de0",
+      "--color-success": "#93e0b0", "--color-warning": "#f3cd7c", "--color-danger": "#ffb1a8",
+    },
+    // Light subtle text is a touch darker than the canon; coven-canon-palette.test.ts says why.
+    light: {
+      "--background": "#f7f6f8", "--card": "#ffffff", "--popover": "#ffffff", "--secondary": "#f0eef2", "--accent": "#e6e1ee",
+      "--foreground": "#1c1a21", "--muted-foreground": "#56515d", "--text-muted": "#65606c", "--border": "#dedae3", "--input": "#8a8493",
+      "--accent-presence": "#5d4d9f", "--oc-action-hover": "#4d3f88", "--ring-focus": "#5d4d9f", "--presence": "#8a7dc6",
+      "--color-success": "#17683a", "--color-warning": "#6e4a00", "--color-danger": "#8a1c1c",
+    },
+  };
+  for (const mode of ["dark", "light"] as const) {
+    // Preference hydration can finish while the palette is being sampled.
+    await expect(async () => {
+      const painted = await page.evaluate(([mode, tokens]) => {
+        document.documentElement.dataset.mode = mode;
+        const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        return Object.fromEntries(tokens.map(token => {
+          context.clearRect(0, 0, 1, 1);
+          context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return [token, "#" + [r, g, b].map(channel => channel.toString(16).padStart(2, "0")).join("")];
+        }));
+      }, [mode, Object.keys(canon[mode])] as const);
+      expect(painted, mode).toEqual(canon[mode]);
+    }).toPass({ timeout: 10_000 });
+  }
+});
+
+// Chromium drops the hue of a low-chroma colour it converts to oklch, so a mix
+// of two neutrals written as hex comes out pink. Written as oklch they keep it.
+test("Coven's neutrals mix to graphite, never pink", async ({ page }) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "coven");
+  const warm = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const probe = document.body.appendChild(document.createElement("i"));
+    const pairs = ["--bg-base", "--bg-panel", "--bg-elevated", "--bg-hover"].flatMap(ground =>
+      ["--foreground", "--text-secondary", "--text-muted", "--border-hairline", "--border-strong"].map(ink => [ground, ink]));
+    const found: string[] = [];
+    for (const mode of ["dark", "light"]) {
+      document.documentElement.dataset.mode = mode;
+      for (const [ground, ink] of pairs) for (const share of [10, 30, 60]) {
+        probe.style.color = `color-mix(in oklch, var(${ink}) ${share}%, var(${ground}))`;
+        context.fillStyle = getComputedStyle(probe).color;
+        context.fillRect(0, 0, 1, 1);
+        const [red, , blue] = context.getImageData(0, 0, 1, 1).data;
+        if (red > blue) found.push(`${mode}: ${share}% ${ink} on ${ground} is ${red - blue} redder than blue`);
+      }
+    }
+    probe.remove();
+    return found;
+  });
+  expect(warm).toEqual([]);
+});
+
+// The canon keeps its third surface for selected and hovered things (issue
+// 7180). An accent tint over it would take the rail's small text below 4.5:1.
+test("chats in the rail rest on Coven's quiet fill, and wear the selected one when pointed at or open", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones open on the full chat list, not the rail");
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  const row = page.locator(".workspace-sidebar .cnav__thread:not(.is-active):visible").first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  for (const mode of ["dark", "light"] as const) {
+    const [quiet, selected] = await page.evaluate(mode => {
+      document.documentElement.dataset.mode = mode;
+      const probe = document.body.appendChild(document.createElement("i"));
+      const fills = ["--bg-elevated", "--bg-hover"].map(token => {
+        probe.style.backgroundColor = `var(${token})`;
+        return getComputedStyle(probe).backgroundColor;
+      });
+      probe.remove();
+      return fills;
+    }, mode);
+    expect(quiet, mode).not.toBe(selected);
+    await page.mouse.move(0, 0);
+    await expect(row, mode).toHaveCSS("background-color", quiet);
+    await row.hover();
+    await expect(row, `${mode}, pointed at`).toHaveCSS("background-color", selected);
+  }
+  await row.locator(".cnav__thread-main").click();
+  const open = page.locator(".workspace-sidebar .cnav__thread.is-active:visible").first();
+  await page.mouse.move(0, 0);
+  const selected = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.backgroundColor = "var(--bg-hover)";
+    const fill = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return fill;
+  });
+  await expect(open, "open").toHaveCSS("background-color", selected);
+});
+
+test("a state colour keeps its hue when it tints one of Coven's surfaces", async ({ page }) => {
+  await installChatContext(page);
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "coven");
+  const drifted = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const probe = document.body.appendChild(document.createElement("i"));
+    const paint = (color: string) => {
+      probe.style.color = color;
+      context.fillStyle = getComputedStyle(probe).color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    const found: string[] = [];
+    for (const mode of ["dark", "light"]) {
+      document.documentElement.dataset.mode = mode;
+      // The tint recipe: a faint fill on a surface, a stronger border on the hairline.
+      for (const [ground, share] of [["--bg-base", 12], ["--bg-raised", 12], ["--bg-elevated", 12], ["--border-hairline", 38]] as const) {
+        const mix = (state: string) => paint(`color-mix(in oklab, var(--color-${state}) ${share}%, var(${ground}))`);
+        const [danger, warning, success] = ["danger", "warning", "success"].map(mix);
+        if (danger[0] <= danger[2]) found.push(`${mode} danger ${share}% on ${ground}: ${danger.slice(0, 3)}`);
+        if (warning[0] <= warning[2]) found.push(`${mode} warning ${share}% on ${ground}: ${warning.slice(0, 3)}`);
+        if (success[1] <= success[0] || success[1] <= success[2]) found.push(`${mode} success ${share}% on ${ground}: ${success.slice(0, 3)}`);
+      }
+    }
+    probe.remove();
+    return found;
+  });
+  expect(drifted).toEqual([]);
+});
+
+test("editing one colour of the Coven theme leaves its state and chart colours alone", async ({ page }) => {
+  await installChatContext(page);
+  const prefs = createDefaultPreferences(true);
+  type SavedTheme = { custom?: { cssVars?: Record<string, Record<string, string>> } };
+  let saved: SavedTheme | undefined;
+  await page.route("**/api/preferences", async route => {
+    if (route.request().method() === "PATCH") {
+      const theme = route.request().postDataJSON().appearance?.theme;
+      if (theme) saved = theme;
+      Object.assign(prefs.appearance.theme, theme);
+    }
+    await route.fulfill({ json: { ok: true, preferences: prefs } });
+  });
+  // The edit is also published to the server's own theme file, where it would
+  // outlive this test and change the theme under the next one.
+  await page.route("**/api/theme**", route => route.fulfill({ json: { ok: true, theme: null } }));
+  await page.goto("/settings#appearance", { waitUntil: "domcontentloaded" });
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "coven");
+  await page.getByRole("tab", { name: "Colors", exact: true }).click({ timeout: 30_000 });
+  const pick = page.getByRole("button", { name: "Pick Muted text color" });
+  await expect(pick).toBeVisible();
+  const paint = () => page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const probe = document.body.appendChild(document.createElement("i"));
+    const colours = ["--color-success", "--color-warning", "--color-danger", "--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"].map(token => {
+      probe.style.color = `var(${token})`;
+      context.fillStyle = getComputedStyle(probe).color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    });
+    probe.remove();
+    return { state: colours.slice(0, 3), charts: colours.slice(3) };
+  });
+  const before = await paint();
+  await pick.click();
+  const hex = page.getByRole("textbox", { name: "Hex color value" });
+  await hex.fill("#8f8a99");
+  await hex.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(html).toHaveAttribute("data-theme", "custom");
+  const after = await paint();
+  expect(after.state).toEqual(before.state);
+  // An edited theme is saved as sRGB hex, which rounds the charts' wide-gamut
+  // inputs by a few steps. Mixing them from Coven's inks would move them by 99.
+  const moved = after.charts.flatMap((colour, slot) => colour.map((channel, i) => Math.abs(channel - before.charts[slot][i])));
+  expect(Math.max(...moved)).toBeLessThanOrEqual(8);
+  // Both modes are saved with the edit, so switching later keeps them too.
+  await expect.poll(() => saved?.custom?.cssVars?.light?.["--color-warning"]).toBe("#6e4a00");
+  expect(saved?.custom?.cssVars?.dark?.["--color-warning"]).toBe("#f3cd7c");
+});
+
 test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager", async ({ page, isMobile }, info) => {
   await installChatContext(page);
   const now = new Date().toISOString();
@@ -636,9 +825,14 @@ test("fresh appearance starts still and previews each backdrop at full width", a
   await expect(preview.locator("canvas")).toHaveCount(0);
   const saved = page.locator(".ui-save-toast");
   await expect(saved).toContainText("Saved automatically.");
-  const toastSize = await saved.boundingBox();
-  expect(toastSize!.width).toBeLessThan(250);
-  expect(toastSize!.height).toBeLessThan(48);
+  // Every pick above saves, and the last save swaps the toast. Measure one that
+  // is on screen, not the gap between the two.
+  await expect(async () => {
+    const toastSize = await saved.boundingBox();
+    expect(toastSize).not.toBeNull();
+    expect(toastSize!.width).toBeLessThan(250);
+    expect(toastSize!.height).toBeLessThan(48);
+  }).toPass({ timeout: 5_000 });
   await saved.getByRole("button", { name: "Dismiss saved notification" }).click();
   await expect(saved).toHaveCount(0);
   for (const width of [390, 1280]) {

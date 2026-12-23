@@ -7,6 +7,7 @@ import {
   getChatDebugSnapshot,
   publishChatDebugState,
   requestDebugOpen,
+  subscribeChatDebugSurface,
 } from "./chat-debug-store.ts";
 
 const snap = (sessionId, extra = {}) => ({
@@ -58,6 +59,41 @@ assert.equal(getChatDebugSnapshot(), empty, "clearing restores the shared EMPTY 
 
 clearChatDebugState(tokenB);
 assert.equal(getChatDebugSnapshot(), empty, "double-clear is a no-op");
+
+// ── Streaming turns-only updates must NOT notify surface subscribers ──────────
+
+let notifications = 0;
+const unsubscribe = subscribeChatDebugSurface(() => {
+  notifications += 1;
+});
+try {
+  const sessionA = { id: "s-stream", project_root: "/repo/a", status: "running" };
+  const familiarA = { id: "cody" };
+  publishChatDebugState(tokenA, snap("s-stream", { session: sessionA, familiar: familiarA, turns: [{ id: "t1" }] }));
+  assert.equal(notifications, 1, "initial context publish notifies subscribers once");
+
+  for (let i = 2; i <= 10; i++) {
+    publishChatDebugState(tokenA, snap("s-stream", {
+      session: { ...sessionA },
+      familiar: { ...familiarA },
+      turns: [{ id: "t1" }, { id: `t${i}` }],
+    }));
+  }
+  assert.equal(notifications, 1, "streaming turns-only publishes must not notify surface subscribers");
+  assert.equal(getChatDebugSnapshot().turns.length, 2, "imperative reader still observes latest turns");
+
+  publishChatDebugState(tokenA, snap("s-stream", {
+    session: { ...sessionA, status: "idle" },
+    familiar: familiarA,
+    turns: [{ id: "t1" }, { id: "t10" }],
+  }));
+  assert.equal(notifications, 2, "session status change notifies surface subscribers");
+
+  clearChatDebugState(tokenA);
+  assert.equal(notifications, 3, "clear notifies surface subscribers once");
+} finally {
+  unsubscribe();
+}
 
 // ── Debug-open latch ─────────────────────────────────────────────────────────
 // chat-list opens a session, then asks for the debug modal one rAF later; when

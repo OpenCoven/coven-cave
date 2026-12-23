@@ -323,6 +323,16 @@ export function runtimeModelProviderMismatch(
   return { runtime: canonicalRuntime, runtimeProvider: catalog.provider, modelProvider };
 }
 
+/** The runtime that runs this provider's models itself, or null when the id
+ * names no provider or none of Cave's own runtimes is bound to it. */
+export function runtimeServingModel(modelId: string): string | null {
+  const provider = modelId.slice(0, Math.max(0, modelId.indexOf("/"))).toLowerCase();
+  if (!provider) return null;
+  return ["codex", "claude", "copilot", "grok"].find(
+    (runtime) => catalogForRuntime(runtime)?.provider?.toLowerCase() === provider,
+  ) ?? null;
+}
+
 /** Enforce the selected runtime's custom-id policy at every write/launch
  * boundary, not only in picker rendering. Known catalogs that allow custom
  * ids accept safe ids from the runtime's own provider; runtimes without a

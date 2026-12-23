@@ -20,8 +20,28 @@ export type MarketplaceJsonPlugin = {
   kind?: PluginKind;
   trust?: string;
   policy?: { installation?: string; authentication?: string };
+  /** Set when the Marketplace no longer offers this entry. */
+  withdrawn?: MarketplaceWithdrawal;
   roleAffinity?: RoleAffinity[];
 };
+
+/** Why the Marketplace stopped offering an entry, in words a person can act on. */
+export type MarketplaceWithdrawal = {
+  reason: string;
+  /** Catalog id of the entry to use instead, when there is one. */
+  replacement?: string;
+};
+
+/** Why a new install of this entry must be refused, or null when it may proceed. */
+export function marketplaceInstallRefusal(
+  plugin: Pick<MarketplaceJsonPlugin, "name" | "displayName" | "policy" | "withdrawn">,
+): { code: "withdrawn" | "not_available"; error: string } | null {
+  if ((plugin.policy?.installation ?? "AVAILABLE") === "AVAILABLE" && !plugin.withdrawn) return null;
+  const name = plugin.displayName ?? plugin.name;
+  return plugin.withdrawn
+    ? { code: "withdrawn", error: `${name} was withdrawn from the Marketplace. ${plugin.withdrawn.reason}` }
+    : { code: "not_available", error: `${name} can’t be added from the Marketplace.` };
+}
 
 export type CraftProvenance = {
   source: string;
@@ -181,6 +201,8 @@ export type MarketplacePlugin = {
   updateAvailable: boolean;
   requiresSetup: boolean;
   available: boolean;
+  /** Set when the Marketplace no longer offers this entry. */
+  withdrawn?: MarketplaceWithdrawal;
   requiredConfig: RequiredConfigField[];
   configured: boolean;
   remoteUrl?: string;
@@ -310,13 +332,16 @@ export function mergeCatalog(
         ...(installedState ? { installation: { ...installedState } } : {}),
         updateAvailable: Boolean(
           installedState
+          // A withdrawn entry has no version to move to.
+          && !p.withdrawn
           && (
             (kind === "craft" && !craftVerified)
             || (installedState.craftVersion ?? installedState.version) !== version
           ),
         ),
         requiresSetup: requiredConfig.length > 0,
-        available: installation === "AVAILABLE",
+        available: installation === "AVAILABLE" && !p.withdrawn,
+        ...(p.withdrawn ? { withdrawn: p.withdrawn } : {}),
         requiredConfig,
         configured: false,
         remoteUrl: remoteUrlFromManifest(manifest),
@@ -381,7 +406,8 @@ export type PluginBadgeState = "add" | "added" | "needs-setup" | "unavailable";
 export function pluginBadgeState(
   p: Pick<MarketplacePlugin, "available" | "installed" | "requiresSetup" | "configured">,
 ): PluginBadgeState {
-  if (!p.available) return "unavailable";
+  // An installed entry stays removable after the Marketplace stops offering it.
+  if (!p.available) return p.installed ? "added" : "unavailable";
   if (p.requiresSetup && !p.configured) return "needs-setup";
   if (p.installed) return "added";
   return "add";

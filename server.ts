@@ -222,6 +222,16 @@ async function terminatePackagedSidecarTree(): Promise<void> {
       }
     });
   try {
+    const drainWarmWorkers = globalThis.__covenCaveDrainWarmHarnessWorkers;
+    if (drainWarmWorkers) {
+      await Promise.race([
+        drainWarmWorkers(),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, budgetMs);
+          timer.unref?.();
+        }),
+      ]).catch(() => {});
+    }
     const terminateDirectRuns = globalThis.__covenCaveTerminateCopilotFlowRuns;
     if (terminateDirectRuns) {
       await Promise.race([
@@ -853,6 +863,7 @@ function shutdownHttpServer(): void {
   httpShutdownStarted = true;
   cleanupStandaloneClientV1Discovery();
   terminatePtySessions();
+  void globalThis.__covenCaveDrainWarmHarnessWorkers?.().catch(() => {});
   eventBroker?.shutdown();
   void coordinateStartupWorkerShutdown(closeHttpForShutdown ?? (() => Promise.resolve())).then(result => {
     const complete = [result.http, ...Object.values(result.workers)].every(outcome => outcome.status === "drained");

@@ -40,7 +40,7 @@ The inventory also reports repeated native control styling within each file. Eac
 
 ## Reproducing a live update
 
-Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
+Start the specimen and linked Cave preview in two terminals using the commands above. Use an upstream worktree reserved for this demonstration. The following command temporarily changes the shared button outline and the dark Coven menu surface. The surface edit is `!important`, because Cave's own Coven palette outranks the package sheet. It opens the menu once, takes six before-and-after screenshots across both apps, verifies the restored appearance, and saves the measurements to `live-update.json`. It checks for intervening source edits before restoring either file.
 
 ```sh
 node scripts/verify-linked-ui.mjs "$UI_WORKTREE" "$SPECIMEN_ORIGIN" "$CAVE_ORIGIN" "$EVIDENCE_DIR"

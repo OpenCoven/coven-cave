@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-github"
+        "@modelcontextprotocol/server-github@2025.4.8"
       ],
       "type": "stdio",
       "env": {
@@ -49,7 +49,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-filesystem",
+        "@modelcontextprotocol/server-filesystem@2.4.2",
         "${COVEN_MCP_FILESYSTEM_ROOT}"
       ],
       "type": "stdio"
@@ -57,6 +57,8 @@
     "git": {
       "command": "uvx",
       "args": [
+        "--from",
+        "mcp-server-git==2026.12.5",
         "mcp-server-git",
         "--repository",
         "${COVEN_MCP_GIT_REPOSITORY}"
@@ -66,6 +68,8 @@
     "fetch": {
       "command": "uvx",
       "args": [
+        "--from",
+        "mcp-server-fetch==2026.12.11",
         "mcp-server-fetch"
       ],
       "type": "stdio"
@@ -74,7 +78,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-memory"
+        "@modelcontextprotocol/server-memory@2.2.3"
       ],
       "type": "stdio"
     },
@@ -82,13 +86,15 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-sequential-thinking"
+        "@modelcontextprotocol/server-sequential-thinking@2.2.0"
       ],
       "type": "stdio"
     },
     "time": {
       "command": "uvx",
       "args": [
+        "--from",
+        "mcp-server-time==2026.11.27",
         "mcp-server-time",
         "--local-timezone",
         "${COVEN_MCP_LOCAL_TIMEZONE}"
@@ -99,7 +105,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/oraios/serena",
+        "git+https://github.com/oraios/serena@5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc",
         "serena",
         "start-mcp-server",
         "--context",
@@ -114,6 +120,12 @@
     "markitdown": {
       "command": "uvx",
       "args": [
+        "--from",
+        "markitdown-mcp==0.0.1a8",
+        "--with",
+        "markitdown==0.1.9",
+        "--with",
+        "azure-ai-contentunderstanding==1.2.0b3",
         "markitdown-mcp"
       ],
       "type": "stdio"
@@ -122,7 +134,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@latest"
+        "@playwright/mcp@0.0.86"
       ],
       "type": "stdio"
     },
@@ -130,7 +142,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "chrome-devtools-mcp@latest"
+        "chrome-devtools-mcp@1.14.0"
       ],
       "type": "stdio"
     },
@@ -138,7 +150,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "firecrawl-mcp"
+        "firecrawl-mcp@3.42.0"
       ],
       "type": "stdio",
       "env": {
@@ -149,7 +161,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "tavily-mcp@latest"
+        "tavily-mcp@0.2.22"
       ],
       "type": "stdio",
       "env": {
@@ -160,7 +172,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@brightdata/mcp"
+        "@brightdata/mcp@4.10.0"
       ],
       "type": "stdio",
       "env": {
@@ -175,7 +187,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "mcp-searxng"
+        "mcp-searxng@2.12.0"
       ],
       "type": "stdio",
       "env": {
@@ -186,7 +198,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@bytebase/dbhub",
+        "@bytebase/dbhub@2.1.0",
         "--transport",
         "stdio",
         "--dsn",
@@ -198,7 +210,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@supabase/mcp-server-supabase@latest"
+        "@supabase/mcp-server-supabase@0.21.0"
       ],
       "type": "stdio",
       "env": {
@@ -209,7 +221,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "mongodb-mcp-server"
+        "mongodb-mcp-server@3.6.0"
       ],
       "type": "stdio",
       "env": {
@@ -220,7 +232,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@azure/mcp@latest",
+        "@azure/mcp@3.0.0",
         "server",
         "start"
       ],
@@ -230,7 +242,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@azure-devops/mcp",
+        "@azure-devops/mcp@2.11.1",
         "${AZURE_DEVOPS_ORG}"
       ],
       "type": "stdio"
@@ -241,7 +253,7 @@
         "run",
         "-i",
         "--rm",
-        "hashicorp/terraform-mcp-server"
+        "hashicorp/terraform-mcp-server:1.4.1@sha256:11dd418bba6003dd5777e9d0979b68de59929a155b355f338f407947e00e9d80"
       ],
       "type": "stdio"
     },
@@ -273,7 +285,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@wonderwhy-er/desktop-commander@latest"
+        "@wonderwhy-er/desktop-commander@0.3.4"
       ],
       "type": "stdio"
     },
@@ -281,8 +293,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "mcp-remote@latest",
-        "--http",
+        "mcp-remote@0.17.2",
         "${NETDATA_MCP_URL}",
         "--header",
         "Authorization: Bearer ${NETDATA_API_KEY}"
@@ -293,7 +304,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@microsoft/fabric-mcp@latest",
+        "@microsoft/fabric-mcp@1.9.0",
         "server",
         "start",
         "--mode",
@@ -305,7 +316,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "mcpforunityserver",
+        "mcpforunityserver==10.3.0",
         "mcp-for-unity",
         "--transport",
         "stdio"
@@ -315,7 +326,7 @@
     "nuget": {
       "command": "dnx",
       "args": [
-        "NuGet.Mcp.Server",
+        "NuGet.Mcp.Server@1.4.23",
         "--source",
         "https://api.nuget.org/v3/index.json",
         "--yes"
@@ -330,7 +341,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@stackql/mcp-server"
+        "@stackql/mcp-server@1.1.959"
       ],
       "type": "stdio"
     },
@@ -338,28 +349,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "next-devtools-mcp@latest"
-      ],
-      "type": "stdio"
-    },
-    "slack": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-slack"
-      ],
-      "type": "stdio",
-      "env": {
-        "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}",
-        "SLACK_TEAM_ID": "${SLACK_TEAM_ID}"
-      }
-    },
-    "postgres": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-postgres",
-        "${POSTGRES_CONNECTION_STRING}"
+        "next-devtools-mcp@0.4.2"
       ],
       "type": "stdio"
     },
@@ -383,7 +373,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@e2b/mcp-server"
+        "@e2b/mcp-server@0.2.3"
       ],
       "type": "stdio",
       "env": {
@@ -394,7 +384,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@browserbasehq/mcp-server-browserbase"
+        "@browserbasehq/mcp-server-browserbase@2.4.3"
       ],
       "type": "stdio",
       "env": {
@@ -405,6 +395,8 @@
     "elevenlabs": {
       "command": "uvx",
       "args": [
+        "--from",
+        "elevenlabs-mcp==0.12.2",
         "elevenlabs-mcp"
       ],
       "type": "stdio",
@@ -415,6 +407,10 @@
     "sqlite": {
       "command": "uvx",
       "args": [
+        "--from",
+        "mcp-server-sqlite==2025.4.25",
+        "--with",
+        "mcp==1.30.0",
         "mcp-server-sqlite",
         "--db-path",
         "${SQLITE_DB_PATH}"

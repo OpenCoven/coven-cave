@@ -358,11 +358,13 @@ function openTableLightbox(scroll: HTMLElement, trigger: HTMLButtonElement) {
  * transcript (which re-wires every block) does not re-fetch the whole file set.
  */
 const DISK_CACHE_TTL_MS = 15_000;
-const diskCache = new Map<string, { at: number; content: Promise<WorkingTreeRead> }>();
+type DiskCacheEntry = { at: number; content: Promise<WorkingTreeRead> };
+const diskCache = new Map<string, DiskCacheEntry>();
+const stalenessChecked = new WeakMap<HTMLElement, { absPath: string; entry: DiskCacheEntry }>();
 
-function readWorkingTree(absPath: string): Promise<WorkingTreeRead> {
+function getWorkingTreeEntry(absPath: string): DiskCacheEntry {
   const hit = diskCache.get(absPath);
-  if (hit && Date.now() - hit.at < DISK_CACHE_TTL_MS) return hit.content;
+  if (hit && Date.now() - hit.at < DISK_CACHE_TTL_MS) return hit;
   const pending = (async (): Promise<WorkingTreeRead> => {
     try {
       const res = await fetch(`/api/project-file?path=${encodeURIComponent(absPath)}`, {
@@ -384,8 +386,9 @@ function readWorkingTree(absPath: string): Promise<WorkingTreeRead> {
       return { kind: "unreadable" };
     }
   })();
-  diskCache.set(absPath, { at: Date.now(), content: pending });
-  return pending;
+  const entry: DiskCacheEntry = { at: Date.now(), content: pending };
+  diskCache.set(absPath, entry);
+  return entry;
 }
 
 /** Join a project root and a repo-relative path without doubling the slash. */
@@ -410,23 +413,34 @@ function codeTextFromWrapEl(wrap: Element): string {
 function markStaleness(wrap: HTMLElement, root: string, relPath: string) {
   const marker = wrap.querySelector<HTMLElement>(".cave-code-stale");
   if (!marker) return;
-  void readWorkingTree(joinProjectPath(root, relPath)).then((read) => {
+  const absPath = joinProjectPath(root, relPath);
+  const entry = getWorkingTreeEntry(absPath);
+  const previous = stalenessChecked.get(wrap);
+  if (previous && previous.absPath === absPath && previous.entry === entry) {
+    return;
+  }
+  stalenessChecked.set(wrap, { absPath, entry });
+  void entry.content.then((read) => {
     // The transcript may have re-rendered under us; the marker we captured is
     // then detached and writing to it is a no-op we skip rather than a crash.
     if (!marker.isConnected) return;
+    if (stalenessChecked.get(wrap)?.entry !== entry) return;
     const state = stalenessForRead(codeTextFromWrapEl(wrap), read);
     const label = stalenessLabel(state);
-    wrap.setAttribute("data-code-staleness", state);
+    if (wrap.getAttribute("data-code-staleness") !== state) {
+      wrap.setAttribute("data-code-staleness", state);
+    }
     if (!label) {
-      marker.hidden = true;
-      marker.textContent = "";
+      if (!marker.hidden) marker.hidden = true;
+      if (marker.textContent !== "") marker.textContent = "";
       return;
     }
-    marker.hidden = false;
-    marker.textContent = label;
-    marker.className = `cave-code-stale cave-code-stale--${state}`;
+    if (marker.hidden) marker.hidden = false;
+    if (marker.textContent !== label) marker.textContent = label;
+    const nextClass = `cave-code-stale cave-code-stale--${state}`;
+    if (marker.className !== nextClass) marker.className = nextClass;
     const title = stalenessTitle(state);
-    if (title) marker.title = title;
+    if (title && marker.title !== title) marker.title = title;
   });
 }
 
@@ -513,22 +527,34 @@ export function useWireCopyButtons(
     }
     el.addEventListener("focusin", rememberOpener);
     el.addEventListener("focusout", forgetOnBlur);
+    let activeObserver: MutationObserver | null = null;
+    let wiring = false;
     const wireAll = () => {
-      wireCopyButtons(el);
-      wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
-      wireMermaidDiagrams(el);
-      wireExpandableTables(el);
-      wireFilePathLinks(el, fileLinkResolver);
-      wireCodeReading(el, reading);
-      const previous = viewerFocus.current;
-      if (previous?.container === el && !previous.button.isConnected) {
-        viewerFocus.current = null;
-        // A newly rendered Markdown tree can replace a button between Tab and Enter.
-        if (document.activeElement === document.body) previous.restore();
+      if (wiring) return;
+      wiring = true;
+      try {
+        wireCopyButtons(el);
+        wireMarkdownLinks(el, onOpenUrl, resolveOpenUrl, reading?.projectRoot ?? null);
+        wireMermaidDiagrams(el);
+        wireExpandableTables(el);
+        wireFilePathLinks(el, fileLinkResolver);
+        wireCodeReading(el, reading);
+        const previous = viewerFocus.current;
+        if (previous?.container === el && !previous.button.isConnected) {
+          viewerFocus.current = null;
+          // A newly rendered Markdown tree can replace a button between Tab and Enter.
+          if (document.activeElement === document.body) previous.restore();
+        }
+      } finally {
+        // Discard mutations produced synchronously by our own DOM wiring so
+        // they never schedule an immediate redundant wireAll pass.
+        activeObserver?.takeRecords();
+        wiring = false;
       }
     };
     wireAll();
     const observer = new MutationObserver(() => wireAll());
+    activeObserver = observer;
     observer.observe(el, { childList: true, subtree: true });
     return () => {
       observer.disconnect();

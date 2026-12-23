@@ -4,7 +4,7 @@ import { FirstFamiliarJustCreated } from "./first-familiar-context";
 import { getOnboardingBootstrapStatusSnapshot } from "@/lib/onboarding-bootstrap-status";
 import { CHAT_REPLY_COMPLETED_EVENT, SETUP_BACKGROUNDED_EVENT } from "@/lib/setup-events";
 import { FIRST_REPLY_AT_KEY } from "@/lib/first-run-stamps";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseFirstUseState, type FirstUseAction, type FirstUseContextResolution, type FirstUseState } from "@/lib/first-use";
 import type { CaveProject } from "@/lib/cave-projects-types";
 import type { EffectiveProjectAccess } from "@/lib/project-access-levels";
@@ -32,6 +32,9 @@ type FirstUseContextValue = {
   suppressed: boolean;
   conversationUsed: boolean;
   refresh: () => Promise<FirstUsePayload | null>;
+  /** Like `refresh`, but asks again when a newer read (a window focus, say)
+   *  overtook this one. Null means the check really failed (#7065). */
+  verify: () => Promise<FirstUsePayload | null>;
   mutate: (action: FirstUseAction, expectedRevision?: number) => Promise<boolean>;
   ensureIntroduction: () => boolean;
 };
@@ -115,6 +118,8 @@ function readSavedConversationUsed(key: string): boolean {
   }
 }
 
+/** A check is overtaken once per window focus, so a few tries are plenty. */
+const VERIFY_ATTEMPTS = 4;
 const FirstUseContext = createContext<FirstUseContextValue | null>(null);
 
 export function FirstUseProvider({ children }: { children: ReactNode }) {
@@ -158,10 +163,17 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     }
     const next = result.payload;
     if (generation !== requestId.current || next.state.revision < (payloadRef.current?.state.revision ?? -1)) return null;
-    payloadRef.current = next;
-    publishFirstUseExecutionState(next.state);
-    syncReviewedPermissionMode(next.state);
-    setPayload(next);
+    const prev = payloadRef.current;
+    const unchanged = prev !== null
+      && prev.state.revision === next.state.revision
+      && prev.starterRoot === next.starterRoot
+      && JSON.stringify(prev) === JSON.stringify(next);
+    if (!unchanged) {
+      payloadRef.current = next;
+      publishFirstUseExecutionState(next.state);
+      syncReviewedPermissionMode(next.state);
+      setPayload(next);
+    }
     setError(null);
     setLoaded(true);
     const bootstrapStatus = getOnboardingBootstrapStatusSnapshot().state?.status;
@@ -169,6 +181,16 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     firstLoad.current = false;
     return next;
   }, []);
+
+  const verify = useCallback(async () => {
+    let fresh: FirstUsePayload | null = null;
+    for (let attempt = 0; attempt < VERIFY_ATTEMPTS; attempt++) {
+      const generation = requestId.current + 1;
+      fresh = await refresh();
+      if (fresh || requestId.current === generation) break;
+    }
+    return fresh;
+  }, [refresh]);
 
   useEffect(() => {
     suppressionRef.current = readSuppressedPref();
@@ -184,12 +206,19 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SETUP_BACKGROUNDED_EVENT, onSetupBackgrounded);
   }, [refresh]);
   useEffect(() => {
+    let lastFocusRefreshAt = 0;
     const reload = () => { void refresh(); };
+    const reloadOnFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefreshAt < 10_000) return;
+      lastFocusRefreshAt = now;
+      void refresh();
+    };
     window.addEventListener("cave:project-access-changed", reload);
-    window.addEventListener("focus", reload);
+    window.addEventListener("focus", reloadOnFocus);
     const show = () => setOpen(true);
     window.addEventListener(FIRST_USE_OPEN_EVENT, show);
-    return () => { window.removeEventListener("cave:project-access-changed", reload); window.removeEventListener("focus", reload); window.removeEventListener(FIRST_USE_OPEN_EVENT, show); };
+    return () => { window.removeEventListener("cave:project-access-changed", reload); window.removeEventListener("focus", reloadOnFocus); window.removeEventListener(FIRST_USE_OPEN_EVENT, show); };
   }, [refresh]);
 
   const mutate = useCallback(async (action: FirstUseAction, expectedRevision?: number) => {
@@ -239,7 +268,27 @@ export function FirstUseProvider({ children }: { children: ReactNode }) {
     return false;
   }, [announce]);
 
-  return <FirstUseContext.Provider value={{ payload, loaded, error, busy, open, openGuide, closeGuide, suppressGuide, suppressed, conversationUsed, refresh, mutate, ensureIntroduction }}>{children}</FirstUseContext.Provider>;
+  const contextValue = useMemo<FirstUseContextValue>(
+    () => ({
+      payload,
+      loaded,
+      error,
+      busy,
+      open,
+      openGuide,
+      closeGuide,
+      suppressGuide,
+      suppressed,
+      conversationUsed,
+      refresh,
+      verify,
+      mutate,
+      ensureIntroduction,
+    }),
+    [payload, loaded, error, busy, open, openGuide, closeGuide, suppressGuide, suppressed, conversationUsed, refresh, verify, mutate, ensureIntroduction],
+  );
+
+  return <FirstUseContext.Provider value={contextValue}>{children}</FirstUseContext.Provider>;
 }
 
 export function useFirstUse(): FirstUseContextValue {

@@ -154,6 +154,10 @@ if (noPermission) {
   assert.equal(denied.status,200,denied.body);
   assert.ok(denied.events.some(e=>e.kind==="error"&&e.code==="write_permission_denied"),denied.body);
   assert.doesNotMatch(denied.body,/PRIVATE_DENIAL_SENTINEL/);
+  // #7104: the refusal names the action and the project, and says why no grant would help.
+  const deniedError = denied.events.find(e=>e.kind==="error"&&e.code==="write_permission_denied");
+  assert.deepEqual(deniedError.refusal,{runtime:"Claude Code",ended:false,actions:[{operation:"change",reason:"runtime-guard",projectId:project.id,projectName:"Write scope"}]});
+  assert.equal(deniedError.message,"Claude Code couldn’t change a file in Write scope. sage already has write access to Write scope, but Claude Code refused anyway, so changing access won’t help. Continue without it, or ask for something else.");
   assert.equal(denied.done?.isError,true,"Coven's final success wrapper must not erase the native denial");
   const saved = await loadConversation(first.done.sessionId);
   assert.ok(saved?.turns.every(turn => !turn.isError || !turn.replyLaunchId));

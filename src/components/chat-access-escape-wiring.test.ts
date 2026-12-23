@@ -38,15 +38,15 @@ const grantCalls = source.match(/grantProjectAccess\(/g) ?? [];
 const undoCalls = source.match(/undoProjectGrant\(/g) ?? [];
 assert.equal(grantCalls.length, 1, "one grant call site, inside grantChatProjectWrite");
 assert.equal(undoCalls.length, 1, "one undo call site, inside undoChatGrant");
-assert.match(source, /async function grantChatProjectWrite\(retry: boolean\) \{[\s\S]*?await grantProjectAccess\(fetch,/);
+assert.match(source, /async function grantChatProjectWrite\(retry: boolean, target\?: AccessGrantTarget \| null\) \{[\s\S]*?await grantProjectAccess\(fetch,/);
 assert.match(source, /async function undoChatGrant\(\) \{[\s\S]*?await undoProjectGrant\(fetch, undo\);/);
 const grantHandlerUses = source.match(/grantChatProjectWrite\(/g) ?? [];
 assert.equal(grantHandlerUses.length, 3, "the grant handler is defined once and wired only to the bar and the fix row");
 assert.match(source, /onGrantWrite=\{accessProject \? \(\) => void grantChatProjectWrite\(false\) : undefined\}/);
-assert.match(source, /onGrantWriteAndRetry: \(\) => void grantChatProjectWrite\(true\)/);
+assert.match(source, /onGrantWriteAndRetry: \(\) => void grantChatProjectWrite\(true, fromRefusal\?\.grant \?\? null\)/);
 // Both grant buttons only open a confirmation; the confirm button runs the grant.
 assert.equal((bar.match(/onClick=\{\(\) => setConfirming\(true\)\}/g) ?? []).length, 2, "both grant buttons open the confirmation first");
-assert.match(bar, /Confirm write access/);
+assert.match(bar, /Confirm \{access\} access/);
 assert.match(bar, /You can undo this\./);
 
 // Per-chat access: the shared prefs keep the composer default.
@@ -89,4 +89,4 @@ assert.match(
 );
 // Outcomes are announced.
 assert.match(bar, /role="status"/);
-assert.match(source, /announce\(`\$\{familiar\.display_name\} can now change files in \$\{project\.name\}\.`, "polite"\)/);
+assert.match(source, /announce\(`\$\{familiar\.display_name\} can now \$\{level === "write" \? "change" : "read"\} files in \$\{project\.name\}\.`, "polite"\)/);

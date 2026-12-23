@@ -52,8 +52,8 @@ assert.match(
 assert.match(familiar, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "projects" \| "settings";/, "Projects is a Familiar section");
 assert.match(
   familiar,
-  /\{ id: "mcp", label: "MCP" \},\s*\{ id: "projects", label: "Projects" \},\s*\{ id: "settings", label: "Settings" \},/,
-  "the Projects tab sits between MCP and Settings",
+  /\{ id: "mcp", label: "MCP" \},\s*\{ id: "projects", label: "Projects" \},\s*\{ id: "settings", label: "Studio" \},/,
+  "the Projects tab sits between MCP and Studio",
 );
 assert.match(familiar, /import \{ ProjectsView \} from "@\/components\/lazy-surfaces"/, "the console stays a lazy chunk");
 assert.match(

@@ -14,6 +14,8 @@
  *     `<style>`: a chart can be built from model or API data, and that text
  *     must not be able to close the rule and write its own CSS.
  *   - The focus ring is kept. Upstream hides every Recharts outline.
+ *   - A plot is first drawn at its container's measured size. Upstream starts
+ *     every one at 320x200 and corrects it a task later.
  *
  * THIS MODULE IMPORTS RECHARTS. Import it only from a chart body that is
  * itself loaded with `next/dynamic` (see src/components/ui/charts/), so no
@@ -30,9 +32,13 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
+  useState,
   useSyncExternalStore,
   type ComponentProps,
+  type ComponentPropsWithoutRef,
   type ComponentType,
   type CSSProperties,
   type ReactNode,
@@ -51,6 +57,7 @@ import "@/styles/charts.css";
 // Format: { MODE: selector prefix }. Dark is Cave's base mode.
 const THEMES = { dark: "", light: ':root[data-mode="light"]' } as const;
 
+/** The size a chart starts at when its container cannot be measured: on the server, or while hidden. */
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
 type TooltipNameType = number | string;
 
@@ -140,6 +147,29 @@ export function useChartMotion() {
   return useMemo(() => ({ isAnimationActive: !reduced }), [reduced]);
 }
 
+const subscribeNever = () => () => {};
+
+/**
+ * The size to draw a chart at first, and the ref of the element it fills.
+ *
+ * Recharts copies its size into a store in a passive effect, so whatever it
+ * starts with stays in the document until a later task, even though
+ * ResponsiveContainer measures at once. A placeholder size would put the plot
+ * outside its frame for that long on every load (#7183). The size is null for
+ * the one commit it takes to measure, which the browser never paints.
+ */
+function useStartSize(fallback: { width: number; height: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  const onServer = useSyncExternalStore(subscribeNever, () => false, () => true);
+  useLayoutEffect(() => {
+    const { clientWidth: width = 0, clientHeight: height = 0 } = ref.current ?? {};
+    setMeasured({ width, height });
+  }, []);
+  const usable = measured !== null && measured.width > 0 && measured.height > 0;
+  return [ref, usable ? measured : measured || onServer ? fallback : null] as const;
+}
+
 function ChartContainer({
   id,
   className,
@@ -149,11 +179,12 @@ function ChartContainer({
   style,
   initialDimension = INITIAL_DIMENSION,
   ...props
-}: ComponentProps<"div"> & {
+}: ComponentPropsWithoutRef<"div"> & {
   config: ChartConfig;
   children: ComponentProps<typeof ResponsiveContainer>["children"];
   /** A fixed height in pixels. Without it, set a height, min-height or aspect ratio in CSS. */
   height?: number;
+  /** The starting size when the container has none to measure. */
   initialDimension?: {
     width: number;
     height: number;
@@ -162,6 +193,7 @@ function ChartContainer({
   const uniqueId = useId();
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`;
   const context = useMemo(() => ({ config }), [config]);
+  const [containerRef, startSize] = useStartSize(initialDimension);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
@@ -181,6 +213,7 @@ function ChartContainer({
   return (
     <ChartContext.Provider value={context}>
       <div
+        ref={containerRef}
         data-slot="chart"
         data-chart={chartId}
         data-sized={height !== undefined ? "" : undefined}
@@ -189,7 +222,7 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <ResponsiveContainer initialDimension={initialDimension}>{children}</ResponsiveContainer>
+        {startSize && <ResponsiveContainer initialDimension={startSize}>{children}</ResponsiveContainer>}
       </div>
     </ChartContext.Provider>
   );
