@@ -98,7 +98,12 @@ assert.match(
   "persisted handoffs are read without being consumed during cold boot",
 );
 assert.match(workspaceSource, /if \(!authority\.workspaceContextHydrated\) \{\s*await waitForActingFamiliarContextChange\(authority\.contextKey\);\s*continue;/);
-assert.match(workspaceSource, /if \(!result\.familiarId\) \{ reportProblem\([^)]+\); return; \}/, "a pending brief survives cancelling actor selection");
+assert.match(workspaceSource, /if \(!result\.familiarId\) \{[\s\S]{0,800}reportProblem\(PENDING_CHAT_NEEDS_FAMILIAR\); return;\s*\}/, "a pending brief survives cancelling actor selection");
+assert.match(
+  workspaceSource,
+  /if \(!result\.familiarId\) \{[\s\S]{0,300}if \(result\.outcome === "cancelled" && !pendingChatCarriesWork\(request\)\) \{/,
+  "only a bare New Chat, with no brief, draft or waiting caller, closes quietly when the chooser is cancelled (#7078)",
+);
 assert.match(workspaceSource, /const projectRoot = request\.projectRoot;\s*const launched = startFamiliarChat\(\s*result\.familiarId,\s*projectRoot,/, "replay preserves explicit roots and lets an omitted root follow the familiar default");
 assert.match(
   workspaceSource,

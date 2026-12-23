@@ -2,7 +2,10 @@
 
 import { Input } from "@opencoven/ui/components/ui/input";
 import { Switch } from "@opencoven/ui/components/ui/switch";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import {
   normalizeChatAutoArchivePolicy,
   type ChatAutoArchivePolicy,
@@ -23,9 +26,8 @@ import { showSettingsSavedToast } from "@/lib/settings-save-feedback";
  * windows. Reads/writes the `chatAutoArchive` key through `/api/config`, whose
  * PATCH merges partial policies over the stored one.
  *
- * Presentation follows the Settings.dc.html redesign mock: one bordered card
- * whose child rows dim as a block while the master switch is off. Styles live
- * in cave-chat/auxiliary-surfaces.css under `.chat-settings*`.
+ * Two Studio cards (#7112). Turning a feature off folds its options away.
+ * Styles live in cave-chat/auxiliary-surfaces.css under `.chat-settings*`.
  */
 
 type SaveState = "idle" | "saving" | "error";
@@ -53,19 +55,16 @@ function PolicyRow({
 function PolicySwitch({
   label,
   checked,
-  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
-  disabled?: boolean;
   onChange: (next: boolean) => void;
 }) {
   return (
     <Switch
       checked={checked}
       aria-label={label}
-      disabled={disabled}
       onCheckedChange={onChange}
     />
   );
@@ -75,12 +74,10 @@ function PolicySwitch({
 function PolicyDays({
   label,
   value,
-  disabled,
   onCommit,
 }: {
   label: string;
   value: number;
-  disabled?: boolean;
   onCommit: (days: number) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
@@ -98,7 +95,6 @@ function PolicyDays({
         min={0}
         max={365}
         value={draft}
-        disabled={disabled}
         aria-label={label}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -116,12 +112,10 @@ function PolicyDays({
 function PolicyTurns({
   label,
   value,
-  disabled,
   onCommit,
 }: {
   label: string;
   value: number;
-  disabled?: boolean;
   onCommit: (turns: number) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
@@ -142,7 +136,6 @@ function PolicyTurns({
         min={MIN_RENAME_TURNS}
         max={MAX_RENAME_TURNS}
         value={draft}
-        disabled={disabled}
         aria-label={label}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -161,6 +154,8 @@ export function ChatSettingsView() {
   const [renamePolicy, setRenamePolicy] = useState<ChatAutoRenamePolicy | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [attempt, setAttempt] = useState(0);
+  const id = useId();
   const policyRef = useRef<ChatAutoArchivePolicy | null>(null);
   policyRef.current = policy;
   const renamePolicyRef = useRef<ChatAutoRenamePolicy | null>(null);
@@ -168,6 +163,7 @@ export function ChatSettingsView() {
 
   useEffect(() => {
     const ctl = new AbortController();
+    setLoadError(null);
     fetch("/api/config", { cache: "no-store", signal: ctl.signal })
       .then((r) => r.json())
       .then(
@@ -190,7 +186,7 @@ export function ChatSettingsView() {
         setLoadError(err instanceof Error ? err.message : "failed to load config");
       });
     return () => ctl.abort();
-  }, []);
+  }, [attempt]);
 
   const persistPolicy = useCallback((patch: {
     chatAutoArchive?: Partial<ChatAutoArchivePolicy>;
@@ -228,161 +224,105 @@ export function ChatSettingsView() {
     persistPolicy({ chatAutoRename: patch }, () => setRenamePolicy(previous));
   }, [persistPolicy]);
 
-  const sweepOff = policy ? !policy.enabled : false;
-  const renameOff = renamePolicy ? !renamePolicy.enabled : false;
-
   return (
-    <div className="chat-settings-view min-h-0 flex-1 overflow-y-auto">
-      <div className="chat-settings">
-        <h2 className="chat-settings__title">Chat settings</h2>
-        <p className="chat-settings__subtitle">
-          Applies to every chat on this device. Per-familiar behavior (like auto
-          self-report) lives with each familiar under Familiars → Brain.
-        </p>
-
-        {loadError ? (
-          <p role="alert" className="chat-settings__hint text-[var(--color-danger)]">
-            {loadError}
-          </p>
-        ) : !policy ? (
-          <p className="chat-settings__hint">Loading…</p>
-        ) : (
-          <>
-            <p className="chat-settings__kicker">Auto-archive</p>
-            <p className="chat-settings__hint">
-              Move finished chats out of the list automatically. Chats marked keep are
-              never auto-archived.
-            </p>
-            <div className="chat-settings__card">
-              <PolicyRow
-                label="Auto-archive"
-                description="Master switch for event- and time-based archiving."
-              >
-                <PolicySwitch
-                  label="Auto-archive"
-                  checked={policy.enabled}
-                  onChange={(enabled) => update({ enabled })}
-                />
-              </PolicyRow>
-              {/* The mock dims/disables the child rows as one block while the
-                  master switch is off; the controls also carry `disabled` so
-                  the state reaches screen readers, not just pointer-events. */}
-              <div className={`chat-settings__children${sweepOff ? " is-disabled" : ""}`}>
-                <PolicyRow
-                  label="After task completion"
-                  description="Archive a chat when its linked task completes, instead of only nudging."
-                >
-                  <PolicySwitch
-                    label="Archive after task completion"
-                    checked={policy.archiveOnTaskCompletion}
-                    disabled={sweepOff}
-                    onChange={(archiveOnTaskCompletion) => update({ archiveOnTaskCompletion })}
-                  />
-                </PolicyRow>
-                <PolicyRow
-                  label="After thread reflection"
-                  description="Archive a thread once its reflection lands. Manual reflections archive right away; automatic ones only archive threads already idle."
-                >
-                  <PolicySwitch
-                    label="Archive after thread reflection"
-                    checked={policy.archiveOnReflection}
-                    disabled={sweepOff}
-                    onChange={(archiveOnReflection) => update({ archiveOnReflection })}
-                  />
-                </PolicyRow>
-                <PolicyRow
-                  label="After PR merge"
-                  description="Archive a chat once the pull request its work produced merges."
-                >
-                  <PolicySwitch
-                    label="Archive after PR merge"
-                    checked={policy.archiveOnPrMerge}
-                    disabled={sweepOff}
-                    onChange={(archiveOnPrMerge) => update({ archiveOnPrMerge })}
-                  />
-                </PolicyRow>
-                <PolicyRow
-                  label="External chats idle for"
-                  description="Chats created outside the chat surface (cron, flows, generated runs). 0 turns this window off."
-                >
-                  <PolicyDays
-                    label="Archive external chats after days idle"
-                    value={policy.externalAfterDays}
-                    disabled={sweepOff}
-                    onCommit={(externalAfterDays) => update({ externalAfterDays })}
-                  />
-                </PolicyRow>
-                <PolicyRow
-                  label="Any chat idle for"
-                  description="Every chat, regardless of origin. 0 turns this window off."
-                >
-                  <PolicyDays
-                    label="Archive any chat after days idle"
-                    value={policy.idleAfterDays}
-                    disabled={sweepOff}
-                    onCommit={(idleAfterDays) => update({ idleAfterDays })}
-                  />
-                </PolicyRow>
-              </div>
-            </div>
-
-            {renamePolicy ? (
-              <>
-                <p className="chat-settings__kicker">Auto-rename</p>
-                <p className="chat-settings__hint">
-                  Periodically rename a chat to match where the conversation has
-                  gone, instead of freezing on its opening prompt. A title you set
-                  by hand is never changed.
-                </p>
-                <div className="chat-settings__card">
-                  <PolicyRow
-                    label="Auto-rename"
-                    description="Master switch for periodic, context-aware renaming."
-                  >
+    <div className="chat-settings">
+      {loadError ? (
+        <ErrorState compact headline="Couldn't load chat settings" subtitle={loadError}
+          actions={<Button size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => setAttempt((current) => current + 1)}>Retry</Button>} />
+      ) : !policy || !renamePolicy ? (
+        <div role="status" aria-label="Loading chat settings"><SkeletonRows count={4} /></div>
+      ) : (
+        <>
+          {saveState === "error" ? (
+            <p role="alert" className="chat-settings__error">Couldn't save, so the change was undone. Try it again.</p>
+          ) : null}
+          <div className="familiar-studio-columns">
+            <section className="familiar-studio-card chat-settings__card" aria-labelledby={`${id}-archive`}>
+              <CardHead id={`${id}-archive`} title="Auto-archive" hint="Moves finished chats to the archive. Kept and pinned chats always stay.">
+                <PolicySwitch label="Auto-archive" checked={policy.enabled} onChange={(enabled) => update({ enabled })} />
+              </CardHead>
+              {policy.enabled ? (
+                <div className="chat-settings__children">
+                  <PolicyRow label="After task completion" description="When its linked task is done.">
                     <PolicySwitch
-                      label="Auto-rename"
-                      checked={renamePolicy.enabled}
-                      onChange={(enabled) => updateRename({ enabled })}
+                      label="Archive after task completion"
+                      checked={policy.archiveOnTaskCompletion}
+                      onChange={(archiveOnTaskCompletion) => update({ archiveOnTaskCompletion })}
                     />
                   </PolicyRow>
-                  <div className={`chat-settings__children${renameOff ? " is-disabled" : ""}`}>
-                    <PolicyRow
-                      label="Re-name cadence"
-                      description="How often to re-derive the title from the thread's latest exchange."
-                    >
-                      <PolicyTurns
-                        label="Re-name every N assistant turns"
-                        value={renamePolicy.everyTurns}
-                        disabled={renameOff}
-                        onCommit={(everyTurns) => updateRename({ everyTurns })}
-                      />
-                    </PolicyRow>
-                    <PolicyRow
-                      label="Keep titles I set"
-                      description="Never overwrite a chat title you renamed by hand — auto-rename only touches its own titles."
-                    >
-                      <PolicySwitch
-                        label="Preserve manual titles"
-                        checked={renamePolicy.preserveManualTitles}
-                        disabled={renameOff}
-                        onChange={(preserveManualTitles) => updateRename({ preserveManualTitles })}
-                      />
-                    </PolicyRow>
-                  </div>
+                  <PolicyRow label="After thread reflection" description="Right after one you ask for. An automatic one waits until the chat has been idle for 30 minutes.">
+                    <PolicySwitch
+                      label="Archive after thread reflection"
+                      checked={policy.archiveOnReflection}
+                      onChange={(archiveOnReflection) => update({ archiveOnReflection })}
+                    />
+                  </PolicyRow>
+                  <PolicyRow label="After PR merge" description="When the pull request it produced merges.">
+                    <PolicySwitch
+                      label="Archive after PR merge"
+                      checked={policy.archiveOnPrMerge}
+                      onChange={(archiveOnPrMerge) => update({ archiveOnPrMerge })}
+                    />
+                  </PolicyRow>
+                  <PolicyRow label="External chats idle for" description="Made outside Chat, by cron, flows, or generated runs. 0 turns this off.">
+                    <PolicyDays
+                      label="Archive external chats after days idle"
+                      value={policy.externalAfterDays}
+                      onCommit={(externalAfterDays) => update({ externalAfterDays })}
+                    />
+                  </PolicyRow>
+                  <PolicyRow label="Any chat idle for" description="Wherever it came from. 0 turns this off.">
+                    <PolicyDays
+                      label="Archive any chat after days idle"
+                      value={policy.idleAfterDays}
+                      onCommit={(idleAfterDays) => update({ idleAfterDays })}
+                    />
+                  </PolicyRow>
                 </div>
-              </>
-            ) : null}
+              ) : null}
+            </section>
 
-            <p aria-live="polite" className="chat-settings__save">
-              {saveState === "error"
-                ? "Saving failed — change reverted. Try again."
-                : saveState === "saving"
-                  ? "Saving…"
-                  : "Changes save automatically."}
-            </p>
-          </>
-        )}
-      </div>
+            <section className="familiar-studio-card chat-settings__card" aria-labelledby={`${id}-rename`}>
+              <CardHead id={`${id}-rename`} title="Auto-rename" hint="Keeps a chat's title in step with the conversation.">
+                <PolicySwitch label="Auto-rename" checked={renamePolicy.enabled} onChange={(enabled) => updateRename({ enabled })} />
+              </CardHead>
+              {renamePolicy.enabled ? (
+                <div className="chat-settings__children">
+                  <PolicyRow label="Check the title" description="Counted in the familiar's replies.">
+                    <PolicyTurns
+                      label="Re-name every N assistant turns"
+                      value={renamePolicy.everyTurns}
+                      onCommit={(everyTurns) => updateRename({ everyTurns })}
+                    />
+                  </PolicyRow>
+                  <PolicyRow label="Keep titles I set" description="A title you typed is never changed.">
+                    <PolicySwitch
+                      label="Preserve manual titles"
+                      checked={renamePolicy.preserveManualTitles}
+                      onChange={(preserveManualTitles) => updateRename({ preserveManualTitles })}
+                    />
+                  </PolicyRow>
+                </div>
+              ) : null}
+            </section>
+          </div>
+          <p aria-live="polite" className="chat-settings__save">
+            {saveState === "saving" ? "Saving…" : "Changes save as you make them."}
+          </p>
+        </>
+      )}
     </div>
+  );
+}
+
+function CardHead({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
+  return (
+    <header className="chat-settings__head">
+      <div>
+        <h4 id={id} className="familiar-studio-card__title">{title}</h4>
+        <p className="familiar-studio-card__hint">{hint}</p>
+      </div>
+      {children}
+    </header>
   );
 }

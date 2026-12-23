@@ -279,8 +279,8 @@ assert.match(
 );
 assert.match(
   route,
-  /const handleOpenCodeLine = \(line: string\) => \{[\s\S]*?const plainText = resolveBackspaces\(stripAnsi\(line\)\);[\s\S]*?if \(openCodeCompatibility\?\.mode === "plain"\)[\s\S]*?return;[\s\S]*?permission requested[\s\S]*?plainText\.trim\(\)/,
-  "plain OpenCode fallback preserves unframed assistant text while structured JSON filters the known control notice",
+  /const handleOpenCodeLine = \(line: string\) => \{[\s\S]*?const plainText = resolveBackspaces\(stripAnsi\(line\)\);[\s\S]*?if \(openCodeCompatibility\?\.mode === "plain"\)[\s\S]*?return;[\s\S]*?const refusedByOpenCode = openCodeReportedRefusal\(plainText\);\s*if \(refusedByOpenCode\) \{\s*runtimeRefusedCalls\.push\(refusedByOpenCode\);\s*return;/,
+  "plain OpenCode fallback preserves unframed assistant text while structured JSON filters the known control notice into the turn's refusal record (#7104)",
 );
 assert.doesNotMatch(
   capabilities,

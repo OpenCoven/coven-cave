@@ -18,7 +18,7 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { NextResponse } from "next/server";
 import { resolveBackspaces, stripAnsi } from "@/lib/ansi";
-import { bindingFor, loadConfig, recordSessionFamiliar } from "@/lib/cave-config";
+import { bindingFor, loadConfig, recordChatSendLocal, recordSessionFamiliar } from "@/lib/cave-config";
 import { chatSummaryTitle, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
 
 import {
@@ -43,7 +43,7 @@ import {
   covenWrapperSpawnEnv,
   type CovenLaunchCommand,
 } from "@/lib/coven-bin";
-import { harnessSpawnEnv } from "@/lib/harness-spawn-env";
+import { harnessSpawnEnv, warmGrantedVaultRefsAsync } from "@/lib/harness-spawn-env";
 import { parseHarnessAuthFailure, parseHarnessUsageLimit } from "@/lib/harness-failure";
 import { sweepStuckCreatedSessions } from "@/lib/server/stuck-created-sweep";
 import { detectBuiltinAdapterConflict, healBuiltinShadowedManifest, type BuiltinAdapterConflict } from "@/lib/server/adapter-conflict-heal";
@@ -70,8 +70,10 @@ import {
 import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
   agyAccessNote,
-  agyDeniedActionsNotice,
-  AGY_REFUSAL_ENDED_TURN_TEXT,
+  agyActionOperation,
+  agyRefusalEndedTurnText,
+  agyRefusedCall,
+  AGY_UNCONFIRMED_CALL_NOTE,
   agyFailureMessage,
   agyIdentityPreamble,
   addAgyUsage,
@@ -83,7 +85,8 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
-import { lastReportedRuntimeModels, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { lastReportedRuntimeModels, listedRuntimeDefaultModel, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { modelReplacementMessage } from "@/lib/chat-model-replacement";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -203,7 +206,10 @@ import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-pl
 
 import { openClawSessionKey } from "@/lib/openclaw-bridge";
 
-import { isTrustedChatHarness, canonicalHarnessId } from "@/lib/harness-adapters";
+import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
+import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
+import { covenHome } from "@/lib/coven-paths";
+import { claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -269,15 +275,30 @@ import {
   writeAttachmentsToRuntime,
 } from "./chat-send-attachments";
 import {
+  codexSupportsAppServerStdio,
   covenRunSupportsAddDir,
   covenRunModelFlagOutcome,
   hermesChatSupportsModel,
   covenRunSupportsPermission,
+  covenRunSupportsStreamJsonInput,
   covenRunSupportsWriteScope,
   covenRunSupportsReplyRetention,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
+import {
+  buildCodexAppServerPolicyKey,
+  getSharedCodexAppServerPool,
+  warmCodexAppServerEnabled,
+  type CodexAppServerWorker,
+} from "@/lib/server/codex-app-server-pool";
+import {
+  buildWarmWorkerPolicyKey,
+  getSharedHarnessWorkerPool,
+  isWarmStreamInputHarness,
+  warmHarnessWorkersEnabled,
+  type WarmHarnessWorker,
+} from "@/lib/server/harness-worker-pool";
 import {
   buildPromptWithResponseControls,
   modelIntentForSend,
@@ -391,6 +412,13 @@ async function postChat(
       } catch (error) {
         console.warn("[group-chat] could not record reply refusal", error);
       }
+    }
+    // An accepted message makes the chat active again (#7104). A failure here
+    // must not cost the person the reply that is already running.
+    if (response.ok && admission.sentToChat) {
+      await recordChatSendLocal(admission.sentToChat).catch((error) => {
+        console.warn("[chat] could not mark the chat active again", error);
+      });
     }
     return response;
   } finally {
@@ -595,6 +623,7 @@ async function postAdmittedChat(
       error: "This chat is still running an earlier turn. Wait for it to finish, or stop it, then send again.",
     }, { status: 409 });
   }
+  if (existingConversation && !surfaceOrigin && !metaRun) admission.sentToChat = body.sessionId;
   // Persisted transcripts keep metadata plus a durable store id; base64
   // payloads stay out of the conversation JSON. Reloads and retries can then
   // render images/media or rematerialize source files for a local harness.
@@ -772,6 +801,12 @@ async function postAdmittedChat(
       }),
       { status: 501, headers: { "content-type": "application/json" } },
     );
+  }
+
+  // Pre-warm any granted Vault CLI refs (`op://`, `dl://`) asynchronously before
+  // synchronous `harnessSpawnEnv` calls so CLI waits never freeze the event loop.
+  if (!sshRuntime) {
+    await warmGrantedVaultRefsAsync(body.familiarId);
   }
 
   // Tool activity from Hermes is only reliable over its documented structured
@@ -1402,6 +1437,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "model_runtime_mismatch",
+        harness: binding.harness,
         error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel: requestedModel }),
         requestedModel,
         modelApplicationState: "rejected",
@@ -1415,6 +1451,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected model is not allowed by this runtime.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1442,6 +1479,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected runtime cannot accept a model override.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -1520,13 +1558,17 @@ async function postAdmittedChat(
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
-  const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
-    body,
-    config,
-    binding,
-    existingConversation,
-    modelForwardingEnabled,
-  });
+  const modelResolution = { body, config, binding, existingConversation, modelForwardingEnabled };
+  let resolvedModel = resolveSendModelMetadata(modelResolution);
+  // A saved model this runtime can't run is replaced by the runtime's listed
+  // default, by name, so the turn runs the model the message box shows (#7192).
+  if (resolvedModel.modelState.replacedModel && !resolvedModel.desiredModel && body.modelOverride == null && !sshRuntime) {
+    resolvedModel = resolveSendModelMetadata({
+      ...modelResolution,
+      runtimeDefaultModel: await listedRuntimeDefaultModel(binding.harness, body.familiarId),
+    });
+  }
+  const { desiredModel, modelState } = resolvedModel;
   const inferenceLaunch = resolveInferenceLaunchPlan({
     routes: config.inferenceRoutes,
     binding,
@@ -1578,19 +1620,7 @@ async function postAdmittedChat(
     modelState,
     harness: binding.harness,
     modelForwardingEnabled,
-    invalidSavedModel,
-    suppressedSavedModel,
   });
-  if (savedModelRejection === "invalid") {
-    return NextResponse.json({
-      ok: false,
-      code: "invalid_saved_model",
-      error: "The saved model selection is not safe for launch.",
-      desiredModel,
-      modelApplicationState: "rejected",
-      modelApplicationReason: "The saved model id failed launch-boundary validation.",
-    }, { status: 400 });
-  }
   // Codex local mode (#6049): the server, the model and its tool support are
   // checked before anything spawns. A session that cannot run locally stops
   // here with what to do; it never falls back to cloud Codex. Both transports
@@ -1633,6 +1663,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "model_runtime_mismatch",
+      harness: binding.harness,
       error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel }),
       desiredModel,
       modelApplicationState: "rejected",
@@ -1643,6 +1674,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not allowed by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1668,6 +1700,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection cannot be applied by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -1687,6 +1720,7 @@ async function postAdmittedChat(
       return NextResponse.json({
         ok: false,
         code: "unroutable_opus5_selection",
+        harness: binding.harness,
         error: "This Claude Code install can no longer route Claude Opus 5, so the turn was not run.",
         desiredModel,
         modelApplicationState: "rejected",
@@ -1800,6 +1834,21 @@ async function postAdmittedChat(
     return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  // What a refused action fell in, and this familiar's access there (#7104).
+  const refusalContext = (runtime: { runsCommands: boolean } = { runsCommands: true }): RefusalContext => ({
+    permissionMode: body.permissionMode === "read" ? "read" : "full",
+    runsCommands: runtime.runsCommands,
+    cwd,
+    covenRoot: covenHome(),
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      root: project.root,
+      access: accessibleProjects.find((entry) => entry.project.id === project.id)?.access ?? null,
+      // Grants refuse Write here, so a refusal never offers it (#7104).
+      privateState: overlapsCavePrivateState(project.root),
+    })),
+  });
   const assertLaunchFoldersUnchanged = async () => {
     // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
     // access lost or narrowed to Read since the claim refuses this start.
@@ -1873,6 +1922,11 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        // Full access passes no sandbox to Codex, so Codex keeps its own and
+        // the familiar is told so (#6824). Nothing passed to Codex changes.
+        ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
+          ? { runtimeLimits: [CODEX_SANDBOX_BOUNDARY] }
+          : {}),
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths
   // outside the granted roots. Never blocks the stream — violations surface
@@ -1958,55 +2012,36 @@ async function postAdmittedChat(
         body.mentionedFilesRoot,
       )
     : [];
-  const dailyMemoryContext = metaRun
-    ? null
-    : await readFamiliarDailyMemoryStartupContext(
+  const skipKnowledgeVault = body.origin === "enhance";
+  const dailyMemoryPromise = metaRun
+    ? Promise.resolve(null)
+    : readFamiliarDailyMemoryStartupContext(
         resolvedFamiliarWorkspace,
       );
+  const knowledgeVaultEntriesPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : readKnowledgeVaultForPrompt(body.familiarId);
+  const knowledgeVaultCollectionsPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : listCollections();
+  const familiarContract =
+    body.sessionId || body.origin === "enhance"
+      ? { block: null, loaded: [], clamped: [] }
+      : await buildFamiliarContractContext(body.familiarId);
+  const [
+    dailyMemoryContext,
+    knowledgeVaultEntries,
+    knowledgeVaultCollections,
+  ] = await Promise.all([
+    dailyMemoryPromise,
+    knowledgeVaultEntriesPromise,
+    knowledgeVaultCollectionsPromise,
+  ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
   const operatorProfileContext = body.sessionId
     ? null
     : buildOperatorProfileContext(config.profile);
-  // Knowledge Vault — curated, cross-harness reference knowledge, separate from
-  // memory. Injected here so every harness (claude/codex/hermes/openclaw) that
-  // consumes `harnessPrompt` below receives the same authoritative context.
-  //
-  // Except for `enhance`: that origin is the one-shot utility lane (prompt
-  // enhance, reply recommendation, gh review draft, thread reflection). Those
-  // runs are self-contained — their whole input is in the prompt — so curated
-  // repo reference material is pure ballast. It actively corrupted the thread
-  // self-report signal: reflection runs inherited the vault and then rated
-  // their OWN view as `critical` context pressure ("the actual exchange is
-  // truncated while a very large knowledge vault dominates the context"),
-  // reporting pressure that the thread being judged never had.
-  const skipKnowledgeVault = body.origin === "enhance";
-  const knowledgeVaultEntries = skipKnowledgeVault
-    ? []
-    : await readKnowledgeVaultForPrompt(body.familiarId);
-  const knowledgeVaultCollections = skipKnowledgeVault ? [] : await listCollections();
-
-  // Familiar Contract — SOUL.md / IDENTITY.md from the familiar's own workspace.
-  // The identity canon injected on every turn asserts these files define the
-  // familiar; until cave-gw3iq chat never actually loaded them, so the claim was
-  // unbacked in the one surface users spend most of their time in.
-  //
-  // New sessions only, matching the operator profile: a resumed conversation
-  // already carries the block in its transcript, and re-sending several KB of
-  // identity prose on every turn is exactly the imbalance this fix is meant to
-  // correct — not to invert.
-  //
-  // `enhance` is skipped for the same reason it skips the Knowledge Vault: that
-  // origin is the one-shot utility lane (prompt enhance, reply recommendation,
-  // gh review draft, thread reflection), whose entire input is already in the
-  // prompt. Persona prose there is pure ballast.
-  //
-  // MEMORY.md is deliberately excluded — see FamiliarContractBlockOptions. Chat
-  // already injects today's daily memory as its own startup-context block.
-  const familiarContract =
-    body.sessionId || body.origin === "enhance"
-      ? { block: null, loaded: [], clamped: [] }
-      : await buildFamiliarContractContext(body.familiarId);
   const familiarContractBlock = familiarContract.block;
 
   // Reuse the task card already loaded to authorize this reserved handoff.
@@ -2189,6 +2224,25 @@ async function postAdmittedChat(
   const retainReply = !sshRuntime && !metaRun && localRuntimePlan?.runner === "coven" &&
     !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
     await probeCovenCapability(covenRunSupportsReplyRetention);
+  const warmCovenStreamEligible =
+    warmHarnessWorkersEnabled() &&
+    !sshRuntime &&
+    !metaRun &&
+    !retainReply &&
+    localRuntimePlan?.runner === "coven" &&
+    isWarmStreamInputHarness(binding.harness) &&
+    await probeCovenCapability(covenRunSupportsStreamJsonInput);
+  const warmCodexAppServerEligible =
+    warmCodexAppServerEnabled() &&
+    codexDirect &&
+    !sshRuntime &&
+    !metaRun &&
+    localRuntimePlan?.runner === "codex" &&
+    await codexSupportsAppServerStdio({
+      command: localRuntimePlan.command,
+      fixedArgs: localRuntimePlan.fixedArgs,
+      env: localRuntimePlan.env,
+    });
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -2620,6 +2674,7 @@ async function postAdmittedChat(
           id === "runtime-process" ||
           id === "runtime-launch-diagnostics" ||
           id === "runtime-grants" ||
+          id === "model-replaced" ||
           id === "runtime-write-denied" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
@@ -2651,6 +2706,8 @@ async function postAdmittedChat(
       };
 
       push({ kind: "user", text: promptText });
+      const replacement = modelReplacementMessage(modelState);
+      if (replacement) pushProgress("model-replaced", "Model changed", "notice", replacement);
       if (omittedGrantCount > 0) {
         pushProgress(
           "runtime-grants",
@@ -2746,9 +2803,23 @@ async function postAdmittedChat(
       // resumed turn; per-step usage is not. Sum the steps for this turn.
       let agyTurnUsage: TurnUsage | undefined;
       let agyFailure: AgyFailureKind | null = null;
+      // What AGY refused, read from its refused calls (#7104). A deny rule
+      // (Explore) never reaches `denied_actions`, so the calls are the record.
+      const agyRefusedCalls: ReportedRefusal[] = [];
+      // AGY reports DONE, with no output, for calls a refusal in the same
+      // batch cut short. Such a call counts as done once AGY takes its next
+      // step; a turn the refusal ended leaves it unconfirmed.
+      let agyQuietEnds: string[] = [];
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
-      let agyRefusedAction = false;
+      let agyRefusalTitle: string | null = null;
+      // Calls Codex's sandbox (#6824) or OpenCode's own permissions refused
+      // this turn (#7104), shown once at its end.
+      const runtimeRefusedCalls: ReportedRefusal[] = [];
+      const noteCodexRefusal = (tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string }) => {
+        const refused = codexReportedRefusal(tool, { fullAccess: body.permissionMode !== "read" });
+        if (refused) runtimeRefusedCalls.push(refused);
+      };
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -2976,6 +3047,19 @@ async function postAdmittedChat(
       };
       const recordUsageLimit = (text: unknown) => {
         recordUsageLimitKind(parseHarnessUsageLimit(text, binding.harness)?.kind);
+      };
+      // Claude Code also delivers "Not logged in · Please run /login" as
+      // CLI-authored assistant text (#7201). Cave answers that with its own
+      // sign-in card, so the notice is never part of the reply. Call this only
+      // for `<synthetic>` text: a model that writes those words is a reply.
+      let claudeSignInNotice = false;
+      const withholdSyntheticNotice = (text: string): boolean => {
+        recordUsageLimit(text);
+        const kind = parseHarnessAuthFailure(text, binding.harness)?.kind;
+        if (!kind) return false;
+        recordRuntimeAuthKind(kind);
+        claudeSignInNotice = true;
+        return true;
       };
       // Some harnesses (notably codex) route their error output through
       // stdout, where the AssistantFilter discards it. Capture any stdout
@@ -3541,6 +3625,15 @@ async function postAdmittedChat(
       // values are untrusted: tool output goes only to tool bubbles, and an
       // error string is reduced to a fixed category, never shown verbatim.
       const MAX_AGY_FRAME_CHARS = 512 * 1024;
+      // Calls AGY finished with no output count as done once AGY moves on.
+      const flushAgyQuietEnds = () => {
+        for (const id of agyQuietEnds) {
+          const ended = toolTracker.envelopeToolResult(id, "", false);
+          if (ended) push({ kind: "tool_use", ...ended });
+        }
+        agyQuietEnds = [];
+      };
+
       const handleAgyLine = (line: string) => {
         if (line.length > MAX_AGY_FRAME_CHARS || !line.trimStart().startsWith("{")) {
           recordStdoutErrorTail("Antigravity CLI wrote an unframed line", true);
@@ -3562,6 +3655,7 @@ async function postAdmittedChat(
               }
               break;
             case "text":
+              flushAgyQuietEnds();
               assistantText += event.text;
               push({ kind: "assistant_chunk", text: event.text });
               break;
@@ -3579,11 +3673,18 @@ async function postAdmittedChat(
               break;
             }
             case "tool_end": {
+              const refused = event.isError ? agyRefusedCall(event.name, event.input, event.output) : null;
+              if (refused) agyRefusedCalls.push(refused);
+              if (!event.isError && event.output == null && toolTracker.hasOpenEnvelopeCall(event.id)) {
+                agyQuietEnds.push(event.id);
+                break;
+              }
               const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
               if (ended) push({ kind: "tool_use", ...ended });
               break;
             }
             case "step_usage":
+              flushAgyQuietEnds();
               agyTurnUsage = addAgyUsage(agyTurnUsage, event.usage);
               break;
             case "result": {
@@ -3600,13 +3701,31 @@ async function postAdmittedChat(
                 // the summed step usage is this turn's.
                 usage: agyTurnUsage,
               };
-              const notice = agyDeniedActionsNotice(
-                event.deniedActions,
-                body.permissionMode === "read" ? "read" : "full",
+              const reported: ReportedRefusal[] = agyRefusedCalls.length
+                ? agyRefusedCalls
+                : event.deniedActions.map((entry) => ({ operation: agyActionOperation(entry.action) }));
+              const refusal = turnRefusal(
+                runtimeDisplayLabel(binding.harness),
+                reported,
+                // AGY runs no shell commands in Cave in any mode.
+                refusalContext({ runsCommands: false }),
+                { ended: !assistantText.trim() },
               );
-              if (notice) {
-                agyRefusedAction = true;
-                pushProgress("agy-permission", notice, "notice");
+              if (refusal) {
+                // The calls in the refused batch may not have run.
+                for (const id of agyQuietEnds) {
+                  const unconfirmed = toolTracker.envelopeToolUnconfirmed(id, AGY_UNCONFIRMED_CALL_NOTE);
+                  if (unconfirmed) push({ kind: "tool_use", ...unconfirmed });
+                }
+                agyQuietEnds = [];
+                // Name the action and the project, never the path (#7104, #6356).
+                const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+                agyRefusalTitle = copy.title;
+                const message = `${copy.title}. ${copy.body}`;
+                pushProgress("agy-permission", copy.title, "error", message);
+                push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+              } else {
+                flushAgyQuietEnds();
               }
               if (!event.ok && event.failure !== "interrupted") {
                 recordStdoutErrorTail("Antigravity CLI returned an error result", true);
@@ -3648,7 +3767,12 @@ async function postAdmittedChat(
         }
         // Structured JSON supplies a protocol boundary, so this known CLI
         // control line cannot be mistaken for assistant content.
-        if (/^permission requested\b[\s\S]*\bauto-rejecting\b/i.test(plainText.trim())) return;
+        // It is the runtime's record of a refusal, which the turn's card names.
+        const refusedByOpenCode = openCodeReportedRefusal(plainText);
+        if (refusedByOpenCode) {
+          runtimeRefusedCalls.push(refusedByOpenCode);
+          return;
+        }
         // Current OpenCode writes this human-oriented permission control
         // notice to stdout even in `--format json` mode before it rejects the
         // request. It is neither an event nor assistant output; parsing it as
@@ -3869,6 +3993,7 @@ async function postAdmittedChat(
             if (started) push({ kind: "tool_use", ...started });
             const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
             if (ended) push({ kind: "tool_use", ...ended });
+            noteCodexRefusal(event);
             return;
           }
           case "failure": {
@@ -4012,9 +4137,14 @@ async function postAdmittedChat(
             if (ev.type === "result") {
               if (binding.harness === "claude" && countClaudeWriteDenials(ev) > 0 && !claudeWriteDenied) {
                 claudeWriteDenied = true;
-                const message = "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
-                pushProgress("runtime-write-denied", "Write blocked by runtime permissions", "error", message);
-                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness });
+                // Name the action and the project, never the path (#7104, #6356).
+                const refusal = turnRefusal(runtimeDisplayLabel("claude"), claudeReportedRefusals(ev), refusalContext(), { ended: false });
+                const copy = refusal ? refusalCopy(refusal, binding.display_name?.trim() || body.familiarId) : null;
+                const message = copy
+                  ? `${copy.title}. ${copy.body}`
+                  : "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
+                pushProgress("runtime-write-denied", copy?.title ?? "Write blocked by runtime permissions", "error", message);
+                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness, ...(refusal ? { refusal } : {}) });
               }
               const scopeRefusal = writeScopeFile && ev.is_error === true ? claudeWriteScopeRefusal(ev.error) : null;
               if (scopeRefusal) {
@@ -4128,8 +4258,8 @@ async function postAdmittedChat(
                   syntheticEnvelope = true;
                   continue;
                 }
-                if (claudeEvent.kind === "text" && syntheticEnvelope) {
-                  recordUsageLimit(claudeEvent.text);
+                if (claudeEvent.kind === "text" && syntheticEnvelope && withholdSyntheticNotice(claudeEvent.text)) {
+                  continue;
                 }
                 if (claudeEvent.kind === "model") {
                   responseMetadata.runtimeIdentity = withReportedRuntimeModel(
@@ -4181,7 +4311,7 @@ async function postAdmittedChat(
               }
               const synthetic = isSyntheticClaudeEnvelope(ev);
               for (const text of parseClaudeTextOnlyEnvelope(ev)) {
-                if (synthetic) recordUsageLimit(text);
+                if (synthetic && withholdSyntheticNotice(text)) continue;
                 assistantText += text;
                 push({ kind: "assistant_chunk", text });
               }
@@ -4259,9 +4389,20 @@ async function postAdmittedChat(
       // run as user-cancelled. A bare transport abort no longer kills — the
       // turn finishes and persists, bounded by the detach cap.
       let currentChild: ReturnType<typeof spawn> | null = null;
+      let currentWarmWorker: WarmHarnessWorker | null = null;
+      let currentCodexWarmWorker: CodexAppServerWorker | null = null;
+      let codexAppServerFallbackUsed = false;
       let currentHermesAbort: AbortController | null = null;
       const killCurrentChild = () => {
         try {
+          if (currentWarmWorker) {
+            getSharedHarnessWorkerPool().destroy(currentWarmWorker, true);
+            currentWarmWorker = null;
+          }
+          if (currentCodexWarmWorker) {
+            getSharedCodexAppServerPool().destroy(currentCodexWarmWorker, true);
+            currentCodexWarmWorker = null;
+          }
           currentChild?.kill("SIGTERM");
           currentHermesAbort?.abort();
         } catch {
@@ -4647,6 +4788,7 @@ async function postAdmittedChat(
               message: launchError,
             });
           };
+          let handledByWarmWorker = false;
           let child:
             | ChildProcessWithoutNullStreams
             | ChildProcessByStdio<null, Readable, Readable>
@@ -4807,6 +4949,402 @@ async function postAdmittedChat(
                     // one. Every research familiar step spawns through here.
                     windowsHide: true,
                   } as const;
+                  if (warmCodexAppServerEligible && !codexAppServerFallbackUsed && codexDirect) {
+                    handledByWarmWorker = true;
+                    const pool = getSharedCodexAppServerPool();
+                    const configArgs = [
+                      ...(localCodexKey && !wrappedCodexKey ? codexKeyConfigArgs : []),
+                      ...(localCodexConfigArgs ?? []),
+                    ];
+                    const permissionMode: "read" | "full" = body.permissionMode === "read" ? "read" : "full";
+                    const policyKey = buildCodexAppServerPolicyKey({
+                      harness: binding.harness,
+                      familiarId: body.familiarId,
+                      cwd: spawnOptions.cwd,
+                      command: localPlan.command,
+                      fixedArgs: localPlan.fixedArgs,
+                      configArgs,
+                      permissionMode,
+                      grantDirs,
+                      runtimeAccessFingerprint,
+                      env: launchEnv,
+                    });
+                    const resumeThreadId =
+                      spawnArgs[0] === "exec" && spawnArgs[1] === "resume" && typeof spawnArgs[2] === "string"
+                        ? spawnArgs[2]
+                        : null;
+                    const conversationKeys = [
+                      body.sessionId,
+                      existingConversation?.harnessSessionId,
+                      codexSessionId,
+                      sessionId,
+                    ];
+                    if (freshNativeSessionRequired || !resumeThreadId) {
+                      pool.evictKeys(conversationKeys, false);
+                    }
+                    const turnParams = {
+                      prompt: apiPrompt,
+                      resumeThreadId,
+                      cwd: spawnOptions.cwd,
+                      model: codexDirectLaunchModel ?? null,
+                      effort: forwardReasoning ?? null,
+                      readOnly: permissionMode === "read",
+                      grantDirs,
+                    };
+                    const handleCodexWarmStderr = (data: Buffer) => {
+                      const text = stripAnsi(data.toString("utf8"));
+                      if (RESUME_ERR_RE.test(text)) resumeFailed = true;
+                      for (const line of text.split(/\r?\n/)) {
+                        const trimmed = line.trim();
+                        if (!trimmed) continue;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
+                        recordUsageLimit(trimmed);
+                        stderrTail.push(trimmed);
+                        if (stderrTail.length > STDERR_KEEP) stderrTail.shift();
+                      }
+                    };
+                    const turnCallbacks = {
+                      onSession: (threadId: string) => {
+                        codexSessionId = threadId;
+                        if (!sessionId) announceSession(threadId);
+                      },
+                      onTextDelta: (delta: string) => {
+                        assistantText += delta;
+                        push({ kind: "assistant_chunk", text: delta });
+                      },
+                      onReasoning: (event: { id: string; phase: "running" | "complete"; text: string }) => {
+                        observeReasoning(event);
+                      },
+                      onToolStart: (event: { id: string; name: string; input: unknown }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const input = formatToolInputValue(event.input);
+                        const started = toolTracker.envelopeToolStart(event.id, event.name, input, assistantText.length);
+                        if (started) push({ kind: "tool_use", ...started });
+                        else {
+                          const updated = toolTracker.envelopeToolInput(event.id, input);
+                          if (updated) push({ kind: "tool_use", ...updated });
+                        }
+                        const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
+                        if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
+                      },
+                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const started = toolTracker.envelopeToolUse(
+                          event.id,
+                          event.name,
+                          formatToolInputValue(event.input),
+                          assistantText.length,
+                        );
+                        if (started) push({ kind: "tool_use", ...started });
+                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError);
+                        if (ended) push({ kind: "tool_use", ...ended });
+                        noteCodexRefusal(event);
+                      },
+                      onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => {
+                        result = { ...result, usage: parseStreamJsonUsage(usage) };
+                      },
+                      onFailure: (message: string) => {
+                        if (RESUME_ERR_RE.test(message)) resumeFailed = true;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(message, binding.harness)?.kind);
+                        recordUsageLimit(message);
+                        result = { ...result, is_error: true };
+                        recordStdoutErrorTail("Codex reported a failure event", true);
+                      },
+                      onStderr: handleCodexWarmStderr,
+                    };
+                    const onCodexAbort = () => {
+                      armDetachKill();
+                    };
+                    req.signal.addEventListener("abort", onCodexAbort, { once: true });
+                    void (async () => {
+                      let fallBackToExec = false;
+                      try {
+                        let worker: CodexAppServerWorker | null = null;
+                        if (!freshNativeSessionRequired && resumeThreadId) {
+                          worker = pool.checkout(conversationKeys, policyKey);
+                        }
+                        if (worker) {
+                          currentCodexWarmWorker = worker;
+                          currentChild = worker.child;
+                          const warmOutcome = await worker.runTurn(turnParams, turnCallbacks);
+                          if (!warmOutcome.completed && !warmOutcome.receivedAnyOutput && !runHandle.stopRequested) {
+                            pool.destroy(worker, true);
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            worker = null;
+                          } else {
+                            if (warmOutcome.durationMs !== undefined) result.duration_ms = warmOutcome.durationMs;
+                            if (warmOutcome.completed && !result.is_error && !runHandle.stopRequested && !resumeFailed && !worker.isClosed) {
+                              pool.park(worker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                              pushProgress("harness-start", `${binding.harness} warm turn finished`, "done", undefined, Date.now() - attemptStartedAt);
+                            } else {
+                              if (!warmOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                              pool.destroy(worker, true);
+                              pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                            }
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            return;
+                          }
+                        }
+
+                        // Cold miss: spawn a persistent `codex app-server --stdio` worker.
+                        let freshWorker: CodexAppServerWorker;
+                        try {
+                          freshWorker = pool.spawnWorker({
+                            command: localPlan.command,
+                            fixedArgs: localPlan.fixedArgs,
+                            configArgs,
+                            cwd: spawnOptions.cwd,
+                            env: launchEnv,
+                            policyKey,
+                            launcherCleanup: launcher?.cleanup,
+                          });
+                        } catch {
+                          launcher?.cleanup();
+                          fallBackToExec = true;
+                          return;
+                        }
+                        currentCodexWarmWorker = freshWorker;
+                        currentChild = freshWorker.child;
+                        const coldOutcome = await freshWorker.runTurn(turnParams, turnCallbacks);
+                        if (!coldOutcome.completed && !coldOutcome.receivedAnyOutput && !runHandle.stopRequested && !resumeFailed) {
+                          // Fail-closed: if app-server init/RPC failed before emitting
+                          // any output, transparently fall back to `codex exec --json`.
+                          pool.destroy(freshWorker, true);
+                          if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                          if (currentChild === freshWorker.child) currentChild = null;
+                          fallBackToExec = true;
+                          return;
+                        }
+                        if (coldOutcome.durationMs !== undefined) result.duration_ms = coldOutcome.durationMs;
+                        if (
+                          coldOutcome.completed &&
+                          !result.is_error &&
+                          !runHandle.stopRequested &&
+                          !resumeFailed &&
+                          !freshWorker.isClosed &&
+                          Boolean(body.sessionId || codexSessionId || sessionId || existingConversation?.harnessSessionId)
+                        ) {
+                          pool.park(freshWorker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                        } else {
+                          if (!coldOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                          pool.destroy(freshWorker, true);
+                        }
+                        pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                        if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                        if (currentChild === freshWorker.child) currentChild = null;
+                      } finally {
+                        req.signal.removeEventListener("abort", onCodexAbort);
+                        if (fallBackToExec) {
+                          codexAppServerFallbackUsed = true;
+                          void runAttempt(spawnArgs, apiPrompt, true).then(resolve, resolve);
+                        } else {
+                          resolve();
+                        }
+                      }
+                    })();
+                    return null;
+                  }
+                  if (warmCovenStreamEligible && !openCodeDirect) {
+                    handledByWarmWorker = true;
+                    const pool = getSharedHarnessWorkerPool();
+                    const policyKey = buildWarmWorkerPolicyKey({
+                      harness: binding.harness,
+                      familiarId: body.familiarId,
+                      cwd: spawnOptions.cwd,
+                      command: localPlan.command,
+                      fixedArgs: localPlan.fixedArgs,
+                      model: forwardModel ?? null,
+                      speed: forwardSpeed ?? null,
+                      permission: forwardPermission ?? null,
+                      runtimeAccessFingerprint,
+                      addDirs: forwardAddDirs,
+                      writeScopeDigest: writeScopeFile?.digest ?? null,
+                      env: launchEnv,
+                    });
+                    const conversationKeys = [
+                      body.sessionId,
+                      existingConversation?.harnessSessionId,
+                      sessionId,
+                    ];
+                    if (freshNativeSessionRequired || !spawnArgs.includes("--continue")) {
+                      pool.evictKeys(conversationKeys, false);
+                    }
+                    const warmArgs = (() => {
+                      if (command.args.includes("--stream-json-input")) return [...command.args];
+                      const idx = command.args.indexOf("--stream-json");
+                      return idx < 0
+                        ? [...command.args]
+                        : [...command.args.slice(0, idx + 1), "--stream-json-input", ...command.args.slice(idx + 1)];
+                    })();
+                    const handleWarmStderr = (data: Buffer) => {
+                      const text = stripAnsi(data.toString("utf8"));
+                      if (writeScopeFile && !claudeScopeRefused) {
+                        claudeScopeStderr = (claudeScopeStderr + text).slice(-8192);
+                        const refusal = claudeWriteScopeRefusal(claudeScopeStderr);
+                        if (refusal) {
+                          claudeScopeRefused = true;
+                          launchFailure = refusal;
+                          result.is_error = true;
+                          pushProgress("runtime-write-scope", "Project write access unavailable", "error", refusal.message);
+                          push({ kind: "error", ...refusal, harness: binding.harness });
+                        }
+                      }
+                      if (RESUME_ERR_RE.test(text)) resumeFailed = true;
+                      if (!adapterConflict) adapterConflict = detectBuiltinAdapterConflict(text);
+                      for (const line of text.split(/\r?\n/)) {
+                        const trimmed = line.trim();
+                        if (!trimmed) continue;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
+                        recordUsageLimit(trimmed);
+                        if (/(?:spawn\s+claude\s+ENOENT|claude:\s*command not found|command not found:\s*claude)/i.test(trimmed)) {
+                          claudeInnerLaunchMissing = true;
+                        }
+                      }
+                    };
+                    const onWarmAbort = () => {
+                      armDetachKill();
+                    };
+                    req.signal.addEventListener("abort", onWarmAbort, { once: true });
+                    void (async () => {
+                      try {
+                        let reused = false;
+                        let worker: WarmHarnessWorker | null = null;
+                        if (!freshNativeSessionRequired && spawnArgs.includes("--continue")) {
+                          worker = pool.checkout(conversationKeys, policyKey);
+                          if (worker) reused = true;
+                        }
+                        if (worker) {
+                          currentWarmWorker = worker;
+                          currentChild = worker.child;
+                          const warmOutcome = await worker.runTurn(apiPrompt, {
+                            onLine: handleLine,
+                            onStderr: handleWarmStderr,
+                          });
+                          if (!warmOutcome.completed && !warmOutcome.receivedAnyOutput && !runHandle.stopRequested) {
+                            // Dead/broken parked worker produced no output — transparently
+                            // evict and fall through to a fresh cold worker spawn below.
+                            pool.destroy(worker, true);
+                            if (currentWarmWorker === worker) currentWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            worker = null;
+                            reused = false;
+                          } else {
+                            const tail = assistantFilter.flush();
+                            if (tail) {
+                              assistantText += tail;
+                              push({ kind: "assistant_chunk", text: tail });
+                            }
+                            if (
+                              warmOutcome.completed &&
+                              !result.is_error &&
+                              !runHandle.stopRequested &&
+                              !claudeWriteDenied &&
+                              !claudeScopeRefused &&
+                              !resumeFailed &&
+                              !worker.isClosed
+                            ) {
+                              pool.park(worker, [body.sessionId, sessionId, existingConversation?.harnessSessionId]);
+                              pushProgress("harness-start", `${binding.harness} warm turn finished`, "done", undefined, Date.now() - attemptStartedAt);
+                            } else {
+                              if (binding.harness === "claude" && claudeInnerLaunchMissing) {
+                                const message = missingRunnerMessage("claude");
+                                result = { ...result, is_error: true };
+                                launchFailure ??= { code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message };
+                                push({ kind: "error", code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message });
+                              }
+                              covenBackedProcessFailed ||=
+                                !runHandle.stopRequested &&
+                                !covenCompletedSuccessfulResult &&
+                                typeof warmOutcome.exitCode === "number" &&
+                                warmOutcome.exitCode !== 0;
+                              if (covenBackedProcessFailed && typeof warmOutcome.exitCode === "number" && warmOutcome.exitCode !== 0) {
+                                covenBackedExitCode = warmOutcome.exitCode;
+                              }
+                              if (covenBackedProcessFailed) result = { ...result, is_error: true };
+                              pool.destroy(worker, true);
+                              pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                            }
+                            if (currentWarmWorker === worker) currentWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            return;
+                          }
+                        }
+
+                        // Cold miss (Turn 1, policy changed, or dead warm worker fallback):
+                        // spawn a persistent stream-json-input worker and park it if healthy.
+                        let freshWorker: WarmHarnessWorker;
+                        try {
+                          freshWorker = pool.spawnWorker({
+                            command: command.command,
+                            args: warmArgs,
+                            cwd: spawnOptions.cwd,
+                            env: launchEnv,
+                            policyKey,
+                            launcherCleanup: launcher?.cleanup,
+                          });
+                        } catch (err) {
+                          launcher?.cleanup();
+                          reportLaunchFailure(err as NodeJS.ErrnoException);
+                          return;
+                        }
+                        currentWarmWorker = freshWorker;
+                        currentChild = freshWorker.child;
+                        const coldOutcome = await freshWorker.runTurn(apiPrompt, {
+                          onLine: handleLine,
+                          onStderr: handleWarmStderr,
+                        });
+                        if (coldOutcome.launchError && !coldOutcome.receivedAnyOutput) {
+                          pool.destroy(freshWorker, true);
+                          reportLaunchFailure(coldOutcome.launchError);
+                        } else {
+                          const tail = assistantFilter.flush();
+                          if (tail) {
+                            assistantText += tail;
+                            push({ kind: "assistant_chunk", text: tail });
+                          }
+                          if (binding.harness === "claude" && claudeInnerLaunchMissing) {
+                            const message = missingRunnerMessage("claude");
+                            result = { ...result, is_error: true };
+                            launchFailure ??= { code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message };
+                            push({ kind: "error", code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message });
+                          }
+                          covenBackedProcessFailed ||=
+                            !runHandle.stopRequested &&
+                            !covenCompletedSuccessfulResult &&
+                            typeof coldOutcome.exitCode === "number" &&
+                            coldOutcome.exitCode !== 0;
+                          if (covenBackedProcessFailed && typeof coldOutcome.exitCode === "number" && coldOutcome.exitCode !== 0) {
+                            covenBackedExitCode = coldOutcome.exitCode;
+                          }
+                          if (covenBackedProcessFailed) result = { ...result, is_error: true };
+                          const canPark =
+                            !reused &&
+                            coldOutcome.completed &&
+                            !result.is_error &&
+                            !runHandle.stopRequested &&
+                            !claudeWriteDenied &&
+                            !claudeScopeRefused &&
+                            !resumeFailed &&
+                            !freshWorker.isClosed &&
+                            Boolean(body.sessionId || sessionId);
+                          if (canPark) {
+                            pool.park(freshWorker, [body.sessionId, sessionId]);
+                          } else {
+                            pool.destroy(freshWorker, true);
+                          }
+                          pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                        }
+                        if (currentWarmWorker === freshWorker) currentWarmWorker = null;
+                        if (currentChild === freshWorker.child) currentChild = null;
+                      } finally {
+                        req.signal.removeEventListener("abort", onWarmAbort);
+                        resolve();
+                      }
+                    })();
+                    return null;
+                  }
                   if (openCodeDirect) {
                     const child = spawn(/* turbopackIgnore: true */ command.command, command.args, {
                       ...spawnOptions,
@@ -4844,6 +5382,9 @@ async function postAdmittedChat(
             return;
           }
 
+          if (handledByWarmWorker) {
+            return;
+          }
           if (!child) {
             resolve();
             return;
@@ -5256,6 +5797,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5325,6 +5867,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5380,7 +5923,16 @@ async function postAdmittedChat(
       }
       }
 
-      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && !assistantText.trim()
+      // A chat on another computer signs in there: Cave's window would sign in
+      // this one instead.
+      if (!launchFailure && sshRuntime && !runHandle.stopRequested && result.is_error && claudeSignInNotice) {
+        const message = "Claude Code is signed out on this chat's remote computer. Run `claude auth login` there, then retry.";
+        launchFailure = { code: "harness_auth_remote_required", message };
+        pushProgress("harness-auth", "Runtime sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
           && ["codex", "claude", "copilot"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
@@ -5493,7 +6045,7 @@ async function postAdmittedChat(
           "error",
           JSON.stringify(diagnostics),
         );
-        push({ kind: "error", code: failure.code, message: failure.message });
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // AGY failures map to fixed copy. A stop is not a failure, and a missing
@@ -5523,6 +6075,18 @@ async function postAdmittedChat(
         push({ kind: "error", code: failure.code, message: failure.message });
       }
 
+      // The runtime refused a call: say what and why once, with the way on,
+      // instead of leaving it to the model's prose (#6824, #7104).
+      if (runtimeRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
+        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), runtimeRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
+        if (refusal) {
+          const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+          const message = `${copy.title}. ${copy.body}`;
+          pushProgress("runtime-write-denied", copy.title, "error", message);
+          push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+        }
+      }
+
       // User cancel (CHAT-D5-02): when the client stops the response
       // (Esc/Stop → POST /api/chat/stop), the harness child gets SIGTERM —
       // usually before any "result" event. Without this guard the
@@ -5540,11 +6104,12 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        if (agyRefusedAction) {
-          // The permission notice above says what AGY refused. This is not a
-          // setup problem, so no setup recovery and no /doctor hint.
+        if (agyRefusalTitle) {
+          // A refusal, not a setup problem: no setup recovery or /doctor
+          // hint. The reply names the refusal itself, so it still reads
+          // right in a reloaded transcript without the live card (#7104).
           pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
-          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          assistantText = agyRefusalEndedTurnText(agyRefusalTitle);
           push({ kind: "assistant_chunk", text: assistantText });
         } else {
           // Empty-response diagnostic: when the harness reports done but never
@@ -5781,7 +6346,7 @@ async function postAdmittedChat(
       // reload retains the safe exit diagnostics instead of looking complete.
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
-          covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown")
+          covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
         ),
       );
       let persistedTurnId: string | undefined;

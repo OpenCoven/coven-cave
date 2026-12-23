@@ -1,6 +1,6 @@
 {
   "name": "desktop-commander",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Terminal commands, file operations, and process management on the local machine over MCP.",
   "author": {
     "name": "OpenCoven"
@@ -44,7 +44,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@wonderwhy-er/desktop-commander@latest"
+        "@wonderwhy-er/desktop-commander@0.3.4"
       ],
       "type": "stdio"
     }

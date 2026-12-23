@@ -101,7 +101,7 @@ assert.match(
 
 assert.match(
   chatViewSource,
-  /function replyFor\(turn: Turn\)[\s\S]*?replyableTurnCache\.get\(turn\)[\s\S]*?replyableTurnCache\.set\(turn, canReply\)/,
+  /function (?:replyFor|isTurnReplyable)\(turn: Turn\)[\s\S]*?replyableTurnCache\.get\(turn\)[\s\S]*?replyableTurnCache\.set\(turn, canReply\)/,
   "replyFor reads then populates the WeakMap cache instead of re-parsing every render",
 );
 

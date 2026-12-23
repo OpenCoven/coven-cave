@@ -27,6 +27,7 @@ import {
 import { Icon } from "@/lib/icon";
 import { extractNextPaths } from "@/lib/next-paths";
 import { createAttentionSafeTextAccumulator } from "@/lib/chat-attention-stream";
+import { createChunkCoalescer } from "@/lib/chunk-coalescer";
 import { createCanonicalResponseBuffer } from "@/lib/canonical-response-buffer";
 import { Button } from "@/components/ui/button";
 import { DisclosurePanel } from "@/components/ui/disclosure";
@@ -500,6 +501,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           : "The room could not load. It will retry automatically.");
       }
     };
+    let lastLoadedRoomRev: number | null = null;
     const refreshOnce = async (): Promise<void> => {
       const listResult = await safeListSharedGroups(controller.signal);
       if (!listResult.ok) {
@@ -532,11 +534,15 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         return;
       }
       if (!sharedGroupIds.current.has(activeId) || sharedWrites.current.has(activeId)) return;
-      if (!rooms.some(entry => entry.group.id === activeId)) {
+      const activeEntry = rooms.find(entry => entry.group.id === activeId);
+      if (!activeEntry) {
         dropDeniedRoom(activeId);
         setSharedRoomError("Chat access changed. Choose another room or check project access.");
         return;
       }
+      // Skip fetching and JSON.stringify-diffing the full room transcript when
+      // the list revision confirms this room has not changed since our last load.
+      if (lastLoadedRoomRev !== null && activeEntry.revision === lastLoadedRoomRev) return;
       const roomResult = await safeLoadSharedGroup(activeId, controller.signal);
       if (!roomResult.ok) {
         handleSharedError(roomResult.error);
@@ -545,18 +551,40 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       const { room } = roomResult;
       if (controller.signal.aborted || transcriptOwnerRef.current !== activeId ||
           (sharedRevisions.current.get(activeId) ?? 0) > room.revision) return;
+      lastLoadedRoomRev = room.revision;
       setSharedRoomError(null);
       if (abortRef.current) return;
       setTranscript(previous => JSON.stringify(previous) === JSON.stringify(room.transcript) ? previous : room.transcript);
     };
     const isLocalOnly = () => sharedSupport.current === "local-only";
+    let wakeVisibility: (() => void) | null = null;
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden && wakeVisibility) {
+        const wake = wakeVisibility;
+        wakeVisibility = null;
+        wake();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+    const waitWhileHiddenOrDelay = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (typeof document !== "undefined" && document.hidden) {
+          wakeVisibility = resolve;
+          return;
+        }
+        timerState.id = window.setTimeout(resolve, delayMs);
+      });
     const runLoop = async (): Promise<void> => {
       while (!controller.signal.aborted && !isLocalOnly()) {
+        if (typeof document !== "undefined" && document.hidden) {
+          await waitWhileHiddenOrDelay();
+          continue;
+        }
         await refreshOnce();
         if (controller.signal.aborted || isLocalOnly()) break;
-        await new Promise<void>((resolve) => {
-          timerState.id = window.setTimeout(resolve, delayMs);
-        });
+        await waitWhileHiddenOrDelay();
       }
     };
     setSharedRoomError(null);
@@ -564,6 +592,14 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     return () => {
       controller.abort();
       window.clearTimeout(timerState.id);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+      if (wakeVisibility) {
+        const wake = wakeVisibility;
+        wakeVisibility = null;
+        wake();
+      }
     };
   }, [activeId]);
 
@@ -1128,6 +1164,19 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         return settled;
       }
       apply(current => ({ ...current, runId: replyRunId }));
+      // Coalesce high-frequency SSE assistant_chunk commits at 40ms (matching
+      // ChatView) so broadcast mode with 3–5 concurrent familiars stays at
+      // <=25 React commits/sec per stream instead of 100–300 commits/sec.
+      let pendingAssistantText: string | null = null;
+      const chunkCoalescer = createChunkCoalescer({
+        flushMs: 40,
+        apply: () => {
+          if (pendingAssistantText === null) return;
+          const nextText = pendingAssistantText;
+          pendingAssistantText = null;
+          apply((r) => applyGroupEvent(r, { kind: "assistant_replace", text: nextText }));
+        },
+      });
       const streamResult = await streamGroupReplyRequest({
         body: {
           familiarId: reply.familiarId,
@@ -1140,6 +1189,9 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         },
         signal: AbortSignal.any([signal, replyController.signal]),
         onEvent: async (ev) => {
+          if (ev.kind !== "assistant_chunk") {
+            chunkCoalescer.flush();
+          }
           if (ev.kind === "session") {
             updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
             if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
@@ -1158,11 +1210,11 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
             });
           } else if (ev.kind === "assistant_chunk") {
             const canonicalText = responseText.append(ev.text);
-            apply((r) => applyGroupEvent(r, {
-              kind: "assistant_replace", text: attentionText.replace(canonicalText),
-            }));
+            pendingAssistantText = attentionText.replace(canonicalText);
+            chunkCoalescer.push("1");
           } else if (ev.kind === "assistant_replace") {
             const canonicalText = responseText.replace(ev.text);
+            pendingAssistantText = null;
             apply((r) => applyGroupEvent(r, {
               kind: "assistant_replace", text: attentionText.replace(canonicalText),
             }));
@@ -1171,6 +1223,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           }
         },
       });
+      chunkCoalescer.flush();
       if (streamResult.ok) {
         apply((r) => replaceGroupReplyText(r, attentionText.terminal()));
         apply(closeGroupReplyStream);

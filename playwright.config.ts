@@ -97,6 +97,8 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // must work in the phone composer as well as on desktop.
 // project-folder-confirm joins too (#6560): Chat's Confirm folder action must
 // stay reachable in the wrapped error strip at phone width.
+// chat-error-card joins too (#7062): the failure card must line up with the
+// phone composer and keep full-size touch targets.
 // chart-gallery joins too (#6733): every chart variant has to fit a 390px
 // viewport without sideways scrolling, and the phone projects are the only
 // ones that measure it.
@@ -105,8 +107,14 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // they are measured at phone width as well.
 // projects-page joins too (#6811): the Projects page folds its columns by
 // its own width, which only a phone-width run can measure.
+// chat-archive-restore joins too (#7104): finding and restoring an archived
+// chat has to work with a finger as well as a mouse.
+// chat-model-replaced joins too (#7192): the notice sits right above the phone
+// message box, and its buttons have to stay reachable there.
+// interface-polish joins too (#7195): the squeezed header, clipped titles and
+// small targets it guards only exist at phone width.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish|familiar-tabs)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 

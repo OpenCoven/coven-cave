@@ -206,7 +206,8 @@ assert.deepEqual(
     source: "runtime-default",
     familiarDefaultModel: null,
     applicationState: "saved",
-    reason: "Using the runtime's configured default model.",
+    reason: "The saved model can't run on this runtime.",
+    replacedModel: { model: "github/gpt-5.6-sol" },
   },
   "stale models from a prior runtime must not be forwarded after switching a familiar to Grok",
 );
@@ -394,20 +395,53 @@ assert.deepEqual(
     runtime: "local:/tmp/river-oaks",
     familiarModel: "anthropic/claude-opus-5-5",
   };
-  const leaked = resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-6-astra" });
-  assert.equal(leaked.effectiveModel, "openai/gpt-6-astra", "the Claude default skips to a Codex-compatible fallback");
-  assert.equal(leaked.source, "global-default");
+  // #7192: the replacement is the runtime's own current default, not Cave's
+  // stored global default, which can name a model the runtime has retired.
+  const leaked = resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-5.5" });
+  assert.equal(leaked.effectiveModel, "", "the Claude default gives way to Codex's own default");
+  assert.equal(leaked.source, "runtime-default");
+  assert.deepEqual(leaked.replacedModel, { model: "anthropic/claude-opus-5-5" }, "the skipped model is named, never dropped silently");
+  assert.equal(
+    resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-5.5", runtimeDefaultModel: "openai/gpt-6.3-astra" }).effectiveModel,
+    "openai/gpt-6.3-astra",
+    "the runtime's listed default is named when it is known",
+  );
+  assert.equal(
+    resolveChatModelState({ ...codexChat, familiarModel: "", globalDefaultModel: "", runtimeDefaultModel: "openai/gpt-6.3-astra" }).effectiveModel,
+    "",
+    "a chat already on the runtime default is not pinned to a model",
+  );
   assert.equal(leaked.familiarDefaultModel, null, "a cross-provider familiar default is not offered as this runtime's default");
 
   const noCompatible = resolveChatModelState({ ...codexChat, globalDefaultModel: "anthropic/claude-opus-5" });
   assert.equal(noCompatible.effectiveModel, "", "with no compatible fallback, the runtime's own default applies");
   assert.equal(noCompatible.source, "runtime-default");
 
-  assert.equal(
-    resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-6-astra", sessionModel: "anthropic/claude-opus-5-5" }).source,
-    "global-default",
-    "a cross-provider session intent is skipped the same way",
+  const session = resolveChatModelState({ ...codexChat, familiarModel: "openai/gpt-6-astra", globalDefaultModel: "openai/gpt-5.5", sessionModel: "anthropic/claude-opus-5-5" });
+  assert.equal(session.effectiveModel, "openai/gpt-6-astra", "a chat's unusable model gives way to the familiar's own when that fits");
+  assert.equal(session.source, "familiar-default");
+  assert.deepEqual(session.replacedModel, { model: "anthropic/claude-opus-5-5" });
+
+  // The message box sends its shown runtime default as a one-message choice.
+  // That still has to say which saved model it stands in for.
+  assert.deepEqual(
+    resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-5.5", nextMessageModel: "" }).replacedModel,
+    { model: "anthropic/claude-opus-5-5" },
   );
+  assert.deepEqual(
+    resolveChatModelState({ ...codexChat, familiarModel: "--flag", globalDefaultModel: "" }).replacedModel,
+    { model: null },
+    "a malformed saved id is replaced too, and never repeated back",
+  );
+  for (const [why, input] of [
+    ["a model that fits", { familiarModel: "openai/gpt-6-astra" }],
+    ["a chat already set to the runtime default", { sessionModel: "" }],
+    ["a fresh pick for this message", { nextMessageModel: "openai/gpt-6-astra" }],
+    ["no saved model", { familiarModel: null }],
+    ["a placeholder, which was never a choice", { familiarModel: "codex-local" }],
+  ] as const) {
+    assert.equal(resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-6-astra", ...input }).replacedModel, undefined, why);
+  }
   assert.equal(
     resolveChatModelState({ ...codexChat, familiarModel: "gpt-6-astra" }).effectiveModel,
     "gpt-6-astra",

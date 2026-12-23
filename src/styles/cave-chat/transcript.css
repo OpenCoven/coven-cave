@@ -228,7 +228,7 @@
 .cave-linear-turn-crest {
   display: inline-flex;
   align-items: center;
-  color: color-mix(in oklch, var(--color-success) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--color-success) 72%, var(--text-secondary));
   margin-left: 1px;
 }
 
@@ -1110,7 +1110,7 @@
 .cave-group-chat-crest {
   display: inline-flex;
   align-items: center;
-  color: color-mix(in oklch, var(--color-success) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--color-success) 72%, var(--text-secondary));
 }
 
 .cave-group-chat-badge--op {

@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { buildPromptWithCovenIdentityCanon } from "./coven-identity-canon.ts";
 import {
+  chatOpeningTitle,
   chatSummaryTitle,
+  expandedChatTitle,
+  legacyChatSummaryTitle,
+  MAX_OPENING_TITLE_LENGTH,
   defaultChatTitleForSession,
   disambiguateSessionTitles,
   MAX_SUMMARY_TITLE_LENGTH,
@@ -14,6 +18,10 @@ import {
   stripLeadingTrailingEmoji,
   titleFromAssistantReply,
 } from "./cave-chat-titles.ts";
+
+// The line formatter behind the longer opening line, and behind the names saved
+// before #7104. Short names never cut a line, so its caps are tested here.
+const lineTitle = ({ userText }) => legacyChatSummaryTitle(userText);
 
 const sessions = [
   { id: "s1", title: "daemon title", updated_at: "2026-06-01T00:00:00.000Z" },
@@ -83,15 +91,15 @@ assert.deepEqual(
       userText: longAsk,
       assistantText: "## Retry policy vs queue backoff\n\nHere is how they interact…",
     }),
-    "Retry policy vs queue backoff",
+    "Retry policy vs backoff",
   );
-  // No usable heading → question lead-in stripped + word-boundary clamp.
+  // No usable heading → the question's own request, named.
   const noHeading = chatSummaryTitle({
     userText: "what's the best way to configure retry backoff for high-throughput queue consumers under sustained load",
     assistantText: "They interact in a few ways.",
   });
   assert.ok(noHeading.length <= MAX_SUMMARY_TITLE_LENGTH, "clamped to summary length");
-  assert.match(noHeading, /^Best way to configure retry backoff/, "lead-in stripped, capitalized");
+  assert.equal(noHeading, "Configure retry backoff", "lead-in stripped, capitalized, ends on its own noun");
   // Nothing meaningful → null (caller keeps the current title).
   assert.equal(chatSummaryTitle({ userText: "   ", assistantText: "" }), null);
   assert.equal(chatSummaryTitle({}), null);
@@ -177,7 +185,7 @@ assert.equal(normalizeChatTitle("x".repeat(130))!.length, 120, "manual title max
 {
   // "A " + 50 a's: space at index 1 < 24 (= 60 % of 40). Buggy code → null.
   // Fixed code → "A…" (cut at the only word boundary).
-  const r = titleFromAssistantReply("# A " + "a".repeat(50));
+  const r = legacyChatSummaryTitle("A " + "a".repeat(50));
   assert.ok(r !== null, "multiword long title must not collapse to null — must cut at last word boundary");
   assert.equal(r, "A…", "clamp backs up to word boundary even when space is before 60% threshold");
 }
@@ -329,7 +337,7 @@ assert.equal(
 // Before truncation: a source interrobang must not appear in the output
 // alongside the formatter-appended … when the title is long enough to truncate.
 {
-  const interrobangTrunc = chatSummaryTitle({
+  const interrobangTrunc = lineTitle({
     userText: "one two three four five six seven eight\u203D",
   });
   assert.ok(interrobangTrunc !== null, "interrobang truncation: must yield a title");
@@ -379,7 +387,7 @@ assert.equal(
 {
   // 8 content words + period before closing quote → period cleaned, then word
   // cap fires and the formatter appends its own … signal.
-  const truncResult = chatSummaryTitle({
+  const truncResult = lineTitle({
     userText: '"Implement the new feature for the search component right now."',
   });
   assert.ok(truncResult !== null, "truncation test: long source must yield a title");
@@ -487,8 +495,8 @@ assert.equal(
 
 // C2: Trailing ,  :  ; stripped (in addition to existing . ! ?).
 assert.equal(
-  titleFromAssistantReply("## Fix the parser, add tests,"),
-  "Fix the parser, add tests",
+  titleFromAssistantReply("## Fix the parser,"),
+  "Fix the parser",
   "trailing comma stripped from generated title",
 );
 assert.equal(
@@ -534,7 +542,7 @@ assert.equal(
 // long second token (the exact bug fixed in Review issue 1).
 {
   const prefixedGiant = "Fix " + "a".repeat(38); // 42 chars: "Fix " + 38 a's
-  const r = chatSummaryTitle({ userText: prefixedGiant });
+  const r = lineTitle({ userText: prefixedGiant });
   assert.ok(r !== null, "prefixed giant: multiword string must yield a result at word boundary, not null");
   assert.equal(r, "Fix…", "prefixed giant: cut at word boundary even when space is before 60% threshold");
 }
@@ -548,21 +556,21 @@ assert.equal(
   "multiline blockquote markers and reference definitions are cleaned before whitespace collapses",
 );
 assert.equal(
-  chatSummaryTitle({
+  lineTitle({
     userText: "- Fix parser\n* Add focused tests\n+ Keep the text",
   }),
   "Fix parser Add focused tests Keep the…",
   "unordered list markers are stripped per line before whitespace collapses",
 );
 assert.equal(
-  chatSummaryTitle({
+  lineTitle({
     userText: "1. Fix parser\n2) Add focused tests",
   }),
   "Fix parser Add focused tests",
   "ordered list markers are stripped per line before whitespace collapses",
 );
 assert.equal(
-  chatSummaryTitle({
+  lineTitle({
     userText: "> 1. Fix parser\n> 2) Add focused tests",
   }),
   "Fix parser Add focused tests",
@@ -634,7 +642,7 @@ assert.equal(
   }
 }
 assert.equal(
-  chatSummaryTitle({ userText: "one two three four five six seven eight" }),
+  lineTitle({ userText: "one two three four five six seven eight" }),
   "One two three four five six seven…",
   "word-limit truncation appends an ellipsis to the final retained word",
 );
@@ -684,23 +692,23 @@ assert.equal(
   "an inline Markdown URL autolink is removed without disturbing surrounding text",
 );
 assert.equal(
-  chatSummaryTitle({ userText: "one two three four five six seven. eight" }),
+  lineTitle({ userText: "one two three four five six seven. eight" }),
   "One two three four five six seven…",
   "word-limit truncation replaces retained sentence punctuation with exactly one ellipsis",
 );
 assert.equal(
-  chatSummaryTitle({ userText: "Alpha bravo charlie delta echo. foxtrotlong" }),
+  lineTitle({ userText: "Alpha bravo charlie delta echo. foxtrotlong" }),
   "Alpha bravo charlie delta echo…",
   "character-limit truncation replaces retained sentence punctuation with exactly one ellipsis",
 );
 {
-  const title = chatSummaryTitle({
+  const title = lineTitle({
     userText: "alpha bravo charlie delta echo foxtrot golf hotel",
   });
   assert.equal(title, "Alpha bravo charlie delta echo foxtrot…");
   assert.ok(title.length <= MAX_SUMMARY_TITLE_LENGTH, "word-truncated title remains within the character cap");
   assert.ok(
-    title.replace(/…$/, "").split(/\s+/).length <= MAX_SUMMARY_TITLE_WORDS,
+    title.replace(/…$/, "").split(/\s+/).length <= 7,
     "attached ellipsis does not add a word",
   );
 }
@@ -799,17 +807,17 @@ assert.equal(
   "full reference labels unescape CommonMark punctuation consistently",
 );
 assert.equal(
-  chatSummaryTitle({ userText: "Fix \\#hash but keep \\alpha" }),
+  lineTitle({ userText: "Fix \\#hash but keep \\alpha" }),
   "Fix #hash but keep \\alpha",
   "CommonMark punctuation escapes are removed without consuming non-punctuation escapes",
 );
 assert.equal(
-  chatSummaryTitle({ userText: "Keep ordinary [bracket prose intact" }),
+  lineTitle({ userText: "Keep ordinary [bracket prose intact" }),
   "Keep ordinary bracket prose intact",
   "an unmatched prose bracket is sanitized without discarding its content",
 );
 assert.equal(
-  chatSummaryTitle({ userText: "Keep ordinary [bracket] prose intact" }),
+  lineTitle({ userText: "Keep ordinary [bracket] prose intact" }),
   "Keep ordinary bracket prose intact",
   "ordinary balanced bracket prose keeps all visible words",
 );
@@ -901,16 +909,17 @@ assert.equal(
 // Heading from assistant reply — paired ** inside heading content stripped
 assert.equal(
   titleFromAssistantReply("# **Fix C# parser** for #123"),
-  "Fix C# parser for #123",
-  "paired ** stripped from heading; C# and #123 preserved",
+  "Fix C# parser",
+  "paired ** stripped from heading; C# preserved",
 );
+assert.equal(titleFromAssistantReply("# **Fix parser** for #123"), "Fix parser for #123", "#123 preserved");
 
 // ── Issue 3: Balance truncation delimiters ────────────────────────────────────
 // Quoted long input: 10-word quoted prompt is truncated at 7 words; the
 // leading " has no matching " in the retained stem → strip it.
 {
   const quotedLong = '"Implement the new feature for the search component right now"';
-  const r = chatSummaryTitle({ userText: quotedLong });
+  const r = lineTitle({ userText: quotedLong });
   assert.ok(r !== null, "quoted long: yields a title");
   assert.ok(r!.endsWith("…"), "quoted long: truncation ellipsis appended");
   assert.ok(!r!.startsWith('"'), 'quoted long: unmatched leading " removed after truncation');
@@ -919,7 +928,7 @@ assert.equal(
 // Parenthesized long input: leading ( has no matching ) in retained stem.
 {
   const parenLong = "(Handle the configuration right now to fix all the performance issues)";
-  const r = chatSummaryTitle({ userText: parenLong });
+  const r = lineTitle({ userText: parenLong });
   assert.ok(r !== null, "parens long: yields a title");
   assert.ok(r!.endsWith("…"), "parens long: truncation ellipsis appended");
   assert.ok(!r!.startsWith("("), "parens long: unmatched leading ( removed after truncation");
@@ -1019,7 +1028,7 @@ assert.equal(
 // the outermost one. The fix iterates until no unmatched leading opener remains.
 {
   const nestedLong = '("Implement the new feature for the search component right now")';
-  const r = chatSummaryTitle({ userText: nestedLong });
+  const r = lineTitle({ userText: nestedLong });
   assert.ok(r !== null, "nested delimiters long: yields a title");
   assert.ok(r!.endsWith("…"), "nested delimiters long: truncation ellipsis appended");
   assert.ok(!r!.startsWith("("), "nested delimiters long: unmatched ( stripped after truncation");
@@ -1042,7 +1051,7 @@ assert.equal(
   // the leading « has no matching » in the retained stem → strip it.
   const doubleAngleLong =
     "\u00ABImplement the new feature for the search component right now\u00BB";
-  const r = chatSummaryTitle({ userText: doubleAngleLong });
+  const r = lineTitle({ userText: doubleAngleLong });
   assert.ok(r !== null, "\u00AB angle-quote long: yields a title");
   assert.ok(r!.endsWith("\u2026"), "\u00AB angle-quote long: truncation ellipsis appended");
   assert.ok(
@@ -1056,7 +1065,7 @@ assert.equal(
   // stem → strip it.
   const singleAngleLong =
     "\u2039Reconfigure the authentication synchronization\u203A";
-  const r = chatSummaryTitle({ userText: singleAngleLong });
+  const r = lineTitle({ userText: singleAngleLong });
   assert.ok(r !== null, "\u2039 angle-quote long: yields a title");
   assert.ok(r!.endsWith("\u2026"), "\u2039 angle-quote long: truncation ellipsis appended");
   assert.ok(
@@ -1102,8 +1111,8 @@ assert.equal(
 );
 assert.equal(
   chatSummaryTitle({ userText: "I need help with parsers" }),
-  "I need help with parsers",
-  "I need help preserved — no you to or to form to match",
+  "Help with parsers",
+  "I need help keeps the help: one topic word alone would name too little",
 );
 
 // ── P2: Markdown email autolink ───────────────────────────────────────────────
@@ -1141,7 +1150,7 @@ assert.equal(
 );
 // U+FF0E must not survive truncation (same contract as . before ellipsis).
 {
-  const fullwidthTrunc = chatSummaryTitle({
+  const fullwidthTrunc = lineTitle({
     userText: "one two three four five six seven eight\uFF0E",
   });
   assert.ok(fullwidthTrunc !== null, "fullwidth-stop truncation: yields a title");
@@ -1307,7 +1316,8 @@ assert.equal(
     ]) {
       assert.equal(generate(`Fix ${token} parser`), "Fix parser", `${name}: markup/control-rejoined token`);
     }
-    assert.equal(generate("Fix snake_case C# #123 *.ts"), "Fix snake_case C# #123 *.ts", `${name}: symbols`);
+    assert.equal(generate("Fix snake_case C# #123"), "Fix snake_case C# #123", `${name}: symbols`);
+    assert.equal(generate("Fix *.ts globs"), "Fix *.ts globs", `${name}: globs`);
     assert.equal(generate("Fix 👩🏽‍💻 parser"), "Fix 👩🏽‍💻 parser", `${name}: intact inner emoji`);
   }
   for (const generate of [chatTitleFromPrompt, (source) => chatSummaryTitle({ userText: source })]) {
@@ -1401,10 +1411,57 @@ assert.equal(
     assert.ok(boundaries.includes(kept.length), "prompt truncation lands on a complete grapheme boundary");
   }
   assert.equal(
-    chatSummaryTitle({ userText: `${"界".repeat(32)} 👩🏽‍💻 parser` }),
+    lineTitle({ userText: `${"界".repeat(32)} 👩🏽‍💻 parser` }),
     `${"界".repeat(32)}…`,
     "summary keeps the existing 40-code-unit cap and word-boundary truncation",
   );
+}
+
+// A cut-off summary title can be shown at more length, from the same opening
+// message and through the same cleaning, so the short title is its prefix.
+{
+  const prompt =
+    "Can you close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved over? Then check the board.";
+  const summary = legacyChatSummaryTitle(prompt);
+  const opening = chatOpeningTitle(prompt);
+  assert.equal(summary, "Close issue #99 if #153 fully covers…");
+  assert.ok(opening !== null && opening.startsWith("Close issue #99 if #153 fully covers it"), opening);
+  assert.ok(opening.length <= MAX_OPENING_TITLE_LENGTH, "opening keeps its own cap");
+  assert.equal(expandedChatTitle(summary, opening), opening, "a cut-off auto title expands");
+
+  assert.equal(chatOpeningTitle("please fix the parser"), "Fix the parser", "short openings are cleaned the same way");
+  assert.equal(chatOpeningTitle(""), null);
+  assert.equal(chatOpeningTitle(null), null);
+  assert.ok(
+    !chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today")?.includes("abcdefghij"),
+    "secrets stay redacted",
+  );
+  const long = chatOpeningTitle(`Review ${"the very long opening message ".repeat(20)}`);
+  assert.ok(long !== null && long.endsWith("…") && long.length <= MAX_OPENING_TITLE_LENGTH, "long openings are cut with an ellipsis");
+
+  // Only a genuine shortening of the opening expands.
+  assert.equal(expandedChatTitle("Close issue #99 if #153 fully covers it", opening), null, "a title without an ellipsis is kept");
+  assert.equal(expandedChatTitle("My own name for this…", opening), null, "a title the user chose is kept");
+  assert.equal(expandedChatTitle("Close issue #99 if #153 fully cov…", opening), null, "a stem that ends mid-word does not match");
+  assert.equal(expandedChatTitle("close  issue #99 if #153 FULLY covers…", opening), opening, "case and spacing do not matter");
+  assert.equal(expandedChatTitle("Fix the parser…", "Fix the parser"), null, "nothing longer to show");
+  assert.equal(expandedChatTitle(summary, null), null);
+
+  // #7104: a short name has no "…", so it expands only when the caller knows
+  // the name was made from this opening, and only while that name still stands.
+  const short = chatSummaryTitle({ userText: prompt });
+  assert.equal(short, "Close issue #99");
+  assert.equal(expandedChatTitle(short, opening, short), opening, "a short name made from the opening expands");
+  assert.equal(expandedChatTitle(short, opening), null, "the same words without that knowledge are kept");
+  assert.equal(expandedChatTitle("Issue cleanup", opening, short), null, "a rename wins");
+  assert.equal(expandedChatTitle("Fix the parser", "Fix the parser", "Fix the parser"), null, "nothing longer to show");
+  // Only the start of a very long message is read; the line is the same.
+  assert.equal(
+    chatOpeningTitle(`${prompt} ${"x ".repeat(200_000)}`),
+    "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved over? Then check the board…",
+    "a huge paste reads only its start, and is shown as cut",
+  );
+  assert.equal(expandedChatTitle("…", opening), null);
 }
 
 console.log("cave-chat-titles.test.ts ok");

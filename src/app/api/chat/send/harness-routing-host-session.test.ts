@@ -466,7 +466,7 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /savedModelSelectionRejection\(\{[\s\S]*?desiredModel,[\s\S]*?modelState,[\s\S]*?harness: binding\.harness,[\s\S]*?modelForwardingEnabled,[\s\S]*?invalidSavedModel,[\s\S]*?\}\)/,
+  /savedModelSelectionRejection\(\{[\s\S]*?desiredModel,[\s\S]*?modelState,[\s\S]*?harness: binding\.harness,[\s\S]*?modelForwardingEnabled,\s*\}\)/,
   "Saved model selections must fail closed when the runtime cannot accept or forward them",
 );
 assert.match(

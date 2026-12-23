@@ -12,8 +12,8 @@ const depBlocks = ["dependencies", "devDependencies", "optionalDependencies", "p
 
 // Independently released Research: one reviewed URL with locked content integrity.
 // Do not allow arbitrary URL, git, or local-path dependencies.
-const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz";
-const researchIntegrity = "sha512-giCLsydnff36W/rvw53U+PCj4gvOhigF4SRa775v8JKUKU6NAt8a2eMY8AUg/aMlQrA3fFW6Co2+XvBx4I28+g==";
+const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.5/opencoven-research-0.2.5.tgz";
+const researchIntegrity = "sha512-+DxYFwVeCKCqIDPK6irFwftdsjfIIFDc9jVhXhnxA/SupfxMz+A3bsruyZ4sqgwtLQWXXtZHdJS0NdGtEmG1Qg==";
 assert.equal(packageJson.optionalDependencies?.["@opencoven/research"], researchPin);
 
 // The selected SDK is not published. These two reviewed tarballs are immutable
@@ -229,7 +229,7 @@ for (const [name, versions] of nativeVersions) {
 // Security floors for the dependency families used by Cave (#6139, #6264). Check
 // every resolved copy, not just direct dependencies or override declarations.
 const securityFloors = {
-  "vite": "8.1.6", // GHSA-698v-4r3x-3vcv
+  "vite": "8.1.7", // GHSA-698v-4r3x-3vcv, GHSA-p4f5-76q4-ffq7
   "dompurify": "3.4.17", // GHSA-6688-9rhm-gjv2, GHSA-p98j-92pf-mc4p, GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr
   "next": "16.4.1", // GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, GHSA-p3m5-59mp-jv5r
   "@vitest/mocker": "4.1.12", // GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp
