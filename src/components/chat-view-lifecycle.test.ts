@@ -127,8 +127,14 @@ assert.match(
 
 assert.match(
   source,
-  /function DurationText[\s\S]*const duration = durationMs \? formatBatchDuration\(durationMs\) : "";[\s\S]*return duration \?/,
+  /function DurationText[\s\S]*const duration = fmtDuration\(durationMs\)[\s\S]*return duration \?/,
   "Progress and tool rows should render durations through a shared null-safe helper",
+);
+
+assert.match(
+  source,
+  /function ToolDurationText[\s\S]*const duration = durationMs \? formatBatchDuration\(durationMs\) : "";[\s\S]*return duration \?/,
+  "A tool call never reads 0s: zero there means nothing was measured",
 );
 
 // The counts live in ONE place now (cave-dkdev): RunActivityStrip. ProgressGroup

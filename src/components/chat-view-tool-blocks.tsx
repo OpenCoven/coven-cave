@@ -37,8 +37,14 @@ export function fmtDuration(ms?: number): string | null {
 }
 
 export function DurationText({ durationMs }: { durationMs?: number }) {
-  // A quick call reads "0.4s", never "0s". Exactly zero means the runtime
-  // reported the call only once it was over, so nothing was measured.
+  const duration = fmtDuration(durationMs);
+  return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
+}
+
+/** A tool call's own time. A quick call reads "0.4s", never "0s". Exactly zero
+ *  means the runtime reported the call only once it was over, so nothing was
+ *  measured. A run's steps keep DurationText: there, 0s is a measurement. */
+function ToolDurationText({ durationMs }: { durationMs?: number }) {
   const duration = durationMs ? formatBatchDuration(durationMs) : "";
   return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
 }
@@ -464,7 +470,7 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
-          <DurationText durationMs={tool.durationMs} />
+          <ToolDurationText durationMs={tool.durationMs} />
         </>}>
         {bodyMounted ? (
           <>
@@ -500,7 +506,7 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
-          <DurationText durationMs={tool.durationMs} />
+          <ToolDurationText durationMs={tool.durationMs} />
         </span>
       </>}>
       {bodyMounted ? provenance : null}

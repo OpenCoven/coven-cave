@@ -63,7 +63,7 @@ assert.match(
 assert.match(styles, /\.cave-review-modal/, "review modal styling exists");
 assert.match(
   source,
-  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*\{action\.verb\} \{base\}[\s\S]*<DurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
+  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*\{action\.verb\} \{base\}[\s\S]*<ToolDurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
   "edit cards should use the same expandable tool details pattern and include the code diff in chat",
 );
 
