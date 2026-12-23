@@ -141,6 +141,12 @@ export function ChatErrorStrip({
     grantAccess?: "read" | "write";
     /** The refusal's own words: what was refused, where, and why (#7104). */
     copy?: { title: string; body: string } | null;
+    /** The chat is in Explore, and the project Build would change (#7104). */
+    exploring?: boolean;
+    buildProjectName?: string | null;
+    /** Neither mode runs here: the runtime menu, or Setup (#7104). */
+    onChooseRuntime?: (from: HTMLElement) => void;
+    onOpenSetup?: () => void;
     onContinueWithout?: () => void;
     onOpenSandboxGuide?: () => void;
     /** Open Settings → About to update Coven (#7104). */
@@ -196,7 +202,8 @@ export function ChatErrorStrip({
   harnessId?: string | null;
   /** When set, this failure was a 400 project_root_required: the chat has no
    *  root anywhere. Render an inline registered-project picker; choosing one
-   *  adopts it for the chat and retries the failed send there (cave-yjnr). */
+   *  adopts it for the chat and restores the failed message for review; it
+   *  never sends (cave-yjnr, #7104). */
   pickProjectOptions?: { id: string; name: string }[];
   /** Words for an empty picker when other projects were left out (#7104). */
   pickProjectEmptyLabel?: string;
@@ -366,6 +373,7 @@ export function ChatErrorStrip({
       <div className="cave-chat-error-card__fix" hidden={!(accessFix?.actions.length || usageLimit || harnessFailure || authFailure || runtimeMissing)}>
       {accessFix?.actions.length ? (
         <AccessFixActions
+          key={errorSeq}
           actions={accessFix.actions}
           familiarName={accessFix.familiarName}
           projectName={accessFix.projectName}
@@ -375,6 +383,10 @@ export function ChatErrorStrip({
           onRetryBuild={accessFix.onRetryBuild}
           onOpenProjectAccess={accessFix.onOpenProjectAccess}
           grantAccess={accessFix.grantAccess}
+          exploring={accessFix.exploring}
+          buildProjectName={accessFix.buildProjectName}
+          onChooseRuntime={accessFix.onChooseRuntime}
+          onOpenSetup={accessFix.onOpenSetup}
           onContinueWithout={accessFix.onContinueWithout}
           onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
           onUpdateCoven={accessFix.onUpdateCoven}

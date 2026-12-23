@@ -135,3 +135,11 @@
     min-width: var(--touch-target);
   }
 }
+
+/* The access bar's buttons change what a familiar may do, so on a touch screen
+   none is easy to hit by mistake (#7104). */
+@media (pointer: coarse) {
+  .cave-chat-access-bar .ui-btn {
+    min-height: var(--touch-target);
+  }
+}

@@ -140,7 +140,11 @@ export type AccessFixAction =
   /** Codex's own sandbox: how to change it (#6824). */
   | "sandbox-guide"
   /** The installed Coven is too old for this: Settings → About updates it (#7104). */
-  | "update-coven";
+  | "update-coven"
+  /** Neither mode runs here: pick a runtime that can (#7104). */
+  | "choose-runtime"
+  /** Neither mode runs here: repair this one in Setup (#7104). */
+  | "open-setup";
 
 /** The project and level a grant from Chat gives. */
 export type AccessGrantTarget = { projectId: string; projectName: string; access: "read" | "write" };
@@ -164,9 +168,23 @@ export function refusalAccessFix(
   return { actions, grant };
 }
 
+/** Which mode a refusal rules out on this runtime, whatever the project (#7104). */
+export function modeRuledOutBy(code: AccessRefusalCode): CommandPermissionMode | null {
+  switch (code) {
+    case "read_only_unavailable":
+      return "read";
+    case "project_write_access_required":
+    case "write_permission_denied":
+    case "action_refused":
+      return null;
+    default:
+      return "full";
+  }
+}
+
 /**
  * The actions that can clear a refusal. Order is display order; the first is
- * primary. An empty list means only the message (and Retry/Dismiss) applies.
+ * primary. When neither mode can run, it names the ways to change that.
  */
 export function accessRefusalActions(input: {
   code: AccessRefusalCode;
@@ -179,16 +197,24 @@ export function accessRefusalActions(input: {
   canGrant: boolean;
   /** The way on the server named for this blocker, if any (#7104). */
   fix?: AccessBlockerFix | null;
+  /** Explore was refused on this runtime too, so it is no way on (#7104). */
+  exploreUnavailable?: boolean;
 }): AccessFixAction[] {
   const buildRunnable = input.buildAccess?.available !== false;
+  const explore = input.exploreUnavailable ? [] : ["retry-explore" as const];
+  // Known to need a newer Coven: the update is the repair, so Setup isn't.
+  const fix = input.fix ?? (input.buildAccess?.available === false ? input.buildAccess.fix : null);
+  const neither: AccessFixAction[] = fix === "update-coven" ? ["update-coven", "choose-runtime"] : ["choose-runtime", "open-setup"];
   switch (input.code) {
     case "project_write_access_required":
       // A grant only helps where Build can run. Elsewhere the retry would be
       // refused again by the runtime, so Explore is the one working action.
-      return [...(input.canGrant && buildRunnable ? ["grant-write-retry" as const] : []), "retry-explore"];
+      if (input.canGrant && buildRunnable) return ["grant-write-retry", ...explore];
+      if (explore.length) return explore;
+      return buildRunnable ? ["open-project-access", "choose-runtime"] : neither;
     case "read_only_unavailable":
       // Build is an escalation the person chooses; offer it only when it can run.
-      if (!buildRunnable) return [];
+      if (!buildRunnable) return neither;
       if (input.projectAccess !== "read") return ["retry-build"];
       // Read only here, so Build alone is refused too: the grant retries with
       // Build (#7104).
@@ -201,9 +227,10 @@ export function accessRefusalActions(input: {
     default:
       // Every write-scope blocker is a runtime limit. Explore still works;
       // a Coven too old for it updates first (#7104).
+      if (input.requested === "read" || !explore.length) return neither;
       return [
         ...(input.fix === "update-coven" ? ["update-coven" as const] : []),
-        ...(input.requested === "full" ? ["retry-explore" as const] : []),
+        ...explore,
       ];
   }
 }

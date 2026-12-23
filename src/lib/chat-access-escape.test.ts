@@ -7,6 +7,7 @@ import {
   GrantChangeError,
   grantProjectAccess,
   isAccessRefusalCode,
+  modeRuledOutBy,
   parseChatBuildAccess,
   planReadyFromTools,
   readChatAccessOverride,
@@ -80,14 +81,22 @@ test("each refusal maps to actions that can clear it, and never a Build that can
   assert.deepEqual(accessRefusalActions({
     ...base, code: "read_only_unavailable", requested: "read",
     buildAccess: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven." },
-  }), []);
+  }), ["choose-runtime", "open-setup"]);
+  // Neither mode runs: a runtime that can, or the repair. An update is the repair when it is known.
+  assert.deepEqual(accessRefusalActions({
+    ...base, code: "read_only_unavailable", requested: "read",
+    buildAccess: { available: false, code: "scoped_write_unavailable", message: "Needs a newer Coven.", fix: "update-coven" },
+  }), ["update-coven", "choose-runtime"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "runtime_write_scope_unavailable", exploreUnavailable: true }), ["choose-runtime", "open-setup"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "project_write_access_required", projectAccess: "read", exploreUnavailable: true }), ["grant-write-retry"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "project_write_access_required", projectAccess: "read", canGrant: false, exploreUnavailable: true }), ["open-project-access", "choose-runtime"]);
   // A Coven too old for write scope: Update Coven first, then Explore still works (#7104).
   assert.deepEqual(accessRefusalActions({ ...base, code: "scoped_write_unavailable", fix: "update-coven" }), ["update-coven", "retry-explore"]);
-  assert.deepEqual(accessRefusalActions({ ...base, code: "scoped_write_unavailable", fix: "update-coven", requested: "read" }), ["update-coven"]);
+  assert.deepEqual(accessRefusalActions({ ...base, code: "scoped_write_unavailable", fix: "update-coven", requested: "read" }), ["update-coven", "choose-runtime"]);
   assert.deepEqual(accessRefusalActions({ ...base, code: "write_scope_profile_unqualified", fix: "update-coven" }), ["update-coven", "retry-explore"]);
   for (const code of ["scoped_write_unavailable", "runtime_write_scope_unavailable", "write_scope_aliases_unsupported", "write_scope_profile_unqualified"] as const) {
     assert.deepEqual(accessRefusalActions({ ...base, code }), ["retry-explore"], code);
-    assert.deepEqual(accessRefusalActions({ ...base, code, requested: "read" }), [], `${code} in Explore`);
+    assert.deepEqual(accessRefusalActions({ ...base, code, requested: "read" }), ["choose-runtime", "open-setup"], `${code} in Explore`);
   }
   assert.deepEqual(accessRefusalActions({ ...base, code: "write_permission_denied" }), ["open-project-access"]);
   // A runtime's refusal of any action (#7104). Its record picks the buttons;
@@ -216,4 +225,11 @@ test("a refusal record picks Chat's buttons: a grant for the refused project, th
   assert.deepEqual(refusalAccessFix(sandbox, { buildRunnable: true }), { actions: ["sandbox-guide", "continue-without"], grant: null });
   const explore = { ...readOnly, actions: [{ operation: "change" as const, reason: "explore" as const }] };
   assert.deepEqual(refusalAccessFix(explore, { buildRunnable: true }).actions, ["retry-build", "continue-without"]);
+});
+
+test("a refusal rules out a mode only when the runtime, not the project, is the reason (#7104)", () => {
+  assert.equal(modeRuledOutBy("read_only_unavailable"), "read");
+  assert.equal(modeRuledOutBy("runtime_write_scope_unavailable"), "full");
+  assert.equal(modeRuledOutBy("scoped_write_unavailable"), "full");
+  for (const code of ["project_write_access_required", "write_permission_denied", "action_refused"] as const) assert.equal(modeRuledOutBy(code), null, code);
 });

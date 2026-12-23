@@ -66,8 +66,9 @@ export type ComposerContextProps = {
   allowNoProject?: boolean;
   projectOpenRequest?: number;
   /** A new object opens the Model menu from another control in the chat. The
-   *  menu sits by that control when the model chip is folded away. */
-  modelMenuRequest?: { from: HTMLElement } | null;
+   *  menu sits by that control when the model chip is folded away. With
+   *  `menu: "runtime"` it opens the runtime menu, which leads into it. */
+  modelMenuRequest?: { from: HTMLElement; menu?: "runtime" } | null;
   onRequestProjectActor?: () => void;
   familiarId?: string | null;
   /** From the caller's useProjects(); either creator enables the "Add project…" row. */
@@ -343,11 +344,12 @@ export function ComposerContextChips(props: ComposerContextProps) {
   useLayoutEffect(() => {
     const from = props.modelMenuRequest?.from;
     if (!from) return;
-    const chip = modelRef.current;
+    const runtimeMenu = props.modelMenuRequest?.menu === "runtime";
+    const chip = runtimeMenu ? runtimeRef.current : modelRef.current;
     if (chip?.getClientRects().length) chip.focus();
     modelMenuFromRef.current = chip?.getClientRects().length ? chip : from;
     setModelMenuRequested(true);
-    setMenu("model");
+    setMenu(runtimeMenu ? "runtime" : "model");
   }, [props.modelMenuRequest]);
   const projectLabel = context.selectedProjectLabel;
   const projectAccess = context.selectedProject?.access
@@ -572,8 +574,11 @@ export function ComposerContextChips(props: ComposerContextProps) {
       ) : null}
       <ComposerRuntimePopover
         open={menu === "runtime"}
-        onOpenChange={(open) => setMenu(open ? "runtime" : null)}
-        anchorRef={runtimeRef}
+        onOpenChange={(open) => {
+          setMenu(open ? "runtime" : null);
+          if (!open) setModelMenuRequested(false);
+        }}
+        anchorRef={modelMenuRequested ? modelMenuFromRef : runtimeRef}
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
@@ -584,6 +589,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
           // The switch completes with a model pick (cave-bfwk): open the
           // Model chip's menu so the new runtime's inventory is one step away.
           setMenu("model");
+          // Opened from a card while the chips are folded away: stay by it.
+          if (modelMenuFromRef.current?.isConnected && !modelRef.current?.getClientRects().length) setModelMenuRequested(true);
         }}
       />
       <ComposerModelPopover

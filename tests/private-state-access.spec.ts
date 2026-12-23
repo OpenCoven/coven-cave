@@ -338,7 +338,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
 const CHAT_FOLDER_MESSAGE =
   "This chat’s folder (/workspace/coven-cave) contains Cave’s private state, so Cave won’t start a Full access turn. Start the chat in another project, then retry. Read only turns still work.";
 
-test("A chat whose own folder overlaps Cave's private state offers another project to run in (#7104)", async ({ page }) => {
+test("A chat whose own folder overlaps Cave's private state offers another project to run in (#7104)", async ({ page }, testInfo) => {
   const sends: Record<string, unknown>[] = [];
   await setup(page, { extraProjects: [{ id: "notes", name: "Notes", root: "/workspace/notes", createdAt: ISO, updatedAt: ISO }], send: (route) => {
     sends.push(route.request().postDataJSON());
@@ -368,9 +368,128 @@ test("A chat whose own folder overlaps Cave's private state offers another proje
   await expect(picker.locator("option", { hasText: "Coven home" })).toHaveCount(0);
   await expect(picker.locator("option", { hasText: "Cave state" })).toHaveCount(0);
   await picker.selectOption("notes");
-  await expect.poll(() => sends.length).toBe(2);
+  // Choosing a project sends nothing: the message comes back to be checked.
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toHaveValue("tidy the readme");
+  await expect(strip).toHaveCount(0);
+  await expect(chat.getByText("Your message is back in the message box. Check it, then send it to run in Notes.")).toBeVisible();
+  // A tap must not open the phone keyboard; with a keyboard, typing goes on.
+  if (testInfo.project.use.isMobile) await expect(input).not.toBeFocused();
+  else await expect(input).toBeFocused();
+  await page.waitForTimeout(600);
+  expect(sends).toHaveLength(1);
+  // Send, pressed twice, runs it once, in the chosen project.
+  await chat.getByRole("button", { name: "Send message" }).dblclick();
+  await expect(chat.getByText("Ran in Notes.")).toBeVisible();
+  expect(sends).toHaveLength(2);
   expect(sends[1].prompt).toBe("tidy the readme");
   expect(sends[1].projectRoot).toBe("/workspace/notes");
+});
+
+const NOTES = { id: "notes", name: "Notes", root: "/workspace/notes", createdAt: ISO, updatedAt: ISO };
+const BLOG = { id: "blog", name: "Blog", root: "/workspace/blog", createdAt: ISO, updatedAt: ISO };
+
+/** A turn refused for its folder, carrying a file and two @ references. */
+async function refusedWithFiles(page: Page, options: { holdNotes?: Promise<void>; notesFiles?: string[] | null } = {}) {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { extraProjects: [NOTES, BLOG], send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ kind: "done", sessionId: SESSION_ID })}\n\n` });
+  } });
+  await page.route("**/api/project/files**", async (route) => {
+    const root = new URL(route.request().url()).searchParams.get("root");
+    if (root === NOTES.root) {
+      await options.holdNotes;
+      if (options.notesFiles === null) return route.fulfill({ status: 500, json: { ok: false } });
+      return route.fulfill({ json: { ok: true, repo: true, files: options.notesFiles ?? ["README.md"] } });
+    }
+    return route.fulfill({ json: { ok: true, repo: true, files: root === BLOG.root ? ["index.md"] : ["README.md", "docs/plan.md"] } });
+  });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toBeVisible({ timeout: 45_000 });
+  await input.click();
+  for (const [query, file] of [["@READ", "README.md"], ["@plan", "docs/plan.md"]]) {
+    await input.pressSequentially(query);
+    await expect(chat.getByRole("listbox", { name: "Workspace files" }).getByRole("option", { name: file }).first()).toBeVisible();
+    await input.press("Tab");
+    await expect.poll(() => input.inputValue()).toContain(`@${file} `);
+    // Inserting a file places the caret a frame later; type after that.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await input.pressSequentially("compare these");
+  await chat.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0].mentionedFiles).toEqual(["README.md", "docs/plan.md"]);
+  const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  await expect(picker).toBeVisible();
+  return { chat, input, picker, sends };
+}
+
+test("a restored message keeps its files, and drops @ references the new project doesn't have (#7104)", async ({ page }) => {
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue("@README.md @docs/plan.md compare these");
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await expect(chat.getByText("docs/plan.md isn’t in Notes, so it will be sent as plain text.", { exact: false })).toBeVisible();
+  expect(sends).toHaveLength(1);
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1]).toMatchObject({ projectRoot: NOTES.root, mentionedFiles: ["README.md"], mentionedFilesRoot: NOTES.root });
+  expect((sends[1].attachments as Array<{ name: string }>).map((file) => file.name)).toEqual(["facts.txt"]);
+});
+
+test("Send waits while @ references are checked in the new project (#7104)", async ({ page }) => {
+  let release!: () => void;
+  const { chat, input, picker, sends } = await refusedWithFiles(page, { holdNotes: new Promise<void>((resolve) => { release = resolve; }) });
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(/compare these$/);
+  const send = chat.getByRole("button", { name: "Send message" });
+  await expect(send).toBeDisabled();
+  await input.press("ControlOrMeta+Enter");
+  await input.press("Enter");
+  expect(sends).toHaveLength(1);
+  release();
+  await expect(send).toBeEnabled();
+});
+
+test("@ references that can't be checked are sent as plain text, and the person is told (#7104)", async ({ page }) => {
+  const { chat, picker, sends } = await refusedWithFiles(page, { notesFiles: null });
+  await picker.selectOption("notes");
+  await expect(chat.getByText("Couldn’t check README.md and docs/plan.md in Notes", { exact: false })).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].mentionedFiles).toBeUndefined();
+});
+
+test("changing the project again checks the restored references again (#7104)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the project chip is folded into the phone's menu");
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(/compare these$/);
+  await chat.getByRole("button", { name: /^Project:/ }).click();
+  await page.getByRole("option", { name: /Blog/ }).or(page.getByRole("menuitem", { name: /Blog/ })).or(page.getByRole("menuitemradio", { name: /Blog/ })).first().click();
+  await expect(chat.getByText("README.md isn’t in Blog", { exact: false })).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].projectRoot).toBe(BLOG.root);
+  expect(sends[1].mentionedFiles).toBeUndefined();
+});
+
+test("a restored message goes above what was typed since (#7104)", async ({ page }) => {
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  // The new words repeat the old ones without being the same message.
+  const newer = "then @README.md @docs/plan.md compare these again";
+  await input.fill(newer);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(`@README.md @docs/plan.md compare these\n\n${newer}`);
+  await expect(chat.getByText("It’s above what you were typing.", { exact: false })).toBeVisible();
+  expect(sends).toHaveLength(1);
 });
 
 test("Back from Projects returns to the refused chat with its Retry", async ({ page }) => {

@@ -273,7 +273,7 @@ assert.match(
 );
 assert.match(
   source,
-  /onOpenSetup=\{\(\) => window\.dispatchEvent\(new CustomEvent\("cave:onboarding-open"\)\)\}/,
+  /function openSetup\(\) \{[\s\S]{0,120}?window\.dispatchEvent\(new CustomEvent\("cave:onboarding-open"\)\);\s*\}[\s\S]*?onOpenSetup=\{openSetup\}/,
   "Open Setup opens the wizard as a soft overlay event, never a route change",
 );
 assert.doesNotMatch(
@@ -285,7 +285,7 @@ assert.doesNotMatch(
 // ── cave-yjnr: a 400 project_root_required (analytics-opened thread with no
 // root anywhere) must not dead-end at jargon + a Retry that can never work.
 // The strip swaps in plain copy and an inline project picker that adopts the
-// chosen project and re-sends the failed message explicitly rooted there. ────
+// chosen project and puts the message back in the message box to check. ──────
 assert.match(
   source,
   /\(res\.status === 400 \|\| res\.status === 403\)[\s\S]{0,180}project_root_required\|project_not_registered\|project_access_denied\|projectRoot is required[\s\S]{0,180}setProjectRootRequired\(true\)/,
@@ -296,11 +296,10 @@ assert.match(
   /project_root_required\|project_not_registered\|project_access_denied\|projectRoot is required/,
   "every repairable project launch rejection routes to the accessible-project picker",
 );
-assert.match(
-  source,
-  /function handlePickProjectFix\(projectId: string\) \{[\s\S]*?setProjectIdDraft\(projectId\);[\s\S]*?void sendRaw\(\s*failed\.text,[\s\S]*?projectRoot: project\.root,[\s\S]*?\n  \}/,
-  "picking a project from the strip adopts it as the chat's selection and retries the failed send rooted there",
-);
+const pickProjectFix = source.slice(source.indexOf("function handlePickProjectFix("), source.indexOf("// CHAT-D6-01: edit-and-resend"));
+assert.match(pickProjectFix, /setProjectIdDraft\(projectId\);[\s\S]*restoreAttachments\(failed\.attachments\)[\s\S]*setRestoreNotice\(/,
+  "picking a project from the strip adopts it and gives the message back for review");
+assert.doesNotMatch(pickProjectFix, /sendRaw|retryFailedSend|retryLastSend/, "picking a project never sends (#7104)");
 assert.match(
   source,
   /onPickProject=\{projectRootRequired \? handlePickProjectFix : undefined\}/,

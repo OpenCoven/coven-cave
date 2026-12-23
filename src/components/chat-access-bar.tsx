@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat-access-escape";
@@ -14,30 +14,76 @@ import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat
  * press; granting asks for confirmation first and names exactly what changes.
  */
 
+/** What confirming Build does besides the switch, said before it happens (#7104). */
+const BUILD_CONFIRM_THEN = {
+  switch: "Nothing is sent yet.",
+  retry: "Confirming also sends your message again.",
+  plan: "Confirming also asks {name} to build the plan.",
+} as const;
+
+/** Escape cancels, and a held key can't confirm what it just opened. */
+function confirmKeys(busy: boolean, onCancel: () => void) {
+  return (event: KeyboardEvent) => {
+    if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key !== "Escape" || busy) return;
+    event.stopPropagation();
+    onCancel();
+  };
+}
+
+/** Before a chat switches to Build: the lasting permission, and whether it sends. */
+function BuildConfirm({ familiarName, projectName, then, busy, onConfirm, onCancel }: {
+  familiarName: string;
+  projectName: string | null;
+  then: keyof typeof BUILD_CONFIRM_THEN;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm Build" onKeyDown={confirmKeys(busy, onCancel)}>
+      <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+        {`${familiarName} will be able to change files in ${projectName ?? "this chat’s project"}, and in any other project where ${familiarName} has write access. This chat stays in Build until you change it. ${BUILD_CONFIRM_THEN[then].replace("{name}", familiarName)}`}
+      </span>
+      <Button size="sm" variant="primary" leadingIcon="ph:check-bold" disabled={busy} onClick={onConfirm} autoFocus>
+        {then === "switch" ? "Confirm Build" : "Confirm Build and send"}
+      </Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
 type GrantConfirmProps = {
   familiarName: string;
   projectName: string;
   /** The level being granted; write unless a read was refused (#7104). */
   access?: "read" | "write";
+  /** The chat is in Explore, so a write grant also switches it to Build (#7104). */
+  switchesToBuild: boolean;
+  /** Confirming sends the refused message again (#7104). */
+  retries: boolean;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-function GrantConfirm({ familiarName, projectName, access = "write", busy, onConfirm, onCancel }: GrantConfirmProps) {
+function GrantConfirm({ familiarName, projectName, access = "write", switchesToBuild, retries, busy, onConfirm, onCancel }: GrantConfirmProps) {
   return (
     <div
       className="flex flex-wrap items-center gap-2"
       role="group"
       aria-label={`Confirm ${access} access`}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || busy) return;
-        event.stopPropagation();
-        onCancel();
-      }}
+      onKeyDown={confirmKeys(busy, onCancel)}
     >
       <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
         {familiarName} will be able to {access === "read" ? "read" : "change"} files in {projectName} until you change it in Projects. You can undo this.
+        {switchesToBuild ? " This chat also switches to Build." : null}
+        {retries ? " Confirming also sends your message again." : null}
       </span>
       <Button size="sm" variant="primary" leadingIcon="ph:check-bold" loading={busy} disabled={busy} onClick={onConfirm} autoFocus>
         Confirm {access} access
@@ -89,13 +135,15 @@ export function ChatAccessBar({
   /** Open Settings → About when Build waits on a Coven update (#7104). */
   onUpdateCoven?: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"grant" | "switch" | "plan" | null>(null);
   const explore = mode === "read";
+  const buildTriggerRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const grantTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!explore) setConfirming(false);
-  }, [explore]);
+    // What it described has changed: the mode, the project or the plan (#7104).
+    setConfirming(null);
+  }, [explore, projectName, projectAccess, planReady]);
   // A confirmed grant unmounts the button that had focus. Hand focus to Undo,
   // the next useful control, but only when focus was actually lost.
   useEffect(() => {
@@ -156,20 +204,20 @@ export function ChatAccessBar({
               size="sm"
               variant="secondary"
               leadingIcon="ph:key"
-              aria-expanded={confirming}
+              aria-expanded={confirming === "grant"}
               disabled={busy}
-              onClick={() => setConfirming(true)}
+              onClick={() => setConfirming("grant")}
             >
               Give write access…
             </Button>
           ) : null}
           {explore && !buildBlocked && !projectReadOnly && planReady ? (
-            <Button size="sm" variant="primary" leadingIcon="ph:hammer" disabled={busy} onClick={onBuildPlan}>
+            <Button ref={buildTriggerRef} size="sm" variant="primary" leadingIcon="ph:hammer" aria-expanded={confirming === "plan"} disabled={busy} onClick={() => setConfirming("plan")}>
               Build this plan
             </Button>
           ) : null}
           {explore && !buildBlocked && !projectReadOnly && !planReady ? (
-            <Button size="sm" variant="secondary" leadingIcon="ph:hammer" disabled={busy} onClick={onSwitchToBuild}>
+            <Button ref={buildTriggerRef} size="sm" variant="secondary" leadingIcon="ph:hammer" aria-expanded={confirming === "switch"} disabled={busy} onClick={() => setConfirming("switch")}>
               Switch to Build
             </Button>
           ) : null}
@@ -189,18 +237,39 @@ export function ChatAccessBar({
             </>
           ) : null}
         </div>
-        {confirming && projectName && onGrantWrite ? (
+        {explore && !buildBlocked && (confirming === "switch" || confirming === "plan") ? (
+          <div className="basis-full">
+            <BuildConfirm
+              familiarName={familiarName}
+              projectName={projectName}
+              then={confirming}
+              busy={busy}
+              onConfirm={() => {
+                setConfirming(null);
+                if (confirming === "plan") onBuildPlan();
+                else onSwitchToBuild();
+              }}
+              onCancel={() => {
+                setConfirming(null);
+                buildTriggerRef.current?.focus();
+              }}
+            />
+          </div>
+        ) : null}
+        {confirming === "grant" && projectName && onGrantWrite ? (
           <div className="basis-full">
             <GrantConfirm
               familiarName={familiarName}
               projectName={projectName}
+              switchesToBuild={explore}
+              retries={false}
               busy={accessBusy}
               onConfirm={() => {
-                setConfirming(false);
+                setConfirming(null);
                 onGrantWrite();
               }}
               onCancel={() => {
-                setConfirming(false);
+                setConfirming(null);
                 grantTriggerRef.current?.focus();
               }}
             />
@@ -222,6 +291,10 @@ export function AccessFixActions({
   onRetryBuild,
   onOpenProjectAccess,
   grantAccess = "write",
+  exploring = false,
+  buildProjectName = null,
+  onChooseRuntime,
+  onOpenSetup,
   onContinueWithout,
   onOpenSandboxGuide,
   onUpdateCoven,
@@ -231,6 +304,13 @@ export function AccessFixActions({
   projectName: string | null;
   /** The level the grant gives (#7104). */
   grantAccess?: "read" | "write";
+  /** The chat is in Explore, so a write grant also switches it to Build (#7104). */
+  exploring?: boolean;
+  /** The chat's own project, which Build would change. */
+  buildProjectName?: string | null;
+  /** Open the chat's runtime menu, by the pressed button when its chip is folded away (#7104). */
+  onChooseRuntime?: (from: HTMLElement) => void;
+  onOpenSetup?: () => void;
   /** Send one follow-up that carries on without the refused action (#7104). */
   onContinueWithout?: () => void;
   /** Open the guide to Codex's own sandbox setting (#6824). */
@@ -243,8 +323,9 @@ export function AccessFixActions({
   onRetryBuild: () => void;
   onOpenProjectAccess: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"grant" | "build" | null>(null);
   const grantTriggerRef = useRef<HTMLButtonElement>(null);
+  const buildTriggerRef = useRef<HTMLButtonElement>(null);
   if (actions.length === 0) return null;
   // The shared Button owns the look (#6618): the first fix is the primary.
   const variant = (index: number) => (index === 0 ? "primary" : "secondary");
@@ -260,9 +341,9 @@ export function AccessFixActions({
                 size="sm"
                 variant={variant(index)}
                 leadingIcon="ph:key"
-                aria-expanded={confirming}
+                aria-expanded={confirming === "grant"}
                 disabled={busy}
-                onClick={() => setConfirming(true)}
+                onClick={() => setConfirming("grant")}
               >
                 {`Give ${familiarName} ${grantAccess} access to ${projectName} and retry`}
               </Button>
@@ -275,7 +356,7 @@ export function AccessFixActions({
             );
           case "retry-build":
             return (
-              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:hammer" disabled={busy} onClick={onRetryBuild}>
+              <Button key={action} ref={buildTriggerRef} size="sm" variant={variant(index)} leadingIcon="ph:hammer" aria-expanded={confirming === "build"} disabled={busy} onClick={() => setConfirming("build")}>
                 Use Build and retry
               </Button>
             );
@@ -297,6 +378,18 @@ export function AccessFixActions({
                 Update Coven
               </Button>
             ) : null;
+          case "choose-runtime":
+            return onChooseRuntime ? (
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:arrows-left-right" disabled={busy} onClick={(event) => onChooseRuntime(event.currentTarget)}>
+                Choose a runtime
+              </Button>
+            ) : null;
+          case "open-setup":
+            return onOpenSetup ? (
+              <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:wrench" onClick={onOpenSetup}>
+                Open Setup
+              </Button>
+            ) : null;
           case "sandbox-guide":
             return onOpenSandboxGuide ? (
               <Button key={action} size="sm" variant={variant(index)} leadingIcon="ph:book-open" onClick={onOpenSandboxGuide}>
@@ -307,19 +400,39 @@ export function AccessFixActions({
             return null;
         }
       })}
-      {confirming && projectName ? (
+      {confirming === "build" && actions.includes("retry-build") ? (
+        <div className="basis-full">
+          <BuildConfirm
+            familiarName={familiarName}
+            projectName={buildProjectName}
+            then="retry"
+            busy={busy}
+            onConfirm={() => {
+              setConfirming(null);
+              onRetryBuild();
+            }}
+            onCancel={() => {
+              setConfirming(null);
+              buildTriggerRef.current?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+      {confirming === "grant" && projectName && actions.includes("grant-write-retry") ? (
         <div className="basis-full">
           <GrantConfirm
             familiarName={familiarName}
             projectName={projectName}
             access={grantAccess}
+            switchesToBuild={exploring && grantAccess === "write"}
+            retries
             busy={busy}
             onConfirm={() => {
-              setConfirming(false);
+              setConfirming(null);
               onGrantWriteAndRetry();
             }}
             onCancel={() => {
-              setConfirming(false);
+              setConfirming(null);
               grantTriggerRef.current?.focus();
             }}
           />
