@@ -105,6 +105,7 @@ import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-co
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
 import { segmentTurn } from "@/lib/turn-segments";
+import { callCounts, callsLabel } from "@/lib/run-activity-counts";
 import {
   CHAT_OPEN_COVEN_EVENT,
   markCovenGroupPending,
@@ -10951,11 +10952,16 @@ function RunActivityStrip({
   const runningTool = [...tools].reverse().find((t) => toolStatusCounts([t.status]).running);
   const runningToolDetail = live && runningTool ? toolArgDetail(runningTool.name, runningTool.input) : "";
   const step = currentProgress(progress);
-  const running = toolCounts.running + progress.filter((p) => p.status === "running").length;
+  // The same unit as the calls chip beside it: a step's "running" counts only
+  // while the run has no calls, or the strip reads "3 running 2 calls".
+  const running = tools.length ? toolCounts.running : progress.filter((p) => p.status === "running").length;
   const issues = toolCounts.error + progress.filter((p) => p.status === "error").length;
   const { requested, unknown, rejected, cancelled } = toolCounts;
   const notices = progress.filter((p) => p.status === "notice").length;
-  const done = toolCounts.ok + progress.filter((p) => p.status === "done").length;
+  // Every tool call, whatever its outcome, in the header's and the rail's
+  // word (#6927 item 5, D3). Progress steps are not calls; the popover lists
+  // them ("x of y settled").
+  const calls = callCounts(tools.map((t) => t.status)).calls;
 
   let headline: string;
   if (live && runningTool) {
@@ -10999,7 +11005,7 @@ function RunActivityStrip({
           {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
           {notices ? <span className="cave-tool-count cave-tool-count--notice">{notices} {notices === 1 ? "notice" : "notices"}</span> : null}
           {issues ? <span className="cave-tool-count cave-tool-count--error">{issues} {issues === 1 ? "issue" : "issues"}</span> : null}
-          {done ? <span className="cave-tool-count">{done} done</span> : null}
+          {calls ? <span className="cave-tool-count">{callsLabel(calls)}</span> : null}
         </span>
         <Icon name={expanded ? "ph:caret-up" : "ph:caret-down"} width={11} className="cave-run-activity__caret" aria-hidden />
       </button>
