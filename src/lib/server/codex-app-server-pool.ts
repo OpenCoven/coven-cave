@@ -64,7 +64,7 @@ export type CodexAppServerTurnCallbacks = {
   onTextDelta: (text: string) => void;
   onReasoning: (event: { id: string; phase: "running" | "complete"; text: string }) => void;
   onToolStart: (event: { id: string; name: string; input: unknown }) => void;
-  onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => void;
+  onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" }) => void;
   onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => void;
   onFailure: (message: string) => void;
   onStderr: (chunk: Buffer) => void;
@@ -179,13 +179,15 @@ function numberField(obj: Record<string, unknown>, key: string): number | undefi
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
-function extractToolInfo(item: Record<string, unknown>): {
-  id: string;
-  name: string;
-  input: unknown;
-  output?: string;
-  isError: boolean;
-} | null {
+type CodexToolInfo = { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" };
+
+export function extractToolInfo(item: Record<string, unknown>): CodexToolInfo | null {
+  const tool = describeToolItem(item);
+  // A declined action never ran. The exec stream reports it the same way.
+  return tool && stringField(item, "status") === "declined" ? { ...tool, outcome: "rejected" } : tool;
+}
+
+function describeToolItem(item: Record<string, unknown>): CodexToolInfo | null {
   const type = stringField(item, "type");
   const id = stringField(item, "id");
   if (!type || !id) return null;
