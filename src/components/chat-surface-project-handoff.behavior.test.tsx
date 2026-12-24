@@ -133,3 +133,23 @@ test("the Group button is a toggle: it opens Group through the Workspace and, pr
   expect(navigations, "and the Workspace records the way back to Group").toEqual(["groupchat", "chat"]);
   await act(async () => { renderer.unmount(); });
 });
+
+test("a chat asked for before the router has mounted opens once it has", async () => {
+  stubWindow();
+  const openSession = vi.fn();
+  const goToList = vi.fn();
+  const routerRef = { current: null };
+  let renderer;
+  await act(async () => { renderer = create(<ChatSurface {...props} routerRef={routerRef} initialScope="coven" />); });
+  await act(async () => {
+    window.dispatchEvent(new CustomEvent("cave:agents-open-session", { detail: { sessionId: "one", familiarId: "sage" } }));
+    window.dispatchEvent(new CustomEvent("cave:agents-open-session", { detail: { sessionId: "two", familiarId: "sage" } }));
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  routerRef.current = { openSession, goToList };
+  await act(async () => { renderer.update(<ChatSurface {...props} routerRef={routerRef} />); });
+  expect(openSession.mock.calls, "the last request wins, once").toEqual([["two", undefined, undefined, "sage"]]);
+  await act(async () => { renderer.update(<ChatSurface {...props} routerRef={routerRef} />); });
+  expect(openSession).toHaveBeenCalledTimes(1);
+  await act(async () => { renderer.unmount(); });
+});

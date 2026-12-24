@@ -71,18 +71,6 @@ const browserSites = [
 
 const NATIVE_BROWSER_LABEL_PREFIX = "cave-browser-";
 
-// ── Native-overlay occlusion ─────────────────────────────────────────
-// The embedded browser webview is an OS-level layer painted ABOVE the entire
-// DOM — no z-index puts onboarding, modals, or the command palette over it.
-// Detect "something renders above the pane" two ways and yield the native
-// layer while it holds:
-//   1. any visible dialog anywhere (role=dialog / aria-modal — the shared
-//      Modal, onboarding, ⌘K palette, quick chat, lightboxes), and
-//   2. point-sampling the pane rect — when the top hit-test element at the
-//      center or an inset corner isn't inside the pane, a non-dialog overlay
-//      (drag-to-split drop targets, custom covers) sits over it. Transient
-//      live regions (toasts) are ignored so a corner toast doesn't blank the
-//      page.
 /** One web page in a tab's own list. The number stands for it in the history. */
 type TabPage = { id: number; url: string };
 type TabPages = { stack: TabPage[]; idx: number };
@@ -102,6 +90,18 @@ function tabPagesFor(label: string): Record<string, TabPages> {
 }
 const pageKey = (tabId: string, pages: TabPages) => `${tabId}:${pages.stack[pages.idx].id}`;
 
+// ── Native-overlay occlusion ─────────────────────────────────────────
+// The embedded browser webview is an OS-level layer painted ABOVE the entire
+// DOM — no z-index puts onboarding, modals, or the command palette over it.
+// Detect "something renders above the pane" two ways and yield the native
+// layer while it holds:
+//   1. any visible dialog anywhere (role=dialog / aria-modal — the shared
+//      Modal, onboarding, ⌘K palette, quick chat, lightboxes), and
+//   2. point-sampling the pane rect — when the top hit-test element at the
+//      center or an inset corner isn't inside the pane, a non-dialog overlay
+//      (drag-to-split drop targets, custom covers) sits over it. Transient
+//      live regions (toasts) are ignored so a corner toast doesn't blank the
+//      page.
 export type BrowserPaneHandle = {
   navigateTo: (url: string) => void;
 };

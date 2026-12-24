@@ -318,6 +318,21 @@ export function ChatSurface({
   const railProjectRoot = activeSession?.project_root ?? null;
   const sessionRunning = activeSession?.status === "running";
   const activateConversation = useCallback(() => setScope("conversation"), []);
+  // Leaving Group mounts the chat router, which can take longer than a timer.
+  // The request then waits for the commit that brings it; the latest one wins.
+  const routerRequestRef = useRef<((router: ChatRouterHandle) => void) | null>(null);
+  const withRouter = useCallback((run: (router: ChatRouterHandle) => void) => {
+    window.setTimeout(() => {
+      routerRequestRef.current = routerRef.current ? null : run;
+      if (routerRef.current) run(routerRef.current);
+    }, 0);
+  }, [routerRef]);
+  useEffect(() => {
+    const run = routerRequestRef.current;
+    if (!run || !routerRef.current) return;
+    routerRequestRef.current = null;
+    run(routerRef.current);
+  });
   // Group is a toggle. Opening it goes through the Workspace, which records
   // the entry; pressed again it returns to the chat list, the job the Chats
   // tab had while there was a strip.
@@ -329,8 +344,8 @@ export function ChatSurface({
         setScope("conversation");
         window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
       } else selectScope("conversation");
-      window.setTimeout(() => {
-        routerRef.current?.goToList();
+      withRouter((router) => {
+        router.goToList();
         // The router remounts on its launcher, whose composer takes focus, and
         // the list then unmounts that composer: focus would end on the page
         // body. Hand it back to the button that was pressed, if it is still
@@ -349,11 +364,11 @@ export function ChatSurface({
             : Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>(".chat-scope-group-btn") ?? []).find(showing);
           target?.focus({ preventScroll: true });
         }));
-      }, 0);
+      });
       return;
     }
     window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
-  }, [routerRef, scopeHistoryId, selectScope, setScope]);
+  }, [scopeHistoryId, selectScope, setScope, withRouter]);
   // Coven "Debug thread": a participant's pinned session is a regular resumable
   // daemon session, so debugging it = opening it as a conversation with the
   // debug modal latched (same S1 latch the rail's Debug action uses). The
@@ -361,12 +376,12 @@ export function ChatSurface({
   const debugGroupSession = useCallback(
     (sessionId: string, familiarId: string) => {
       setScope("conversation");
-      window.setTimeout(() => {
-        routerRef.current?.openSession(sessionId, undefined, undefined, familiarId);
+      withRouter((router) => {
+        router.openSession(sessionId, undefined, undefined, familiarId);
         requestDebugOpen();
-      }, 0);
+      });
     },
-    [routerRef],
+    [setScope, withRouter],
   );
   const railController = useWorkspaceRailController({
     // Measure the room left AFTER the resizable threads rail.
@@ -410,22 +425,21 @@ export function ChatSurface({
       const d = (e as CustomEvent<AgentsNewChatRequest>).detail;
       if (d?.familiarId) onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
-      window.setTimeout(
-        () => routerRef.current?.newChat(
+      withRouter(
+        (router) => router.newChat(
           d?.projectRoot ?? undefined,
           d?.initialPrompt ?? undefined,
           d?.familiarId,
           d?.origin,
           d?.initialControls ?? undefined,
         ),
-        0,
       );
     };
     const onOpenSession = (e: Event) => {
       const d = (e as CustomEvent<{ sessionId?: string; familiarId?: string | null }>).detail;
       if (!d?.sessionId) return;
       setScope("conversation");
-      window.setTimeout(() => routerRef.current?.openSession(d.sessionId!, undefined, undefined, d.familiarId ?? null), 0);
+      withRouter((router) => router.openSession(d.sessionId!, undefined, undefined, d.familiarId ?? null));
     };
     const onFamiliarSelect = (e: Event) => {
       const d = (e as CustomEvent<{ familiarId?: string | null }>).detail;
@@ -439,7 +453,7 @@ export function ChatSurface({
       }
       onSetActiveFamiliar(d.familiarId);
       setScope("conversation");
-      window.setTimeout(() => routerRef.current?.newChat(undefined, undefined, d.familiarId), 0);
+      withRouter((router) => router.newChat(undefined, undefined, d.familiarId));
     };
     // (cave-nwi8) "cave:agents-list" had zero dispatchers repo-wide — its
     // listener is gone so no future emitter half-works against it.
@@ -451,7 +465,7 @@ export function ChatSurface({
       window.removeEventListener("cave:agents-open-session", onOpenSession);
       window.removeEventListener("cave:familiar-select", onFamiliarSelect);
     };
-  }, [onRequestNewChat, onSetActiveFamiliar, routerRef]);
+  }, [onRequestNewChat, onSetActiveFamiliar, withRouter]);
 
   // The thread rail's advanced-operations launchers reach this surface through
   // window-event bridges (same shape as the cave:agents-* events above).
@@ -497,8 +511,8 @@ export function ChatSurface({
     consumedPendingActionNonce.current = pendingChatAction.nonce;
     if (pendingChatAction.kind === "new") {
       setScope("conversation");
-      window.setTimeout(
-        () => routerRef.current?.newChat(
+      withRouter(
+        (router) => router.newChat(
           pendingChatAction.projectRoot ?? undefined,
           pendingChatAction.initialPrompt ?? undefined,
           pendingChatAction.familiarId,
@@ -507,7 +521,6 @@ export function ChatSurface({
           pendingChatAction.initialAttachments ?? undefined,
           pendingChatAction.initialDraft ?? undefined,
         ),
-        0,
       );
       onPendingChatActionHandled();
       return;
@@ -517,20 +530,20 @@ export function ChatSurface({
       const findQuery = pendingChatAction.findQuery;
       const autoVoice = pendingChatAction.autoVoice;
       const familiarHint = pendingChatAction.familiarId ?? null;
-      window.setTimeout(() => routerRef.current?.openSession(pendingChatAction.sessionId, findQuery, autoVoice, familiarHint), 0);
+      withRouter((router) => router.openSession(pendingChatAction.sessionId, findQuery, autoVoice, familiarHint));
       onPendingChatActionHandled();
       return;
     }
     if (pendingChatAction.kind === "open-split") {
       setScope("conversation");
-      window.setTimeout(() => routerRef.current?.openSessionInSplit(pendingChatAction.sessionId), 0);
+      withRouter((router) => router.openSessionInSplit(pendingChatAction.sessionId));
       onPendingChatActionHandled();
       return;
     }
     setScope("conversation");
-    window.setTimeout(() => routerRef.current?.goToList(), 0);
+    withRouter((router) => router.goToList());
     onPendingChatActionHandled();
-  }, [onPendingChatActionHandled, onSetActiveFamiliar, pendingChatAction, routerRef]);
+  }, [onPendingChatActionHandled, onSetActiveFamiliar, pendingChatAction, withRouter]);
 
   // The retired standalone `groupchat` mode now lands here as a tab: the
   // Workspace redirects it to chat and fires this event so the Group tab opens.

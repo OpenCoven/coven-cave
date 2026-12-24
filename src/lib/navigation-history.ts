@@ -183,6 +183,8 @@ export function createNavigationHistory({ now, browser, store }: {
   /** Put the current place on screen: its page first, then its tabs. */
   function show(samePage: boolean) {
     const place = current();
+    // Showing a page can set its own default tab. The remembered ones win.
+    const remembered = { ...place.levels };
     if (pathOf(place) === "/" && browser.path() === "/") {
       try {
         navigator?.show(place);
@@ -194,18 +196,17 @@ export function createNavigationHistory({ now, browser, store }: {
       // Restoring a section can unmount the tabs inside it.
       if (levels.get(level.id) !== level) continue;
       if (samePage) level.epoch = epoch;
-      if (!(level.id in place.levels)) {
-        if (samePage) place.levels[level.id] = level.value;
-        continue;
+      if (level.id in remembered) {
+        place.levels[level.id] = remembered[level.id];
+        restore(level, remembered[level.id]);
+      } else if (samePage) {
+        place.levels[level.id] = level.value;
       }
-      // Showing a page can set its own default tab, so a level already at the
-      // right value is told again.
-      restore(level, place.levels[level.id], !samePage);
     }
   }
 
-  function restore(level: Level, value: unknown, again = false) {
-    if (!again && Object.is(level.value, value)) return;
+  function restore(level: Level, value: unknown) {
+    if (Object.is(level.value, value)) return;
     level.value = value;
     try {
       level.apply(value);

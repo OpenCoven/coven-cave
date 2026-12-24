@@ -121,7 +121,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurface,
-  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{[\s\S]*?setScope\("conversation"\);\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)\);\s*\} else selectScope\("conversation"\);\s*window\.setTimeout\(\(\) => \{\s*routerRef\.current\?\.goToList\(\);[\s\S]*?\}, 0\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
+  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{[\s\S]*?setScope\("conversation"\);\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)\);\s*\} else selectScope\("conversation"\);\s*withRouter\(\(router\) => \{\s*router\.goToList\(\);[\s\S]*?\}\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
   "Group is a toggle: it opens through workspace history, and pressed again it returns to the chat list (the Chats tab's old job)",
 );
 assert.equal(

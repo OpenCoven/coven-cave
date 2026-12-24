@@ -351,6 +351,52 @@ describe("navigation history", () => {
     expect(t.where()).toMatchObject({ page: "board", levels: { "board:tab": "tasks" } });
   });
 
+  it("the tab a page was left on wins over the one it opens with", () => {
+    const t = mountApp();
+    // A level that stays mounted across pages, and a page that sets it itself.
+    let tab = "list";
+    t.history.setNavigator({ show: () => { tab = "list"; t.history.sync("always:tab", "list"); } });
+    t.history.registerLevel({ id: "always:tab", value: tab, apply: (value) => { tab = value as string; } });
+    t.history.record("always:tab", "list", "graph");
+    t.history.visit("inbox");
+    t.history.sync("always:tab", "list");
+    t.history.move(-1);
+    expect(tab).toBe("graph");
+    expect(t.history.current().levels["always:tab"]).toBe("graph");
+  });
+
+  it("records a move in under 1 ms at p95 with a full list", () => {
+    let saved: string | null = null;
+    let at: number | null = 0;
+    const history = createNavigationHistory({
+      now: () => performance.now(),
+      store: { read: () => saved, write: (value) => { saved = value; } },
+      browser: {
+        read: () => at, stamp: (entry) => { at = entry; }, go: () => {}, push: () => {},
+        path: () => "/", length: () => 5, reloaded: () => false,
+      },
+    });
+    history.start();
+    history.settled();
+    const ids = Array.from({ length: 12 }, (_, i) => `level:${i}`);
+    for (const id of ids) history.registerLevel({ id, value: "first", apply: () => {} });
+    const chat = (n: number) => `3f0c2a9e-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    for (let i = 0; i < NAVIGATION_HISTORY_LIMIT * 2; i += 1) {
+      history.visit("chat", chat(i));
+      for (const id of ids) history.sync(id, `tab-${i}`);
+    }
+    const took: number[] = [];
+    for (let i = 0; i < 2000; i += 1) {
+      const started = performance.now();
+      if (i % 2) history.record(ids[i % ids.length], `tab-${i}`, `tab-${i + 1}`);
+      else history.visit("chat", chat(i + 1000));
+      took.push(performance.now() - started);
+    }
+    took.sort((a, b) => a - b);
+    expect(JSON.parse(saved!).entries).toHaveLength(NAVIGATION_HISTORY_LIMIT);
+    expect(took[Math.floor(took.length * 0.95)]).toBeLessThan(1);
+  });
+
   it("stores ids and tab names only", () => {
     const t = mountApp();
     t.visit("board");
