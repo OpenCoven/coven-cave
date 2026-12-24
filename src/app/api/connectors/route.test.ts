@@ -5,19 +5,32 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+// Where the route looks for stored secrets. Each points at an empty folder, so a
+// token saved on the machine running the test can't change what it sees (#7139).
+const SECRET_FILES = {
+  COVEN_VAULT_FILE: "vault.yaml",
+  COVEN_CAVE_ENV_FILE: ".env.local",
+  COVEN_CAVE_LOCAL_VAULT_FILE: "local-vault.enc.json",
+  COVEN_CAVE_LOCAL_VAULT_KEY_FILE: "local-vault.key",
+};
+
 const KEYS = [
   "GITHUB_PAT", "GITHUB_TOKEN", "COVEN_GITHUB_TOKEN", "GH_TOKEN",
   "GITHUB_PERSONAL_ACCESS_TOKEN", "GITHUB_USERNAME",
   "ASANA_PAT", "ASANA_ACCESS_TOKEN", "ASANA_USER", "PATH", "GH_CONFIG_DIR",
+  ...Object.keys(SECRET_FILES),
 ];
 
 async function withEnv(setup, run) {
   const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
   for (const key of KEYS) delete process.env[key];
+  const secrets = await mkdtemp(path.join(tmpdir(), "connectors-secrets-"));
+  for (const [key, file] of Object.entries(SECRET_FILES)) process.env[key] = path.join(secrets, file);
   try {
     await setup();
     await run();
   } finally {
+    await rm(secrets, { recursive: true, force: true });
     for (const key of KEYS) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
