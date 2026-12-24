@@ -386,6 +386,15 @@
   }
 }
 
+/* ── Session options: "Start a coven with…" submenu (#6927 item 2) ──────── */
+.cave-coven-submenu__search { padding: var(--space-1) var(--space-1) var(--space-2); }
+.cave-coven-submenu__empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
 /* ── Chat next-path suggestion chips ─────────────────────────────────────────
    Clickable next-step chips under an assistant reply (parsed from the
    <coven:next-paths> block); clicking sends the suggestion as the next turn.
@@ -434,4 +443,3 @@
 @media (prefers-reduced-motion: reduce) {
   .cave-next-path--recommended { animation: none; border-color: var(--color-success); }
 }
-
