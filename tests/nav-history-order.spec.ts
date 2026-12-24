@@ -31,6 +31,7 @@ async function open(page: Page, url = "/") {
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [
     { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
   ] } }));
+  await page.route("**/api/familiars/*/**", (route) => route.fulfill({ status: 404, json: { ok: false, error: "not found" } }));
   await page.route("**/api/familiars/*/backdrop", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [PROJECT] } }));
   await page.route("**/api/project-grants**", (route) => route.fulfill({ json: { ok: true, grants: [], accessGroups: [], supremeFamiliarId: null, audit: [] } }));
@@ -159,6 +160,24 @@ test.describe("what Back means on each page", () => {
     await expectPage(page, "Tasks");
   });
 
+  test("a section inside a tab is a step of its own", async ({ page }) => {
+    await open(page);
+    await go(page, "familiar");
+    await familiarTab(page, "Projects").click();
+    const pane = (name: string) => page.getByRole("tablist", { name: "Project access panes" }).getByRole("tab", { name });
+    await pane("Groups").click();
+    await expect(pane("Groups")).toHaveAttribute("aria-selected", "true");
+    await go(page, "board");
+    await expectPage(page, "Tasks");
+
+    await back(page).click();
+    await expect(pane("Groups")).toHaveAttribute("aria-selected", "true");
+    await back(page).click();
+    await expect(pane("Access")).toHaveAttribute("aria-selected", "true");
+    await back(page).click();
+    await expectTab(page, "Identity");
+  });
+
   test("the last thing done is undone first, whichever part of the page it was in", async ({ page }) => {
     await open(page);
     await openChat(page, "a");
@@ -189,6 +208,34 @@ test.describe("what Back means on each page", () => {
     await forward(page).click();
     await expectPage(page, "Tasks");
     await expect(forward(page)).toBeDisabled();
+  });
+
+  test("a removed familiar's page is passed over", async ({ page }) => {
+    await open(page);
+    await go(page, "board");
+    await expectPage(page, "Tasks");
+    // Followed as a link, it says what it knows. Back must not stop there.
+    await page.goto("/dashboard/familiars/retired/profile");
+    await expect(page.getByText("Familiar not found")).toBeVisible({ timeout: 20_000 });
+    await page.goto("/dashboard/familiars/retired/analytics");
+    await expect(page.locator(".fa-frame").first()).toBeVisible({ timeout: 20_000 });
+    await page.goto("/settings");
+    await expect(page.locator(".settings-shell")).toBeVisible({ timeout: 20_000 });
+    await back(page).click();
+    await expectPage(page, "Tasks");
+  });
+
+  test("a room nobody selected can enter is passed over", async ({ page }) => {
+    await open(page);
+    await go(page, "inbox");
+    await expectPage(page, "Routines");
+    await go(page, "surface:code");
+    await expect(page.locator(".role-surface-unavailable")).toContainText("this room stays closed", { timeout: 20_000 });
+    await go(page, "board");
+    await expectPage(page, "Tasks");
+    await back(page).click();
+    await expectPage(page, "Routines");
+    await expect(page.locator(".role-surface-unavailable")).toHaveCount(0);
   });
 
   test("a chat link followed from another page is one step", async ({ page }) => {

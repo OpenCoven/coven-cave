@@ -29,6 +29,7 @@ What Back and Forward do, and how to add a page, tab or overlay to them.
 | `src/components/navigation-history-tracker.tsx` | Reports route changes and the browser's own Back. |
 | `src/components/workspace.tsx` | Shows a workspace page or a chat when asked (`showPlace`). |
 | `src/components/desktop-history-nav.tsx` | The two arrows. |
+| `scripts/navigation-inventory.mjs` | What is tracked, what is not, and why. |
 
 `src/lib/navigation-history.test.ts` compares the rules with a plain reference
 model over long seeded random runs. If you change a rule, change the model first.
@@ -59,6 +60,18 @@ If a parent already owns the state, use `useTrackedSurfaceValue`. For overlays,
 use `useOverlayHistory` or `useDetailOverlayHistory`. Leave out an overlay that
 a stray Back must not close, such as an active call or a destructive
 confirmation.
+
+If a page only learns after loading that what it shows is gone, call
+`useMissingPlace(true)`. Back then carries on past it, while someone who followed
+a link stays and reads the page's own message.
+
+## The inventory
+
+`scripts/navigation-inventory.mjs` lists every page, tab strip, filter, toggle
+and overlay as tracked or left out, with a reason.
+`scripts/navigation-inventory.test.mjs` reads the source and fails when a new one
+is missing. Track it if choosing it replaces what the page is showing. Leave it
+out if the thing the person was looking at is still on screen.
 
 ## The browser's own Back
 

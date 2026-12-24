@@ -217,6 +217,7 @@ export const SUITES = {
     "scripts/tweet-thread-validator.test.mjs",
     "src/lib/server/bounded-lru-cache.test.ts",
     "scripts/react-compiler-bailouts.test.mjs",
+    "scripts/navigation-inventory.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",

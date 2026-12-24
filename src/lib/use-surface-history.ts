@@ -208,3 +208,14 @@ export function useSurfaceHistory<T>({
 
   return { value, select, show, restored };
 }
+
+/**
+ * For a page that only learns after loading that what it shows is gone. If Back
+ * or Forward brought the person here, the history carries on past it; someone
+ * who followed a link stays and reads the page's own message.
+ */
+export function useMissingPlace(missing: boolean): void {
+  useEffect(() => {
+    if (missing) navigationHistory().missing();
+  }, [missing]);
+}

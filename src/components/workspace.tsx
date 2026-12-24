@@ -3366,6 +3366,8 @@ export function Workspace() {
   // conversation endpoint before giving up; only a 404 clears the hash
   // (#5563). A newer navigation supersedes a lookup still in flight.
   const chatHashResolveSeqRef = useRef(0);
+  // Rooms none of the selected familiars can enter. Set once their roles load.
+  const roomClosedRef = useRef<(page: string) => boolean>(() => false);
   // Chats known to be deleted, so Back and Forward pass over them.
   const goneChatsRef = useRef(new Set<string>());
   const openChatHashTarget = useCallback((sid: string, onSettled?: () => void) => {
@@ -3427,7 +3429,10 @@ export function Workspace() {
     const history = navigationHistory();
     const leave = history.setNavigator({
       show: showPlace,
-      exists: (place) => !(place.item && (goneChatsRef.current.has(place.item) || locallyDeletedSessionIdsRef.current.has(place.item))),
+      exists: (place) => {
+        if (place.item && (goneChatsRef.current.has(place.item) || locallyDeletedSessionIdsRef.current.has(place.item))) return false;
+        return !roomClosedRef.current(place.page);
+      },
       // `/#chat-<id>` followed from inside the workspace. Other hashes belong
       // to their own page: showing the chat list for `#card-<id>` would undo
       // the switch to Tasks that came with it.
@@ -4102,6 +4107,25 @@ export function Workspace() {
   // SidebarMinimal and the chat rail, so the sidebar's identity changed under
   // the user and the chat list existed only inside the Code room. The chat list
   // is now a permanent collapsible section inside SidebarMinimal (cave-fh9so).
+  const roomClosed = (page: string) => {
+    const room = page === "github" ? roleSurfaceMode(CODE_SURFACE_ID) : page;
+    const surfaceId = isRoleSurfaceMode(room) ? parseRoleSurfaceMode(room) : null;
+    return Boolean(surfaceId) && familiarsLoaded && roleSurfaceSession.rolesLoaded
+      && !roleSurfaceSession.surfaceFamiliarIds[surfaceId!]?.length;
+  };
+  useLayoutEffect(() => {
+    roomClosedRef.current = roomClosed;
+  });
+  // After a reload the roles arrive later than the room does. Only then: a
+  // change of familiar in an open room must not move the person elsewhere.
+  const rolesArrived = familiarsLoaded && roleSurfaceSession.rolesLoaded;
+  const rolesArrivedBeforeRef = useRef(false);
+  useEffect(() => {
+    if (!rolesArrived || rolesArrivedBeforeRef.current) return;
+    rolesArrivedBeforeRef.current = true;
+    if (roomClosedRef.current(modeRef.current)) navigationHistory().missing();
+  }, [rolesArrived]);
+
   const contextualNav = sidebar;
 
   // renderSurface maps a workspace mode to its surface element. Extracted so the
