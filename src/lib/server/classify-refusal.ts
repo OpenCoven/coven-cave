@@ -96,6 +96,14 @@ const COMMAND_TOOLS = new Set(["Bash", "PowerShell"]);
 const READ_TOOLS = new Set(["Read", "Glob", "Grep", "LS", "NotebookRead"]);
 const WEB_TOOLS = new Set(["WebFetch", "WebSearch"]);
 
+/** The ids of the calls Claude's `permission_denials` says it refused. */
+export function claudeRefusedCallIds(frame: unknown): string[] {
+  const denials = isRecord(frame) ? frame.permission_denials : undefined;
+  if (!Array.isArray(denials)) return [];
+  return denials.slice(0, 1000).flatMap((denial) =>
+    isRecord(denial) && typeof denial.tool_use_id === "string" && denial.tool_use_id ? [denial.tool_use_id] : []);
+}
+
 /** What Claude's `permission_denials` reports, without the inputs Cave doesn't need. */
 export function claudeReportedRefusals(frame: unknown): ReportedRefusal[] {
   if (!frame || typeof frame !== "object") return [];

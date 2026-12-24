@@ -55,9 +55,17 @@ export function toolProgressStatus(status: ToolStatus): "running" | "done" | "er
   return isToolActive(status) ? "running" : "notice";
 }
 
+/** Some runtimes report a refused call as an error first and name the refusal
+ * later (Claude's `permission_denials`). That is the only outcome a later
+ * report may correct: it says why the call failed, never that it ran. */
+export function namesRefusal(previous: ToolStatus | undefined, incoming: ToolStatus): boolean {
+  return previous === "error" && incoming === "rejected";
+}
+
 /** The first known outcome wins. An unknown outcome can be resolved by a
  * result, but a replayed request/start must not revive it. */
 export function retainToolStatus(previous: ToolStatus | undefined, incoming: ToolStatus): ToolStatus {
+  if (namesRefusal(previous, incoming)) return incoming;
   if (isKnownToolOutcome(previous)) return previous;
   if (previous === "unknown" && isToolActive(incoming)) return previous;
   if (previous === "cancel-requested" && isToolActive(incoming)) return previous;
@@ -79,7 +87,7 @@ export function mergeToolObservation<T extends { status: ToolStatus; input?: str
     output: retainOutcome ? previous.output : incoming.output ?? previous.output,
     durationMs: retainOutcome ? previous.durationMs : incoming.durationMs ?? previous.durationMs,
     ...(previous.activity || incoming.activity ? {
-      activity: retainOutcome ? previous.activity : incoming.activity?.phase === status ? incoming.activity : undefined,
+      activity: retainOutcome && status === previous.status ? previous.activity : incoming.activity?.phase === status ? incoming.activity : undefined,
     } : {}),
   };
 }
