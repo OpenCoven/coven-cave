@@ -153,13 +153,21 @@ export function ProjectsPage({
   // The route is one history level: Back from a project returns to the index,
   // and Back between tabs returns to the previous tab. It is a string so the
   // history's identity check sees two equal routes as equal.
-  const history = useSurfaceHistory<string>({ id: "projects-page", initial: "" });
+  const history = useSurfaceHistory<string>({
+    id: "projects-page",
+    initial: "",
+    // A removed project is passed over, once the list can tell.
+    exists: (stored) => {
+      const { projectId } = parseProjectsRoute(stored);
+      return !projectId || projectsState.loading || projects.some((project) => project.id === projectId);
+    },
+  });
   const restoredRef = useRef(false);
   useEffect(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
     const remembered = readStoredValue(ROUTE_STORAGE_KEY);
-    if (remembered) history.show(encodeRoute(parseProjectsRoute(remembered)));
+    if (remembered && !history.restored()) history.show(encodeRoute(parseProjectsRoute(remembered)));
   }, [history]);
   useEffect(() => {
     if (restoredRef.current) writeStoredValue(ROUTE_STORAGE_KEY, history.value);

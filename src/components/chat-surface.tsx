@@ -12,7 +12,6 @@ import { readProjectsRetryRoute, discardProjectsRetry } from "@/components/chat-
 import type { ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { ChatRouter, type ChatRouterHandle } from "@/components/chat-router";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
-import { CHAT_SESSION_LEVEL, registerSurfaceHistoryGate } from "@/lib/surface-history";
 import {
   GroupChatView,
   WorkspaceRail,
@@ -131,6 +130,9 @@ type Props = {
 // ── Main view ─────────────────────────────────────────────────────────────────
 
 
+/** The scope level of the Chat page itself, as opposed to a pane beside it. */
+const MAIN_SCOPE_HISTORY_ID = "chat:scope";
+
 export function ChatSurface({
   familiars,
   sessions,
@@ -165,7 +167,7 @@ export function ChatSurface({
   onChatFamiliarOpened,
   hideThreadRail = false,
   initialScope = "conversation",
-  scopeHistoryId = "chat:scope",
+  scopeHistoryId = MAIN_SCOPE_HISTORY_ID,
 }: Props) {
   // The rail highlights the open thread. ChatRouter reports it upward already;
   // mirror it locally so the rail can render the active row without ChatSurface
@@ -267,12 +269,9 @@ export function ChatSurface({
     [onSessionsDeleted],
   );
   // The scope is a navigation level, not view state. Chats is the only
-  // section, so there is no tab strip (#6731); the level is still needed for
-  // one move: leaving Group with the Group button. `select` records that
-  // entry, so Back returns to Group. `show` lands without one, which is what
-  // every cross-surface handoff below wants — those already push an entry on
-  // a level the Workspace tracks, so recording a second here would cost the
-  // user two Back presses for one action.
+  // section, so there is no tab strip (#6731). `show` lands without a step,
+  // which is what every handoff below wants: those already moved to a page the
+  // Workspace records, so a second one here would cost two Back presses.
   const {
     value: scope,
     select: selectScope,
@@ -295,11 +294,6 @@ export function ChatSurface({
   // toggle, or it would linger in the title bar controlling nothing.
   useEffect(() => () => emitChatRailVisibility({ available: false, open: false }), []);
   const setScope = showScope;
-  // The Workspace traverses its chat-session stack before any registered level.
-  // That ordering is right on the Sessions tab, where the session is what the
-  // user sees, and wrong everywhere else: from Group the Back press would walk
-  // an invisible session trail and leave the strip alone.
-  //
   // A refused send is fixed on Familiar → Projects, which unmounts this
   // surface. The retry carry is in memory and survives that, so coming back
   // (the sidebar, Back, or a link) reopens the same chat with Retry intact.
@@ -315,10 +309,6 @@ export function ChatSurface({
   }, [activeFamiliarId]);
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
-  useEffect(
-    () => registerSurfaceHistoryGate(CHAT_SESSION_LEVEL, () => scopeRef.current === "conversation"),
-    [],
-  );
   const surfaceRef = useRef<HTMLElement | null>(null);
   const surfaceWidth = useMeasuredWidth(surfaceRef);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -333,7 +323,12 @@ export function ChatSurface({
   // tab had while there was a strip.
   const toggleGroupChat = useCallback((trigger?: HTMLElement | null) => {
     if (scopeRef.current === "coven") {
-      selectScope("conversation");
+      // In the main pane this is a change of page, recorded there. A pane
+      // beside it has no page of its own, so its scope records the step.
+      if (scopeHistoryId === MAIN_SCOPE_HISTORY_ID) {
+        setScope("conversation");
+        window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } }));
+      } else selectScope("conversation");
       window.setTimeout(() => {
         routerRef.current?.goToList();
         // The router remounts on its launcher, whose composer takes focus, and
@@ -358,7 +353,7 @@ export function ChatSurface({
       return;
     }
     window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "groupchat" } }));
-  }, [routerRef, selectScope]);
+  }, [routerRef, scopeHistoryId, selectScope, setScope]);
   // Coven "Debug thread": a participant's pinned session is a regular resumable
   // daemon session, so debugging it = opening it as a conversation with the
   // debug modal latched (same S1 latch the rail's Debug action uses). The

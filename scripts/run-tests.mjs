@@ -107,7 +107,7 @@ export const SUITES = {
     "src/lib/workspace-context-storage.test.ts",
     "src/lib/pending-code-navigation.test.ts",
     "src/lib/workspace-navigation.test.ts",
-    "src/lib/workspace-navigation-history.test.ts",
+    "src/lib/navigation-history.test.ts",
     "src/lib/surface-history.test.ts",
     "src/lib/surface-toolbar-actions.test.ts",
     "src/lib/use-surface-history.test.tsx",
@@ -3142,6 +3142,8 @@ const VITEST_TESTS = new Set([
   "src/components/mobile-drawer-nav-list-focus.test.tsx",
   // vi.fn() for the subscriber assertions
   "src/lib/surface-history.test.ts",
+  // it.each over the seeded random runs
+  "src/lib/navigation-history.test.ts",
   // renders the hook through react-test-renderer
   "src/lib/use-surface-history.test.tsx",
   "src/lib/use-quick-chat.test.tsx",

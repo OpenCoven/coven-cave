@@ -130,6 +130,6 @@ test("the Group button is a toggle: it opens Group through the Workspace and, pr
   expect(groupButton(renderer).props["aria-pressed"], "back on conversations").toBe(false);
   expect(goToList, "at the full chat list").toHaveBeenCalledTimes(1);
   expect(pressed.focus, "focus returns to the pressed button").toHaveBeenCalledTimes(1);
-  expect(navigations, "without a second mode change").toEqual(["groupchat"]);
+  expect(navigations, "and the Workspace records the way back to Group").toEqual(["groupchat", "chat"]);
   await act(async () => { renderer.unmount(); });
 });

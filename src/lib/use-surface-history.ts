@@ -1,11 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  consumeSurfaceHistoryTop,
-  recordSurfaceHistory,
-  registerSurfaceHistoryLevel,
-} from "./surface-history";
+import { navigationHistory } from "./surface-history";
 
 export type SurfaceHistoryOptions<T> = {
   /** Stable identity for the level, e.g. "chat:scope". */
@@ -17,6 +13,10 @@ export type SurfaceHistoryOptions<T> = {
    * search box, where a burst is one intent and should cost one Back press.
    */
   coalesceMs?: number;
+  /** Whether a value can still be shown. Back skips one that cannot. */
+  exists?: (value: T) => boolean;
+  /** False keeps the value out of storage. Required for anything typed. */
+  persist?: boolean;
 };
 
 export type SurfaceHistory<T> = {
@@ -32,6 +32,12 @@ export type SurfaceHistory<T> = {
    * destination the user never chose.
    */
   show: (next: T) => void;
+  /**
+   * True when Back, Forward or a reload brought this value here. A default read
+   * on mount (a stored choice, the address) must then leave it alone. Read it
+   * in an effect.
+   */
+  restored: () => boolean;
 };
 
 /**
@@ -47,11 +53,14 @@ export function useTrackedSurfaceValue<T>({
   value,
   onRestore,
   coalesceMs = 0,
+  active = true,
 }: {
   id: string;
   value: T;
   onRestore: (value: T) => void;
   coalesceMs?: number;
+  /** False while the level is not part of the page on screen. */
+  active?: boolean;
 }): (next: T) => void {
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -59,18 +68,28 @@ export function useTrackedSurfaceValue<T>({
   restoreRef.current = onRestore;
 
   useEffect(() => {
-    return registerSurfaceHistoryLevel({
+    if (!active) return;
+    return navigationHistory().registerLevel({
       id,
+      value: valueRef.current,
       apply: (restored) => restoreRef.current(restored as T),
-    });
-  }, [id]);
+    }).unregister;
+  }, [id, active]);
+  // The owner can change the value itself; the place follows.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else if (active) navigationHistory().sync(id, value);
+    // `active` alone registers above, with the value of that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, value]);
 
   return useCallback(
     (next: T) => {
       const prev = valueRef.current;
       if (Object.is(prev, next)) return;
+      navigationHistory().record(id, prev, next, coalesceMs);
       restoreRef.current(next);
-      recordSurfaceHistory(id, prev, next, coalesceMs);
     },
     [id, coalesceMs],
   );
@@ -79,18 +98,39 @@ export function useTrackedSurfaceValue<T>({
 /**
  * Make Back close an overlay instead of navigating.
  *
- * Opening records an entry. Dismissing — Escape, the close button, a backdrop
- * click — consumes that entry when it is still the most recent move, so Back
- * does not reopen what the user just shut. If they navigated in between, the
- * entry is no longer on top and the close simply happens.
+ * An overlay is not a place. While it is open, Back closes it; once closed,
+ * however that happened, neither arrow brings it back.
  *
  * Not for every overlay: a gated flow that owns its own stepper, a live call,
- * or a destructive confirmation should stay off the journal, where a stray
- * Back cannot dismiss it.
+ * or a destructive confirmation should stay out, where a stray Back cannot
+ * dismiss it.
  */
+export function useOverlayHistory({
+  id,
+  open,
+  setOpen,
+}: {
+  id: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}): { openOverlay: () => void; closeOverlay: () => void } {
+  const setOpenRef = useRef(setOpen);
+  setOpenRef.current = setOpen;
+
+  useEffect(() => {
+    if (!open) return;
+    navigationHistory().openOverlay(id, () => setOpenRef.current(false));
+    return () => navigationHistory().dropOverlay(id);
+  }, [id, open]);
+
+  const openOverlay = useCallback(() => setOpenRef.current(true), []);
+  const closeOverlay = useCallback(() => setOpenRef.current(false), []);
+  return { openOverlay, closeOverlay };
+}
+
 /**
  * The same contract for an overlay whose state is the thing it is showing
- * rather than a boolean — `null` is closed.
+ * rather than a boolean: `null` is closed.
  */
 export function useDetailOverlayHistory<T>({
   id,
@@ -101,73 +141,11 @@ export function useDetailOverlayHistory<T>({
   value: T | null;
   setValue: (value: T | null) => void;
 }): { openDetail: (next: T) => void; closeDetail: () => void } {
-  const valueRef = useRef(value);
-  valueRef.current = value;
   const setValueRef = useRef(setValue);
   setValueRef.current = setValue;
-
-  useEffect(() => {
-    return registerSurfaceHistoryLevel({
-      id,
-      apply: (restored) => setValueRef.current((restored ?? null) as T | null),
-    });
-  }, [id]);
-
-  const openDetail = useCallback(
-    (next: T) => {
-      const prev = valueRef.current;
-      if (Object.is(prev, next)) return;
-      setValueRef.current(next);
-      recordSurfaceHistory(id, prev, next);
-    },
-    [id],
-  );
-
-  const closeDetail = useCallback(() => {
-    if (valueRef.current === null) return;
-    if (consumeSurfaceHistoryTop(id)) return;
-    setValueRef.current(null);
-  }, [id]);
-
-  return { openDetail, closeDetail };
-}
-
-export function useOverlayHistory({
-  id,
-  open,
-  setOpen,
-}: {
-  id: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}): { openOverlay: () => void; closeOverlay: () => void } {
-  const openRef = useRef(open);
-  openRef.current = open;
-  const setOpenRef = useRef(setOpen);
-  setOpenRef.current = setOpen;
-
-  useEffect(() => {
-    return registerSurfaceHistoryLevel({
-      id,
-      apply: (restored) => setOpenRef.current(Boolean(restored)),
-    });
-  }, [id]);
-
-  const openOverlay = useCallback(() => {
-    if (openRef.current) return;
-    setOpenRef.current(true);
-    recordSurfaceHistory(id, false, true);
-  }, [id]);
-
-  const closeOverlay = useCallback(() => {
-    if (!openRef.current) return;
-    // Our own entry on top means they dismissed us rather than navigating
-    // past us — drop it, so Forward cannot resurrect a closed modal.
-    if (consumeSurfaceHistoryTop(id)) return;
-    setOpenRef.current(false);
-  }, [id]);
-
-  return { openOverlay, closeOverlay };
+  const { closeOverlay } = useOverlayHistory({ id, open: value !== null, setOpen: () => setValueRef.current(null) });
+  const openDetail = useCallback((next: T) => setValueRef.current(next), []);
+  return { openDetail, closeDetail: closeOverlay };
 }
 
 /**
@@ -183,10 +161,15 @@ export function useSurfaceHistory<T>({
   id,
   initial,
   coalesceMs = 0,
+  exists,
+  persist,
 }: SurfaceHistoryOptions<T>): SurfaceHistory<T> {
   const [value, setValue] = useState<T>(initial);
   const valueRef = useRef<T>(initial);
   valueRef.current = value;
+  const existsRef = useRef(exists);
+  existsRef.current = exists;
+  const restoredRef = useRef(false);
 
   const select = useCallback(
     (next: T) => {
@@ -194,7 +177,7 @@ export function useSurfaceHistory<T>({
       if (Object.is(prev, next)) return;
       valueRef.current = next;
       setValue(next);
-      recordSurfaceHistory(id, prev, next, coalesceMs);
+      navigationHistory().record(id, prev, next, coalesceMs);
     },
     [id, coalesceMs],
   );
@@ -203,17 +186,25 @@ export function useSurfaceHistory<T>({
     if (Object.is(valueRef.current, next)) return;
     valueRef.current = next;
     setValue(next);
-  }, []);
-
-  useEffect(() => {
-    return registerSurfaceHistoryLevel({
-      id,
-      apply: (restored) => {
-        valueRef.current = restored as T;
-        setValue(restored as T);
-      },
-    });
+    navigationHistory().sync(id, next);
   }, [id]);
 
-  return { value, select, show };
+  const restored = useCallback(() => restoredRef.current, []);
+
+  useEffect(() => {
+    const registration = navigationHistory().registerLevel({
+      id,
+      value: valueRef.current,
+      persist,
+      exists: (stored) => existsRef.current?.(stored as T) ?? true,
+      apply: (stored) => {
+        valueRef.current = stored as T;
+        setValue(stored as T);
+      },
+    });
+    if (registration.restored) restoredRef.current = true;
+    return registration.unregister;
+  }, [id, persist]);
+
+  return { value, select, show, restored };
 }
