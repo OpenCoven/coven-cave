@@ -3382,14 +3382,16 @@ export function Workspace() {
       onSettled?.(); // even when superseded, so a takeover never sticks
       if (seq !== chatHashResolveSeqRef.current) return;
       if (readChatHash() !== sid) return; // the user navigated elsewhere meanwhile
-      if (resolution.kind === "open") {
-        openFamiliarSession(sid, resolution.familiarId);
+      const history = navigationHistory();
+      const returning = history.isReturning() && history.current().item === sid;
+      // A link to a chat without access opens it, to say so. Back passes over it.
+      if (resolution.kind === "open" || (resolution.kind === "denied" && !returning)) {
+        openFamiliarSession(sid, resolution.kind === "open" ? resolution.familiarId : null);
         return;
       }
       clearChatHash();
-      goneChatsRef.current.add(sid);
-      const history = navigationHistory();
-      if (history.isReturning() && history.current().item === sid) history.missing();
+      if (resolution.kind === "missing") goneChatsRef.current.add(sid);
+      if (returning) history.missing();
       else showFamiliarChatList();
     });
   }, [openFamiliarSession, showFamiliarChatList]);

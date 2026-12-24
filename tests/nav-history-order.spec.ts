@@ -27,7 +27,7 @@ async function open(page: Page, url = "/") {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:workspace:project-scope:v1", "null");
   });
-  const state = { deleted: new Set<string>() };
+  const state = { deleted: new Set<string>(), archived: new Set<string>(), denied: new Set<string>() };
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [
     { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
   ] } }));
@@ -37,11 +37,12 @@ async function open(page: Page, url = "/") {
   await page.route("**/api/project-grants**", (route) => route.fulfill({ json: { ok: true, grants: [], accessGroups: [], supremeFamiliarId: null, audit: [] } }));
   await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
-    ok: true, sessions: Object.values(CHATS).filter((row) => !state.deleted.has(row.id)),
+    ok: true, sessions: Object.values(CHATS).filter((row) => !state.deleted.has(row.id) && !state.archived.has(row.id) && !state.denied.has(row.id)),
   } }));
   await page.route("**/api/chat/conversation/**", (route) => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1)!);
     const row = Object.values(CHATS).find((entry) => entry.id === id);
+    if (state.denied.has(id)) return route.fulfill({ status: 403, json: { ok: false, error: "no access" } });
     if (!row || state.deleted.has(id)) return route.fulfill({ status: 404, json: { ok: false, error: "not found" } });
     return route.fulfill({ json: { ok: true, context: { task: null, github: [] }, conversation: {
       sessionId: id, familiarId: "nova", activeLeafId: `${id}-r`, turns: [
@@ -208,6 +209,24 @@ test.describe("what Back means on each page", () => {
     await forward(page).click();
     await expectPage(page, "Tasks");
     await expect(forward(page)).toBeDisabled();
+  });
+
+  test("an archived chat still opens, and one without access is passed over", async ({ page }) => {
+    const state = await open(page);
+    await go(page, "inbox");
+    await openChat(page, "a");
+    await openChat(page, "b");
+    await go(page, "board");
+    await expectPage(page, "Tasks");
+    state.archived.add(CHATS.b.id);
+    state.denied.add(CHATS.a.id);
+    await page.reload();
+    await expectPage(page, "Tasks");
+
+    await back(page).click();
+    await expectChat(page, "b");
+    await back(page).click();
+    await expectPage(page, "Routines");
   });
 
   test("a removed familiar's page is passed over", async ({ page }) => {
