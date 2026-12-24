@@ -198,7 +198,7 @@ assert.match(
 
 assert.match(
   openChatHashTargetBlock,
-  /clearChatHash\(\);[\s\S]*?history\.isReturning\(\) && history\.current\(\)\.item === sid\) history\.missing\(\);\s*else showFamiliarChatList\(\);/,
+  /clearChatHash\(\);[\s\S]*?if \(returning\) history\.missing\(\);\s*else showFamiliarChatList\(\);/,
   "A missing chat clears the hash; history carries on past it, and a link falls back to the chat list — no crash",
 );
 

@@ -214,7 +214,9 @@ test.describe("what Back means on each page", () => {
   test("an archived chat still opens, and one without access is passed over", async ({ page }) => {
     const state = await open(page);
     await go(page, "inbox");
-    await openChat(page, "a");
+    await expectPage(page, "Routines");
+    await page.evaluate((id) => window.location.assign(`/#chat-${id}`), CHATS.a.id);
+    await expectChat(page, "a");
     await openChat(page, "b");
     await go(page, "board");
     await expectPage(page, "Tasks");
