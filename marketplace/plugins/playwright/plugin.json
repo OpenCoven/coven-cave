@@ -1,6 +1,6 @@
 {
   "name": "playwright",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Drive real web browsers via accessibility trees for testing, navigation, and data extraction.",
   "author": {
     "name": "OpenCoven"
@@ -43,6 +43,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@playwright/mcp@0.0.86"
       ],
       "type": "stdio"

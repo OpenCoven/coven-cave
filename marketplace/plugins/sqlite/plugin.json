@@ -1,6 +1,6 @@
 {
   "name": "sqlite",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Query and introspect local SQLite databases for lightweight analysis.",
   "author": {
     "name": "OpenCoven"
@@ -41,6 +41,8 @@
     "sqlite": {
       "command": "uvx",
       "args": [
+        "--exclude-newer",
+        "2026-12-17T00:00:00Z",
         "--from",
         "mcp-server-sqlite==2025.4.25",
         "--with",

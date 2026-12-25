@@ -1,6 +1,6 @@
 {
   "name": "azure",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Connect agents to Azure services across storage, databases, monitoring, and more.",
   "author": {
     "name": "OpenCoven"
@@ -43,6 +43,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@azure/mcp@3.0.0",
         "server",
         "start"

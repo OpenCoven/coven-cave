@@ -7,6 +7,21 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+### Security
+
+- **Marketplace tool servers lock their dependencies too** (#7147). Each
+  `npx` and `uvx` server now resolves its dependencies as they were on 17
+  December 2026, not whatever is newest each time it starts. **Copy each tool
+  server's command again** from the Familiar **MCP** tab: a command copied
+  before this release still fetches the newest dependencies on every start.
+  Desktop Commander moves to 0.3.5, which clears 8 of its 10 known
+  high-severity advisories.
+- **The GitHub, E2B and Browserbase tool servers are withdrawn** (#7147).
+  Their publishers archived them, and each holds an account token or key
+  while depending on code with known high-severity flaws that won't be fixed.
+  Cave refuses new installs and says why. Removing one in Cave clears Cave's
+  record only, so delete its entry from your runtime's MCP config too.
+
 ## [0.5.27] - 2026-12-22
 
 > Warm Claude and Codex worker pools make replies start in milliseconds under a bounded memory governor, chat links open beside the conversation, and chat recovery handles unavailable models and idle archiving cleanly.

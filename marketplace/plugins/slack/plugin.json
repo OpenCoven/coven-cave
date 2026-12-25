@@ -1,6 +1,6 @@
 {
   "name": "slack",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read channels, search history, and post approved messages to Slack workspaces.",
   "author": {
     "name": "OpenCoven"
@@ -45,6 +45,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@modelcontextprotocol/server-slack@2025.4.25"
       ],
       "type": "stdio",
