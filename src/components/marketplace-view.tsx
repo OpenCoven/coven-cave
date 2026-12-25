@@ -132,7 +132,11 @@ export function MarketplaceViewSurface({
     value: selected,
     select: selectEntry,
     show: setSelected,
-  } = useSurfaceHistory<string | null>({ id: "marketplace:item", initial: null });
+  } = useSurfaceHistory<string | null>({
+    id: "marketplace:item",
+    initial: null,
+    exists: (id) => id === null || plugins.length === 0 || plugins.some((plugin) => plugin.id === id),
+  });
   const [creatingCraft, setCreatingCraft] = useState(false);
   // Editing an existing draft reopens the create drawer pre-seeded (F5).
   const [craftSeed, setCraftSeed] = useState<CraftDrawerSeed | null>(null);

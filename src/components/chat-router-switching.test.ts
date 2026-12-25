@@ -198,8 +198,8 @@ assert.match(
 
 assert.match(
   openChatHashTargetBlock,
-  /clearChatHash\(\);\s*showFamiliarChatList\(\)/,
-  "Unknown/stale deep-link ids must fall back to the chat list with the hash cleared — no crash",
+  /clearChatHash\(\);[\s\S]*?if \(returning\) history\.missing\(\);\s*else showFamiliarChatList\(\);/,
+  "A missing chat clears the hash; history carries on past it, and a link falls back to the chat list — no crash",
 );
 
 // ── Deep-link loading hint (2026-07-04) ─────────────────────────────────────
@@ -245,21 +245,20 @@ assert.match(
   "readChatHash should treat malformed percent-encoding as null instead of throwing during render/popstate",
 );
 
-const popstateEffect =
-  workspaceSource.match(
-    /const onPopState = \(\) => \{[\s\S]*?\};\s*window\.addEventListener\("popstate", onPopState\);/,
-  )?.[0] ?? "";
+// Browser Back/Forward reaches the workspace through the one history (#7204):
+// the tracker hears popstate, and showPlace puts the place back on screen.
+const showPlaceBlock = workspaceSource.match(/const showPlace = useCallback\([\s\S]*?\n  \}, \[/)?.[0] ?? "";
 
 assert.match(
-  popstateEffect,
-  /addEventListener\("popstate"/,
-  "Workspace must listen for popstate so browser Back/Forward navigates between list and chat",
+  workspaceSource,
+  /history\.setNavigator\(\{\s*show: showPlace,/,
+  "Workspace must show the place the history lands on, so browser Back/Forward navigates between list and chat",
 );
 
 assert.match(
-  popstateEffect,
-  /openChatHashTarget\(sid\);\s*return;/,
-  "Popstate should resolve chat hashes through openChatHashTarget, which opens another familiar's chat and clears only a missing one (#5563)",
+  showPlaceBlock,
+  /openChatHashTarget\(sid\);/,
+  "Returning to a chat should resolve chat hashes through openChatHashTarget, which opens another familiar's chat and clears only a missing one (#5563)",
 );
 
 // ── CHAT-D9-04 → cave-7gr08: in-transcript find ──────────────────────────────
@@ -462,12 +461,12 @@ assert.match(
 );
 
 // cave-b63 (3): Back/Forward into a #chat-<id> before sessions load shows the
-// "Opening chat…" takeover (the popstate not-loaded branch arms the pending
+// "Opening chat…" takeover (showPlace's not-loaded branch arms the pending
 // flag, matching the mount-restore path).
 assert.match(
   workspaceSource,
-  /pendingChatDeepLinkRef\.current = sid;\s*\n\s*\/\/[\s\S]*?setChatDeepLinkPending\(true\);/,
-  "the popstate deep-link-not-loaded branch shows the Opening chat… indicator",
+  /pendingChatDeepLinkRef\.current = sid;\s*setChatDeepLinkPending\(true\);/,
+  "returning to a chat before the list has loaded shows the Opening chat… indicator",
 );
 
 console.log("chat-router-switching.test.ts: ok");
