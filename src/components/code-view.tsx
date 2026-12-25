@@ -35,6 +35,7 @@ import { useCallback, useEffect, useContext, useLayoutEffect, useId, useMemo, us
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { replaceHistoryUrl } from "@/lib/history-url";
+import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { Icon } from "@/lib/icon";
 import {
   codeReviewQueue,
@@ -172,6 +173,7 @@ export function CodeView({
         ? topTabForNavigation(navigationRequest)
         : deepLink?.topTab ?? "sessions",
   );
+  const selectTopTab = useTrackedSurfaceValue({ id: "code:surface", value: topTab, onRestore: setTopTab });
   const [lastGithubTab, setLastGithubTab] = useState<CodeGithubTab>(
     githubTabFromTopTab(
       pendingOpen
@@ -232,9 +234,9 @@ export function CodeView({
   );
   const selectGithubTab = useCallback((id: CodeGithubTab, focus = false) => {
     rememberGithubTab(id);
-    setTopTab(id);
+    selectTopTab(id);
     if (focus) githubFilterRefs.current[id]?.focus();
-  }, [rememberGithubTab]);
+  }, [rememberGithubTab, selectTopTab]);
   const handleGithubFilterKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLButtonElement>, id: CodeGithubTab) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -522,7 +524,7 @@ export function CodeView({
           <PageTabs<"sessions" | "work" | "github">
             ariaLabel="Code surface"
             value={githubTab !== null ? "github" : topTab === "work" ? "work" : "sessions"}
-            onChange={tab => setTopTab(tab === "github" ? lastGithubTabRef.current : tab)}
+            onChange={tab => selectTopTab(tab === "github" ? lastGithubTabRef.current : tab)}
             items={[
               { id: "sessions", label: "Review", icon: "ph:code" },
               { id: "work", label: "Work", icon: "ph:list-checks" },

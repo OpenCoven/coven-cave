@@ -42,10 +42,17 @@ assert.match(source, /async function grantChatProjectWrite\(retry: boolean, targ
 assert.match(source, /async function undoChatGrant\(\) \{[\s\S]*?await undoProjectGrant\(fetch, undo\);/);
 const grantHandlerUses = source.match(/grantChatProjectWrite\(/g) ?? [];
 assert.equal(grantHandlerUses.length, 3, "the grant handler is defined once and wired only to the bar and the fix row");
-assert.match(source, /onGrantWrite=\{accessProject \? \(\) => void grantChatProjectWrite\(false\) : undefined\}/);
+// A folder holding Cave's private state is never offered Write (#6451, #7104).
+assert.match(source, /const grantableProject = accessProject && !accessProject\.privateState \? accessProject : null;/);
+assert.match(source, /onGrantWrite=\{grantableProject \? \(\) => void grantChatProjectWrite\(false\) : undefined\}/);
+assert.match(source, /canGrant: Boolean\(grantableProject && lastFailedSend\)/);
+assert.match(source, /: grantableProject;\n\s*const level = target\?\.access \?\? "write";/, "the bar's own grant targets only a grantable project");
 assert.match(source, /onGrantWriteAndRetry: \(\) => void grantChatProjectWrite\(true, fromRefusal\?\.grant \?\? null\)/);
 // Both grant buttons only open a confirmation; the confirm button runs the grant.
-assert.equal((bar.match(/onClick=\{\(\) => setConfirming\(true\)\}/g) ?? []).length, 2, "both grant buttons open the confirmation first");
+assert.equal((bar.match(/onClick=\{\(\) => setConfirming\("grant"\)\}/g) ?? []).length, 2, "both grant buttons open the confirmation first");
+// So do the three ways into Build from Explore: switch, plan and retry (#7104).
+for (const kind of ["switch", "plan", "build"]) assert.ok(bar.includes(`onClick={() => setConfirming("${kind}")}`), kind);
+assert.doesNotMatch(bar, /onClick=\{(?:onSwitchToBuild|onRetryBuild)\}/, "no button switches to Build without saying what that allows");
 assert.match(bar, /Confirm \{access\} access/);
 assert.match(bar, /You can undo this\./);
 

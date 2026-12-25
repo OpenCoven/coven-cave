@@ -799,6 +799,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "OpenCode does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -1042,6 +1044,8 @@ async function postAdmittedChat(
         JSON.stringify({
           ok: false,
           code: preflight.state === "signed_out" ? "runtime_signed_out" : "runtime_outdated",
+          // The runtime, so Chat can offer its own update or sign-in (#7104).
+          harness: "agy",
           error: message,
         }),
         { status: 409, headers: { "content-type": "application/json" } },
@@ -1098,6 +1102,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "Hermes does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -2909,7 +2915,7 @@ async function postAdmittedChat(
       // actually ran. Downstream it suppresses the empty-output diagnostic
       // (a never-launched CLI must not be diagnosed as "installed but not
       // authenticated") and skips persisting a fabricated assistant turn.
-      let launchFailure: { code: string; message: string } | null = null;
+      let launchFailure: { code: string; message: string; fix?: "update-coven" } | null = null;
       // A Coven-backed child can exit non-zero before it writes even one
       // stream frame. Defer classifying that condition until all buffered
       // stdout has passed through the more-specific adapter failure parser.
@@ -4907,7 +4913,9 @@ async function postAdmittedChat(
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
                   launchFailure = { code: "scoped_write_unavailable",
-                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled) };
+                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled),
+                    // Too old to forward permissions: updating Coven clears it (#7104).
+                    ...(permissionForwardingEnabled ? {} : { fix: "update-coven" as const }) };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
                   push({ kind: "error", ...launchFailure, harness: binding.harness });

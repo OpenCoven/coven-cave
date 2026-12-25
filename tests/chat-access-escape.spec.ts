@@ -20,8 +20,12 @@ type Turn = Record<string, unknown>;
 type Fixture = {
   access?: "read" | "full";
   projectAccess?: "read" | "write";
+  /** The project's folder holds Cave's private state (#6451). */
+  projectPrivateState?: boolean;
   turns?: Turn[];
   buildUnavailable?: string;
+  /** The way on the server names for that blocker (#7104). */
+  buildFix?: "update-coven";
   /** The chat's runtime; Claude unless set. */
   harness?: string;
   /** Open a new chat (no session yet) instead of the saved one. */
@@ -90,7 +94,7 @@ async function setup(page: Page, fixture: Fixture) {
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
     ok: true, projects: [
-      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" },
+      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read", ...(fixture.projectPrivateState ? { privateState: true } : {}) },
       ...(fixture.extraProjects ?? []).map((project) => ({ ...project, access: extraAccess.get(project.id) ?? undefined })),
     ],
   } }));
@@ -132,7 +136,7 @@ async function setup(page: Page, fixture: Fixture) {
     ok: true,
     state: { familiarId: "nova", runtime: null, harness: fixture.harness ?? "claude", effectiveModel: null, source: "runtime-default", applicationState: "saved", reason: "e2e", familiarDefaultModel: null },
     ...(fixture.buildUnavailable
-      ? { access: { build: { available: false, code: "scoped_write_unavailable", message: fixture.buildUnavailable } } }
+      ? { access: { build: { available: false, code: "scoped_write_unavailable", message: fixture.buildUnavailable, ...(fixture.buildFix ? { fix: fixture.buildFix } : {}) } } }
       : { access: { build: { available: true } } }),
   } }));
   await page.route("**/api/chat/send", (route) => {
@@ -156,14 +160,28 @@ async function send(chat: ReturnType<Page["getByTestId"]>, text: string) {
   await chat.getByRole("button", { name: "Send message" }).click();
 }
 
-test("Explore says it is read only, and one press switches this chat to Build", async ({ page }) => {
+test("Explore says it is read only, and a confirmed switch puts this chat in Build", async ({ page }, testInfo) => {
   const { chat, sends, storedAccess } = await setup(page, { access: "read", send: ok });
   const bar = chat.getByRole("region", { name: "Chat access" });
   await expect(bar).toContainText("Explore · read only");
   await expect(bar).toContainText("Nova can read files but can't change them.");
   // Keyboard activation: the pressed button is gone, so focus lands in the
   // composer rather than on the page. (A tap doesn't move focus; see #6445.)
-  await bar.getByRole("button", { name: "Switch to Build" }).focus();
+  const trigger = bar.getByRole("button", { name: "Switch to Build" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  // It says what changes before anything does, and Escape changes nothing.
+  const confirm = bar.getByRole("group", { name: "Confirm Build" });
+  await expect(confirm).toContainText("Nova will be able to change files in Coven Cave, and in any other project where Nova has write access. This chat stays in Build until you change it. Nothing is sent yet.");
+  await expect(confirm.getByRole("button", { name: "Confirm Build" })).toBeFocused();
+  if (testInfo.project.use.isMobile) for (const name of ["Confirm Build", "Cancel"]) {
+    expect((await confirm.getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+  }
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(bar).toContainText("Explore · read only");
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   // Typing straight away lands in the composer: focus moves in the same
   // commit that removes the button, not a frame later.
@@ -183,6 +201,9 @@ test("a ready Claude plan offers Build this plan", async ({ page }) => {
   const bar = chat.getByRole("region", { name: "Chat access" });
   await expect(bar).toContainText("Nova has a plan ready.");
   await bar.getByRole("button", { name: "Build this plan" }).click();
+  await expect(bar.getByRole("group", { name: "Confirm Build" })).toContainText("Confirming also asks Nova to build the plan.");
+  expect(sends).toHaveLength(0);
+  await bar.getByRole("button", { name: "Confirm Build and send" }).dblclick();
   await expect.poll(() => sends.length).toBe(1);
   expect(sends[0].permissionMode).toBe("full");
   expect(String(sends[0].prompt)).toContain("plan");
@@ -217,6 +238,34 @@ test("a plan-shaped tool trail on another runtime is not a Claude plan", async (
   await expect(bar.getByRole("button", { name: "Switch to Build" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Build this plan" })).toHaveCount(0);
   await expect(bar).not.toContainText("plan");
+});
+
+// A Coven too old to apply Build names its update; Chat opens it (#7104).
+const OLD_COVEN = "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry.";
+
+test("Build that waits on a Coven update opens the update from the access bar (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, { access: "read", buildUnavailable: OLD_COVEN, buildFix: "update-coven", send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await expect(bar).toContainText(OLD_COVEN);
+  await bar.getByRole("button", { name: "Update Coven" }).click();
+  await expect(page).toHaveURL(/\/settings#about$/);
+});
+
+test("a Build turn refused for an old Coven offers the update, and Explore (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, {
+    send: (route) => route.fulfill(stream([
+      { kind: "error", code: "scoped_write_unavailable", harness: "claude", message: OLD_COVEN, fix: "update-coven" },
+      { kind: "done", sessionId: SESSION_ID, isError: true },
+    ])),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  await card.getByRole("button", { name: "Update Coven" }).click();
+  await expect(page).toHaveURL(/\/settings#about$/);
+  // Settings is a page load away, so the message waits as this chat's draft.
+  await page.goBack();
+  await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toHaveValue("Rename the helper.", { timeout: 45_000 });
 });
 
 test("a runtime that cannot apply Build explains why instead of offering it", async ({ page }) => {
@@ -298,10 +347,94 @@ test("Explore that the runtime cannot enforce offers Build and retry", async ({ 
       : ok(route),
   });
   await send(chat, "Look at the helper.");
-  await chat.getByRole("button", { name: "Use Build and retry" }).click();
+  const trigger = chat.getByRole("button", { name: "Use Build and retry" });
+  await trigger.click();
+  const confirm = chat.getByRole("group", { name: "Confirm Build" });
+  await expect(confirm).toContainText("This chat stays in Build until you change it. Confirming also sends your message again.");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(chat.getByRole("region", { name: "Chat access" })).toContainText("Explore · read only");
+  expect(sends).toHaveLength(1);
+  await trigger.click();
+  await chat.getByRole("button", { name: "Confirm Build and send" }).dblclick();
+  await expect.poll(() => sends.length).toBe(2);
+  // Pressed twice, sent once.
+  await page.waitForTimeout(600);
+  expect(sends).toHaveLength(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
+test("Explore the runtime cannot enforce, on a read-only project, offers write access then Build (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    access: "read",
+    projectAccess: "read",
+    send: (route, count) => count === 1
+      ? route.fulfill({ status: 501, json: { ok: false, code: "read_only_unavailable",
+        error: "This runtime cannot enforce Cave's Read-only mode. Switch Access to Full access or update the runtime before running it." } })
+      : ok(route),
+  });
+  await send(chat, "Look at the helper.");
+  // Build alone would be refused here too: the project is read only.
+  await expect(chat.getByRole("button", { name: "Use Build and retry" })).toHaveCount(0);
+  await chat.getByRole("button", { name: "Give Nova write access to Coven Cave and retry" }).click();
+  await expect(chat.getByRole("group", { name: "Confirm write access" })).toContainText("This chat also switches to Build. Confirming also sends your message again.");
+  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await expect.poll(() => grantWrites.length).toBe(1);
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe(sends[0].prompt);
   expect(sends[1].permissionMode).toBe("full");
+});
+
+test("neither mode can run: the card goes to a runtime choice or Setup, never back round (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    access: "read",
+    harness: "opencode",
+    // Explore is refused, then Build is too: no mode is left to offer.
+    send: (route, count) => count === 1
+      ? route.fulfill({ status: 501, json: { ok: false, code: "read_only_unavailable", error: "This runtime cannot enforce Cave's Read-only mode." } })
+      : route.fulfill({ status: 409, json: { ok: false, code: "runtime_write_scope_unavailable", error: "This runtime cannot apply project write access." } }),
+  });
+  await send(chat, "Look at the helper.");
+  await chat.getByRole("button", { name: "Use Build and retry" }).click();
+  await chat.getByRole("button", { name: "Confirm Build and send" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Open Setup" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Use Explore and retry" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Use Build and retry" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Choose a runtime" }).click();
+  await expect(page.getByRole("menu", { name: "Harness" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(sends).toHaveLength(2);
+  await card.getByRole("button", { name: "Open Setup" }).click();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+});
+
+test("a read-only project that holds Cave's private state offers no write access, and says why (#7104)", async ({ page }) => {
+  const { chat, grantWrites } = await setup(page, { access: "read", projectAccess: "read", projectPrivateState: true, turns: [PLANNED], send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await expect(bar.getByRole("status")).toHaveText(
+    "Coven Cave holds Cave’s private state, so it stays read only for Nova. Pick another project to use Build.");
+  await expect(bar.getByRole("button", { name: "Give write access…" })).toHaveCount(0);
+  expect(grantWrites).toEqual([]);
+});
+
+test("Explore the runtime cannot enforce, in a folder holding Cave's private state, offers no write access (#7104)", async ({ page }) => {
+  const { chat, grantWrites } = await setup(page, {
+    access: "read",
+    projectAccess: "read",
+    projectPrivateState: true,
+    send: (route) => route.fulfill({ status: 501, json: { ok: false, code: "read_only_unavailable",
+      error: "This runtime cannot enforce Cave's Read-only mode. Switch Access to Full access or update the runtime before running it." } }),
+  });
+  await send(chat, "Look at the helper.");
+  const card = chat.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Review project access" })).toBeVisible();
+  // Its access can't be raised, so a runtime that can enforce Explore is the way on.
+  await expect(card.getByRole("button", { name: "Choose a runtime" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /write access/ })).toHaveCount(0);
+  expect(grantWrites).toEqual([]);
 });
 
 test("a runtime write-scope blocker offers Explore, never a Build that cannot run", async ({ page }) => {
@@ -534,7 +667,7 @@ test("a refused change names what and where, and grants access to that project (
   await expect(chat.getByRole("button", { name: "Review project access" })).toBeVisible();
   await chat.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
   // The grant lasts until it is changed, and the confirmation says so.
-  await expect(chat.getByText("Nova will be able to change files in Ledger until you change it in Projects. You can undo this.")).toBeVisible();
+  await expect(chat.getByText("Nova will be able to change files in Ledger until you change it in Projects.", { exact: false })).toBeVisible();
   expect(grantWrites).toEqual([]);
   await chat.getByRole("button", { name: "Confirm write access" }).click();
   await expect.poll(() => grantWrites.length).toBe(1);
@@ -599,6 +732,8 @@ test("a change refused in Explore offers Build, and Build retries the same messa
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
   await chat.getByRole("button", { name: "Use Build and retry" }).click();
+  expect(sends).toHaveLength(1);
+  await chat.getByRole("button", { name: "Confirm Build and send" }).click();
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe(sends[0].prompt);
   expect(sends[1].permissionMode).toBe("full");
@@ -658,4 +793,62 @@ test("Codex's own sandbox names the setting, opens its guide, and offers no gran
   );
   expect(sends).toHaveLength(1);
   expect(grantWrites).toEqual([]);
+});
+
+// #7179 review: Grok's Build runs with no sandbox and no permission checks, so
+// the confirmation can't stop at "projects where Nova has write access".
+test("confirming Build says when the runtime isn't held to the familiar's projects (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, { access: "read", harness: "grok", send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await bar.getByRole("button", { name: "Switch to Build" }).click();
+  const confirm = bar.getByRole("group", { name: "Confirm Build" });
+  await expect(confirm).toContainText("Cave can’t hold Grok Build to that: in Build it runs without a sandbox or permission checks, so it can change any file you can.");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(bar).toContainText("Explore · read only");
+  expect(sends).toHaveLength(0);
+});
+
+// #7179 review: access revoked while a saved chat is open. The history goes,
+// Retry and files stay dropped, and the person's own words come back.
+for (const status of [401, 403]) test(`a saved chat refused with ${status} gives the words back (#7104)`, async ({ page }) => {
+  let deny!: () => void;
+  const held = new Promise<void>((resolve) => { deny = resolve; });
+  const { chat, sends } = await setup(page, { send: async (route) => {
+    await held;
+    await route.fulfill({ status, json: { ok: false, error: "Forbidden" } });
+  } });
+  const input = chat.locator(".cave-composer-input");
+  await chat.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await send(chat, "Check the facts");
+  await expect.poll(() => sends.length).toBe(1);
+  await input.fill("and the dates");
+  deny();
+  await expect(chat.getByText("Chat access changed", { exact: true })).toBeVisible();
+  // The message box waits until the chat can be opened again, and says so.
+  await expect(chat.getByText("Your message is saved and will be in the message box.", { exact: false })).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect(chat.getByText("Ready for a message.")).toHaveCount(0);
+  await chat.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(chat.getByText("Ready for a message.")).toBeVisible();
+  await expect(input).toHaveValue("Check the facts\n\nand the dates");
+  await expect(chat.getByText("Your message is back in the message box, but its files weren’t kept. Add them again before you send.")).toBeVisible();
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toHaveCount(0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(input).toHaveValue("Check the facts\n\nand the dates");
+  // Only the person's own Send sends it again.
+  expect(sends).toHaveLength(1);
+});
+
+test("a Build turn refused on a project holding Cave's private state never suggests write access (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    projectAccess: "read", projectPrivateState: true,
+    send: (route) => route.fulfill({ status: 403, json: { ok: false, code: "project_write_access_required", error: "Write access is required." } }),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Coven Cave holds Cave’s private state, so it stays read only for Nova and this Build turn didn't run. Retry in Explore, or pick another project.")).toBeVisible();
+  await expect(card.getByText("Give write access", { exact: false })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  expect(sends).toHaveLength(1);
 });

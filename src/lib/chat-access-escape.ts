@@ -20,11 +20,42 @@
  */
 import type { CommandPermissionMode } from "./command-controls.ts";
 import { refusalFixes, type TurnRefusal } from "./chat-refusal.ts";
+import { canonicalHarnessId, runtimeDisplayLabel } from "./harness-adapters.ts";
+
+/** A way on the server names for a blocker (#7104). */
+export type AccessBlockerFix = "update-coven";
 
 /** Whether this chat's runtime can run a Build turn, as the server reports it. */
 export type ChatBuildAccess =
   | { available: true }
-  | { available: false; code: string; message: string };
+  | { available: false; code: string; message: string; fix?: AccessBlockerFix };
+
+/** Runtimes whose Build turns are kept to the folders the familiar can change:
+ * Claude Code's write scope, the Antigravity CLI's and Copilot's folder lists. */
+const HELD_TO_GRANTS = new Set(["claude", "agy", "copilot"]);
+
+/**
+ * What a Build confirmation adds when Cave can't hold the runtime to the
+ * familiar's projects (#7104). Null when it can, or the runtime is unknown.
+ */
+export function buildReachNote(input: { harness: string | null | undefined; remote: boolean }): string | null {
+  if (!input.harness) return null;
+  const id = canonicalHarnessId(input.harness);
+  const name = runtimeDisplayLabel(id);
+  if (id === "grok" && !input.remote) {
+    return `Cave can’t hold ${name} to that: in Build it runs without a sandbox or permission checks, so it can change any file you can.`;
+  }
+  if (input.remote) return `Cave can’t hold ${name} to that on another computer: its settings there decide what else it can change.`;
+  return HELD_TO_GRANTS.has(id) ? null : `Cave can’t hold ${name} to that: ${name}’s own settings decide what else it can change.`;
+}
+
+/** Settings → About, where Cave checks for and installs Coven updates. */
+export const COVEN_UPDATE_SETTINGS_HREF = "/settings#about";
+
+/** Read a blocker's named way on; anything unknown is dropped. */
+export function parseAccessBlockerFix(value: unknown): AccessBlockerFix | null {
+  return value === "update-coven" ? value : null;
+}
 
 /**
  * The send route's refusal for a Claude Build turn when the installed Coven
@@ -50,7 +81,13 @@ export function chatBuildAccessFor(input: {
   permissionForwarding: boolean;
 }): ChatBuildAccess {
   if (input.harness !== "claude" || !input.localBinding || input.writeScopeSupported) return { available: true };
-  return { available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(input.permissionForwarding) };
+  return {
+    available: false,
+    code: "scoped_write_unavailable",
+    message: claudeBuildUnavailableMessage(input.permissionForwarding),
+    // Without forwarding, the installed Coven is too old: updating it clears this.
+    ...(input.permissionForwarding ? {} : { fix: "update-coven" as const }),
+  };
 }
 
 /** Read `access.build` from a model-state response. Unknown or malformed -> null (the send route decides). */
@@ -58,13 +95,15 @@ export function parseChatBuildAccess(json: unknown): ChatBuildAccess | null {
   if (!json || typeof json !== "object") return null;
   const build = (json as { access?: { build?: unknown } }).access?.build;
   if (!build || typeof build !== "object") return null;
-  const record = build as { available?: unknown; code?: unknown; message?: unknown };
+  const record = build as { available?: unknown; code?: unknown; message?: unknown; fix?: unknown };
   if (record.available === true) return { available: true };
   if (record.available === false && typeof record.message === "string" && record.message.trim()) {
+    const fix = parseAccessBlockerFix(record.fix);
     return {
       available: false,
       code: typeof record.code === "string" && record.code ? record.code : "build_unavailable",
       message: record.message.trim(),
+      ...(fix ? { fix } : {}),
     };
   }
   return null;
@@ -119,7 +158,13 @@ export type AccessFixAction =
   /** Carry on without the refused action (#7104). */
   | "continue-without"
   /** Codex's own sandbox: how to change it (#6824). */
-  | "sandbox-guide";
+  | "sandbox-guide"
+  /** The installed Coven is too old for this: Settings → About updates it (#7104). */
+  | "update-coven"
+  /** Neither mode runs here: pick a runtime that can (#7104). */
+  | "choose-runtime"
+  /** Neither mode runs here: repair this one in Setup (#7104). */
+  | "open-setup";
 
 /** The project and level a grant from Chat gives. */
 export type AccessGrantTarget = { projectId: string; projectName: string; access: "read" | "write" };
@@ -143,9 +188,23 @@ export function refusalAccessFix(
   return { actions, grant };
 }
 
+/** Which mode a refusal rules out on this runtime, whatever the project (#7104). */
+export function modeRuledOutBy(code: AccessRefusalCode): CommandPermissionMode | null {
+  switch (code) {
+    case "read_only_unavailable":
+      return "read";
+    case "project_write_access_required":
+    case "write_permission_denied":
+    case "action_refused":
+      return null;
+    default:
+      return "full";
+  }
+}
+
 /**
  * The actions that can clear a refusal. Order is display order; the first is
- * primary. An empty list means only the message (and Retry/Dismiss) applies.
+ * primary. When neither mode can run, it names the ways to change that.
  */
 export function accessRefusalActions(input: {
   code: AccessRefusalCode;
@@ -156,24 +215,47 @@ export function accessRefusalActions(input: {
   projectAccess: "read" | "write" | null;
   /** A registered project and familiar the grant can name. */
   canGrant: boolean;
+  /** The way on the server named for this blocker, if any (#7104). */
+  fix?: AccessBlockerFix | null;
+  /** Explore was refused on this runtime too, so it is no way on (#7104). */
+  exploreUnavailable?: boolean;
+  /** The project holds Cave's private state, so its access can't be raised (#7104). */
+  projectPrivateState?: boolean;
 }): AccessFixAction[] {
   const buildRunnable = input.buildAccess?.available !== false;
+  const explore = input.exploreUnavailable ? [] : ["retry-explore" as const];
+  // Known to need a newer Coven: the update is the repair, so Setup isn't.
+  const fix = input.fix ?? (input.buildAccess?.available === false ? input.buildAccess.fix : null);
+  const neither: AccessFixAction[] = fix === "update-coven" ? ["update-coven", "choose-runtime"] : ["choose-runtime", "open-setup"];
   switch (input.code) {
     case "project_write_access_required":
       // A grant only helps where Build can run. Elsewhere the retry would be
       // refused again by the runtime, so Explore is the one working action.
-      return [...(input.canGrant && buildRunnable ? ["grant-write-retry" as const] : []), "retry-explore"];
+      if (input.canGrant && buildRunnable) return ["grant-write-retry", ...explore];
+      if (explore.length) return explore;
+      return buildRunnable ? ["open-project-access", "choose-runtime"] : neither;
     case "read_only_unavailable":
       // Build is an escalation the person chooses; offer it only when it can run.
-      return buildRunnable && input.projectAccess !== "read" ? ["retry-build"] : [];
+      if (!buildRunnable) return neither;
+      if (input.projectAccess !== "read") return ["retry-build"];
+      // Write can't be given there, so only another runtime gets past this.
+      if (input.projectPrivateState) return ["choose-runtime", "open-project-access"];
+      // Read only here, so Build alone is refused too: the grant retries with
+      // Build (#7104).
+      return [...(input.canGrant ? ["grant-write-retry" as const] : []), "open-project-access"];
     case "write_permission_denied":
     case "action_refused":
       // The runtime refused a path outside this familiar's grants. A refusal
       // record, when present, replaces these with its own fixes (#7104).
       return ["open-project-access"];
     default:
-      // Every write-scope blocker is a runtime limit. Explore still works.
-      return input.requested === "full" ? ["retry-explore"] : [];
+      // Every write-scope blocker is a runtime limit. Explore still works;
+      // a Coven too old for it updates first (#7104).
+      if (input.requested === "read" || !explore.length) return neither;
+      return [
+        ...(input.fix === "update-coven" ? ["update-coven" as const] : []),
+        ...explore,
+      ];
   }
 }
 

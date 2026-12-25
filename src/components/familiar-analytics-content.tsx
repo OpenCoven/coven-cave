@@ -1840,7 +1840,7 @@ export function FamiliarAnalyticsContent({
   const [dockCollapsed, setDockCollapsed] = useState(false);
   // Both tab strips are places the reader chose to go, so Back returns through
   // them. A link that opens one lands without a step of its own.
-  const { value: tab, select: selectTab, show: showTab } = useSurfaceHistory<AnalyticsTab>({
+  const { value: tab, select: selectTab, show: showTab, restored: tabRestored } = useSurfaceHistory<AnalyticsTab>({
     id: "familiar-analytics:tab",
     initial: "overview",
   });
@@ -1910,11 +1910,14 @@ export function FamiliarAnalyticsContent({
   const [landed, setLanded] = useState(false);
   useEffect(() => {
     const landing = analyticsLanding(window.location.search, window.location.hash);
-    showTab(landing.tab);
-    if (landing.evidence) showEvidence(landing.evidence);
+    // Back and Forward already chose the tab.
+    if (!tabRestored()) {
+      showTab(landing.tab);
+      if (landing.evidence) showEvidence(landing.evidence);
+    }
     if (landing.anchor) document.getElementById(landing.anchor)?.scrollIntoView({ block: "start" });
     setLanded(true);
-  }, [showEvidence, showTab]);
+  }, [showEvidence, showTab, tabRestored]);
   useEffect(() => {
     if (!landed) return;
     const { pathname, search, hash } = window.location;

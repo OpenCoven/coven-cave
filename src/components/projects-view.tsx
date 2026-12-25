@@ -10,6 +10,7 @@ import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 
 import { Icon } from "@/lib/icon";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
@@ -226,10 +227,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
     const stored = readStoredValue(PANE_STORAGE_KEY);
     return isPane(stored) ? stored : "access";
   });
-  const pickPane = useCallback((next: ProjectsPane) => {
+  const showPane = useCallback((next: ProjectsPane) => {
     setPane(next);
     writeStoredValue(PANE_STORAGE_KEY, next);
   }, []);
+  const pickPane = useTrackedSurfaceValue({ id: "projects:access-pane", value: pane, onRestore: showPane });
   const groupCount = grantsData?.groups.length ?? 0;
 
   const orphanPermissionRecords = grantsData

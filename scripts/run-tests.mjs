@@ -107,7 +107,7 @@ export const SUITES = {
     "src/lib/workspace-context-storage.test.ts",
     "src/lib/pending-code-navigation.test.ts",
     "src/lib/workspace-navigation.test.ts",
-    "src/lib/workspace-navigation-history.test.ts",
+    "src/lib/navigation-history.test.ts",
     "src/lib/surface-history.test.ts",
     "src/lib/surface-toolbar-actions.test.ts",
     "src/lib/use-surface-history.test.tsx",
@@ -217,6 +217,7 @@ export const SUITES = {
     "scripts/tweet-thread-validator.test.mjs",
     "src/lib/server/bounded-lru-cache.test.ts",
     "scripts/react-compiler-bailouts.test.mjs",
+    "scripts/navigation-inventory.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",
@@ -1876,6 +1877,7 @@ export const SUITES = {
     "src/app/api/projects/route.test.ts",
     "src/app/api/projects/[id]/sources/route.integration.test.ts",
     "src/app/api/projects/route-pin.integration.test.ts",
+    "src/app/api/projects/route-private-state.integration.test.ts",
     "src/app/api/coven/exec/route.test.ts",
     "src/lib/coven-daemon.test.ts",
     "src/lib/coven-daemon-bytes.test.ts",
@@ -2502,6 +2504,8 @@ const ALIAS_LOADER = new Set([
   "src/app/api/chat/model-state/route-handoff.integration.test.ts",
   // Real project registration and confirm-folder requests (#6215).
   "src/app/api/projects/route-pin.integration.test.ts",
+  // A familiar's project list marks private-state folders (#7104).
+  "src/app/api/projects/route-private-state.integration.test.ts",
   "src/lib/server/project-folder-confirmation.test.ts",
   "src/lib/server/automation-consumer-routes.test.ts",
   // Real inbox store and route regressions reach @/lib runtime imports.
@@ -3145,6 +3149,8 @@ const VITEST_TESTS = new Set([
   "src/components/mobile-drawer-nav-list-focus.test.tsx",
   // vi.fn() for the subscriber assertions
   "src/lib/surface-history.test.ts",
+  // it.each over the seeded random runs
+  "src/lib/navigation-history.test.ts",
   // renders the hook through react-test-renderer
   "src/lib/use-surface-history.test.tsx",
   "src/lib/use-quick-chat.test.tsx",

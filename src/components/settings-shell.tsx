@@ -73,6 +73,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     value: section,
     select: selectSection,
     show: showSection,
+    restored: sectionRestored,
   } = useSurfaceHistory<Section>({ id: "settings:section", initial: "general" });
   const setSection = showSection;
   const [suggestedHubUrl, setSuggestedHubUrl] = useState<string | null>(null);
@@ -89,6 +90,8 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     id: "settings:search",
     initial: "",
     coalesceMs: 1200,
+    // Typed text stays in memory.
+    persist: false,
   });
   const contentRef = useRef<HTMLElement | null>(null);
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
@@ -191,11 +194,13 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
       }
       setPickerView(true);
     };
-    applyHashSection();
+    // Coming back through history, the section is already the one left open.
+    // The address may still name another one shown in the same visit.
+    if (!sectionRestored()) applyHashSection();
     setHashHydrated(true);
     window.addEventListener("hashchange", applyHashSection);
     return () => window.removeEventListener("hashchange", applyHashSection);
-  }, [embedded]);
+  }, [embedded, sectionRestored]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
