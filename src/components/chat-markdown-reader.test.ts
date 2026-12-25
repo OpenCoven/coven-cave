@@ -44,7 +44,7 @@ assert.match(
   "spec/handoff cards read through the same shared reader",
 );
 
-// ── Project .md files open in that reader, not the Code workspace ───────────
+// ── Project files open in the chat, not the Code workspace ───────────
 // The routing itself (offer to the chat reader, fall through to Code when
 // unclaimed) is exercised directly in src/lib/file-ref-open.test.ts; here we
 // only pin that the bubble wiring uses it.
@@ -55,13 +55,13 @@ assert.match(
 );
 assert.match(
   chatView,
-  /window\.addEventListener\("cave:open-markdown-document", onOpenDocument as EventListener\)/,
-  "the chat transcript claims markdown opens",
+  /window\.addEventListener\("cave:open-chat-file", onOpenFile as EventListener\)/,
+  "the chat transcript claims file opens",
 );
 assert.match(
   chatView,
-  /if \(!path \|\| !transcriptFileRoot \|\| fileRefIndex\?\.root !== transcriptFileRoot\) return;\s*const rel = resolveFileRefTarget\(\{ path \}, transcriptFileRoot, fileRefIndex\.files\);\s*if \(!rel\) return;\s*event\.preventDefault\(\);/,
-  "only a path this transcript's own index can resolve is claimed — everything else falls through",
+  /const files = fileRefIndex\?\.root === transcriptFileRoot \? fileRefIndex\?\.files : null;\s*const target = [^;]*chatFileTarget\(detail\.path, transcriptFileRoot, files\) : null;\s*if \(!target\) return;\s*event\.preventDefault\(\);/,
+  "only a path that leads somewhere is claimed (chat-file-target.test.ts); everything else falls through",
 );
 assert.match(
   chatView,
@@ -84,13 +84,13 @@ assert.match(fileReader, /if \(status === 404\)/, "a missing file reports as mis
 assert.match(fileReader, /if \(status === 403\)/, "a path outside a granted root reports as such");
 assert.match(
   fileReader,
-  /headerActions=\{codeButton\}[\s\S]*?errorActions=\{codeButton\}/,
-  "Open in Code stays one click away, including when the read fails",
+  /roomEnabledInBuild\(CODE_SURFACE_ID\) \? \([\s\S]*?Open in Code[\s\S]*?\) : null;[\s\S]*?\{codeButton\}[\s\S]*?headerActions=\{headerActions\}[\s\S]*?errorActions=\{codeButton\}/,
+  "Open in Code stays one click away, including when the read fails, in builds that have the room",
 );
 assert.match(
   fileReader,
-  /new CustomEvent\("cave:open-project-file", \{\s*detail: \{ path, line \},/,
-  "that escape hatch reuses the existing shell route",
+  /shownMode === "diff" && change\.status === "changed"\s*\? new CustomEvent\("cave:open-file-diff", \{ detail: \{ path \} \}\)\s*: new CustomEvent\("cave:open-project-file", \{ detail: \{ path, line \} \}\)/,
+  "that escape hatch reuses the existing shell routes: a diff to the desk's review, a file to the file",
 );
 
 console.log("chat-markdown-reader: all assertions passed");

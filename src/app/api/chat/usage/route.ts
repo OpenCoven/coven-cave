@@ -6,6 +6,7 @@ import {
   aggregateTurnUsage,
   buildChatUsagePlanSnapshot,
   monthlyUsagePeriod,
+  usageDays,
   withProviderQuota,
   type ChatUsagePlanAvailability,
   type ChatUsagePlanSnapshot,
@@ -104,6 +105,7 @@ export async function GET(req: Request) {
     period,
     totals,
     tokenLimit,
+    days: usageDays(turns, period),
     costLimitUsd,
   });
 

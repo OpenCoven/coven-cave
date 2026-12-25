@@ -209,7 +209,7 @@ import { openClawSessionKey } from "@/lib/openclaw-bridge";
 import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
-import { claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
+import { claudeRefusedCallIds, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -3685,7 +3685,7 @@ async function postAdmittedChat(
                 agyQuietEnds.push(event.id);
                 break;
               }
-              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
+              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError, refused ? "rejected" : undefined);
               if (ended) push({ kind: "tool_use", ...ended });
               break;
             }
@@ -3826,6 +3826,7 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -3858,6 +3859,7 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -4141,6 +4143,14 @@ async function postAdmittedChat(
               announceSession(ev.session_id);
             }
             if (ev.type === "result") {
+              // Claude reports a refused call as a plain error first, and names
+              // it only here (#7104).
+              if (binding.harness === "claude") {
+                for (const id of claudeRefusedCallIds(ev)) {
+                  const refusedCall = toolTracker.envelopeToolRefused(id);
+                  if (refusedCall) push({ kind: "tool_use", ...refusedCall });
+                }
+              }
               if (binding.harness === "claude" && countClaudeWriteDenials(ev) > 0 && !claudeWriteDenied) {
                 claudeWriteDenied = true;
                 // Name the action and the project, never the path (#7104, #6356).
@@ -4604,7 +4614,7 @@ async function postAdmittedChat(
                 // original value would bypass the shared result decoder.
                 const rawOutput = flattenToolResultContent(safeOutput);
                 const output = rawOutput === undefined ? undefined : redactSecretText(rawOutput);
-                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError);
+                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError, event.outcome);
                 if (toolEv) push({ kind: "tool_use", ...toolEv });
                 return false;
               }
@@ -5035,7 +5045,7 @@ async function postAdmittedChat(
                         const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
                         if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
                       },
-                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => {
+                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" }) => {
                         boundarySentinel?.observe(event.name, event.input);
                         const started = toolTracker.envelopeToolUse(
                           event.id,
@@ -5044,7 +5054,7 @@ async function postAdmittedChat(
                           assistantText.length,
                         );
                         if (started) push({ kind: "tool_use", ...started });
-                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError);
+                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
                         if (ended) push({ kind: "tool_use", ...ended });
                         noteCodexRefusal(event);
                       },

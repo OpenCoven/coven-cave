@@ -5,8 +5,8 @@ export type OpenCodeRunEvent =
   | { kind: "text"; sessionId?: string; text: string; diagnostic?: "unknown-event" }
   | { kind: "tool_start"; sessionId?: string; id: string; name: string; input: unknown; executionObserved?: false }
   | { kind: "tool_progress"; sessionId?: string; id: string; output: unknown }
-  | { kind: "tool_end"; sessionId?: string; id: string; output: unknown; isError: boolean }
-  | { kind: "tool"; sessionId?: string; id: string; name: string; input: unknown; output: unknown; isError: boolean }
+  | { kind: "tool_end"; sessionId?: string; id: string; output: unknown; isError: boolean; outcome?: "rejected" | "cancelled" }
+  | { kind: "tool"; sessionId?: string; id: string; name: string; input: unknown; output: unknown; isError: boolean; outcome?: "rejected" | "cancelled" }
   /** Terminal `step_finish` token usage and cost. Raw `tokens`/`cost` values
    *  are passed through; the chat route validates them with
    *  parseStreamJsonUsage / parseCostUsd. */
@@ -135,6 +135,22 @@ function toolStateIsError(state: Record<string, unknown> | null, part: Record<st
     || hasToolErrorPayload(partError);
 }
 
+// OpenCode reports a refused or stopped call as an error whose message is one
+// of its own fixed sentences (core/src/v1/permission.ts and
+// session/processor.ts in v1.18.3). Neither is a tool that failed (#7104).
+const OPENCODE_REFUSED_CALL = /^The user (?:rejected permission to use|has specified a rule which prevents you from using) this specific tool call\b/;
+const OPENCODE_CANCELLED_STATES = new Set(["cancelled", "canceled", "aborted", "interrupted"]);
+
+function toolStateOutcome(state: Record<string, unknown> | null, part: Record<string, unknown> | null, schema?: OpenCodeEventSchema): { outcome?: "rejected" | "cancelled" } {
+  const status = toolStatus(state, part, schema)?.toLowerCase();
+  if (status && OPENCODE_CANCELLED_STATES.has(status)) return { outcome: "cancelled" };
+  const errorAliases = shapeAliases(schema, "error", ["error"]);
+  const error = valueAt(state, errorAliases) ?? valueAt(part, errorAliases);
+  if (typeof error !== "string") return {};
+  if (OPENCODE_REFUSED_CALL.test(error)) return { outcome: "rejected" };
+  return error === "Tool execution aborted" ? { outcome: "cancelled" } : {};
+}
+
 /** Boolean `error: false` is a conventional successful-result marker, not a
  * payload to render or a reason to settle a tool bubble as failed. */
 function hasToolErrorPayload(value: unknown): boolean {
@@ -251,7 +267,7 @@ export function parseOpenCodeRunEvent(value: unknown, schema?: OpenCodeEventSche
     if (status !== undefined && !terminal) return { kind: "other", sessionId, diagnostic: "malformed-event" };
     const output = shapeAliases(schema, "output", ["output"]);
     const error = shapeAliases(schema, "error", ["error"]);
-    return { kind: "tool_end", sessionId, id, output: valueAt(state, output) ?? valueAt(state, error) ?? valueAt(toolPart, output) ?? valueAt(toolPart, error) ?? "", isError: toolStateIsError(state, toolPart, schema) };
+    return { kind: "tool_end", sessionId, id, output: valueAt(state, output) ?? valueAt(state, error) ?? valueAt(toolPart, output) ?? valueAt(toolPart, error) ?? "", isError: toolStateIsError(state, toolPart, schema), ...toolStateOutcome(state, toolPart, schema) };
   }
   if (toolCompleteTypes.includes(eventType) && id && toolPart && hasExpectedPayloadKind(toolPart, schema, "tool")) {
     // Legacy `tool_use` frames can omit status; their output/error signals
@@ -276,6 +292,7 @@ export function parseOpenCodeRunEvent(value: unknown, schema?: OpenCodeEventSche
       input: valueAt(state, shapeAliases(schema, "input", ["input"])) ?? valueAt(toolPart, shapeAliases(schema, "input", ["input"])) ?? {},
       output: valueAt(state, output) ?? valueAt(state, error) ?? valueAt(toolPart, output) ?? valueAt(toolPart, error) ?? "",
       isError: toolStateIsError(state, toolPart, schema),
+      ...toolStateOutcome(state, toolPart, schema),
     };
   }
   const knownType = [

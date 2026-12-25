@@ -124,6 +124,19 @@ const shim = [
   "    process.stdout.write(JSON.stringify({ type: 'result', duration_ms: 25, is_error: false, session_id: sessionId }) + '\\n');",
   "    process.exit(0);",
   "  }",
+  // Claude's SDK contract: a refused call's result is a plain error, and the
+  // turn's `permission_denials` names it by tool_use_id. No capture is on file.
+  "  if (process.env.CLAUDE_TOOL_TEST_MODE === 'refused') {",
+  "    const result = (id, content) => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] }, session_id: 'refused-call-session' });",
+  "    const use = (id, name, input) => ({ type: 'tool_use', id, name, input });",
+  "    for (const frame of [",
+  "      { type: 'system', subtype: 'init', session_id: 'refused-call-session' },",
+  "      { type: 'assistant', message: { id: 'msg_refused', content: [use('toolu_refused', 'Write', { file_path: 'a.md' }), use('toolu_failed', 'Bash', { command: 'false' })] } },",
+  "      result('toolu_refused', 'permission needed'), result('toolu_failed', 'exit 1'),",
+  "      { type: 'result', is_error: false, permission_denials: [{ tool_name: 'Write', tool_use_id: 'toolu_refused', tool_input: { file_path: 'a.md' } }] },",
+  "    ]) process.stdout.write(JSON.stringify(frame) + '\\n');",
+  "    process.exit(0);",
+  "  }",
   "  if (process.env.CLAUDE_TOOL_TEST_MODE === 'reasoning') frames.splice(1, 0, " + JSON.stringify({"type": "assistant", "message": {"id": "msg_summary_fixture", "model": "claude-opus-5-5", "content": [{"type": "thinking", "thinking": "Compare caf\u00e9 results. token=private-summary-secret Reach a.person@example.com", "signature": "OPAQUE_SIGNATURE_SENTINEL"}, {"type": "redacted_thinking", "data": "OPAQUE_ENCRYPTED_SENTINEL"}]}}) + ");",
   "  for (const frame of frames) process.stdout.write(JSON.stringify(frame) + '\\n');",
   "  process.exit(0);",
@@ -256,6 +269,22 @@ try {
     assert.deepEqual(unknownSaved.responseMetadata.runtimeIdentity, unknownDone.responseMetadata.runtimeIdentity);
     assert.equal(unknownSaved.responseMetadata.confirmedModel, undefined);
   }
+
+  // A refused call says it was refused, live, saved and replayed, while the
+  // call that ran and failed still failed (#7104).
+  process.env.CLAUDE_TOOL_TEST_MODE = "refused";
+  const refusedRun = await readSse(await POST(new Request("http://localhost/api/chat/send", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ familiarId: "sage", prompt: "refusal fixture", projectRoot: familiarWorkspace }),
+  })));
+  const refusedStatuses = (id) => refusedRun.events.filter((event) => event.kind === "tool_use" && event.id === id).map((event) => event.status);
+  assert.deepEqual(refusedStatuses("toolu_refused").slice(-2), ["error", "rejected"], refusedRun.body);
+  assert.equal(refusedStatuses("toolu_failed").at(-1), "error");
+  const refusedSaved = (await loadConversation(refusedRun.events.findLast((event) => event.kind === "done").sessionId)).turns.at(-1);
+  assert.deepEqual(refusedSaved.tools.map((tool) => [tool.id, tool.status, tool.activity?.phase, tool.output]), [
+    ["toolu_refused", "rejected", "rejected", "permission needed"],
+    ["toolu_failed", "error", "error", "exit 1"],
+  ]);
 
   process.env.CLAUDE_TOOL_TEST_MODE = "reasoning";
   // golden-02 (#6057): ordinary logs from this run must not carry thinking text

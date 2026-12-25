@@ -8,6 +8,7 @@ import "@/styles/composer-context-controls.css";
 // labelled pickers, values and focus-return anchors on every composer.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { chatProjectName, NO_PROJECT_ID } from "@/lib/chat-projects";
@@ -56,6 +57,8 @@ export type ComposerContextView =
   | `control:${ModelControlFamily}`;
 
 import type { RuntimeModelInventoryResult } from "@/lib/use-runtime-model-options";
+
+const ChatCommitSheet = dynamic(() => import("@/components/chat-commit-sheet").then((module) => module.ChatCommitSheet), { ssr: false });
 
 export type ComposerContextProps = {
   projects: CaveProject[];
@@ -319,6 +322,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
   const projectRef = useRef<HTMLButtonElement | null>(null);
   const worktreeRef = useRef<HTMLButtonElement | null>(null);
   const branchRef = useRef<HTMLButtonElement | null>(null);
+  // Null until first asked for, so a chat loads the sheet only when it commits.
+  const [commitOpen, setCommitOpen] = useState<boolean | null>(null);
   const runtimeRef = useRef<HTMLButtonElement | null>(null);
   const modelRef = useRef<HTMLButtonElement | null>(null);
   const modelMenuFromRef = useRef<HTMLElement | null>(null);
@@ -366,8 +371,9 @@ export function ComposerContextChips(props: ComposerContextProps) {
       role="group"
       aria-label={props.ariaLabel ?? "Chat context"}
       onKeyDown={(event) => {
-        // Picker portals own their first Escape. A second Escape folds the row.
-        if (event.key === "Escape" && optionsOpen && !menu && !event.defaultPrevented) {
+        // Picker portals and the commit sheet own their first Escape. A second
+        // Escape folds the row.
+        if (event.key === "Escape" && optionsOpen && !menu && !commitOpen && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
           setOptionsOpen(false);
@@ -658,6 +664,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
           // (runtime → model parity): the row closes this popover, then the
           // list's open state wins the batch.
           onOpenBranchMenu={() => setMenu("branch-list")}
+          onOpenCommit={() => setCommitOpen(true)}
           {...branchPopoverExtras(context)}
         />
       ) : null}
@@ -670,6 +677,19 @@ export function ComposerContextChips(props: ComposerContextProps) {
           projectRoot={context.root}
           onSwitched={context.reload}
           {...branchPopoverExtras(context)}
+        />
+      ) : null}
+      {commitOpen !== null && context.root ? (
+        <ChatCommitSheet
+          key={context.root}
+          open={commitOpen}
+          onClose={() => {
+            setCommitOpen(false);
+            context.reload();
+          }}
+          projectRoot={context.root}
+          familiarId={context.config.familiarId ?? null}
+          returnFocusTo={branchRef}
         />
       ) : null}
       {context.addFlow.addError ? (

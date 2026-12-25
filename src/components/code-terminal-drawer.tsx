@@ -56,6 +56,7 @@ import {
 import { markTerminalStarted, readTerminalLayout, terminalStarted, writeTerminalLayout } from "@/lib/code-terminal-layouts";
 import { killPtyBridge } from "@/lib/pty-ws-bridge";
 import { stopTerminalThread } from "@/lib/terminal-thread-stop";
+import { chatTerminalKept } from "@/lib/chat-terminal-keep";
 import {
   CODE_TERMINAL_DEFAULT_HEIGHT_PX,
   CODE_TERMINAL_MIN_HEIGHT_PX,
@@ -150,6 +151,8 @@ export function stopDeskTerminals(sessionId: string, { evenIfShown = false }: { 
   const primary = terminalPaneThreadId(sessionId, PRIMARY_TERMINAL_PANE_ID);
   for (const threadId of terminalThreadIds(sessionId, layout)) {
     if (!evenIfShown && terminalThreadMounted(threadId)) continue;
+    // Opened in the chat too: its command keeps running there (#7104).
+    if (!evenIfShown && chatTerminalKept(threadId)) continue;
     if (threadId === primary) stopRailShell(threadId);
     else stopTerminalThread(threadId);
   }

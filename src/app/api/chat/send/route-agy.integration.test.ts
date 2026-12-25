@@ -211,8 +211,9 @@ try {
   // and the card offers the ways on (#7104).
   process.env.AGY_TEST_MODE = "denied";
   const denied = await readSse(await send({ prompt: "touch a file" }));
-  assert.ok(denied.events.some((event) => event.kind === "tool_use" && event.name === "run_command" && event.status === "error"),
-    "the refused command shows as a failed tool");
+  assert.ok(denied.events.some((event) => event.kind === "tool_use" && event.name === "run_command" && event.status === "rejected"),
+    "the refused command shows as refused, not as a crash");
+  assert.ok(!denied.events.some((event) => event.kind === "tool_use" && (event.status === "error" || event.status === "ok")), denied.body);
   const deniedErrors = denied.events.filter((event) => event.kind === "error");
   assert.equal(deniedErrors.length, 1, "the refusal is the only error: not a setup failure");
   assert.equal(deniedErrors[0].code, "action_refused");
@@ -249,7 +250,7 @@ try {
   const lastStatus = new Map();
   for (const event of batch.events) if (event.kind === "tool_use") lastStatus.set(event.id, event);
   const finals = [...lastStatus.values()];
-  assert.deepEqual(finals.map((tool) => tool.status).sort(), ["error", "unknown", "unknown", "unknown", "unknown"], batch.body);
+  assert.deepEqual(finals.map((tool) => tool.status).sort(), ["rejected", "unknown", "unknown", "unknown", "unknown"], batch.body);
   for (const tool of finals.filter((entry) => entry.status === "unknown")) {
     assert.match(tool.output ?? "", /may not have run/);
   }
