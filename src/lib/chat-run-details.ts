@@ -105,9 +105,23 @@ function controlName(family: string): string {
   return family === "performance" ? "speed" : family;
 }
 
-/** Its name and value: Codex's id for its Fast speed is "priority". */
+/** Its name and value: the ids for Fast are "priority" in Codex and
+ * "fast-mode" for Claude. */
 function controlText(family: string, value: string): string {
-  return `${controlName(family)} ${family === "performance" && value === "priority" ? "fast" : value}`;
+  const fast = family === "performance" && (value === "priority" || value === "fast-mode");
+  return `${controlName(family)} ${fast ? "fast" : value}`;
+}
+
+/** Why a turn that asked for Claude's Fast ran at the usual speed. */
+const standardSpeedReasons = {
+  cooldown: "Claude paused Fast after a rate limit. It comes back by itself.",
+  off: "Claude didn’t use Fast for this reply. Check that your Claude account has fast mode and usage credits, or switch back to Standard.",
+} as const;
+
+function ranAtStandard(metadata: ChatResponseMetadata): string | null {
+  const state = metadata.fastModeState;
+  return metadata.requestedControls?.performance && (state === "cooldown" || state === "off")
+    ? standardSpeedReasons[state] : null;
 }
 
 /** Per-turn control outcome: requested, prompt guidance, applied, or rejected. */
@@ -120,6 +134,8 @@ function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[];
   if (!requested.length && !rejected.size) return { lines: [], rejected: [] };
   const lines: RunDetailLine[] = requested.map(([family, picked]) => {
     const value = controlText(family, picked);
+    const standard = family === "performance" ? ranAtStandard(metadata) : null;
+    if (standard) return { label: "Ran at Standard speed", value: standard };
     if (rejected.has(family)) return { label: "Rejected", value };
     if (promptOnly.has(family)) return { label: "Prompt guidance", value };
     if (applied.has(family)) return { label: "Applied", value };
@@ -172,6 +188,7 @@ export function responseRunDetails(metadata?: ChatResponseMetadata): RunDetails 
   const facts = [
     identity ? `${identity.harness}${identity.version ? ` ${identity.version}` : ""}` : "runtime not recorded",
     ...(stateFact ? [stateFact] : []),
+    ...(ranAtStandard(metadata) ? ["ran at Standard speed"] : []),
     ...(unnamed.length ? [`not confirmed: ${nameList(unnamed)}`] : []),
     ...(controls.rejected.length ? [`rejected: ${nameList(controls.rejected)}`] : []),
   ];

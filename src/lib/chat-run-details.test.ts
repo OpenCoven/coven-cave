@@ -210,4 +210,22 @@ for (const state of ["unknown", "saved", "pending", "unsupported", "failed"] as 
   assert.doesNotMatch(runDetailsSummaryText(details), /unverified|pending|\d+ (?:rejected|unverified)|model (?:unknown|saved)/, state);
 }
 
+{
+  // #7104: a Claude turn that asked for Fast says when Claude reports it ran
+  // at the usual speed, and never calls an unreported speed applied.
+  const turn = (fastModeState?: "on" | "cooldown" | "off", applied = false) => responseRunDetails({
+    ...base,
+    requestedControls: { performance: "fast-mode" },
+    forwardedControls: { performance: "fast-mode" },
+    ...(applied ? { appliedControls: { performance: "fast-mode" } } : {}),
+    ...(fastModeState ? { fastModeState } : {}),
+  })!;
+  const controls = (details: ReturnType<typeof turn>) => details.groups.find((group) => group.id === "controls")!.lines;
+  assert.deepEqual(controls(turn("on", true)), [{ label: "Applied", value: "speed fast" }]);
+  assert.deepEqual(controls(turn("cooldown")), [{ label: "Ran at Standard speed", value: "Claude paused Fast after a rate limit. It comes back by itself." }]);
+  assert.deepEqual(controls(turn("off")), [{ label: "Ran at Standard speed", value: "Claude didn’t use Fast for this reply. Check that your Claude account has fast mode and usage credits, or switch back to Standard." }]);
+  assert.ok(turn("cooldown").facts.includes("ran at Standard speed"), "the closed line says it");
+  assert.equal(controls(turn())[0]!.label, "Forwarded — not confirmed");
+}
+
 console.log("chat-run-details.test.ts: ok");

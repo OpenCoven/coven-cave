@@ -181,13 +181,17 @@ export function covenSpeedForLevel(level: string | undefined): string | null {
  * Standard. It is a separate setting from thinking. */
 export const CODEX_SPEED_CONTROL_PARAMETER = "service_tier";
 
-const codexSpeed = (model: RuntimeModelOption | undefined): ModelControlCapability[] => model?.speeds?.length ? [{
+/** `coven run --fast-mode`: Claude Code's fast mode, the same model replying
+ * quicker at a higher price (#7104). Leaving it out means Standard. */
+export const CLAUDE_FAST_MODE_CONTROL_PARAMETER = "--fast-mode";
+
+const listedSpeeds = (model: RuntimeModelOption | undefined, parameter: string): ModelControlCapability[] => model?.speeds?.length ? [{
   family: "performance",
   label: "Speed",
   delivery: "runtime-cli",
   values: model.speeds.map(({ id, name, description }) => ({ value: id, label: name, ...(description ? { description } : {}) })),
   validation: {},
-  parameter: CODEX_SPEED_CONTROL_PARAMETER,
+  parameter,
 }] : [];
 
 /**
@@ -237,22 +241,25 @@ export function modelControlCapabilities(
   // Where the launch can carry neither (SSH, an older Coven), prompt guidance
   // stands in, for the runtime default and catalog models only, never for a
   // free-typed id whose behaviour is unknown.
+  //
+  // Fast mode is a separate choice, offered only where Claude lists it.
   if (canonicalRuntime === "claude") {
     const promptGuidance = canonicalModel === "" || isModelInCatalog("claude", canonicalModel)
       ? reasoning("prompt-only")
       : null;
     const reported = reportedModelFor(canonicalModel, options.models);
+    const speed = listedSpeeds(reported, CLAUDE_FAST_MODE_CONTROL_PARAMETER);
     if (reported?.efforts) {
-      if (reported.efforts.length === 0) return [];
+      if (reported.efforts.length === 0) return speed;
       return [{
         ...reasoning("runtime-cli", CLAUDE_EFFORT_CONTROL_PARAMETER, levelValues(reported.efforts), reported.defaultEffort),
         ...(promptGuidance ? { promptFallback: promptGuidance } : {}),
-      }];
+      }, ...speed];
     }
     return [{
       ...reasoning("runtime-cli", COVEN_SPEED_CONTROL_PARAMETER, levelValues(["low", "medium", "high"])),
       ...(promptGuidance ? { promptFallback: promptGuidance } : {}),
-    }];
+    }, ...speed];
   }
 
   // Codex and Copilot take a native reasoning level on the direct transports
@@ -269,7 +276,7 @@ export function modelControlCapabilities(
   if (canonicalRuntime === "codex" || canonicalRuntime === "copilot") {
     const parameter = canonicalRuntime === "codex" ? CODEX_REASONING_CONTROL_PARAMETER : COPILOT_REASONING_CONTROL_PARAMETER;
     const reported = reportedModelFor(canonicalModel, options.models);
-    const speed = canonicalRuntime === "codex" ? codexSpeed(reported) : [];
+    const speed = canonicalRuntime === "codex" ? listedSpeeds(reported, CODEX_SPEED_CONTROL_PARAMETER) : [];
     if (reported?.efforts) {
       return reported.efforts.length
         ? [reasoning("runtime-cli", parameter, levelValues(reported.efforts), reported.defaultEffort), ...speed]
@@ -419,7 +426,8 @@ export function modelControlInputWithLegacy(
   if (
     reasoningCapability && nativeClaudeEffort &&
     typeof merged.performance === "string" &&
-    !capabilities.some((capability) => capability.family === "performance")
+    !capabilities.some((capability) =>
+      capability.family === "performance" && capability.values.some((option) => option.value === merged.performance))
   ) {
     const effort = SPEED_AS_EFFORT[merged.performance];
     const level = effort ? nearestThinkingLevel(effort, reasoningCapability.values.map((option) => option.value)) : null;

@@ -63,6 +63,18 @@ assert.deepEqual(normalizeCliRuntimeModels("codex", [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna" },
 ]);
 
+// Claude Code marks each model that supports fast mode (`supportsFastMode`,
+// "Whether this model supports fast mode", 2.1.358). Anything but true is no.
+assert.deepEqual(normalizeCliRuntimeModels("claude", [
+  { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", supportsFastMode: true },
+  { value: "sonnet", resolvedModel: "claude-sonnet-5-6", displayName: "Sonnet 5.6", supportsFastMode: false },
+  { value: "haiku", resolvedModel: "claude-haiku-5-5", displayName: "Haiku 5.5", supportsFastMode: "yes" },
+]), [
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", speeds: [{ id: "fast-mode", name: "Fast" }] },
+  { id: "anthropic/claude-sonnet-5-6", label: "Sonnet 5.6" },
+  { id: "anthropic/claude-haiku-5-5", label: "Haiku 5.5" },
+]);
+
 const methods: string[] = [];
 const signals: string[] = [];
 let spawns = 0;

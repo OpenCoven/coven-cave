@@ -381,6 +381,13 @@ export function covenRunSupportsSpeedFlag(helpText: string): boolean {
   return /(^|\s)--speed(?![\w-])/m.test(helpText);
 }
 
+// Gated-forwarding probe for `coven run --fast-mode`, which turns on Claude
+// Code's fast mode for one run (#7104).
+export function covenRunSupportsFastModeFlag(helpText: string): boolean {
+  if (typeof helpText !== "string" || !helpText) return false;
+  return /(^|\s)--fast-mode(?![\w-])/m.test(helpText);
+}
+
 export function mergeAdapterReports(
   localReports: Array<
     Partial<AdapterReport> & {

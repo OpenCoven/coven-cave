@@ -7,6 +7,14 @@ import type {
   InferenceSupportTier,
 } from "./inference-routes.ts";
 
+/** Claude Code's `fast_mode_state`: "off, in cooldown after rate limit, or
+ * actively enabled" (2.1.358). */
+export type ClaudeFastModeState = "on" | "cooldown" | "off";
+
+export function claudeFastModeState(value: unknown): ClaudeFastModeState | undefined {
+  return value === "on" || value === "cooldown" || value === "off" ? value : undefined;
+}
+
 export type ChatResponseMetadata = {
   familiarId: string;
   harness: string;
@@ -41,6 +49,9 @@ export type ChatResponseMetadata = {
   promptGuidanceControls?: ModelControlValues;
   /** Controls the provider/runtime accepted for this completed attempt. */
   appliedControls?: ModelControlValues;
+  /** What Claude Code reported about its fast mode, on a turn that asked for
+   * it. Absent when Claude reported nothing. */
+  fastModeState?: ClaudeFastModeState;
   /** Capability families rejected before a runtime launch. */
   rejectedControlFamilies?: string[];
   openclawAgentId?: string;

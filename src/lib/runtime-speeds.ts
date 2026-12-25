@@ -7,6 +7,10 @@ export type RuntimeSpeed = { id: string; name: string; description?: string };
 /** What sending no speed means. Cave's own word, never a runtime's id. */
 export const STANDARD_SPEED = "standard";
 
+/** Claude Code's fast mode, for each model Claude lists it for. Its id isn't
+ * "fast": older Claude chats saved that word for a thinking level. */
+export const CLAUDE_FAST_SPEED: RuntimeSpeed = { id: "fast-mode", name: "Fast" };
+
 const SPEED_ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/i;
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
 
