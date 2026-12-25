@@ -93,7 +93,7 @@ test("the four thread metrics are lines over the window, with a key and a table 
   await chart.getByRole("button", { name: /Data table/ }).click();
   const rows = chart.locator("tbody tr");
   await expect(rows).toHaveCount(3);
-  await expect(rows.last()).toHaveText(new RegExp(`^${TODAY}\\s*2\\s*85\\s*90\\s*75\\s*75\\s*82$`));
+  await expect(rows.last().locator("th, td")).toHaveText([TODAY, "2", "85", "90", "75", "75", "82"]);
   await expect(rows.first().locator("td")).toHaveText(["1", "60", "70", "50", "56", "60"]);
 });
 
