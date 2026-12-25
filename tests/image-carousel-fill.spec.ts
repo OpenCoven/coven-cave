@@ -119,6 +119,25 @@ test("carousel images fill the frame while the lightbox stays uncropped", async 
   await expect(lightbox.locator("img")).toHaveCSS("object-fit", "contain");
 });
 
+test("a chat with pictures lays out quickly", { tag: "@canonical-dialog" }, async ({ page }) => {
+  await expect(page.getByTitle("View notes.txt")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("group", { name: "Image carousel, 2 images" }).locator("img").first()).toBeVisible();
+  // A percentage height on the picture once made WebKit take about 300ms here,
+  // against about 1ms without it. The median ignores a one-off slow layout.
+  const median = await page.evaluate(() => {
+    const times: number[] = [];
+    for (let run = 0; run < 9; run += 1) {
+      const start = performance.now();
+      document.body.style.paddingTop = `${(run + 1) % 2}px`;
+      void document.body.offsetHeight;
+      times.push(performance.now() - start);
+    }
+    document.body.style.paddingTop = "";
+    return times.sort((a, b) => a - b)[4];
+  });
+  expect(median, "milliseconds to lay the chat out once").toBeLessThan(100);
+});
+
 test("the image preview returns focus to its active slide", { tag: "@canonical-dialog" }, async ({ page }) => {
   const deck = page.getByRole("group", { name: "Image carousel, 2 images" });
   const image = deck.locator('button[title^="View"][tabindex="0"]');

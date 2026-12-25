@@ -15,13 +15,9 @@
   "captures": [
     {
       "file": "home.png",
-      "alt": "Coven Cave home surface",
+      "alt": "Starting a new chat by choosing a familiar",
       "mode": "home",
-      "waitFor": "role=heading[name=\"Start a conversation\"]",
-      "storage": {
-        "cave:active-familiar": "cody",
-        "cave:familiar:cody:last-surface": "chat"
-      }
+      "waitFor": "role=button[name=\"Start a chat with Cody\"]"
     },
     {
       "file": "chat.png",
@@ -38,7 +34,11 @@
       "file": "tasks.png",
       "alt": "The Tasks board",
       "mode": "board",
-      "waitFor": "text=Plan the settings cleanup"
+      "path": "/?mode=board",
+      "waitFor": "text=Add keyboard shortcuts to the file list",
+      "storage": {
+        "cave:shell:nav-open": "0"
+      }
     }
   ]
 }

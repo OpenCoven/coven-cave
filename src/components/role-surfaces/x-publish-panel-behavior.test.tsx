@@ -5,7 +5,7 @@
 // room does when the answer is a refusal rather than a failure.
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@/lib/icon", () => ({
   Icon: () => createElement("span"),
@@ -32,6 +32,13 @@ import { XPublishPanel } from "./x-publish-panel";
 
 // The announcer clears its regions on a timer, which fires after a test ends.
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+// Each rendered panel is unmounted when its test ends, so the announcer's timer
+// is cleared rather than firing during Vitest's teardown (#7140).
+const mounted = [];
+afterEach(async () => {
+  for (const renderer of mounted.splice(0)) await act(async () => renderer.unmount());
+});
 
 type Handler = (url: string, init?: RequestInit) => { status?: number; body: unknown };
 
@@ -61,6 +68,7 @@ async function render(props = {}) {
       createElement(LiveRegionProvider, null, createElement(XPublishPanel, { familiarId: "nyx", ...props })),
     );
   });
+  mounted.push(renderer);
   return renderer;
 }
 

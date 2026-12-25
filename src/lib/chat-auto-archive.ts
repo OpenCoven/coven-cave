@@ -22,9 +22,10 @@ import type { SessionOrigin, SessionRow } from "./types.ts";
  *    daemon sessions) archive after this many days without activity.
  *  - `idleAfterDays`: any chat archives after this many days without activity.
  *
- * A session can opt out per-chat: marking it *keep* (never auto-archive) or
- * *extending* it (push the deadline out) — both live in cave state
- * (`sessionKeep` / `sessionArchiveExtendedUntil`).
+ * A session can opt out per-chat: marking it *keep* (never auto-archive),
+ * *pinning* it, or *extending* it (push the deadline out). All three live in
+ * cave state (`sessionKeep` / `sessionPinned` / `sessionArchiveExtendedUntil`).
+ * No rule archives a chat that is replying or waiting on a person.
  *
  * Pure helpers only — no IO. State reads/writes live in cave-config.ts and the
  * sweep wiring in chat-auto-archive-sweep.ts, so this module stays trivially
@@ -106,7 +107,7 @@ const USER_FACING_ORIGINS: ReadonlySet<SessionOrigin> = new Set([
 export type AutoArchiveSessionInput = Pick<
   SessionRow,
   "id" | "status" | "archived_at" | "updated_at" | "origin" | "generated"
->;
+> & Partial<Pick<SessionRow, "attention">>;
 
 /**
  * True when the session was created outside the chat interface — generator
@@ -133,7 +134,7 @@ export const ACTIVE_SESSION_STATUSES: ReadonlySet<string> = new Set([
   "waiting",
 ]);
 
-export type AutoArchiveReason = "external" | "idle";
+export type AutoArchiveReason = "external" | "idle" | "reflected";
 
 export type AutoArchiveDecision = {
   sessionId: string;
@@ -143,8 +144,12 @@ export type AutoArchiveDecision = {
 export type AutoArchiveContext = {
   /** Sessions marked keep (never auto-archive): id → ISO marked-at. */
   keep: Record<string, string>;
+  /** Pinned sessions: id → ISO pinned-at. A pin says "I still want this". */
+  pinned?: Record<string, string>;
   /** Per-session extension deadlines: id → ISO auto-archive-not-before. */
   extendedUntil: Record<string, string>;
+  /** Sessions an automatic reflection wrapped up: id → ISO landed-at. */
+  reflected?: Record<string, string>;
   now: Date;
 };
 
@@ -164,6 +169,23 @@ export function underExtension(
   return Number.isFinite(until) && until > now.getTime();
 }
 
+/** True when the chat asked a person for something and has no answer yet. A
+ *  finished chat nobody replied to ("left hanging") is not waiting. */
+export function waitingOnPerson(attention: SessionRow["attention"] | null | undefined): boolean {
+  return attention?.state === "awaiting-human" || attention?.state === "overdue-human";
+}
+
+/** True when a person has asked for this chat to stay: kept, pinned, or given
+ *  more time. Checked when a rule decides and again inside the state write, so
+ *  a choice made in between wins. */
+export function heldByPerson(
+  context: Pick<AutoArchiveContext, "keep" | "pinned" | "extendedUntil">,
+  id: string,
+  now: Date,
+): boolean {
+  return Boolean(context.keep[id] || context.pinned?.[id]) || underExtension(context.extendedUntil, id, now);
+}
+
 function daysIdle(row: AutoArchiveSessionInput, now: Date): number | null {
   const updated = Date.parse(row.updated_at);
   if (!Number.isFinite(updated)) return null;
@@ -172,8 +194,9 @@ function daysIdle(row: AutoArchiveSessionInput, now: Date): number | null {
 
 /**
  * Decide which sessions are due for auto-archive right now. Skips archived
- * rows, keep-marked rows, rows inside an extension window, and rows whose
- * status suggests active work. Deterministic and side-effect free.
+ * rows, rows a person asked to keep around (heldByPerson), rows waiting on a
+ * person, and rows whose status suggests active work. Deterministic and
+ * side-effect free.
  */
 export function autoArchiveDecisions(
   rows: AutoArchiveSessionInput[],
@@ -181,17 +204,25 @@ export function autoArchiveDecisions(
   context: AutoArchiveContext,
 ): AutoArchiveDecision[] {
   if (!policy.enabled) return [];
-  if (policy.externalAfterDays === 0 && policy.idleAfterDays === 0) return [];
+  if (policy.externalAfterDays === 0 && policy.idleAfterDays === 0 && !policy.archiveOnReflection) return [];
 
   const decisions: AutoArchiveDecision[] = [];
   for (const row of rows) {
     if (row.archived_at) continue;
-    if (context.keep[row.id]) continue;
+    if (heldByPerson(context, row.id, context.now)) continue;
     if (ACTIVE_SESSION_STATUSES.has((row.status ?? "").toLowerCase())) continue;
-    if (underExtension(context.extendedUntil, row.id, context.now)) continue;
+    if (waitingOnPerson(row.attention)) continue;
     const idle = daysIdle(row, context.now);
     if (idle == null) continue;
 
+    if (
+      policy.archiveOnReflection &&
+      context.reflected?.[row.id] &&
+      idle * DAY_MS >= REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS
+    ) {
+      decisions.push({ sessionId: row.id, reason: "reflected" });
+      continue;
+    }
     if (
       policy.externalAfterDays > 0 &&
       sessionCreatedExternally(row) &&
@@ -209,19 +240,19 @@ export function autoArchiveDecisions(
 
 /**
  * Whether a completed task's linked chat should be archived automatically
- * (vs. only nudged). Keep-marked and already-archived sessions are never
- * auto-archived; the nudge path still applies to them.
+ * (vs. only nudged). Sessions a person asked to keep around, and sessions
+ * already archived, are never auto-archived; the nudge path still applies.
  */
 export function shouldAutoArchiveOnTaskCompletion(
   sessionId: string | null | undefined,
   policy: ChatAutoArchivePolicy,
-  context: Pick<AutoArchiveContext, "keep"> & {
+  context: Pick<AutoArchiveContext, "keep" | "pinned"> & Partial<Pick<AutoArchiveContext, "extendedUntil" | "now">> & {
     archivedSessionIds: readonly string[];
   },
 ): boolean {
   if (!sessionId) return false;
   if (!policy.enabled || !policy.archiveOnTaskCompletion) return false;
-  if (context.keep[sessionId]) return false;
+  if (heldByPerson({ ...context, extendedUntil: context.extendedUntil ?? {} }, sessionId, context.now ?? new Date())) return false;
   return !context.archivedSessionIds.includes(sessionId);
 }
 
@@ -244,16 +275,21 @@ export const REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS = 30 * 60 * 1000;
  * automatically. `periodic` reports are mid-flight health checks — they never
  * archive. `auto` reports only archive threads already idle for
  * REFLECTION_AUTO_ARCHIVE_MIN_IDLE_MS (unknown last activity = keep the
- * thread); `manual` reflections are an explicit wrap-up gesture and archive
- * immediately. Keep-marked and already-archived sessions are left alone, same
- * as the task-completion path.
+ * thread; one still inside the wait is filed later, see
+ * autoArchiveReflectedSessionLocal); `manual` reflections are an explicit wrap-up gesture and archive
+ * immediately, so only they pass an extension window. Kept, pinned, replying,
+ * waiting and already-archived sessions are left alone whatever the trigger.
  */
 export function shouldAutoArchiveOnReflection(
   sessionId: string | null | undefined,
   trigger: ReflectionTrigger,
   policy: ChatAutoArchivePolicy,
-  context: Pick<AutoArchiveContext, "keep"> & {
+  context: Pick<AutoArchiveContext, "keep" | "pinned"> & Partial<Pick<AutoArchiveContext, "extendedUntil">> & {
     archivedSessionIds: readonly string[];
+    /** A reply is being written right now. */
+    running?: boolean;
+    /** The chat itself asked a person for something (see waitingOnPerson). */
+    waiting?: boolean;
     /** ISO timestamp of the thread's last activity; null/absent = unknown. */
     lastActivityAt?: string | null;
     now?: Date;
@@ -267,8 +303,10 @@ export function shouldAutoArchiveOnReflection(
   if (trigger === "periodic") return false;
   if (!policy.enabled || !policy.archiveOnReflection) return false;
   if (context.requiresHumanAction) return false;
-  if (context.keep[sessionId]) return false;
+  if (context.running || context.waiting) return false;
+  if (context.keep[sessionId] || context.pinned?.[sessionId]) return false;
   if (trigger === "auto") {
+    if (underExtension(context.extendedUntil ?? {}, sessionId, context.now ?? new Date())) return false;
     const last = context.lastActivityAt ? Date.parse(context.lastActivityAt) : NaN;
     if (!Number.isFinite(last)) return false;
     const nowMs = (context.now ?? new Date()).getTime();

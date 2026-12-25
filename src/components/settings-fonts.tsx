@@ -140,11 +140,11 @@ const selectTrigger =
   "h-7 shrink-0 cursor-pointer rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-base)] px-2.5 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]";
 
 function segBtn(active: boolean, extra = ""): string {
-  // The selected option gets a visible border on top of the accent fill (the
+  // The selected option gets a visible border on top of the accent tint (the
   // .ui-btn base already carries a 1px transparent border, so no layout shift).
   return `focus-ring ${extra} rounded-[var(--radius-control)] px-2.5 py-1.5 text-[length:var(--text-xs)] font-medium transition-colors ${
     active
-      ? "border-[color-mix(in_oklch,var(--accent-presence)_65%,var(--accent-presence-foreground))] bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]"
+      ? "border-[color-mix(in_oklch,var(--accent-presence)_44%,var(--border-strong))] bg-[color-mix(in_oklch,var(--accent-presence)_20%,var(--bg-raised))] text-[var(--text-primary)]"
       : "text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
   }`;
 }

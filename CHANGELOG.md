@@ -7,27 +7,187 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
-### Added
-
-- **The Antigravity CLI is in the trusted runtime registry** (#6860). Cave
-  syncs AGY's accepted entry from coven-runtimes and writes the adapter
-  manifest Coven trusts from it, so Workflows, flows, research missions,
-  Enhance, step suggestions and Rewrite run on AGY once the installed Coven
-  carries the `agy` recipe.
-
 ### Security
 
-- **Marketplace tool servers launch an exact version** (#7082). 34 servers
-  launched whatever release was newest each time they started. Each now
-  launches one reviewed version. A command you copied into a runtime's MCP
-  config before this release is unchanged, and Cave doesn't flag it: copy it
-  again from the Familiar **MCP** tab to get the exact version.
-- **The Slack and PostgreSQL tool servers are withdrawn** (#7082). Their
-  publisher archived both with flaws that have no fixed release: Slack can
-  leak private data through link previews (CVE-2025-34072), and a crafted
-  query can escape PostgreSQL's read-only mode. Cave refuses new installs
-  and says why. Removing one in Cave clears Cave's record only, so delete
-  its entry from your runtime's MCP config too. DBHub replaces PostgreSQL.
+- **Marketplace tool servers lock their dependencies too** (#7147). Each
+  `npx` and `uvx` server now resolves its dependencies as they were on 17
+  December 2026, not whatever is newest each time it starts. **Copy each tool
+  server's command again** from the Familiar **MCP** tab: a command copied
+  before this release still fetches the newest dependencies on every start.
+  Desktop Commander moves to 0.3.5, which clears 8 of its 10 known
+  high-severity advisories.
+- **The GitHub, E2B and Browserbase tool servers are withdrawn** (#7147).
+  Their publishers archived them, and each holds an account token or key
+  while depending on code with known high-severity flaws that won't be fixed.
+  Cave refuses new installs and says why. Removing one in Cave clears Cave's
+  record only, so delete its entry from your runtime's MCP config too.
+
+## [0.5.27] - 2026-12-22
+
+> Warm Claude and Codex worker pools make replies start in milliseconds under a bounded memory governor, chat links open beside the conversation, and chat recovery handles unavailable models and idle archiving cleanly.
+
+Patch release on top of v0.5.26. Headline: **persistent warm worker pools**
+for Coven/Claude (`--stream-json-input`, #7157) and Codex (`app-server --stdio`,
+#7158, #7182) cut per-turn startup overhead under a unified cross-pool memory
+and slot governor (#7184), while SQLite search indexing bounds its page cache
+and trims memory after bulk syncs (#7185). **Chat links now open beside the
+conversation** with a dedicated Cave Browser option (#7175), **Projects** gets a
+quieter list and folder-first creation (#7167), and **chat lifecycle & phone
+layouts** receive focused reliability and polish fixes (#7177, #7189, #7191,
+#7193, #7197, #7200).
+
+### Added
+- **Open chat links beside the conversation** (#7175). Links in chat can open
+  in a side pane next to the thread or in a dedicated Cave Browser.
+- **Persistent warm harness worker pools with cross-pool governance** (#7157,
+  #7158, #7182, #7184). Keeps warm `coven --stream-json-input` and Codex
+  `app-server --stdio` workers ready (including `codex-cli 0.179.x` bootstrap
+  schema and collab tool support) under a unified slot and RSS memory governor.
+- **Linux AppImage launch diagnostics** (#7166). Verifies the required Linux
+  AppImage library and explains launch recovery clearly when missing.
+
+### Changed
+- **Projects** (#7167). Refreshes the Projects view with a calmer empty state,
+  quieter list, folder-first New project flow, and an access-first header.
+- **Chat titles, archiving, and runtime recovery** (#7177, #7189, #7191,
+  #7193). Explains runtime refusals with working next steps, keeps short chat
+  names current, brings back archived chats you write into while auto-archiving
+  idle reflected chats, and replaces unavailable saved models while telling you
+  why.
+- **Research Desk** (#7171, #7190). Pins `@opencoven/research` v0.2.5 for
+  clearer per-action **Use in** buttons and results on Resources.
+- **Bounded SQLite search memory** (#7185). Caps SQLite search index page
+  cache size and shrinks retained memory after bulk conversation syncs.
+- **Phone layouts and starter cards** (#7162, #7188, #7197). Lets first-chat
+  starter cards hold their own text, keeps the phone Tools row clear of
+  composer notices, and refines touch targets, sidebar counts, and labels.
+- **README screenshots and CI reliability** (#7161, #7186, #7187). Refreshes
+  README screenshots from `v0.5.26`, fixes nightly validation commit/chart
+  checks, and lets "Rerun failed jobs" resolve the shared browser bundle.
+
+### Fixed
+- **WebKit chat picture layout lag** (#7200). Stops chat images from slowing
+  every layout pass in WebKit.
+
+### Security
+- **Bump `vite` override to `8.1.7`** (#7196). Resolves Dependabot alert #94
+  (`GHSA-p4f5-76q4-ffq7` / `CVE-2026-140097`) and ratchets the `vite` security
+  floor in `scripts/dependency-policy.test.mjs`.
+- **Workflow cache hardening** (#7040). Addresses code scanning alert #297
+  (cache poisoning via execution of untrusted code).
+
+
+## [0.5.26] - 2026-12-18
+
+> Chats open fast and never freeze, New chat starts from your familiars, and the desktop window gives its title row back to the page.
+
+Patch release on top of v0.5.25. Headline: **the chat page no longer
+freezes** on replies that open with a page card or messages that start with
+`/` (#7135), and **an open chat asks for its own text first** (#7137).
+**New chat starts from a carousel of familiar cards** (#7077) and opens at
+once (#7068). **The desktop title row is gone** (#7004): the sidebar holds
+the window controls and page content starts at the top. A broad
+**performance pass** makes startup, chat, search and polling lighter.
+
+### Added
+- **Save links from ⌘K** (#7111). Paste a link into the command palette, or
+  type `/save <url>`, to save it.
+- **Vault API keys for Codex and Claude Code chats** (#6939). Under
+  **Tools → Response options → Authentication**, a local chat can use an
+  OpenAI key for Codex or an Anthropic key for Claude Code from Vault.
+  Replacing or removing the key applies from the next turn.
+- **A code block in the message box** (#7124). Text between ``` fences
+  shows as one container while you type.
+- **Diffs in the Coding Desk viewer** (#6949). A changed file opens as its
+  diff, with Diff and Source to switch, and a session with unviewed changes
+  opens on the first one.
+- **Workflows in Routines can be reopened and edited** (#6964, #6965). The
+  builder edits connections, reorders steps and never overwrites a newer
+  draft. Activating a scheduled workflow needs a review of its runtime,
+  schedule, authority and effects (#6989).
+- **iOS follow-ups ask the desktop** (#7052). Cave verifies saved replies
+  through the local Coven daemon, and every iOS continuation needs a
+  desktop approval for the exact prompt.
+
+### Changed
+- **The desktop title row is gone** (#7004, #7059). The sidebar's top row
+  holds the sidebar toggle, Back, Forward and search, and clears the macOS
+  traffic lights. Needs you, the notification bell and Enhance move onto the
+  pages they act on. The chat list groups each run of one project's chats,
+  and every chat is a card.
+- **New chat** (#7043, #7068, #7077, #7079, #7089, #7092, #7127). It opens at
+  once and never fails on a background check. Choose a familiar from a
+  carousel of cards, or start with the message. Recent chats show what each
+  needs, and a cut-off title shows more of the opening message. When a chat
+  can't start yet, it says why in plain words and asks rather than warns.
+  The page rests on the Coven crown and uses the pane's full width on narrow
+  windows.
+- **Projects** (#7043, #7129, #7132, #7108). A project's first chat is an
+  invitation with no dead ends. Project settings check the folder before
+  asking to confirm it again, and the folder window opens above the dialog
+  that asked for it.
+- **Thinking levels** (#7043, #7050) are a slider in the composer, and
+  handoffs send from Chat.
+- **Familiar Studio** (#7098, #7118). The familiar's Settings tab is now
+  Studio, with a slim section bar, soft cards and the Coven mark. Memories
+  show as a timeline.
+- **Quieter buttons** (#7119). Main buttons share New chat's quiet tint
+  instead of a solid fill.
+- **Chat** (#7063, #7064, #7067, #7074, #7125, #6938, #6955). The selected
+  familiar follows the open chat. Fixes for a persistent blocker start in a
+  background chat, so you keep your place. A failed reply explains itself in
+  plain words with one action that works. Files a familiar attaches show
+  their sender, actions and readable tables, and a local page card is one
+  calm thing to press. Delete sits last in the chat menu, and the narrow
+  changes panel keeps neighbouring file names apart.
+- **The Coding Desk** (#6928, #6929, #6942, #6950, #6958, #6959, #6979,
+  #7151). The viewer gets about half the desk. On phones, every control is
+  44px, each step gets half the screen, and the terminal is the fourth step.
+  The PR state stays consistent after a merge, review actions have distinct
+  names, and returning to the tab reads the change list once.
+- **Research** (#6956, #6981, #6924, #6961, #6962) pins Research v0.2.3.
+  Desk labels follow the type scale, Publish stays pending until something
+  is published, and podcast transcripts name their voices.
+- **A lighter, faster app** (#6991, #6992, #6993, #6995, #6996, #6997,
+  #6998, #7007, #7039, #7048, #7054, #7103, #7105, #7114, #7120, #7126,
+  #7131, #7133, #7137). Startup imports run in parallel, the server bundle is
+  58% smaller, streaming replies no longer re-render the page, search uses
+  SQLite indexes, polling spawns far fewer processes, and the core surfaces
+  compile without React Compiler bailouts.
+
+### Fixed
+- **The chat page froze** on a reply section that began with a page card,
+  or a message that started with `/` and had a second line (#7135).
+- **A chat could take minutes to open** while its text waited behind the
+  page's other requests (#7137).
+- **A pending chat launched twice** (#7060).
+- **Cave started from a Claude Code terminal** refused every chat. Its
+  variables no longer reach Coven or familiars (#6953).
+- **Creating a project on the desktop** failed for a direct loopback
+  session (#6941).
+- **Routines** shows missing Codex replies in run logs (#7020) and keeps a
+  partial automation feed marked stale (#7102).
+- **The familiar picker** stays clickable across queue rows (#7035).
+- **A first familiar that can't load** explains how to recover (#7109).
+- **Linux on Wayland or NVIDIA** applies WebKitGTK's rendering workaround
+  itself, instead of lagging or showing a blank window (#7015).
+
+### Security
+- **Every marketplace tool server launches an exact, reviewed version**,
+  and two servers with unfixed flaws are withdrawn with the reason shown
+  (#7083).
+- Code scanning fixes in CI workflows: #6954, #6971, #6976, #6980, #6985,
+  #6987, #6988, #7011, #7022, #7027, #7031, #7042, #7099.
+
+### Internal
+- CI, tooling and tests: #6926, #6932, #6933, #6934, #6935, #6936, #6937,
+  #6943, #6944, #6957, #6990, #6999, #7019, #7021, #7026, #7028, #7029,
+  #7030, #7036, #7071, #7072, #7084, #7085, #7086, #7088, #7090, #7093,
+  #7094, #7097, #7113, #7115, #7122, #7153.
+- Refactors: #7008, #7009, #7037, #7038, #7044.
+- Psyche: a pinned, read-only observation kit and adapter with no UI
+  (#7046, #7047).
+- Docs and repository size: #6945, #7003, #7032, #7045.
 
 ## [0.5.25] - 2026-12-11
 

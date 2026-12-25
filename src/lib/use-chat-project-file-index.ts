@@ -61,6 +61,23 @@ function fetchProjectFileIndex(root: string, familiarId: string): Promise<Projec
   return pending;
 }
 
+/** How long Send may wait for a project's file list before going on without it. */
+const FILE_CHECK_TIMEOUT_MS = 8_000;
+
+/** The files `paths` names that a project has, or null when it can't be told (#7104). */
+export async function filesInProject(root: string, familiarId: string, paths: readonly string[]): Promise<string[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), FILE_CHECK_TIMEOUT_MS); });
+  const index = await Promise.race([
+    Promise.resolve(readCachedFileIndex(root, familiarId) ?? fetchProjectFileIndex(root, familiarId)),
+    late,
+  ]);
+  clearTimeout(timer);
+  if (!index?.repo) return null;
+  const files = new Set(index.files);
+  return paths.filter((path) => files.has(path));
+}
+
 /** Keep a reader's last completed project index across thread switches with 60s SWR caching. */
 export function useChatProjectFileIndex(root: string | null, familiarId: string) {
   const cached = readCachedFileIndex(root, familiarId);

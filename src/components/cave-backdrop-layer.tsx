@@ -71,6 +71,11 @@ export function CaveBackdropLayer({
   const accentShowing =
     effectiveEnabled && !scenicStyle && effectiveUrl === null && accentWash !== null;
 
+  // Something is really on screen. A picture that is missing or still loading
+  // leaves the panes solid, so the start page keeps its Coven crown.
+  const showing =
+    effectiveEnabled && prefs.intensity > 0 && (scenicStyle !== null || effectiveUrl !== null || accentShowing);
+
   // Push prefs + image to <html>; re-fit the accent when the mode flips.
   // While the familiar's own image shows, the generic image's sampled accent
   // seed is suppressed — the familiar's accent (Look tab) governs its color.
@@ -90,12 +95,14 @@ export function CaveBackdropLayer({
   // opaque panes (shell-root/detail, chat roots) go translucent only then.
   useEffect(() => {
     const root = document.documentElement;
-    if (effectiveEnabled && active) root.dataset.backdropOn = "1";
+    // An accent wash is a tint, not a picture: the start page's crown rests on it.
+    if (showing && active && accentShowing) root.dataset.backdropOn = "wash";
+    else if (showing && active) root.dataset.backdropOn = "1";
     else delete root.dataset.backdropOn;
     return () => {
       delete root.dataset.backdropOn;
     };
-  }, [effectiveEnabled, active]);
+  }, [showing, accentShowing, active]);
 
   if (!effectiveEnabled) return null;
   return (

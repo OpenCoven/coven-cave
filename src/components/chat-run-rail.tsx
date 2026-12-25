@@ -8,23 +8,30 @@
  * The plan can appear before any tool calls have been made.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import {
+  runRailCommandPreview,
   runRailDuration,
   runRailModel,
+  runRailSegmentLabel,
+  runRailTickLabel,
   runRailTicks,
   type RunRailModel,
+  type RunRailNow,
 } from "@/lib/chat-run-rail";
+import { copyText } from "@/lib/clipboard";
+import { useAnnouncer } from "@/components/ui/live-region";
 import { latestChatPlan, type ChatPlan } from "@/lib/chat-visible-plan";
 import { MarkdownBlock } from "@/components/message-bubble";
+import { Button } from "@opencoven/ui/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Modal } from "@/components/ui/modal";
 import type { InstrumentTurn } from "@/lib/chat-thread-instruments";
 
 /** A live call's elapsed time moves every second. */
 const LIVE_TICK_MS = 1000;
-/** Nothing running: the only live readout left is the OPEN age, which changes
+/** Nothing running: the only live readout left is the Chat open age, which changes
  *  by the minute once a session is an hour old. Ticking that at 1s would
  *  re-render an idle transcript 60x more often for an identical string. */
 const IDLE_TICK_MS = 60_000;
@@ -87,23 +94,76 @@ function Counters({ model }: { model: RunRailModel }) {
   // measured. The frame's DONE/LEFT/FAILED counts steps against a plan that no
   // harness reports, and LEFT is omitted entirely — with nothing declaring a
   // total, "how many remain" would be invented.
+  //
+  // #6927 item 8: zeros stay in place but recede, and an unknown outcome is a
+  // counter of its own when there is one, rather than a loose line below.
+  const counters: Array<{ key: string; count: number; label: string; tone?: "failed" | "unknown" }> = [
+    { key: "done", count: model.done, label: "done" },
+    { key: "running", count: model.running, label: "running" },
+    { key: "failed", count: model.failed, label: "failed", tone: "failed" },
+    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "no result", tone: "unknown" as const }] : []),
+  ];
   return (
     <div className="cave-runrail__counters">
-      <div className="cave-runrail__counter">
-        <span className="cave-runrail__count">{model.done}</span>
-        <span className="cave-runrail__countlabel">done</span>
-      </div>
-      <div className="cave-runrail__counter">
-        <span className="cave-runrail__count">{model.running}</span>
-        <span className="cave-runrail__countlabel">running</span>
-      </div>
-      <div
-        className={`cave-runrail__counter${model.failed > 0 ? " cave-runrail__counter--failed" : ""}`}
-      >
-        <span className="cave-runrail__count">{model.failed}</span>
-        <span className="cave-runrail__countlabel">failed</span>
-      </div>
+      {counters.map((counter) => (
+        <div
+          key={counter.key}
+          className={`cave-runrail__counter${counter.count === 0 ? " cave-runrail__counter--zero" : counter.tone ? ` cave-runrail__counter--${counter.tone}` : ""}`}
+        >
+          <span className="cave-runrail__count">{counter.count}</span>
+          <span className="cave-runrail__countlabel">{counter.label}</span>
+        </div>
+      ))}
     </div>
+  );
+}
+
+/** The last step's command: its first line, with the full text behind a
+ *  disclosure and a Copy button (#6927 item 10). Redaction happens upstream,
+ *  in the tool input itself, so preview, full text and copy all show the same
+ *  already-redacted command. */
+function StepCommand({ name, command, kind }: { name: string; command: string; kind: RunRailNow["kind"] }) {
+  const { preview, truncated } = runRailCommandPreview(command);
+  const [expanded, setExpanded] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
+  const { announce } = useAnnouncer();
+  const text = command.trim();
+  const copyStep = () => {
+    void copyText(text).then((ok) => {
+      setCopy(ok ? "copied" : "failed");
+      announce(ok ? `${kind === "command" ? "Command" : "Step"} copied` : `Couldn't copy the ${kind}`, ok ? "polite" : "assertive");
+      if (settle.current) clearTimeout(settle.current);
+      settle.current = setTimeout(() => setCopy("idle"), 1500);
+    });
+  };
+  const copyLabel = copy === "copied" ? `Copied ${kind}` : copy === "failed" ? `Couldn't copy the ${kind}` : `Copy ${kind}`;
+  return (
+    <>
+      <span className="cave-runrail__tool">{name}</span>
+      <span className="cave-runrail__command">{expanded ? text : preview}</span>
+      <span className="cave-runrail__command-actions">
+        {truncated ? (
+          <Button
+            variant="ghost"
+            density="compact"
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? "Show first line" : `Show full ${kind}`}
+          </Button>
+        ) : null}
+        <IconButton
+          icon={copy === "copied" ? "ph:check" : copy === "failed" ? "ph:warning" : "ph:copy"}
+          size="xs"
+          aria-label={copyLabel}
+          title={copyLabel}
+          onClick={copyStep}
+        />
+      </span>
+    </>
   );
 }
 
@@ -112,6 +172,12 @@ function PlanBody({ plan }: { plan: ChatPlan }) {
   return <ol className="chat-plan-steps">{plan.steps.map((step, index) => (
     <li key={index}>{step.label}{step.status && <small>{step.status}</small>}</li>
   ))}</ol>;
+}
+
+function chatStartedTitle(createdAt: string | undefined): string | undefined {
+  const started = createdAt ? new Date(createdAt) : null;
+  if (!started || Number.isNaN(started.getTime())) return undefined;
+  return `Chat started ${started.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`;
 }
 
 export function ChatActivityMap({
@@ -160,9 +226,9 @@ export function ChatActivityMap({
       </>)}
       {model.calls > 0 && wide && <>
         <Counters model={model} />
-        {model.requested || model.rejected || model.cancelled || model.unknown ? (
+        {model.requested || model.rejected || model.cancelled ? (
           <p className="cave-runrail__trailing">
-            {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : "", model.unknown ? `${model.unknown} outcome unknown` : ""].filter(Boolean).join(" · ")}
+            {[model.requested ? `${model.requested} requested` : "", model.rejected ? `${model.rejected} rejected` : "", model.cancelled ? `${model.cancelled} cancelled` : ""].filter(Boolean).join(" · ")}
           </p>
         ) : null}
 
@@ -181,14 +247,14 @@ export function ChatActivityMap({
                   segment.status === "error" ? " cave-runrail__seg--error" : ""
                 }`}
                 style={{ flexGrow: segment.ratio }}
-                title={`${segment.category} · ${runRailDuration(segment.durationMs) ?? "—"}`}
+                title={runRailSegmentLabel(segment)}
               />
             ))}
           </div>
           {ticks.length ? (
             <div className="cave-runrail__axis" aria-hidden>
               {ticks.map((tick, i) => (
-                <span key={i}>{runRailDuration(tick)}</span>
+                <span key={i}>{runRailTickLabel(tick)}</span>
               ))}
             </div>
           ) : null}
@@ -197,15 +263,19 @@ export function ChatActivityMap({
         {/* ── TOOL MIX ── the same calls, grouped by category */}
         <section className="cave-runrail__panel">
           <PanelHead label="Tool mix" trailing={`${model.calls} ${model.calls === 1 ? "call" : "calls"}`} />
-          <div className="cave-runrail__mixbar" aria-hidden>
-            {model.mix.map((row) => (
-              <span
-                key={row.category}
-                className={`cave-runrail__seg cave-runrail__seg--${row.category}`}
-                style={{ flexGrow: row.ratio }}
-              />
-            ))}
-          </div>
+          {/* One category fills the whole bar and only repeats the legend
+              (#6927 item 9); the bar earns its place from two categories up. */}
+          {model.mix.length > 1 ? (
+            <div className="cave-runrail__mixbar" aria-hidden>
+              {model.mix.map((row) => (
+                <span
+                  key={row.category}
+                  className={`cave-runrail__seg cave-runrail__seg--${row.category}`}
+                  style={{ flexGrow: row.ratio }}
+                />
+              ))}
+            </div>
+          ) : null}
           <ul className="cave-runrail__legend">
             {model.mix.map((row) => (
               <li key={row.category}>
@@ -228,18 +298,20 @@ export function ChatActivityMap({
                 model.now.heading === "Stopped at" ? " cave-runrail__now--error" : ""
               }${model.now.heading === "Doing now" ? " cave-runrail__now--live" : ""}`}
             >
-              {/* The command when the call carried one; otherwise the tool's own
-                  name, which is always known — never an empty box. */}
-              {model.now.command ?? model.now.name}
+              {/* The command when the call carried one; otherwise the action
+                  on its own, which is always known — never an empty box. */}
+              {model.now.command ? <StepCommand key={model.now.id} name={model.now.name} command={model.now.command} kind={model.now.kind} /> : model.now.name}
             </div>
           </section>
         ) : null}
 
+        {/* "Chat open", not a bare "open": this is the conversation's age, not
+            a run's (#6927 item 11). The start time is the tooltip. */}
         {openLabel ? (
-          <div className="cave-runrail__foot">
-            <span className="cave-runrail__label">open</span>
-            <span className="cave-runrail__trailing">{openLabel}</span>
-          </div>
+          <p className="cave-runrail__foot" title={chatStartedTitle(conversationCreatedAt)}>
+            <span className="cave-runrail__label">Chat open</span>
+            <time className="cave-runrail__trailing" dateTime={conversationCreatedAt}>{openLabel}</time>
+          </p>
         ) : null}
       </>}
     </aside>

@@ -1,6 +1,6 @@
 {
   "name": "sequential-thinking",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Structured reasoning support through the MCP reference Sequential Thinking server.",
   "author": {
     "name": "OpenCoven"
@@ -40,6 +40,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@modelcontextprotocol/server-sequential-thinking@2.2.0"
       ],
       "type": "stdio"

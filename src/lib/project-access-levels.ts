@@ -26,15 +26,19 @@ export type ProjectPermissionSurface =
   | "file-write"
   | "project-api"
   | "mobile"
-  | "project-picker";
+  | "project-picker"
+  | "project-sources";
 
 /**
  * Surfaces that require "write" access. Everything else — including chat and
  * session-launch — needs only "read": an agent running in a read project is
  * still constrained by these file/shell API chokepoints when it tries to
  * mutate, which is exactly the boundary this split hardens.
+ *
+ * Project sources are the project's shared familiar knowledge base, and are
+ * kept for familiars with Full access only: reading them needs write too.
  */
-const WRITE_SURFACES: ReadonlySet<ProjectPermissionSurface> = new Set(["file-write", "shell"]);
+const WRITE_SURFACES: ReadonlySet<ProjectPermissionSurface> = new Set(["file-write", "shell", "project-sources"]);
 
 export function requiredAccessLevel(surface: ProjectPermissionSurface): ProjectAccessLevel {
   return WRITE_SURFACES.has(surface) ? "write" : "read";

@@ -1,4 +1,5 @@
 import { invalidateChatAccess, subscribeChatAccessInvalidation } from "./chat-access-invalidation.ts";
+import { stoppedReplyText } from "./chat-stopped-reply.ts";
 import type { ChatReasoningBlock } from "./chat-reasoning-blocks.ts";
 import { settleToolObservations, type ToolStatus } from "./chat-tool-state.ts";
 import type { ToolActivity } from "./chat-activity.ts";
@@ -161,7 +162,7 @@ export function mapConversationHistoryTurns(rawTurns: ConversationHistoryTurn[],
       id: turn.id,
       parentId: turn.parentId,
       role: turn.role,
-      text: turn.text,
+      text: turn.role === "assistant" ? stoppedReplyText(turn.text, turn.cancelled === true) : turn.text,
       attachments: turn.attachments,
       reasoning: turn.reasoning,
       reasoningBlocks: turn.reasoningBlocks,

@@ -1542,7 +1542,7 @@ export function GrimoireGraphView({
                   <button
                     type="button"
                     onClick={() => openNode(selected)}
-                    className="focus-ring inline-flex items-center gap-1 rounded-md bg-[var(--accent-presence)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]"
+                    className="focus-ring cave-action-primary inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[length:var(--text-xs)] font-medium"
                   >
                     <Icon name="ph:arrow-square-out" width={12} aria-hidden />
                     Open

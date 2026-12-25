@@ -28,6 +28,7 @@ import { sanitizeGithubObjectSha } from "@/lib/github-object-sha";
 import { parseGitHubDiffRevision } from "@/lib/github-review";
 import { assertCurrentGitHubRevision, GitHubRevisionError } from "@/lib/server/github-review-revision";
 import { branchPrCache } from "@/lib/branch-pr-context";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import { ambiguousWrite, isAmbiguousWriteStatus, isRecord, writeThrew, upstreamFailureResponse } from "@/lib/server/upstream-answer";
 
@@ -115,6 +116,9 @@ export async function POST(req: Request) {
       // The request may have reached GitHub before this failed; only a
       // write that provably never left is a plain, retryable failure (#6369).
       return writeThrew("GitHub", "merge", e, "failed to merge");
+    } finally {
+      // Merging also closes the issues the pull request names.
+      clearQueueLists({ repository: repo });
     }
     // A 5xx after GitHub received the write leaves its outcome unknown (#6369).
     if (isAmbiguousWriteStatus(res.status)) return ambiguousWrite("GitHub", "merge");

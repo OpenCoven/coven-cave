@@ -2,7 +2,12 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ChatActivityMap } from "./chat-run-rail";
+import { copyText } from "@/lib/clipboard";
 import type { InstrumentTurn } from "@/lib/chat-thread-instruments";
+
+vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn(async () => true) }));
+const announce = vi.hoisted(() => vi.fn());
+vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce }) }));
 
 let root: ReactTestRenderer | undefined;
 let row: { clientWidth: number };
@@ -61,4 +66,53 @@ test("without ResizeObserver the first tool still measures the available width",
   vi.stubGlobal("ResizeObserver", undefined);
   render([]); render(turns);
   expect(narrow()).toBe(true);
+});
+
+const step = (id: string, input = JSON.stringify({ command: "first line\nsecond line" }), name = "Bash"): InstrumentTurn[] => [{
+  id: "reply", role: "assistant", text: "", createdAt: "2026-10-04T04:00:00Z", tools: [{ id, name, status: "ok", input, durationMs: 20 }],
+}];
+const button = (label: string) => root!.root.findAll((node: { type: unknown; props: Record<string, unknown> }) =>
+  node.type === "button" && (node.props["aria-label"] === label || [node.props.children].flat(3).includes(label)))[0];
+const press = async (label: string) => { await act(async () => { button(label).props.onClick({}); }); };
+
+test("the next step starts collapsed and uncopied, even when it runs the same command", async () => {
+  row.clientWidth = 1400; render(step("one"));
+  await press("Show full command");
+  await press("Copy command");
+  expect(button("Show first line")).toBeTruthy();
+  expect(button("Copied command")).toBeTruthy();
+  render(step("two"));
+  expect(button("Show full command")).toBeTruthy();
+  expect(button("Copy command")).toBeTruthy();
+});
+
+test("copying again keeps the confirmation up for its full time", async () => {
+  vi.useFakeTimers();
+  try {
+    row.clientWidth = 1400; render(step("one"));
+    await press("Copy command");
+    act(() => { vi.advanceTimersByTime(1000); });
+    await press("Copied command");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(button("Copied command")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(button("Copy command")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a copy that didn't land never says it did", async () => {
+  vi.mocked(copyText).mockResolvedValueOnce(false);
+  row.clientWidth = 1400; render(step("one"));
+  await press("Copy command");
+  expect(button("Copied command")).toBeFalsy();
+  expect(button("Couldn't copy the command")).toBeTruthy();
+  expect(announce).toHaveBeenLastCalledWith("Couldn't copy the command", "assertive");
+});
+
+test("a file or a search isn't called a command", () => {
+  row.clientWidth = 1400; render(step("read", JSON.stringify({ file_path: "/repo/a.md" }), "Read"));
+  expect(button("Copy step")).toBeTruthy();
+  expect(button("Copy command")).toBeFalsy();
 });

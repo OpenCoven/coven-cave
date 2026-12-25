@@ -131,6 +131,12 @@ assert.match(
   "Progress and tool rows should render durations through a shared null-safe helper",
 );
 
+assert.match(
+  source,
+  /function ToolDurationText[\s\S]*const duration = durationMs \? formatBatchDuration\(durationMs\) : "";[\s\S]*return duration \?/,
+  "A tool call never reads 0s: zero there means nothing was measured",
+);
+
 // The counts live in ONE place now (cave-dkdev): RunActivityStrip. ProgressGroup
 // used to render its own copy of the same chips one row below them, which is
 // why this pluralization previously had two call sites to keep in step.
@@ -187,7 +193,7 @@ assert.match(
 
 assert.match(
   source,
-  /AbortError[\s\S]*lifecycle: "cancelled"/,
+  /function settleStoppedTurn\(turn: Turn\): Turn \{[\s\S]*?lifecycle: "cancelled"[\s\S]*?AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)[\s\S]*AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)/,
   "Cancelled sends should leave an explicit cancelled lifecycle in the transcript",
 );
 

@@ -315,7 +315,7 @@ function FamiliarPicker({
         type="button"
         onClick={() => void handleSubmit()}
         disabled={!selected || busy}
-        className="mt-1 rounded-md bg-[var(--accent-presence)] px-3 py-1.5 text-[length:var(--text-sm)] font-medium text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="cave-action-primary mt-1 rounded-md px-3 py-1.5 text-[length:var(--text-sm)] font-medium disabled:opacity-40"
       >
         {busy
           ? "Working…"

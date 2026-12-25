@@ -167,6 +167,32 @@ export type MarketplaceInstallationState = {
 
 export type InstalledMap = Record<string, MarketplaceInstallationState>;
 
+/** How an installed tool server's launch compares with the one it was
+ *  installed with. Cave never writes a runtime's config: a person copies the
+ *  command, and a copied command keeps running as it was (#7149). */
+export type LaunchChange = {
+  /** The version recorded when it was installed. */
+  from: string;
+  /** The version Cave offers now. */
+  to: string;
+  /** False when the installed version's package isn't on this machine, so
+   *  Cave can't compare the two commands. */
+  known: boolean;
+};
+
+/** What to tell someone whose copied command may be out of date. */
+export function launchChangeCopy(change: LaunchChange): { title: string; detail: string } {
+  return change.known
+    ? {
+      title: `Command changed in ${change.to}`,
+      detail: `A command you copied for ${change.from} still runs the old one. Copy it again from Familiar › MCP.`,
+    }
+    : {
+      title: `Updated to ${change.to}`,
+      detail: `Its command may have changed since ${change.from}. Copy it again from Familiar › MCP to be sure.`,
+    };
+}
+
 export type PluginKind = "api" | "mcp" | "skill" | "prompt" | "craft" | "knowledge-pack";
 
 export function pluginKindPresentation(kind: PluginKind, surface: "card" | "detail"): { icon: IconName; label: string } {
@@ -199,6 +225,9 @@ export type MarketplacePlugin = {
   /** Persisted install/verification metadata. Legacy records omit Craft fields. */
   installation?: MarketplaceInstallationState;
   updateAvailable: boolean;
+  /** Set when an installed tool server's launch differs from the one it was
+   *  installed with, so a command copied then is out of date (#7149). */
+  launchChange?: LaunchChange;
   requiresSetup: boolean;
   available: boolean;
   /** Set when the Marketplace no longer offers this entry. */

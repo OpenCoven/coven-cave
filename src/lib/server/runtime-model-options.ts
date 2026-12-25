@@ -18,6 +18,7 @@ import { listGrokModels } from "./grok-models.ts";
 import { listAgyModelInventory } from "./agy-models.ts";
 import { cleanAgyEfforts } from "../agy-models.ts";
 import { cleanThinkingLevels, isThinkingLevel } from "../thinking-levels.ts";
+import { cleanRuntimeSpeeds } from "../runtime-speeds.ts";
 import {
   listHermesModelInventory,
   listHermesModels,
@@ -77,12 +78,14 @@ function sanitizeModels(
       : EFFORT_REPORTING_RUNTIMES.has(runtime) ? cleanThinkingLevels(option.efforts) : undefined;
     const defaultEffort = efforts && isThinkingLevel(option.defaultEffort) && efforts.includes(option.defaultEffort)
       ? option.defaultEffort : undefined;
+    const speeds = runtime === "codex" ? cleanRuntimeSpeeds(option.speeds) : undefined;
     models.set(id, {
       id,
       label,
       ...(configuredModelId && configuredModelId !== id ? { configuredModelId } : {}),
       ...(efforts ? { efforts } : {}),
       ...(defaultEffort ? { defaultEffort } : {}),
+      ...(speeds?.length ? { speeds } : {}),
       ...(option.runtimeDefault === true && EFFORT_REPORTING_RUNTIMES.has(runtime) ? { runtimeDefault: true } : {}),
     });
   }
@@ -155,6 +158,15 @@ export function lastReportedRuntimeModels(
 ): RuntimeModelOption[] | undefined {
   return lastReportedModels.get(reportedKey(canonicalHarnessId(runtime), familiarId))
     ?.map((model) => ({ ...model, ...(model.efforts ? { efforts: [...model.efforts] } : {}) }));
+}
+
+/** The model this runtime lists as its current default, or null when it lists
+ * none. Uses the last list when there is one, so a send rarely waits. */
+export async function listedRuntimeDefaultModel(runtime: string, familiarId?: string | null): Promise<string | null> {
+  const models = lastReportedRuntimeModels(runtime, familiarId)
+    ?? (await listRuntimeModelInventory(runtime, familiarId).catch(() => null))?.models
+    ?? [];
+  return models.find((model) => model.runtimeDefault)?.id ?? null;
 }
 
 function rememberReportedModels(runtime: string, familiarId: string | null | undefined, models: RuntimeModelOption[]): void {

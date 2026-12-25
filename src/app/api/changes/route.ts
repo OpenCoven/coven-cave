@@ -14,6 +14,7 @@ import { isCheckpointName, parseNumstatZ, parsePorcelainZ, planRevert, type Chan
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import { branchPrCache } from "@/lib/branch-pr-context";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import {
   canvasCommitRequiresDefaultBranch,
   exactBranchPushRef,
@@ -37,6 +38,7 @@ import { createdPullRequestUrl, ghHostState, isGitHubRemoteUrl, prCreateArgs, re
 import { githubCliSpawnEnvAsync, scrubSidecarInternalEnv } from "@/lib/coven-bin";
 import { assertMobileGitWriteAllowed, projectAccessDeniedBody } from "@/lib/server/project-permission-requests";
 import { ProjectAccessDeniedError } from "@/lib/project-permissions";
+import { changeStaged, isStagedAction, readStaged, type StagedAction } from "@/lib/server/staged-changes";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +60,9 @@ const DEV_NULL = os.devNull;
  * POST { projectRoot, action: "delete-checkpoint", checkpoint } → remove a snapshot
  * POST { projectRoot, action: "switch-branch", branch } → git switch (chat's branch menu)
  * POST { projectRoot, action: "create-worktree", branch, baseRef? } → .worktrees/<branch>
+ * GET  ?projectRoot=<abs>&staged=1[&path=<rel>&side=staged|unstaged] → staged and unstaged
+ *        files, or one side's diff (#7104); POST "stage", "unstage", "commit-staged" and
+ *        "name-branch" act on them. See @/lib/server/staged-changes.
  *
  * Security posture: every git invocation goes through execFile with an
  * argument array — no shell, so paths are never string-interpolated into a
@@ -948,6 +953,13 @@ export async function GET(req: NextRequest) {
         truncated,
       });
     }
+    if (req.nextUrl.searchParams.get("staged") !== null) {
+      const answer = await readStaged(
+        stagedWhere(root.repoRoot, projectRoot, req.nextUrl.searchParams.get("familiarId")),
+        filePath === null ? null : { path: filePath, side: req.nextUrl.searchParams.get("side") },
+      );
+      return NextResponse.json(answer.body, { status: answer.status });
+    }
     if (wantPr !== null) return await branchPr(root.repoRoot);
     if (wantRemote !== null) return await originRemoteUrl(root.repoRoot);
     if (wantBranches !== null) return await listBranches(root.repoRoot);
@@ -961,6 +973,16 @@ export async function GET(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
+}
+
+/** Where the chat's stage and commit actions work (#7104). */
+function stagedWhere(repoRoot: TrustedRepoRoot, projectRoot: string, familiarId: unknown) {
+  return {
+    repoRoot,
+    projectRoot,
+    familiarId: typeof familiarId === "string" && familiarId.trim() ? familiarId.trim() : null,
+    contained: (relPath: string) => resolveContainedFile(repoRoot, relPath) !== null,
+  };
 }
 
 /** Origin remote URL for the repo, normalized to a canonical GitHub HTTPS URL
@@ -1075,7 +1097,7 @@ type PostBody = {
   confirmUntracked?: boolean;
   /** The reverted row's version, as the user reviewed it (#5795). */
   expectedChangeVersion?: string;
-  action?: "revert" | "checkpoint" | "restore-checkpoint" | "delete-checkpoint" | "commit" | "create-pr" | "switch-branch" | "create-worktree";
+  action?: "revert" | "checkpoint" | "restore-checkpoint" | "delete-checkpoint" | "commit" | "create-pr" | "switch-branch" | "create-worktree" | StagedAction;
   checkpoint?: string;
   message?: string;
   title?: string;
@@ -1085,6 +1107,8 @@ type PostBody = {
   expectedBranch?: string;
   expectedHead?: string;
   requireDefaultBranch?: boolean;
+  token?: string;
+  familiarId?: string;
   branch?: string;
   baseRef?: string;
 };
@@ -1125,6 +1149,10 @@ export async function POST(req: NextRequest) {
 
 async function postAction(root: { repoRoot: TrustedRepoRoot }, body: PostBody): Promise<NextResponse> {
   const action = body.action ?? "revert";
+  if (isStagedAction(action)) {
+    const answer = await changeStaged(stagedWhere(root.repoRoot, body.projectRoot ?? root.repoRoot, body.familiarId), action, body);
+    return NextResponse.json(answer.body, { status: answer.status });
+  }
   if (action === "checkpoint") {
     // Under the repository lock (#5795): its pruning could remove the
     // checkpoint a queued restore names.
@@ -1536,6 +1564,9 @@ async function postAction(root: { repoRoot: TrustedRepoRoot }, body: PostBody): 
           return NextResponse.json({ ok: true, url: existing, branch, base, existed: true });
         }
         return NextResponse.json({ ok: false, error: `gh pr create failed: ${detail}` }, { status: 502 });
+      } finally {
+        // It can open in origin's parent, so every repository's list is dropped.
+        clearQueueLists({}, ["pull-requests"]);
       }
       } catch (err) {
         return NextResponse.json({ ok: false, error: stderrOf(err) }, { status: 500 });

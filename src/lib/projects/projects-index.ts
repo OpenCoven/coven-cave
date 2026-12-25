@@ -32,6 +32,9 @@ export type ProjectIndexRow<P extends IndexProject = IndexProject> = {
   repoSlug: string | null;
   /** The root as shown: the home folder reads `~`. */
   displayRoot: string;
+  /** The root as a row shows it: its head and last two folders, so the
+   *  folder's own name never truncates away (issue 7164). */
+  shortRoot: string;
 };
 
 export const INDEX_FILTERS = ["all", "active", "needs", "quiet"] as const;
@@ -83,6 +86,15 @@ export function displayProjectRoot(root: string): string {
   return normalized.replace(/^(?:[A-Za-z]:)?\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
 }
 
+/** A display root past three folders keeps its head (`~`, `/` or a drive) and
+ *  its last two folders: `~/…/OpenCoven/coven-cave`. */
+export function shortProjectRoot(root: string): string {
+  const display = displayProjectRoot(root).replace(/\/+$/, "") || "/";
+  const [head, ...rest] = display.split("/");
+  if (rest.length <= 3) return display;
+  return [head, "…", ...rest.slice(-2)].join("/");
+}
+
 /** Two-letter monogram from a project's first two words. */
 export function projectInitials(name: string): string {
   const words = name.trim().split(/[\s\-_]+/).filter(Boolean);
@@ -106,6 +118,7 @@ export function buildIndexRows<P extends IndexProject>(args: {
       pinned: args.pins.has(project.id),
       repoSlug: gitHubRepoSlug(project.repoUrl),
       displayRoot: displayProjectRoot(project.root),
+      shortRoot: shortProjectRoot(project.root),
     };
   });
 }
@@ -240,6 +253,17 @@ export const EMPTY_FILTER_REASONS: Record<Exclude<IndexFilter, "all">, string> =
   needs: "Nothing needs you right now.",
   quiet: "Every project has seen work lately.",
 };
+
+/**
+ * The status tabs worth showing (issue 7164): All, then each state that some
+ * but not every project is in, judged over the whole registry so the bar
+ * keeps its shape while you type. The tab you are on always stays.
+ */
+export function visibleIndexFilters(registry: Readonly<Record<IndexFilter, number>>, selected: IndexFilter): IndexFilter[] {
+  return INDEX_FILTERS.filter(
+    (id) => id === "all" || id === selected || (registry[id] > 0 && registry[id] < registry.all),
+  );
+}
 
 export function filterTabDisabled(id: IndexFilter, count: number, selected: IndexFilter): boolean {
   return id !== "all" && id !== selected && count === 0;

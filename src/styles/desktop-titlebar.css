@@ -84,9 +84,15 @@
   }
   /* A backdrop image is fixed above this row's paint, so the lip and the
      floor's corner notches would show it. This overlay has the floor's shape
-     and paints only outside it, in the column's tone. */
+     and paints only outside it, in the column's tone. Hosting it lifts the row
+     over the image, so the row and its floor paint nothing here: the overlay,
+     the side panes and the gutter strips (backdrop.css) own that chrome. */
   html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column {
     position: relative;
+    background: transparent;
+  }
+  html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column > .shell-frame__main {
+    background: transparent;
   }
   html[data-backdrop-on]:not([data-tauri-titlebar]) .shell-frame__row--column::after {
     content: "";
@@ -120,8 +126,9 @@
   }
 
   /* No title row: a thin strip along the window's top edge still drags, and
-     its corner covers the space the traffic lights keep above the familiar
-     column. The sidebar's own top row is the main handle (Shell's navHead). */
+     its corner covers only the space kept above the familiar column, so it
+     never sits over the first avatar. The sidebar's own top row is the main
+     handle (Shell's navHead). */
   :root[data-tauri-titlebar] .shell-window-titlebar {
     display: block;
     height: var(--shell-window-inset);
@@ -135,7 +142,7 @@
     position: absolute;
     inset: 0 auto auto 0;
     width: calc(var(--space-12) + var(--space-3));
-    height: var(--shell-native-titlebar-height);
+    height: var(--shell-column-start);
   }
 
   :root[data-tauri-titlebar] .shell-window-titlebar__rail {
@@ -232,7 +239,9 @@
   html[data-backdrop-on] .shell-compact-nav {
     position: relative;
     z-index: 1;
-    box-shadow: 0 0 0 var(--space-2) var(--shell-floor);
+    /* Spread past the gutter, clipped back to it: a spread as thin as the
+       gutter rounds off before the corners and lets the image through. */
+    box-shadow: 0 0 0 var(--space-4) var(--shell-floor);
     clip-path: inset(calc(var(--space-2) * -1) 0);
   }
   /* Light surfaces need less push to read as recessed. */
@@ -268,15 +277,26 @@
   }
   /* The window has no title row, so the sidebar carries its controls: the
      toggle, back and forward, and search at the far end. The toggle sits on
-     the same icon axis open or closed, and the row clears the traffic lights
-     on macOS. */
+     the same icon axis open or closed.
+     On macOS the traffic lights sit 9 to 23px from the window's top edge and
+     end 69px from its left one. The familiar column is under them, so it
+     alone starts lower, and only while they show. The sidebar beside it
+     starts at the top; without the column it is under the lights and clears
+     them itself. */
   :root {
     --shell-lights-clearance: 0px;
   }
   :root[data-tauri-titlebar] {
     --shell-lights-clearance: calc(var(--shell-native-titlebar-height) - var(--shell-window-inset));
+    --shell-column-start: var(--space-6);
   }
   :root[data-tauri-titlebar]:is([data-traffic-lights="hidden"], [data-window-fullscreen]) {
+    --shell-lights-clearance: 0px;
+    /* Level with the sidebar's top row: its hairline and padding, plus the
+       list's own top padding, which stands in for the window inset. */
+    --shell-column-start: calc(var(--space-1) + 1px);
+  }
+  :root[data-tauri-titlebar] .shell-frame__row--column {
     --shell-lights-clearance: 0px;
   }
   /* Toasts clear the lip and gutter above the content card, not a band. */
@@ -423,9 +443,12 @@
 
   .shell-compact-nav .sidebar-minimal .sidebar-badge {
     position: absolute;
-    top: 0;
-    right: 0;
-    padding: 0 var(--space-1);
+    /* The 14px icon starts 13px down a 40px row: a 12px badge that sits on the
+       row's top edge clears it. */
+    top: -1px;
+    right: -1px;
+    padding: 0 3px;
+    line-height: 12px;
     background: var(--bg-elevated);
     color: var(--text-primary);
   }

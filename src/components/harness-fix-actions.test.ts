@@ -101,7 +101,7 @@ import { readFile } from "node:fs/promises";
   ].join("\n");
   assert.match(source, /const usageLimit = code === "harness_usage_limit";/, "the strip recognizes the usage-limit code");
   assert.match(source, /const accessReplacesRetry = Boolean\(accessFix\?\.replacesRetry && accessFix\.actions\.length\);\s*const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp\(shown\.code\);/, "a quota failure hides the plain Retry, and so does a read-only-project refusal whose fixes cover every way out (#6445)");
-assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419)");
+assert.match(source, /replacesRetry: Boolean\(fromRefusal\) \|\| accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419); only a read-only project or a described refusal (#7104) replaces it");
   assert.match(
     source,
     /\{open \? \(\s*<div id=\{detailsId\}[\s\S]*?Code: <code>\{shown\.code\}<\/code>/,

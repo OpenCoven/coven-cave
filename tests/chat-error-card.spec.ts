@@ -186,6 +186,82 @@ async function refuseModel(page: Page, { box = "claude", failSwitch = false } = 
   return { ...started, state };
 }
 
+// The saved chat ran Claude Code, but Antigravity refused this send: sign in
+// to the runtime that refused, which the refusal names (#7104).
+test("a signed-out runtime's card signs in to the runtime that refused", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_signed_out", harness: "agy",
+        error: "Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.",
+      } }));
+    },
+  });
+  await expect(card).toContainText("Sign in to continue");
+  await expect(card.getByRole("button", { name: "Sign in to Antigravity CLI", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Sign in to Claude Code", exact: true })).toHaveCount(0);
+});
+
+// A runtime that is installed but won't start: Setup repairs it, like a
+// missing one, and the tip already says so (#7104).
+test("a runtime that failed to start offers Setup", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ contentType: "text/event-stream", body: [
+        { kind: "error", code: "runtime_launch_failed", harness: "codex", message: "Codex CLI failed to start. Check its installation and try again." },
+        { kind: "done", isError: true },
+      ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+    },
+  });
+  await expect(card).toContainText("The runtime couldn’t start");
+  await card.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+});
+
+// The same start failure refused before any turn arrives as a plain JSON
+// refusal; its code still names the fix, so the card offers Setup (#7104).
+test("a runtime refused before any turn offers Setup", async ({ page }) => {
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_coven_missing",
+        error: "Coven CLI was not found in Cave's launch environment. Install or repair @opencoven/cli, restart Cave, and try again." } }));
+    },
+  });
+  await expect(card).toContainText("Coven isn’t installed");
+  await card.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+});
+
+// An Antigravity CLI older than Cave supports is refused before any turn: the
+// card says what it needs and opens its update in Settings (#7104).
+test("an outdated runtime says it needs an update and opens it", async ({ page }) => {
+  const outdated = "Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports. Update it the way it was installed (for Homebrew: `brew upgrade --cask antigravity-cli`), then retry.";
+  const { card } = await crashReply(page, {
+    hold: false,
+    before: async () => {
+      await page.addInitScript(() => { (window as unknown as { passSends: boolean }).passSends = true; });
+      await page.route("**/api/chat/send", (route) => route.fulfill({ status: 409, json: {
+        ok: false, code: "runtime_outdated", harness: "agy", error: outdated,
+      } }));
+    },
+  });
+  await expect(card).toContainText("The runtime needs an update");
+  await expect(card).not.toContainText(/wasn’t sent|HTTP 409|request failed/);
+  await expect(card).toContainText("brew upgrade --cask antigravity-cli");
+  await card.getByRole("button", { name: "Update Antigravity CLI" }).click();
+  await expect(page).toHaveURL(/\/settings#agy$/);
+  // The message waits as this chat's draft for after the update.
+  await page.goBack();
+  await expect(page.getByTestId("chat-main").locator(".cave-composer-input")).toHaveValue("Say hello.", { timeout: 45_000 });
+});
+
 test("a model the chat's runtime can't use offers a runtime that can", async ({ page }, testInfo) => {
   const { chat, card, composer, state } = await refuseModel(page);
   await expect(card).toContainText("This chat’s runtime can’t use that model");

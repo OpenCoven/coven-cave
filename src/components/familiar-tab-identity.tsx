@@ -5,7 +5,7 @@
  * view (skills-page design handoff, cave-moig).
  *
  * About and Roles span the profile. Runtime and Voice share a row when
- * space permits. Contract files expand below the summary. Every fact
+ * space permits. Contract files are listed, not folded away. Every fact
  * shown is a real field from the section model — the design mock's "Summoned"
  * and lifetime session-count facts have no backing field on the Familiar
  * record, so they are deliberately omitted rather than fabricated.
@@ -22,6 +22,7 @@ import Link from "next/link";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Card } from "@opencoven/ui/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RuntimeLogo } from "@/components/runtime-logo";
 import { Icon, type IconName } from "@/lib/icon";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { ContractReport } from "@/lib/familiar-contract";
@@ -89,8 +90,13 @@ function useFamiliarContract(familiarId: string): ContractState {
 
 // ── Shared bits ──────────────────────────────────────────────────────────────
 
-function CardTitle({ children, icon }: { children: ReactNode; icon: IconName }) {
-  return <h2 className="familiar-identity__title"><Icon name={icon} width={16} aria-hidden />{children}</h2>;
+function CardTitle({ children, icon, mark }: { children: ReactNode; icon: IconName; mark?: ReactNode }) {
+  return (
+    <h2 className="familiar-identity__title familiar-tab__card-title">
+      <span className="familiar-tab__tile" aria-hidden>{mark ?? <Icon name={icon} width={16} />}</span>
+      {children}
+    </h2>
+  );
 }
 
 function Fact({ label, value, mono, title }: { label: string; value: string; mono?: boolean; title?: string }) {
@@ -165,11 +171,11 @@ function RuntimeCard({ data }: { data: FamiliarSectionData }) {
   return (
     <Card role="region" className="familiar-tab__card" aria-label="Runtime">
       <div className="familiar-tab__card-head">
-        <CardTitle icon="ph:terminal-window">Runtime</CardTitle>
-        {scanned ? <span className="familiar-tab__card-note font-mono">scanned {scanned}</span> : null}
+        <CardTitle icon="ph:terminal-window" mark={<RuntimeLogo runtime={data.harnessId} size={16} />}>Runtime</CardTitle>
+        {scanned ? <span className="familiar-tab__card-note">Checked {scanned}</span> : null}
       </div>
       <ul className="familiar-tab__facts">
-        <Fact label="Runtime" value={runtimeLabel} mono />
+        <Fact label="Version" value={runtimeLabel} />
         {familiar.model ? <Fact label="Model" value={familiar.model} mono /> : null}
         {harnessReport?.path ? (
           <Fact label="Binary" value={harnessReport.path} mono title={harnessReport.path} />
@@ -202,12 +208,13 @@ function VoiceCard({ data }: { data: FamiliarSectionData }) {
     <Card role="region" className="familiar-tab__card" aria-label="Voice">
       <div className="familiar-tab__card-head">
         <CardTitle icon="ph:waveform">Voice</CardTitle>
-        {/* Neutral marker — a voice is bound; accent stays reserved for presence. */}
-        <span className="familiar-tab__count familiar-identity__voice-pill font-mono">bound</span>
+        <span className="familiar-tab__card-note">
+          <QuietCta label="Change voice" onClick={() => openFamiliarStudioSettingsTab("brain", familiar.id)} />
+        </span>
       </div>
       <ul className="familiar-tab__facts">
         <Fact label="Provider" value={providerLabel} />
-        {familiar.voiceName ? <Fact label="Voice" value={familiar.voiceName} mono title={familiar.voiceName} /> : null}
+        {familiar.voiceName ? <Fact label="Voice" value={familiar.voiceName} title={familiar.voiceName} /> : null}
         {familiar.voiceModel ? <Fact label="Model" value={familiar.voiceModel} mono title={familiar.voiceModel} /> : null}
       </ul>
     </Card>
@@ -237,7 +244,7 @@ function RolesCard({ data, available }: { data: FamiliarSectionData; available: 
       <div className="familiar-tab__card-head">
         <CardTitle icon="ph:users-three">Roles</CardTitle>
         {roles.length > 0 ? (
-          <span className="familiar-identity__pill--active font-mono">{roles.length} active</span>
+          <span className="familiar-identity__pill--active">{roles.length} active</span>
         ) : null}
       </div>
       {roles.length === 0 ? (
@@ -265,11 +272,11 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
         <CardTitle icon="ph:book-open">Identity contract</CardTitle>
         {contract.status === "ready" ? (
           <span
-            className={`familiar-identity__contract-pill font-mono${contract.report.pass ? "" : " familiar-identity__contract-pill--fail"}`}
+            className={`familiar-identity__contract-pill${contract.report.pass ? "" : " familiar-identity__contract-pill--fail"}`}
           >
             {contract.report.pass
-              ? "compliant"
-              : `${contract.report.violations.length} violation${contract.report.violations.length === 1 ? "" : "s"}`}
+              ? "All checks pass"
+              : `${contract.report.violations.length} to fix`}
           </span>
         ) : null}
         <span className="familiar-tab__card-note">
@@ -289,19 +296,19 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
           <p>Contract check unavailable.</p>
         </div>
       ) : (
-        <DisclosurePanel summary="Contract files" preview={`${CONTRACT_FILES.length} files`}>
         <ul className="familiar-identity__files">
           {CONTRACT_FILES.map(({ key, name, blurb }) => {
             const present = contract.present[key];
             const issues = contract.report.violations.filter((v) => v.file === name).length;
             return (
-              <li key={key} className="familiar-identity__file">
-                <span className="familiar-identity__file-name font-mono">
-                  {name}
+              <li key={key} className="familiar-identity__file" data-ok={present && issues === 0}>
+                <Icon className="familiar-identity__file-mark" name={present && issues === 0 ? "ph:check-circle" : "ph:warning-circle"} width={18} aria-hidden />
+                <span className="familiar-identity__file-name">
+                  <span className="font-mono">{name}</span>
                   <span
                     className={`familiar-identity__file-tag${present ? "" : " familiar-identity__file-tag--missing"}`}
                   >
-                    {present ? "found" : "missing"}
+                    {present ? "Found" : "Missing"}
                   </span>
                   {issues > 0 ? (
                     <span className="familiar-identity__file-tag familiar-identity__file-tag--missing">
@@ -320,9 +327,10 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
             const crossFile = contract.report.violations.filter((v) => v.file === "cross-file");
             if (crossFile.length === 0) return null;
             return (
-              <li className="familiar-identity__file">
-                <span className="familiar-identity__file-name font-mono">
-                  cross-file
+              <li className="familiar-identity__file familiar-identity__file--wide" data-ok={false}>
+                <Icon className="familiar-identity__file-mark" name="ph:warning-circle" width={18} aria-hidden />
+                <span className="familiar-identity__file-name">
+                  Across files
                   <span className="familiar-identity__file-tag familiar-identity__file-tag--missing">
                     {crossFile.length} issue{crossFile.length === 1 ? "" : "s"}
                   </span>
@@ -332,7 +340,6 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
             );
           })()}
         </ul>
-        </DisclosurePanel>
       )}
     </Card>
   );

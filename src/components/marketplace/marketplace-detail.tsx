@@ -31,6 +31,7 @@ import {
 import { deriveCraftDisplayName, type CraftDraft } from "@/lib/craft-draft";
 import { KnowledgePackDetail } from "@/components/marketplace/knowledge-pack-detail";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
+import { LaunchChangeNote } from "@/components/marketplace/launch-change-note";
 
 type PackPrompt = PromptOption;
 
@@ -522,6 +523,20 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
                 Removing it here clears Cave’s record only. If you copied its command into a runtime’s MCP config, delete that entry too.
               </p>
             ) : null}
+          </Section>
+        ) : null}
+
+        {plugin.launchChange ? (
+          <Section title="Copy its command again">
+            <LaunchChangeNote change={plugin.launchChange} />
+            <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
+              Cave never edits a runtime’s MCP config. In Familiar › MCP, pick this server under “Copy these commands again”, choose Copy config, and paste it over the old entry. Then update it here to clear this note.
+            </p>
+            <div>
+              <Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" loading={busy} onClick={onAdd}>
+                Update to {plugin.launchChange.to}
+              </Button>
+            </div>
           </Section>
         ) : null}
 

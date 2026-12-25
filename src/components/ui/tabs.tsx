@@ -69,9 +69,9 @@ type TabsProps<T extends string> = {
   /** "underline" (default) or "segment" (rounded pill container, raised active bg). */
   variant?: "underline" | "segment";
   /**
-   * Horizontal underline only. "slide" draws one underline that glides to the
-   * selected tab instead of each tab drawing its own; reduced motion moves it
-   * without the glide. Default "static".
+   * Horizontal only. "slide" draws one marker that glides to the selected tab
+   * instead of each tab drawing its own: an underline, or the raised pill of a
+   * segment. Reduced motion moves it without the glide. Default "static".
    */
   indicator?: "static" | "slide";
 };
@@ -94,7 +94,7 @@ export function Tabs<T extends string>({
   const vertical = orientation === "vertical";
   const sm = size === "sm";
   const segment = variant === "segment";
-  const slide = indicator === "slide" && !segment && !vertical;
+  const slide = indicator === "slide" && !vertical;
   const sliderRef = useRef<HTMLSpanElement>(null);
   const labelKey = items.map((item) => `${item.id}:${item.label}:${item.count ?? ""}`).join("|");
 
@@ -111,8 +111,10 @@ export function Tabs<T extends string>({
         delete list.dataset.sliderReady;
         return;
       }
-      slider.style.setProperty("--cv-slider-x", `${tab.offsetLeft + 12}px`);
-      slider.style.setProperty("--cv-slider-w", `${Math.max(0, tab.offsetWidth - 24)}px`);
+      // The underline is inset by the tab's padding; the pill is the whole tab.
+      const inset = segment ? 0 : 12;
+      slider.style.setProperty("--cv-slider-x", `${tab.offsetLeft + inset}px`);
+      slider.style.setProperty("--cv-slider-w", `${Math.max(0, tab.offsetWidth - inset * 2)}px`);
       if (!list.dataset.sliderReady) {
         // Show it in place first; the glide starts from the next change.
         list.dataset.sliderReady = "";
@@ -123,8 +125,10 @@ export function Tabs<T extends string>({
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(place);
     observer.observe(list);
+    // A narrow list can resize its tabs without changing its own width.
+    for (const tab of list.querySelectorAll('[role="tab"]')) observer.observe(tab);
     return () => observer.disconnect();
-  }, [slide, value, labelKey]);
+  }, [slide, segment, value, labelKey]);
 
   const listClass = [
     "flex justify-start",
@@ -135,7 +139,7 @@ export function Tabs<T extends string>({
         : bordered
           ? "items-end gap-1 border-b border-[var(--border-hairline)]"
           : "items-end gap-1",
-    slide ? "cv-tabs--slide relative" : "",
+    slide ? `cv-tabs--slide relative${segment ? " cv-tabs--thumb" : ""}` : "",
     className ?? "",
   ].join(" ");
 
