@@ -302,8 +302,8 @@ assert.equal(
 // progress detail uses the Claude Code `Name(arg)` shape.
 assert.match(
   source,
-  /function ToolBlock[\s\S]*?const argSummary = toolArgSummary\(tool\.name, tool\.input\)[\s\S]*?summary=\{<>[\s\S]*?\{tool\.name\}[\s\S]*?\{argSummary &&[\s\S]*?truncate[\s\S]*?\{argSummary\}/,
-  "ToolBlock collapsed summary renders the one-line arg summary next to the name",
+  /function ToolBlock[\s\S]*?const action = describeToolCall\(tool\.name, tool\.input, railRoot\)[\s\S]*?Tool name: <code>\{tool\.name\}<\/code>[\s\S]*?summary=\{<>[\s\S]*?cave-tool-name[^>]*>\{action\.verb\}<[\s\S]*?\{action\.target \?[\s\S]*?cave-tool-target[\s\S]*?\{action\.target\}/,
+  "ToolBlock's row reads as an action and its target (#7104); the runtime's own tool name stays in the open card",
 );
 assert.match(
   source,

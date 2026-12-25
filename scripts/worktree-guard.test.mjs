@@ -207,6 +207,16 @@ if (options.callLog) {
 if (isFetch && options.fetchLog) {
   appendFileSync(options.fetchLog, JSON.stringify(args) + "\\n");
 }
+if (isFetch && options.interruptFetch) {
+  const { join } = require("node:path");
+  const objects = process.env.GIT_OBJECT_DIRECTORY || options.sharedObjects;
+  const partial = join(objects, "pack", "tmp_pack_probe");
+  require("node:fs").mkdirSync(join(objects, "pack"), { recursive: true });
+  writeFileSync(partial, "partial pack");
+  writeFileSync(options.interruptFetch, partial);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+  process.exit(1);
+}
 if (options.remoteUrl && args.includes("remote") && args.includes("get-url")) {
   process.stdout.write(options.remoteUrl + "\\n");
   process.exit(0);
@@ -778,6 +788,33 @@ if (!isWin) {
     assert.equal(res.status, 0, `exits 0 on input ${JSON.stringify(input)}`);
   }
 }
+
+await test("strict fetch timeout discards only the probe pack", () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const sharedObjects = path.join(fixture.dir, ".git", "objects");
+  const control = path.join(sharedObjects, "pack", "tmp_pack_writer");
+  const interruptFetch = path.join(fixture.dir, "interrupted-fetch");
+  writeFileSync(control, "other writer");
+  const before = gitMetadataSnapshot(fixture.dir);
+  const result = runStrict(
+    strictRemoteBranchArgs(fixture.wt, head, "refs/heads/feature-x", head),
+    fixture.dir,
+    {
+      ...strictEnv(),
+      WT_GUARD_TEST_RETENTION_TIMEOUT_MS: "5000",
+      PATH: gitWrapper({ sharedObjects, interruptFetch }),
+    },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /ETIMEDOUT/);
+  const partial = readFileSync(interruptFetch, "utf8");
+  assert.equal(existsSync(partial), false, "the interrupted fetch left a partial pack");
+  assert.equal(existsSync(path.dirname(path.dirname(partial))), false, "probe directory leaked");
+  assert.equal(readFileSync(control, "utf8"), "other writer");
+  assert.deepEqual(gitMetadataSnapshot(fixture.dir), before);
+});
 
 await test("strict exact branch tips fetch only the exact advertised source", () => {
   const exact = repoWithWorktree({ push: true });
@@ -1752,3 +1789,78 @@ for (const replacement of ["symlink", "regular"]) {
     }
   });
 }
+
+await test("strictRegisteredWorktree accepts case-only filesystem path differences for the same inode and rejects symlinks", {
+  skip: process.platform !== "darwin",
+}, () => {
+  const fixture = repoWithWorktree({ push: true });
+  const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
+  const realWt = realpathSync(fixture.wt);
+  const dirPart = path.dirname(realWt);
+  const basePart = path.basename(realWt);
+  const flipped = path.join(dirPart, basePart.toUpperCase());
+  if (flipped === realWt || !existsSync(flipped)) return;
+
+  const caseMismatchResult = runStrict(
+    ["--strict-worktree-remove", flipped, "--expected-head", head],
+    fixture.dir,
+    strictEnv(),
+  );
+  assert.equal(caseMismatchResult.status, 0, `case-only APFS path should succeed: ${caseMismatchResult.stderr}`);
+  const parsed = JSON.parse(caseMismatchResult.stdout.trim());
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.path, realWt);
+
+  // Also test when git worktree list itself reports a different-cased path than realpathSync.
+  const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-case-git-"));
+  const realGit = sh("which", ["git"], fixture.dir).trim();
+  const wrapper = path.join(bin, "git");
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + flipped)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  chmodSync(wrapper, 0o755);
+  const wrappedResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(wrappedResult.status, 0, `case-only registered path should succeed: ${wrappedResult.stderr}`);
+
+  // A different path pointing via symlink must still be refused.
+  const symlinkPath = path.join(fixture.dir, "wt-alias-symlink");
+  symlinkSync(realWt, symlinkPath);
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const args = process.argv.slice(2);
+const res = spawnSync(${JSON.stringify(realGit)}, args, { encoding: "utf8" });
+let out = res.stdout || "";
+if (args.includes("worktree") && args.includes("list") && args.includes("--porcelain")) {
+  out = out.replace(${JSON.stringify("worktree " + realWt)}, ${JSON.stringify("worktree " + symlinkPath)});
+}
+process.stdout.write(out);
+process.stderr.write(res.stderr || "");
+process.exit(Number.isInteger(res.status) ? res.status : 1);
+`,
+  );
+  const symlinkResult = runStrict(
+    ["--strict-worktree-remove", realWt, "--expected-head", head],
+    fixture.dir,
+    { ...strictEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  );
+  assert.equal(symlinkResult.status, 2, "symlink registered path must be refused");
+  assert.match(symlinkResult.stderr, /not an exactly registered worktree/);
+});

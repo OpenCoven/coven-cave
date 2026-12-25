@@ -1162,7 +1162,7 @@ function StepsSection({
                 gap: 8,
                 padding: "6px 8px",
                 borderRadius: 6,
-                background: step.done ? "color-mix(in oklch, var(--color-success) 6%, var(--bg-elevated))" : "var(--bg-elevated)",
+                background: step.done ? "color-mix(in oklab, var(--color-success) 6%, var(--bg-elevated))" : "var(--bg-elevated)",
                 border: "1px solid var(--border-hairline)",
               }}
             >
@@ -1189,7 +1189,7 @@ function StepsSection({
                 }}
                 title={step.done ? "Mark incomplete" : "Mark complete"}
               >
-                {step.done && <Icon name="ph:check-bold" width={9} className="text-white" />}
+                {step.done && <Icon name="ph:check-bold" width={9} className="text-[var(--color-success-foreground)]" />}
               </button>
 
               {/* Text */}

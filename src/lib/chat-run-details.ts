@@ -1,12 +1,13 @@
 import { responseMetadataIdentity, type ChatResponseMetadata } from "./chat-response-metadata.ts";
-import type { ModelApplicationState, ModelScope } from "./chat-model-state.ts";
+import { USAGE_LIMIT_APPLICATION_REASON, type ModelApplicationState, type ModelScope } from "./chat-model-state.ts";
 import { normalizeRuntimeActivity, runtimeActivityStatusLines } from "./chat-runtime-activity.ts";
 
 /** One row of the Run details disclosure. A row without a label is a note
  *  (the model application reason) and spans the value column. `gap` marks a
- *  fact the runtime did not report or confirm; the summary counts those so the
- *  gaps stay visible while the disclosure is closed (#6026, #5765). */
-export type RunDetailLine = { label?: string; value: string; gap?: boolean };
+ *  fact the runtime did not report or confirm, in the words the summary uses
+ *  for it, so the gaps stay visible while the disclosure is closed (#6026,
+ *  #5765, #7104). */
+export type RunDetailLine = { label?: string; value: string; gap?: string };
 
 export type RunDetailGroup = {
   id: "runtime" | "model" | "controls" | "activity";
@@ -16,8 +17,8 @@ export type RunDetailGroup = {
 
 export type RunDetails = {
   groups: RunDetailGroup[];
-  /** Sighted summary facts after the "Run details" title: runtime, model
-   *  state when it is not applied, then the unverified and rejected counts. */
+  /** Sighted summary facts after the "Run details" title: runtime, a model that
+   *  did not apply, then the unconfirmed facts and rejected controls by name. */
   facts: string[];
   unverified: number;
   rejected: number;
@@ -32,10 +33,17 @@ function modelLabel(model: string): string {
 const statePhrases: Record<ModelApplicationState, string> = {
   unknown: "not confirmed",
   saved: "saved, waiting for the runtime",
-  pending: "pending confirmation",
+  pending: "not confirmed by the runtime",
   applied: "applied, not reported back",
   unsupported: "not supported by the runtime",
   failed: "failed to apply",
+};
+
+/** What the closed line says about a model the runtime did not take. Any other
+ *  unconfirmed model is named with the rest of the gaps. */
+const stateFacts: Partial<Record<ModelApplicationState, string>> = {
+  unsupported: "model not supported",
+  failed: "model not applied",
 };
 
 const sourcePhrases: Record<ModelScope, string> = {
@@ -63,8 +71,8 @@ function runtimeAndModelGroups(metadata: ChatResponseMetadata): { runtime: RunDe
   const legacy = Boolean(confirmed && !identity);
   const runtime: RunDetailLine[] = [
     identity
-      ? { label: "Runtime", value: identity.version ? `${identity.harness} ${identity.version}` : `${identity.harness} · Version not reported`, gap: !identity.version }
-      : { label: "Runtime", value: "Identity not recorded in this response", gap: true },
+      ? { label: "Runtime", value: identity.version ? `${identity.harness} ${identity.version}` : `${identity.harness} · Version not reported`, gap: identity.version ? undefined : "version" }
+      : { label: "Runtime", value: "Identity not recorded in this response", gap: "runtime" },
   ];
   const model: RunDetailLine[] = [];
   if (reported) {
@@ -76,41 +84,52 @@ function runtimeAndModelGroups(metadata: ChatResponseMetadata): { runtime: RunDe
   } else {
     const phrase = state ? statePhrases[state] : "not confirmed by the runtime";
     const source = metadata.modelSource ? sourcePhrases[metadata.modelSource] : null;
-    model.push({ label: "Model", value: [desired ? modelLabel(desired) : "Runtime default", phrase, source].filter(Boolean).join(" · "), gap: true });
+    model.push({ label: "Model", value: [desired ? modelLabel(desired) : "Runtime default", phrase, source].filter(Boolean).join(" · "), gap: "model" });
   }
-  // The state is its own summary fact ("model pending"); the unconfirmed
-  // Model row is the one gap it leaves in the list.
-  const stateFact = state && state !== "applied" && !legacy ? `model ${state}` : null;
+  const stateFact = state && !legacy && !reported ? stateFacts[state] ?? null : null;
   if (requested !== undefined && requested !== desired && (requested || desired)) {
     model.push({ label: "Requested model", value: requested ? modelLabel(requested) : "Runtime default" });
   }
   if (forwarded && forwarded !== desired) model.push({ label: "Forwarded model", value: modelLabel(forwarded) });
   // The reason explains a rejection or a failure; for a pending, saved or
-  // applied model the state phrase already says it.
-  const reasonAdds = state !== "pending" && state !== "saved" && state !== "applied";
+  // applied model the state phrase already says it. A usage limit is the
+  // exception: it is why the model was never confirmed (#7104).
+  const reasonAdds = (state !== "pending" && state !== "saved" && state !== "applied")
+    || metadata.modelApplicationReason === USAGE_LIMIT_APPLICATION_REASON;
   if (metadata.modelApplicationReason && !confirmed && reasonAdds) model.push({ value: metadata.modelApplicationReason });
   return { runtime, model, stateFact };
 }
 
+/** The panel's word for a control. */
+function controlName(family: string): string {
+  return family === "performance" ? "speed" : family;
+}
+
+/** Its name and value: Codex's id for its Fast speed is "priority". */
+function controlText(family: string, value: string): string {
+  return `${controlName(family)} ${family === "performance" && value === "priority" ? "fast" : value}`;
+}
+
 /** Per-turn control outcome: requested, prompt guidance, applied, or rejected. */
-function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[]; rejected: number } {
+function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[]; rejected: string[] } {
   const requested = Object.entries(metadata.requestedControls ?? {});
   const rejected = new Set(metadata.rejectedControlFamilies ?? []);
   const promptOnly = new Set(Object.keys(metadata.promptGuidanceControls ?? {}));
   const forwarded = new Set(Object.keys(metadata.forwardedControls ?? {}));
   const applied = new Set(Object.keys(metadata.appliedControls ?? {}));
-  if (!requested.length && !rejected.size) return { lines: [], rejected: 0 };
-  const lines: RunDetailLine[] = requested.map(([family, value]) => {
-    if (rejected.has(family)) return { label: "Rejected", value: `${family} ${value}` };
-    if (promptOnly.has(family)) return { label: "Prompt guidance", value: `${family} ${value}` };
-    if (applied.has(family)) return { label: "Applied", value: `${family} ${value}` };
-    if (forwarded.has(family)) return { label: "Forwarded — not confirmed", value: `${family} ${value}`, gap: true };
-    return { label: "Requested — not confirmed", value: `${family} ${value}`, gap: true };
+  if (!requested.length && !rejected.size) return { lines: [], rejected: [] };
+  const lines: RunDetailLine[] = requested.map(([family, picked]) => {
+    const value = controlText(family, picked);
+    if (rejected.has(family)) return { label: "Rejected", value };
+    if (promptOnly.has(family)) return { label: "Prompt guidance", value };
+    if (applied.has(family)) return { label: "Applied", value };
+    if (forwarded.has(family)) return { label: "Forwarded — not confirmed", value, gap: controlName(family) };
+    return { label: "Requested — not confirmed", value, gap: controlName(family) };
   });
   for (const family of rejected) {
-    if (!requested.some(([requestedFamily]) => requestedFamily === family)) lines.push({ label: "Rejected", value: family });
+    if (!requested.some(([requestedFamily]) => requestedFamily === family)) lines.push({ label: "Rejected", value: controlName(family) });
   }
-  return { lines, rejected: rejected.size };
+  return { lines, rejected: [...rejected].map(controlName) };
 }
 
 /** Availability of Cave's selected display adapter for this turn. Only an
@@ -118,12 +137,21 @@ function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[];
 function activityLines(activity: unknown): RunDetailLine[] {
   const normalized = normalizeRuntimeActivity(activity);
   const texts = runtimeActivityStatusLines(activity);
-  if (!normalized) return [{ label: "Activity", value: "not recorded for this turn", gap: true }];
+  if (!normalized) return [{ label: "Activity", value: "not recorded for this turn", gap: "activity" }];
   const gaps = [normalized.path === "unknown", normalized.tools === "unknown", normalized.reasoning === "unknown"];
   return texts.map((text, index) => {
     const separator = text.indexOf(": ");
-    return { label: text.slice(0, separator), value: text.slice(separator + 2), gap: gaps[index] || undefined };
+    const label = text.slice(0, separator);
+    return { label, value: text.slice(separator + 2), gap: gaps[index] ? label.toLowerCase() : undefined };
   });
+}
+
+const NAMED_IN_SUMMARY = 3;
+
+/** "version, model, runtime path and 2 more": names, never a bare count. */
+function nameList(names: string[]): string {
+  const extra = names.length - NAMED_IN_SUMMARY;
+  return extra > 0 ? `${names.slice(0, NAMED_IN_SUMMARY).join(", ")} and ${extra} more` : names.join(", ");
 }
 
 export function responseRunDetails(metadata?: ChatResponseMetadata): RunDetails | null {
@@ -138,14 +166,16 @@ export function responseRunDetails(metadata?: ChatResponseMetadata): RunDetails 
     ...(controls.lines.length ? [{ id: "controls" as const, label: "Controls", lines: controls.lines }] : []),
     { id: "activity", label: "Activity", lines: activity },
   ];
-  const unverified = groups.reduce((count, group) => count + group.lines.filter((line) => line.gap).length, 0);
+  const gaps = groups.flatMap((group) => group.lines.flatMap((line) => line.gap ? [line.gap] : []));
+  // Facts the line already states are not repeated in the list of gaps.
+  const unnamed = gaps.filter((gap) => gap !== "runtime" && !(stateFact && gap === "model"));
   const facts = [
     identity ? `${identity.harness}${identity.version ? ` ${identity.version}` : ""}` : "runtime not recorded",
     ...(stateFact ? [stateFact] : []),
-    ...(unverified ? [`${unverified} unverified`] : []),
-    ...(controls.rejected ? [`${controls.rejected} rejected`] : []),
+    ...(unnamed.length ? [`not confirmed: ${nameList(unnamed)}`] : []),
+    ...(controls.rejected.length ? [`rejected: ${nameList(controls.rejected)}`] : []),
   ];
-  return { groups, facts, unverified, rejected: controls.rejected };
+  return { groups, facts, unverified: gaps.length, rejected: controls.rejected.length };
 }
 
 /** The closed disclosure's whole text, as a screen reader hears it. */

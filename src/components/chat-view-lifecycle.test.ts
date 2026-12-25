@@ -30,7 +30,7 @@ assert.match(
 
 assert.match(
   source,
-  /function setAssistantLifecycle\([\s\S]*id: string,[\s\S]*lifecycle: ChatTurnLifecycle,[\s\S]*targetSessionId: string \| null = currentSessionRef\.current/,
+  /function setAssistantLifecycle\([\s\S]*id: string,[\s\S]*lifecycle: ChatTurnLifecycle,[\s\S]*(?:targetSessionId: string \| null = currentSessionRef\.current|targetSessionIdArg\?: string \| null[\s\S]{0,120}?targetSessionId = targetSessionIdArg === undefined \? currentSessionRef\.current : targetSessionIdArg)/,
   "ChatView should centralize assistant lifecycle updates",
 );
 
@@ -131,6 +131,12 @@ assert.match(
   "Progress and tool rows should render durations through a shared null-safe helper",
 );
 
+assert.match(
+  source,
+  /function ToolDurationText[\s\S]*const duration = durationMs \? formatBatchDuration\(durationMs\) : "";[\s\S]*return duration \?/,
+  "A tool call never reads 0s: zero there means nothing was measured",
+);
+
 // The counts live in ONE place now (cave-dkdev): RunActivityStrip. ProgressGroup
 // used to render its own copy of the same chips one row below them, which is
 // why this pluralization previously had two call sites to keep in step.
@@ -187,7 +193,7 @@ assert.match(
 
 assert.match(
   source,
-  /AbortError[\s\S]*lifecycle: "cancelled"/,
+  /function settleStoppedTurn\(turn: Turn\): Turn \{[\s\S]*?lifecycle: "cancelled"[\s\S]*?AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)[\s\S]*AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)/,
   "Cancelled sends should leave an explicit cancelled lifecycle in the transcript",
 );
 
@@ -436,7 +442,7 @@ assert.match(
 
 assert.match(
   source,
-  /onEdit=\{!readOnly && t\.role === "user" && t\.text\.trim\(\) \? \(\) => handlers\(\)\.editTurnInComposer\(t\) : undefined\}/,
+  /onEdit=\{!readOnly && t\.role === "user" && t\.text\.trim\(\) \? \(\) => handlersRef\.current\.editTurnInComposer\(t\) : undefined\}/,
   "Only writable user turns with text get the Edit affordance (CHAT-D6-01)",
 );
 
@@ -465,7 +471,7 @@ assert.match(
 
 assert.match(
   source,
-  /onRegenerate=\{readOnly \? undefined : handlers\(\)\.regenerateFor\(t\)\}/,
+  /onRegenerate=\{!readOnly && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
   "Writable assistant turns get the Regenerate affordance via the gated helper (CHAT-D6-02)",
 );
 
@@ -823,7 +829,7 @@ assert.match(
 );
 assert.match(
   source,
-  /if \(previousDraftTarget !== draftTarget\) \{[\s\S]{0,200}?if \(!sessionId \|\| draftPromotionRef\.current !== sessionId\) \{[\s\S]{0,100}?setRuntimeHost\(null\);/,
+  /if \(previousDraftTarget !== draftTarget\) \{[\s\S]{0,200}?if \(!sessionId \|\| (?:draftPromotionRef\.current|promotedDraftSessionId) !== sessionId\) \{[\s\S]{0,100}?setRuntimeHost\(null\);/,
   "host ownership resets on real context changes, not initial mount or owned session promotion",
 );
 assert.doesNotMatch(
@@ -877,8 +883,8 @@ assert.match(
 );
 assert.match(
   source,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\n\s*useLayoutEffect\(\(\) => \{\s*\n\s*viewMountedRef\.current = true;\s*\n\s*return \(\) => \{\s*\n\s*viewMountedRef\.current = false;\s*\n\s*displayedCreationRunIdRef\.current = null;\s*\n\s*\};\s*\n\s*\}, \[\]\);/,
-  "the callback ref stays render-synchronized while layout cleanup synchronously releases compose ownership",
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)\s*\n\s*useLayoutEffect\(\(\) => \{\s*\n\s*viewMountedRef\.current = true;\s*\n\s*return \(\) => \{\s*\n\s*viewMountedRef\.current = false;\s*\n\s*displayedCreationRunIdRef\.current = null;\s*\n\s*\};\s*\n\s*\}, \[\]\);/,
+  "the callback ref stays synchronized in layout commit while layout cleanup synchronously releases compose ownership",
 );
 // Set to runId at the start of every send so resumed replacements also lose
 // promotion authority when unmount/thread-switch cleanup clears the slot.
@@ -984,7 +990,7 @@ assert.match(
 // entries and retry aliases while preserving the original bound retry entry.
 assert.match(
   source,
-  /} finally \{[\s\S]{0,800}?onCreationRunTerminated\(\s*creationRefreshStateRef\.current,\s*liveGeneration\.runId/,
+  /(?:\} finally \{|\}\),\s*\n\s*\(\) => \{)[\s\S]{0,800}?onCreationRunTerminated\(\s*creationRefreshStateRef\.current,\s*liveGeneration\.runId/,
   "generation's finally unconditionally calls onCreationRunTerminated — covers every terminal exit",
 );
 // HTTP rejection and missing body return early without scattered cleanup; they rely on
@@ -1016,7 +1022,7 @@ assert.doesNotMatch(
 
 assert.match(
   source,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;/,
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)/,
   "the retained refresh ref always points to the latest callback",
 );
 assert.doesNotMatch(

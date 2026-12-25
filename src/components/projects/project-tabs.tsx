@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { ProjectFolderStatus } from "@/components/project-folder-status";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -29,7 +30,7 @@ import {
 } from "@/lib/projects/project-form-validation";
 import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 
-import { MoreButton, SectionHeader, TaskStatusChip, TitleButton } from "./project-bits";
+import { MoreButton, TaskStatusChip, TitleButton } from "./project-bits";
 
 export type TaskTransition = "approve" | "retry";
 
@@ -383,8 +384,6 @@ export function ProjectSettingsTab({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [removeArmed, setRemoveArmed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const cancelRemoveRef = useRef<HTMLButtonElement>(null);
@@ -425,20 +424,6 @@ export function ProjectSettingsTab({
     setSaved(true);
   };
 
-  const confirm = async () => {
-    setConfirming(true);
-    setConfirmError(null);
-    const result = await onConfirmRoot();
-    setConfirming(false);
-    if (!result.ok) {
-      setConfirmError(
-        result.error === "root does not exist"
-          ? "Couldn’t confirm the folder: it no longer exists."
-          : `Couldn’t confirm the folder: ${result.error}`,
-      );
-    }
-  };
-
   const remove = async () => {
     setRemoving(true);
     setError(null);
@@ -450,32 +435,11 @@ export function ProjectSettingsTab({
     }
   };
 
-  const confirmed = Boolean(project.rootRealpath);
-
   return (
     <div className="cave-projects__settings">
-      <section className="cave-projects__panel cave-projects__folder" aria-label="Project folder">
-        <span className="cave-projects__folder-icon" data-confirmed={confirmed || undefined}>
-          <Icon name={confirmed ? "ph:seal-check" : "ph:warning-circle"} width={18} aria-hidden />
-        </span>
-        <div className="cave-projects__banner-text">
-          <strong>{confirmed ? "Folder confirmed" : "Folder not confirmed"}</strong>
-          <span>
-            {confirmed ? "Chats start only inside " : "Chats can’t start until you confirm "}
-            <code className="cave-projects__root">{project.root}</code>
-            {confirmed ? ". If you moved this folder on purpose, confirm it again with Touch ID." : " with Touch ID."}
-          </span>
-          {confirmError ? <span role="alert">{confirmError}</span> : null}
-        </div>
-        <Button
-          variant={confirmed ? "ghost" : "secondary"}
-          size="sm"
-          loading={confirming}
-          onClick={() => void confirm()}
-        >
-          {confirmed ? "Confirm again" : "Confirm folder"}
-        </Button>
-      </section>
+      <div className="cave-projects__panel">
+        <ProjectFolderStatus project={project} onConfirm={onConfirmRoot} />
+      </div>
 
       <form className="cave-projects__form" onSubmit={(event) => void save(event)} noValidate>
         <Field label="Name" error={touched ? nameError : null}>
@@ -484,7 +448,7 @@ export function ProjectSettingsTab({
         <Field
           label="GitHub repository"
           optional
-          description="Ties this project to a repository. Leave empty to unlink."
+          description={savedRepo && !repo.trim() ? "Saving unlinks the repository." : undefined}
           error={touched ? repoError : null}
         >
           <TextInput
@@ -504,22 +468,24 @@ export function ProjectSettingsTab({
         {error ? <p className="cave-projects__form-error" role="alert">{error}</p> : null}
       </form>
 
-      <section className="cave-projects__danger" aria-labelledby="cave-projects-remove-title">
-        <div className="cave-projects__banner-text">
-          <SectionHeader as="span" id="cave-projects-remove-title" label="Remove from registry" />
-          <span>Unregisters the project and revokes its access grants. The folder on disk is untouched.</span>
-        </div>
+      <section className="cave-projects__danger" data-armed={removeArmed || undefined} aria-label="Remove project">
         {removeArmed ? (
-          <div className="cave-projects__danger-actions">
-            <Button ref={cancelRemoveRef} variant="ghost" size="sm" disabled={removing} onClick={() => setRemoveArmed(false)}>
-              Cancel
-            </Button>
-            <Button variant="danger" size="sm" leadingIcon="ph:trash" loading={removing} onClick={() => void remove()}>
-              Remove
-            </Button>
-          </div>
+          <>
+            <div className="cave-projects__banner-text">
+              <strong>{`Remove ${project.name} from Cave?`}</strong>
+              <span>Unregisters the project and revokes its access grants. The folder on disk is untouched.</span>
+            </div>
+            <div className="cave-projects__danger-actions">
+              <Button ref={cancelRemoveRef} variant="ghost" size="sm" disabled={removing} onClick={() => setRemoveArmed(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" size="sm" leadingIcon="ph:trash" loading={removing} onClick={() => void remove()}>
+                Remove
+              </Button>
+            </div>
+          </>
         ) : (
-          <Button variant="danger" size="sm" onClick={() => setRemoveArmed(true)}>
+          <Button variant="ghost" size="sm" leadingIcon="ph:trash" className="cave-projects__quiet-remove" onClick={() => setRemoveArmed(true)}>
             Remove project
           </Button>
         )}

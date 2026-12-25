@@ -5,9 +5,9 @@ import "@/styles/cave-composer.css";
 // Composer runtime · model · control pickers (#5896). The chat composer's
 // "what will answer me" controls are separately labelled chips: a Runtime chip
 // (the harness mark + name), a Model chip (the effective model, or the runtime
-// default), and one chip per selected-model control the runtime reports for
-// that model — Thinking and Speed — which appear and disappear with the
-// capability report from /api/chat/model-state, never from a local guess.
+// default), and one chip for thinking and speed, which appears and disappears
+// with the capability report from /api/chat/model-state, never from a local
+// guess.
 //
 // Runtime picks are familiar-level (the same /api/config contract the home
 // composer's selectRuntime uses) and apply from the next send — the send route
@@ -15,7 +15,6 @@ import "@/styles/cave-composer.css";
 // in ComposerContextChips (composer-context-pill.tsx).
 
 import { ModelInventoryFeedback, type ComposerModelInventory } from "@/components/model-inventory-feedback";
-import { Icon, type IconName } from "@/lib/icon";
 import {
   Popover,
   PopoverBody,
@@ -27,16 +26,16 @@ import {
   runtimePickerCatalogs,
   type RuntimeModelOption,
 } from "@/lib/runtime-models";
-import type {
-  ModelControlCapability,
-  ModelControlFamily,
-} from "@/lib/model-control-capabilities";
+import type { ModelControlCapability } from "@/lib/model-control-capabilities";
 import { localCodexBackendInfo } from "@/lib/local-codex";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useAnnouncer } from "@/components/ui/live-region";
 import "@/styles/composer-runtime-chip.css";
+import { ChatSpeedSwitch } from "@/components/chat-speed-switch";
+import { ThinkingLevelControl } from "@/components/thinking-level-control";
+import type { ChatSpeed } from "@/lib/chat-speed";
 
 const HarnessAuthTerminal = dynamic(
   () => import("./harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
@@ -62,36 +61,13 @@ export function runtimeModelLabel(
 
 type PopoverPlacement = "bottom-start" | "top-start";
 
-// ── Selected-model control chips ─────────────────────────────────────────────
-// Only the two families people reach for mid-conversation earn a chip in the
-// context row; the rest (verbosity, …) stay under Tools → Response options so
-// the row does not grow one chip per provider knob.
-
-export const COMPOSER_CONTROL_CHIP_FAMILIES: readonly ModelControlFamily[] = [
-  "reasoning",
-  "performance",
-];
-
-const CONTROL_CHIP_LABEL: Partial<Record<ModelControlFamily, string>> = {
-  reasoning: "Thinking",
-  performance: "Speed",
-};
-
-const CONTROL_CHIP_ICON: Partial<Record<ModelControlFamily, IconName>> = {
-  reasoning: "ph:brain-bold",
-  performance: "ph:lightning-fill",
-};
+// ── Thinking and speed ───────────────────────────────────────────────────────
+// One chip and one panel: how hard the model thinks, and under it how fast it
+// replies (#7104). Other controls (verbosity, …) stay under Tools → Response
+// options so the row does not grow one chip per provider knob.
 
 /** The unset state: nothing is sent and the runtime/model keeps its default. */
 export const CONTROL_AUTO_LABEL = "Auto";
-
-export function controlChipLabel(capability: ModelControlCapability): string {
-  return CONTROL_CHIP_LABEL[capability.family] ?? capability.label;
-}
-
-export function controlChipIcon(capability: ModelControlCapability): IconName {
-  return CONTROL_CHIP_ICON[capability.family] ?? "ph:sliders-horizontal";
-}
 
 export function controlValueLabel(
   capability: ModelControlCapability,
@@ -116,18 +92,13 @@ export function controlDeliveryNote(capability: ModelControlCapability): string 
   }
 }
 
-/** The chips to render for a capability report, in a stable Thinking → Speed
- *  order regardless of report order. Families the report omits render nothing. */
-export function composerControlChips(
+/** The model's thinking control, when it has one Cave can set. */
+export function thinkingControl(
   capabilities: readonly ModelControlCapability[],
-): ModelControlCapability[] {
-  return COMPOSER_CONTROL_CHIP_FAMILIES
-    .map((family) =>
-      capabilities.find(
-        (capability) => capability.family === family && capability.delivery !== "unsupported",
-      ),
-    )
-    .filter((capability): capability is ModelControlCapability => Boolean(capability));
+): ModelControlCapability | null {
+  return capabilities.find(
+    (capability) => capability.family === "reasoning" && capability.delivery !== "unsupported",
+  ) ?? null;
 }
 
 // ── Runtime menu ─────────────────────────────────────────────────────────────
@@ -344,65 +315,62 @@ export function ComposerModelPopover({
 
 // ── Thinking / Speed menu ────────────────────────────────────────────────────
 
-/** Controlled popover for one selected-model control. The rows are the
- *  capability's own reported values plus Auto (unset: nothing is sent). */
-export function ComposerModelControlPopover({
+/** The panel behind the thinking and speed chip: the slider with Auto plus
+ * exactly the levels this model reports, then the speeds it lists. Each part
+ * shows only when the model has it, and applies as it is picked. */
+export function ComposerTuningPopover({
   open,
   onOpenChange,
   anchorRef,
   placement = "top-start",
-  capability,
-  value,
-  onChange,
+  thinking,
+  thinkingValue,
+  onThinkingChange,
+  speed,
+  speedValue = null,
+  onSpeedChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchorRef: React.RefObject<HTMLElement | null>;
   placement?: PopoverPlacement;
-  capability: ModelControlCapability;
-  value: string | undefined;
-  onChange: (value: string | null) => void;
+  thinking: ModelControlCapability | null;
+  thinkingValue: string | undefined;
+  onThinkingChange: (value: string | null) => void;
+  speed?: ChatSpeed | null;
+  speedValue?: string | null;
+  onSpeedChange?: (value: string | null) => void;
 }) {
-  const label = controlChipLabel(capability);
   return (
     <Popover
       open={open}
       onOpenChange={onOpenChange}
       anchorRef={anchorRef}
       placement={placement}
-      minWidth={200}
-      ariaLabel={label}
+      minWidth={260}
+      ariaLabel={thinking && speed ? "Thinking and speed" : thinking ? "Thinking" : "Speed"}
     >
-      <PopoverBody role="menu" ariaLabel={label}>
-        <PopoverLabel>{label} · {controlDeliveryNote(capability)}</PopoverLabel>
-        <PopoverItem
-          checked={!value}
-          title="Leave the runtime and model on their own default"
-          onSelect={() => {
-            if (value) onChange(null);
+      {thinking ? (
+        <ThinkingLevelControl
+          capability={thinking}
+          value={thinkingValue}
+          onChange={onThinkingChange}
+          deliveryNote={controlDeliveryNote(thinking)}
+          autoFocus
+          onCommit={() => {
             onOpenChange(false);
+            anchorRef.current?.focus({ preventScroll: true });
           }}
-        >
-          {CONTROL_AUTO_LABEL}
-        </PopoverItem>
-        {capability.values.map((option) => (
-          <PopoverItem
-            key={option.value}
-            checked={option.value === value}
-            onSelect={() => {
-              if (option.value !== value) onChange(option.value);
-              onOpenChange(false);
-            }}
-          >
-            {option.label}
-          </PopoverItem>
-        ))}
-      </PopoverBody>
+        />
+      ) : null}
+      {speed ? (
+        <ChatSpeedSwitch
+          speed={speed}
+          value={speedValue}
+          onChange={(value) => onSpeedChange?.(value)}
+          autoFocus={!thinking}
+        />
+      ) : null}
     </Popover>
   );
-}
-
-/** Shared chip leading mark for a control chip. */
-export function ControlChipIcon({ capability }: { capability: ModelControlCapability }) {
-  return <Icon name={controlChipIcon(capability)} width={13} aria-hidden />;
 }

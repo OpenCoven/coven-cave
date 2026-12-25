@@ -1,4 +1,5 @@
 import { asciiSlug } from "@/lib/ascii-slug";
+import { readHeadBranch, readOriginUrl } from "@/lib/git-ref-files";
 import { BoundedLruCache } from "@/lib/server/bounded-lru-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "node:child_process";
@@ -13,6 +14,7 @@ import { isCheckpointName, parseNumstatZ, parsePorcelainZ, planRevert, type Chan
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import { branchPrCache } from "@/lib/branch-pr-context";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import {
   canvasCommitRequiresDefaultBranch,
   exactBranchPushRef,
@@ -36,6 +38,7 @@ import { createdPullRequestUrl, ghHostState, isGitHubRemoteUrl, prCreateArgs, re
 import { githubCliSpawnEnvAsync, scrubSidecarInternalEnv } from "@/lib/coven-bin";
 import { assertMobileGitWriteAllowed, projectAccessDeniedBody } from "@/lib/server/project-permission-requests";
 import { ProjectAccessDeniedError } from "@/lib/project-permissions";
+import { changeStaged, isStagedAction, readStaged, type StagedAction } from "@/lib/server/staged-changes";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +60,9 @@ const DEV_NULL = os.devNull;
  * POST { projectRoot, action: "delete-checkpoint", checkpoint } → remove a snapshot
  * POST { projectRoot, action: "switch-branch", branch } → git switch (chat's branch menu)
  * POST { projectRoot, action: "create-worktree", branch, baseRef? } → .worktrees/<branch>
+ * GET  ?projectRoot=<abs>&staged=1[&path=<rel>&side=staged|unstaged] → staged and unstaged
+ *        files, or one side's diff (#7104); POST "stage", "unstage", "commit-staged" and
+ *        "name-branch" act on them. See @/lib/server/staged-changes.
  *
  * Security posture: every git invocation goes through execFile with an
  * argument array — no shell, so paths are never string-interpolated into a
@@ -196,10 +202,94 @@ function worktreeNameOf(repoRoot: string, gitDir: string | undefined, commonDir:
   return path.basename(repoRoot);
 }
 
+type GitDirPair = { gitDir: string; commonDir: string; isWorktree: boolean };
+
+function resolveGitDirsSync(repoRoot: string): GitDirPair | null {
+  try {
+    const dotGit = path.join(/* turbopackIgnore: true */ repoRoot, ".git");
+    const st = fs.lstatSync(/* turbopackIgnore: true */ dotGit);
+    if (st.isDirectory()) {
+      return { gitDir: dotGit, commonDir: dotGit, isWorktree: false };
+    }
+    if (!st.isFile()) return null;
+    const raw = fs.readFileSync(/* turbopackIgnore: true */ dotGit, "utf8");
+    const match = /^gitdir:\s*(.+)$/m.exec(raw);
+    if (!match) return null;
+    const gitDir = path.resolve(repoRoot, match[1].trim());
+    let commonDir = gitDir;
+    const commonFile = path.join(/* turbopackIgnore: true */ gitDir, "commondir");
+    if (fs.existsSync(/* turbopackIgnore: true */ commonFile)) {
+      const rel = fs.readFileSync(/* turbopackIgnore: true */ commonFile, "utf8").trim();
+      if (rel) commonDir = path.resolve(gitDir, rel);
+    }
+    return { gitDir, commonDir, isWorktree: path.resolve(gitDir) !== path.resolve(commonDir) };
+  } catch {
+    return null;
+  }
+}
+
+function readHeadOidSync(dirs: GitDirPair): string | null {
+  try {
+    const headRaw = fs.readFileSync(path.join(/* turbopackIgnore: true */ dirs.gitDir, "HEAD"), "utf8").trim();
+    if (/^[0-9a-f]{40}$/i.test(headRaw)) return headRaw;
+    const refMatch = /^ref:\s*(.+)$/.exec(headRaw);
+    if (!refMatch) return null;
+    const refName = refMatch[1].trim();
+    for (const base of [dirs.gitDir, dirs.commonDir]) {
+      const refPath = path.join(/* turbopackIgnore: true */ base, refName);
+      if (fs.existsSync(/* turbopackIgnore: true */ refPath)) {
+        const oid = fs.readFileSync(/* turbopackIgnore: true */ refPath, "utf8").trim();
+        if (/^[0-9a-f]{40}$/i.test(oid)) return oid;
+      }
+    }
+    const packedPath = path.join(/* turbopackIgnore: true */ dirs.commonDir, "packed-refs");
+    if (fs.existsSync(/* turbopackIgnore: true */ packedPath)) {
+      const packed = fs.readFileSync(/* turbopackIgnore: true */ packedPath, "utf8");
+      for (const line of packed.split(/\r?\n/)) {
+        if (!line || line.startsWith("#") || line.startsWith("^")) continue;
+        const space = line.indexOf(" ");
+        if (space === 40 && line.slice(41) === refName) {
+          const oid = line.slice(0, 40);
+          if (/^[0-9a-f]{40}$/i.test(oid)) return oid;
+        }
+      }
+    }
+  } catch {
+    /* fall back to git */
+  }
+  return null;
+}
+
+const repoRootCache = new BoundedLruCache<string, { repoRoot: TrustedRepoRoot; dotGitKey: string }>({
+  maxEntries: 64,
+  ttlMs: 30_000,
+});
+
+const headCommitSubjectCache = new BoundedLruCache<string, { oid: string; subject: string }>({
+  maxEntries: 128,
+  ttlMs: 5 * 60_000,
+});
+
+function dotGitStatKey(dir: string): string | null {
+  try {
+    const st = fs.lstatSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, ".git"));
+    return `${st.ino}:${st.size}:${st.mtimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
 /** The current branch and linked-worktree name from one process (#5795):
- *  each summary poll ran a rev-parse for each. Before the first commit
- *  `--abbrev-ref HEAD` fails the whole call, and the two reads above answer. */
+ *  reads `.git/HEAD` directly when unambiguous (0 spawns) and falls back to
+ *  `git rev-parse` for unusual layouts (detached/reftable/unborn). */
 async function branchAndWorktree(repoRoot: TrustedRepoRoot): Promise<{ branch: string | null; worktree: string | null }> {
+  const dirs = resolveGitDirsSync(repoRoot);
+  if (dirs) {
+    const branch = readHeadBranch(dirs.gitDir);
+    if (typeof branch === "string" && branch.length > 0) {
+      return { branch, worktree: dirs.isWorktree ? path.basename(repoRoot) : null };
+    }
+  }
   try {
     const { stdout } = await git(repoRoot, ["rev-parse", "--git-dir", "--git-common-dir", "--abbrev-ref", "HEAD"]);
     const [gitDir, commonDir, branch] = stdout.trim().split("\n");
@@ -292,6 +382,12 @@ async function originPushUrl(repoRoot: TrustedRepoRoot): Promise<string> {
 
 /** origin's URL as git and `gh` read it (`insteadOf` applied), or "" with no origin. */
 async function originUrl(repoRoot: TrustedRepoRoot): Promise<string> {
+  const dirs = resolveGitDirsSync(repoRoot);
+  if (dirs) {
+    const localUrl = readOriginUrl(dirs.gitDir, dirs.commonDir);
+    if (typeof localUrl === "string") return localUrl;
+    if (localUrl === null) return "";
+  }
   return git(repoRoot, ["remote", "get-url", "origin"]).then(({ stdout }) => stdout.trim(), () => "");
 }
 
@@ -460,6 +556,17 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
   if (!stat.isDirectory()) {
     return { ok: false, status: 400, error: "projectRoot is not a directory" };
   }
+  const dotGitKey = dotGitStatKey(real);
+  if (dotGitKey) {
+    const cached = repoRootCache.getCached(real, Date.now());
+    if (cached && cached.dotGitKey === dotGitKey) {
+      const allowedTop = await allowedDirectory(cached.repoRoot);
+      const repoRoot = allowedTop && canonicalRepoDirectory(allowedTop);
+      if (repoRoot) return { ok: true, repoRoot };
+      repoRootCache.delete(real);
+      return { ok: false, status: 403, error: "path not allowed" };
+    }
+  }
   try {
     const { stdout } = await git(real, ["rev-parse", "--show-toplevel"]);
     const top = stdout.trim();
@@ -468,6 +575,9 @@ async function resolveRepoRoot(projectRoot: string): Promise<RootResolution> {
     const repoRoot = allowedTop && canonicalRepoDirectory(allowedTop);
     if (!repoRoot) {
       return { ok: false, status: 403, error: "path not allowed" };
+    }
+    if (dotGitKey) {
+      repoRootCache.setCached(real, { repoRoot, dotGitKey }, Date.now());
     }
     return { ok: true, repoRoot };
   } catch (err) {
@@ -631,10 +741,21 @@ async function listChanges(repoRoot: TrustedRepoRoot): Promise<NextResponse> {
  *  in a later list; with these, its Create PR can be pinned to the exact
  *  commit when the subject shows it is the one that was sent. */
 async function headCommit(repoRoot: TrustedRepoRoot): Promise<{ oid: string; subject: string } | null> {
+  const dirs = resolveGitDirsSync(repoRoot);
+  const directOid = dirs ? readHeadOidSync(dirs) : null;
+  if (directOid) {
+    const cached = headCommitSubjectCache.getCached(`${repoRoot}\0${directOid}`, Date.now());
+    if (cached) return cached;
+  }
   try {
     const { stdout } = await git(repoRoot, ["log", "-1", "--format=%H%x00%s", "HEAD", "--"]);
     const [oid, subject = ""] = stdout.replace(/\n$/, "").split("\0");
-    return /^[0-9a-f]{40}$/i.test(oid ?? "") ? { oid, subject } : null;
+    if (/^[0-9a-f]{40}$/i.test(oid ?? "")) {
+      const result = { oid, subject };
+      headCommitSubjectCache.setCached(`${repoRoot}\0${oid}`, result, Date.now());
+      return result;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -657,24 +778,26 @@ async function readChanges(repoRoot: TrustedRepoRoot) {
 
   // Best-effort ins/del counts vs HEAD (covers staged + unstaged). Repos
   // without a first commit have no HEAD — skip counts rather than fail.
-  // The totals cover every changed file, listed or not (#5807).
+  // Skip spawning `git diff` completely when the working tree has zero changes.
   const totals = { insertions: 0, deletions: 0 };
-  try {
-    const { stdout: numstat } = await gitDiff(repoRoot, ["--numstat", "-z", "HEAD", "--"]);
-    const counts = parseNumstatZ(numstat);
-    for (const c of counts.values()) {
-      totals.insertions += c.insertions;
-      totals.deletions += c.deletions;
-    }
-    for (const file of files) {
-      const c = counts.get(file.path);
-      if (c) {
-        file.insertions = c.insertions;
-        file.deletions = c.deletions;
+  if (changed.length > 0) {
+    try {
+      const { stdout: numstat } = await gitDiff(repoRoot, ["--numstat", "-z", "HEAD", "--"]);
+      const counts = parseNumstatZ(numstat);
+      for (const c of counts.values()) {
+        totals.insertions += c.insertions;
+        totals.deletions += c.deletions;
       }
+      for (const file of files) {
+        const c = counts.get(file.path);
+        if (c) {
+          file.insertions = c.insertions;
+          file.deletions = c.deletions;
+        }
+      }
+    } catch {
+      /* no HEAD yet — list without counts */
     }
-  } catch {
-    /* no HEAD yet — list without counts */
   }
 
   // Current branch rides along so callers (the Projects hub's Git section)
@@ -830,6 +953,13 @@ export async function GET(req: NextRequest) {
         truncated,
       });
     }
+    if (req.nextUrl.searchParams.get("staged") !== null) {
+      const answer = await readStaged(
+        stagedWhere(root.repoRoot, projectRoot, req.nextUrl.searchParams.get("familiarId")),
+        filePath === null ? null : { path: filePath, side: req.nextUrl.searchParams.get("side") },
+      );
+      return NextResponse.json(answer.body, { status: answer.status });
+    }
     if (wantPr !== null) return await branchPr(root.repoRoot);
     if (wantRemote !== null) return await originRemoteUrl(root.repoRoot);
     if (wantBranches !== null) return await listBranches(root.repoRoot);
@@ -843,6 +973,16 @@ export async function GET(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
+}
+
+/** Where the chat's stage and commit actions work (#7104). */
+function stagedWhere(repoRoot: TrustedRepoRoot, projectRoot: string, familiarId: unknown) {
+  return {
+    repoRoot,
+    projectRoot,
+    familiarId: typeof familiarId === "string" && familiarId.trim() ? familiarId.trim() : null,
+    contained: (relPath: string) => resolveContainedFile(repoRoot, relPath) !== null,
+  };
 }
 
 /** Origin remote URL for the repo, normalized to a canonical GitHub HTTPS URL
@@ -957,7 +1097,7 @@ type PostBody = {
   confirmUntracked?: boolean;
   /** The reverted row's version, as the user reviewed it (#5795). */
   expectedChangeVersion?: string;
-  action?: "revert" | "checkpoint" | "restore-checkpoint" | "delete-checkpoint" | "commit" | "create-pr" | "switch-branch" | "create-worktree";
+  action?: "revert" | "checkpoint" | "restore-checkpoint" | "delete-checkpoint" | "commit" | "create-pr" | "switch-branch" | "create-worktree" | StagedAction;
   checkpoint?: string;
   message?: string;
   title?: string;
@@ -967,6 +1107,8 @@ type PostBody = {
   expectedBranch?: string;
   expectedHead?: string;
   requireDefaultBranch?: boolean;
+  token?: string;
+  familiarId?: string;
   branch?: string;
   baseRef?: string;
 };
@@ -1007,6 +1149,10 @@ export async function POST(req: NextRequest) {
 
 async function postAction(root: { repoRoot: TrustedRepoRoot }, body: PostBody): Promise<NextResponse> {
   const action = body.action ?? "revert";
+  if (isStagedAction(action)) {
+    const answer = await changeStaged(stagedWhere(root.repoRoot, body.projectRoot ?? root.repoRoot, body.familiarId), action, body);
+    return NextResponse.json(answer.body, { status: answer.status });
+  }
   if (action === "checkpoint") {
     // Under the repository lock (#5795): its pruning could remove the
     // checkpoint a queued restore names.
@@ -1418,6 +1564,9 @@ async function postAction(root: { repoRoot: TrustedRepoRoot }, body: PostBody): 
           return NextResponse.json({ ok: true, url: existing, branch, base, existed: true });
         }
         return NextResponse.json({ ok: false, error: `gh pr create failed: ${detail}` }, { status: 502 });
+      } finally {
+        // It can open in origin's parent, so every repository's list is dropped.
+        clearQueueLists({}, ["pull-requests"]);
       }
       } catch (err) {
         return NextResponse.json({ ok: false, error: stderrOf(err) }, { status: 500 });

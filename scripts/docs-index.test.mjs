@@ -158,8 +158,69 @@ for (const target of frozenByFile.keys()) {
   );
 }
 
+// 7. Living root rules, .agents/skills/*/SKILL.md, and docs/{workflows,api}
+//    must not accumulate broken relative links, and .claude/skills must not
+//    drift behind canonical .agents/skills entries.
+function collectMarkdownFiles(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) collectMarkdownFiles(full, out);
+    else if (ent.name.endsWith(".md")) out.push(full);
+  }
+  return out;
+}
+
+const activeLinkCheckedDocs = [
+  ...["AGENTS.md", "CLAUDE.md", "WORKTREE_HYGIENE.md", "CONTRIBUTING.md", "SECURITY.md", "PROVENANCE.md", "README.md"]
+    .map((name) => path.join(repoRoot, name))
+    .filter((file) => existsSync(file)),
+  ...collectMarkdownFiles(path.join(repoRoot, ".agents", "skills")),
+  ...collectMarkdownFiles(path.join(docsDir, "workflows")),
+  ...collectMarkdownFiles(path.join(docsDir, "api")),
+  ...[path.join(docsDir, "coven-design-language.md"), path.join(docsDir, "orchestration-ready-tasks.md")]
+    .filter((file) => existsSync(file)),
+];
+
+let activeLinksChecked = 0;
+for (const docFile of activeLinkCheckedDocs) {
+  const cleaned = readFileSync(docFile, "utf8").replace(/```[\s\S]*?```/g, "");
+  for (const [, rawTarget] of cleaned.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    const token = rawTarget.trim().split(/\s+/)[0];
+    if (!token || /^[a-z][a-z0-9+.-]*:/i.test(token) || token.startsWith("#")) continue;
+    const cleanTarget = token.split("#")[0].split("?")[0];
+    if (!cleanTarget) continue;
+    const resolved = cleanTarget.startsWith("/")
+      ? path.join(repoRoot, cleanTarget)
+      : path.resolve(path.dirname(docFile), cleanTarget);
+    assert.ok(
+      existsSync(resolved),
+      `${path.relative(repoRoot, docFile)} links ${token}, but ${path.relative(repoRoot, resolved)} does not exist`,
+    );
+    activeLinksChecked += 1;
+  }
+}
+
+const canonicalSkillsDir = path.join(repoRoot, ".agents", "skills");
+const legacyClaudeSkillsDir = path.join(repoRoot, ".claude", "skills");
+if (existsSync(canonicalSkillsDir) && existsSync(legacyClaudeSkillsDir)) {
+  const canonicalSkills = new Set(
+    readdirSync(canonicalSkillsDir, { withFileTypes: true })
+      .filter((ent) => ent.isDirectory())
+      .map((ent) => ent.name),
+  );
+  const duplicatedSkills = readdirSync(legacyClaudeSkillsDir, { withFileTypes: true })
+    .filter((ent) => ent.isDirectory() && canonicalSkills.has(ent.name) && existsSync(path.join(legacyClaudeSkillsDir, ent.name, "SKILL.md")))
+    .map((ent) => ent.name);
+  assert.deepEqual(
+    duplicatedSkills,
+    [],
+    `.claude/skills duplicates canonical .agents/skills entries: ${duplicatedSkills.join(", ")} — remove the stale copy`,
+  );
+}
+
 console.log(
-  `docs-index.test.mjs: index ok (${onDisk.length} documents classified, ${linkTargets.length} links resolved, ${ledgerByFile.size + frozenByFile.size} dispositions recorded as of ${asOf}${
+  `docs-index.test.mjs: index ok (${onDisk.length} documents classified, ${linkTargets.length} index links + ${activeLinksChecked} active doc/skill links resolved, ${ledgerByFile.size + frozenByFile.size} dispositions recorded as of ${asOf}${
     newerThanLedger.length ? `, ${newerThanLedger.length} newer than the ledger: ${newerThanLedger.join(", ")}` : ""
   })`,
 );

@@ -10,6 +10,7 @@ import { SearchField } from "@opencoven/ui/components/search-field";
 import "@/styles/projects.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTrackedSurfaceValue } from "@/lib/use-surface-history";
 
 import { Icon } from "@/lib/icon";
 import { normalizeProjectRoot, type CaveProject } from "@/lib/cave-projects-types";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/project-access-levels";
 import {
   accessCounts,
+  accessLock,
   accessStateMeta,
   filterProjectsByQuery,
   nextAccessState,
@@ -225,10 +227,11 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
     const stored = readStoredValue(PANE_STORAGE_KEY);
     return isPane(stored) ? stored : "access";
   });
-  const pickPane = useCallback((next: ProjectsPane) => {
+  const showPane = useCallback((next: ProjectsPane) => {
     setPane(next);
     writeStoredValue(PANE_STORAGE_KEY, next);
   }, []);
+  const pickPane = useTrackedSurfaceValue({ id: "projects:access-pane", value: pane, onRestore: showPane });
   const groupCount = grantsData?.groups.length ?? 0;
 
   const orphanPermissionRecords = grantsData
@@ -729,30 +732,46 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
   );
   const rowsById = useMemo(() => new Map(viewRows.map((r) => [r.id, r])), [viewRows]);
 
-  /** Access pill — the one control that mutates a row, in every view. */
+  const lockFor = (row: (typeof viewRows)[number]) =>
+    accessLock({
+      state: row.state,
+      direct: row.direct,
+      groupNames: row.groupNames,
+      writeBlocked: writeBlocked.has(row.id),
+    });
+
+  /** Access pill — the one control that mutates a row, in every view. A level
+   *  that can't go where the cycle suggests wears a lock and a neutral dashed
+   *  face instead of the accent, so it never passes for a live control. */
   const renderPill = (row: (typeof viewRows)[number]) => {
     const blocked = writeBlocked.has(row.id);
     const meta = accessStateMeta(row.state, blocked);
     const pending = pendingIds.has(row.id);
+    const lock = lockFor(row);
     const viaGroups = row.groupNames.length > 0 ? ` — via ${row.groupNames.join(", ")}` : "";
     // An existing Write grant here blocks Claude Build turns (#6451).
     const risky = blocked && row.state === "write";
-    const note = risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : "";
+    const note = `${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}${lock ? ` ${lock.note}` : ""}`;
+    const label = blocked && row.state === "read" ? "Read only" : meta.label;
+    const click = lock?.kind === "group" ? "" : ` Click to ${meta.action}.`;
     return (
       <button
         type="button"
-        className={`projects-access-pill is-${row.state}${pending ? " is-pending" : ""}${risky ? " is-private-state" : ""} focus-ring`}
+        className={`projects-access-pill is-${row.state}${pending ? " is-pending" : ""}${risky ? " is-private-state" : ""}${lock ? " is-locked" : ""} focus-ring`}
         disabled={pending}
+        aria-disabled={lock?.kind === "group" || undefined}
         onClick={() => void cycleRow(row)}
-        title={`${row.name} — ${meta.label}${viaGroups}. Click to ${meta.action}.${note}`}
-        aria-label={`${row.name}: ${meta.label}${viaGroups}. Click to ${meta.action}.${note}`}
+        title={`${row.name} — ${label}${viaGroups}.${click}${note}`}
+        aria-label={`${row.name}: ${label}${viaGroups}.${click}${note}`}
       >
         {risky ? (
           <Icon name="ph:warning-fill" width={11} className="projects-access-warning" aria-hidden />
+        ) : lock ? (
+          <Icon name="ph:lock-simple" width={11} className="projects-access-lock" aria-hidden />
         ) : (
           <span className="projects-access-dot" aria-hidden />
         )}
-        {meta.label}
+        {label}
       </button>
     );
   };
@@ -799,6 +818,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
 
   const renderCard = (row: (typeof viewRows)[number]) => {
     const open = expanded.has(row.id);
+    const lock = lockFor(row);
     const checked = selected.has(row.id);
     return (
       <li
@@ -848,6 +868,8 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
         </div>
         <div className="projects-access-card-foot">
           {renderPill(row)}
+          {/* The meta and the actions share one slot: hover or focus swaps
+              them, so the card never reflows and nothing overlaps. */}
           <span className="projects-access-card-meta" title={row.meta}>
             {row.meta}
           </span>
@@ -873,6 +895,7 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
             <Icon name="ph:gear-six" width={13} aria-hidden />
           </button>
         </div>
+        {lock ? <p className="projects-access-lock-note">{lock.note}</p> : null}
         {open ? renderDetail(row) : null}
       </li>
     );
@@ -997,7 +1020,9 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
                   const meta = accessStateMeta(row.state, blocked);
                   // An existing Write grant here blocks Claude Build turns (#6451).
                   const risky = blocked && row.state === "write";
-                  const label = `${row.name} — ${meta.label}. Click to ${meta.action}.${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}`;
+                  const lock = lockFor(row);
+                  const click = lock?.kind === "group" ? "" : ` Click to ${meta.action}.`;
+                  const label = `${row.name} — ${meta.label}.${click}${risky ? ` ${PRIVATE_STATE_WRITE_NOTE}` : ""}${lock ? ` ${lock.note}` : ""}`;
                   return (
                     <li key={row.id}>
                       <button
@@ -1007,10 +1032,13 @@ export function ProjectsView({ familiars = [], activeFamiliarId = null, lockFami
                         disabled={pendingIds.has(row.id)}
                         onClick={() => void cycleRow(row)}
                         title={label}
-                        aria-label={risky ? label : undefined}
+                        aria-disabled={lock?.kind === "group" || undefined}
+                        aria-label={risky || lock ? label : undefined}
                       >
                         {risky ? (
                           <Icon name="ph:warning-fill" width={12} className="projects-access-warning" aria-hidden />
+                        ) : lock ? (
+                          <Icon name="ph:lock-simple" width={12} className="projects-access-lock" aria-hidden />
                         ) : (
                           <span className={`projects-access-kind is-${row.kind}`} aria-hidden>
                             <Icon name={row.kind === "workspace" ? "ph:folder" : "ph:github-logo"} width={11} />

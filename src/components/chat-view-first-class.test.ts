@@ -53,7 +53,7 @@ assert.match(
 
 assert.match(
   source,
-  /function retryFailedSend\(optionOverrides\?: Partial<ChatSendOptions>, controlOverrides\?: Partial<ChatSendControls>\)[\s\S]*sendRaw\(\s*lastFailedSend\.text,\s*lastFailedSend\.attachments\b[\s\S]*?function retryLastSend\(\) \{\s*retryFailedSend\(\);/,
+  /function retryFailedSend\(optionOverrides\?: Partial<ChatSendOptions>, controlOverrides\?: Partial<ChatSendControls>\)[\s\S]*sendRaw\(\s*lastFailedSend\.text,\s*lastFailedSend\.attachments\b[\s\S]*?function retryLastSend\(\) \{\s*forgetRuledOutModes\(\);\s*retryFailedSend\(\);/,
   "ChatView should expose a retry action that resends the failed prompt and attachments",
 );
 
@@ -145,7 +145,7 @@ assert.match(
 );
 assert.match(
   source,
-  /pendingModelOverrideRef\.current = stagedModel[\s\S]*?const optimistic: ChatModelState[\s\S]*?modelStateRef\.current = optimistic/,
+  /(?:pendingModelOverrideRef\.current = stagedModel|setPendingModelOverride\(stagedModel\))[\s\S]*?const optimistic: ChatModelState[\s\S]*?modelStateRef\.current = optimistic/,
   "a model selected before the initial model-state read is staged synchronously for the first send",
 );
 assert.match(
@@ -170,7 +170,7 @@ assert.match(
 );
 assert.match(
   source,
-  /const runtimeMutation = runtimeMutationRef\.current;[\s\S]*?await runtimeMutation[\s\S]*?Harness selection could not be saved. Your message was not sent\./,
+  /const runtimeMutation = runtimeMutationRef\.current;[\s\S]*?await runtimeMutation[\s\S]*?Your runtime choice wasn’t saved, so nothing was sent\./,
   "a send waits for the runtime binding write instead of launching the previous harness",
 );
 assert.doesNotMatch(source, /<ComposerPlusMenu/, "legacy plus-menu composition should be gone");
@@ -235,15 +235,9 @@ assert.doesNotMatch(source, /StandardSelect/, "the composer no longer wraps cont
 
 assert.match(
   source,
-  /thinkingEffort: controlsOverride\?\.thinkingEffort \?\? thinkingEffort,[\s\S]*responseSpeed: controlsOverride\?\.responseSpeed \?\? responseSpeed,[\s\S]*modelControls: controlsOverride\?\.modelControls \?\? modelControls,/,
+  /thinkingEffort: controlsOverride\?\.thinkingEffort \?\? thinkingEffort,[\s\S]*responseSpeed: controlsOverride\?\.responseSpeed \?\? responseSpeed,[\s\S]*modelControls: outgoingModelControls,/,
   "Send payload should preserve legacy command controls and the selected model-control snapshot",
 );
-assert.match(
-  source,
-  /handlePickProjectFix[\s\S]{0,1800}failed\.controls,/,
-  "a project-access repair retry must preserve the selected model controls",
-);
-
 assert.match(
   styles,
   /\.cave-composer-input\s*\{[\s\S]*min-height:\s*44px[\s\S]*max-height:\s*332px[\s\S]*overflow-x:\s*hidden[\s\S]*overflow-y:\s*hidden/,

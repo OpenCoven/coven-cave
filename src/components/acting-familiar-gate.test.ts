@@ -98,7 +98,12 @@ assert.match(
   "persisted handoffs are read without being consumed during cold boot",
 );
 assert.match(workspaceSource, /if \(!authority\.workspaceContextHydrated\) \{\s*await waitForActingFamiliarContextChange\(authority\.contextKey\);\s*continue;/);
-assert.match(workspaceSource, /if \(!result\.familiarId\) \{ reportProblem\([^)]+\); return; \}/, "a pending brief survives cancelling actor selection");
+assert.match(workspaceSource, /if \(!result\.familiarId\) \{[\s\S]{0,800}reportProblem\(PENDING_CHAT_NEEDS_FAMILIAR\); return;\s*\}/, "a pending brief survives cancelling actor selection");
+assert.match(
+  workspaceSource,
+  /if \(!result\.familiarId\) \{[\s\S]{0,300}if \(result\.outcome === "cancelled" && !pendingChatCarriesWork\(request\)\) \{/,
+  "only a bare New Chat, with no brief, draft or waiting caller, closes quietly when the chooser is cancelled (#7078)",
+);
 assert.match(workspaceSource, /const projectRoot = request\.projectRoot;\s*const launched = startFamiliarChat\(\s*result\.familiarId,\s*projectRoot,/, "replay preserves explicit roots and lets an omitted root follow the familiar default");
 assert.match(
   workspaceSource,
@@ -168,7 +173,7 @@ assert.ok(
 assert.match(replay, /if \(!firstUse\.loaded\) return;[\s\S]{0,200}startWorkspaceChat\(pending\)/, "persisted requests use the same validated launch path once first-use state loads");
 assert.match(
   workspaceSource,
-  /workspaceChatLaunchOwnerRef\.current = \{ generation \}[\s\S]*finally \{[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
+  /workspaceChatLaunchOwnerRef\.current = \{ generation \}[\s\S]*(?:finally \{|\.finally\(\(\) => \{)[\s\S]{0,220}workspaceChatLaunchOwnerRef\.current = null;[\s\S]{0,120}setPendingAgentsNewChatRetryEpoch/,
   "a superseded persisted handoff retries after the newer actor request settles",
 );
 // One sidebar now (cave-fh9so): the actor-gated launch is wired on
@@ -266,7 +271,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurfaceSource,
-  /\}, \[onRequestNewChat, onSetActiveFamiliar, routerRef\]\);/,
+  /\}, \[onRequestNewChat, onSetActiveFamiliar, withRouter\]\);/,
   "mounted Chat event listeners always use the current shell launch authority",
 );
 assert.match(

@@ -12,7 +12,7 @@ overrides:
   postcss@<8.5.23: ^8.5.26
   sharp: 0.35.5
   '@opencoven/sdk-core': file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz
-  vite@>=8.0.0 <8.1.6: 8.1.6
+  vite@>=8.0.0 <8.1.7: 8.1.7
   dompurify@<3.5.0: 3.5.0
   katex@<0.18.2: 0.18.2
   source-map-js@<1.2.2: 1.2.2
@@ -26,6 +26,9 @@ patchedDependencies:
   '@create-markdown/core@2.0.3':
     hash: 70006c676c9a62b94ee6cf2f564f93a1209ec87f4a608caf0fb1b378ddd52aa3
     path: patches/@create-markdown__core@2.0.3.patch
+  next@16.4.5:
+    hash: dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda
+    path: patches/next@16.4.5.patch
 
 importers:
 
@@ -174,7 +177,7 @@ importers:
         version: 11.16.1
       next:
         specifier: 16.4.5
-        version: 16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -221,6 +224,9 @@ importers:
         specifier: 2.9.0
         version: 2.9.0
     devDependencies:
+      '@eslint-community/regexpp':
+        specifier: 4.12.4
+        version: 4.12.4
       '@iconify-json/ph':
         specifier: 1.2.2
         version: 1.2.2
@@ -298,11 +304,11 @@ importers:
         version: 6.0.3
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@types/node@24.13.2)(vite@8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+        version: 4.1.12(@types/node@24.13.2)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
     optionalDependencies:
       '@opencoven/research':
-        specifier: https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz
-        version: https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz(@types/node@24.13.2)(next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz
+        version: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
 
 packages:
 
@@ -1297,9 +1303,9 @@ packages:
     version: 0.0.1
     engines: {node: '>=24.18.0 <25'}
 
-  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz':
-    resolution: {integrity: sha512-giCLsydnff36W/rvw53U+PCj4gvOhigF4SRa775v8JKUKU6NAt8a2eMY8AUg/aMlQrA3fFW6Co2+XvBx4I28+g==, tarball: https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz}
-    version: 0.2.3
+  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz':
+    resolution: {integrity: sha512-N+HDuKi3aE027IRNARaVQFLPdYQ1n6ec0SKMXK/dMLovF0TZtw8doY2TJuwypyvLI2lTXlPU0R3nJFghSqdyeA==, tarball: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz}
+    version: 0.2.6
     engines: {node: '>=24.18.0 <25'}
     peerDependencies:
       next: 16.3.8
@@ -1914,7 +1920,7 @@ packages:
     resolution: {integrity: sha512-fKShNpKZzupWZuY0z7egydvL0sqW4INEZBEExMBMAa6izlENEVHwoXgdaTCaBZ5fwlr4xf2o1wXC83n9RpO+NA==}
     peerDependencies:
       msw: ^2.4.9
-      vite: 8.1.6
+      vite: 8.1.7
     peerDependenciesMeta:
       msw:
         optional: true
@@ -3538,8 +3544,8 @@ packages:
   victory-vendor@38.1.1:
     resolution: {integrity: sha512-noEFohUwHCd21U8wbPsUqPk1K3w3N1XvdH9UNffEvI3gQdZb6JTKhILbCXLPRorGGubk0C6Da3yXbc2xUEWYgg==}
 
-  vite@8.1.6:
-    resolution: {integrity: sha512-aRAHIxx5SW5zc1sMqFwJU/t5qaFfXb5Hj0J7W0VXihu/X99+346tz6080tO1T1xVIJORX/b3zVTXGFqUXh35uw==}
+  vite@8.1.7:
+    resolution: {integrity: sha512-VUfShUOzJPHXz1o6YpAy92kkbuke3SWfEnHzFKg6oIc+tfXHgSiIz36RhKR4UP0FvJaY8Ku/NPFjMRodAccWWg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -3597,7 +3603,7 @@ packages:
       '@vitest/ui': 4.1.12
       happy-dom: '*'
       jsdom: '*'
-      vite: 8.1.6
+      vite: 8.1.7
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -4965,9 +4971,9 @@ snapshots:
     dependencies:
       '@opencoven/sdk-core': file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz
 
-  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz(@types/node@24.13.2)(next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
-      next: 16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      next: 16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       pdfjs-dist: 6.2.108
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -5541,13 +5547,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.1
 
-  '@vitest/mocker@4.1.12(vite@8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
+  '@vitest/mocker@4.1.12(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
+      vite: 8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -6788,7 +6794,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
       '@next/env': 16.4.5
       '@swc/helpers': 0.5.23
@@ -7446,7 +7452,7 @@ snapshots:
       d3-time: 3.1.1
       d3-timer: 3.0.2
 
-  vite@8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0):
+  vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -7460,10 +7466,10 @@ snapshots:
       jiti: 2.7.0
       yaml: 2.9.0
 
-  vitest@4.1.12(@types/node@24.13.2)(vite@8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)):
+  vitest@4.1.12(@types/node@24.13.2)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      '@vitest/mocker': 4.1.12(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -7480,7 +7486,7 @@ snapshots:
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.1
-      vite: 8.1.6(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
+      vite: 8.1.7(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 24.13.2

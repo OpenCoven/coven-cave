@@ -17,6 +17,19 @@ assert.match(cardSource, /plugin\.unlisted/, "cards recognize unlisted local ins
 assert.match(cardSource, /Installed item/, "unlisted cards do not pretend to be catalog Skills");
 assert.doesNotMatch(source, /plugin\.unlisted[\s\S]{0,800}Primary ways this listing extends a familiar/, "unlisted detail does not invent capability fit");
 
+assert.match(source, /plugin\.withdrawn\.reason/, "detail says why a listing was withdrawn");
+assert.match(cardSource, /plugin\.withdrawn\.reason/, "cards say why a listing was withdrawn");
+
+// An installed tool server whose command changed says so on its card and in its
+// detail, with how to copy it again and a way to record the update (#7149).
+assert.match(cardSource, /plugin\.launchChange \? <LaunchChangeNote change=\{plugin\.launchChange\} \/> : null/, "cards say a copied command is out of date");
+assert.match(source, /<Section title="Copy its command again">\s*<LaunchChangeNote change=\{plugin\.launchChange\} \/>/, "detail says a copied command is out of date");
+assert.match(source, /In Familiar › MCP, pick this server/, "detail says where to copy it again");
+assert.match(source, /onClick=\{onAdd\}>\s*Update to \{plugin\.launchChange\.to\}/, "detail records the update by installing the current version");
+const view = await readFile(new URL("../marketplace-view.tsx", import.meta.url), "utf8");
+assert.match(view, /if \(!updating\) setInstalled\(id, false\)/, "a failed update leaves the older version installed");
+assert.match(view, /if \(updating\) announce\(`Updated \$\{plugin\.displayName\} to \$\{plugin\.version\}`, "polite"\)/, "an update says which version it recorded");
+
 // ── Previews replace bare ids ────────────────────────────────────────────────
 assert.match(
   source,

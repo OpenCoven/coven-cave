@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { IconButton } from "@/components/ui/icon-button";
 import { requestGlobalSearch } from "@/lib/global-search-request";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
 import { Popover, PopoverBody, PopoverItem, PopoverSeparator } from "@/components/ui/popover";
@@ -92,6 +93,9 @@ import {
   CHAT_GROUP_BY_KEY,
   deriveChatDaySections,
   normalizeChatGroupBy,
+  CHAT_COLLAPSED_PROJECTS_KEY,
+  parseCollapsedProjectGroups,
+  serializeCollapsedProjectGroups,
   sessionCountLine,
   type ChatSessionGroupBy,
 } from "@/lib/chat-session-grouping";
@@ -271,6 +275,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const toggleSection = useCallback((key: string) => {
     setCollapsedSections((prev) => toggleSetMember(prev, key));
   }, []);
+  // Project groups collapsed in "Group by project", keyed like the group's
+  // selection key and kept across reloads.
+  const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(() => new Set());
+  const toggleProjectGroup = useCallback((key: string) => {
+    setCollapsedProjects((prev) => toggleSetMember(prev, key));
+  }, []);
   // Status filter — the counted chip row above the list (cave-n3jg2). Replaces
   // the old All/Active segmented control: "Active" was one of five states the
   // daemon actually reports, so it could never answer "what failed?".
@@ -296,6 +306,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // shows the previous familiar's archive while the new one loads.
   const [archived, setArchived] = useState<{ familiarId: string | null; rows: SessionRow[] }>({ familiarId: null, rows: [] });
   const archivedRows = archived.familiarId === (familiar?.id ?? null) ? archived.rows : NO_ARCHIVED_ROWS;
+  const [archivedState, setArchivedState] = useState<"loading" | "ready" | "error">("loading");
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [archiveNonce, setArchiveNonce] = useState(0);
   // Bulk-select: pick several chats and delete/archive them in one pass. Resets
@@ -368,7 +379,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
   // ── Data: filter ──────────────────────────────────────────────────────────
 
-  const mine = useMemo(() => {
+  const available = useMemo(() => {
     // Hide chats whose bulk delete is pending in the undo window (still on the
     // server; restored if the user hits Undo).
     const hidden = new Set((deletePending?.item ?? []).map((s) => s.id));
@@ -380,6 +391,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     });
     return scopeChatBrowseSessions(visible, projects, projectOverrides, browseScope);
   }, [sessions, showArchived, archivedRows, familiar?.id, deletePending, projects, projectOverrides, browseScope]);
+  // The archive is its own view: mixed into the live list, a chat filed away
+  // months ago sat below everything newer and was no easier to find (#7104).
+  const mine = useMemo(
+    () => showArchived ? available.filter((session) => session.archived_at) : available,
+    [available, showArchived],
+  );
 
   // The siderail never shows archived chats: even while the list's "Show
   // archived" toggle is on, rail groups build from an archive-free view.
@@ -465,6 +482,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     try {
       setGroupBy(normalizeChatGroupBy(window.localStorage.getItem(CHAT_GROUP_BY_KEY)));
       setSessionSort(normalizeChatSessionSort(window.localStorage.getItem(CHAT_SESSION_SORT_KEY)));
+      setCollapsedProjects(parseCollapsedProjectGroups(window.localStorage.getItem(CHAT_COLLAPSED_PROJECTS_KEY)));
     } catch {
       // storage unavailable — default grouping and sort stand
     }
@@ -476,19 +494,22 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     try {
       window.localStorage.setItem(CHAT_GROUP_BY_KEY, groupBy);
       window.localStorage.setItem(CHAT_SESSION_SORT_KEY, sessionSort);
+      window.localStorage.setItem(CHAT_COLLAPSED_PROJECTS_KEY, serializeCollapsedProjectGroups(collapsedProjects));
     } catch {
       // persistence is best-effort
     }
-  }, [listPrefsHydrated, groupBy, sessionSort]);
+  }, [listPrefsHydrated, groupBy, sessionSort, collapsedProjects]);
 
   // Archived sessions only load while the toggle is on; archive/unarchive
   // bumps archiveNonce so the opt-in list refetches after each change.
   useEffect(() => {
     if (!showArchived) {
       setArchived({ familiarId: null, rows: [] });
+      setArchivedState("loading");
       return;
     }
     let cancelled = false;
+    setArchivedState((state) => (state === "ready" ? state : "loading"));
     const familiarId = familiar?.id ?? null;
     const scope = familiarId ? `&familiarId=${encodeURIComponent(familiarId)}` : "";
     (async () => {
@@ -498,11 +519,14 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         const res = await fetch(`/api/sessions/list?includeArchived=1${scope}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
         const json = await res.json().catch(() => ({ ok: false }));
         if (cancelled) return;
+        setArchivedState("error");
         if (!json.ok) return;
         if (!Array.isArray(json.sessions)) return;
+        setArchivedState("ready");
         setArchived({ familiarId, rows: (json.sessions as SessionRow[]).filter((s) => s.archived_at) });
       } catch {
-        // keep whatever archived rows we already have
+        // Keep whatever archived rows we already have; with none, say so.
+        if (!cancelled) setArchivedState("error");
       }
     })();
     return () => { cancelled = true; };
@@ -652,9 +676,19 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // exist in the flat "All" view; there a row is hidden when its section is
   // collapsed. Mirrors the per-row `rowCollapsed` computed during render.
   const visibleIds = useMemo(() => {
+    // A collapsed project group (its header shows only in the "All" scope)
+    // hides its rows, so they leave the visible set too.
+    if (effectiveSelection === "all" && groupBy === "project") {
+      if (collapsedProjects.size === 0) return displayIds;
+      return displayGroups.flatMap((group) =>
+        collapsedProjects.has(selectionKey(null, group.projectRoot, group.runtimeHost))
+          ? []
+          : group.sessions.map((session) => session.id),
+      );
+    }
     // The collapsible Pinned/Sessions sections only exist in the flat
-    // ungrouped view — project/date grouping renders every row, so nothing is
-    // hidden and displayIds is already the visible set.
+    // ungrouped view — date grouping renders every row, so nothing is hidden
+    // and displayIds is already the visible set.
     if (effectiveSelection !== "all" || groupBy !== "none" || collapsedSections.size === 0) return displayIds;
     return displayIds.filter((id) => {
       const key = pinnedIdSet.has(id) ? "pinned" : "sessions";
@@ -663,7 +697,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
       if (key === "sessions" && bandsByIndex) return true;
       return !collapsedSections.has(key);
     });
-  }, [displayIds, effectiveSelection, groupBy, collapsedSections, pinnedIdSet, bandsByIndex]);
+  }, [displayIds, displayGroups, effectiveSelection, groupBy, collapsedSections, collapsedProjects, pinnedIdSet, bandsByIndex]);
   const visibleRows = useMemo(
     () => scopedGroups.reduce((n, g) => n + g.sessions.length, 0),
     [scopedGroups],
@@ -687,8 +721,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const showContentSection =
     search.trim().length >= 2 && (contentLoading || contentMatches.length > 0);
 
-  const fallbackOrderIds = useMemo(() => mine.map((s) => s.id), [mine]);
-  const liveSessionIds = useMemo(() => new Set(mine.map((s) => s.id)), [mine]);
+  const fallbackOrderIds = useMemo(() => available.map((s) => s.id), [available]);
+  const liveSessionIds = useMemo(() => new Set(available.map((s) => s.id)), [available]);
   const displayTitles = useMemo(() => {
     const titles = new Map<string, string>();
     for (const group of displayGroups) {
@@ -1016,7 +1050,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   );
                 })}
               </span>
-              {hasAppliedFilters && !(visibleRows === 0 && !showContentSection) && (
+              {hasAppliedFilters && !(hasAny && visibleRows === 0 && !showContentSection) && (
                 <Button
                   variant="ghost"
                   size="xs"
@@ -1183,6 +1217,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         </div>
       )}
 
+      {showArchived && hasAny ? (
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-1.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+          <span>{`Archived chats (${mine.length})`}</span>
+          <Button variant="ghost" size="xs" leadingIcon="ph:arrow-left" onClick={() => setShowArchived(false)}>
+            Back to chats
+          </Button>
+        </div>
+      ) : null}
+
       {/* ── List ── */}
       <div className="chat-list-scroll min-h-0 flex-1 overflow-y-auto">
         {(!sessionsLoaded || (browseScope && !browseScope.ready && browseScope.loading)) && !hasAny ? (
@@ -1197,6 +1240,33 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 </span>
               </div>
             ))}
+          </div>
+        ) : showArchived && !hasAny ? (
+          <div className="px-4 py-4">
+            {archivedState === "loading" ? (
+              <div role="status" aria-label="Loading archived chats"><SkeletonRows count={4} /></div>
+            ) : (
+            <EmptyState
+              compact
+              icon={archivedState === "error" ? "ph:warning-circle" : "ph:archive"}
+              headline={archivedState === "error" ? "Couldn't load archived chats" : browseScope && browseScope.selection !== "all" ? "No archived chats in this project" : "No archived chats"}
+              subtitle={archivedState === "error"
+                ? "Nothing was lost. Try again."
+                : "Chats you archive, and finished ones Cave files away, are kept here."}
+              actions={
+                <>
+                  {archivedState === "error" ? (
+                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setArchivedState("loading"); setArchiveNonce((n) => n + 1); }}>
+                      Retry
+                    </Button>
+                  ) : null}
+                  <Button variant="secondary" size="sm" leadingIcon="ph:arrow-left" onClick={() => setShowArchived(false)}>
+                    Back to chats
+                  </Button>
+                </>
+              }
+            />
+            )}
           </div>
         ) : sessionsError && !hasAny ? (
           /* The session list FAILED to load — existing chats may be intact but
@@ -1273,6 +1343,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             <p className="text-sm text-[var(--text-muted)]">
               {search.trim() ? `No sessions match “${search}”` : "No sessions match the current filters"}
             </p>
+            {search.trim() && !showArchived ? (
+              <Button variant="secondary" size="xs" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
+                Search archived chats
+              </Button>
+            ) : null}
             <Button variant="ghost" size="xs" onClick={clearSessionFilters}>
               Clear filters
             </Button>
@@ -1359,8 +1434,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               const restCount = rows.length - pinnedCount;
               const firstPinnedIdx = pinnedFlags.indexOf(true);
               const firstRestIdx = pinnedFlags.indexOf(false);
+              const groupKey = selectionKey(null, projectRoot, runtimeHost);
+              // The project header renders for every group in "Group by
+              // project", the no-project bucket included. Such a group is one
+              // card holding its sessions, and it collapses from its header.
+              const projectHeader = effectiveSelection === "all" && (projectRoot !== null || groupBy === "project");
+              const groupCollapsed = projectHeader && collapsedProjects.has(groupKey);
+              const groupLabel = projectName ?? (projectRoot ? repoName(projectRoot) : "No project");
               return (
-              <Fragment key={selectionKey(null, projectRoot, runtimeHost)}>
+              <Fragment key={groupKey}>
                 {showOrganizationHeader ? (
                   <li className="chat-list-org-header" aria-label={organization.label}>
                     <span className="truncate text-[length:var(--text-2xs)] font-bold uppercase tracking-[0.08em] text-[var(--text-secondary)]">
@@ -1372,19 +1454,36 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                     <span aria-hidden className="h-px min-w-0 flex-1 bg-gradient-to-r from-[var(--border-hairline)] to-transparent" />
                   </li>
                 ) : null}
-              <li>
-                {/* Project group header — uppercase label + count + fading rule
-                    (rendered for every group in the "Group by project" mode,
-                    including the no-project bucket). */}
-                {effectiveSelection === "all" && (projectRoot !== null || groupBy === "project") && (
-                  <div className="chat-list-group-header group relative flex items-center gap-2 px-4 pb-1 pt-3">
-                    <span className="truncate text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                      {projectName ?? (projectRoot ? repoName(projectRoot) : "No project")}
+              <li
+                className={projectHeader ? "chat-list-project-group" : undefined}
+                data-collapsed={groupCollapsed ? "true" : undefined}
+              >
+                {/* Project group header: a disclosure button with the
+                    project's name and chat count. */}
+                {projectHeader && (
+                  <button
+                    type="button"
+                    className="chat-list-group-header chat-list-group-toggle focus-ring group relative flex w-full items-center gap-2 text-left"
+                    aria-expanded={!groupCollapsed}
+                    onClick={() => toggleProjectGroup(groupKey)}
+                  >
+                    <Icon
+                      name="ph:caret-down"
+                      width={11}
+                      className="chat-list-group-toggle__caret shrink-0 text-[var(--text-muted)]"
+                      aria-hidden
+                    />
+                    <span className="truncate text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                      {groupLabel}
                     </span>
-                    <span className="shrink-0 text-[length:var(--text-xs)] text-[var(--text-muted)]">{rows.length}</span>
+                    <span className="chat-list-group-toggle__count shrink-0 font-mono text-[length:var(--text-xs)] text-[var(--text-muted)]">
+                      {rows.length}
+                    </span>
+                    <span className="sr-only">{rows.length === 1 ? "chat" : "chats"}</span>
                     <span aria-hidden className="h-px min-w-0 flex-1 bg-gradient-to-r from-[var(--border-hairline)] to-transparent" />
-                  </div>
+                  </button>
                 )}
+                {groupCollapsed ? null : (
                 <ul className="chat-session-list divide-y divide-[var(--border-hairline)]">
                   {rows.map((s, idx) => {
                     const prStatus = sessionPrStatus(s.pullRequest);
@@ -1756,6 +1855,16 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                               onClick={(e) => e.stopPropagation()}
                               onKeyDown={(e) => e.stopPropagation()}
                             >
+                              {s.archived_at ? (
+                                <IconButton
+                                  icon="ph:arrow-counter-clockwise"
+                                  aria-label={`Unarchive chat ${rowName}`}
+                                  title="Unarchive chat"
+                                  disabled={archivingId !== null}
+                                  onClick={(e) => void setSessionArchived(e, s.id, false)}
+                                  className="border border-[var(--border-hairline)]"
+                                />
+                              ) : null}
                               <OverflowMenu
                                 ariaLabel={`Actions for chat ${rowName}`}
                                 disabled={archivingId !== null}
@@ -1826,7 +1935,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                                 disabled={archivingId !== null}
                                 title={s.archived_at ? "Unarchive chat" : "Archive chat"}
                                 aria-label={`${s.archived_at ? "Unarchive" : "Archive"} chat ${rowName}`}
-                                className="focus-ring touch-always-visible inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-muted)] opacity-0 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+                                className={[
+                                  "focus-ring touch-always-visible inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40",
+                                  // On an archived chat the way back is always in view.
+                                  s.archived_at ? "text-[var(--text-secondary)] opacity-100" : "text-[var(--text-muted)] opacity-0",
+                                ].join(" ")}
                               >
                                 <Icon name={s.archived_at ? "ph:arrow-counter-clockwise" : "ph:archive"} width={12} aria-hidden />
                               </button>
@@ -1887,6 +2000,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                     );
                   })}
                 </ul>
+                )}
               </li>
               </Fragment>
               );

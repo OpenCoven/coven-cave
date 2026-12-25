@@ -86,7 +86,7 @@ assert.match(
 );
 assert.match(
   chat,
-  /\{onConfirmFolder \? \([\s\S]{0,400}onClick=\{onConfirmFolder\}[\s\S]{0,100}disabled=\{confirmingFolder \|\| busy\}[\s\S]{0,700}"Confirm folder"/,
+  /\{onConfirmFolder \? \(\s*<Button [^>]*loading=\{confirmingFolder\} disabled=\{busy\} onClick=\{onConfirmFolder\}>[\s\S]{0,120}"Confirm folder"/,
   "the strip's Confirm folder disables while the prompt is open or a send is running",
 );
 // The Touch ID prompt can stay open while the person keeps working: the
@@ -114,7 +114,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chat,
-  /disabled=\{attachmentsReading \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/,
+  /disabled=\{attachmentsReading \|\| mentionsPending \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/,
   "the typed send control should be disabled without a launchable project",
 );
 assert.match(

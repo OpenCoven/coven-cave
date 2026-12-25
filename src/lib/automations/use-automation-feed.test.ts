@@ -115,3 +115,42 @@ test("unmounting aborts the read in flight", async () => {
     assert.equal(signals[0].aborted, true);
   } finally { globalThis.fetch = original; }
 });
+
+test("a partial pass preserves failures across successful reads and checkpoint resets", async () => {
+  const { feedFreshness, feedStreamKey } = await import("./feed.ts");
+  const original = globalThis.fetch;
+  const answers = [];
+  globalThis.fetch = async () => ({ json: async () => answers.shift() });
+  const run = { kind: "run", id: "run-1" };
+  const { handle, render } = harness([run]);
+  let renderer;
+  try {
+    answers.push(available([], "cp-a0"), available([], "cp-r0"));
+    await act(async () => { renderer = create(render()); });
+    const lastReadAt = handle.state.lastReadAt;
+    const refresh = async (first, second) => {
+      answers.push(first, second);
+      await act(async () => { await handle.refresh(); });
+      assert.equal(answers.length, 0);
+      return feedFreshness(handle.state, Date.now()).kind;
+    };
+    assert.equal(await refresh({ kind: "unsupported" }, available([], "cp-r1")), "unsupported");
+    assert.equal(handle.state.cursors[feedStreamKey(run)].checkpoint, "cp-r1");
+    assert.equal(handle.state.lastReadAt, lastReadAt);
+    assert.equal(await refresh({ kind: "unavailable" }, { kind: "expired" }), "disconnected");
+    const since = handle.state.failingSince;
+    assert.notEqual(since, null);
+    assert.equal(handle.state.lastReset.reason, "expired");
+    assert.equal(handle.state.cursors[feedStreamKey(run)], undefined);
+    assert.equal(handle.changes.at(-1).reset, true);
+    assert.equal(await refresh({ kind: "expired" }, { kind: "invalid" }), "disconnected");
+    assert.equal(handle.state.failingSince, since);
+    assert.equal(handle.state.lastReadAt, lastReadAt);
+    assert.equal(await refresh(available([], "cp-a2"), available([], "cp-r2")), "live");
+    assert.equal(handle.state.failingSince, null);
+    assert.equal(handle.state.unsupported, false);
+  } finally {
+    if (renderer) await act(async () => renderer.unmount());
+    globalThis.fetch = original;
+  }
+});

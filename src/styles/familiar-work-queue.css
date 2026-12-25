@@ -556,6 +556,10 @@
   contain-intrinsic-size: auto 72px;
   transition: background 0.12s, box-shadow 0.12s;
 }
+/* An open picker and its fixed dismissal layer must paint beyond this row. */
+.fwq-row:has(.fwq-forward-menu) {
+  content-visibility: visible;
+}
 /* Rail tone (set by railClass()): priority for issue rows, lane for PR rows. */
 .fwq-row--rail-danger { --fwq-rail: var(--color-danger); }
 .fwq-row--rail-warning { --fwq-rail: var(--color-warning); }
@@ -735,12 +739,12 @@
 .fwq-tag--p0,
 .fwq-tag--p1 {
   color: var(--color-warning);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
 }
 .fwq-tag--p0 {
   color: var(--color-danger);
-  border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-danger) 10%, transparent);
 }
 .fwq-tag--ready {
@@ -1056,18 +1060,11 @@
 .fwq-note-save {
   height: 30px;
   padding: 0 15px;
-  background: var(--primary);
-  border: 0;
   border-radius: var(--radius-control, 6px);
-  color: var(--primary-foreground);
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: filter 0.12s;
-}
-.fwq-note-save:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 .fwq-note-save:disabled,
 .fwq-note-cancel:disabled {

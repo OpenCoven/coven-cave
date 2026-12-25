@@ -113,6 +113,7 @@ process.env.COVEN_SOCKET = path.join(scratch, "d.sock");
 const { GET, POST } = await import("./route.ts");
 const { NextRequest } = await import("next/server");
 const { branchPrCache } = await import("../../../lib/branch-pr-context.ts");
+const { readQueueList } = await import("../../../lib/server/github-queue-cache.ts");
 const { withRepositoryMutation } = await import("../../../lib/server/keyed-transaction-lock.ts");
 
 const PHONE = { "x-coven-cave-mobile-access": "1" };
@@ -334,9 +335,18 @@ async function commitAndOpenPr(dir, message = "Desk change") {
   const branch = commit.json.branch;
   assert.equal(await branchPrCache.resolve(dir, branch), null, "no PR yet, and that answer is kept");
   assert.equal(branchPrCache.get(dir, branch), null);
+  // The Queue's pull request list is cached too, and must show the new one.
+  let listReads = 0;
+  const readList = () =>
+    readQueueList("pull-requests", dir, async () => { listReads += 1; return { ok: true }; }, { repositoryOf: () => "acme/widget" });
+  await readList();
+  await readList();
+  assert.equal(listReads, 1);
   const pr = await post({ projectRoot: dir, action: "create-pr", title: "PR lookup", expectedBranch: branch, expectedHead: commit.json.headOid });
   assert.equal(pr.status, 200, JSON.stringify(pr.json));
   assert.equal(branchPrCache.get(dir, branch), undefined, "the next read asks GitHub again");
+  await readList();
+  assert.equal(listReads, 2, "the Queue's next pull request read asks GitHub again");
 }
 
 // ── 6b. The PR lookup finds `gh` the same way (#5795) ──────────────────────
@@ -380,7 +390,7 @@ async function commitAndOpenPr(dir, message = "Desk change") {
   const runs = readFileSync(gitLog, "utf8").trim().split("\n");
   assert.equal(runs.filter((run) => /\bstatus\b/.test(run)).length, 1, `one status for four polls: ${runs.join(" | ")}`);
   assert.equal(runs.filter((run) => /\bdiff\b/.test(run)).length, 1, "one numstat");
-  assert.equal(runs.filter((run) => /^rev-parse/.test(run) && !/--show-toplevel/.test(run)).length, 1, "the branch and worktree in one rev-parse");
+  assert.ok(runs.filter((run) => /^rev-parse/.test(run) && !/--show-toplevel/.test(run)).length <= 1, "branch and worktree resolved in at most one rev-parse (0 when read from .git/HEAD)");
   assert.equal(resolved.filter((target) => target === path.join(dir, "gen")).length, 1, "one real path for the folder of 40 files");
 
   // Kept for a moment: a change made outside Cave shows on a later poll.

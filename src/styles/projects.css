@@ -58,7 +58,7 @@
 
 .projects-access-subtitle {
   margin: 0;
-  max-width: 56ch;
+  max-width: 76ch;
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--text-muted);
@@ -70,8 +70,12 @@
    live two levels inside a familiar's settings; promoting them to a tab here
    is the whole point of the tablist. */
 .projects-access-panes {
-  margin-top: calc(var(--space-1) * -1);
+  border-bottom: 1px solid var(--border-hairline);
 }
+
+/* Activity's groups wear the page's card and read in sentence case. */
+.projects-access-pane [data-settings-group] > p:first-child { font-size: var(--text-md); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-primary); }
+.projects-access-pane [data-settings-group] > div { border-radius: var(--radius-panel); background: var(--studio-card-ground, var(--bg-raised)); box-shadow: var(--studio-shadow, none); }
 
 .projects-access-pane {
   display: flex;
@@ -174,11 +178,8 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
@@ -285,8 +286,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 
 .projects-access-ledger-key span {
@@ -355,10 +355,7 @@
   background: none;
   cursor: pointer;
   font: inherit;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
@@ -387,10 +384,7 @@
 }
 
 .projects-access-bulk-count {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--accent-presence);
 }
 
@@ -428,8 +422,7 @@
   background: none;
   cursor: pointer;
   font: inherit;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
@@ -479,8 +472,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 
 .projects-access-peek {
@@ -500,7 +492,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--space-3);
 }
 
@@ -509,17 +501,13 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: color-mix(in oklch, var(--bg-panel) 42%, transparent);
+  border-radius: var(--radius-panel);
+  background: var(--studio-card-ground, var(--bg-raised));
+  box-shadow: var(--studio-shadow, none);
   overflow: hidden;
   transition:
     border-color 140ms ease,
     transform 140ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.projects-access-card.is-read,
-.projects-access-card.is-write {
-  background: color-mix(in oklch, var(--bg-raised) 46%, transparent);
 }
 
 .projects-access-card:hover {
@@ -642,7 +630,7 @@
 .projects-access-card-foot {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-3);
   padding: var(--space-3);
 }
 
@@ -660,18 +648,30 @@
 
 .projects-access-disclose,
 .projects-access-gear {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
   flex: none;
-  border: none;
-  border-radius: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   background: none;
   cursor: pointer;
   color: var(--text-muted);
   opacity: 0;
   transition: opacity 130ms ease;
+}
+
+/* The shared disclosure trigger (globals/primitives.css) draws its own box and
+   a Show/Hide word. Here it is one quiet action beside the gear, so it keeps
+   the word, takes the width the word needs, and drops the box. */
+:is(.projects-access-card-foot, .projects-access-tr-main) .projects-access-disclose {
+  width: auto;
+  min-height: var(--space-6);
+  padding: 0 var(--space-1);
+  border-color: transparent;
+  background: none;
 }
 
 .projects-access-card:hover .projects-access-disclose,
@@ -684,16 +684,40 @@
 }
 
 .projects-access-disclose:hover,
-.projects-access-gear:hover {
+.projects-access-gear:hover,
+:is(.projects-access-card-foot, .projects-access-tr-main) .projects-access-disclose:hover {
   color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .projects-access-disclose[aria-expanded="true"] {
   opacity: 1;
 }
 
-.projects-access-disclose[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+/* At rest the meta owns the end of the foot and the actions sit under it at
+   zero opacity. Once the actions show, the meta steps out of their way. */
+@media (hover: hover) {
+  .projects-access-card-foot {
+    position: relative;
+  }
+
+  .projects-access-card-meta {
+    position: absolute;
+    inset-inline-end: var(--space-3);
+    max-width: 55%;
+    pointer-events: none;
+    transition: opacity 130ms ease;
+  }
+
+  .projects-access-card-foot .projects-access-disclose {
+    margin-inline-start: auto;
+  }
+
+  .projects-access-card:hover .projects-access-card-meta,
+  .projects-access-card:focus-within .projects-access-card-meta,
+  .projects-access-card:has(.projects-access-disclose[aria-expanded="true"]) .projects-access-card-meta {
+    opacity: 0;
+  }
 }
 
 @media (hover: none) {
@@ -701,6 +725,23 @@
   .projects-access-gear {
     opacity: 1;
   }
+}
+
+@media (pointer: coarse) {
+  .projects-access-gear,
+  :is(.projects-access-card-foot, .projects-access-tr-main) .projects-access-disclose {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+/* Why this level is fixed, in words, on the card itself. */
+.projects-access-lock-note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
 }
 
 /* ── Disclosed detail ───────────────────────────────────────────────── */
@@ -719,8 +760,7 @@
   flex-direction: column;
   gap: 5px;
   margin: 0;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 
 .projects-access-facts > div {
@@ -761,8 +801,7 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -786,14 +825,16 @@
 
 .projects-access-table {
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-panel);
+  background: var(--studio-card-ground, var(--bg-raised));
+  box-shadow: var(--studio-shadow, none);
   overflow: hidden;
 }
 
 .projects-access-thead,
 .projects-access-tr-main {
   display: grid;
-  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 132px) 100px var(--space-5);
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 132px) 100px var(--space-12);
   align-items: center;
   gap: var(--space-3);
 }
@@ -803,11 +844,8 @@
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--border-hairline);
   background: color-mix(in oklch, var(--text-primary) 3%, transparent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -869,8 +907,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -918,11 +955,8 @@
 
 .projects-access-level h2 {
   margin: 0;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
@@ -931,8 +965,7 @@
 }
 
 .projects-access-level-count {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -970,8 +1003,7 @@
 }
 
 .projects-access-chip-meta {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -983,17 +1015,15 @@
   justify-content: center;
   gap: 5px;
   flex: none;
-  height: var(--space-5);
-  padding: 0 var(--space-2);
+  min-height: var(--space-6);
+  padding: 0 var(--space-3);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
   font: inherit;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 500;
+  font-size: var(--text-xs);
   white-space: nowrap;
   color: var(--text-muted);
 }
@@ -1026,6 +1056,20 @@
   background: currentColor;
 }
 
+/* A level that can't be changed the usual way. It gives up the accent for a
+   dashed neutral edge, and the lock glyph and the note beside it say the rest:
+   colour is never the only signal. */
+.projects-access-pill.is-locked:not(.is-private-state) {
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-strong);
+  background: none;
+}
+
+.projects-access-pill[aria-disabled="true"],
+.projects-access-chip[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 /* Write on a folder that holds Cave's private state (issue 6451). */
 .projects-access-pill.is-write.is-private-state {
   color: var(--color-warning);
@@ -1033,6 +1077,8 @@
   background: color-mix(in oklch, var(--color-warning) 14%, transparent);
 }
 
+.projects-access-pill .projects-access-lock,
+.projects-access-chip .projects-access-lock,
 .projects-access-pill .projects-access-warning,
 .projects-access-chip .projects-access-warning {
   flex: none;

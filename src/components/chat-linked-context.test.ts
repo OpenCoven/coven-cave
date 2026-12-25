@@ -126,19 +126,18 @@ assert.match(
 
 assert.match(
   workspace,
-  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*window\.location\.hash = `card-\$\{intent\.cardId\}`/,
+  /if \(intent\.kind === "focus-card"\) \{[\s\S]*setMode\("board"\)[\s\S]*(?:window\.location\.hash = `card-\$\{intent\.cardId\}`|setWindowLocationHash\(`card-\$\{intent\.cardId\}`\))/,
   "Workspace should open the board view and focus the linked task card",
 );
 
-// Regression guard: the popstate back-to-list fallback must be gated on an
-// EMPTY hash. Writing `#card-<id>` (the task chip's navigation) synchronously
-// fires this handler while mode is still "chat"; an unconditional
-// showFamiliarChatList() there clobbered the same-batch setMode("board") and
-// stranded the user on the chat list instead of the task's board inspector.
+// Regression guard: a hash written over the current page only ever opens a
+// chat. Writing `#card-<id>` (the task chip's navigation) fires this while mode
+// is still "chat"; showing the chat list there clobbered the same-batch
+// setMode("board") and stranded the user away from the task's board inspector.
 assert.match(
   workspace,
-  /modeRef\.current === "chat" && !window\.location\.hash\) \{\s*showFamiliarChatList\(\)/,
-  "Workspace popstate must only show the chat list on an empty hash, so the task chip's #card- navigation isn't hijacked back to the list",
+  /linked: \(\) => \{\s*const sid = readChatHash\(\);\s*if \(!sid \|\| history\.current\(\)\.item === sid\) return;\s*history\.visit\("chat", sid\);\s*openChatHashTarget\(sid\);\s*\},/,
+  "Workspace must act on a new hash only when it names a chat, so the task chip's #card- navigation isn't hijacked back to the list",
 );
 
 assert.match(

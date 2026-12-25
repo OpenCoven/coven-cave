@@ -8,7 +8,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { SnoozeMenu } from "@/components/snooze-menu";
 import { normalizeInboxTitle } from "@/lib/inbox-title";
-import { groupToasts, MAX_VISIBLE_TOAST_GROUPS } from "@/lib/toast-groups";
+import { groupToasts, MAX_VISIBLE_TOAST_GROUPS, MAX_VISIBLE_TOAST_GROUPS_PHONE } from "@/lib/toast-groups";
+import { useIsMobile } from "@/lib/use-viewport";
 import { TOAST_CLEARANCE_HEADER_SELECTOR, toastHeaderClearance } from "@/lib/toast-header-clearance";
 import { Icon, type IconName } from "@/lib/icon";
 
@@ -24,6 +25,10 @@ export type Toast = {
   media?: InboxMedia | null;
   /** Inbox kind — drives announcement urgency (response-needed → assertive). */
   kind?: InboxItem["kind"];
+  /** A workspace room Open goes to, such as the Research Desk. */
+  surface?: { mode: `surface:${string}`; familiarId?: string };
+  /** False for a report with nowhere to open, so it shows no Open. */
+  openable?: boolean;
 };
 
 type Props = {
@@ -75,6 +80,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
   // together, instead of member timers re-arming the card one removal at a
   // time. Pausing any member (they always pause as a set) holds the group.
   const groups = useMemo(() => groupToasts(toasts), [toasts]);
+  const isMobile = useIsMobile();
   const stackRef = useRef<HTMLDivElement>(null);
   useToastHeaderClearance(stackRef, toasts.length > 0);
 
@@ -89,7 +95,7 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
 
   if (toasts.length === 0) return null;
 
-  const visible = groups.slice(0, MAX_VISIBLE_TOAST_GROUPS);
+  const visible = groups.slice(0, isMobile ? MAX_VISIBLE_TOAST_GROUPS_PHONE : MAX_VISIBLE_TOAST_GROUPS);
   const overflow = groups.length - visible.length;
 
   return (
@@ -164,11 +170,15 @@ export function InboxToastStack({ toasts, onDismiss, onExpire, onSnooze, onOpen 
             <p className="mb-2.5 line-clamp-3 break-words pl-[34px] text-[length:var(--text-xs)] leading-relaxed text-[var(--text-secondary)]">{t.body}</p>
           ) : null}
           <div className="flex items-center justify-end gap-1.5">
-            <SnoozeMenu
-              onSnooze={(untilIso) => onSnooze(t, untilIso)}
-              triggerClassName="inbox-toast__action focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            />
-            {onOpen ? (
+            {/* Snooze brings an inbox item back later. A notice with no item
+                behind it has nothing to bring back, so it offers none. */}
+            {t.itemId && !t.itemId.startsWith("eph:") ? (
+              <SnoozeMenu
+                onSnooze={(untilIso) => onSnooze(t, untilIso)}
+                triggerClassName="inbox-toast__action focus-ring rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              />
+            ) : null}
+            {onOpen && t.openable !== false ? (
               <Button
                 type="button"
                 variant="outline"
