@@ -18,7 +18,7 @@
 // use `${` or a backtick, so the template cannot interpolate; a test checks.
 
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "../coven-paths.ts";
 
@@ -134,4 +134,15 @@ export async function installRoutineScript(script: RoutineScript, dir: string = 
   }
   await chmod(target, 0o755);
   return target;
+}
+
+/**
+ * Run when Cave starts: put the current scripts back for routines already
+ * saved. An update's fix reaches them without saving again, and a script that
+ * was edited or deleted is repaired (#6583). Does nothing until a routine has
+ * been saved, which is what creates `dir`.
+ */
+export async function refreshRoutineScripts(dir: string = routineScriptsDir()): Promise<void> {
+  const saved = await stat(/* turbopackIgnore: true */ dir).then((entry) => entry.isDirectory(), () => false);
+  if (saved) await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir);
 }

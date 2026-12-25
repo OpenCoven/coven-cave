@@ -17,9 +17,10 @@ import {
   suggestedJournalHour,
 } from "./journal-automation.ts";
 import { JOURNAL_FORMAT_RULES } from "./journal-prompt.ts";
-import { JOURNAL_CONTEXT_SCRIPT, installRoutineScript } from "./server/routine-scripts.ts";
+import { escapeRegExp } from "./string-literals.ts";
+import { JOURNAL_CONTEXT_SCRIPT, installRoutineScript, refreshRoutineScripts } from "./server/routine-scripts.ts";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -73,7 +74,6 @@ assert.ok(
 
 // ── The routine prompt (v4): one simple command, bounded to entry files ─────
 const SCRIPT = "/Users/val/.coven/cave/routine-scripts/journal-context.sh";
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 {
   const input = {
     familiarId: "astra",
@@ -186,14 +186,14 @@ test("the prompt's one command runs in bash and zsh against fixtures", async (t)
       assert.equal(res.stderr, "", `${shell}: no errors`);
       const out = res.stdout;
       for (const heading of ["DATES", "ENTRIES", "PREV", "SESSIONS", "BOARD", "FILES"]) {
-        assert.match(out, new RegExp(`^== ${heading}$`, "m"), `${shell}: prints the ${heading} block`);
+        assert.match(out, new RegExp(`^== ${escapeRegExp(heading)}$`, "m"), `${shell}: prints the ${heading} block`);
       }
       assert.match(out, new RegExp(`DATE=${day(1)} FROM=${day(4)} NOW=\\d{4}-`), `${shell}: DATE is yesterday`);
       assert.match(out, new RegExp(`${day(1)}: missing`), `${shell}: yesterday is writable`);
       assert.match(out, new RegExp(`${day(2)}: generated`), `${shell}: a generated entry is recognised`);
       assert.match(out, new RegExp(`${day(3)}: HUMAN`), `${shell}: a person's entry is recognised`);
       assert.match(out, new RegExp(`${day(4)}: missing`));
-      assert.match(out, new RegExp(`PREV=.*${day(2)}\\.md\\n+   Two days ago, generated\\.`), `${shell}: the previous entry's body is shown, indented`);
+      assert.match(out, new RegExp(`PREV=.*${escapeRegExp(day(2))}\\.md\\n+   Two days ago, generated\\.`), `${shell}: the previous entry's body is shown, indented`);
       assert.doesNotMatch(out, /^failed:/m, `${shell}: an entry's own "failed:" line can't read as a script failure`);
       assert.match(out, new RegExp(`== ${day(1)}: 2 sessions, 1 failed`), `${shell}: own sessions counted, the routine's own runs excluded`);
       assert.match(out, /1x \d\d:\d\d \(untitled run\) \[failed\]/, `${shell}: boilerplate titles are labelled`);
@@ -308,4 +308,22 @@ test("diagnoseJournalRunFailure returns null for an empty or unreadable log", as
   assert.equal(diagnoseJournalRunFailure([]), null);
   assert.equal(diagnoseJournalRunFailure(null), null);
   assert.equal(diagnoseJournalRunFailure([{ message: 'exit: {"exitCode":1}' }]), null);
+});
+
+test("refreshRoutineScripts repairs an edited or missing script, and does nothing before a routine is saved", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "routine-scripts-"));
+  try {
+    const dir = path.join(root, "routine-scripts");
+    await refreshRoutineScripts(dir);
+    assert.equal(existsSync(dir), false, "no folder appears for someone who never saved a routine");
+    const target = await installRoutineScript(JOURNAL_CONTEXT_SCRIPT, dir);
+    writeFileSync(target, "#!/bin/sh\necho edited\n");
+    await refreshRoutineScripts(dir);
+    assert.equal(readFileSync(target, "utf8"), JOURNAL_CONTEXT_SCRIPT.content, "an edited script is restored");
+    rmSync(target);
+    await refreshRoutineScripts(dir);
+    assert.equal(readFileSync(target, "utf8"), JOURNAL_CONTEXT_SCRIPT.content, "a missing script comes back");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
