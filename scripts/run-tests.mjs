@@ -446,6 +446,7 @@ export const SUITES = {
     "src/lib/canonical-response-buffer.test.ts",
     "src/lib/chat-sse.test.ts",
     "src/lib/chat-stream-health.test.ts",
+    "src/lib/chat-stopped-reply.test.ts",
     "src/lib/chat-project-selection.test.ts",
     "src/lib/chat-session-order.test.ts",
     "src/lib/chat-session-grouping.test.ts",
@@ -2529,6 +2530,8 @@ const ALIAS_LOADER = new Set([
   "src/app/api/events/capability/route.test.ts",
   // saved-history mapping uses the existing shared chat-turn-state contract
   "src/lib/chat/history-load.test.ts",
+  // the same mapping, for a reply the person stopped (#7104)
+  "src/lib/chat-stopped-reply.test.ts",
   // drives the real changes route against real repositories (#5781)
   "src/app/api/changes/route-git-states.test.ts",
   "src/app/api/changes/route-boundaries.test.ts",

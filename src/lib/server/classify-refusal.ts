@@ -129,6 +129,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The warm server's name for a file change, and `codex exec`'s (#7104). */
+const CODEX_CHANGE_TOOLS = new Set(["Edit", "file_change"]);
+
 // The OS's own words when a sandboxed command tries to write: macOS Seatbelt
 // says "Operation not permitted", Linux Landlock "Read-only file system".
 const SANDBOX_DENIAL = /\b(Operation not permitted|Read-only file system)\b/;
@@ -147,7 +150,7 @@ export function codexReportedRefusal(
   const refused = tool.isError || tool.outcome === "rejected";
   if (!refused) return null;
   const sandbox = input.fullAccess ? { bySandbox: true } : {};
-  if (tool.name === "Edit") {
+  if (CODEX_CHANGE_TOOLS.has(tool.name)) {
     const changes = isRecord(tool.input) && Array.isArray(tool.input.changes) ? tool.input.changes : [];
     const first = changes.find((change) => isRecord(change) && typeof change.path === "string");
     const target = first && isRecord(first) ? (first.path as string) : undefined;

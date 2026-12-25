@@ -219,7 +219,7 @@ export function agyFailureMessage(kind: AgyFailureKind): string {
     case "interrupted":
       return "Stopped.";
     case "timeout":
-      return "Antigravity CLI stopped before the turn finished.";
+      return "Antigravity CLI ran out of time before it finished this reply. Anything it wrote is kept above. Retry, or ask for a smaller step.";
     default:
       return "Antigravity CLI reported an error before finishing the turn. Check `agy` in a terminal, then retry.";
   }

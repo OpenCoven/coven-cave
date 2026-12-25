@@ -5,6 +5,7 @@ import {
   __resetBoundaryRemindersForTest,
   buildPromptWithBoundaryReminder,
   createBoundarySentinel,
+  boundaryNotice,
   formatBoundaryNotice,
   recordBoundaryViolations,
   takeBoundaryReminder,
@@ -99,6 +100,35 @@ const makeSentinel = () =>
     formatBoundaryNotice(s.violations()),
     `${path.join(foreign, "a.txt")} (Read)`,
   );
+}
+
+// The notice says what was used, where, and the way on (#7104, item 21).
+{
+  const s = makeSentinel();
+  s.observe("Read", { file_path: path.join(foreign, "a.txt") });
+  const one = boundaryNotice(s.violations(), { home, privateRoot: path.join(home, ".coven") });
+  const shown = `~/${path.relative(home, path.join(foreign, "a.txt")).split(path.sep).join("/")}`;
+  assert.equal(one.id, "boundary-sentinel");
+  assert.equal(one.label, `Used ${shown}, outside this chat’s folders`, "the path is named without opening anything");
+  assert.match(one.detail, /Add the folder in Projects/, "and there is a way to allow it");
+  assert.doesNotMatch(one.detail, /private folder/);
+  s.observe("Bash", { command: `cat ${path.join(foreign, "b.txt")}` });
+  const two = boundaryNotice(s.violations(), { home, privateRoot: path.join(home, ".coven") });
+  assert.equal(two.label, "Used 2 paths outside this chat’s folders");
+  assert.ok(two.detail.includes(`${shown} (Read)`) && two.detail.includes("b.txt (Bash)"), "each path is listed with its tool");
+}
+
+// Cave's private folder is never offered, whether alone or beside others.
+{
+  const privateRoot = path.join(home, ".coven");
+  const kept = { tool: "Read", path: path.join(privateRoot, "cave", "grants.json") };
+  const alone = boundaryNotice([kept], { home, privateRoot });
+  assert.equal(alone.id, "boundary-private", "no Projects button for a folder Cave never shares");
+  assert.match(alone.detail, /Cave never gives familiars access to its private folder/);
+  assert.doesNotMatch(alone.detail, /Add the folder/);
+  const mixed = boundaryNotice([kept, { tool: "Read", path: path.join(foreign, "a") }], { home, privateRoot });
+  assert.equal(mixed.id, "boundary-sentinel");
+  assert.match(mixed.detail, /Add the folder in Projects[\s\S]*never gives familiars access/);
 }
 
 // Reminder registry: record → consume-once → gone; no session id → no-op.
