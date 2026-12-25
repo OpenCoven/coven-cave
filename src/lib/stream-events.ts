@@ -62,4 +62,6 @@ export type StreamEvent =
       model?: string | null;
       /** What was refused and why, when the runtime reported it (#7104). */
       refusal?: TurnRefusal;
+      /** A way on the server names for a blocker, such as updating Coven (#7104). */
+      fix?: "update-coven";
     };

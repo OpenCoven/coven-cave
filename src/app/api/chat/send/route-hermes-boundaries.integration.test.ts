@@ -147,6 +147,8 @@ test("read-only with a configured Responses endpoint is refused with 501 before 
   const body = await response.json();
   assert.equal(body.ok, false);
   assert.match(body.error, /Hermes does not support Cave's Read-only mode yet/);
+  // The code gives Chat its "Use Build and retry" (#7104).
+  assert.equal(body.code, "read_only_unavailable");
   assert.equal(redirectRequests, before, "no provider request leaves Cave for a refused turn");
   assert.equal(targetRequests, 0);
 });
@@ -156,7 +158,9 @@ test("read-only on the direct CLI is refused with 501 before the hermes process 
   const before = (await calls()).length;
   const response = await send({ familiarId: "herm", permissionMode: "read" });
   assert.equal(response.status, 501);
-  assert.match((await response.json()).error, /Hermes does not support Cave's Read-only mode yet/);
+  const body = await response.json();
+  assert.match(body.error, /Hermes does not support Cave's Read-only mode yet/);
+  assert.equal(body.code, "read_only_unavailable");
   assert.equal((await calls()).length, before);
 });
 

@@ -1873,6 +1873,7 @@ export const SUITES = {
     "src/lib/process-boundary-contracts.test.ts",
     "src/app/api/projects/route.test.ts",
     "src/app/api/projects/route-pin.integration.test.ts",
+    "src/app/api/projects/route-private-state.integration.test.ts",
     "src/app/api/coven/exec/route.test.ts",
     "src/lib/coven-daemon.test.ts",
     "src/lib/coven-daemon-bytes.test.ts",
@@ -2498,6 +2499,8 @@ const ALIAS_LOADER = new Set([
   "src/app/api/chat/model-state/route-handoff.integration.test.ts",
   // Real project registration and confirm-folder requests (#6215).
   "src/app/api/projects/route-pin.integration.test.ts",
+  // A familiar's project list marks private-state folders (#7104).
+  "src/app/api/projects/route-private-state.integration.test.ts",
   "src/lib/server/project-folder-confirmation.test.ts",
   "src/lib/server/automation-consumer-routes.test.ts",
   // Real inbox store and route regressions reach @/lib runtime imports.

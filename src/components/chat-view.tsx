@@ -95,7 +95,7 @@ import {
 import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
 import { sliceFlowOpsBlocks } from "@/lib/flow/flow-ops-blocks";
 import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder-bridge";
-import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
+import { filesInProject, useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
 import { ChatSessionContextRow, RunTotalsBreakdown } from "@/components/chat-session-context-row";
@@ -132,12 +132,17 @@ import {
 } from "@/lib/chat-refusal";
 import {
   accessRefusalActions,
+  buildReachNote,
   refusalAccessFix,
+  parseAccessBlockerFix,
+  COVEN_UPDATE_SETTINGS_HREF,
+  type AccessBlockerFix,
   type AccessGrantTarget,
   BUILD_PLAN_PROMPT,
   GrantChangeError,
   grantProjectAccess,
   isAccessRefusalCode,
+  modeRuledOutBy,
   parseChatBuildAccess,
   planReadyFromTools,
   readChatAccessOverride,
@@ -842,6 +847,19 @@ type FailedSend = {
   /** Snapshot from the attempt, never the controls currently visible later. */
   controls?: ChatSendControls;
 };
+/** The person's own words in an unsent message; null when only instructions are left. */
+function ownWords(failed: Pick<FailedSend, "text" | "promptOverride" | "options">): string | null {
+  return (failed.options?.draftText ?? (failed.promptOverride ? "" : failed.text)).trim() || null;
+}
+/** Put an unsent message above newer typing, never over it, and never twice. */
+function mergeDraft(words: string, newer: string): string {
+  if (!newer.trim()) return words;
+  return newer.trim() === words || newer.startsWith(`${words}\n\n`) ? newer : `${words}\n\n${newer}`;
+}
+function listNames(names: readonly string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 const projectsRetryCarry = createProjectsRetryCarry<{
   failed: FailedSend;
   message: string;
@@ -868,6 +886,9 @@ type ChatSendOptions = {
   modelOverrideScope?: "next-message" | "session" | "runtime-default";
   projectRoot?: string;
   mentionedFilesRoot?: string;
+  /** What the person typed, when the sent text wraps it in instructions. It is
+   *  what goes back to the message box if the send is refused (#7104). */
+  draftText?: string;
 };
 type ChatSendControls = {
   thinkingEffort: ComposerThinkingEffort;
@@ -2038,7 +2059,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
   /** The last refusal Chat can answer with an access action. */
   // `refusal` is what the runtime refused and why, when it said (#7104).
-  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null } | null>(null);
+  // `fix` is a way on the server named, such as updating Coven (#7104).
+  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null; fix?: AccessBlockerFix | null; ruledOut: readonly CommandPermissionMode[] } | null>(null);
+  /** Modes this runtime refused in this project, so neither is offered in a circle (#7104). */
+  const ruledOutModesRef = useRef<{ scope: string; modes: CommandPermissionMode[] }>({ scope: "", modes: [] });
   /** A grant made from Chat that Undo can restore. */
   const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
   const [accessActionBusy, setAccessActionBusy] = useState(false);
@@ -2295,6 +2319,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // error strip renders an inline project picker that retries the send in the
   // chosen project (cave-yjnr).
   const [projectRootRequired, setProjectRootRequired] = useState(false);
+  // The chat's own folder overlaps Cave's private state: the project picker
+  // offers somewhere else to run, never this folder again (#7104).
+  const [privateStateChatFolder, setPrivateStateChatFolder] = useState<string | null>(null);
   const [addingProject, setAddingProject] = useState(false);
   const [voiceCallOpen, setVoiceCallOpen] = useState(false);
   // The session id the OPEN overlay was auto-created for (voice new-chat), or
@@ -3154,6 +3181,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     addFiles,
     removeAttachment,
     clearAttachments,
+    restoreAttachments,
     handlePaste,
     dropActive,
     dropHandlers,
@@ -3427,6 +3455,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (change.sessionId !== undefined && change.sessionId !== currentSessionRef.current) return;
     transcriptResetRevisionRef.current += 1;
     refetchOnSettleRef.current = null;
+    // Nothing live is left to keep, so Retry must load the saved chat (#7104).
+    liveSessionIdRef.current = null;
     turnsRef.current = [];
     setTurns([]);
     setActiveLeafId("");
@@ -3829,7 +3859,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
       ? modelState.effectiveModel
       : "";
-  const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement } | null>(null);
+  const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement; menu?: "runtime" } | null>(null);
   const [composerCaret, setComposerCaret] = useState(0);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
     setInput(nextText);
@@ -3974,6 +4004,34 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Paths the user picked this draft — sent alongside the prompt so the
   // server can hand the harness resolvable absolute paths.
   const [mentionedFiles, setMentionedFiles] = useState<string[]>([]);
+  // The project those paths were found in. A path means nothing in another
+  // one, so a project change checks them again before Send can use them (#7104).
+  const [mentionsRoot, setMentionsRoot] = useState("");
+  const mentionsPending = mentionedFiles.length > 0 && Boolean(mentionRoot) && mentionsRoot !== mentionRoot;
+  const [mentionNotice, setMentionNotice] = useState<string | null>(null);
+  /** An unsent message came back to the message box: what to check (#7104). */
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  const mentionProjectName = selectedProject?.name ?? "this project";
+  useEffect(() => {
+    if (!mentionsPending) return;
+    let cancelled = false;
+    void filesInProject(mentionRoot, familiar.id, mentionedFiles).then((found) => {
+      if (cancelled) return;
+      const draft = inputRef.current?.value ?? "";
+      const lost = mentionedFiles.filter((path) => !found?.includes(path) && draft.includes(`@${path}`));
+      setMentionedFiles(found ?? []);
+      setMentionsRoot(mentionRoot);
+      const one = lost.length === 1;
+      setMentionNotice(!lost.length ? null : found
+        ? `${listNames(lost)} ${one ? "isn’t" : "aren’t"} in ${mentionProjectName}, so ${one ? "it" : "they"} will be sent as plain text.`
+        : `Couldn’t check ${listNames(lost)} in ${mentionProjectName}, so ${one ? "it" : "they"} will be sent as plain text. Pick ${one ? "it" : "them"} again with @ to attach ${one ? "it" : "them"}.`);
+    });
+    return () => { cancelled = true; };
+  }, [mentionsPending, mentionRoot, mentionedFiles, familiar.id, mentionProjectName]);
+  const clearDraftNotices = () => {
+    setMentionNotice(null);
+    setRestoreNotice(null);
+  };
   // Prompt enhancement (cave-b6c2): shared model-backed hook — streams a real
   // rewrite from this thread's familiar (no scripted fallback; failures keep
   // the draft) and owns the race-safe apply/suggest/revert lifecycle.
@@ -4096,6 +4154,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const nextCaret = mentionToken.start + insert.length;
     setInput(next);
     setComposerCaret(nextCaret);
+    if (!mentionsPending) setMentionsRoot(mentionRoot);
     setMentionedFiles((prev) =>
       (prev.includes(relPath) ? prev : [...prev, relPath]).slice(0, MAX_FILE_MENTIONS),
     );
@@ -4713,7 +4772,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     setInput("");
     setSlashIdx(0);
-    setTimeout(() => sendRaw(buildSkillPrompt(s, "", carried)), 0);
+    setTimeout(() => sendRaw(buildSkillPrompt(s, "", carried), [], [], { draftText: carried ? `${filled} ${carried}` : filled }), 0);
     inputRef.current?.focus();
   };
 
@@ -4909,7 +4968,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setInput("");
       // Invoke by sending a directive to the active familiar's harness, which
       // owns Skill execution (mirrors the /run prompt-send pattern).
-      setTimeout(() => sendRaw(buildSkillPrompt(skill, skillArgs)), 0);
+      setTimeout(() => sendRaw(buildSkillPrompt(skill, skillArgs), [], [], { draftText: trimmed }), 0);
       return true;
     }
     if (command === "/prompt" || command === "/prompts") {
@@ -5080,7 +5139,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       setInput("");
       const wrapped = buildSketchPrompt(args);
-      setTimeout(() => void sendRaw(args, [], [], { promptOverride: wrapped }), 0);
+      setTimeout(() => void sendRaw(args, [], [], { promptOverride: wrapped, draftText: trimmed }), 0);
       return true;
     }
     if (command === "/diagram") {
@@ -5088,7 +5147,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       setInput("");
       const wrapped = buildDiagramGuidePrompt(brief);
       setTimeout(
-        () => void sendRaw(brief || DIAGRAM_COMMAND_START, [], [], { promptOverride: wrapped }),
+        () => void sendRaw(brief || DIAGRAM_COMMAND_START, [], [], { promptOverride: wrapped, draftText: trimmed }),
         0,
       );
       return true;
@@ -5343,6 +5402,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setProjectsFixNeeded(false);
     setFolderConfirm(null);
     setPrivateStateProjectRoot(null);
+    setPrivateStateChatFolder(null);
     setProjectRootRequired(false);
     setEarlierRunSessionId(null);
     setEarlierRunId(null);
@@ -5602,7 +5662,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       // Read the refusal body once, before any branch below consumes it.
       const refusalBody = res.ok
         ? null
-        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown } | null;
+        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown; fix?: unknown } | null;
       const refusalCode = refusalBody?.code;
       // A read-only project refuses a Build turn with 403, but the familiar can
       // still read this chat's project: nothing was revoked, so the transcript
@@ -5618,6 +5678,26 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       controller.signal.throwIfAborted();
       if ((res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) && !accessLevelRefusal) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
+        // A new chat says what was refused; a saved one shows its own notice.
+        if (liveGeneration.sessionId === null && currentSessionRef.current === null
+          && refusalCode === "project_access_denied" && typeof refusalBody?.error === "string" && refusalBody.error.trim()) {
+          setError(refusalBody.error.trim());
+        }
+        // Give the person's own words back to this chat's message box, as a
+        // draft they choose to send again. Retry and attachments stay dropped
+        // with the refused request (#7104).
+        const words = ownWords(request);
+        const showing = currentDraftKeyRef.current === scopedDraftKey;
+        if (words) {
+          const draft = mergeDraft(words, (showing && inputRef.current?.value) || readComposerDraft(scopedDraftKey));
+          if (showing) setInput(draft);
+          writeComposerDraft(scopedDraftKey, draft);
+        }
+        if (showing && (outgoingAttachments.length || outgoingMentions.length)) {
+          setRestoreNotice(words
+            ? "Your message is back in the message box, but its files weren’t kept. Add them again before you send."
+            : "The files with your message weren’t kept. Add them again before you send.");
+        }
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
         if (res.status === 403) {
@@ -5636,7 +5716,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           ? await res.clone().json().catch(() => null) as Record<string, unknown> | null
           : null;
         const refusal = res.status === 409
-          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown } | null
+          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown; harness?: unknown } | null
           : null;
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
@@ -5697,8 +5777,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }
         // Missing, unregistered, and newly revoked project contexts all need a
         // fresh choice. Retry alone cannot repair them, so route every stable
-        // launch code through the same familiar-scoped picker and retry the
-        // preserved message only after a valid selection (cave-yjnr).
+        // launch code through the same familiar-scoped picker, which gives the
+        // message back for review (cave-yjnr, #7104).
         if (
           (res.status === 400 || res.status === 403) &&
           /project_root_required|project_not_registered|project_access_denied|projectRoot is required/i.test(
@@ -5708,16 +5788,24 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           setProjectRootRequired(true);
           if (!workspaceProjectRequired) {
             surfacedMessage =
-              "This chat can’t run in its current project. Choose a project this familiar can access below and your message will be retried there.";
+              "This chat can’t run in its current project. Choose a project below that this familiar can access. Your message comes back to the message box, so you can check it and send it.";
           }
           reloadProjects();
         }
         // Access refusals get an in-place action that can clear them (#6445).
         if (isAccessRefusalCode(refusalCode)) {
-          setAccessRefusal({ code: refusalCode, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+          setAccessRefusal({
+            code: refusalCode,
+            requested: request.controls?.permissionMode ?? effectivePermissionMode,
+            ruledOut: ruleOutMode(refusalCode, projectRootForRequest),
+            fix: parseAccessBlockerFix(refusalBody?.fix),
+          });
           if (refusalCode === "project_write_access_required") {
             const projectName = requestProject?.name;
-            surfacedMessage = projectName
+            surfacedMessage = requestProject?.privateState
+              // Write can't be given there, so it isn't offered (#7104).
+              ? `${requestProject.name} holds Cave’s private state, so it stays read only for ${familiar.display_name} and this Build turn didn't run. Retry in Explore, or pick another project.`
+              : projectName
               ? `${projectName} is read only for ${familiar.display_name}, so this Build turn didn't run. Give write access, or retry in Explore.`
               : `This project is read only for ${familiar.display_name}, so this Build turn didn't run. Retry in Explore, or give write access in Projects.`;
           }
@@ -5745,6 +5833,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           if (overlapRefusal.overlap?.source === "project" && typeof overlapRefusal.overlap.root === "string") {
             setPrivateStateProjectRoot(overlapRefusal.overlap.root);
           }
+          // No grant to narrow: running the chat in another project is the way on.
+          if (overlapRefusal.overlap?.source === "chat-folder" && typeof overlapRefusal.overlap.root === "string") {
+            setPrivateStateChatFolder(overlapRefusal.overlap.root);
+            setProjectRootRequired(true);
+          }
         }
         setError(surfacedMessage);
         upsertTurnProgress(assistantId, {
@@ -5763,11 +5856,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           turnId: assistantId,
           // A signed-out runtime refused before any turn (#6857): keep its
           // code, so the strip offers the sign-in terminal, not only Retry.
-          code: refusal?.code === "runtime_signed_out" ? "runtime_signed_out" : `HTTP ${res.status}`,
+          code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
           // The runtime and model the server named, so the card can offer a
           // pair that fits instead of a Retry that is refused again (#7062).
           ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
+          // A runtime's preflight refusal names it, so the card offers that
+          // runtime's own update or sign-in (#7104).
+          ...((refusal?.code === "runtime_outdated" || refusal?.code === "runtime_signed_out") && typeof refusal.harness === "string" ? { harness: refusal.harness } : {}),
           ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
         });
         publishStreamHealth({
@@ -6224,6 +6320,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // from model output, and a grant is confirmed in the UI first.
   const accessProject =
     selectedProject?.access ? selectedProject : null;
+  // A folder holding Cave's private state can't be given Write (#6451), so
+  // Chat never offers that grant (#7104).
+  const grantableProject = accessProject && !accessProject.privateState ? accessProject : null;
+  const buildReach = buildReachNote({ harness: modelHarness, remote: composerHostValue !== LOCAL_HOST_ID });
+  // A chat refused for its own folder runs elsewhere: not in that folder, nor
+  // in another one holding Cave's private state, refused the same way (#7104).
+  const pickableProjects = privateStateChatFolder
+    ? projects.filter((project) => project.root !== privateStateChatFolder && !project.privateState)
+    : projects;
 
   // The access bar or strip button that had focus unmounts after its action.
   // Return focus to the composer only when that control held focus (keyboard
@@ -6253,6 +6358,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const timer = setTimeout(() => retryWhenSettledRef.current.stop(), RETRY_SETTLE_LIMIT_MS);
     return () => clearTimeout(timer);
   }, [busy, replySettling, retryPending, retryWaiting]);
+
+  /** Remember a mode this runtime refused here, so the card can tell when none is left (#7104). */
+  function ruleOutMode(code: AccessRefusalCode, root: string): CommandPermissionMode[] {
+    const scope = `${modelHarness ?? ""}\n${root}`;
+    const known = ruledOutModesRef.current;
+    const mode = modeRuledOutBy(code);
+    const modes = [...new Set([...(known.scope === scope ? known.modes : []), ...(mode ? [mode] : [])])];
+    ruledOutModesRef.current = { scope, modes };
+    return modes;
+  }
+  /** Something may have been repaired: ask the runtime again. */
+  function forgetRuledOutModes() {
+    ruledOutModesRef.current = { scope: "", modes: [] };
+  }
 
   function retryWithAccess(mode: CommandPermissionMode) {
     if (!lastFailedSend || busy) return;
@@ -6288,6 +6407,28 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     (onOpenUrl ?? openExternalUrl)(url);
   }
 
+  // Settings is a page load away, which drops the in-memory Retry: the failed
+  // message waits as this chat's draft unless something newer is typed (#7104).
+  function leaveChatForSettings(href: string) {
+    const words = lastFailedSend && ownWords(lastFailedSend);
+    if (words && !input.trim()) {
+      // Through the composer, so its own flush on page hide writes this text.
+      setInput(words);
+      writeComposerDraft(scopedDraftKey, words);
+    }
+    window.location.assign(href);
+  }
+
+  function openSetup() {
+    forgetRuledOutModes();
+    window.dispatchEvent(new CustomEvent("cave:onboarding-open"));
+  }
+
+  // Settings → About holds Cave's Coven update (#7104).
+  function openCovenUpdate() {
+    leaveChatForSettings(COVEN_UPDATE_SETTINGS_HREF);
+  }
+
   function buildThisPlan() {
     if (busy) return;
     setChatAccess("full");
@@ -6299,7 +6440,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // `target` is the refused project and level from a refusal record (#7104);
   // without one, the chat's own project gets write access.
   async function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
-    const project = target ? { id: target.projectId, name: target.projectName } : accessProject;
+    const project = target ? { id: target.projectId, name: target.projectName } : grantableProject;
     const level = target?.access ?? "write";
     if (!project || accessActionBusy) return;
     setAccessActionBusy(true);
@@ -6361,6 +6502,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   function retryLastSend() {
+    forgetRuledOutModes();
     retryFailedSend();
   }
 
@@ -6492,35 +6634,57 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     });
   }
 
-  // Recovery for a 400 project_root_required failure: the chat has no root
-  // anywhere. Adopt the picked project as this chat's selection and re-send
-  // the failed message explicitly rooted there (the explicit opts.projectRoot
-  // sidesteps the stale requestProjectRoot closure of this render).
+  // Recovery for a chat that can't run where it is. Adopt the picked project
+  // as this chat's selection and give the message back to be checked. A new
+  // folder can mean something else for the same words, so this never sends:
+  // only the person's own Send does (#7104).
   function handlePickProjectFix(projectId: string) {
     if (busy) return;
     const project = chatProjectById(projectId, projects);
-    if (!project?.access) return;
+    if (!project?.access || !project.root) return;
     const failed = lastFailedSend;
     setProjectIdDraft(projectId);
     setProjectRootRequired(false);
+    setPrivateStateChatFolder(null);
     setError(null);
     setDebugError(null);
     setLastFailedSend(null);
-    // A client-blocked composer send keeps its draft in place; choosing a
-    // project only repairs context. Server failures already captured a retry
-    // payload and may resume immediately in the newly authorized root.
+    setAccessRefusal(null);
+    setProjectAccessRoot(null);
+    setProjectsFixNeeded(false);
+    setFolderConfirm(null);
+    setPrivateStateProjectRoot(null);
+    // A phone keyboard must not open unasked; elsewhere, typing goes on.
+    if (!window.matchMedia("(pointer: coarse)").matches) inputRef.current?.focus({ preventScroll: true });
+    // A client-blocked composer send kept its draft in place: nothing to restore.
     if (!failed) return;
-    void sendRaw(
-      failed.text,
-      failed.attachments,
-      failed.mentionedFiles ?? [],
-      {
-        ...failed.options,
-        projectRoot: project.root,
-        ...(failed.promptOverride ? { promptOverride: failed.promptOverride } : {}),
-      },
-      failed.controls,
-    );
+    const words = ownWords(failed) ?? failed.text;
+    // An unsent chat keeps one draft per project, so this one moves along.
+    const draftKey = chatComposerDraftKey(composerDraftKey, {
+      familiarId: familiar.id, sessionId, project: project.root, host: composerHostValue,
+    });
+    const typed = input;
+    let draft = mergeDraft(words, typed);
+    if (draftKey === scopedDraftKey) {
+      setInput(draft);
+    } else {
+      draft = mergeDraft(draft, readComposerDraft(draftKey));
+      setInput("");
+      clearDraft();
+      writeComposerDraft(draftKey, draft);
+    }
+    const lost = restoreAttachments(failed.attachments);
+    if (failed.mentionedFiles?.length) {
+      setMentionedFiles((current) => [...new Set([...failed.mentionedFiles!, ...current])].slice(0, MAX_FILE_MENTIONS));
+      setMentionsRoot(failed.options?.mentionedFilesRoot ?? "");
+    }
+    if (failed.options?.parentTurnId !== undefined) setPendingBranchParent(failed.options.parentTurnId);
+    setRestoreNotice([
+      "Your message is back in the message box.",
+      draft === words ? null : "It’s above what you were typing.",
+      `Check it, then send it to run in ${project.name}.`,
+      lost.length ? `Couldn’t bring back ${listNames(lost)}. Add ${lost.length === 1 ? "it" : "them"} again.` : null,
+    ].filter(Boolean).join(" "));
   }
 
   // CHAT-D6-01: edit-and-resend. Loads a user turn's text into the composer so
@@ -6714,8 +6878,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
       return;
     }
-    if (!planning && attachments.length === 0 && intentFromSlash(text)) return;
-    if (attachmentsReading) return;
+    if (!planning && attachments.length === 0 && intentFromSlash(text)) {
+      // "Your message is back… then send it" is done with once it was sent.
+      clearDraftNotices();
+      return;
+    }
+    if (attachmentsReading || mentionsPending) return;
     if (!projectLaunchReady) {
       setError(projectLaunchMessage);
       setProjectRootRequired(true);
@@ -6731,6 +6899,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     const outgoingMentions = mentionedFiles
       .filter((p) => text.includes(`@${p}`))
       .slice(0, MAX_FILE_MENTIONS);
+    clearDraftNotices();
+    forgetRuledOutModes();
     // CHAT-D11-04: Add to input history (the raw draft, without the quote
     // prefix — ↑ recall should restore what the user typed, not the blockquote).
     pushHistory(text);
@@ -6758,6 +6928,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       // Queue-time metadata must not be re-read after a host, access, model,
       // or project selection changes while the current turn is streaming.
       projectRoot: requestProjectRoot,
+      ...(planning ? { draftText: quotedText } : {}),
       ...(outgoingMentions.length ? { mentionedFilesRoot: mentionRoot } : {}),
       modelOverride:
         modelState?.source === "session" &&
@@ -7451,7 +7622,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           setAccessRefusal({
             code: ev.code,
             requested: request.controls?.permissionMode ?? effectivePermissionMode,
+            ruledOut: ruleOutMode(ev.code, request.options?.projectRoot ?? ""),
             refusal: normalizeTurnRefusal(ev.refusal),
+            fix: parseAccessBlockerFix(ev.fix),
           });
         }
         markAssistantError(
@@ -7669,6 +7842,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       clearAttachments();
       setPendingBranchParent(undefined);
       promptEnhance.reset();
+      setMentionNotice(null);
+      setRestoreNotice(null);
     }
   }, [sessionId, session?.project_root, projectRoot, projects, linkedContext?.task?.projectId, linkedContext?.task?.cwd]);
 
@@ -7914,7 +8089,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     input.length > 0 ||
     attachments.length > 0 ||
     attachmentsReading ||
-    Boolean(attachmentNotice) ||
+    Boolean(attachmentNotice ?? restoreNotice ?? mentionNotice) ||
     replyTarget !== null ||
     taskArmed ||
     dictation.listening ||
@@ -8106,6 +8281,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               familiarName={familiar.display_name}
               projectName={accessProject?.name ?? null}
               projectAccess={accessProject?.access ?? null}
+              projectPrivateState={accessProject?.privateState === true}
+              buildReachNote={buildReach}
               buildAccess={buildAccess}
               planReady={latestPlanReady}
               busy={busy || accessActionBusy}
@@ -8113,12 +8290,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               grantUndo={grantUndo}
               onSwitchToBuild={switchChatToBuild}
               onBuildPlan={buildThisPlan}
-              onGrantWrite={accessProject ? () => void grantChatProjectWrite(false) : undefined}
+              onGrantWrite={grantableProject ? () => void grantChatProjectWrite(false) : undefined}
               onUndoGrant={() => void undoChatGrant()}
               onDismissUndo={() => {
                 setGrantUndo(null);
                 priorChatAccessRef.current = null;
               }}
+              onUpdateCoven={openCovenUpdate}
             />
           ) : null}
           {pendingModelOverrideState === undefined && modelState ? (
@@ -8372,10 +8550,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 ) : null}
               </div>
               <ComposerAttachmentFeedback
-                notice={attachmentNotice}
+                notice={[restoreNotice, mentionNotice, attachmentNotice].filter(Boolean).join(" ") || null}
+                label={restoreNotice || mentionNotice ? "Message notice" : undefined}
                 reading={attachmentsReading}
+                checking={mentionsPending}
                 onDismiss={() => {
                   dismissAttachmentNotice();
+                  clearDraftNotices();
                   // Return focus after the notice is removed. The mounted composer
                   // remains the primary destination while reading earlier output.
                   requestAnimationFrame(() => {
@@ -8587,7 +8768,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                   <div className="cave-composer-submit-row">
                     {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
                       captureMessage={() => {
-                        if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading) throw new Error("Load this chat and finish preparing attachments before scheduling.");
+                        if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading || mentionsPending) throw new Error("Load this chat and finish preparing attachments before scheduling.");
                         if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
                         if (!input.trim() && !attachments.length) return null;
                         if (input.trim().startsWith("/")) throw new Error("Send commands directly. Only replies can be scheduled.");
@@ -8618,7 +8799,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                     {busy && (input.trim() || attachments.length > 0) ? (
                       <ComposerSubmitButton
                         onClick={() => void send()}
-                        disabled={attachmentsReading}
+                        disabled={attachmentsReading || mentionsPending}
                         title="Queue message"
                         aria-label="Queue message"
                       />
@@ -8657,7 +8838,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                     {!busy ? (
                       <ComposerSubmitButton
                         onClick={() => void send()}
-                        disabled={attachmentsReading || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
+                        disabled={attachmentsReading || mentionsPending || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
                         title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
                         aria-label={planSelected ? "Draft plan" : "Send message"}
                         showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
@@ -9034,7 +9215,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <ChatHistoryNotice
                 variant="error"
                 title="Chat access changed"
-                body="Check your sign-in and project access, then retry."
+                body={input.trim()
+                  ? "Check your sign-in and project access, then retry. Your message is saved and will be in the message box."
+                  : "Check your sign-in and project access, then retry."}
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
@@ -9252,11 +9435,17 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             actions: (fromRefusal?.actions ?? accessRefusalActions({
               code: accessRefusal.code,
               requested: accessRefusal.requested,
-              buildAccess,
+              buildAccess: accessRefusal.ruledOut.includes("full") && buildAccess?.available !== false
+                ? { available: false, code: accessRefusal.code, message: "" }
+                : buildAccess,
+              exploreUnavailable: accessRefusal.ruledOut.includes("read"),
               projectAccess: accessProject?.access ?? null,
-              canGrant: Boolean(accessProject && lastFailedSend),
+              projectPrivateState: accessProject?.privateState === true,
+              canGrant: Boolean(grantableProject && lastFailedSend),
+              fix: accessRefusal.fix,
             })).filter((action) => action === "open-project-access" || action === "continue-without"
-              || action === "sandbox-guide" || Boolean(lastFailedSend)),
+              || action === "sandbox-guide" || action === "update-coven"
+              || action === "choose-runtime" || action === "open-setup" || Boolean(lastFailedSend)),
             familiarName: familiar.display_name,
             projectName: fromRefusal ? fromRefusal.grant?.projectName ?? null : accessProject?.name ?? null,
             grantAccess: fromRefusal?.grant?.access ?? "write",
@@ -9269,6 +9458,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
             onContinueWithout: refusal ? () => continueWithoutRefusal(refusal) : undefined,
             onOpenSandboxGuide: () => openExternalGuide(CODEX_SANDBOX_GUIDE_URL),
+            onUpdateCoven: openCovenUpdate,
+            exploring: effectivePermissionMode === "read",
+            buildProjectName: accessProject?.name ?? null,
+            buildReachNote: buildReach,
+            onChooseRuntime: (from: HTMLElement) => setModelMenuRequest({ from, menu: "runtime" }),
+            onOpenSetup: openSetup,
             onRetryExplore: () => retryWithAccess("read"),
             onRetryBuild: () => retryWithAccess("full"),
             // Familiar → Projects, for this chat's familiar: a split or side
@@ -9300,7 +9495,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onRetry={retryFromErrorCard}
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
-          onOpenSetup={() => window.dispatchEvent(new CustomEvent("cave:onboarding-open"))}
+          onOpenSetup={openSetup}
+          // Settings holds a runtime's update (#7104).
+          onUpdateRuntime={leaveChatForSettings}
           authFamiliarId={familiar.id}
           harnessId={authRecoveryHarness(debugError?.harness, session?.harness, familiar.harness)}
           usageLimitModel={debugError?.model ?? null}
@@ -9344,9 +9541,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                         route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
                       });
                     }
-                    if (failed && !failed.promptOverride && failed.text.trim() && !input.trim()) {
-                      setInput(failed.text);
-                      writeComposerDraft(scopedDraftKey, failed.text);
+                    const words = failed && ownWords(failed);
+                    if (words && !input.trim()) {
+                      setInput(words);
+                      writeComposerDraft(scopedDraftKey, words);
                     }
                     // Familiar → Projects, on this project's row. The helper
                     // latches first, so a page that hasn't mounted still
@@ -9360,15 +9558,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           }
           pickProjectOptions={
             projectRootRequired
-              ? projects.map((project) => ({
-                  id: project.id,
-                  name: `${project.name} · ${projectAccessLabel(project.access!)}`,
-                }))
+              ? pickableProjects
+                  .map((project) => ({
+                    id: project.id,
+                    name: `${project.name} · ${projectAccessLabel(project.access!)}`,
+                  }))
               : undefined
+          }
+          pickProjectEmptyLabel={
+            privateStateChatFolder ? "No other project yet. Add a folder to run this chat there." : undefined
           }
           onPickProject={projectRootRequired ? handlePickProjectFix : undefined}
           onRegisterProject={
-            projectRootRequired && projects.length === 0
+            projectRootRequired && pickableProjects.length === 0
               ? overflowAddProject.beginAddProject
               : undefined
           }
@@ -9388,6 +9590,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             setProjectsFixNeeded(false);
             setFolderConfirm(null);
             setPrivateStateProjectRoot(null);
+            setPrivateStateChatFolder(null);
             setProjectRootRequired(false);
             setEarlierRunSessionId(null);
             setEarlierRunId(null);

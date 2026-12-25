@@ -1,6 +1,6 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, access, realpath } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, access, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -73,6 +73,8 @@ if (noPermission) {
   const refusal = result.events.find(e=>e.kind === "error" && e.code === "scoped_write_unavailable");
   assert.ok(refusal,result.body);
   assert.match(refusal.message,/Update Coven/);
+  // Chat offers the update itself, not only the words (#7104).
+  assert.equal(refusal.fix,"update-coven");
   await assert.rejects(access(log),"a runtime that can enforce neither boundary must never launch");
 } else if (legacy) {
   // Unattended callers don't opt in: a run that can't edit must not report success.
@@ -81,6 +83,7 @@ if (noPermission) {
   const refusal = refused.events.find(e=>e.kind === "error" && e.code === "scoped_write_unavailable");
   assert.ok(refusal,refused.body);
   assert.doesNotMatch(refusal.message,/Update Coven/,"no released Coven has the flag, so updating can't help");
+  assert.equal(refusal.fix,undefined,"nor is an update offered");
   assert.match(refusal.message,/runtime that can enforce project write access/);
   assert.doesNotMatch(refusal.message,/Switch Access to Read-only/);
   await assert.rejects(access(log),"a caller that didn't opt in must never receive a model launch");
@@ -264,6 +267,20 @@ if (noPermission) {
   await writeFile(permissionsFile, original);
   const cleared = await send();
   assert.equal(cleared.done?.isError, false, "once the grant is narrowed the turn runs: " + cleared.body);
+  // Another granted folder that was moved or deleted doesn't block the turn:
+  // it is left out of the write scope, so "A granted folder is unavailable"
+  // never appears for it (#7104 audit item 12).
+  const goneRoot = path.join(home, "gone-folder");
+  await mkdir(goneRoot);
+  const gone = await createProject({ name: "Gone ledger", root: goneRoot });
+  await grantProjectToFamiliar({familiarId:"sage",projectId:gone.id,source:"human",access:"write"});
+  await rm(goneRoot, { recursive: true });
+  const beforeGone = (await calls()).length;
+  const missing = await send();
+  assert.equal(missing.done?.isError,false,missing.body);
+  assert.equal((await calls()).length,beforeGone + 1);
+  assert.ok(!(await calls()).at(-1).scope.writableRoots.some(root=>root.endsWith("gone-folder")),"the missing folder is not in the write scope");
+  await revokeProjectFromFamiliar({familiarId:"sage",projectId:gone.id});
   await grantProjectToFamiliar({familiarId:"sage",projectId:project.id,source:"human",access:"read"});
   const before = (await calls()).length;
   const readPrimary = await send();
