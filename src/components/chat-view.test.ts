@@ -273,7 +273,7 @@ assert.match(
 );
 assert.match(
   source,
-  /onOpenSetup=\{\(\) => window\.dispatchEvent\(new CustomEvent\("cave:onboarding-open"\)\)\}/,
+  /function openSetup\(\) \{[\s\S]{0,120}?window\.dispatchEvent\(new CustomEvent\("cave:onboarding-open"\)\);\s*\}[\s\S]*?onOpenSetup=\{openSetup\}/,
   "Open Setup opens the wizard as a soft overlay event, never a route change",
 );
 assert.doesNotMatch(
@@ -285,7 +285,7 @@ assert.doesNotMatch(
 // ── cave-yjnr: a 400 project_root_required (analytics-opened thread with no
 // root anywhere) must not dead-end at jargon + a Retry that can never work.
 // The strip swaps in plain copy and an inline project picker that adopts the
-// chosen project and re-sends the failed message explicitly rooted there. ────
+// chosen project and puts the message back in the message box to check. ──────
 assert.match(
   source,
   /\(res\.status === 400 \|\| res\.status === 403\)[\s\S]{0,180}project_root_required\|project_not_registered\|project_access_denied\|projectRoot is required[\s\S]{0,180}setProjectRootRequired\(true\)/,
@@ -296,11 +296,10 @@ assert.match(
   /project_root_required\|project_not_registered\|project_access_denied\|projectRoot is required/,
   "every repairable project launch rejection routes to the accessible-project picker",
 );
-assert.match(
-  source,
-  /function handlePickProjectFix\(projectId: string\) \{[\s\S]*?setProjectIdDraft\(projectId\);[\s\S]*?void sendRaw\(\s*failed\.text,[\s\S]*?projectRoot: project\.root,[\s\S]*?\n  \}/,
-  "picking a project from the strip adopts it as the chat's selection and retries the failed send rooted there",
-);
+const pickProjectFix = source.slice(source.indexOf("function handlePickProjectFix("), source.indexOf("// CHAT-D6-01: edit-and-resend"));
+assert.match(pickProjectFix, /setProjectIdDraft\(projectId\);[\s\S]*restoreAttachments\(failed\.attachments\)[\s\S]*setRestoreNotice\(/,
+  "picking a project from the strip adopts it and gives the message back for review");
+assert.doesNotMatch(pickProjectFix, /sendRaw|retryFailedSend|retryLastSend/, "picking a project never sends (#7104)");
 assert.match(
   source,
   /onPickProject=\{projectRootRequired \? handlePickProjectFix : undefined\}/,
@@ -308,8 +307,13 @@ assert.match(
 );
 assert.match(
   source,
-  /projectRootRequired && projects\.length === 0\s*\? overflowAddProject\.beginAddProject/,
-  "with zero registered projects the strip offers the shared register-a-folder flow instead of a dead select",
+  /projectRootRequired && pickableProjects\.length === 0\s*\? overflowAddProject\.beginAddProject/,
+  "with no project to pick (none registered, or only the refused chat folder and private-state folders, #7104) the strip offers the shared register-a-folder flow instead of a dead select",
+);
+assert.match(
+  source,
+  /const pickableProjects = privateStateChatFolder\s*\? projects\.filter\(\(project\) => project\.root !== privateStateChatFolder && !project\.privateState\)\s*: projects;/,
+  "a chat refused for its folder is never offered that folder or another holding Cave's private state (#7104)",
 );
 
 // ── In-place project setup for ad-hoc chat homes (spec 2026-07-24) ──────────
@@ -402,7 +406,7 @@ function stopFixture(fetchResponse: Promise<Response>) {
   const earlierRunErrorVersionRef = { current: 0 };
   const stop = new Function(
     "fetch", "earlierRunSessionId", "currentSessionRef", "setEarlierRunSessionId", "setError", "announce",
-    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef",
+    "earlierRunId", "setEarlierRunId", "earlierRunErrorVersionRef", "runWithCatch",
     `${stripTypeScriptTypes(stopHandlerSource)}; return stopEarlierRun;`,
   )(
     async (_url: string, init: RequestInit) => {
@@ -413,6 +417,13 @@ function stopFixture(fetchResponse: Promise<Response>) {
     (value: string) => { state.error = value; },
     (value: string) => { state.announcements.push(value); },
     state.runId, (value: string | null) => { state.runId = value; }, earlierRunErrorVersionRef,
+    async (fn: () => Promise<unknown>, onError: (err: unknown) => unknown) => {
+      try {
+        return await fn();
+      } catch (err) {
+        return onError(err);
+      }
+    },
   );
   return { state, currentSessionRef, earlierRunErrorVersionRef, stop };
 }

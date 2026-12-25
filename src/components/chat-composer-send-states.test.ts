@@ -34,8 +34,8 @@ const submit = read("./composer-submit-button.tsx");
 assert.match(submit, /import \{ Button \} from "@opencoven\/ui\/components\/ui\/button"/);
 assert.match(submit, /variant="primary"/);
 assert.match(submit, /aria-busy=\{loading \|\| undefined\}/);
-assert.match(submitRow, /<ComposerSubmitButton\s+onClick=\{\(\) => void send\(\)\}\s+disabled=\{attachmentsReading \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/, "Send waits for file reads and a usable project and accepts attachment-only drafts");
-assert.match(submitRow, /busy && \(input\.trim\(\) \|\| attachments\.length > 0\)[\s\S]*?<ComposerSubmitButton[\s\S]*?disabled=\{attachmentsReading\}\s+title="Queue message"/, "Queue accepts staged follow-ups during a response once attachments are ready");
+assert.match(submitRow, /<ComposerSubmitButton\s+onClick=\{\(\) => void send\(\)\}\s+disabled=\{attachmentsReading \|\| mentionsPending \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/, "Send waits for file reads, file reference checks and a usable project and accepts attachment-only drafts");
+assert.match(submitRow, /busy && \(input\.trim\(\) \|\| attachments\.length > 0\)[\s\S]*?<ComposerSubmitButton[\s\S]*?disabled=\{attachmentsReading \|\| mentionsPending\}\s+title="Queue message"/, "Queue accepts staged follow-ups during a response once attachments are ready");
 assert.match(
   submitRow,
   /onClick=\{cancelSend\}\s+disabled=\{!canStop\}\s+title="Stop response \(esc\)"\s+aria-label="Cancel response"\s+aria-keyshortcuts="Escape"/,

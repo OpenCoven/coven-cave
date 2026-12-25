@@ -1,3 +1,4 @@
+import { chooseFamiliar, columnFamiliar } from "./fixtures/chat-filter";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { buildChatUsagePlanSnapshot } from "../src/lib/chat-usage-plan";
@@ -593,7 +594,9 @@ async function installDaemonlessFixture(
     // still asks for a file inside the worktree.
     const filePath = new URL(route.request().url()).searchParams.get("path");
     expect(filePath).toBeTruthy();
-    expect(filePath!.startsWith(WORKTREE_ROOT)).toBe(true);
+    // The desk reads the session's worktree; the chat's own reader (#7104) the
+    // folder the chat runs in.
+    expect(filePath!.startsWith(WORKTREE_ROOT) || filePath === `${PROJECT_ROOT}/src/auth.ts`).toBe(true);
     return route.fulfill({
       json: {
         ok: true,
@@ -820,7 +823,14 @@ test("repo chat hands an exact changed file to the same Coding Desk session and 
   await handoffReader.getByRole("button", { name: "Close handoff reader" }).click();
   await expect(handoffReader).toBeHidden();
 
+  // An edit opens on its diff in the chat, and the desk's review of the same
+  // file is one press on (#7104).
   await page.locator(".cave-edit-card").getByRole("button", { name: "Review", exact: true }).click();
+  const fileReader = page.getByRole("dialog", { name: "auth.ts" });
+  await expect(fileReader.getByRole("button", { name: "Diff", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(fileReader).toContainText("return true;");
+  await fileReader.getByRole("button", { name: "Open in Code" }).click();
+  await expect(fileReader).toBeHidden();
 
   const header = page.getByTestId("code-workbench-header");
   await expect(header.getByRole("button", { name: new RegExp(SESSION_TITLE) })).toBeVisible({
@@ -946,6 +956,9 @@ test("a handoff reads cleanly and sends to another familiar as one reviewed mess
     expect.objectContaining({ familiarId: "echo", familiarName: "Echo", projectRoot: PROJECT_ROOT }),
   ]);
 
+  // Echo's chat opened, so the selection followed it there (#7057).
+  await expect(columnFamiliar(page, "Echo")).toHaveAttribute("aria-pressed", "true");
+  await chooseFamiliar(page, "Nova");
   // Back in the source chat, the card says where the handoff went, and a
   // second send to the same place is called out before it happens.
   await page.locator(".chat-sidebar").getByRole("button", { name: new RegExp(SESSION_TITLE) }).first().click();

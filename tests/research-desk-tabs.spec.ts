@@ -661,13 +661,18 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     const body = request.postDataJSON() as Record<string, unknown>;
     handles.missionActionBodies.push(body);
     handles.missionRequests.push({ kind: "action", missionId, body });
-    const mission = missions.find((candidate) => candidate.id === missionId);
+    const index = missions.findIndex((candidate) => candidate.id === missionId);
+    const mission = index === -1 ? undefined : missions[index];
+    if (mission && body.action === "attach-source" && body.source && typeof body.source === "object") {
+      // Like the runner: an attached source joins the run, and later polls keep it.
+      missions[index] = { ...mission, sources: [...(mission.sources ?? []), body.source] } as typeof mission;
+    }
     return route.fulfill(mission
       ? {
           json: {
             ok: true,
             mission: {
-              ...mission,
+              ...missions[index],
               ...(typeof body.direction === "string" ? { direction: body.direction } : {}),
             },
           },
@@ -817,8 +822,6 @@ async function mockResearchApis(page: Page, options: MockResearchApiOptions = {}
     diagram: DIAGRAM_GENERATION.content,
     blog: { kind: "blog", title: "Research article", markdown: "# Research article\n\nCited findings from the completed research." },
     slides: { kind: "slides", slides: [{ title: "First finding", bullets: ["Cited evidence"] }, { title: "Second finding", bullets: ["Supporting evidence"] }] },
-    infographic: { kind: "infographic", stats: [{ value: "42%", context: "A cited research finding" }] },
-    thread: { kind: "thread", posts: [{ pre: "1/2", text: "First cited finding" }, { pre: "2/2", text: "Second cited finding" }] },
   };
   await page.route(/\/api\/research\/generations/, async (route) => {
     if (route.request().url().includes("/readiness")) {
@@ -1339,16 +1342,43 @@ test.describe("research desk tabs", () => {
     await openResearchDesk(page);
     await deskTab(page, /^Resources/).click();
     const resources = page.locator(".research-res");
-    await resources.getByRole("button", { name: "Add resources", exact: true }).click();
-    const input = resources.getByLabel("Add resources");
+    await resources.getByRole("button", { name: "Add links", exact: true }).click();
+    const input = resources.getByLabel("Add links");
     await input.fill([ORDINARY_RESOURCE_URL, LINKS[0].url, "malformed"].join("\n"));
     const preview = resources.getByRole("list", { name: "Import preview" });
     for (const state of ["Ready", "Already saved", "Invalid"]) {
       await expect(preview.getByText(state, { exact: true })).toBeVisible();
     }
     await input.press("Control+Enter");
-    await expect(resources.getByText(/Saved 1 resource · skipped 1 duplicate/)).toBeVisible();
+    await expect(resources.getByText(/Saved 1 link · 1 already saved\./)).toBeVisible();
     await expect(input).toHaveValue("malformed");
+  });
+
+  test("Save with Use in adds the saved and already-saved links to the named run, once each (cave#7169)", async ({ page }) => {
+    const handles = await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const resources = page.locator(".research-res");
+    await resources.getByRole("button", { name: "Add links", exact: true }).click();
+    // One new link, one saved but unused, one the run already has.
+    await resources.getByLabel("Add links").fill([ORDINARY_RESOURCE_URL, LINKS[0].url, LINKS[2].url].join("\n"));
+
+    // Use in starts unselected: Save alone never reaches into a run.
+    const useIn = resources.locator("#research-resource-use-in");
+    await expect(useIn).toHaveText("Just save for now");
+    await useIn.click();
+    await page.getByRole("menuitemradio", { name: COMPLETED_MISSION.title, exact: true }).click();
+    const save = resources.getByRole("button", { name: `Save and use in “${COMPLETED_MISSION.title}”`, exact: true });
+    await save.click();
+
+    await expect(resources.getByRole("status").filter({
+      hasText: `Saved 1 link · 2 already saved. Added 2 links to “${COMPLETED_MISSION.title}”; 1 was already there.`,
+    })).toBeVisible();
+    expect(handles.missionActionBodies.map((body) => [body.action, (body.source as { url?: string })?.url])).toEqual([
+      ["attach-source", ORDINARY_RESOURCE_URL],
+      ["attach-source", LINKS[0].url],
+    ]);
+    expect(handles.missionRequests.filter((request) => request.kind === "action").map((request) => request.missionId))
+      .toEqual([COMPLETED_MISSION.id, COMPLETED_MISSION.id]);
   });
 
   test("Desk toolbar scopes runs and preserves focus mode", async ({ page }) => {
@@ -1498,17 +1528,19 @@ test.describe("research desk tabs", () => {
     }
   });
 
-  test("Studio renders 5 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
+  test("Studio renders 3 extractive + 3 readiness-gated media cards and drafts a diagram from the completed run", async ({ page }) => {
     const handles = await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
 
     const studio = page.locator(".research-studio");
     await expect(studio).toBeVisible();
 
-    // Five real generation kinds render as enabled buttons (sources exist)…
-    const creatable = studio.locator("button.research-studio-card:not([disabled])");
-    await expect(creatable).toHaveCount(5);
-    for (const label of ["Diagram", "Blog / article", "Slides", "Infographic", "Social thread"]) {
+    // Three generation kinds render as enabled buttons (sources exist)…
+    const creatable = studio.locator("button.research-studio-card:not([disabled])").filter({ visible: true });
+    await expect(creatable).toHaveCount(3);
+    // …social threads and infographics wait behind their flags…
+    await expect(studio.getByRole("button", { name: /Social thread|Infographic/ })).toHaveCount(0);
+    for (const label of ["Diagram", "Blog / article", "Slides"]) {
       await expect(creatable.filter({ hasText: label }).first()).toBeEnabled();
     }
     // …and the three media kinds are honest disabled buttons with actionable hints.
@@ -1563,7 +1595,7 @@ test.describe("research desk tabs", () => {
     await openResearchDesk(page);
     await deskTab(page, /^Studio/).click();
     const studio = page.locator(".research-studio");
-    for (const kind of ["diagram", "blog", "slides", "infographic", "thread"]) {
+    for (const kind of ["diagram", "blog", "slides"]) {
       await studio.locator(`button.research-studio-card[data-kind="${kind}"]`).click();
       const config = page.getByRole("dialog");
       await config.getByLabel("Research run").selectOption(COMPLETED_MISSION.id);
@@ -1604,15 +1636,6 @@ test.describe("research desk tabs", () => {
         await viewer.getByRole("button", { name: "Next slide" }).click();
         await expect(viewer.locator(".research-studio-viewer__slide-title")).toHaveText("Second finding");
       }
-      if (kind === "infographic") {
-        await expect(viewer.getByRole("img", { name: /Infographic poster/ })).toBeVisible();
-        const svg = page.waitForEvent("download");
-        await viewer.getByRole("button", { name: /Download .svg/ }).click();
-        const completedSvg = await svg;
-        expect(completedSvg.suggestedFilename()).toMatch(/\.svg$/);
-        expect(await completedSvg.failure()).toBeNull();
-        expect(await readFile((await completedSvg.path())!, "utf8")).toContain("42% — cited finding");
-      }
       const download = page.waitForEvent("download");
       await viewer.getByRole("button", { name: /Download .md/ }).click();
       const completedMarkdown = await download;
@@ -1620,7 +1643,7 @@ test.describe("research desk tabs", () => {
       expect(await completedMarkdown.failure()).toBeNull();
       const expectedContent: Record<string, string> = {
         diagram: "graph TD;", blog: "Cited findings from the completed research.",
-        slides: "Second finding", infographic: "42%", thread: "Second cited finding",
+        slides: "Second finding",
       };
       expect(await readFile((await completedMarkdown.path())!, "utf8")).toContain(expectedContent[kind]);
       await page.keyboard.press("Escape");
@@ -1629,6 +1652,72 @@ test.describe("research desk tabs", () => {
       await row.getByRole("button", { name: "Remove", exact: true }).click();
       await expect(row).toHaveCount(0);
     }
+  });
+
+  test("a card's Use in… works from the keyboard, and focus follows the link to its new group (cave#7169)", async ({ page }) => {
+    const handles = await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const res = page.locator(".research-res");
+    const card = res.locator(".research-res-card", { hasText: "acme/vector-bench" });
+    await card.getByRole("button", { name: "Use in…" }).focus();
+    await page.keyboard.press("Enter");
+
+    // The list takes focus, so the keyboard never has to walk the whole page.
+    const runs = page.getByRole("group", { name: "Runs" }).getByRole("button");
+    await expect(runs.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(runs.nth(1)).toBeFocused();
+    await expect(runs.nth(1)).toHaveText(RUNNING_MISSION.title);
+    await page.keyboard.press("Enter");
+
+    await expect.poll(() => handles.missionActionBodies.length).toBe(1);
+    expect(handles.missionRequests.at(-1)).toMatchObject({ kind: "action", missionId: RUNNING_MISSION.id });
+    // The link is now used, so its card moves; focus and the result go with it.
+    const moved = res.getByRole("region", { name: "Used in runs resources" })
+      .locator(".research-res-card", { hasText: "acme/vector-bench" });
+    await expect(moved.getByRole("button", { name: "Use in…" })).toBeFocused();
+    await expect(moved.locator(".research-res-card__note")).toHaveText(`Added to “${RUNNING_MISSION.title}”.`);
+  });
+
+  test("each Use in… button names its link, and its list exists only while open (cave#7174)", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const res = page.locator(".research-res");
+    const triggers = res.getByRole("button", { name: /^Use in… “.+”$/ });
+    await expect(triggers.nth(1)).toBeVisible();
+    const names = await triggers.evaluateAll((all) => all.map((button) => button.getAttribute("aria-label")));
+    expect(new Set(names).size).toBe(names.length);
+
+    const lists = page.getByRole("group", { name: "Runs" });
+    await expect(lists).toHaveCount(0);
+    await triggers.first().click();
+    await expect(lists).toHaveCount(1);
+    await expect(lists.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lists).toHaveCount(0);
+    await expect(triggers.first()).toBeFocused();
+
+    await res.getByRole("button", { name: "Add links" }).click();
+    await expect(res.locator("#research-resource-use-in")).toHaveAccessibleDescription("Just save for now");
+  });
+
+  test("inside an open link, Use in… is reachable by keyboard and Escape closes only the list (cave#7169)", async ({ page }) => {
+    await openResearchDesk(page);
+    await deskTab(page, /^Resources/).click();
+    const res = page.locator(".research-res");
+    await res.getByRole("button", { name: /acme\/vector-bench — open details/ }).click();
+    const dialog = page.getByRole("dialog", { name: "acme/vector-bench" });
+    const trigger = dialog.getByRole("button", { name: "Use in…" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const runs = page.getByRole("group", { name: "Runs" }).getByRole("button");
+    await expect(runs.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(runs.nth(1)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("group", { name: "Runs" })).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(trigger).toBeFocused();
   });
 
   test("Resources previews URL batches, groups by workflow, filters by type, and restores detail focus", async ({ page }) => {
@@ -1640,8 +1729,8 @@ test.describe("research desk tabs", () => {
     await expect(res.getByText("3 saved", { exact: false })).toBeVisible();
 
     // Comma/newline batches get one live, categorized preview before saving.
-    await res.getByRole("button", { name: "Add resources", exact: true }).click();
-    const intake = res.getByLabel("Add resources");
+    await res.getByRole("button", { name: "Add links", exact: true }).click();
+    const intake = res.getByLabel("Add links");
     await expect(intake).toHaveClass(/focus-ring/);
     await expect(intake).toHaveAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
     await intake.fill([
@@ -1649,32 +1738,33 @@ test.describe("research desk tabs", () => {
       "https://example.com/article",
     ].join("\n"));
     const preview = res.locator("#research-resource-intake-preview");
-    await expect(preview).toContainText("3 resources ready.");
+    await expect(preview).toContainText("3 links ready.");
     await expect(preview).toContainText("GitHub 1");
     await expect(preview).toContainText("Papers 1");
     await expect(preview).toContainText("Articles 1");
     await intake.fill("");
 
-    // Workflow shelves are exclusive and ordered around the selected run.
+    // Usage shelves are exclusive and never depend on the Desk's selected run
+    // (cave#7169): a link is either used by some run or not used yet.
     const groups = res.locator(".research-res__group");
-    await expect(groups).toHaveCount(3);
-    await expect(groups.nth(0)).toHaveAttribute("aria-label", "In this run resources");
-    await expect(groups.nth(1)).toHaveAttribute("aria-label", "Uncited resources");
-    await expect(groups.nth(2)).toHaveAttribute("aria-label", "Used in other runs resources");
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(0)).toHaveAttribute("aria-label", "Not used yet resources");
+    await expect(groups.nth(1)).toHaveAttribute("aria-label", "Used in runs resources");
 
-    const selected = res.getByRole("region", { name: "In this run resources" });
-    const uncited = res.getByRole("region", { name: "Uncited resources" });
-    const usedElsewhere = res.getByRole("region", { name: "Used in other runs resources" });
-    await expect(selected).toContainText("Qdrant guide");
-    await expect(uncited.getByRole("button", { name: /acme\/vector-bench/ })).toBeVisible();
-    await expect(usedElsewhere).toContainText("Efficient ANN search");
+    const uncited = res.getByRole("region", { name: "Not used yet resources" });
+    const used = res.getByRole("region", { name: "Used in runs resources" });
+    await expect(uncited.getByRole("button", { name: /^acme\/vector-bench/ })).toBeVisible();
+    await expect(used).toContainText("Qdrant guide");
+    await expect(used).toContainText("Efficient ANN search");
+    await expect(used.locator(".research-res-card", { hasText: "Qdrant guide" })).toContainText("Used in 1 run");
+    await expect(res).not.toContainText("Not cited yet");
 
-    // Source-type filtering narrows the workflow shelves without changing
-    // their meaning, and All restores the complete workflow view.
+    // Source-type filtering narrows the usage shelves without changing
+    // their meaning, and All restores the complete view.
     await res.getByRole("button", { name: /^Docs 1$/ }).click();
-    await expect(selected).toContainText("Qdrant guide");
+    await expect(used).toContainText("Qdrant guide");
+    await expect(used).not.toContainText("Efficient ANN search");
     await expect(uncited).toHaveCount(0);
-    await expect(usedElsewhere).toHaveCount(0);
     await res.getByRole("button", { name: /^All 3$/ }).click();
     await expect(uncited).toBeVisible();
 
@@ -1821,19 +1911,19 @@ test.describe("research desk tabs", () => {
 
     await deskTab(page, /^Resources/).click();
     const res = page.locator(".research-res");
-    await res.getByRole("button", { name: "Add resources", exact: true }).click();
-    const intake = res.getByLabel("Add resources");
+    await res.getByRole("button", { name: "Add links", exact: true }).click();
+    const intake = res.getByLabel("Add links");
     const firstBatch = "https://example.com/first-batch";
     const nextBatch = "https://example.com/next-batch";
 
     await intake.fill(firstBatch);
-    await res.getByRole("button", { name: "Save resources" }).click();
+    await res.getByRole("button", { name: "Save 1 link", exact: true }).click();
     await expect.poll(() => postedDraft).toBe(firstBatch);
 
     await intake.fill(nextBatch);
     releaseSaveResponse();
 
-    await expect(res.getByRole("status").filter({ hasText: "Saved 1 resource." })).toBeVisible();
+    await expect(res.getByRole("status").filter({ hasText: "Saved 1 link." })).toBeVisible();
     await expect(intake).toHaveValue(nextBatch);
   });
 
@@ -1848,17 +1938,14 @@ test.describe("research desk tabs", () => {
       }
     });
 
-    await deskTab(page, /^Desk/).click();
-    const rail = page.locator(".research-desk").getByRole("navigation", { name: "Research missions" });
-    await rail.getByRole("button", { name: new RegExp(CHECKPOINT_MISSION.title) }).click();
     await deskTab(page, /^Resources/).click();
 
     const resources = page.locator(".research-res");
-    await resources.getByRole("button", { name: "Add resources", exact: true }).click();
-    const intake = resources.getByLabel("Add resources");
+    await resources.getByRole("button", { name: "Add links", exact: true }).click();
+    const intake = resources.getByLabel("Add links");
     await intake.fill(`${X_ARTICLE_URL},\n${ORDINARY_RESOURCE_URL}`);
-    await resources.getByRole("button", { name: "Save resources", exact: true }).click();
-    await expect(resources.getByRole("status").filter({ hasText: "Saved 2 resources." })).toBeVisible();
+    await resources.getByRole("button", { name: "Save 2 links", exact: true }).click();
+    await expect(resources.getByRole("status").filter({ hasText: "Saved 2 links." })).toBeVisible();
 
     const xArticleCard = resources.locator(".research-res-card", { hasText: X_ARTICLE_LINK.title });
     await expect(xArticleCard).toContainText("X Article");
@@ -1882,7 +1969,10 @@ test.describe("research desk tabs", () => {
     await expect(reader).toBeFocused();
     expect(await reader.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe("none");
 
-    await dialog.getByRole("button", { name: "Add to run", exact: true }).click();
+    // cave#7169: the run is named at the moment of use, not taken from the Desk.
+    await dialog.getByRole("button", { name: `Use in… “${X_ARTICLE_LINK.title}”`, exact: true }).click();
+    await page.getByRole("group", { name: "Runs" })
+      .getByRole("button", { name: CHECKPOINT_MISSION.title, exact: true }).click();
     await expect.poll(() => handles.missionActionBodies).toEqual([
       { action: "attach-saved-link", savedLinkId: "x-article-1", familiarId: "researcher" },
     ]);

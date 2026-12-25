@@ -64,12 +64,12 @@ assert.match(
 );
 assert.match(
   desktopChrome,
-  /\.notification-bell__badge \{[^}]*background:\s*color-mix\(in oklch, var\(--color-warning\) 14%, var\(--bg-raised\)\);/,
+  /\.notification-bell__badge \{[^}]*background:\s*color-mix\(in oklab, var\(--color-warning\) 14%, var\(--bg-raised\)\);/,
   "notification badges tint from the bell's warning hue over an opaque surface (the chip overlaps the glyph)",
 );
 assert.match(
   desktopChrome,
-  /\.notification-bell__badge \{[^}]*border:\s*1px solid color-mix\(in oklch, var\(--color-warning\) 40%, var\(--bg-raised\)\);/,
+  /\.notification-bell__badge \{[^}]*border:\s*1px solid color-mix\(in oklab, var\(--color-warning\) 40%, var\(--bg-raised\)\);/,
   "the count chip is the bordered element — fill vs outline separates it from the solid glyph",
 );
 assert.match(

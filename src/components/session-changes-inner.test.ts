@@ -34,7 +34,7 @@ const chatView = [
 assert.match(chatView, /const isEditTool = inputDiff != null/, "ToolBlock detects edit tools by their input diff");
 assert.match(
   chatView,
-  /isEditTool \? "cave:open-file-diff" : "cave:open-project-file"/,
+  /openToolFile\(targetFile, isEditTool, dispatchFileRefEvent\)/,
   "edit tools jump to the diff; other file tools open the preview",
 );
 

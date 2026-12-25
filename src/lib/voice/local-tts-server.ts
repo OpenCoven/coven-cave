@@ -94,6 +94,13 @@ export function piperExecutable(env: NodeJS.ProcessEnv = process.env): string | 
   return resolveLocalTtsExecutable(env, "COVEN_PIPER_BIN", "piper");
 }
 
+/**
+ * Piper's defaults rush: short lines read at up to 205 words a minute with
+ * 0.2 s between sentences. A little slower with a full breath is easier to
+ * follow, and the end of a sentence no longer runs into the next one.
+ */
+const PIPER_PACE = ["--length_scale", "1.08", "--sentence_silence", "0.35"] as const;
+
 type PiperSpawn = typeof spawn;
 
 type LocalTtsProbeDependencies = {
@@ -441,7 +448,7 @@ export async function runPiperWithDependencies(
         /* turbopackIgnore: true */ path.dirname(executable),
         "espeak-ng-data",
       );
-      const args = ["-m", modelPath, "-f", outputPath];
+      const args = ["-m", modelPath, "-f", outputPath, ...PIPER_PACE];
       if (existsSync(bundledEspeakData)) {
         args.push("--espeak_data", bundledEspeakData);
       }

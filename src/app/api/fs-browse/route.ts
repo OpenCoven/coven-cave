@@ -10,6 +10,7 @@ import {
   listSystemRoots,
   resolveBrowsableDir,
   listSubdirs,
+  warmWindowsBrowseProbesAsync,
 } from "@/lib/server/home-browse";
 import { resolveAllowedProjectSubpath } from "@/lib/server/project-paths";
 import { readGitOriginUrl } from "@/lib/server/git-origin";
@@ -46,6 +47,8 @@ export async function GET(req: NextRequest) {
   const denied = rejectNonLocalRequest(req);
   if (denied) return denied;
 
+  const wantPlaces = req.nextUrl.searchParams.get("places") === "1";
+  if (wantPlaces) await warmWindowsBrowseProbesAsync();
   if (req.nextUrl.searchParams.get("places") === "1") {
     return NextResponse.json({ ok: true, home: homeRoot(), groups: listPlaceGroups() });
   }

@@ -26,9 +26,9 @@ function RunDetailValue({ group, line }: { group: RunDetailGroup["id"]; line: Ru
  *  per-turn control outcome and the activity support that used to render as
  *  up to nine hairline pills under every reply. Static provenance is muted
  *  text, not a pill (design language §8), so the whole trail sits behind one
- *  native disclosure. Its closed line names the runtime, the model state when
- *  it is not applied, and how many facts the runtime did not report or
- *  confirm, so a gap stays visible without opening it. Inside, every line the
+ *  native disclosure. Its closed line names the runtime, a model that did not
+ *  apply, and which facts the runtime did not report or confirm (#7104), so a
+ *  gap stays visible without opening it. Inside, every line the
  *  pills carried, grouped and aligned as label/value rows. */
 export function ResponseRunDetails({ metadata }: { metadata?: ChatResponseMetadata }) {
   const details = responseRunDetails(metadata);
@@ -40,7 +40,7 @@ export function ResponseRunDetails({ metadata }: { metadata?: ChatResponseMetada
         {details.groups.map((group) => (
           <div key={group.id} className="cave-run-details__group" data-run-details-group={group.id} aria-label={group.label}>
             {group.lines.map((line) => (
-              <div key={`${line.label ?? ""}:${line.value}`} className="cave-run-details__row" data-gap={line.gap || undefined}>
+              <div key={`${line.label ?? ""}:${line.value}`} className="cave-run-details__row" data-gap={line.gap ? "true" : undefined}>
                 {line.label ? <dt>{line.label}</dt> : null}
                 <dd className={line.label ? undefined : "cave-run-details__note"}>
                   <RunDetailValue group={group.id} line={line} />

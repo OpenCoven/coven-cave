@@ -28,7 +28,7 @@
    count. */
 .needs-you-trigger__badge {
   color: var(--status-awaiting);
-  background: color-mix(in oklch, var(--status-awaiting) 14%, var(--bg-raised));
-  border: 1px solid color-mix(in oklch, var(--status-awaiting) 40%, var(--bg-raised));
+  background: color-mix(in oklab, var(--status-awaiting) 14%, var(--bg-raised));
+  border: 1px solid color-mix(in oklab, var(--status-awaiting) 40%, var(--bg-raised));
   font-weight: 700;
 }

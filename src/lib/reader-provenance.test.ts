@@ -14,7 +14,7 @@ test("calls through one tool roll up into a single row", () => {
     tool({ id: "b", name: "Read", durationMs: 200 }),
   ]);
 
-  assert.equal(read.name, "Read");
+  assert.equal(read.name, "Read files");
   assert.equal(read.calls, 2);
   assert.equal(read.durationMs, 300);
   assert.equal(read.category, "read", "the tint comes from the shared category map");
@@ -30,7 +30,7 @@ test("the heaviest tool leads, not the most frequent", () => {
 
   assert.deepEqual(
     rollups.map((r) => r.name),
-    ["Bash", "Read"],
+    ["Run commands", "Read files"],
     "one long CI watch outranks three instant reads — a count-ordered list buries it",
   );
 });
@@ -65,7 +65,7 @@ test("errors are counted per tool", () => {
 test("a nameless call still gets a row rather than vanishing", () => {
   const [only] = toolRollups([tool({ id: "a", name: "   " })]);
 
-  assert.equal(only.name, "tool");
+  assert.equal(only.name, "Use a tool");
   assert.equal(only.calls, 1);
 });
 
@@ -77,7 +77,7 @@ test("the timeline numbers calls in the order they were made", () => {
 
   assert.deepEqual(steps.map((s) => [s.n, s.name, s.target]), [
     [1, "Read", "src/app.ts"],
-    [2, "Bash", "pnpm test"],
+    [2, "Run", "pnpm test"],
   ]);
   assert.equal(steps[1].durationMs, 900);
 });
@@ -89,8 +89,8 @@ test("a multi-line or oversize input collapses to one row-width line", () => {
     tool({ id: "b", name: "Bash", input: long }),
   ]);
 
-  assert.equal(multi.target, "first real line", "leading blank lines are not the target");
-  assert.equal(over.target.length, 97, "96 chars plus the ellipsis");
+  assert.equal(multi.target, "first real line second", "a wrapped command stays on one line");
+  assert.equal(over.target.length, 80, "79 chars plus the ellipsis");
   assert.ok(over.target.endsWith("…"));
 });
 
@@ -98,10 +98,15 @@ test("a call with no input shows nothing rather than a truncated blob", () => {
   assert.equal(toolSteps([tool({ id: "a", name: "Read" })])[0].target, "");
 });
 
+test("a JSON input shows what it acted on, not its first brace", () => {
+  const [step] = toolSteps([tool({ id: "a", name: "run_command", input: JSON.stringify({ CommandLine: "pnpm test" }, null, 2) })]);
+  assert.deepEqual([step.name, step.target], ["Run", "pnpm test"]);
+});
+
 test("timeline tinting follows the displayed tool name", () => {
   const [step] = toolSteps([tool({ id: "a", name: "  Read  " })]);
 
-  assert.equal(step.name, "Read");
+  assert.equal(step.name, "Read a file");
   assert.equal(step.category, "read");
 });
 
