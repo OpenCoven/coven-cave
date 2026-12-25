@@ -103,7 +103,7 @@ assert.match(chatView, /<FileLinkResolverContext\.Provider value=\{fileLinkResol
 assert.match(chatView, /resolveFileRefTarget\(ref, transcriptFileRoot, fileRefIndex\.files\) != null/, "the chat resolver verifies refs against the fetched project file index");
 // The tool file chip needs the code rail (a project root) to open anything —
 // no root ⇒ plain text, not a dead button.
-assert.match(chatView, /targetFile && railRoot && action\.paths\.length === 1 \? \(/, "a tool row opens its file only with a project root and one file to open");
+assert.match(chatView, /targetFile && railRoot && action\.paths\.length \+ action\.unnamedFiles === 1 \? \(/, "a tool row opens its file only with a project root and one file to open");
 
 // Affordance styling exists.
 assert.match(css, /code\.cave-file-link \{[\s\S]*?cursor: pointer/, "file-link affordance is styled");
