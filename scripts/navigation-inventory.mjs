@@ -275,6 +275,7 @@ export const CONTROLS = {
   "projects/new-project-dialog": { overlay: { dialog: 1 }, tabs: { field: 1 } },
   "projects/project-bits": { toggle: { action: 1 } },
   "projects/project-detail": { toggle: { action: 1 }, tabs: { "level:projects-page": 1 } },
+  "projects/project-sources-tab": { filter: { field: 1 } },
   "projects/project-tabs": { filter: { field: 1 } },
   "projects/projects-index-views": { toggle: { narrow: 1 } },
   "projects/projects-page": { toggle: { narrow: 1 }, tabs: { narrow: 1 }, filter: { typed: 1, display: 1 } },
