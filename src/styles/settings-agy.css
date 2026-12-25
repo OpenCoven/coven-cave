@@ -1,0 +1,60 @@
+/* Settings → Antigravity CLI (#6857). Imported by settings-agy.tsx only. */
+
+.settings-agy__card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.settings-agy__status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.settings-agy__status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.settings-agy__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--text-muted);
+  transform: translateY(-1px);
+}
+
+.settings-agy__status[data-tone="success"] .settings-agy__dot { background: var(--color-success); }
+.settings-agy__status[data-tone="warning"] .settings-agy__dot { background: var(--color-warning); }
+.settings-agy__status[data-tone="danger"] .settings-agy__dot { background: var(--color-danger); }
+
+.settings-agy__fact,
+.settings-agy__help,
+.settings-agy__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.settings-agy__error {
+  color: var(--color-danger);
+}
+
+.settings-agy__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

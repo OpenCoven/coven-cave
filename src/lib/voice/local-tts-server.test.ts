@@ -83,7 +83,11 @@ test("Piper runner sends text on stdin and cleans its bounded WAV output", async
 
   assert.equal(command, "piper");
   assert.deepEqual(argv.slice(0, 3), ["-m", "verified-voice.onnx", "-f"]);
-  assert.equal(argv.length, 4, "the utterance is not an unsupported positional argument");
+  assert.deepEqual(
+    argv.slice(4),
+    ["--length_scale", "1.08", "--sentence_silence", "0.35"],
+    "only the reading pace follows, so the utterance is not an unsupported positional argument",
+  );
   assert.equal(options.stdio[0], "pipe");
   assert.equal(stdin, "Hello from Piper.\n");
   assert.deepEqual([...wav], [82, 73, 70, 70]);

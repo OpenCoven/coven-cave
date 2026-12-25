@@ -67,13 +67,14 @@ export function pruneIds(ids: readonly string[], known: ReadonlySet<string>): st
   return ids.filter((id) => known.has(id));
 }
 
-export const PROJECT_TABS = ["overview", "chats", "tasks", "access", "settings"] as const;
+export const PROJECT_TABS = ["overview", "chats", "tasks", "sources", "access", "settings"] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   overview: "Overview",
   chats: "Chats",
   tasks: "Tasks",
+  sources: "Sources",
   access: "Access",
   settings: "Settings",
 };

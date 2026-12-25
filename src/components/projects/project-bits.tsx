@@ -1,16 +1,20 @@
 "use client";
 
-import { forwardRef, type CSSProperties, type ReactNode } from "react";
+import { forwardRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Icon } from "@/lib/icon";
+import type { CardLifecycle } from "@/lib/cave-board-types";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { AccessCell } from "@/lib/projects/project-access-matrix";
 import type { ProjectPageStatus } from "@/lib/projects/project-page-status";
 import {
   CHAT_ACTIVITY_DAYS,
   chatActivitySummary,
+  dayBarLevel,
+  taskStripSegments,
   type ProjectStats,
+  type TaskBucket,
 } from "@/lib/projects/project-stats";
 
 /** A familiar paired with what it can reach in one project. */
@@ -140,9 +144,152 @@ export function PinButton({
   );
 }
 
-/** Tiny uppercase section label. */
-export function Eyebrow({ children, as: Tag = "h3" }: { children: ReactNode; as?: "h3" | "h4" | "span" }) {
-  return <Tag className="cave-projects__eyebrow">{children}</Tag>;
+/**
+ * The one section header on Projects: a sentence-case label, a quiet count,
+ * and an optional link at the right edge. The count sits outside the heading
+ * so the section's name stays its label.
+ */
+export function SectionHeader({
+  id,
+  label,
+  count,
+  action,
+  as: Tag = "h3",
+}: {
+  id?: string;
+  label: ReactNode;
+  count?: number;
+  action?: ReactNode;
+  as?: "h3" | "h4" | "span";
+}) {
+  return (
+    <div className="cave-projects__section-head">
+      <Tag className="cave-projects__section-label" id={id}>{label}</Tag>
+      {typeof count === "number" ? <span className="cave-projects__section-count">{count}</span> : null}
+      {action ? <span className="cave-projects__section-action">{action}</span> : null}
+    </div>
+  );
+}
+
+const LIFECYCLE_CHIP: Record<CardLifecycle, { label: string; tone: "accent" | "warning" | "danger" | "muted" | "neutral" }> = {
+  queued: { label: "Queued", tone: "neutral" },
+  dispatched: { label: "Starting", tone: "accent" },
+  running: { label: "Running", tone: "accent" },
+  review: { label: "Needs review", tone: "warning" },
+  failed: { label: "Failed", tone: "danger" },
+  completed: { label: "Completed", tone: "muted" },
+  cancelled: { label: "Cancelled", tone: "muted" },
+};
+
+/** A task's state as Projects' sentence-case chip: the word carries the
+ *  meaning, the tone repeats it, and live work keeps its dot. */
+export function TaskStatusChip({ lifecycle }: { lifecycle: CardLifecycle }) {
+  const chip = LIFECYCLE_CHIP[lifecycle];
+  const live = lifecycle === "running" || lifecycle === "dispatched";
+  return (
+    <span className="cave-projects__status cave-projects__status--chip" data-tone={chip.tone} data-lifecycle={lifecycle}>
+      {live ? <span className="cave-projects__status-dot" aria-hidden /> : null}
+      {chip.label}
+    </span>
+  );
+}
+
+/**
+ * A project's tasks as one segmented strip of the states that hold any, each
+ * a button that opens Tasks on that state. With no tasks at all it is one
+ * line and an action.
+ */
+export function TaskStrip({
+  tasks,
+  onOpenState,
+  onStart,
+}: {
+  tasks: ProjectStats["tasks"];
+  onOpenState: (bucket: TaskBucket) => void;
+  onStart: () => void;
+}) {
+  const segments = taskStripSegments(tasks);
+  if (segments.length === 0) {
+    return (
+      <p className="cave-projects__strip-idle">
+        No tasks yet.{" "}
+        <button type="button" className="cave-projects__inline-action focus-ring" onClick={onStart}>
+          Start one
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="cave-projects__strip" role="group" aria-label="Tasks by state">
+      {segments.map((segment) => (
+        <button
+          key={segment.bucket}
+          type="button"
+          className="cave-projects__strip-seg focus-ring"
+          data-bucket={segment.bucket}
+          data-tone={segment.tone}
+          onClick={() => onOpenState(segment.bucket)}
+        >
+          <span className="cave-projects__strip-dot" aria-hidden />
+          <span className="cave-projects__strip-label">{segment.label}</span>
+          <span className="cave-projects__strip-count">{segment.count}</span>
+          <span className="sr-only">{segment.count === 1 ? " task" : " tasks"}, show in Tasks</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Fourteen days of chats as small bars, oldest first. The bars are one image
+ * whose name is the summary; pointing at a day, or arrowing through them with
+ * the bars focused, reads that day's count in the line beneath.
+ */
+export function ActivityBars({ buckets, labels }: { buckets: readonly number[]; labels: readonly string[] }) {
+  const days = buckets.slice(-CHAT_ACTIVITY_DAYS);
+  const max = Math.max(0, ...days);
+  const [day, setDay] = useState<number | null>(null);
+  const last = days.length - 1;
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const from = day ?? last;
+    const next =
+      event.key === "ArrowLeft" ? Math.max(0, from - 1)
+        : event.key === "ArrowRight" ? Math.min(last, from + 1)
+          : event.key === "Home" ? 0
+            : event.key === "End" ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    setDay(next);
+  };
+  const count = day === null ? 0 : days[day] ?? 0;
+  return (
+    <div className="cave-projects__days">
+      <div
+        className="cave-projects__days-bars focus-ring"
+        role="img"
+        aria-label={`${chatActivitySummary({ recentChats: days.reduce((sum, n) => sum + n, 0) })}. Arrow keys read each day.`}
+        tabIndex={0}
+        onFocus={() => setDay((value) => value ?? last)}
+        onBlur={() => setDay(null)}
+        onKeyDown={move}
+        onPointerLeave={() => setDay(null)}
+      >
+        {days.map((value, index) => (
+          <span
+            key={index}
+            className="cave-projects__day"
+            data-level={dayBarLevel(value, max)}
+            data-active={index === day || undefined}
+            onPointerEnter={() => setDay(index)}
+          />
+        ))}
+      </div>
+      <p className="cave-projects__days-readout" aria-live="polite">
+        {day === null ? `Last ${CHAT_ACTIVITY_DAYS} days` : `${labels[day] ?? ""}: ${count} chat${count === 1 ? "" : "s"}`}
+      </p>
+    </div>
+  );
 }
 
 /**

@@ -165,6 +165,8 @@ export type HarnessAuthFailure = {
 
 const LOGIN_FAILURE_PATTERNS: RegExp[] = [
   /\bnot (?:signed|logged) in\b/i,
+  // The Antigravity CLI's sign-in check (#6857): "Antigravity CLI is signed out."
+  /\bis signed out\b/i,
   /\bplease (?:run )?[`'"]?\/?login\b/i,
   /\brun [`'"]?(?:codex login|claude \/login|copilot \/login|gh auth login|opencode auth login)[`'"]?/i,
   /\bauthentication (?:error|failed|required)\b/i,
@@ -182,16 +184,21 @@ const LOGIN_FAILURE_PATTERNS: RegExp[] = [
   /\binvalid authentication (?:credentials?|token)\b/i,
 ];
 const CONFIGURATION_FAILURE_PATTERNS: RegExp[] = [
-  /\binvalid (?:x[-_])?api[-_ ]key\b/i,
+  /\b(?:invalid|incorrect)[ _](?:x[-_])?api[-_ ]key\b/i,
   /\b(?:x[-_])?api[-_ ]key (?:not set|missing|not found|expired|invalid|required)\b/i,
 ];
 
-/** Start each runtime's interactive sign-in from a shell. Claude Code and
- * Copilot accept /login inside their TUI, after the CLI has started. */
+/** Start each runtime's interactive sign-in from a shell. Copilot accepts
+ * /login inside its TUI, after the CLI has started. The
+ * Antigravity CLI prints a sign-in address when it is signed out, then reads
+ * the authorization code from the terminal. */
 const LOGIN_COMMANDS: Record<string, string> = {
-  claude: "claude",
+  agy: "agy",
+  claude: "claude auth login",
   codex: "codex login",
   copilot: "copilot",
+  grok: "grok login",
+  hermes: "hermes setup",
   opencode: "opencode auth login",
 };
 
@@ -218,6 +225,38 @@ export function parseHarnessAuthFailure(
     loginCommand: kind === "login" && harness ? LOGIN_COMMANDS[harness] ?? null : null,
     kind,
   };
+}
+
+/** Runtimes whose sign-in Cave can run in its own window. */
+const SIGN_IN_WINDOW_HARNESSES = new Set(["agy", "claude", "codex", "copilot", "grok", "opencode"]);
+
+/** Whether Cave can run this sign-in in its own window. */
+export function opensSignInWindow(failure: HarnessAuthFailure): boolean {
+  return Boolean(failure.kind === "login" && failure.loginCommand && failure.harness && SIGN_IN_WINDOW_HARNESSES.has(failure.harness));
+}
+
+/** The sign-in window's input for a runtime, or null when Cave has none. */
+export function runtimeSignIn(harnessId: string | null | undefined): HarnessAuthFailure | null {
+  const failure = parseHarnessAuthFailure("authentication required", harnessId);
+  return failure && opensSignInWindow(failure) ? failure : null;
+}
+
+// Whole-text matches only, so a reply that mentions signing in stays a reply.
+const SAVED_SIGN_IN_NOTICES: RegExp[] = [
+  // Claude Code's own line, saved as a reply before #7201:
+  // "Not logged in · Please run /login"
+  /^[^\n]{1,300} · Please run \/login\.?$/i,
+  // What Cave saves for the same failure since.
+  /^[^\n]{2,40} needs sign-in\. Connect it, then retry\.$/,
+];
+
+/** A failed, saved reply that only says the runtime was signed out (#7201). */
+export function savedSignInNotice(
+  text: string | null | undefined,
+  harnessId: string | null | undefined,
+): HarnessAuthFailure | null {
+  const notice = text?.trim();
+  return notice && SAVED_SIGN_IN_NOTICES.some((re) => re.test(notice)) ? runtimeSignIn(harnessId) : null;
 }
 
 // ── Runtime usage limits (#5938) ──────────────────────────────────────────────

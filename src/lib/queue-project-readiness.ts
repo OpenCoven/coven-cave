@@ -9,7 +9,7 @@ import type { CaveProject } from "@/lib/cave-projects-types";
 import { caveHome } from "@/lib/coven-paths";
 import { caveToolSpawnEnvAsync } from "@/lib/coven-bin";
 import { isAllowedNewProjectRoot, validateCaveProjectRoot } from "@/lib/server/project-paths";
-import { readIssueQueue, type GhResult, type IssueQueueSnapshot } from "@/lib/server/github-issue-queue";
+import { readSharedIssueQueue, type IssueQueueResult } from "@/lib/server/github-issue-queue";
 
 const execFileAsync = promisify(execFile);
 const GIT_TIMEOUT_MS = 10_000;
@@ -39,10 +39,10 @@ export type QueueProjectReadiness = {
   project: Pick<CaveProject, "id" | "name" | "root"> | null;
 };
 
-type IssueQueueProbe = (repoRoot: string) => Promise<{ ok: true; snapshot: IssueQueueSnapshot } | Extract<GhResult, { ok: false }>>;
+type IssueQueueProbe = (repoRoot: string) => Promise<IssueQueueResult>;
 type QueueProjectReadinessOptions = { issueProbe?: IssueQueueProbe };
-const READY_PROBE_TTL_MS = 2_000;
-const readyProbeCache = new Map<string, { expiresAt: number; snapshot: IssueQueueSnapshot }>();
+// The list reads that follow a readiness check get the same cached queue.
+const sharedIssueProbe: IssueQueueProbe = async (repoRoot) => (await readSharedIssueQueue(repoRoot)).value;
 const ONBOARDING_READINESS_TTL_MS = 5_000;
 let cachedOnboardingReadiness: { expiresAt: number; readiness: QueueProjectReadiness; probe?: IssueQueueProbe } | null = null;
 let onboardingReadinessInFlight: { probe?: IssueQueueProbe; generation: number; pending: Promise<QueueProjectReadiness> } | null = null;
@@ -164,10 +164,7 @@ type GitHubQueueStatus =
  */
 async function githubQueueStatus(repoRoot: string, probe: IssueQueueProbe): Promise<GitHubQueueStatus> {
   const result = await probe(repoRoot);
-  if (result.ok) {
-    readyProbeCache.set(repoRoot, { expiresAt: Date.now() + READY_PROBE_TTL_MS, snapshot: result.snapshot });
-    return { kind: "ready" };
-  }
+  if (result.ok) return { kind: "ready" };
   if (result.status === 503) {
     return { kind: "unavailable", message: "The GitHub CLI is required to use the Queue. Install gh, run gh auth login, then retry." };
   }
@@ -177,13 +174,6 @@ async function githubQueueStatus(repoRoot: string, probe: IssueQueueProbe): Prom
   };
 }
 
-/** Let the immediately-following Queue list read reuse the issues readiness just read. */
-export function takeQueueIssueSnapshot(repoRoot: string): IssueQueueSnapshot | null {
-  const cached = readyProbeCache.get(repoRoot);
-  readyProbeCache.delete(repoRoot);
-  if (!cached || cached.expiresAt < Date.now()) return null;
-  return cached.snapshot;
-}
 
 /** Clear the short onboarding cache whenever the selection changes. */
 export function invalidateQueueProjectReadinessCache(): void {
@@ -304,7 +294,7 @@ export async function queueProjectReadiness(options: QueueProjectReadinessOption
     };
   }
 
-  const github = await githubQueueStatus(gitRoot.root, options.issueProbe ?? readIssueQueue);
+  const github = await githubQueueStatus(gitRoot.root, options.issueProbe ?? sharedIssueProbe);
   if (github.kind !== "ready") {
     return {
       ok: false,

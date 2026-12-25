@@ -202,3 +202,68 @@ export function chatActivitySummary(stats: Pick<ProjectStats, "recentChats">): s
   if (count === 0) return `No chats in the last ${CHAT_ACTIVITY_DAYS} days`;
   return `${count} chat${count === 1 ? "" : "s"} in the last ${CHAT_ACTIVITY_DAYS} days`;
 }
+
+/** How each task state reads on a project's status strip. Failed and Review
+ *  carry tone because they wait on a person; the rest stay neutral. */
+export const TASK_BUCKET_PRESENTATION: Record<TaskBucket, { label: string; tone: "danger" | "warning" | "neutral" }> = {
+  queued: { label: "Queued", tone: "neutral" },
+  running: { label: "Running", tone: "neutral" },
+  review: { label: "Review", tone: "warning" },
+  failed: { label: "Failed", tone: "danger" },
+  completed: { label: "Completed", tone: "neutral" },
+};
+
+export type TaskStripSegment = { bucket: TaskBucket; label: string; count: number; tone: "danger" | "warning" | "neutral" };
+
+/** The states a project's status strip shows: only those with tasks in them, in
+ *  bucket order. Empty when the project has no tasks at all. */
+export function taskStripSegments(tasks: Record<TaskBucket, number>): TaskStripSegment[] {
+  return TASK_BUCKETS.filter((bucket) => tasks[bucket] > 0).map((bucket) => ({
+    bucket,
+    count: tasks[bucket],
+    ...TASK_BUCKET_PRESENTATION[bucket],
+  }));
+}
+
+/** Days in the window with at least one chat. */
+export function activeDays(buckets: readonly number[]): number {
+  return buckets.filter((count) => count > 0).length;
+}
+
+/** Below this many active days the bars say less than the sentence. */
+export const ACTIVITY_BARS_MIN_DAYS = 3;
+
+/** A day bar's height step, 0–8, against the busiest day in the window. A day
+ *  with any chats gets at least one step so it never reads as empty. */
+export function dayBarLevel(count: number, max: number): number {
+  if (count <= 0 || max <= 0) return 0;
+  return Math.max(1, Math.round((count / max) * 8));
+}
+
+/** A project's Chats list groups by day only once it is long enough to need it. */
+export const CHAT_GROUP_MIN_ROWS = 6;
+
+const CHAT_DAY_GROUPS = [
+  { label: "Today", match: (age: number) => age <= 0 },
+  { label: "Yesterday", match: (age: number) => age === 1 },
+  { label: "Earlier", match: (age: number) => age > 1 },
+] as const;
+
+/**
+ * Chats grouped Today / Yesterday / Earlier, newest order kept within each
+ * group. A list shorter than CHAT_GROUP_MIN_ROWS stays one unlabelled group.
+ */
+export function chatDayGroups<T extends { updated_at: string }>(
+  chats: readonly T[],
+  now: number,
+): Array<{ label: string | null; chats: T[] }> {
+  if (chats.length < CHAT_GROUP_MIN_ROWS) return chats.length > 0 ? [{ label: null, chats: [...chats] }] : [];
+  const aged = chats.map((chat) => {
+    const updated = Date.parse(chat.updated_at);
+    return { chat, age: Number.isFinite(updated) ? daysAgo(updated, now) : Number.POSITIVE_INFINITY };
+  });
+  return CHAT_DAY_GROUPS.map((group) => ({
+    label: group.label as string | null,
+    chats: aged.filter((entry) => group.match(entry.age)).map((entry) => entry.chat),
+  })).filter((group) => group.chats.length > 0);
+}

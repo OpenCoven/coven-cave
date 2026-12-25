@@ -8,8 +8,15 @@ import {
   accessCellLabel,
   accessCellOp,
   accessCellSentence,
+  accessCellViewLabel,
   accessTally,
+  accessTotals,
+  accessTotalsLabel,
+  draftAccessOps,
   familiarsWithAccess,
+  moveGridFocus,
+  rowIsUniform,
+  withDirect,
   nextDirectState,
   setAllFamiliarOps,
   stateAfterClick,
@@ -147,4 +154,58 @@ test("Set all to Full gives a private-state folder Read at most", () => {
 test("familiars with access keep roster order", () => {
   const roster = [{ id: "sage" }, { id: "nova" }, { id: "cody" }];
   assert.deepEqual(familiarsWithAccess(roster, roster.map((f) => cell(f.id))), [{ id: "nova" }, { id: "cody" }]);
+});
+
+// ── View first, edit on intent (#6844) ─────────────────────────────────────
+
+test("a draft own grant recomputes what the cell shows, group access included", () => {
+  assert.deepEqual(
+    (({ state, direct, inherited }) => ({ state, direct, inherited }))(withDirect(cell("sage"), "read")),
+    { state: "read", direct: "read", inherited: false },
+  );
+  const cody = withDirect(cell("cody"), "read");
+  assert.equal(cody.state, "write", "the Coders group's Full still applies");
+  assert.equal(withDirect(cell("nova"), null).state, "none");
+  assert.equal(withDirect(cell("kitty"), null).inherited, true, "only the group grants it once the own grant goes");
+});
+
+test("a view-mode name says what the access is and where it comes from, not what a press does", () => {
+  assert.equal(accessCellViewLabel(cell("cody"), names("Cody")), "Cody on Coven Cave: Full via the Coders group");
+  assert.equal(accessCellViewLabel(cell("sage"), names("Sage")), "Sage on Coven Cave: No access");
+  assert.doesNotMatch(accessCellViewLabel(cell("nova"), names("Nova")), /Activate|Click/);
+});
+
+test("column totals count Full and Read and spell them out for assistive tech", () => {
+  const totals = accessTotals(["write", "read", "none", "write"]);
+  assert.deepEqual(totals, { full: 2, read: 1 });
+  assert.equal(accessTotalsLabel(totals), "2 Full, 1 Read");
+  assert.equal(accessTotalsLabel(accessTotals(["none"])), "No access");
+});
+
+test("Differs from default hides a row only when every familiar has the same access", () => {
+  assert.equal(rowIsUniform(["none", "none", "none"]), true);
+  assert.equal(rowIsUniform(["read", "read"]), true);
+  assert.equal(rowIsUniform(["write", "none"]), false);
+});
+
+test("Save sends one request per changed cell", () => {
+  const draft = new Map([
+    ["echo:repo-docs", "read"],
+    ["nova:repo-cave", null],
+  ]);
+  assert.deepEqual(draftAccessOps(draft), [
+    { familiarId: "echo", op: { projectId: "repo-docs", op: "grant", access: "read" } },
+    { familiarId: "nova", op: { projectId: "repo-cave", op: "revoke" } },
+  ]);
+});
+
+test("arrow keys, Home and End move one cell and stay inside the grid", () => {
+  const size = { rows: 3, cols: 4 };
+  assert.deepEqual(moveGridFocus({ row: 0, col: 0 }, "ArrowDown", size), { row: 1, col: 0 });
+  assert.deepEqual(moveGridFocus({ row: 0, col: 0 }, "ArrowUp", size), { row: 0, col: 0 });
+  assert.deepEqual(moveGridFocus({ row: 2, col: 3 }, "ArrowRight", size), { row: 2, col: 3 });
+  assert.deepEqual(moveGridFocus({ row: 1, col: 2 }, "Home", size), { row: 1, col: 0 });
+  assert.deepEqual(moveGridFocus({ row: 1, col: 0 }, "End", size), { row: 1, col: 3 });
+  assert.equal(moveGridFocus({ row: 1, col: 1 }, " ", size), null, "Space is the cell's to handle");
+  assert.equal(moveGridFocus({ row: 0, col: 0 }, "ArrowDown", { rows: 0, cols: 4 }), null);
 });

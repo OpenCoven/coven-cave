@@ -1,6 +1,6 @@
 {
   "name": "searxng",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Privacy-respecting metasearch with pagination and URL reading through a SearXNG instance.",
   "author": {
     "name": "OpenCoven"
@@ -42,7 +42,8 @@
       "command": "npx",
       "args": [
         "-y",
-        "mcp-searxng"
+        "--before=2026-12-17T00:00:00Z",
+        "mcp-searxng@2.12.0"
       ],
       "type": "stdio",
       "env": {

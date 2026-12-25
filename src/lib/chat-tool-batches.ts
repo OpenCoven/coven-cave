@@ -19,7 +19,8 @@ import type { ToolStatus } from "./chat-tool-state.ts";
 // is unit-testable with bare node and can never disagree with the rows it
 // annotates.
 
-import { toolCategory, type ToolCategory } from "@/lib/tool-visual";
+import { describeToolCall, type ToolActionKind } from "@/lib/tool-action";
+import { mcpToolName, toolCategory, type ToolCategory } from "@/lib/tool-visual";
 
 /** Minimal structural slice of chat-turn-state's ToolEvent the model reads. */
 export type BatchTool = {
@@ -40,7 +41,7 @@ export type ToolBatch = {
   toolIds: string[];
   /** Dominant category; drives the band's tint through data-tool-category. */
   category: ToolCategory;
-  /** What ran — the distinct tool names, in first-use order. */
+  /** What was asked for — the distinct actions, in first-use order. */
   label: string;
   /** How it ran, in the design's short mono register. */
   mode: string;
@@ -110,14 +111,14 @@ function dominantCategory(group: readonly BatchTool[]): ToolCategory {
   return best;
 }
 
-/** What ran, named honestly: the distinct tool names in the order the batch
- *  used them, rolled up past three so a wide fan-out stays one line. */
-function batchLabel(group: readonly BatchTool[]): string {
-  const names: string[] = [];
-  for (const tool of group) {
-    const name = tool.name.trim();
-    if (name && !names.includes(name)) names.push(name);
-  }
+/** What was asked for: the distinct actions in the order the batch used them,
+ *  rolled up past three so a wide fan-out stays one line. */
+export function batchLabel(group: readonly BatchTool[]): string {
+  const actions = group.map((tool) => describeToolCall(tool.name, tool.input));
+  const names = [...new Set(actions.map((action) => action.plural))].map((many) => {
+    const same = actions.filter((action) => action.plural === many);
+    return same.length === 1 ? same[0]!.label : many;
+  });
   if (names.length === 0) return "";
   if (names.length <= LABEL_NAME_CAP) return names.join(" · ");
   return `${names.slice(0, LABEL_NAME_CAP).join(" · ")} +${names.length - LABEL_NAME_CAP}`;
@@ -141,17 +142,45 @@ function batchDuration(group: readonly BatchTool[]): number | undefined {
   return total;
 }
 
-/** Activity summary: count and derive unique tool categories in first-use order.
- *  Formats as "{count} call(s) · {categories}" or empty string if no tools. */
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** Past-tense phrases, in reading order: what was read, changed, then run. */
+const DONE: ReadonlyArray<{ kinds: readonly ToolActionKind[]; byFile?: boolean; say: (count: number) => string }> = [
+  { kinds: ["read"], byFile: true, say: (n) => `read ${plural(n, "file")}` },
+  { kinds: ["list"], byFile: true, say: (n) => `listed ${plural(n, "folder")}` },
+  { kinds: ["search"], say: (n) => `made ${plural(n, "search", "searches")}` },
+  { kinds: ["edit", "write", "delete"], byFile: true, say: (n) => `changed ${plural(n, "file")}` },
+  { kinds: ["run"], say: (n) => `ran ${plural(n, "command")}` },
+  { kinds: ["page"], say: (n) => `opened ${plural(n, "web page")}` },
+  { kinds: ["web-search"], say: (n) => `searched the web${n > 1 ? ` ${n} times` : ""}` },
+  { kinds: ["agent"], say: (n) => `started ${plural(n, "agent")}` },
+  { kinds: ["task"], say: () => "updated tasks" },
+  { kinds: ["skill"], say: (n) => `used ${plural(n, "skill")}` },
+  { kinds: ["mcp", "other"], say: (n) => `made ${plural(n, "other call")}` },
+];
+
+/**
+ * What a run of calls did: "6 calls · read 2 files, changed 1 file, ran 3
+ * commands". Every call is counted, but only finished work is described: a
+ * refused or failed edit changed nothing, and a call with no known outcome
+ * claims none (#7104). A command that exited with an error still ran.
+ */
 export function toolActivitySummary(tools: readonly BatchTool[]): string {
   if (tools.length === 0) return "";
-  const categories: ToolCategory[] = [];
-  for (const tool of tools) {
-    const category = toolCategory(tool.name);
-    if (!categories.includes(category)) categories.push(category);
-  }
-  const calls = `${tools.length} ${tools.length === 1 ? "call" : "calls"}`;
-  return `${calls} · ${categories.join(", ")}`;
+  const actions = tools.map((tool) => ({ status: tool.status, action: describeToolCall(tool.name, tool.input) }));
+  const phrases = DONE.flatMap(({ kinds, byFile, say }) => {
+    const done = actions.filter(({ status, action }) =>
+      kinds.includes(action.kind) && (status === "ok" || (status === "error" && action.kind === "run")));
+    if (!done.length) return [];
+    if (!byFile) return [say(done.length)];
+    // The same file read twice is one file; a call that names none counts once.
+    const files = new Set(done.flatMap(({ action }) => action.paths));
+    const unnamed = done.reduce((sum, { action }) => sum + action.unnamedFiles, 0);
+    return [say(files.size + unnamed + done.filter(({ action }) => !action.paths.length).length)];
+  });
+  // "1 call · made 1 other call" says nothing twice.
+  const described = actions.some(({ action }) => action.kind !== "mcp" && action.kind !== "other");
+  return [plural(tools.length, "call"), described ? phrases.join(", ") : ""].filter(Boolean).join(" · ");
 }
 
 /** The band's own duration, to the precision the number deserves: a batch of
@@ -200,19 +229,10 @@ export function turnSkills(tools: readonly BatchTool[]): TurnSkill[] {
       if (name) bump(`skill:${name}`, name, "skill");
       continue;
     }
-    const server = mcpServer(raw);
+    const server = mcpToolName(raw)?.server;
     if (server) bump(`mcp:${server}`, server, "mcp");
   }
   return [...found.values()];
-}
-
-/** `mcp__github__list_runs` → `github`. Null for anything not MCP-namespaced. */
-function mcpServer(name: string): string | null {
-  const match = /^mcp_{1,2}(.+)$/i.exec(name);
-  if (!match) return null;
-  const rest = match[1] ?? "";
-  const server = rest.split("__")[0] ?? "";
-  return server.trim() || null;
 }
 
 /** The skill's name as the harness passed it — `{"skill":"release-audit"}`,

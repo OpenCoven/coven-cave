@@ -13,6 +13,7 @@ import { ChatSplitHost, CHAT_SPLIT_PANE_ATTR, type ChatSplitTile } from "@/compo
 import { NewChatLaunch } from "@/components/new-chat-launch";
 import { FamiliarChatoutCodexSurface } from "@/components/familiar-chatout-codex";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
+import { navigationHistory } from "@/lib/surface-history";
 import { caveChatoutCodex } from "@/lib/feature-flags";
 import { useIsMobile } from "@/lib/use-viewport";
 import {
@@ -58,11 +59,12 @@ import { shouldRouterPromoteSession } from "@/lib/chat-router-promotion";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { SessionRemovalReason } from "@/lib/chat-session-removal";
+import { useUnlistedChatRow } from "@/lib/use-unlisted-chat-row";
 import { blankChatProjectRoot, retainOpenChatSession, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 
 type View =
   | { kind: "list" }
-  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; origin?: SessionOrigin };
+  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; /** The thread's own familiar, named by whoever opened it. `familiarId` may be a stand-in. */ ownerFamiliarId?: string | null; origin?: SessionOrigin };
 
 type Props = {
   /** Only the explicit refused-send round trip may restore an unmounted route. */
@@ -121,6 +123,10 @@ type Props = {
    *  session as state instead of reading the imperative handle during render,
    *  which always lagged one update behind (the n-1 highlight bug). */
   onActiveSessionChange?: (sessionId: string | null) => void;
+  /** Names the familiar of a chat the person just opened, once per opening, so
+   *  the shell's familiar selection can follow it (#7057). Leave it unset until
+   *  that selection has loaded; the opening is reported once it is set. */
+  onChatFamiliarOpened?: (familiarId: string) => void;
   /** Allow split panes (drag/keyboard multi-pane) on this mount. Only the
    *  full-width main chat surface opts in — the compact companion rail has no
    *  room, and two mounts must not fight over the persisted layout. */
@@ -205,6 +211,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     syncUrlHash,
     compact = false,
     onActiveSessionChange,
+    onChatFamiliarOpened,
     enableSplitPanes = false,
     composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY,
     activeFamiliarId,
@@ -317,6 +324,19 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // only (enableSplitPanes), never mobile, never the Codex surface.
   const enableSplit = enableSplitPanes && !isMobile && !caveChatoutCodex();
   const retainedSessionRef = useRef<SessionRow | null>(null);
+  /** The chat this router itself just started: the next list read has it. */
+  const startedHereRef = useRef<string | null>(null);
+  // An archived chat is never in `sessions`; its own row supplies its project.
+  const unlistedSession = useUnlistedChatRow(
+    sessionsLoaded === false
+      || activeSessionId === startedHereRef.current
+      || retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId)
+      ? null
+      : activeSessionId,
+  );
+  if (unlistedSession && unlistedSession.id === activeSessionId && retainedSessionRef.current?.id !== activeSessionId) {
+    retainedSessionRef.current = unlistedSession;
+  }
   const activeSession = retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId);
   retainedSessionRef.current = activeSession;
   // Archived familiars stay reachable from Familiar Studio Lifecycle so users
@@ -338,6 +358,30 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       ?? (retainedFamiliarRef.current?.id === boundFamiliarId ? retainedFamiliarRef.current : null)
     : familiar ?? null;
   retainedFamiliarRef.current = chatFamiliar;
+  // A filter change while a chat is open is deliberate, so this reports the
+  // opening, not the mismatch. It waits until the thread's own familiar is
+  // known rather than reporting the stand-in a chat opens under.
+  const openedChatKey = view.kind === "chat" ? view.sessionId ?? `compose:${composeInstance}` : null;
+  const openedFamiliarId = view.kind !== "chat"
+    ? null
+    : activeSession?.familiarId ?? view.ownerFamiliarId ?? (view.sessionId === null ? chatFamiliar?.id ?? null : null);
+  const reportedChatKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (openedChatKey === null) {
+      reportedChatKeyRef.current = null;
+      return;
+    }
+    if (reportedChatKeyRef.current === openedChatKey) return;
+    if (!onChatFamiliarOpened || !openedFamiliarId || !visibleFamiliars.some((entry) => entry.id === openedFamiliarId)) return;
+    reportedChatKeyRef.current = openedChatKey;
+    onChatFamiliarOpened(openedFamiliarId);
+    // `view` re-runs this when the chat already on screen is opened again.
+  }, [view, openedChatKey, openedFamiliarId, visibleFamiliars, onChatFamiliarOpened]);
+  // A new chat getting its session id is the same chat, not another opening.
+  const carryReportedChat = (newSessionId: string) => {
+    startedHereRef.current = newSessionId;
+    if (reportedChatKeyRef.current?.startsWith("compose:")) reportedChatKeyRef.current = newSessionId;
+  };
   const {
     projects,
   } = useProjects({ familiarId: browseScope?.familiarIds !== undefined ? null : familiar?.id ?? null });
@@ -397,8 +441,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // the popstate listener). History semantics: opening a chat *pushes* an
   // entry — browser Back returns to the list; switching chats and session
   // promotion are view changes through this same effect. Returning to the
-  // list *replaces* — the hash is cleared without growing the stack, so a
-  // direct deep-link entry isn't trapped behind a synthetic entry.
+  // list *replaces* the address, so a direct deep-link entry isn't trapped
+  // behind a synthetic one. It is still a move: the arrows return to the chat.
   const hashSyncedOnceRef = useRef(false);
   useEffect(() => {
     if (!syncUrlHash || typeof window === "undefined") return;
@@ -409,7 +453,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       const next = `#chat-${encodeURIComponent(view.sessionId)}`;
       if (hash !== next) {
         pushHistoryUrl(next);
-        window.dispatchEvent(new Event("cave:chat-history-push"));
+        navigationHistory().visit("chat", view.sessionId, { pushed: true });
       }
       return;
     }
@@ -418,7 +462,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     if (isFirstRun) return;
     if (hash.startsWith("#chat-")) {
       replaceHistoryUrl(window.location.pathname + window.location.search);
-      window.dispatchEvent(new Event("cave:chat-history-replace"));
+      navigationHistory().visit("chat");
     }
   }, [syncUrlHash, view]);
 
@@ -703,7 +747,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         const session = sessions.find((entry) => entry.id === sessionId);
         const threadFamiliarId = session?.familiarId ?? familiarHint ?? null;
         const next = selectFamiliarForChat(threadFamiliarId);
-        setView({ kind: "chat", sessionId, familiarId: next?.id ?? threadFamiliarId });
+        reportedChatKeyRef.current = null;
+        setView({ kind: "chat", sessionId, familiarId: next?.id ?? threadFamiliarId, ownerFamiliarId: threadFamiliarId });
         const fq = findQuery?.trim();
         if (fq) setPendingFind({ query: fq, nonce: Date.now() });
         setPendingVoice(autoVoice ? { nonce: Date.now(), sessionId } : null);
@@ -790,7 +835,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         <div className="flex items-center gap-2">
           <button
             onClick={() => requestSummonFamiliar()}
-            className="rounded-md bg-[var(--accent-presence)] px-3 py-1.5 text-[length:var(--text-sm)] font-medium text-[var(--bg-base)] hover:opacity-90"
+            className="cave-action-primary rounded-md px-3 py-1.5 text-[length:var(--text-sm)] font-medium"
           >
             Summon a familiar
           </button>
@@ -825,7 +870,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         onOpenUrl={onOpenUrl}
         onOpen={(sessionId, familiarId, findQuery) => {
           const next = selectFamiliarForChat(familiarId);
-          setView({ kind: "chat", sessionId, familiarId: next?.id ?? familiarId ?? null });
+          reportedChatKeyRef.current = null;
+          setView({ kind: "chat", sessionId, familiarId: next?.id ?? familiarId ?? null, ownerFamiliarId: familiarId ?? null });
           const fq = findQuery?.trim();
           if (fq) setPendingFind({ query: fq, nonce: Date.now() });
         }}
@@ -859,6 +905,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         sessions={browseSessions}
         pendingProjectRoot={pendingProjectRoot}
         onRequestActor={onRequestNewChat}
+        onSeeAll={() => setView({ kind: "list" })}
         onPick={(familiarId) => {
           const next = selectFamiliarForChat(familiarId);
           setView({
@@ -877,6 +924,25 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
           const session = sessions.find((entry) => entry.id === sessionId);
           const next = selectFamiliarForChat(session?.familiarId ?? null);
           setView({ kind: "chat", sessionId, familiarId: next?.id ?? session?.familiarId ?? null });
+        }}
+        onArchive={async (session) => {
+          const title = session.title || "New chat";
+          try {
+            // The same undo-safe sessions PATCH the chat list uses.
+            const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ archived: true }),
+            });
+            const json = (await res.json().catch(() => ({ ok: false }))) as { ok?: boolean };
+            if (!res.ok || !json.ok) throw new Error("refused");
+            announce(`“${title}” archived.`);
+            onSessionsChanged?.();
+            return true;
+          } catch {
+            announce(`Couldn’t archive “${title}”.`, "assertive");
+            return false;
+          }
         }}
       />
     );
@@ -939,6 +1005,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         // Match both the originating session and compose lineage. The functional
         // update makes A→B atomic with navigation, while the synchronously advanced
         // nonce prevents an old null-origin compose from claiming a newer one.
+        carryReportedChat(request.newSessionId);
         setView((prev) => {
           if (
             prev.kind !== "chat"
@@ -966,6 +1033,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         // Pre-session voice call: ChatView created the conversation; promote
         // it into the view (null-only: a voice pre-session is always sessionless)
         // and arm the auto-open nonce so the overlay opens once the session mounts.
+        carryReportedChat(sid);
         setView((prev) =>
           prev.kind === "chat" && prev.sessionId === null && viewProjectRootRef.current === viewProjectRoot
             ? { kind: "chat", sessionId: sid, projectRoot: viewProjectRoot, familiarId: prev.familiarId,

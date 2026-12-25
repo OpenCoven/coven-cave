@@ -128,9 +128,10 @@ console.log("settings-search.test.ts OK");
 // a same-named group in some other section cannot rescue a broken destination.
 const sectionFiles = {
   profile: ["settings-profile.tsx"],
-  general: ["settings-shell.tsx", "settings-reviews.tsx"],
+  general: ["settings-shell.tsx", "settings-reviews.tsx", "settings-storage.tsx"],
   voice: ["voice-provider-settings.tsx", "voice-engine-settings.tsx"],
   "local-models": ["settings-local-models.tsx"],
+  agy: ["settings-agy.tsx"],
   daemon: ["settings-daemon.tsx", "settings-shell.tsx"],
   mobile: ["settings-phone.tsx"],
   "client-access": ["settings-client-access.tsx"],

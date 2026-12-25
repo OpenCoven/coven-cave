@@ -34,6 +34,8 @@
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-hairline);
 }
+/* Refresh sits beside the primary action, not centred between the crumbs and it. */
+.wv-head__refresh { margin-left: auto; }
 .wv-head__lead {
   display: flex;
   align-items: center;
@@ -118,11 +120,30 @@
 .wv-tallies {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
+  padding: 0;
+  list-style: none;
   flex: none;
 }
-.wv-tally { display: flex; align-items: baseline; gap: 6px; }
+/* Each tally is the way to its rows (#6748): a quiet button or link with the
+   number first, pressed while its scope is applied. */
+.wv-tally {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wv-tally:hover { background: var(--bg-hover); }
+.wv-tally[aria-pressed="true"] { border-color: var(--border-strong); background: var(--bg-hover); }
+.wv-tally:hover .wv-tally__label,
+.wv-tally[aria-pressed="true"] .wv-tally__label { color: var(--text-secondary); }
 .wv-tally__value {
   order: 1;
   margin: 0;
@@ -279,6 +300,16 @@
   font-size: var(--text-xs);
   color: var(--color-warning);
 }
+/* Why a search found this row when its name didn't match (#6748). */
+.wv-row__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.wv-row__hint span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wv-row__warn span {
   min-width: 0;
   overflow: hidden;
@@ -295,6 +326,40 @@
   white-space: normal;
   line-height: var(--leading-normal);
 }
+/* Unreadable familiars, grouped by cause (#6744). The cause is stated once in
+   the group head; each familiar is a one-line row that opens its Repair view,
+   with the trace affordance beside the row rather than nested in its button. */
+.wv-cause { list-style: none; }
+.wv-cause + .wv-cause,
+.wv-cause + .wv-row { margin-top: var(--space-2); }
+.wv-cause__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.wv-cause__head svg { flex: none; color: var(--text-muted); }
+.wv-cause__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wv-cause__count { flex: none; color: var(--text-muted); }
+.wv-rows--nested { padding: 0; }
+.wv-row__split {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+.wv-row__split > .wv-row__btn { flex: 1 1 auto; min-width: 0; }
+.wv-row__trace { flex: none; }
 .wv-row__stamp {
   display: flex;
   align-items: center;
@@ -314,7 +379,9 @@
   font-size: var(--text-2xs);
   line-height: var(--leading-normal);
   color: var(--text-muted);
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wv-empty {
@@ -479,6 +546,13 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .wv-detail-head__main { flex: 1 1 auto; min-width: 0; }
+/* On a phone the title and summary keep most of the row; the status pill and
+   trace action wrap beneath them instead of squeezing the sentence into a
+   one-word column. */
+@media (max-width: 767px) {
+  .wv-detail-head { flex-wrap: wrap; }
+  .wv-detail-head__main { flex-basis: 70%; }
+}
 /* The proposal pane's header is a child of a COLUMN flex body — it must not
    grow, or it eats the free space above the evidence it introduces. */
 .wv-proposal-head { flex: none; min-width: 0; }
@@ -616,7 +690,34 @@
 /* Weave map ---------------------------------------------------------------- */
 
 .wv-map { padding: var(--space-2); }
-.wv-map svg { display: block; width: 100%; }
+.wv-map svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* Each thread is a target (#6747): hover or focus dims the others, and the
+   focus ring is drawn around the surface label, where the eye already is. */
+.wv-map__thread { cursor: pointer; outline: none; }
+.wv-map__thread[data-dim="true"] { opacity: 0.3; }
+.wv-map__focus { fill: none; stroke: var(--accent-presence); stroke-width: 1.5; opacity: 0; }
+.wv-map__thread:focus-visible .wv-map__focus,
+.wv-map__thread:hover .wv-map__focus { opacity: 1; }
+.wv-map__thread:hover .wv-map__focus { stroke: var(--border-strong); }
+.wv-map__thread:focus-visible .wv-map__focus { stroke: var(--accent-presence); }
+@media (prefers-reduced-motion: no-preference) {
+  .wv-map__thread { transition: opacity var(--duration-fast) var(--ease-standard); }
+}
+.wv-map__legend {
+  list-style: none;
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.wv-map__legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.wv-map__dash {
+  flex: none;
+  width: var(--space-4);
+  border-top: 2px dashed var(--text-muted);
+}
+.wv-card__note p { margin: 0; }
 /* SVG text on the type scale. Presentation attributes cannot carry var(), so
    the map's labels take their size and family from CSS like every other
    string on the surface — no fractional px, no second font stack. */
@@ -636,14 +737,22 @@
   color: var(--text-muted);
 }
 .wv-maplist { list-style: none; margin: 0; padding: 0; }
-.wv-maplist li {
+.wv-maplist li { border-bottom: 1px solid var(--border-hairline); }
+.wv-maplist li[data-highlight="true"] { background: var(--bg-hover); }
+.wv-maplist__row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-hairline);
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   font-size: var(--text-sm);
+  cursor: pointer;
 }
+.wv-maplist__row:hover { background: var(--bg-hover); }
 .wv-maplist__dot {
   flex: none;
   width: 8px;
@@ -703,6 +812,8 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
 }
+/* Lit from the map or its List view (#6747). */
+.wv-thread[data-highlight="true"] { box-shadow: inset 2px 0 0 var(--accent-presence); }
 .wv-thread { border-bottom: 1px solid var(--border-hairline); }
 .wv-thread:last-child { border-bottom: none; }
 .wv-thread--open { background: var(--bg-raised); }
@@ -790,6 +901,43 @@
   line-height: var(--leading-normal);
 }
 .wv-verdict svg { flex: none; }
+.wv-verdict__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The next step reads as an instruction, in the body colour (#6749). */
+.wv-verdict__next { color: var(--text-secondary); }
+.wv-verdict--holds { color: var(--text-secondary); }
+.wv-chip__needs { color: var(--text-muted); font-family: var(--font-mono), ui-monospace, monospace; }
+/* A pill that opens its meaning (#6749). */
+.wv-pill--explain { cursor: pointer; font-family: inherit; }
+.wv-pill--explain:hover { filter: brightness(1.15); }
+.wv-pill__more { opacity: 0.7; }
+.wv-explain { max-width: 300px; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.wv-explain__title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+.wv-explain__body { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-secondary); }
+.wv-explain__more { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.wv-glossary { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.wv-glossary__row { display: contents; }
+.wv-glossary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-presence);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.wv-detail-next { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--text-secondary); }
+.wv-detail-next__label {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.wv-glossary dt { font-weight: 600; color: var(--text-primary); }
+.wv-glossary dd { margin: 0; color: var(--text-secondary); line-height: var(--leading-normal); }
 .wv-verdict--frayed { color: var(--color-warning); }
 .wv-verdict--snapped { color: var(--color-danger); }
 .wv-verdict--blocked { color: var(--text-muted); }
@@ -980,6 +1128,100 @@
   line-height: var(--leading-normal);
 }
 .wv-inset-block p.wv-why-empty { color: var(--text-secondary); }
+
+/* Repair view (#6744) — what to change for a familiar whose ward config can't
+   be read. Read-only: the actions are Copy example and Check again. */
+.wv-repair__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 76ch;
+}
+.wv-repair__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.wv-repair__text,
+.wv-repair__peers {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+}
+.wv-repair__label {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.wv-repair__reported {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.wv-repair__reported code,
+.wv-repair__code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.wv-repair__steps {
+  margin: 0;
+  list-style: decimal;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+}
+.wv-repair__example {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+  overflow: hidden;
+}
+.wv-repair__example-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border-hairline);
+}
+.wv-repair__code {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  white-space: pre;
+}
+.wv-repair__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+}
+.wv-repair__note {
+  flex: 1 1 32ch;
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+.wv-repair__note svg { flex: none; }
 
 /* Proposals ---------------------------------------------------------------- */
 
@@ -1290,3 +1532,169 @@
 @media (pointer: fine) {
   .wv-note { font-size: var(--text-sm); }
 }
+
+/* Evidence one press away under a lineage (#6749). */
+.wv-source { margin-top: var(--space-2); }
+
+/* Chat's inner rail, on Weaves --------------------------------------------
+   The list is a full-height column at the page's edge with the header, strip
+   and detail beside it, as in Chat: a hairline divider, the base background,
+   a title row that folds it to a spine, labelled groups and carded rows. The
+   title row and spine are the shared inner-rail controls
+   (inner-rail-controls.css); everything below is scoped to `.wv-rail` because
+   Proposals shares `.wv-row`. */
+.wv-page--rail {
+  flex-direction: column;
+}
+.wv-page--rail > .wv-main { display: contents; }
+.wv-page--rail > .wv-rail { order: 4; }
+.wv-page--rail > .wv-main > .wv-pane-detail { order: 5; }
+.wv-page--rail > .wv-rail,
+.wv-page--rail > .wv-main > .wv-pane-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* A phone shows one pane: the list or the detail. */
+.wv-page--rail[data-pane="list"] > .wv-main > .wv-pane-detail { display: none; }
+.wv-page--rail[data-pane="detail"] > .wv-rail { display: none; }
+
+.wv-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+/* Folding is a split-view affordance; a phone has no split to fold. */
+.wv-rail__title.cnav__title-row { display: none; border-radius: 0; }
+.wv-rail > .chat-inner-rail__spine { flex: 1; }
+.wv-rail__content.wv-pane-list { flex: 1 1 auto; background: var(--bg-base); }
+
+@media (min-width: 768px) {
+  .wv-page--rail {
+    flex-direction: row;
+  }
+  .wv-page--rail > .wv-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+  .wv-page--rail[data-pane] > .wv-main > .wv-pane-detail { display: flex; }
+  .wv-page--rail[data-pane] > .wv-rail { display: flex; }
+  .wv-page--rail > .wv-rail {
+    order: 0;
+    flex: 0 0 280px;
+    width: 280px;
+    border-inline-end: 1px solid var(--border-hairline);
+  }
+  .wv-page--rail[data-collapsed="true"] > .wv-rail {
+    flex-basis: var(--space-10);
+    width: var(--space-10);
+    border: 0;
+  }
+  .wv-rail__title.cnav__title-row { display: flex; }
+  .wv-rail .wv-pane-list { border-right: 0; }
+}
+@media (min-width: 1200px) {
+  .wv-page--rail > .wv-rail { flex-basis: 300px; width: 300px; }
+}
+
+/* Whose weaves these are: the workspace's familiar selection, stated once. */
+.wv-rail__scope {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.wv-rail__scope span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv-rail .wv-listhead { border-bottom: 0; padding-bottom: var(--space-2); }
+
+/* Groups: a muted label with its count, as Chat's "Awaiting you 32". */
+.wv-rail .wv-rows { display: grid; gap: 2px; padding: 0 var(--space-2) var(--space-3); }
+.wv-rail .wv-rows--nested { padding: 0; }
+.wv-rail .wv-cause + .wv-cause,
+.wv-rail .wv-cause + .wv-row,
+.wv-rail .wv-cause + .wv-group-label { margin-top: var(--space-2); }
+.wv-group-label {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-1) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+/* A cause group is structure, like Chat's project groups: its head names the
+   cause once and its familiars follow, with space between groups instead of
+   a panel around each. */
+.wv-rail .wv-cause {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.wv-rail .wv-cause__head { padding: var(--space-1) var(--space-2) var(--space-2); }
+.wv-rail .wv-rows--nested { display: grid; gap: 2px; }
+
+/* Rows match Chat's: quiet at rest, shaped by pointing, and the open row
+   tinted with presence and marked with a slim accent edge. --wv-row-bg stays
+   opaque (mixed over the rail's own --bg-base) because the trace action wears
+   it as a mask over the row's text. */
+.wv-rail .wv-row {
+  --wv-row-bg: var(--bg-base);
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--wv-row-bg);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+.wv-rail .wv-row:hover,
+.wv-rail .wv-row:focus-within {
+  --wv-row-bg: var(--bg-hover);
+}
+.wv-rail .wv-row[data-selected="true"] {
+  --wv-row-bg: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-base));
+  border-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-presence);
+}
+.wv-rail .wv-row__btn,
+.wv-rail .wv-row__btn:hover { background: transparent; }
+.wv-rail .wv-row__btn { padding: var(--space-2) var(--space-3); }
+.wv-rail .wv-row__name { font-size: var(--text-sm); font-weight: 600; }
+
+/* The trace action rides over the row's trailing edge on hover or focus, as
+   Chat's row actions do, instead of holding a column of its own. It stays in
+   the Tab order, and is always shown where there is no hover. */
+.wv-rail .wv-row__split { flex: 1 1 auto; width: 100%; min-width: 0; padding-right: 0; }
+.wv-rail .wv-row > .wv-row__btn { flex: 1 1 auto; width: 100%; }
+/* The card must bound its content, or a long line widens it past the rail. */
+.wv-rail .wv-row,
+.wv-rail .wv-row__btn { min-width: 0; }
+
+.wv-rail .wv-row__trace {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+}
+/* Revealed over the second line's tail, the action wears the card's own
+   surface so it reads as part of the row rather than text beneath it. */
+.wv-rail .wv-row__trace { background: var(--wv-row-bg); }
+@media (pointer: fine) {
+  .wv-rail .wv-row__trace { opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+  .wv-rail .wv-row:hover .wv-row__trace,
+  .wv-rail .wv-row:focus-within .wv-row__trace,
+  .wv-rail .wv-row[data-selected="true"] .wv-row__trace { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-rail .wv-row,
+  .wv-rail .wv-row__trace { transition: none; }
+}
+.wv-rail .wv-footmeta { border-top: 1px solid var(--border-hairline); }

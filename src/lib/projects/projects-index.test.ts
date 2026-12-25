@@ -4,10 +4,17 @@ import assert from "node:assert/strict";
 
 import {
   DEFAULT_INDEX_SORT,
+  EMPTY_FILTER_REASONS,
+  INDEX_LAYOUTS,
   PINNED_SECTION_KEY,
   buildIndexRows,
+  filterTabDisabled,
+  indexEmptyState,
+  indexSummaryParts,
   displayProjectRoot,
   indexFilterCounts,
+  shortProjectRoot,
+  visibleIndexFilters,
   indexSections,
   indexSummary,
   moveRowFocus,
@@ -65,6 +72,27 @@ test("the home folder reads ~ on every platform, and other paths are unchanged",
   assert.equal(displayProjectRoot("/Users/val"), "~");
   assert.equal(displayProjectRoot("/workspace/coven-cave"), "/workspace/coven-cave");
   assert.equal(displayProjectRoot("/Users"), "/Users");
+});
+
+// ── A short root and filters that separate something (issue 7164) ─────────
+
+test("a short root keeps the head and the last two folders", () => {
+  assert.equal(shortProjectRoot("/Users/val/code/cave"), "~/code/cave");
+  assert.equal(shortProjectRoot("/Users/val/Documents/GitHub/OpenCoven/coven-cave/"), "~/…/OpenCoven/coven-cave");
+  assert.equal(shortProjectRoot("/private/tmp/a/b/scratchpad/demo-garden"), "/…/scratchpad/demo-garden");
+  assert.equal(shortProjectRoot("D:\\work\\a\\b\\c\\d"), "D:/…/c/d");
+  assert.equal(shortProjectRoot("/workspace/coven-cave"), "/workspace/coven-cave");
+  assert.equal(shortProjectRoot("/"), "/");
+  assert.equal(rows()[0].shortRoot, "~/code/cave");
+});
+
+test("filters show only the states that separate projects, and never hide the one you are on", () => {
+  const c = (all, active, needs, quiet) => ({ all, active, needs, quiet });
+  assert.deepEqual(visibleIndexFilters(c(5, 1, 1, 4), "all"), ["all", "active", "needs", "quiet"]);
+  assert.deepEqual(visibleIndexFilters(c(5, 0, 0, 5), "all"), ["all"], "every project in one state separates nothing");
+  assert.deepEqual(visibleIndexFilters(c(1, 1, 1, 0), "all"), ["all"], "one project separates nothing");
+  assert.deepEqual(visibleIndexFilters(c(5, 0, 0, 5), "needs"), ["all", "needs"], "the chosen tab stays when it empties");
+  assert.deepEqual(visibleIndexFilters(c(0, 0, 0, 0), "all"), ["all"]);
 });
 
 test("monograms take the first letters of the first two words", () => {
@@ -154,4 +182,34 @@ test("row focus moves inside the list and starts at the nearest end", () => {
   assert.equal(moveRowFocus(0, -1, 3), 0);
   assert.equal(moveRowFocus(1, 1, 3), 2);
   assert.equal(moveRowFocus(0, 1, 0), null);
+});
+
+// ── Filters and calm empty states (#6842, #6843) ───────────────────────────
+
+test("an empty status tab is disabled with a reason, except All and the tab already chosen", () => {
+  assert.equal(filterTabDisabled("active", 0, "all"), true);
+  assert.equal(filterTabDisabled("active", 2, "all"), false);
+  assert.equal(filterTabDisabled("all", 0, "active"), false);
+  assert.equal(filterTabDisabled("needs", 0, "needs"), false, "a tab that empties under you keeps you there");
+  for (const reason of Object.values(EMPTY_FILTER_REASONS)) {
+    assert.match(reason, /^[A-Z][^!]*\.$/, "one sentence, sentence case, no exclamation");
+  }
+});
+
+test("each empty state offers one action that fits it", () => {
+  assert.deepEqual(indexEmptyState("active", "").action, { label: "Start a task in a project", kind: "start-task" });
+  assert.equal(indexEmptyState("needs", "").action.kind, "show-all");
+  assert.equal(indexEmptyState("quiet", "").headline, "Every project has seen work lately.");
+  const search = indexEmptyState("active", "  zzz ");
+  assert.equal(search.headline, "No projects match “zzz”.");
+  assert.equal(search.action.kind, "clear-search", "a search outranks the tab");
+});
+
+test("the subtitle splits off the needs-you count so it can link to that tab", () => {
+  const parts = indexSummaryParts(rows());
+  assert.equal(`${parts.lead} · ${parts.needs} ${parts.needs === 1 ? "needs" : "need"} you`, indexSummary(rows()));
+});
+
+test("Rows and Grid are the layouts; Access is a mode of its own", () => {
+  assert.deepEqual([...INDEX_LAYOUTS], ["rows", "grid"]);
 });

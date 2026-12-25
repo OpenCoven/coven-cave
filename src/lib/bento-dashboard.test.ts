@@ -5,7 +5,6 @@ import {
   activityFeed,
   boardBuckets,
   carouselDay,
-  carouselDayLabel,
   carouselSlides,
   carouselSummary,
   carouselTotal,
@@ -20,8 +19,6 @@ import {
   matrixRows,
   sessionCount,
   sessionTotals,
-  sparkPath,
-  sparkY,
   streakPips,
   topCollaborators,
 } from "./bento-dashboard.ts";
@@ -363,27 +360,6 @@ describe("carouselSlides", () => {
   });
 });
 
-describe("sparkPath / sparkY / carouselDayLabel", () => {
-  it("builds a line and a closed area on the 240×56 viewBox", () => {
-    const flat = Array.from({ length: 14 }, () => 2);
-    const { line, area } = sparkPath(flat, 4);
-    assert.match(line, /^M0\.0 /);
-    assert.ok(line.includes("L240.0 "));
-    assert.ok(area.endsWith("L240 56 L0 56 Z"));
-  });
-
-  it("never divides by zero", () => {
-    const { line } = sparkPath([0, 0], 0);
-    assert.ok(!line.includes("NaN"));
-    assert.ok(!Number.isNaN(sparkY(0, 0)));
-  });
-
-  it("labels hover points with month, day and count", () => {
-    assert.equal(carouselDayLabel(13, NOW, 3), "jul 18 · 3 sessions");
-    assert.equal(carouselDayLabel(12, NOW, 1), "jul 17 · 1 session");
-  });
-});
-
 describe("carousel chart text", () => {
   const slide = (series: number[], name = "wisp") => {
     const weekTotal = series.slice(7).reduce((sum, value) => sum + value, 0);
@@ -394,7 +370,6 @@ describe("carousel chart text", () => {
   it("names a point's day without Intl, so every engine prints the same month", () => {
     assert.equal(carouselDay(13, NOW), "jul 18");
     assert.equal(carouselDay(0, NOW), "jul 5");
-    assert.equal(carouselDayLabel(13, NOW, 3), `${carouselDay(13, NOW)} · ${sessionCount(3)}`);
   });
 
   it("counts sessions with the right noun", () => {

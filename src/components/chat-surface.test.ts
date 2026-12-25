@@ -26,7 +26,7 @@ assert.doesNotMatch(
 
 assert.match(
   chatSurface,
-  /className="chat-scope-tabs chat-scope-tabs--minimal/,
+  /className=\{?`?"?chat-scope-tabs chat-scope-tabs--minimal/,
   "ChatSurface keeps its compact header row above the chat UI",
 );
 
@@ -121,7 +121,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurface,
-  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{\s*selectScope\("conversation"\);\s*window\.setTimeout\(\(\) => \{\s*routerRef\.current\?\.goToList\(\);[\s\S]*?\}, 0\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
+  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{[\s\S]*?setScope\("conversation"\);\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)\);\s*\} else selectScope\("conversation"\);\s*withRouter\(\(router\) => \{\s*router\.goToList\(\);[\s\S]*?\}\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
   "Group is a toggle: it opens through workspace history, and pressed again it returns to the chat list (the Chats tab's old job)",
 );
 assert.equal(
@@ -132,8 +132,8 @@ assert.equal(
 assert.match(chatSurface, /onClick=\{\(event\) => toggleGroupChat\(event\.currentTarget\)\}/, "the header row's Group button toggles, and names itself for focus return");
 assert.match(
   chatSurface,
-  /if \(trigger\.isConnected && \(!active \|\| active === document\.body\)\) trigger\.focus\(\{ preventScroll: true \}\);/,
-  "leaving Group hands focus back to the pressed button rather than the page body, without taking it from anything else",
+  /if \(active && active !== document\.body\) return;[\s\S]{0,240}?trigger\.isConnected && showing\(trigger\)\s*\? trigger\s*: Array\.from\(surfaceRef\.current\?\.querySelectorAll<HTMLElement>\("\.chat-scope-group-btn"\)[^)]*\)\.find\(showing\);\s*target\?\.focus\(\{ preventScroll: true \}\);/,
+  "leaving Group hands focus back to the pressed button, or to the Group copy now showing when its strip folds, rather than the page body, without taking it from anything else",
 );
 assert.match(
   chatSurface,
@@ -183,14 +183,14 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /scopeHistoryId = "chat:scope"[\s\S]*?id:\s*scopeHistoryId/,
-  "ChatSurface keeps its scope as a navigation level: leaving Group with the Group button records an entry, so Back returns to Group",
+  /MAIN_SCOPE_HISTORY_ID = "chat:scope"[\s\S]*?scopeHistoryId = MAIN_SCOPE_HISTORY_ID[\s\S]*?id:\s*scopeHistoryId/,
+  "ChatSurface keeps its scope as a navigation level, so Back returns to the scope a chat was left on",
 );
 
 assert.equal(
   chatSurface.match(/selectScope\(/g)?.length,
   1,
-  "leaving Group is the one user-initiated scope change that records an entry; every handoff uses showScope",
+  "leaving Group in a pane beside the page is the one scope change that records a step; the page itself is recorded by the Workspace",
 );
 
 assert.doesNotMatch(
@@ -366,7 +366,7 @@ assert.match(
 // Workspace accepts launch requests even before the lazy Chat surface mounts.
 assert.match(
   workspace,
-  /const onAgentsNewChat = \(e: Event\) => \{\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\("cave:agents-new-chat", onAgentsNewChat\)/,
+  /const onAgentsNewChat = \(e: Event\) => \{\s*e\.preventDefault\(\);\s*const d = \(e as CustomEvent<AgentsNewChatRequest>\)\.detail;\s*startWorkspaceChat\(d \?\? \{\}\);\s*\};\s*window\.addEventListener\(AGENTS_NEW_CHAT_EVENT, onAgentsNewChat\)/,
   "Workspace accepts new-chat requests through the actor gate regardless of the current surface",
 );
 assert.match(

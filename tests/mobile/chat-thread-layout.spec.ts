@@ -204,16 +204,13 @@ test("at rest the action strip folds into Tools; with the keyboard up it clears 
   expect(overlaps, `Tools ${JSON.stringify(a)} vs Auto ${JSON.stringify(b)}`).toBe(false);
 });
 
-test("phone chat toggles meet the 44px touch target", async ({ page }) => {
+test("the phone chat-list toggle meets the 44px touch target", async ({ page }) => {
   await openThread(page);
-  // #5529: with a thread open the chat-list toggle lives in the chat header.
-  for (const selector of [".cave-mobile-header-threads", ".shell-top > .shell-top-toggle--right"]) {
-    const toggle = page.locator(selector).first();
-    await expect(toggle, selector).toBeVisible();
-    const rect = await box(toggle);
-    expect(rect.width, `${selector} width`).toBeGreaterThanOrEqual(44);
-    expect(rect.height, `${selector} height`).toBeGreaterThanOrEqual(44);
-  }
+  const toggle = page.getByRole("button", { name: "Show chat list" });
+  await expect(toggle).toBeVisible();
+  const rect = await box(toggle);
+  expect(rect.width).toBeGreaterThanOrEqual(44);
+  expect(rect.height).toBeGreaterThanOrEqual(44);
 });
 
 // Measured at rest (#5529 folds + #5546 composer): 57.7% on iPhone 13
@@ -416,6 +413,11 @@ test("the Latest pill stays clear of the composer however tall the draft grows",
   const pill = page.locator(".cave-new-response-content");
   const dock = page.locator(".cave-chat-linear .cave-composer-dock");
   await expect(pill).toBeVisible();
+  // #6927 item 14: the pill centres over the composer instead of hugging the
+  // right edge, where tool blocks keep their Show/Hide controls.
+  const pillCentre = await box(pill).then((rect) => rect.x + rect.width / 2);
+  const dockCentre = await box(dock).then((rect) => rect.x + rect.width / 2);
+  expect(Math.abs(pillCentre - dockCentre), "pill centres over the composer").toBeLessThanOrEqual(2);
   for (const draft of ["one line draft", "line\n".repeat(8)]) {
     await textarea.fill(draft);
     await expect(async () => {
@@ -448,10 +450,14 @@ test("phone composer options expand and return focus without losing the draft", 
   const thinking = main.getByRole("button", { name: /change thinking/ });
   await expect(thinking).toBeInViewport();
   await thinking.click();
-  const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-  await expect(menu).toBeVisible();
+  // Thinking opens as a slider in its own panel, above the composer options.
+  const panel = page.getByRole("dialog", { name: "Thinking", exact: true });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeFocused();
+  // Escape closes the panel alone: the options stay open behind it.
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(thinking).toBeVisible();
   await expect(thinking).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(thinking).toBeHidden();

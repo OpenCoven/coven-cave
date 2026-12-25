@@ -345,7 +345,7 @@ assert.match(source, /useFocusTrap\(focused, panelRef, \{ onEscape: onUnfocus \}
 
 // The freshness ticker only runs when there is a label on screen to age.
 assert.match(source, /const ticking = syncedAt !== null;/, "the sync pill gates its ticker on having something to age");
-assert.match(source, /if \(!ticking\) return;/, "no interval is created for a pill that renders nothing");
+assert.match(source, /useVisibleInterval\([\s\S]{0,120},\s*15_000,\s*ticking\)/, "no interval is created for a pill that renders nothing");
 
 // A notification has a url but no number — gating the copy control on the
 // number made its link uncopyable.
@@ -693,5 +693,9 @@ assert.doesNotMatch(
 assert.match(source, /const pendingResolveRef = useRef\(new Map<string, boolean>\(\)\)/, "optimistic resolves are tracked for override");
 assert.match(source, /pending\.delete\(t\.id\); \/\/ API caught up — stop overriding/, "overrides drop once the API confirms");
 assert.match(loginDialog, /dismissOnBackdrop=\{!busy\} dismissOnEscape=\{!busy\}/, "dismissal waits for account changes");
+
+// An empty filter names its kind: "No open PRs", never "No open prs" (#6916).
+assert.doesNotMatch(source, /filter \+ "s"/, "the empty state does not pluralise the raw filter id");
+assert.match(source, /"No open PRs"/, "the PRs filter's empty state says PRs");
 
 console.log("github-view-polish.test.ts OK");

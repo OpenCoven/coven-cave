@@ -151,6 +151,23 @@ assert.ok(stripMatch, "create-task title strips a leading /task prefix via repla
   assert.equal(strip("/taskforce roster"), "/taskforce roster", "'/taskforce' is not stripped");
 }
 
+// ── Settings is a route, not a workspace destination (#6872) ──
+// Typing "settings" used to offer only "Go to Familiar"; the palette now has
+// its own row for the Settings route, and a query that starts its name puts
+// it first so Enter reaches it.
+assert.match(source, /id: "surface:settings"/, "the palette has a Settings row");
+assert.match(source, /intent: \{ kind: "open-href", href: "\/settings" \}/, "the Settings row opens the Settings route");
+assert.match(
+  source,
+  /const settingsLeads = Boolean\(q\) && SETTINGS_ROW\.title\.toLowerCase\(\)\.startsWith\(q\);/,
+  "a query that starts 'Settings' puts the row first",
+);
+assert.match(
+  source,
+  /\.\.\.\(settingsLeads \? settingsRow : \[\]\),[\s\S]*\.\.\.\(settingsLeads \? \[\] : settingsRow\),/,
+  "otherwise the Settings row follows the workspace destinations",
+);
+
 // ── Surface navigation ("Go to <surface>") makes ⌘K a launcher ──
 assert.match(
   source,

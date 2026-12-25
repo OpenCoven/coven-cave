@@ -72,7 +72,7 @@ export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, 
   const [projectId, setProjectId] = useState("");
   const [accessChoice, setAccessChoice] = useState<AccessChoice | null>(null);
   const [permissions, setPermissions] = useState<Permissions | null>(null);
-  const [runtime, setRuntime] = useState<{ key: string; ready: boolean } | null>(null);
+  const [runtime, setRuntime] = useState<{ key: string; ready: boolean; harness?: string } | null>(null);
   const [epoch, setEpoch] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -127,7 +127,8 @@ export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, 
     void fetch(`/api/onboarding/journey?runtimeFamiliarId=${encodeURIComponent(actorId)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).then(async (response) => {
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error("Couldn't check this assistant’s runtime. Retry or open setup.");
-      if (!cancelled) setRuntime({ key: selectionKey, ready: data.runtime?.familiarId === actorId && data.runtime?.state === "ready" });
+      const own = data.runtime?.familiarId === actorId;
+      if (!cancelled) setRuntime({ key: selectionKey, ready: own && data.runtime?.state === "ready", harness: own && typeof data.runtime?.harness === "string" ? data.runtime.harness : undefined });
     }).catch((cause) => { if (!cancelled) { setRuntime({ key: selectionKey, ready: false }); setError(cause instanceof Error ? cause.message : "Couldn't check the runtime."); } });
     return () => { cancelled = true; };
   }, [open, canShow, view, actorId, projectId, selectionKey, epoch]);
@@ -312,7 +313,13 @@ export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, 
                 </fieldset>
               ) : null}
               {project && actor ? <p className="first-use-fine">{effective ? `Existing project grant: ${effective.level === "write" ? "Full" : effective.level === "read" ? "Read" : "None"}${effective.groups.length ? ` through ${effective.groups.map((entry) => entry.groupName).join(", ")}` : ""}. ` : "Loading project access… "}{accessChoice === "read" ? "New chats use Read only; existing grants remain visible and unchanged." : accessChoice === "full" ? "Full permits file changes in this folder, subject to runtime and approval controls." : "Choosing a project grants no access."}</p> : null}
-              {actor && project && runtime?.key === selectionKey && !runtime.ready ? <p role="alert">This assistant’s runtime is unavailable. <Button variant="ghost" onClick={() => requestOpenSetup()}>Open setup</Button></p> : null}
+              {actor && project && runtime?.key === selectionKey && !runtime.ready ? (
+                // #6857: Cave installs, updates and signs in the Antigravity
+                // CLI from its own Settings page, not from Cave's setup.
+                runtime.harness === "agy"
+                  ? <p role="alert">The Antigravity CLI isn’t ready for this assistant. Install it, update it or sign in from Settings. <Button variant="ghost" onClick={() => window.location.assign("/settings#agy")}>Open Antigravity CLI settings</Button></p>
+                  : <p role="alert">This assistant’s runtime is unavailable. <Button variant="ghost" onClick={() => requestOpenSetup()}>Open setup</Button></p>
+              ) : null}
               {project && <Disclosure className="first-use-disclosure" summary="Project access details" preview={accessChoice === "full" ? "Full access" : accessChoice === "read" ? "Read access" : "Awaiting choice"}>
                 <DisclosureSection>
                   <p>Only {project?.name ?? "the selected project"}, until you revoke it in Projects. Your runtime’s approval and network controls still apply.</p>

@@ -11,13 +11,17 @@ import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
+  AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
+  CODEX_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
 } from "@/lib/model-control-capabilities";
 import { covenRunSupportsPermission, covenRunSupportsSpeed, covenRunSupportsWriteScope } from "@/app/api/chat/send/chat-send-capabilities";
+import { chatSpeedFrom, isSpeedControl } from "@/lib/chat-speed";
 import { chatBuildAccessFor } from "@/lib/chat-access-escape";
 import {
   NO_DIRECT_REASONING,
@@ -96,6 +100,7 @@ async function currentState(
   familiarId: string,
   sessionId?: string | null,
   nextMessageModel?: string | null,
+  runtimeDefaultModel?: string | null,
 ) {
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
@@ -116,6 +121,7 @@ async function currentState(
     familiarModel: config.familiars[familiarId]?.model ?? null,
     sessionModel: conversation?.modelIntent?.model,
     nextMessageModel,
+    runtimeDefaultModel,
     lastResponseModel: lastResponseModel(conversation),
   });
 }
@@ -152,7 +158,7 @@ export async function GET(req: Request) {
     return jsonError("not found", 404);
   }
 
-  const state = await currentState(familiarId, sessionId, previewModel);
+  let state = await currentState(familiarId, sessionId, previewModel);
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
   // Also hand back the pickable model menu for this chat's runtime so non-web
@@ -192,6 +198,12 @@ export async function GET(req: Request) {
       allowHermesInventory: canReadHermesInventory,
     },
   );
+  // Name the model standing in for one this runtime can't run, so the message
+  // box shows what the send route will use (#7192).
+  if (state.replacedModel && !state.effectiveModel && previewModel === undefined) {
+    const runtimeDefault = inventory.models.find((model) => model.runtimeDefault)?.id;
+    if (runtimeDefault) state = await currentState(familiarId, sessionId, previewModel, runtimeDefault);
+  }
   // Native Hermes controls are available only through its configured Responses
   // API transport. Keep the state response aligned with the send boundary so
   // a client never renders a provider setting that would be rejected later.
@@ -203,10 +215,10 @@ export async function GET(req: Request) {
       })
     : null;
   const hermesDirect = bareLocalHermes;
-  // The Speed control is offered only when the send route could forward it:
-  // a local Claude binding whose installed `coven run` advertises `--speed`.
-  // Offering it anywhere else would render a chip whose pick the send route
-  // then rejects as unsupported.
+  // `coven run --speed` carries Claude's thinking level when Claude Code lists
+  // none. It is offered only when the send route could forward it: a local
+  // Claude binding whose installed `coven run` advertises the flag. Offering it
+  // anywhere else would render a chip whose pick the send route then rejects.
   const localBinding =
     canonicalHarnessId(binding.harness) === state.harness &&
     !isSshRuntime(binding.runtime) &&
@@ -241,20 +253,36 @@ export async function GET(req: Request) {
       ])
     : [true, true];
   const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
-  const controls = withForwardableRuntimeCliControls(
-    modelControlCapabilities(state.harness, state.effectiveModel)
+  const offered = withForwardableRuntimeCliControls(
+    modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
+      // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+      // `coven run` launch (the send route sets it); SSH cannot carry it.
+      ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
-      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+      // Codex takes its speed the same way as its thinking level: `-c`.
+      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
+      // AGY chats launch directly on this host (#6852), which forwards --effort.
+      ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
     ]),
   );
   return NextResponse.json({
     ok: true,
-    state,
+    state: conversation && sessionId ? {
+      ...state,
+      authentication: {
+        sessionId,
+        mode: conversation.inferenceRouteId === `chat-key:${state.harness}` ? "api-key"
+          : conversation.inferenceRouteId === `native:pinned:${state.harness}` ? "runtime" : "default",
+      },
+    } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
-    controls,
+    controls: offered.filter((control) => !isSpeedControl(control)),
+    // Apart from `controls`, which today's iPhone app draws as plain pickers: a
+    // speed there would appear without what it can cost (#7104, #7168).
+    speed: chatSpeedFrom(offered),
     options: inventory.models,
     inventory,
     allowCustom: inventory.allowCustom,

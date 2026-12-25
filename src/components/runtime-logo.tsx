@@ -33,6 +33,8 @@ const GLYPH_FALLBACKS: Record<string, IconName> = {
   // Registry runtime — same glyph skill-card's /code/ rule resolves, so the
   // runtime chip and skill cards speak one visual language for OpenCode.
   opencode: "ph:code-bold",
+  // The Antigravity CLI: no brand mark is bundled, so a lift-off glyph.
+  agy: "ph:rocket-launch-bold",
 };
 
 export function runtimeDisplayName(runtime: string): string {

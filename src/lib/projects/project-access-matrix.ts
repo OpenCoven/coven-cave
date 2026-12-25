@@ -176,3 +176,85 @@ export function familiarsWithAccess<Familiar extends { id: string }>(
   const reach = new Set(cells.filter((cell) => cell.state !== "none").map((cell) => cell.familiarId));
   return familiars.filter((familiar) => reach.has(familiar.id));
 }
+
+/** The cell as it would read with this own grant: a draft edit before Save. */
+export function withDirect(cell: AccessCell, direct: ProjectAccessLevel | null): AccessCell {
+  const groupWrite = cell.groups.some((group) => group.access === "write");
+  const state: AccessState =
+    direct === "write" || groupWrite ? "write" : direct === "read" || cell.groups.length > 0 ? "read" : "none";
+  return { ...cell, direct, state, inherited: state !== "none" && direct === null };
+}
+
+/** The accessible name of a cell outside edit mode: what it is, not what a press does. */
+export function accessCellViewLabel(cell: AccessCell, names: { familiar: string; project: string }): string {
+  return `${names.familiar} on ${names.project}: ${accessSourcePhrase(cell)}`;
+}
+
+/** Full and Read counts for a familiar's column. */
+export function accessTotals(states: Iterable<AccessState>): { full: number; read: number } {
+  let full = 0;
+  let read = 0;
+  for (const state of states) {
+    if (state === "write") full += 1;
+    else if (state === "read") read += 1;
+  }
+  return { full, read };
+}
+
+/** "4 Full, 2 Read", spelled out for the column total's accessible name. */
+export function accessTotalsLabel(totals: { full: number; read: number }): string {
+  if (totals.full === 0 && totals.read === 0) return "No access";
+  return `${totals.full} Full, ${totals.read} Read`;
+}
+
+/**
+ * True when every familiar has the same access to a project, so the row says
+ * nothing the default would not. "Differs from default" hides these rows.
+ */
+export function rowIsUniform(states: readonly AccessState[]): boolean {
+  return states.every((state) => state === states[0]);
+}
+
+/** Draft edits, keyed `familiarId:projectId`, as the requests Save sends. */
+export function draftAccessOps(draft: ReadonlyMap<string, ProjectAccessLevel | null>): FamiliarAccessOp[] {
+  return [...draft].map(([key, direct]) => {
+    const split = key.indexOf(":");
+    const familiarId = key.slice(0, split);
+    const projectId = key.slice(split + 1);
+    return {
+      familiarId,
+      op: direct === null ? { projectId, op: "revoke" } : { projectId, op: "grant", access: direct },
+    };
+  });
+}
+
+export type GridPosition = { row: number; col: number };
+
+/**
+ * Where an arrow, Home or End key moves focus in the matrix, or null for any
+ * other key. Column 0 is the project name; the familiars follow.
+ */
+export function moveGridFocus(
+  at: GridPosition,
+  key: string,
+  size: { rows: number; cols: number },
+): GridPosition | null {
+  if (size.rows <= 0 || size.cols <= 0) return null;
+  const clamp = (value: number, max: number) => Math.min(max - 1, Math.max(0, value));
+  switch (key) {
+    case "ArrowUp":
+      return { row: clamp(at.row - 1, size.rows), col: at.col };
+    case "ArrowDown":
+      return { row: clamp(at.row + 1, size.rows), col: at.col };
+    case "ArrowLeft":
+      return { row: at.row, col: clamp(at.col - 1, size.cols) };
+    case "ArrowRight":
+      return { row: at.row, col: clamp(at.col + 1, size.cols) };
+    case "Home":
+      return { row: at.row, col: 0 };
+    case "End":
+      return { row: at.row, col: size.cols - 1 };
+    default:
+      return null;
+  }
+}

@@ -28,7 +28,19 @@
 }
 @container grimoire (max-width: 1040px) {
   .grimoire-header { grid-template-columns: auto minmax(0, 1fr); }
-  .grimoire-header .surface-compact-title { display: none; }
+  /* Out of view but still the page's h1: the workspace shell drops its own
+     hidden h1 for Memories (#6781), so this one must stay exposed. */
+  .grimoire-header .surface-compact-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
   .grimoire-header .surface-compact-actions { min-width: 0; flex-wrap: wrap; }
   .memories-familiar-filter > span { display: none; }
 }

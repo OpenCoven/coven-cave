@@ -3,8 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Familiar } from "@/lib/types";
 import type { Card, CardStatus, CardPriority } from "@/lib/cave-board-types";
-import type { CaveProject } from "@/lib/cave-projects";
-import { boardProjectKey, boardProjectLabel, compareBoardProjectSections } from "@/lib/board-sections";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -14,7 +12,6 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { StandardSelect } from "@/components/ui/select";
 import { useProjectFamiliarsByProject } from "@/lib/use-project-familiars";
 
-export type GroupBy = "status" | "familiar" | "project";
 export type SortKey = "title" | "status" | "priority" | "familiar" | "lifecycle" | "startDate" | "endDate" | "updatedAt";
 export type SortDir = "asc" | "desc";
 
@@ -42,41 +39,17 @@ function sortCards(cards: Card[], key: SortKey, dir: SortDir, familiars: Familia
   });
 }
 
-/** The group a card lands in for a given grouping — shared by the grouper and
- *  the keep-selection-visible logic so the two can never disagree. */
-function cardGroupKey(c: Card, by: GroupBy): string {
-  return by === "status"
-    ? c.status
-    : by === "familiar"
-      ? (c.familiarId ?? "__unassigned__")
-      : boardProjectKey(c);
-}
-
-function groupCards(cards: Card[], by: GroupBy, familiars: Familiar[], projects: CaveProject[]): { key: string; label: string; cards: Card[] }[] {
-  const map = new Map<string, Card[]>();
+/** Tasks are always grouped by status, in board order. */
+function groupByStatus(cards: Card[]): { key: CardStatus; label: string; cards: Card[] }[] {
+  const map = new Map<CardStatus, Card[]>();
   for (const c of cards) {
-    const key = cardGroupKey(c, by);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(c);
+    const group = map.get(c.status);
+    if (group) group.push(c);
+    else map.set(c.status, [c]);
   }
-  const entries = [...map.entries()].map(([key, grpCards]) => {
-    let label: string;
-    if (by === "familiar") {
-      label = key === "__unassigned__" ? "Unassigned" : (familiars.find((f) => f.id === key)?.display_name ?? key);
-    } else if (by === "project") {
-      label = boardProjectLabel(key, projects);
-    } else {
-      label = key.charAt(0).toUpperCase() + key.slice(1);
-    }
-    return { key, label, cards: grpCards };
-  });
-  if (by === "status") {
-    entries.sort((a, b) => (STATUS_ORDER[a.key as CardStatus] ?? 9) - (STATUS_ORDER[b.key as CardStatus] ?? 9));
-  } else if (by === "project") {
-    // Named projects alphabetically; the "No project" bucket always last.
-    entries.sort(compareBoardProjectSections);
-  }
-  return entries;
+  return [...map.entries()]
+    .map(([key, grpCards]) => ({ key, label: key.charAt(0).toUpperCase() + key.slice(1), cards: grpCards }))
+    .sort((a, b) => (STATUS_ORDER[a.key] ?? 9) - (STATUS_ORDER[b.key] ?? 9));
 }
 
 function formatBoardDate(value: string | null | undefined): string {
@@ -108,8 +81,6 @@ const MAX_COL_PX = 680;
 type Props = {
   cards: Card[];
   familiars: Familiar[];
-  projects: CaveProject[];
-  groupBy: GroupBy;
   sortKey: SortKey;
   sortDir: SortDir;
   onSortChange: (key: SortKey, direction: SortDir) => void;
@@ -122,13 +93,13 @@ type Props = {
   onPatch: (id: string, patch: Partial<Card>) => void;
 };
 
-export function BoardTable({ cards, familiars, projects, groupBy, sortKey, sortDir, onSortChange, selectedCardId, onSelect, selectMode = false, isSelected, onToggleSelect, onPatch }: Props) {
+export function BoardTable({ cards, familiars, sortKey, sortDir, onSortChange, selectedCardId, onSelect, selectMode = false, isSelected, onToggleSelect, onPatch }: Props) {
 
   // Which group holds the current selection (null when nothing is selected).
   const selectedGroupKey = useMemo(() => {
     const sel = selectedCardId ? cards.find((c) => c.id === selectedCardId) : undefined;
-    return sel ? cardGroupKey(sel, groupBy) : null;
-  }, [cards, selectedCardId, groupBy]);
+    return sel ? sel.status : null;
+  }, [cards, selectedCardId]);
 
   // "Done" starts collapsed to keep the table short — but never at the cost of
   // hiding the still-selected card the open inspector describes (cave-iote,
@@ -171,7 +142,7 @@ export function BoardTable({ cards, familiars, projects, groupBy, sortKey, sortD
   }, [resolvedFamiliars]);
 
   const sorted = useMemo(() => sortCards(cards, sortKey, sortDir, familiars), [cards, sortKey, sortDir, familiars]);
-  const groups = useMemo(() => groupCards(sorted, groupBy, familiars, projects), [sorted, groupBy, familiars, projects]);
+  const groups = useMemo(() => groupByStatus(sorted), [sorted]);
 
   // The "done" group is collapsed by default, so a still-selected done card
   // can mount with no row for the BoardView view-switch scroll pass to find
@@ -423,9 +394,7 @@ export function BoardTable({ cards, familiars, projects, groupBy, sortKey, sortD
               <tr key={`g-${key}`} className="board-table-group-row">
                 <td colSpan={COLS.length}>
                   <button type="button" data-disclosure-trigger="verb" className="focus-ring" aria-expanded={!collapsed.has(key)} onClick={() => toggleGroup(key)}>
-                  {groupBy === "status" && (
-                    <span className={`board-table-group-dot board-table-group-dot--${key}`} aria-hidden />
-                  )}
+                  <span className={`board-table-group-dot board-table-group-dot--${key}`} aria-hidden />
                   {label}
                   <span className="board-table-group-badge">{gc.length}</span>
                   </button>

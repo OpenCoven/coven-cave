@@ -13,7 +13,7 @@ assert.match(
 
 assert.match(
   source,
-  /<div className="chat-scope-tabs /,
+  /<div className=\{?`?"?chat-scope-tabs /,
   "ChatSurface's header row should expose a mobile-targetable class",
 );
 

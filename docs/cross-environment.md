@@ -7,14 +7,39 @@ that diverge. It pairs with the conformance suite that enforces them.
 
 ## How it's verified
 
-- **Current pull-request protection** — classic branch protection still
-  requires `Frontend build`. Phase 1 adds the always-reporting Linux `PR
-  checks` context in parallel; do not change the required context until an
-  operator confirms it has reported successfully after this change merges.
-- **Pull-request baseline** — `PR checks` runs lint, typecheck, test wiring,
-  and app/API/mobile tests on Ubuntu for every pull request. It is not
-  path-skipped and deliberately omits builds, Rust, browser, conformance, and
-  packaged-sidecar work.
+- **Current pull-request protection** — branch protection requires `Frontend build`,
+  which aggregates every lane `Select validation` chose for the change. Val kept it required on 20 November 2026 (#6257).
+- **Pull-request baseline.** When the selector enables frontend validation, `PR checks` runs lint, typecheck, test wiring and the app and mobile suites on Ubuntu. A second Ubuntu job, `Frontend API tests`, runs the API suite concurrently. Both check the merge tree and both must succeed for `Frontend build` to pass. Documentation-only changes skip both jobs. Use the aggregate for merge decisions and the individual suite logs to diagnose failures. [Implementation and timing evidence](https://github.com/OpenCoven/coven-cave/issues/6931)
+- **Slice lanes** — protocol conformance, Windows startup controls and the
+  Automations release canary each test one slice of the code. `Select
+  validation` computes each lane's static import closure from the checked-out
+  tree and runs the lane only when a file in it changes, or when dependencies,
+  `ci.yml`, the shared Node setup or the selector change (#6805). Agentic E2E
+  runs at release candidate and nightly. Candidates and releases run every
+  lane, the canary included.
+- **Browser tests on pull requests** — a pull request runs only the Playwright
+  specs it changes, in one `Frontend E2E (changed specs)` job (#6822). A spec
+  is selected when it changed, or when it imports a changed file under
+  `tests/`. The files run in every project that owns them, with the phone
+  projects whole, and the evidence runner fails the job if a listed file has
+  no planned test. A pull request that changes no spec runs no browser job: a
+  source-only change is first exercised in a browser on `main`, so run the
+  specs that cover it locally, or add `ci:full`.
+- **Pull-request browser suite** — a change a file list cannot prove falls
+  back to it: the Playwright configuration and what it imports, the setup
+  project, the evidence runner, the image scripts, dependencies, an asset
+  under `tests/`, or more than 20 selected specs. It runs desktop Chromium,
+  the targeted WebKit and iPhone projects, and the `*-charts` specs on Pixel 5
+  and iPhone 13 (#6738), in four shards; the phone projects stay whole when
+  the change selected a spec. The full Pixel 5 and iPhone 13 projects run at
+  release candidate, nightly and with `ci:full`, in six shards (#6804).
+  Locally, every project runs whole unless `CAVE_E2E_PHONE_PROJECTS=false`.
+- **`ci:full`** — add this label to a pull request, then push or re-run the
+  workflow, to run every lane, agentic E2E included. `Select validation` reads
+  the label live.
+- **Nightly validation on `main`** — `ci.yml` runs on pull requests only.
+  The `Nightly validation` workflow runs the full candidate suite below on the
+  tip of `main` once a day, and `main-health` reads its verdict (#6806).
 - **Release-candidate matrix** — the `Release candidate` workflow runs the
   production frontend build, Playwright, Rust, conformance, packaged sidecar,
   and Windows-native checks. Its runtime matrix covers `ubuntu-24.04`,

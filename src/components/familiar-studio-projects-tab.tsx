@@ -6,6 +6,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon, type IconName } from "@/lib/icon";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ import {
   accessRollupLabel,
   auditDecisionMeta,
   auditReasonLabel,
+  foldAudit,
   grantChangeMeta,
   grantChangeOriginLabel,
   grantLevelLabel,
@@ -379,7 +381,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
     [famProposals],
   );
   const famAudit = useMemo(
-    () => audit.filter((e) => e.familiarId === familiar.id).sort((a, b) => b.at.localeCompare(a.at)),
+    () => foldAudit(audit.filter((e) => e.familiarId === familiar.id).sort((a, b) => b.at.localeCompare(a.at))),
     [audit, familiar.id],
   );
   // Access CHANGES for this familiar. The server already returns them newest
@@ -409,14 +411,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
           can see and work in. It only has visibility into the projects granted here — chats, sessions,
           file access, and the project picker all respect it. Changes apply immediately.
         </p>
-      ) : (
-        <p className="px-1 text-[length:var(--text-sm)] text-[var(--text-muted)]">
-          Where{" "}
-          <span className="text-[var(--text-secondary)]">{familiar.display_name}</span>’s access came
-          from — groups it inherits, requests awaiting you, and every change and decision on record.
-          Grant and revoke projects on the Access tab.
-        </p>
-      )}
+      ) : null}
 
       {error && (
         <p role="alert" className="px-1 text-[length:var(--text-sm)] text-[var(--color-danger)]">
@@ -744,9 +739,12 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <MetaChip title="Where this change came from">
-                    {grantChangeOriginLabel(e)}
-                  </MetaChip>
+                  {/* Made here, by hand, is the ordinary case and goes unsaid. */}
+                  {e.actor === "loopback" && e.kind === "direct" ? null : (
+                    <MetaChip title="Where this change came from">
+                      {grantChangeOriginLabel(e)}
+                    </MetaChip>
+                  )}
                   <RelativeTime iso={e.at} className="text-[length:var(--text-xs)] text-[var(--text-muted)]" />
                 </div>
               </div>
@@ -784,6 +782,7 @@ export function FamiliarStudioProjectsTab({ familiar, variant = "full" }: Props)
                     </p>
                     <p className="mt-0.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
                       {meta.label} · {auditReasonLabel(e.reason)}
+                      {e.count > 1 ? ` · ${e.count} times in a row` : ""}
                     </p>
                   </div>
                 </div>
@@ -847,14 +846,9 @@ function FinalizeCountdown({
   useEffect(() => {
     if (elapsed) {
       void onElapsed();
-      return;
     }
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-    // onElapsed is a stable useCallback in the parent; re-arming on `elapsed`
-    // keeps exactly one interval alive and fires the reload once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elapsed]);
+  }, [elapsed, onElapsed]);
+  useVisibleInterval(() => setNow(Date.now()), 1_000, !elapsed);
 
   if (elapsed) return <>Grant finalized</>;
   const seconds = Math.max(1, Math.ceil(remainingMs / 1000));

@@ -380,7 +380,10 @@ test("an archive from before shared rooms leaves the live room store alone (#670
 });
 
 test("the send route binds the payload and re-checks group authority at every spawn (#6700)", async () => {
-  const route = await readFile(new URL("../send/route.ts", import.meta.url), "utf8");
+  const route = [
+    await readFile(new URL("../send/route.ts", import.meta.url), "utf8"),
+    await readFile(new URL("../send/openclaw-chat-response.ts", import.meta.url), "utf8"),
+  ].join("\n");
   assert.match(route,
     /claimGroupReply\(body\.groupRoomId, body\.runId, body\.familiarId, \{\s*prompt: typeof body\.prompt === "string" \? body\.prompt : "",\s*attachmentCount: attachments\.length,\s*\}\)/,
     "the claim carries the exact prompt and attachment count");

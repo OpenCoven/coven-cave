@@ -14,9 +14,10 @@ assert.equal(workflow.name, "Main health");
 // so the triggers are the contract. A workflow_run trigger alone would be one
 // dropped delivery away from silence; the schedule is the backstop, and both
 // converge on the same deduplicated issue.
+// Nightly validation replaced ci.yml's push run as main's verdict (#6806).
 assert.deepEqual(workflow.on, {
-  workflow_run: { workflows: ["CI"], types: ["completed"] },
-  schedule: [{ cron: "23 * * * *" }],
+  workflow_run: { workflows: ["Nightly validation"], types: ["completed"] },
+  schedule: [{ cron: "23 */6 * * *" }],
   workflow_dispatch: null,
 });
 
@@ -36,10 +37,9 @@ const assessJob = workflow.jobs.assess;
 assert.equal(assessJob["runs-on"], "ubuntu-latest");
 assert.equal(assessJob["timeout-minutes"], 5);
 
-// A CI run on a pull-request head says nothing about main; without this guard
-// every PR would file against whatever main happened to look like.
+// A validation run dispatched on another branch says nothing about main;
+// without this guard it would file against whatever main happened to look like.
 assert.match(assessJob.if, /github\.event\.workflow_run\.head_branch == 'main'/);
-assert.match(assessJob.if, /github\.event\.workflow_run\.event == 'push'/);
 assert.match(assessJob.if, /github\.event_name != 'workflow_run'/);
 // A folded YAML scalar keeps the newline when a continuation line is indented
 // further, and Actions would then evaluate an expression with a newline in it.

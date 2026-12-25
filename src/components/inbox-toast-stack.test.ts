@@ -11,7 +11,7 @@ const src = readFileSync(new URL("./inbox-toast.tsx", import.meta.url), "utf8");
 assert.match(src, /groupToasts\(toasts\)/, "stack renders grouped toasts, not raw clones");
 assert.match(
   src,
-  /slice\(0, MAX_VISIBLE_TOAST_GROUPS\)/,
+  /slice\(0, isMobile \? MAX_VISIBLE_TOAST_GROUPS_PHONE : MAX_VISIBLE_TOAST_GROUPS\)/,
   "visible cards are capped so a burst cannot wallpaper the corner",
 );
 assert.match(src, /\u00d7\{g\.count\}/, "collapsed repeats surface as a ×N badge");
@@ -95,7 +95,7 @@ assert.match(src, /stack\.style\.setProperty\("--inbox-toast-clearance"/, "the m
 const dashAct = readFileSync(new URL("../styles/dash-act.css", import.meta.url), "utf8");
 assert.match(
   dashAct,
-  /top: max\(calc\(34px \+ var\(--space-2\)\), var\(--inbox-toast-clearance, 0px\)\);/,
+  /top: max\(calc\(var\(--shell-top-band, 34px\) \+ var\(--space-2\)\), var\(--inbox-toast-clearance, 0px\)\);/,
   "desktop top never rises above the shell band and follows the measured header edge",
 );
 

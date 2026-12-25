@@ -77,10 +77,11 @@ const ROUTE_INVENTORY = {
   "/proposals": {
     kind: "destination",
     // The Weaves header carries the one primary action into the queue; both
-    // threads surfaces share that header component.
+    // threads surfaces share that header component. Weaves passes its own
+    // query along (#6746), so the link defaults to the bare route.
     entry: {
       file: "../components/threads-chrome.tsx",
-      pattern: /href="\/proposals"/,
+      pattern: /proposalsHref = "\/proposals"/,
     },
   },
   "/profile": {

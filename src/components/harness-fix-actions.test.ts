@@ -44,7 +44,10 @@ import { readFile } from "node:fs/promises";
 
 // ── Chat view: ChatErrorStrip ────────────────────────────────────────────────
 {
-  const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+  const source = [
+    await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  ].join("\n");
   assert.match(
     source,
     /import \{[^}]*\bparseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure \} from "@\/lib\/harness-failure"/,
@@ -72,7 +75,7 @@ import { readFile } from "node:fs/promises";
   );
   assert.match(
     source,
-    /handleUseHarnessFix[\s\S]{0,600}method: "PATCH"[\s\S]{0,300}familiars: \{[\s\S]*?\[familiar\.id\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: nextModel/,
+    /handleUseHarnessFix[\s\S]{0,700}method: "PATCH"[\s\S]{0,300}familiars: \{[\s\S]*?\[familiar\.id\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: nextModel/,
     "the fix handler should rebind the familiar via /api/config PATCH",
   );
   assert.match(
@@ -92,14 +95,17 @@ import { readFile } from "node:fs/promises";
 // model. The strip swaps Retry for a one-turn model switch, and the row never
 // renders the provider's notice (which can carry a tracking URL).
 {
-  const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+  const source = [
+    await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  ].join("\n");
   assert.match(source, /const usageLimit = code === "harness_usage_limit";/, "the strip recognizes the usage-limit code");
-  assert.match(source, /\{canRetry && !usageLimit && !\(accessFix\?\.replacesRetry && accessFix\.actions\.length\) \? \(/, "a quota failure hides the plain Retry, and so does a read-only-project refusal whose fixes cover every way out (#6445)");
-assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419)");
+  assert.match(source, /const accessReplacesRetry = Boolean\(accessFix\?\.replacesRetry && accessFix\.actions\.length\);\s*const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp\(shown\.code\);/, "a quota failure hides the plain Retry, and so does a read-only-project refusal whose fixes cover every way out (#6445)");
+assert.match(source, /replacesRetry: Boolean\(fromRefusal\) \|\| accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419); only a read-only project or a described refusal (#7104) replaces it");
   assert.match(
     source,
-    /code !== "harness_auth_configuration_required" && !usageLimit \? \(/,
-    "a quota failure hides the raw code badge",
+    /\{open \? \(\s*<div id=\{detailsId\}[\s\S]*?Code: <code>\{shown\.code\}<\/code>/,
+    "no failure shows its raw code outside Details (#7062)",
   );
   assert.match(source, /\(\) => code === "harness_auth_required" \|\| usageLimit \? null : parseHarnessFailure\(recoveryText\)/, "the harness-switch row is skipped for a quota");
   assert.match(source, /\(\) => usageLimit \? null : parseHarnessAuthFailure\(/, "the sign-in row is skipped for a quota");
@@ -107,7 +113,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   assert.match(source, /modelOptions\.filter\(\(option\) => option\.id !== model\)/, "the exhausted model is left out of the switch menu");
   assert.match(source, /<ComposerModelPopover[\s\S]{0,400}modelOptions=\{otherModels\}/, "the switch reuses the composer's model menu");
   assert.match(source, /Use another model…/, "the primary action uses the single ellipsis character");
-  assert.match(source, /Use harness default/, "the secondary action falls back to the runtime default");
+  assert.match(source, /Use Harness default/, "the secondary action falls back to the runtime default");
   assert.match(source, /harnessId === "claude" && onManageUsage \?/, "Manage usage is offered for Claude only");
   assert.match(source, /const CLAUDE_USAGE_SETTINGS_URL = "https:\/\/claude\.ai\/settings\/usage";/, "the usage page is a fixed URL, never one parsed from provider text");
   assert.match(source, /if \(onOpenUrl\) onOpenUrl\(CLAUDE_USAGE_SETTINGS_URL\);/, "Manage usage opens through the host's URL path");
@@ -152,7 +158,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /familiars: \{[\s\S]*?\[reply\.familiarId\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
+    /familiars: \{[\s\S]*?\[(?:reply\.familiarId|familiarId)\]: \{[\s\S]*?harness: runtime,[\s\S]*?model: modelForRuntimeSwitch\(runtime\)/,
     "the group-chat fix should rebind the failing reply's familiar",
   );
   assert.match(
@@ -162,7 +168,7 @@ assert.match(source, /replacesRetry: accessRefusal\.code === "project_write_acce
   );
   assert.match(
     source,
-    /const applyHarnessToReply = useCallback\([\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
+    /const applyHarnessToReply = (?:useCallback\()?[\s\S]*?if \(reply\.sessionId \|\| activeGroupRef\.current\?\.sessions\[reply\.familiarId\]\) \{[\s\S]*?reply is pinned to its original runtime[\s\S]*?return;/,
     "group-chat recovery must not rebind a familiar when the failed reply already has a pinned session",
   );
 }

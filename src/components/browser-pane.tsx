@@ -29,7 +29,7 @@ import {
   type BrowserNavigationRequest,
   type ExpectedBrowserNavigation,
 } from "@/lib/browser-navigation-queue";
-import { registerSurfaceHistoryDelegate } from "@/lib/surface-history";
+import { navigationHistory } from "@/lib/surface-history";
 import { TabFavicon } from "./browser-tab-favicon";
 import {
   DOCS_URL,
@@ -71,6 +71,25 @@ const browserSites = [
 
 const NATIVE_BROWSER_LABEL_PREFIX = "cave-browser-";
 
+/** One web page in a tab's own list. The number stands for it in the history. */
+type TabPage = { id: number; url: string };
+type TabPages = { stack: TabPage[]; idx: number };
+/** The history level for the web page on screen. */
+const BROWSER_PAGE_LEVEL = "browser:page";
+// Numbers start from the clock, so one stored before a reload never names a
+// page opened after it.
+let lastPageId = Date.now();
+const tabPage = (url: string): TabPage => ({ id: ++lastPageId, url });
+// Kept by pane for the life of the document, so Back can return to a web page
+// after the Browser was left.
+const pagesByPane = new Map<string, Record<string, TabPages>>();
+function tabPagesFor(label: string): Record<string, TabPages> {
+  const known = pagesByPane.get(label) ?? {};
+  pagesByPane.set(label, known);
+  return known;
+}
+const pageKey = (tabId: string, pages: TabPages) => `${tabId}:${pages.stack[pages.idx].id}`;
+
 // ── Native-overlay occlusion ─────────────────────────────────────────
 // The embedded browser webview is an OS-level layer painted ABOVE the entire
 // DOM — no z-index puts onboarding, modals, or the command palette over it.
@@ -90,7 +109,7 @@ export type BrowserPaneHandle = {
 // The imperative handle rides a regular `handleRef` prop (not an element ref):
 // BrowserPane loads through next/dynamic (lazy-surfaces), whose wrapper does
 // not forward element refs — a plain prop crosses the boundary losslessly.
-export function BrowserPane({ label = "default", active = true, handleRef, navigationRequest = null, onNavigationConsumed }: { label?: string; active?: boolean; handleRef?: React.Ref<BrowserPaneHandle>; navigationRequest?: BrowserNavigationRequest | null; onNavigationConsumed?: (request: BrowserNavigationRequest) => void }) {
+export function BrowserPane({ label = "default", active = true, handleRef, navigationRequest = null, onNavigationConsumed, onOpenDedicated }: { label?: string; active?: boolean; handleRef?: React.Ref<BrowserPaneHandle>; navigationRequest?: BrowserNavigationRequest | null; onOpenDedicated?: (url: string) => void; onNavigationConsumed?: (request: BrowserNavigationRequest) => void }) {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [bridge, setBridge] = useState<TauriBrowserBridge | null>(null);
@@ -133,7 +152,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     // A queued cross-surface URL may be consumed while the registry is still
     // hydrating. It is an explicit one-visit destination, so never replace it
     // with the saved return tab/address on that first hydrated render.
-    if (transientNavigationUrlRef.current) return;
+    if (transientNavigationUrlRef.current || returnedToPageRef.current) return;
     const restored = resolveRestoredBrowserNavigation(tabs, storedActiveTabId, storedAddress);
     setActiveTabId(restored.activeTabId);
     if (restored.restoredTabExists && storedAddress) {
@@ -161,8 +180,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const addressInputRef = useRef<HTMLInputElement | null>(null);
 
   // History per-tab
-  const historyRef = useRef<Record<string, { stack: string[]; idx: number }>>({});
+  const historyRef = useRef(tabPagesFor(label));
   const expectedPageLoadRef = useRef<Record<string, ExpectedBrowserNavigation>>({});
+  const pageKeyRef = useRef<string | null>(null);
+  // A link opened here from another page is already one step.
+  const requestedLoadRef = useRef(false);
+  const returnedToPageRef = useRef(false);
   const acceptedNavigationIdRef = useRef<number | null>(null);
   const pendingNavigationRef = useRef<BrowserNavigationRequest | null>(null);
   const acknowledgePendingNavigation = useCallback((request: BrowserNavigationRequest) => {
@@ -293,12 +316,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           // the URL already at the current index (goBack/goForward move idx
           // first), so skip the truncate-and-append that would otherwise
           // permanently destroy the forward entries.
-          const h = historyRef.current[tabId] ?? { stack: [evUrl], idx: 0 };
-          if (h.stack[h.idx] === evUrl) {
+          const h = historyRef.current[tabId] ?? { stack: [tabPage(evUrl)], idx: 0 };
+          if (h.stack[h.idx].url === evUrl) {
             historyRef.current[tabId] = h;
           } else {
-            const next = [...h.stack.slice(0, h.idx + 1), evUrl];
-            historyRef.current[tabId] = { stack: next, idx: next.length - 1 };
+            recordPageRef.current(tabId, h, evUrl);
           }
         }
       },
@@ -570,7 +592,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     transientNavigationUrlRef.current = null;
     selectActiveTab(id);
     commitAddress(tab.url);
-    historyRef.current[id] ??= { stack: [tab.url], idx: 0 };
+    historyRef.current[id] ??= { stack: [tabPage(tab.url)], idx: 0 };
+    movePageRef.current(pageKey(id, historyRef.current[id]));
     setLoading(false);
   }, [tabs, selectActiveTab, commitAddress]);
 
@@ -627,11 +650,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     }
 
     if (!bridge || unavailable) {
-      const h = historyRef.current[activeTabId] ?? { stack: [activeUrl], idx: 0 };
-      if (h.stack[h.idx] !== next) {
-        const stack = [...h.stack.slice(0, h.idx + 1), next];
-        historyRef.current[activeTabId] = { stack, idx: stack.length - 1 };
-      }
+      const h = historyRef.current[activeTabId] ?? { stack: [tabPage(activeUrl)], idx: 0 };
+      if (h.stack[h.idx].url !== next) recordPageRef.current(activeTabId, h, next);
     }
 
     const updatedActiveTab = nextTabs.find((t) => t.id === activeTabId);
@@ -653,6 +673,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (acceptedNavigationIdRef.current !== navigationRequest.id) {
       acceptedNavigationIdRef.current = navigationRequest.id;
       pendingNavigationRef.current = navigationRequest;
+      requestedLoadRef.current = true;
       navigateTo(navigationRequest.url, false);
     }
     if (platform !== "unknown" && (!nativeBrowserAvailable || unavailable)) {
@@ -662,56 +683,86 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, navigationRequest?.id, navigationRequest?.url, platform, nativeBrowserAvailable, unavailable, acknowledgePendingNavigation]);
 
-  const h = historyRef.current[activeTabId] ?? { stack: [activeUrl], idx: 0 };
-  const canBack = h.idx > 0;
-  const canForward = h.idx < h.stack.length - 1;
+  const h = historyRef.current[activeTabId];
+  const canBack = Boolean(h && h.idx > 0);
+  const canForward = Boolean(h && h.idx < h.stack.length - 1);
 
-  const goBack = () => {
-    const hh = historyRef.current[activeTabId];
-    if (!hh || hh.idx <= 0) return;
-    hh.idx -= 1;
-    const prev = hh.stack[hh.idx];
-    expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(prev);
-    setTabs((t) => t.map((tab) => tab.id === activeTabId ? { ...tab, url: prev } : tab));
-    commitAddress(prev);
+  const findPage = (key: string) => {
+    const at = key.lastIndexOf(":");
+    const tabId = key.slice(0, at);
+    const pages = historyRef.current[tabId];
+    const idx = pages?.stack.findIndex((page) => String(page.id) === key.slice(at + 1)) ?? -1;
+    return idx === -1 || !tabs.some((tab) => tab.id === tabId) ? null : { tabId, pages, idx };
   };
-
-  const goForward = () => {
-    const hh = historyRef.current[activeTabId];
-    if (!hh || hh.idx >= hh.stack.length - 1) return;
-    hh.idx += 1;
-    const next = hh.stack[hh.idx];
-    expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
-    setTabs((t) => t.map((tab) => tab.id === activeTabId ? { ...tab, url: next } : tab));
-    commitAddress(next);
+  const showPage = (key: string) => {
+    const found = findPage(key);
+    if (!found) return;
+    const { tabId, pages, idx } = found;
+    const { url } = pages.stack[idx];
+    pages.idx = idx;
+    pageKeyRef.current = key;
+    transientNavigationUrlRef.current = null;
+    expectedPageLoadRef.current[tabId] = createExpectedBrowserNavigation(url);
+    setTabs((t) => t.map((tab) => tab.id === tabId ? { ...tab, url } : tab));
+    if (tabId !== activeTabId) selectActiveTab(tabId);
+    commitAddress(url);
   };
+  // The arrows beside the address move through this tab. They follow the
+  // history when its next step is that page, so both pairs agree.
+  const moveInTab = (direction: -1 | 1) => {
+    const pages = historyRef.current[activeTabId];
+    const page = pages?.stack[pages.idx + direction];
+    if (!page) return;
+    const key = `${activeTabId}:${page.id}`;
+    if (navigationHistory().stepTo(BROWSER_PAGE_LEVEL, key)) return;
+    showPage(key);
+    navigationHistory().sync(BROWSER_PAGE_LEVEL, key);
+  };
+  const goBack = () => moveInTab(-1);
+  const goForward = () => moveInTab(1);
 
-  // The shell's Back reaches the embedded pages before anything else. Inside
-  // this surface "back" means the page you were just on — those pages are their
-  // own axis, the way an iframe's history is — and the press falls through to
-  // the workspace journal only once the pane sits at the root of its stack.
-  const paneNavRef = useRef({ canBack, canForward, goBack, goForward });
-  paneNavRef.current = { canBack, canForward, goBack, goForward };
-  useEffect(
-    () =>
-      registerSurfaceHistoryDelegate({
-        id: "browser:page",
-        canMove: (direction) =>
-          direction === -1 ? paneNavRef.current.canBack : paneNavRef.current.canForward,
-        move: (direction) => {
-          const nav = paneNavRef.current;
-          if (direction === -1) {
-            if (!nav.canBack) return false;
-            nav.goBack();
-            return true;
-          }
-          if (!nav.canForward) return false;
-          nav.goForward();
-          return true;
-        },
-      }),
-    [],
-  );
+  const movePage = (key: string) => {
+    const from = pageKeyRef.current;
+    if (from === key) return;
+    pageKeyRef.current = key;
+    if (requestedLoadRef.current || from === null) navigationHistory().sync(BROWSER_PAGE_LEVEL, key);
+    else navigationHistory().record(BROWSER_PAGE_LEVEL, from, key);
+    requestedLoadRef.current = false;
+  };
+  const movePageRef = useRef(movePage);
+  movePageRef.current = movePage;
+  // The person followed a link, or typed an address.
+  const recordPage = (tabId: string, pages: TabPages, url: string) => {
+    const stack = [...pages.stack.slice(0, pages.idx + 1), tabPage(url)];
+    const next = { stack, idx: stack.length - 1 };
+    historyRef.current[tabId] = next;
+    if (tabId === activeTabId) movePage(pageKey(tabId, next));
+  };
+  const recordPageRef = useRef(recordPage);
+  recordPageRef.current = recordPage;
+  const showPageRef = useRef(showPage);
+  showPageRef.current = showPage;
+  const findPageRef = useRef(findPage);
+  findPageRef.current = findPage;
+
+  useEffect(() => {
+    // The restored tab and address settle after mount; the place follows them.
+    const pages = (historyRef.current[activeTabId] ??= { stack: [tabPage(activeUrl)], idx: 0 });
+    const key = pageKey(activeTabId, pages);
+    if (pageKeyRef.current === key) return;
+    pageKeyRef.current = key;
+    navigationHistory().sync(BROWSER_PAGE_LEVEL, key);
+  }, [activeTabId, activeUrl]);
+  useEffect(() => {
+    const level = navigationHistory().registerLevel({
+      id: BROWSER_PAGE_LEVEL,
+      value: pageKeyRef.current,
+      apply: (key) => showPageRef.current(key as string),
+      exists: (key) => findPageRef.current(key as string) !== null,
+    });
+    if (level.restored) returnedToPageRef.current = true;
+    return level.unregister;
+  }, []);
 
   // Cmd+K / Ctrl+K → open quick-open palette.
   // Uses capture phase + paneRef containment check so the global workspace
@@ -787,6 +838,9 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
             placeholder="Search or enter address"
             className="browser-address-input focus-ring-inset flex-1 rounded bg-transparent text-[length:var(--text-sm)] text-[var(--fg-base)]"
           />
+          {onOpenDedicated && (
+            <IconButton icon="ph:arrows-out" aria-label="Open in dedicated Cave Browser" title="Open in dedicated Cave Browser" onClick={() => onOpenDedicated(activeUrl)} />
+          )}
           <IconButton className="browser-address-external" icon="ph:arrow-square-out" aria-label="Open in system browser" title="Open in system browser" onClick={openInSystemBrowser} />
         </form>
         <div className="browser-shortcuts" role="group" aria-label="OpenCoven sites">

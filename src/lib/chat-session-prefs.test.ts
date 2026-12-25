@@ -7,6 +7,7 @@ import {
   getPinnedSessionsSnapshot,
   normalizeChatSidebarView,
   readChatSidebarView,
+  savePinsMissingFrom,
   subscribePinnedSessions,
   toggleStoredPinnedSession,
   writeChatSidebarView,
@@ -138,5 +139,44 @@ test("snapshot survives a localStorage write failure (in-memory fallback)", () =
   } finally {
     delete globalThis.window;
     writePinnedSessions([]);
+  }
+});
+
+test("a pin reaches Cave, so auto-archive on the server can see it (#7104)", async () => {
+  const sent = [];
+  let ok = true;
+  const store = new Map();
+  const previous = { window: globalThis.window, fetch: globalThis.fetch };
+  globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  globalThis.fetch = async (url, init) => {
+    sent.push([url, JSON.parse(init.body).pinned]);
+    return { ok };
+  };
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+  try {
+    writePinnedSessions([]);
+    await settled();
+    sent.length = 0;
+    toggleStoredPinnedSession("save-a");
+    toggleStoredPinnedSession("save-a");
+    await settled();
+    assert.deepEqual(sent, [["/api/sessions/save-a", true], ["/api/sessions/save-a", false]], "both choices, in order");
+
+    // Pinned in this browser before pins were saved to Cave.
+    store.set(PINNED_SESSIONS_KEY, JSON.stringify(["old-pin", "phone-pin"]));
+    sent.length = 0;
+    const rows = [{ id: "old-pin" }, { id: "phone-pin", pinned: true }, { id: "not-pinned" }];
+    ok = false;
+    savePinsMissingFrom(rows);
+    await settled();
+    ok = true;
+    savePinsMissingFrom(rows);
+    await settled();
+    savePinsMissingFrom(rows);
+    await settled();
+    assert.deepEqual(sent, [["/api/sessions/old-pin", true], ["/api/sessions/old-pin", true]], "retried once after a failure, then left alone");
+  } finally {
+    Object.assign(globalThis, previous);
+    if (previous.window === undefined) delete globalThis.window;
   }
 });

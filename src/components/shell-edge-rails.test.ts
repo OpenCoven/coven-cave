@@ -31,9 +31,8 @@ assert.doesNotMatch(
   "Shell panel chrome icons should use CAVE_ICON_SIZE instead of raw pixel widths",
 );
 
-// The panel toggles are hoisted into the top bar (a flex row wrapping the
-// rendered top bar). They remain in hydration-stable markup and CSS hides them
-// below the desktop breakpoint.
+// The desktop window has no title row: the sidebar's own top row carries the
+// panel toggle, back and forward, and search.
 assert.match(
   shell,
   /const navToggle = \(/,
@@ -41,8 +40,18 @@ assert.match(
 );
 assert.match(
   shell,
-  /<div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">[\s\S]*?<div className="shell-window-titlebar__rail">[\s\S]*?<span className="shell-window-titlebar__title">OpenCoven<\/span>[\s\S]*?<\/div>[\s\S]*?<\/div>[\s\S]*?<div className="shell-top" data-tauri-drag-region="deep">[\s\S]*?\{navToggle\}[\s\S]*?<DesktopHistoryNav navigation=\{historyNavigation\} \/>[\s\S]*?<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>[\s\S]*?\{rightChatToggle\}/,
-  "the functional controls share one titlebar row from left toggle through search/actions to the right toggle",
+  /const navHead = \(expanded: boolean\) => \(\s*<div className="shell-nav-head" data-tauri-drag-region="deep">\s*\{expanded \|\| !navOpen \? \(\s*<>\s*\{navToggle\}\s*<DesktopHistoryNav \/>\s*<\/>\s*\) : null\}\s*\{expanded \? \([\s\S]*?aria-label="Search Cave"[\s\S]*?\) : null\}/,
+  "the sidebar's top row holds the toggle, history and search; collapsed, the toggle and history",
+);
+assert.match(shell, /shell-compact-nav[\s\S]{0,400}?\{navHead\(false\)\}/, "the collapsed strip keeps the toggle and history");
+assert.match(shell, /\{!isMobile && navOpen \? navHead\(true\) : null\}/, "the open sidebar carries the whole row"
+);
+// With a familiar column (desktop), the column holds only the familiar
+// selection.
+assert.match(
+  shell,
+  /<aside className="shell-familiar-column" aria-label="Familiar selection">\s*\{familiarColumn\}\s*<\/aside>/,
+  "the familiar column carries only the familiar selection",
 );
 assert.equal(
   shell.match(/<span className="shell-window-titlebar__title">OpenCoven<\/span>/g)?.length,
@@ -51,7 +60,7 @@ assert.equal(
 );
 // `deep` (not the bare attribute) is load-bearing: Tauri drag.js only drags a
 // bare region on DIRECT presses on the attributed element, so empty chrome
-// inside .menu-bar/.top-bar children would short-circuit the composedPath walk
+// inside .top-bar children would short-circuit the composedPath walk
 // and never drag. `deep` covers the whole subtree while drag.js's clickable
 // check keeps buttons/inputs/focusable widgets working. The drag itself is an
 // ACL-gated IPC call — see capabilities/loopback-window-drag.json (the webview
@@ -79,13 +88,8 @@ assert.equal(
 );
 assert.match(
   shell,
-  /<div className="shell-titlebar-drag-lane" data-tauri-drag-region="deep" aria-hidden="true" \/>\s*\{navToggle\}/,
-  "the desktop top bar exposes a dedicated non-interactive drag lane before its controls",
-);
-assert.match(
-  shell,
-  /\{navToggle\}\s*<DesktopHistoryNav navigation=\{historyNavigation\} \/>\s*<div className="shell-top__bar" data-tauri-drag-region="deep">\{renderedTopBar\}<\/div>/,
-  "the native title strip keeps its boundary controls together before the surface top bar",
+  /\{!isMobile && navOpen \? navHead\(true\) : null\}/,
+  "the sidebar's top row is drawn on desktop only"
 );
 assert.match(
   shell,
@@ -147,22 +151,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.shell-titlebar-drag-lane\s*\{[\s\S]*?display:\s*none;/,
-  "the drag lane should be hidden outside the macOS Tauri titlebar mode",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-titlebar-drag-lane\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*-webkit-app-region:\s*drag;[^}]*app-region:\s*drag;/,
-  "macOS Tauri titlebar mode should make the full titlebar band draggable/clickable, not only a thin strip",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-titlebar-drag-lane\s*\{[^}]*pointer-events:\s*none;/,
-  "the full-band drag lane must not intercept clicks meant for titlebar controls",
-);
-assert.match(
-  css,
-  /:root\[data-tauri-titlebar\]\s+:is\(\s*\.shell-window-titlebar,\s*\.shell-top,\s*\.shell-top__bar,\s*\.shell-top \.menu-bar,\s*\.shell-top \.top-bar,\s*\.shell-top \.menu-bar__group,\s*\.shell-top \.top-bar__lead,\s*\.shell-top \.top-bar__actions\s*\)\s*\{[\s\S]*?-webkit-app-region:\s*drag;[\s\S]*?app-region:\s*drag;/,
+  /:root\[data-tauri-titlebar\]\s+:is\(\s*\.shell-window-titlebar,\s*\.shell-top,\s*\.shell-top__bar,\s*\.shell-top \.top-bar,\s*\.shell-top \.top-bar__lead,\s*\.shell-top \.top-bar__actions\s*\)\s*\{[\s\S]*?-webkit-app-region:\s*drag;[\s\S]*?app-region:\s*drag;/,
   "macOS Tauri titlebar mode should keep the full rendered top-bar band draggable, including inert layout wrappers",
 );
 assert.doesNotMatch(
@@ -172,18 +161,13 @@ assert.doesNotMatch(
 );
 assert.match(
   css,
-  /:root\[data-tauri-titlebar\]\s+\.shell-top :is\(\s*button,\s*a,\s*input,\s*select,\s*textarea,\s*kbd,\s*label,[\s\S]*?\[role="button"\],[\s\S]*?\[role="textbox"\],[\s\S]*?\[contenteditable\],[\s\S]*?\.menu-bar__search\s*\),[\s\S]*?-webkit-app-region:\s*no-drag;[\s\S]*?app-region:\s*no-drag;/,
+  /:root\[data-tauri-titlebar\]\s+\.shell-top :is\(\s*button,\s*a,\s*input,\s*select,\s*textarea,\s*kbd,\s*label,[\s\S]*?\[role="button"\],[\s\S]*?\[role="textbox"\],[\s\S]*?\[contenteditable\]\s*\),[\s\S]*?-webkit-app-region:\s*no-drag;[\s\S]*?app-region:\s*no-drag;/,
   "macOS titlebar mode should carve only interactive header controls out of the drag region so controls stay clickable",
 );
 assert.match(
   css,
   /\.shell-top\s*\{[\s\S]*?flex-wrap:\s*nowrap;[\s\S]*?overflow:\s*hidden;/,
   "the desktop shell header should stay one row and clip/contain crowded content instead of wrapping over controls",
-);
-assert.match(
-  css,
-  /\.menu-bar\s*\{[\s\S]*?min-width:\s*0;[\s\S]*?width:\s*100%;[\s\S]*?overflow:\s*hidden;/,
-  "the rendered desktop menu bar should shrink inside the shell header on macOS/Windows/Linux",
 );
 assert.match(
   css,
@@ -213,16 +197,6 @@ assert.doesNotMatch(
   "the dead familiar trigger-rail CSS is pruned",
 );
 
-assert.match(shell, /const rightChatToggle = \(/, "the dedicated Chat toggle is hydration-stable");
-assert.match(shell, /aria-label=\{rightChatOpen \? "Close Chat panel" : "Open Chat panel"\}/, "the toggle name is truthful");
-assert.match(shell, /aria-expanded=\{rightChatOpen\}/, "the toggle exposes visibility");
-assert.match(shell, /aria-controls=\{isMobile \? "shell-right-chat-drawer" : "shell-right-chat-panel"\}/, "the toggle controls the active responsive container");
-assert.match(
-  shell,
-  /name=\{rightChatOpen \? "ph:sidebar-simple-fill" : "ph:sidebar-simple"\}[\s\S]{0,180}className="shell-top-toggle__icon--mirrored"/,
-  "the right panel toggle mirrors the left sidebar control instead of using a second chat glyph",
-);
-assert.match(shell, /matchesPanelShortcut\(e, panelShortcuts\.toggleRightPanel\)/, "the existing right-panel shortcut controls Chat");
 assert.doesNotMatch(shell, /RightPanelKind|companionTabs|agent\?: ReactNode|rightPanelPeek/, "generic companion architecture stays retired");
 assert.doesNotMatch(workspace, /rightPanel=|familiarPanel=|agent=/, "Workspace does not restore generic companion props");
 
@@ -252,23 +226,8 @@ assert.doesNotMatch(
   "Shift+B must not fall through to the left sidebar toggle",
 );
 assert.match(shortcuts, /keys: "⌘B"[\s\S]*Toggle the left sidebar/, "shortcut sheet documents the default left panel toggle");
-assert.match(css, /\.shell-right-chat-panel,[\s\S]*?height:\s*100%;[\s\S]*?min-width:\s*0;[\s\S]*?overflow:\s*hidden;/, "the fourth panel fills its allocation");
-assert.match(css, /\.right-chat__rail\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/, "Chat controls occupy a compact vertical rail");
-assert.doesNotMatch(css, /\.right-chat__header\s*\{/, "the redundant horizontal Chat header stays removed");
-assert.match(css, /\.mobile-right-chat-drawer\s*\{[^}]*right:\s*0;[^}]*width:\s*min\(100vw,\s*480px\);/, "the modal enters from the right with a tablet cap");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer\s*\{[^}]*width:\s*100vw;/, "narrow phones use the available width");
-assert.match(css, /prefers-reduced-motion: reduce[\s\S]*?\.mobile-right-chat-drawer[\s\S]*?animation:\s*none/, "drawer motion respects the global reduced-motion contract");
-
-// Full-bleed close strip (cave-4snk9): at ≤480px the drawer is width:100vw
-// and covers the backdrop at every pixel, so the backdrop is hidden for this
-// slot (a control no input modality can reach) and the drawer's own top
-// strip — absolute above the drawer's content, a child of the trapped
-// dialog — owns dismissal. The strip shows exactly when the drawer is
-// full-bleed; the exposed backdrop keeps owning dismissal everywhere else.
-assert.match(css, /\.mobile-right-chat-drawer__close\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*5;/, "the full-bleed close strip is an absolute bar above the drawer's own content");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer__close\s*\{[^}]*display:\s*block;/, "the close strip shows exactly when the right Chat drawer is full-bleed");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-drawer-backdrop\[data-drawer-slot="right-chat"\]\s*\{[^}]*display:\s*none;/, "the backdrop is hidden while the right Chat drawer is full-bleed — a control no input modality could reach (cave-4snk9)");
-assert.match(css, /@media \(max-width: 480px\)[\s\S]*?\.mobile-right-chat-drawer\s*\{[^}]*padding-top:\s*calc\(var\(--sai-top\) \+ var\(--touch-target\)\);/, "the full-bleed drawer pushes its content below the close strip so nothing interactive is covered");
+assert.doesNotMatch(css, /shell-right-chat-panel|mobile-right-chat-drawer|right-chat__rail/);
+assert.doesNotMatch(shell, /rightChatToggle|toggleRightPanel|id="right-chat"/);
 
 // The right companion panel (and its in-panel collapse bridge) was removed.
 assert.doesNotMatch(

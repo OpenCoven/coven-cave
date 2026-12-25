@@ -18,8 +18,10 @@ const SESSION = {
   updated_at: ISO,
 };
 
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 600;
+
 async function setup(page: Page) {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  if (!isPhone(page)) await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
@@ -75,6 +77,7 @@ async function setup(page: Page) {
 test("local preview card opens Browser beside Chat without replacing the transcript", async ({
   page,
 }) => {
+  test.skip(isPhone(page), "a phone has no side-by-side panes");
   await setup(page);
   await page.goto("/?mode=chat#chat-s-local-preview", { waitUntil: "domcontentloaded" });
 
@@ -114,4 +117,50 @@ test("local preview card opens Browser beside Chat without replacing the transcr
   expect(panelBox).not.toBeNull();
   expect(browserBox!.width).toBeGreaterThan(panelBox!.width - 8);
   expect(browserBox!.width).toBeGreaterThan(chatBox!.width * 0.8);
+});
+
+// Issue 7123: the card is one thing to press, with one edge and a clear line.
+test("the whole card opens the page, through its one button", async ({ page }) => {
+  await setup(page);
+  await page.goto("/?mode=chat#chat-s-local-preview", { waitUntil: "domcontentloaded" });
+  const card = page.locator(".cave-bubble-assistant .cave-page-card").filter({ hasText: "Routing demo" });
+  await expect(card).toContainText("Local page", { timeout: 30_000 });
+
+  const open = card.getByRole("button");
+  await expect(open).toHaveCount(1);
+  await expect(open).toHaveAccessibleName("Open beside chat");
+  await expect(open).toHaveAccessibleDescription("Routing demo");
+  // No box inside the box. (A narrow card keeps a divider above the action.)
+  await expect(open).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
+  await expect(open).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  // Keyboard focus draws one ring, around the card it opens.
+  await page.keyboard.press("Tab");
+  await open.focus();
+  const rings = await open.evaluate((el) => ({ own: getComputedStyle(el).boxShadow, outline: getComputedStyle(el).outlineStyle, card: getComputedStyle(el, "::after").outlineStyle }));
+  expect(rings).toEqual({ own: "none", outline: "none", card: "solid" });
+
+  // Every part of the card answers to the button, the title included.
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  for (const [x, y] of [[8, 8], [box.width / 2, box.height / 2], [box.width - 8, box.height - 8]]) {
+    const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("button")?.textContent?.trim(), [box.x + x, box.y + y]);
+    expect(hit, `pressing at ${x}, ${y}`).toBe("Open beside chat");
+  }
+
+  await card.getByText("Routing demo").click({ force: true });
+  await expect(page.locator(".browser-address-input")).toHaveValue(PREVIEW_URL, { timeout: 30_000 });
+});
+
+test("a narrow card gives the title its full width and puts the action below", async ({ page }) => {
+  await setup(page);
+  await page.goto("/?mode=chat#chat-s-local-preview", { waitUntil: "domcontentloaded" });
+  const card = page.locator(".cave-bubble-assistant .cave-page-card");
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await page.locator(".cave-page-card-slot").evaluate((el) => { (el as HTMLElement).style.width = "280px"; });
+  const title = (await card.locator(".cave-page-card__title").boundingBox())!;
+  const open = (await card.locator(".cave-page-card__label").boundingBox())!;
+  expect(open.y).toBeGreaterThan(title.y + title.height);
+  const row = (await card.getByRole("button").boundingBox())!;
+  expect(row.height, "a full-size touch target").toBeGreaterThanOrEqual(44);
 });

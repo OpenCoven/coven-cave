@@ -113,13 +113,32 @@ stage_linux() {
   chmod 755 "$DEST/whisper-cli"
 }
 
+# Extract a .zip without assuming Info-ZIP's unzip is installed. The Windows
+# runner image dropped it from PATH with Git for Windows 2.56.1.windows.2
+# (actions/runner-images#15504), and v0.5.25-rc.1 failed there.
+extract_zip() {
+  local archive="$1" dest="$2"
+  mkdir -p "$dest"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$archive" -d "$dest"
+  elif command -v 7z >/dev/null 2>&1; then
+    7z x -y -bd -o"$dest" "$archive" >/dev/null
+  elif command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    powershell.exe -NoProfile -NonInteractive -Command \
+      "Expand-Archive -LiteralPath '$(cygpath -w "$archive")' -DestinationPath '$(cygpath -w "$dest")' -Force"
+  else
+    echo "ERROR: no zip extractor (unzip, 7z or PowerShell) for $archive" >&2
+    return 1
+  fi
+}
+
 stage_windows() {
   local archive="$WORK/whisper.zip"
   download_verified \
     "$RELEASE_URL/whisper-bin-x64.zip" \
     "7d8be46ecd31828e1eb7a2ecdd0d6b314feafd82163038ab6092594b0a063539" \
     "$archive"
-  unzip -q "$archive" -d "$WORK/unpacked"
+  extract_zip "$archive" "$WORK/unpacked"
   local source="$WORK/unpacked/Release"
   cp "$source/whisper-cli.exe" "$DEST/whisper-cli.exe"
   cp "$source/whisper.dll" "$DEST/whisper.dll"

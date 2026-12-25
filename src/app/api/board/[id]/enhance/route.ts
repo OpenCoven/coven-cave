@@ -30,6 +30,8 @@ import { containsSecretText } from "@/lib/secret-redaction";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime, runtimeModelIdForLaunch } from "@/lib/runtime-models";
 import { covenRunSupportsModel } from "@/app/api/chat/send/chat-send-capabilities";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +112,8 @@ export type BoardEnhanceRouteDeps = {
   resolveWorkspace: typeof resolveFamiliarWorkspace;
   runFamiliar: typeof runCovenOneShot;
   supportsModel: typeof covenRunSupportsModel;
+  /** Whether the installed Coven runs AGY (#6856). Defaults to reading Coven. */
+  covenAgySupport?: typeof readCovenAgySupport;
   diagnostics?: AgenticDiagnosticSink;
 };
 
@@ -293,6 +297,16 @@ export function createBoardEnhanceRoute(deps: BoardEnhanceRouteDeps) {
         { ok: false, error: "enhance unavailable for this familiar" },
         { status: 501 },
       );
+    }
+    // #6856: `coven run` runs AGY only when the installed Coven has the runtime.
+    if (isAgyHarness(binding.harness)) {
+      const support = await (deps.covenAgySupport ?? readCovenAgySupport)();
+      if (support !== "ready") {
+        return NextResponse.json(
+          { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("enhance", support) },
+          { status: 501 },
+        );
+      }
     }
     const harness = canonicalHarnessId(binding.harness);
     const selectedModel = generationCard.modelOverride

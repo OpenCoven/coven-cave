@@ -44,6 +44,7 @@ import { SettingsPage, SettingsRow } from "./settings-layout";
 import { ReviewsSettingsGroup } from "./settings-reviews";
 import { SetupStatusRow } from "./settings-setup";
 import { GeneralSettingsDataProvider, useGeneralSettingsData, type BackupSyncOverview } from "./settings-general-data";
+import { StorageSettingsGroup } from "./settings-storage";
 const AppearanceSection = dynamic(() => import("./settings-appearance").then((m) => m.AppearanceSection), { loading: SettingsSectionFallback });
 
 function SettingsSectionFallback() {
@@ -58,6 +59,7 @@ const SettingsClientAccess = dynamic(() => import("./settings-client-access").th
 const VoiceEngineSettings = dynamic(() => import("@/components/voice-engine-settings").then((m) => m.VoiceEngineSettings), { loading: SettingsSectionFallback });
 const VoiceProviderSettings = dynamic(() => import("@/components/voice-provider-settings").then((m) => m.VoiceProviderSettings), { loading: SettingsSectionFallback });
 const LocalModelsSection = dynamic(() => import("./settings-local-models").then((m) => m.LocalModelsSection), { loading: SettingsSectionFallback });
+const AgySection = dynamic(() => import("./settings-agy").then((m) => m.AgySection), { loading: SettingsSectionFallback });
 
 // ─── Shell ────────────────────────────────────────────────────────────────────
 
@@ -71,6 +73,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     value: section,
     select: selectSection,
     show: showSection,
+    restored: sectionRestored,
   } = useSurfaceHistory<Section>({ id: "settings:section", initial: "general" });
   const setSection = showSection;
   const [suggestedHubUrl, setSuggestedHubUrl] = useState<string | null>(null);
@@ -87,6 +90,8 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
     id: "settings:search",
     initial: "",
     coalesceMs: 1200,
+    // Typed text stays in memory.
+    persist: false,
   });
   const contentRef = useRef<HTMLElement | null>(null);
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
@@ -189,11 +194,13 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
       }
       setPickerView(true);
     };
-    applyHashSection();
+    // Coming back through history, the section is already the one left open.
+    // The address may still name another one shown in the same visit.
+    if (!sectionRestored()) applyHashSection();
     setHashHydrated(true);
     window.addEventListener("hashchange", applyHashSection);
     return () => window.removeEventListener("hashchange", applyHashSection);
-  }, [embedded]);
+  }, [embedded, sectionRestored]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -338,14 +345,14 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
                     : "gap-2 py-[6px] text-[length:var(--text-sm)]"
                 } ${
                   section === s.id && !showPicker
-                    ? "bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]"
+                    ? "bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--accent-presence)_30%,transparent)]"
                     : "text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
                 }`}
               >
                 <Icon
                   name={s.icon as Parameters<typeof Icon>[0]["name"]}
                   width={showPicker ? 18 : 13}
-                  className={section === s.id && !showPicker ? "text-[var(--accent-presence-foreground)] opacity-70" : "text-[var(--text-muted)]"}
+                  className={section === s.id && !showPicker ? "text-[var(--accent-presence)]" : "text-[var(--text-muted)]"}
                 />
                 <span className="flex-1">{s.label}</span>
                 {showPicker ? (
@@ -368,6 +375,7 @@ export function SettingsShell({ embedded = false }: { embedded?: boolean }) {
           {section === "general" && <GeneralSection />}
           {section === "voice" && <VoiceSection />}
           {section === "local-models" && <LocalModelsSection />}
+          {section === "agy" && <AgySection />}
           {section === "daemon" && (
             <DaemonSection
               suggestedHubUrl={suggestedHubUrl}
@@ -419,6 +427,7 @@ function GeneralSection() {
         <Link className={buttonVariants({ variant: "outline", className: "focus-ring" })} href="/?firstUse=1">Open assistant and project setup</Link>
       </SettingsGroup>
       <BackupSettingsGroup />
+      <StorageSettingsGroup />
       <SettingsGroup label="Installed capabilities" variant="ruled" panel={false}>
         <SettingsRow
           label="Skills, tools and connectors"

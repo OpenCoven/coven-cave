@@ -16,6 +16,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { queueReadAtMs } from "./work-queue.ts";
+
 import {
   PRIORITY_BANDS,
   REASSIGN_IRREVERSIBLE,
@@ -382,6 +384,24 @@ test("a poll that stops refreshing reads as stale, and staleness outranks a part
     pollIntervalMs: POLL,
   });
   assert.equal(stale.kind, "stale");
+});
+
+test("a 60-second poll of a 60-second cache stays live, and stale counts the cached age", () => {
+  const sources = { queue: true, roster: true, gates: true };
+  const kindAfter = (ageMs: number, sinceAnswerMs: number) =>
+    deriveSchedulerStatus({
+      projectSelected: true,
+      sources,
+      lastLoadedAtMs: queueReadAtMs({ ageMs }, NOW),
+      nowMs: NOW + sinceAnswerMs,
+      pollIntervalMs: 60_000,
+    }).kind;
+  // The oldest list a healthy poll shows: nearly expired when it was answered,
+  // and on screen until the next poll.
+  assert.equal(kindAfter(59_999, 60_000), "live");
+  // The answer is 100 s old, but its data is 160 s old.
+  assert.equal(kindAfter(59_999, 100_000), "stale");
+  assert.equal(kindAfter(0, 100_000), "live");
 });
 
 test("nothing loaded and no project each report themselves rather than an empty queue", () => {

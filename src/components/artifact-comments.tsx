@@ -241,7 +241,7 @@ export function ArtifactComments({
           <div className="cave-artifact-comments__foot">
             <button
               type="button"
-              className="cave-artifact-comments__send"
+              className="cave-artifact-comments__send cave-action-primary"
               onClick={requestRevision}
               aria-label={`Send comments to ${familiarName} and request a revision`}
             >

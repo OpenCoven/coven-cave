@@ -129,6 +129,14 @@ export type WeaveSummary = {
   coherence: CoherenceView;
   degradedSurfaces: string[];
   weaveHash: string;
+  /**
+   * What this weave's threads bind, deduplicated, for rail search (#6748).
+   * Read from the same threads as the rollup. Optional so a summary from an
+   * adapter without the index still renders; search then has less to match,
+   * never a guess.
+   */
+  surfaces?: string[];
+  writers?: string[];
 };
 
 export type DegradedFamiliarView = {
@@ -195,6 +203,15 @@ export type StrandView = {
   | { kind: "AuditTrail"; firstSeen: string | null; eventLogRef: string }
   | { kind: "SerializationMarker"; formatVersion: string; contractHash: string }
 );
+
+/**
+ * One weave's audit lineage in a single read (#6750): each thread keeps its
+ * own envelope, so a thread whose audit is blocked says so in its own lineage
+ * instead of borrowing a neighbour's verified-empty.
+ */
+export type WeaveAuditView = {
+  threads: Record<string, ThreadsEnvelope<AuditEntryView[]>>;
+};
 
 export type AuditEntryView = {
   id: number;
@@ -553,7 +570,13 @@ export function normalizeWeaveSummary(entry: RawWeaveEntry): WeaveSummary | null
     coherence,
     degradedSurfaces,
     weaveHash: bytesToHex(w.weave_hash) ?? "",
+    surfaces: distinctStrings(threads.map((t) => (isRecord(t) ? t.surface : undefined))),
+    writers: distinctStrings(threads.map((t) => (isRecord(t) ? t.writer : undefined))),
   };
+}
+
+function distinctStrings(values: unknown[]): string[] {
+  return [...new Set(values.filter((v): v is string => typeof v === "string" && v.length > 0))];
 }
 
 export function normalizeDegradedFamiliar(entry: RawWeaveEntry): DegradedFamiliarView | null {

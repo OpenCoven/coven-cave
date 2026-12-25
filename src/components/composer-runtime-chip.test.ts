@@ -76,7 +76,7 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
+  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
   "each chip anchors its own popover from the same context controller",
 );
 // A runtime pick is not a complete switch until a model is chosen (cave-bfwk):
@@ -93,21 +93,20 @@ assert.match(
 );
 assert.match(
   actionsMenu,
-  /label="Harnesses"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
-  "the Tools menu reaches both pickers",
+  /label="Harness…"[\s\S]*?openContextPicker\("runtime"\)[\s\S]*?label="Model & tuning…"[\s\S]*?openContextPicker\("model"\)/,
+  "the Tools menu reaches both pickers, each row marked as opening one (#6772)",
 );
 
-// ── Control chips (#5896): Thinking · Speed, capability-driven ─────────────
+// ── Thinking and speed (#5896, #7104): one chip, capability-driven ──────────
 assert.match(
   chip,
-  /export const COMPOSER_CONTROL_CHIP_FAMILIES: readonly ModelControlFamily\[\] = \[\s*\n\s*"reasoning",\s*\n\s*"performance",\s*\n\];/,
-  "only the reasoning and performance families earn a chip; the rest stay under Tools → Response options",
+  /export function thinkingControl\([\s\S]*?capability\.family === "reasoning" && capability\.delivery !== "unsupported",\s*\n\s*\) \?\? null;/,
+  "thinking comes only from the reported capability list, so a model without it shows none; other families stay under Tools → Response options",
 );
-assert.match(chip, /reasoning: "Thinking",\s*\n\s*performance: "Speed",/, "the chips carry people's words, not the wire families");
 assert.match(
-  chip,
-  /export function composerControlChips\([\s\S]*?capability\.delivery !== "unsupported"/,
-  "chips come only from the reported capability list, so a model without a control shows no chip",
+  contextPill,
+  /const speed = props\.speed \?\? null;[\s\S]*?const tuning = thinking\s*\n[\s\S]*?: speed\s*\n[\s\S]*?: null;/,
+  "the chip shows when the model reports thinking, speed or both, and not otherwise",
 );
 assert.match(
   chip,
@@ -116,23 +115,28 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /\{context\.controlChips\.map\(\(capability\) => \{[\s\S]*?aria-label=\{`\$\{label\}: \$\{valueLabel\} — change \$\{label\.toLowerCase\(\)\}`\}[\s\S]*?title=\{`\$\{label\}: \$\{valueLabel\} · \$\{controlDeliveryNote\(capability\)\}`\}/,
-  "control chips are separately labelled and name their delivery",
+  /name: `Thinking: \$\{controlValueLabel\(thinking, thinkingValue\)\}[^\n]*— change thinking\$\{speed \? " and speed" : ""\}`,\s*\n\s*title: `Thinking: [^\n]*\$\{controlDeliveryNote\(thinking\)\}/,
+  "the chip is labelled with both values and names how thinking is delivered",
 );
 assert.match(
   contextPill,
-  /<ComposerModelControlPopover[\s\S]*?value=\{props\.modelControls\?\.\[capability\.family\]\}[\s\S]*?onChange=\{\(value\) => props\.onModelControlChange\?\.\(capability\.family, value\)\}/,
-  "a control pick writes the same typed modelControls the Tools sections and the send body use",
+  /<ComposerTuningPopover[\s\S]*?onThinkingChange=\{\(value\) => props\.onModelControlChange\?\.\("reasoning", value\)\}/,
+  "a thinking pick writes the same typed modelControls the Tools sections and the send body use",
 );
 assert.match(
   chip,
-  /export function ComposerModelControlPopover[\s\S]*?checked=\{!value\}[\s\S]*?if \(value\) onChange\(null\);[\s\S]*?\{CONTROL_AUTO_LABEL\}[\s\S]*?\{capability\.values\.map\(\(option\) =>/,
-  "the control menu offers Auto (unset: nothing is sent) plus the capability's reported values",
+  /export function ComposerTuningPopover[\s\S]*?<ThinkingLevelControl[\s\S]*?capability=\{thinking\}[\s\S]*?<ChatSpeedSwitch[\s\S]*?speed=\{speed\}/,
+  "one panel holds the thinking slider, with the speed switch under it",
 );
 assert.match(
   chatView,
   /<ComposerContextChips[\s\S]*?modelCapabilities=\{modelCapabilities\}\s*\n\s*modelControls=\{modelControls\}\s*\n\s*onModelControlChange=\{handleModelControlChange\}/,
   "chat threads the live capability report and typed controls into the chips",
+);
+assert.match(
+  chatView,
+  /<ComposerContextChips[\s\S]*?speed=\{chatSpeed\.speed\}\s*\n\s*speedValue=\{chatSpeed\.value\}\s*\n\s*onSpeedChange=\{chatSpeed\.choose\}/,
+  "chat gives the chip this chat's own speed",
 );
 assert.match(
   chatView,
@@ -155,7 +159,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /if \(res\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
+  /if \(res\?\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
   "a chat runtime switch fires the roster refresh (only on a successful PATCH)",
 );
 
@@ -179,7 +183,7 @@ assert.match(
 // ── Runtime switching is real: familiar-level config, optimistic + refetch ──
 assert.match(
   chatView,
-  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
+  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string(?:, options\?: \{ keepFamiliar\?: boolean \})?\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
   "a runtime pick uses the runtime-switch policy instead of carrying a foreign model id",
 );
 assert.match(
@@ -229,9 +233,17 @@ assert.match(
 // ── Popover semantics ───────────────────────────────────────────────────────
 assert.match(
   chip,
-  /ariaLabel="Harnesses"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
+  /ariaLabel="Harness"[\s\S]*?checked=\{catalog\.runtime === runtime\}/,
   "runtime rows are menuitemradio options with the active runtime checked",
 );
+// #6772: one harness is chosen, so the single-select menu is named in the singular.
+assert.doesNotMatch(chip, /Harnesses/, "the harness menu, its name and heading are singular");
+assert.match(
+  chip,
+  /ariaLabel="Harness"\s*>\s*<PopoverBody role="menu" ariaLabel="Harness">\s*<PopoverLabel>Harness<\/PopoverLabel>/,
+  "the popover, its menu and its heading all say Harness",
+);
+assert.doesNotMatch(actionsMenu, /label="Harnesses"/, "the Tools row is singular too");
 assert.match(
   chip,
   /ariaLabel="Model"[\s\S]*?Harness default[\s\S]*?ModelInventoryFeedback/,
@@ -271,7 +283,7 @@ assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "chip styles stay on semantic to
 
 assert.match(
   chatView,
-  /const composerModelValue =\s*\n\s*pendingModelOverrideRef\.current !== undefined\s*\n\s*\? pendingModelOverrideRef\.current[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
+  /const composerModelValue =\s*\n\s*pendingModelOverride(?:Ref\.current|State) !== undefined\s*\n\s*\? pendingModelOverride(?:Ref\.current|State)[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
   "the composer preserves a pending explicit model intent and otherwise carries an explicit empty runtime-default value",
 );
 assert.match(

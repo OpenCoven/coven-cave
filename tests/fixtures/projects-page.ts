@@ -34,6 +34,10 @@ export type ProjectsStore = {
   projects: ProjectRow[];
   grants: GrantRow[];
   cards: CardRow[];
+  /** Chats archived through the page; the list leaves them out. */
+  archivedSessionIds: string[];
+  /** Where a project's path opens now, when that isn't its root; null when nothing is there. */
+  folders: Record<string, string | null>;
   /** Every mutating request the page sent, in order. */
   requests: Array<{ method: string; path: string; body: unknown }>;
 };
@@ -43,9 +47,12 @@ export type OpenOptions = {
   grants?: GrantRow[];
   /** Answer GET /api/projects with a 500 until this many requests have failed. */
   failProjectLoads?: number;
+  folders?: ProjectsStore["folders"];
   /** Project ids whose folder holds Cave's private state. */
   privateStateProjectIds?: string[];
   storage?: Record<string, string>;
+  /** The roster; the three seed familiars when omitted. */
+  familiars?: typeof FAMILIARS;
 };
 
 /**
@@ -85,6 +92,18 @@ const FAMILIARS = [
   { id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" },
   { id: "echo", display_name: "Echo", role: "Researcher", status: "active", icon: "ph:sparkle-fill" },
   { id: "cody", display_name: "Cody", role: "Engineer", status: "active", icon: "ph:sparkle-fill" },
+];
+
+/** A full coven of nine, for the matrix's width budget (#6844). */
+export const NINE_FAMILIARS: typeof FAMILIARS = [
+  ...FAMILIARS,
+  ...["Sage", "Wren", "Moss", "Iris", "Rook", "Lumen"].map((name) => ({
+    id: name.toLowerCase(),
+    display_name: name,
+    role: "Helper",
+    status: "active",
+    icon: "ph:sparkle-fill",
+  })),
 ];
 
 // Cody has no grant of its own: the Coders group gives it Full on Coven Cave.
@@ -165,6 +184,8 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
     projects: options.projects ?? seedProjects(),
     grants: [...(options.grants ?? SEED_GRANTS)],
     cards: seedCards(),
+    archivedSessionIds: [],
+    folders: options.folders ?? {},
     requests: [],
   };
   let projectLoadFailures = options.failProjectLoads ?? 0;
@@ -182,8 +203,21 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
     }
   }, options.storage ?? {});
 
-  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: FAMILIARS } }));
-  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: SESSIONS } }));
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: options.familiars ?? FAMILIARS } }));
+  // Registered first so the list route below answers list reads before it.
+  await page.route("**/api/sessions/*", async (route) => {
+    const request = route.request();
+    if (request.method() !== "PATCH") return route.fallback();
+    const path = new URL(request.url()).pathname;
+    const payload = body(route);
+    store.requests.push({ method: "PATCH", path, body: payload });
+    const id = decodeURIComponent(path.split("/").pop() ?? "");
+    if (payload.archived === true) store.archivedSessionIds.push(id);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/sessions/list**", (route) =>
+    route.fulfill({ json: { ok: true, sessions: SESSIONS.filter((s) => !store.archivedSessionIds.includes(s.id)) } }),
+  );
 
   await page.route("**/api/board**", async (route) => {
     const request = route.request();
@@ -218,12 +252,27 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
   await page.route("**/api/projects**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    // One project: where its folder is now, against the confirmed one (#7130).
+    const checked = request.method() === "GET" && path.startsWith("/api/projects/")
+      ? store.projects.find((entry) => entry.id === decodeURIComponent(path.split("/").pop() ?? "")) : undefined;
+    if (checked) {
+      const realpath = checked.id in store.folders ? store.folders[checked.id] : checked.root;
+      const state = realpath === null ? "missing" : !checked.rootRealpath ? "unconfirmed" : realpath === checked.rootRealpath ? "same" : "moved";
+      return route.fulfill({ json: { ok: true, folder: { state, realpath } } });
+    }
     if (request.method() === "GET") {
       if (projectLoadFailures > 0) {
         projectLoadFailures -= 1;
         return route.fulfill({ status: 500, json: { ok: false, error: "registry unavailable" } });
       }
-      return route.fulfill({ json: { ok: true, projects: store.projects } });
+      // Asked for one familiar, the server lists what it can reach, with its
+      // level. Starting a chat checks exactly this.
+      const familiarId = new URL(request.url()).searchParams.get("familiarId");
+      const projects = !familiarId ? store.projects : store.projects.flatMap((project) => {
+        const grant = store.grants.find((g) => g.familiarId === familiarId && g.projectId === project.id);
+        return grant ? [{ ...project, access: grant.access }] : [];
+      });
+      return route.fulfill({ json: { ok: true, projects } });
     }
     const payload = body(route);
     store.requests.push({ method: request.method(), path, body: payload });
@@ -251,7 +300,7 @@ export async function openProjectsPage(page: Page, options: OpenOptions = {}): P
         if (payload.repoUrl) target.repoUrl = `https://github.com/${String(payload.repoUrl).replace(/^https:\/\/github\.com\//, "")}`;
         else delete target.repoUrl;
       }
-      if (payload.confirmRoot === true) target.rootRealpath = target.root;
+      if (payload.confirmRoot === true) target.rootRealpath = store.folders[id] ?? target.root;
       return route.fulfill({ json: { ok: true, project: target } });
     }
     if (request.method() === "DELETE") {

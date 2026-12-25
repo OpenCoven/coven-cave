@@ -35,11 +35,11 @@ async function gotoFamiliarSettings(page: Page) {
   await openPrimaryDestination(page, "Familiar");
   const familiarSections = page.getByRole("tablist", { name: "Familiar sections" });
   await expect(familiarSections).toBeVisible({ timeout: 60_000 });
-  const settingsTab = familiarSections.getByRole("tab", { name: "Settings", exact: true });
+  const settingsTab = familiarSections.getByRole("tab", { name: "Studio", exact: true });
   await expect(settingsTab).toBeVisible({ timeout: 60_000 });
   await settingsTab.click();
   await expect(
-    page.getByRole("region", { name: "Settings for Familiar 01" }),
+    page.getByRole("region", { name: "Studio for Familiar 01" }),
   ).toBeVisible({ timeout: 30_000 });
 }
 
@@ -69,10 +69,12 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await emulateVisualViewport(page, 390, 270);
   await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   const panel = page.locator(".familiar-tab__main");
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
-  const section = settings.getByRole("combobox", { name: "Settings section" });
+  // #7112: one section bar at every width; the open section is its selected tab.
+  const bar = settings.getByRole("tablist", { name: "Studio sections" });
+  const section = bar.getByRole("tab", { selected: true });
   await expect(section).toBeVisible();
   await section.focus();
   await expect(section).toBeFocused();
@@ -83,8 +85,13 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   }));
   expect(bounds!.y).toBeGreaterThanOrEqual(visualViewport.top);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(visualViewport.bottom);
-  await expect(section).toHaveValue("identity");
-  await expect(section.locator("option")).toHaveText(["Identity", "Brain", "Memory", "Vault", "Chat"]);
+  await expect(section).toHaveText("Identity");
+  await expect(bar.getByRole("tab")).toHaveText(["Identity", "Brain", "Memory", "Vault", "Chat"]);
+  for (const tab of await bar.getByRole("tab").all()) {
+    const box = (await tab.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(visualViewport.bottom);
+  }
   await expect(settings.getByRole("heading", { name: "Identity", exact: true })).toBeVisible();
 
   const name = settings.getByRole("textbox", { name: "Display name", exact: true });
@@ -116,8 +123,8 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");
   await expect(name).toHaveValue("Keyboard draft");
-  const body = settings.locator(".familiar-tab__settings-body");
-  const savedScroll = await body.evaluate(element => {
+  // A phone scrolls the page as one, so the panel holds the reader's place.
+  const savedScroll = await panel.evaluate(element => {
     element.scrollTop = 80;
     element.dispatchEvent(new Event("scroll"));
     return element.scrollTop;
@@ -127,11 +134,11 @@ test("Familiar Settings remains reachable in a keyboard-shrunk viewport", async 
   await expect(panel).toHaveAttribute("data-short-viewport", "true");
   await resizeVisualViewport(720);
   await expect(panel).not.toHaveAttribute("data-short-viewport", "true");
-  await expect.poll(() => body.evaluate(element => element.scrollTop)).toBe(savedScroll);
+  await expect.poll(() => panel.evaluate(element => element.scrollTop)).toBe(savedScroll);
   await expect(name).toHaveValue("Keyboard draft");
 
-  await section.selectOption("memory");
-  await expect(section).toHaveValue("memory");
+  await bar.getByRole("tab", { name: "Memory", exact: true }).click();
+  await expect(section).toHaveText("Memory");
   await expect(settings.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
 });
 
@@ -139,7 +146,7 @@ test("the migrated Familiar Settings surface keeps its nested controls", async (
   await page.setViewportSize({ width: 1280, height: 720 });
   await gotoFamiliarSettings(page);
 
-  const settings = page.getByRole("region", { name: "Settings for Familiar 01" });
+  const settings = page.getByRole("region", { name: "Studio for Familiar 01" });
   await expect(settings.getByRole("tab", { name: "Chat", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Brain", exact: true })).toBeVisible();
   await expect(settings.getByRole("tab", { name: "Memory", exact: true })).toBeVisible();

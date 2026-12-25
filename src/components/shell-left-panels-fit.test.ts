@@ -80,18 +80,8 @@ assert.match(
 );
 assert.match(
   shell,
-  /id="right-chat"[\s\S]{0,260}?defaultSize=\{`\$\{preferredRightChatWidth\}px`\}[\s\S]{0,100}?minSize=\{`\$\{RIGHT_CHAT_MIN_PX\}px`\}[\s\S]{0,100}?maxSize=\{`\$\{RIGHT_CHAT_MAX_PX\}px`\}[\s\S]{0,100}?collapsedSize=\{0\}/,
-  "Right Chat is a 280–520px fully collapsible fourth shell panel",
-);
-assert.match(
-  shell,
   /<Panel id="detail" className="shell-detail-panel" minSize=\{`\$\{SHELL_DETAIL_MIN_PX\}px`\}>/,
   "the primary detail keeps a usable pixel minimum",
-);
-assert.match(
-  shell,
-  /meta\.isUserInteraction[\s\S]{0,500}?writeRightChatWidthPref/,
-  "only completed user interactions persist the right-panel width",
 );
 
 // The key bump resets everyone to the new defaults exactly once. v3 retires v2
@@ -108,8 +98,8 @@ assert.match(
 );
 assert.match(
   shell,
-  /const chatContextual = navPolicy === "chat-contextual";\s*const baseGroupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;\s*const layoutGroupId = desktopRightChat \? `\$\{baseGroupId\}\.right-chat` : baseGroupId;\s*const groupId = layoutGroupId;/,
-  "Chat contextual layouts keep their base groups and add a dedicated desktop right-chat suffix only when that fourth panel is mounted",
+  /const chatContextual = navPolicy === "chat-contextual";\s*const groupId = chatContextual\s*\? `\$\{SHELL_GROUP_ID\}\.chat-contextual`\s*: twoPane\s*\? `\$\{SHELL_GROUP_ID\}\.two-pane`\s*: listPolicy === "persistent"\s*\? `\$\{SHELL_GROUP_ID\}\.persistent-list`\s*: SHELL_GROUP_ID;/,
+  "Shell reuses the rail-free layout groups",
 );
 
 // Every shell policy closes the navigation fully.

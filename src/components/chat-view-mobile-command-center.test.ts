@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+].join("\n");
 const styles = [
   "../styles/cave-md/prose.css",
   "../styles/cave-composer.css",
@@ -174,11 +177,11 @@ assert.match(
 
 assert.match(
   styles,
-  /\.cave-new-response-content\s*\{[\s\S]*position\s*:\s*sticky[\s\S]*margin-left\s*:\s*auto/,
-  "The released-reader control should remain sticky and right-aligned without float",
+  /\.cave-new-response-content\s*\{[\s\S]*position\s*:\s*sticky[\s\S]*margin-inline\s*:\s*auto/,
+  "The released-reader control should remain sticky and centred without float (#6927 item 14)",
 );
 // The assertion above ends "without float" but only ever proved the sticky and
-// margin-left halves; a `float` added beside them would have satisfied it while
+// margin halves; a `float` added beside them would have satisfied it while
 // taking the control out of flow. Check the clause the message already claims,
 // scoped to the rule body so an unrelated rule cannot answer for it.
 assert.doesNotMatch(

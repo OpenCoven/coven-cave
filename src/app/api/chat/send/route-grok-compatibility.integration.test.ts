@@ -98,6 +98,10 @@ const windowsShimProgram = [
   "else if (process.env.GROK_TEST_MODE === 'tool-activity') console.log(['{\"type\":\"fixture_tool_end\",\"id\":\"reordered\",\"output\":\"first terminal result\"}', '{\"type\":\"fixture_tool_progress\",\"id\":\"reordered\",\"output\":\"early progress\"}', '{\"type\":\"fixture_tool_complete\",\"id\":\"reordered\",\"name\":\"fixture_call\",\"input\":{\"safe\":true},\"output\":\"duplicate terminal result\"}', '{\"type\":\"fixture_tool_complete\",\"id\":\"terminal-error\",\"name\":\"fixture_error\",\"input\":{},\"output\":\"terminal error\",\"error\":true}', '{\"type\":\"end\",\"sessionId\":\"native_grok_session\"}'].join('\\n'));",
   "else if (process.env.GROK_TEST_MODE === 'malformed') console.log('unframed private tool payload');",
   "else if (process.env.GROK_TEST_MODE === 'exit-error') { console.error('private Grok stderr payload'); process.exit(3); }",
+  // Constructed: Cave has no capture of Grok's own signed-out or quota output (#7104).
+  "else if (process.env.GROK_TEST_MODE === 'signed-out') { console.error('Error: not logged in. private Grok stderr payload'); process.exit(1); }",
+  "else if (process.env.GROK_TEST_MODE === 'signed-out-frame') { console.log(JSON.stringify({ type: 'error', message: 'authentication required: private frame payload' })); process.exit(1); }",
+  "else if (process.env.GROK_TEST_MODE === 'quota') { console.error('usage limit reached private Grok stderr payload'); process.exit(1); }",
   "else console.log('{\\\"type\\\":\\\"text\\\",\\\"data\\\":\\\"verified route reply\\\"}\\n{\\\"type\\\":\\\"end\\\",\\\"sessionId\\\":\\\"native_grok_session\\\"}');",
 ].join("\n");
 const launcher = process.platform === "win32"
@@ -121,6 +125,10 @@ const launcher = process.platform === "win32"
       "if [ \"$GROK_TEST_MODE\" = \"tool-activity\" ]; then printf '%s\\n' '{\"type\":\"fixture_tool_end\",\"id\":\"reordered\",\"output\":\"first terminal result\"}' '{\"type\":\"fixture_tool_progress\",\"id\":\"reordered\",\"output\":\"early progress\"}' '{\"type\":\"fixture_tool_complete\",\"id\":\"reordered\",\"name\":\"fixture_call\",\"input\":{\"safe\":true},\"output\":\"duplicate terminal result\"}' '{\"type\":\"fixture_tool_complete\",\"id\":\"terminal-error\",\"name\":\"fixture_error\",\"input\":{},\"output\":\"terminal error\",\"error\":true}' '{\"type\":\"end\",\"sessionId\":\"native_grok_session\"}'; exit 0; fi",
       "if [ \"$GROK_TEST_MODE\" = \"malformed\" ]; then printf '%s\\n' 'unframed private tool payload'; exit 0; fi",
       "if [ \"$GROK_TEST_MODE\" = \"exit-error\" ]; then printf '%s\\n' 'private Grok stderr payload' >&2; exit 3; fi",
+      // Constructed: Cave has no capture of Grok's own signed-out or quota output (#7104).
+      "if [ \"$GROK_TEST_MODE\" = \"signed-out\" ]; then printf '%s\\n' 'Error: not logged in. private Grok stderr payload' >&2; exit 1; fi",
+      "if [ \"$GROK_TEST_MODE\" = \"signed-out-frame\" ]; then printf '%s\\n' '{\"type\":\"error\",\"message\":\"authentication required: private frame payload\"}'; exit 1; fi",
+      "if [ \"$GROK_TEST_MODE\" = \"quota\" ]; then printf '%s\\n' 'usage limit reached private Grok stderr payload' >&2; exit 1; fi",
       "printf '%s\\n' '{\"type\":\"text\",\"data\":\"verified route reply\"}' '{\"type\":\"end\",\"sessionId\":\"native_grok_session\"}'",
     ].join("\n");
 const launcherPath = path.join(bin, executable);
@@ -276,6 +284,26 @@ try {
   assert.match(unverifiedArray.body, /unverified-structured-output/, "plain fallback also rejects array-shaped structured output");
   assert.doesNotMatch(unverifiedArray.body, /private array payload/, "plain fallback never persists unverified array payload values");
 
+  // Sign-in and a spent plan are named only when Grok's own words say so
+  // (#7104). Before the malformed case, which quarantines Grok's error frame.
+  for (const [mode, code, message] of [
+    ["signed-out", "harness_auth_required", /Grok.*needs sign-in/],
+    ["signed-out-frame", "harness_auth_required", /Grok.*needs sign-in/],
+    ["quota", "harness_usage_limit", /usage limit reached/],
+  ] as const) {
+    process.env.GROK_TEST_MODE = mode;
+    const failed = await readSse(await POST(new Request("http://localhost/api/chat/send", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ familiarId: "opal", prompt: mode, projectRoot: familiarWorkspace }),
+    })));
+    const errors = failed.events.filter((event) => event.kind === "error");
+    assert.deepEqual(errors.map((error) => [error.code, error.harness]), [[code, "grok"]], `${mode}: one card, for its own cause`);
+    assert.match(errors[0]?.message ?? "", message, mode);
+    assert.doesNotMatch(failed.body, /private (?:Grok stderr|frame) payload/, `${mode}: Grok's own text stays private`);
+    const kept = await loadConversation(failed.events.findLast((event) => event.kind === "done")?.sessionId);
+    if (kept) assert.match(kept.turns.at(-1)?.text ?? "", message, `${mode}: the saved chat says why too`);
+  }
+
   process.env.GROK_TEST_MODE = "malformed";
   const malformed = await readSse(await POST(new Request("http://localhost/api/chat/send", {
     method: "POST", headers: { "content-type": "application/json" },
@@ -292,7 +320,9 @@ try {
   assert.equal(exited.events.findLast((event) => event.kind === "done")?.isError, true, "a non-zero Grok process cannot be persisted as a successful turn");
   const exitFailure = exited.events.find((event) => event.kind === "error");
   assert.equal(exitFailure?.code, "runtime_process_failed", "a silent Grok process failure is not downgraded to the empty-output fallback");
-  assert.match(exitFailure?.message ?? "", /interactive sign-in.*`grok`/i, "the direct Grok failure gives the actionable first-run sign-in recovery");
+  assert.match(exitFailure?.message ?? "", /exit code 3/, "it says what is known: how Grok closed");
+  assert.doesNotMatch(exited.body, /sign[- ]?in/i, "an unexplained exit is not blamed on sign-in (#7104)");
+  assert.equal(exitFailure?.harness, "grok", "the card can name the runtime and its next step");
   assert.doesNotMatch(exited.body, /No error output captured|produced no output/i, "Grok's silent exit must not render the ambiguous empty-output diagnosis");
   assert.doesNotMatch(exited.body, /private Grok stderr payload/, "Grok stderr values never enter assistant-visible or persisted diagnostics");
 } finally {

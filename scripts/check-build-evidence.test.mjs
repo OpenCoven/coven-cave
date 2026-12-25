@@ -429,8 +429,22 @@ test("evidence prefixes match every workflow family", () => {
     "Frontend bundle",
     "Frontend validation",
     "iOS build",
+    "Frontend API tests",
+  "PR checks",
     "Select validation",
   ].sort());
+});
+
+// Frontend build requires PR checks for a frontend change (#6803), so a
+// carried-forward PR checks success must be refused like any other lane's.
+for (const name of ["PR checks", "Frontend API tests"]) test(`${name} requires current head and attempt evidence`, () => {
+  assert.deepEqual(staleEvidence([job(name, { headSha: OTHER_HEAD })], context()), [
+    `${name} reported head ${OTHER_HEAD}; expected workflow head ${EXPECTED_HEAD}`,
+  ]);
+  const startedAt = "2026-08-29T09:00:00Z";
+  assert.deepEqual(staleEvidence([job(name, { startedAt })], context()), [
+    `${name} started ${startedAt} before the current attempt started ${ATTEMPT_STARTED_AT}`,
+  ]);
 });
 
 test("the workflow supplies same-domain head, timestamp, and exact base evidence", () => {
