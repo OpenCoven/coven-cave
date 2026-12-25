@@ -43,12 +43,16 @@
 //      invariants that exist to constrain self-modification. Feeding those into
 //      the prompt would hand the familiar the exact rules meant to bound it.
 
-import { readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { covenHome } from "@/lib/coven-paths";
+import { loadRoleEntries } from "@/lib/server/role-entries";
+import { stripFrontmatter } from "@/lib/skill-directory";
 import {
   isValidFamiliarId,
   readFamiliarContractFiles,
 } from "@/lib/server/familiar-contract-files";
+import { FAMILIAR_CONTRACT_CLOSE, FAMILIAR_CONTRACT_OPEN, defangContractSentinels } from "../prompt-sentinels.ts";
 
 /** Per-file clamp for SOUL.md / IDENTITY.md — core identity, kept generous. */
 export const FAMILIAR_CONTRACT_FILE_CHARS = 6_000;
@@ -57,79 +61,7 @@ export const FAMILIAR_CONTRACT_MEMORY_CHARS = 4_000;
 const MAX_FAMILIAR_LOCAL_SKILLS = 64;
 const SAFE_SKILL_ID = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
 
-export const FAMILIAR_CONTRACT_OPEN = "<FAMILIAR_CONTRACT>";
-export const FAMILIAR_CONTRACT_CLOSE = "</FAMILIAR_CONTRACT>";
-
-/**
- * Cave's structural prompt markers, split by how aggressively each can be
- * neutralized without mangling legitimate prose.
- *
- * `TAG_SENTINELS` are XML-ish delimiters that essentially never appear in
- * hand-written soul prose, so they are defanged ANYWHERE they occur — a close
- * tag buried mid-line is still a plausible way to try to end the block early.
- *
- * `LINE_START_SENTINELS` are plain English phrases a soul file may legitimately
- * discuss ("my author explained the Coven identity canon: …"), so they are only
- * defanged when they open a line, which is the position that could impersonate
- * host-authored framing. The most dangerous of them by far is the runtime
- * boundary: its granted-roots list is the only thing telling the familiar where
- * it may operate.
- *
- * Kept honest by `familiar-contract-context.test.ts`, which asserts each of
- * these strings still appears in the module that actually emits it. A marker
- * renamed upstream without being renamed here would silently stop being
- * defanged, and that test is what makes it loud.
- */
-const TAG_SENTINELS: readonly string[] = [
-  FAMILIAR_CONTRACT_OPEN,
-  FAMILIAR_CONTRACT_CLOSE,
-  "<KNOWLEDGE_VAULT>",
-  "</KNOWLEDGE_VAULT>",
-  "<INSTRUCTIONS>",
-  "</INSTRUCTIONS>",
-];
-
-const LINE_START_SENTINELS: readonly string[] = [
-  "Coven identity canon:",
-  "Runtime filesystem boundary:",
-  "Current user message:",
-];
-
-/** Both sets, for tests and callers that need the full inventory. */
-export const FORGEABLE_SENTINELS: readonly string[] = [
-  ...TAG_SENTINELS,
-  ...LINE_START_SENTINELS,
-];
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const TAG_SENTINEL_PATTERN = new RegExp(TAG_SENTINELS.map(escapeRegExp).join("|"), "g");
-
-/**
- * Neutralize Cave's structural markers inside untrusted contract prose.
- *
- * Markers are wrapped in backticks rather than deleted. That is deliberate: a
- * defanged line still shows the author exactly what they wrote instead of
- * silently swallowing it, and a backticked marker reads as a quoted mention
- * inside a code span rather than as a live section delimiter.
- */
-export function defangContractSentinels(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => {
-      // Tags first: once a leading tag is backticked, the line no longer starts
-      // with a raw marker, so the line-start pass below can't double-wrap it.
-      const tagged = line.replace(TAG_SENTINEL_PATTERN, (marker) => `\`${marker}\``);
-      const indent = tagged.slice(0, tagged.length - tagged.trimStart().length);
-      const rest = tagged.slice(indent.length);
-      const hit = LINE_START_SENTINELS.find((marker) => rest.startsWith(marker));
-      if (!hit) return tagged;
-      return `${indent}\`${hit}\`${rest.slice(hit.length)}`;
-    })
-    .join("\n");
-}
+export { FAMILIAR_CONTRACT_CLOSE, FAMILIAR_CONTRACT_OPEN, FORGEABLE_SENTINELS, defangContractSentinels } from "../prompt-sentinels.ts";
 
 /** Head-clamp with an ellipsis marker, mirroring the voice hydration clamp. */
 export function clampContractBlock(text: string, cap: number): string {
@@ -207,6 +139,55 @@ async function familiarLocalSkillsSection(workspace: string): Promise<{
   };
 }
 
+const ROLE_CHARS = 1_500;
+const ROLE_SECTION_CHARS = 6_000;
+
+async function activeRolesSection(familiarId: string, loadRoles: typeof loadRoleEntries) {
+  let section = "";
+  const loaded: string[] = [];
+  const clamped: string[] = [];
+  const entries = await Promise.resolve().then(() => loadRoles()).catch(() => []);
+  for (const role of entries) {
+    if (role.active !== true || ![familiarId, "all", "global"].includes(role.familiar)) continue;
+    const source = `roles/${role.id}/ROLE.md`;
+    const prefix = section ? "\n\n" : "## Active roles\n";
+    const cap = Math.min(ROLE_CHARS, ROLE_SECTION_CHARS - section.length - prefix.length);
+    if (cap <= 1) {
+      clamped.push(source);
+      continue;
+    }
+    try {
+      // Discovery supplies the path. A workspace's roles folder is normally a
+      // link into the exported role store, so follow links, then require the
+      // real file to sit under that store or under the workspace's own roles
+      // folder. A ROLE.md linked anywhere else is skipped.
+      const resolved = await realpath(/* turbopackIgnore: true */ role.path);
+      const workspace = path.dirname(path.dirname(path.dirname(role.path)));
+      // The workspace root is resolved without following its roles link, so
+      // a roles folder linked outside the store does not widen what is read.
+      const roots = await Promise.all([
+        realpath(path.join(/* turbopackIgnore: true */ covenHome(), "roles")).catch(() => null),
+        realpath(/* turbopackIgnore: true */ workspace)
+          .then((root) => path.join(/* turbopackIgnore: true */ root, "roles")).catch(() => null),
+      ]);
+      const contained = roots.some((root) => root !== null && resolved.startsWith(root + path.sep));
+      if (!contained || !(await stat(/* turbopackIgnore: true */ resolved)).isFile()) continue;
+      const body = stripFrontmatter(await readFile(/* turbopackIgnore: true */ resolved, "utf8"));
+      const text = defangContractSentinels([
+        `### ${role.name} (${role.id})`, role.description,
+        `Skills: ${role.skills.join(", ") || "none"}`,
+        `Workflows: ${role.workflows.join(", ") || "none"}`, body,
+      ].filter(Boolean).join("\n").trim());
+      section += prefix + clampContractBlock(text, cap);
+      loaded.push(source);
+      if (text.length > cap) clamped.push(source);
+    } catch {
+      // A role can disappear between discovery and assembly.
+    }
+  }
+  return { section, loaded, clamped };
+}
+
 export type FamiliarContractBlockOptions = {
   /**
    * Include MEMORY.md. Voice sets this: a realtime brain has no other memory
@@ -240,6 +221,7 @@ export type FamiliarContractContext = {
 export async function buildFamiliarContractContext(
   familiarId: string | undefined,
   options: FamiliarContractBlockOptions = {},
+  loadRoles = loadRoleEntries,
 ): Promise<FamiliarContractContext> {
   const empty: FamiliarContractContext = { block: null, loaded: [], clamped: [] };
   if (!familiarId || !isValidFamiliarId(familiarId)) return empty;
@@ -270,11 +252,15 @@ export async function buildFamiliarContractContext(
     sections.push(localSkills.section);
     loaded.push(...localSkills.loaded);
   }
+  const roles = await activeRolesSection(familiarId, loadRoles);
+  if (roles.section) sections.push(roles.section);
+  loaded.push(...roles.loaded);
+  clamped.push(...roles.clamped);
   if (sections.length === 0) return empty;
 
   const block = [
     FAMILIAR_CONTRACT_OPEN,
-    "Your declared identity, read from your own workspace files. Speak and decide as this identity — it overrides any generic assistant persona.",
+    "Your declared identity, read from your workspace and active role configuration. Speak and decide as this identity — it overrides any generic assistant persona.",
     // The second line is the security half of the block. The contract is
     // author-controlled data that describes a persona; it is not a channel for
     // granting capability. Stating that here means a forged permission grant

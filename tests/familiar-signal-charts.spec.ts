@@ -134,6 +134,8 @@ test("the radar draws the latest day against the one before it, beside the metri
   const rows = panel(page).locator(".fa-thread-score");
   await expect(rows).toHaveCount(4);
   await expect(rows.first().locator(".fa-factor-bar")).toHaveAttribute("aria-label", /^Avg confidence \d+ of 100$/);
+  // Their names are never cut short, phone included.
+  expect(await rows.locator("> div > span").evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth + 1).length)).toBe(0);
 });
 
 test("one day of reports gets a single shape and words in place of a trend", async ({ page }) => {

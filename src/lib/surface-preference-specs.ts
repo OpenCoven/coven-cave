@@ -68,8 +68,7 @@ export const surfacePreferenceSpecs = {
   board: {
     activeTab: enumSpec("board.activeTab", "tasks", ["tasks", "queue"] as const),
     viewMode: enumSpec("board.viewMode", "kanban", ["kanban", "table", "gantt"] as const),
-    groupBy: enumSpec("board.groupBy", "status", ["status", "familiar", "project"] as const),
-    ganttGroup: enumSpec("board.ganttGroup", "project", ["project", "task", "familiar"] as const),
+    ganttGroup: enumSpec("board.ganttGroup", "status", ["status", "task"] as const),
     tableSortKey: enumSpec("board.tableSortKey", "updatedAt", ["title", "status", "priority", "familiar", "lifecycle", "startDate", "endDate", "updatedAt"] as const),
     tableSortDir: enumSpec("board.tableSortDir", "desc", ["asc", "desc"] as const),
   },

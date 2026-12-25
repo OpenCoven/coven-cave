@@ -1,6 +1,6 @@
 {
   "name": "coven-cave",
-  "version": "0.5.25",
+  "version": "0.5.27",
   "private": true,
   "type": "module",
   "description": "Desktop control room for OpenCoven familiars, workflows, memory, and local agent sessions.",
@@ -15,6 +15,7 @@
     "url": "https://github.com/OpenCoven/coven-cave.git"
   },
   "scripts": {
+    "predev": "node scripts/build-folder-confirmation.mjs --if-available",
     "dev": "node --experimental-strip-types server.ts",
     "dev:app": "bash scripts/dev-app.sh",
     "release:preview": "node scripts/stamp-release.mjs --dry-run",
@@ -224,7 +225,7 @@
       "postcss@<8.5.23": "^8.5.26",
       "sharp": "0.35.5",
       "@opencoven/sdk-core": "file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz",
-      "vite@>=8.0.0 <8.1.6": "8.1.6",
+      "vite@>=8.0.0 <8.1.7": "8.1.7",
       "dompurify@<3.5.0": "3.5.0",
       "katex@<0.18.2": "0.18.2",
       "source-map-js@<1.2.2": "1.2.2",
@@ -250,10 +251,11 @@
       ]
     },
     "patchedDependencies": {
-      "@create-markdown/core@2.0.3": "patches/@create-markdown__core@2.0.3.patch"
+      "@create-markdown/core@2.0.3": "patches/@create-markdown__core@2.0.3.patch",
+      "next@16.4.5": "patches/next@16.4.5.patch"
     }
   },
   "optionalDependencies": {
-    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.3/opencoven-research-0.2.3.tgz"
+    "@opencoven/research": "https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz"
   }
 }

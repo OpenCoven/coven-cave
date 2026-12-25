@@ -8,6 +8,7 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const detail = read("./project-detail.tsx");
 const bits = read("./project-bits.tsx");
 const tabs = read("./project-tabs.tsx");
+const firstChat = read("./project-first-chat.tsx");
 const sheet = read("../../styles/projects-page.css");
 const tabsPrimitive = read("../ui/tabs.tsx");
 const tabsSheet = read("../../styles/page-tabs.css");
@@ -25,7 +26,11 @@ assert.match(sheet, /grid-template-columns: minmax\(0, 2fr\) minmax\(280px, 1fr\
 assert.doesNotMatch(sheet, /max-width: 1160px/);
 
 // #6838: one primary action; path and repo live behind Details.
-assert.equal((detail.match(/variant="primary"/g) ?? []).length, 2, "New task, plus the empty Chats tab's own action");
+assert.equal((detail.match(/variant="primary"/g) ?? []).length, 1, "New task");
+// The empty Chats tab's card brings its own (issue 7128): the start or the fix,
+// never both, and never primary in the Overview's row.
+assert.equal((firstChat.match(/variant=\{compact \? "secondary" : "primary"\}/g) ?? []).length, 2);
+assert.doesNotMatch(firstChat, /variant="primary"/);
 assert.match(detail, /aria-haspopup="dialog"/);
 assert.doesNotMatch(detail, /className="cave-projects__root"/, "no path in the header at rest");
 assert.match(detail, /aria-pressed=\{row\.pinned\}/);

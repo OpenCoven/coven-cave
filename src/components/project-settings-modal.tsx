@@ -15,12 +15,12 @@ import {
   useProjectImages,
 } from "@/lib/cave-project-images";
 import { ProjectAvatar } from "@/components/project-avatar";
+import { ProjectFolderStatus } from "@/components/project-folder-status";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { TextInput } from "@/components/ui/text-input";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { useCopy } from "@/lib/use-copy";
 import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 
 const SAVE_FORM_ID = "project-settings-form";
@@ -31,8 +31,9 @@ const SAVE_FORM_ID = "project-settings-form";
  * project, ties it to a GitHub repository (any spelling normalizeGitHubRepoUrl
  * understands; the canonical https link persists via updateRepoUrl), and removes
  * it from the registry (with a two-step confirm; the DELETE cascade revokes the
- * project's grants server-side). Confirm folder pins the project to the folder
- * its root resolves to now; Chat refuses to start outside that folder (#6215).
+ * project's grants server-side). The folder row checks where the folder is and
+ * offers to confirm it only when that changed (#7130); Chat refuses to start
+ * outside the confirmed folder (#6215).
  * All writes go through PUT/DELETE /api/projects/[id] via the caller's
  * useProjects handlers.
  *
@@ -73,7 +74,6 @@ export function ProjectSettingsModal({
   const [removingIcon, setRemovingIcon] = useState(false);
   const [iconError, setIconError] = useState<string | null>(null);
   const [confirmingRoot, setConfirmingRoot] = useState(false);
-  const [rootError, setRootError] = useState<string | null>(null);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const repoRef = useRef<HTMLInputElement>(null);
@@ -83,7 +83,6 @@ export function ProjectSettingsModal({
 
   const projectImages = useProjectImages();
   const { announce } = useAnnouncer();
-  const { copied, copy } = useCopy();
 
   // Re-seed the fields whenever a (different) project opens the sheet. Keyed on
   // the id alone: saving a new name updates the project while the sheet is
@@ -104,7 +103,6 @@ export function ProjectSettingsModal({
     setRemovingIcon(false);
     setIconError(null);
     setConfirmingRoot(false);
-    setRootError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
@@ -141,7 +139,6 @@ export function ProjectSettingsModal({
   const iconBusy = generatingIcon || removingIcon;
   const busy = saving || deleting || iconBusy || confirmingRoot;
   const folderPin = project.rootRealpath?.trim() || null;
-  const pinnedElsewhere = folderPin !== null && normalizeProjectRoot(folderPin) !== normalizeProjectRoot(project.root);
 
   const save = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -218,22 +215,17 @@ export function ProjectSettingsModal({
     announce("Project icon removed.");
   };
 
-  const confirmRoot = async () => {
-    if (busy || !onConfirmRoot) return;
-    setConfirmingRoot(true);
-    setRootError(null);
-    const result = await onConfirmRoot(project.id);
-    setConfirmingRoot(false);
-    if (!result.ok) {
-      const message = result.error === "root does not exist"
-        ? "Couldn’t confirm the folder: it no longer exists. Choose the project’s folder again."
-        : `Couldn’t confirm the folder: ${result.error}`;
-      setRootError(message);
-      announce(message, "assertive");
-      return;
-    }
-    announce("Folder confirmed.");
-  };
+  // The window stays put while the Touch ID prompt is open.
+  const confirmRoot = onConfirmRoot
+    ? async (id: string) => {
+        setConfirmingRoot(true);
+        try {
+          return await onConfirmRoot(id);
+        } finally {
+          setConfirmingRoot(false);
+        }
+      }
+    : undefined;
 
   const remove = async () => {
     if (busy || !onDelete) return;
@@ -253,38 +245,19 @@ export function ProjectSettingsModal({
     }
   };
 
-  const folderSection = onConfirmRoot ? (
-    <section className="project-settings__folder" data-confirmed={folderPin ? true : undefined} aria-label="Project folder">
-      <Icon name={folderPin ? "ph:seal-check" : "ph:warning-circle"} width={16} aria-hidden className="project-settings__folder-icon" />
-      <div className="project-settings__text">
-        <span className="project-settings__title">{folderPin ? "Folder confirmed" : "Folder not confirmed"}</span>
-        <p className="project-settings__hint">
-          {!folderPin ? (
-            "Chats can’t start in this project until you confirm its folder with Touch ID."
-          ) : pinnedElsewhere ? (
-            <>
-              Chats start only inside <code className="project-settings__path">{folderPin}</code>. If you moved this
-              folder on purpose, confirm it again with Touch ID.
-            </>
-          ) : (
-            "Chats start only inside this folder. Moved it on purpose? Confirm it again with Touch ID."
-          )}
-        </p>
-        {rootError ? (
-          <p className="project-settings__error" role="alert">{rootError}</p>
-        ) : null}
-      </div>
-      <Button
-        variant={folderPin ? "ghost" : "primary"}
-        size="sm"
-        loading={confirmingRoot}
-        disabled={saving || deleting || iconBusy}
-        onClick={() => void confirmRoot()}
-      >
-        {folderPin ? "Confirm again" : "Confirm folder"}
-      </Button>
-    </section>
-  ) : null;
+  const folderSection = (
+    <ProjectFolderStatus
+      key={project.id}
+      project={project}
+      onConfirm={confirmRoot}
+      disabled={saving || deleting || iconBusy}
+    />
+  );
+  const repoHint = repoChanged && !trimmedRepo
+    ? "Saving unlinks the repository."
+    : repoChanged && normalizedRepo
+      ? `Saving links ${gitHubRepoSlug(normalizedRepo)}.`
+      : undefined;
 
   return (
     <Modal
@@ -323,68 +296,57 @@ export function ProjectSettingsModal({
             <span className="project-settings__avatar" data-busy={generatingIcon || undefined} aria-busy={generatingIcon || undefined}>
               <ProjectAvatar name={project.name} root={project.root} size="xl" expandable />
             </span>
-            <div className="project-settings__text">
-              <span className="project-settings__title">Project icon</span>
-              <p className="project-settings__hint">
-                {generatingIcon
-                  ? `Drawing “${iconName}”…`
-                  : hasIcon
-                    ? `Regenerate to draw “${iconName}” again. Icons save right away.`
-                    : `Generate an icon that depicts “${iconName}”. Icons save right away.`}
-              </p>
+            <div className="project-settings__who">
+              {onRename ? (
+                <Field label="Name" error={showErrors ? nameError : null}>
+                  <TextInput
+                    ref={nameRef}
+                    value={nameDraft}
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setNameDraft(event.target.value);
+                      setError(null);
+                    }}
+                  />
+                </Field>
+              ) : (
+                <span className="project-settings__name">{project.name}</span>
+              )}
+              <div className="project-settings__actions">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leadingIcon="ph:sparkle"
+                  title={`Draws “${iconName}”. Icons save right away.`}
+                  loading={generatingIcon}
+                  disabled={saving || deleting || removingIcon || confirmingRoot}
+                  onClick={() => void generateIcon()}
+                >
+                  {hasIcon ? "Regenerate icon" : "Generate icon"}
+                </Button>
+                {hasIcon ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void removeIcon()}
+                    loading={removingIcon}
+                    disabled={saving || deleting || generatingIcon || confirmingRoot}
+                  >
+                    Remove icon
+                  </Button>
+                ) : null}
+                {generatingIcon ? <span className="project-settings__hint">{`Drawing “${iconName}”…`}</span> : null}
+              </div>
               {iconError ? (
                 <p className="project-settings__error" role="alert">{iconError}</p>
               ) : null}
             </div>
-            <div className="project-settings__actions">
-              <Button
-                variant="secondary"
-                size="sm"
-                leadingIcon="ph:sparkle"
-                loading={generatingIcon}
-                disabled={saving || deleting || removingIcon || confirmingRoot}
-                onClick={() => void generateIcon()}
-              >
-                {hasIcon ? "Regenerate icon" : "Generate icon"}
-              </Button>
-              {hasIcon ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void removeIcon()}
-                  loading={removingIcon}
-                  disabled={saving || deleting || generatingIcon || confirmingRoot}
-                >
-                  Remove icon
-                </Button>
-              ) : null}
-            </div>
           </section>
-
-          {onRename ? (
-            <Field label="Name" description="Shown in the session rail and on tasks." error={showErrors ? nameError : null}>
-              <TextInput
-                ref={nameRef}
-                value={nameDraft}
-                autoComplete="off"
-                onChange={(event) => {
-                  setNameDraft(event.target.value);
-                  setError(null);
-                }}
-              />
-            </Field>
-          ) : null}
 
           <Field
             label="GitHub repository"
             optional
-            description={
-              repoChanged && !trimmedRepo
-                ? "Saving unlinks the repository."
-                : repoChanged && normalizedRepo
-                  ? `Saving links ${gitHubRepoSlug(normalizedRepo)}.`
-                  : "Ties this project to a repository. Leave empty to unlink."
-            }
+            description={repoHint}
             error={showErrors ? repoError : null}
           >
             <TextInput
@@ -426,22 +388,7 @@ export function ProjectSettingsModal({
           {error ? <p className="project-settings__error" role="alert">{error}</p> : null}
         </form>
 
-        <div className="project-settings__where">
-          <span className="project-settings__label">Folder</span>
-          <div className="project-settings__root">
-            <code className="project-settings__path" title={project.root}>{project.root}</code>
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon={copied ? "ph:check" : "ph:copy"}
-              aria-label={copied ? "Folder path copied" : "Copy folder path"}
-              onClick={() => copy(project.root)}
-            >
-              {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
-          {folderPin ? folderSection : null}
-        </div>
+        {folderPin ? <div className="project-settings__where">{folderSection}</div> : null}
 
         {onDelete ? (
           <section
@@ -449,36 +396,37 @@ export function ProjectSettingsModal({
             data-armed={confirmingDelete || undefined}
             aria-label="Remove project"
           >
-            <div className="project-settings__text">
-              <span className="project-settings__title">
-                {confirmingDelete ? `Remove ${project.name} from Cave?` : "Remove from Cave"}
-              </span>
-              <p className="project-settings__hint">
-                Unregisters the project and revokes its access grants. The folder on disk is untouched.
-              </p>
-              {deleteError ? <p className="project-settings__error" role="alert">{deleteError}</p> : null}
-            </div>
             {confirmingDelete ? (
-              <div className="project-settings__actions">
-                <Button ref={keepRef} variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)} disabled={deleting}>
-                  Keep project
-                </Button>
-                <Button variant="danger" size="sm" leadingIcon="ph:trash" loading={deleting} onClick={() => void remove()}>
-                  Remove project
-                </Button>
-              </div>
+              <>
+                <div className="project-settings__text">
+                  <span className="project-settings__title">{`Remove ${project.name} from Cave?`}</span>
+                  <p className="project-settings__hint">
+                    Unregisters the project and revokes its access grants. The folder on disk is untouched.
+                  </p>
+                </div>
+                <div className="project-settings__actions">
+                  <Button ref={keepRef} variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)} disabled={deleting}>
+                    Keep project
+                  </Button>
+                  <Button variant="danger" size="sm" leadingIcon="ph:trash" loading={deleting} onClick={() => void remove()}>
+                    Remove project
+                  </Button>
+                </div>
+              </>
             ) : (
               <Button
                 ref={removeRef}
-                variant="danger-ghost"
+                variant="ghost"
                 size="sm"
                 leadingIcon="ph:trash"
+                className="project-settings__remove"
                 onClick={() => void remove()}
                 disabled={busy}
               >
                 Remove project
               </Button>
             )}
+            {deleteError ? <p className="project-settings__error" role="alert">{deleteError}</p> : null}
           </section>
         ) : null}
       </div>

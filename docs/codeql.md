@@ -1,7 +1,9 @@
 # CodeQL
 
 CodeQL runs from `.github/workflows/codeql.yml` (#6808) on each push to
-`main` and weekly, scanning all five languages (Actions, C/C++,
+`main` (dynamically scanning only the languages touched in the push via
+`scripts/codeql-languages.mjs`, failing closed to all five when the diff cannot
+be resolved) and weekly across all five languages (Actions, C/C++,
 JavaScript/TypeScript, Python, Rust). It runs nothing on pull requests (Val,
 9 December 2026), so a finding in a change surfaces on `main` after it merges,
 in Security → Code scanning, rather than on the pull request. It is advisory:

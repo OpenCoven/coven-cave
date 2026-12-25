@@ -67,7 +67,7 @@ assert.match(
 const mainChat = workspace.match(/<ChatSurface\b[\s\S]*?\n      \/>/)?.[0] ?? "";
 assert.match(
   mainChat,
-  /onOpenUrl=\{\(url\) => \{\s*shellRef\.current\?\.dismissNavMobile\(\);\s*openUrlInApp\(url\);\s*\}\}/,
+  /onOpenUrl=\{openChatLinkBeside\}/,
   "main Chat dismisses mobile navigation before opening the badge through the GitHub-aware opener",
 );
 

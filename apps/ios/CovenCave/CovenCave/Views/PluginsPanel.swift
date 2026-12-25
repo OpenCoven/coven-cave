@@ -207,7 +207,7 @@ struct PluginsPanel: View {
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
         .buttonStyle(.plain)
-        .disabled(mutating.contains(plugin.id) || !plugin.available || desktopManaged)
+        .disabled(mutating.contains(plugin.id) || !plugin.canChangeInstallation || desktopManaged)
         .accessibilityLabel(
             desktopManaged
                 ? "Manage \(plugin.displayName) on desktop"
@@ -350,6 +350,13 @@ private struct MarketplacePluginDetailView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if let withdrawn = plugin.withdrawn {
+                    detailSection("Withdrawn") {
+                        Text(withdrawn.reason)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
                 if isDesktopManaged(plugin) {
                     detailSection("Installation") {
                         Label(
@@ -421,7 +428,7 @@ private struct MarketplacePluginDetailView: View {
                     }
                 }
                 .buttonStyle(.bordered)
-                .disabled(busy || !plugin.available || isDesktopManaged(plugin))
+                .disabled(busy || !plugin.canChangeInstallation || isDesktopManaged(plugin))
 
                 Button(action: { tryInChat(plugin) }) {
                     Label("Try in chat", systemImage: "bubble.left.fill")
@@ -447,7 +454,7 @@ private struct MarketplacePluginDetailView: View {
 
     private var installActionLabel: String {
         if isDesktopManaged(plugin) { return "Desktop only" }
-        if !plugin.available { return "Unavailable" }
+        if !plugin.canChangeInstallation { return "Unavailable" }
         return plugin.installed ? "Remove" : "Add"
     }
 

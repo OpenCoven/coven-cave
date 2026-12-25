@@ -196,7 +196,7 @@
   align-items: center;
   height: var(--space-5);
   padding: 0 var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--tone) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--tone) 38%, var(--border-hairline));
   border-radius: var(--radius-pill);
   background: color-mix(in oklch, var(--tone) 12%, transparent);
   color: var(--tone);

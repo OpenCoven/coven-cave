@@ -65,6 +65,11 @@ export const MIRRORED_LAYER_STYLE_PROPERTIES = [
   "fontStyle",
   "fontVariant",
   "fontStretch",
+  // The text box turns both off (cave-composer.css): WebKit shapes each painted
+  // run on its own, so a kerned pair split across two runs came out wider in
+  // the layer, and a nearly full line wrapped one word early.
+  "fontKerning",
+  "fontVariantLigatures",
   "lineHeight",
   "letterSpacing",
   "wordSpacing",
@@ -84,6 +89,20 @@ export const MIRRORED_LAYER_STYLE_PROPERTIES = [
 
 /** Line-box drift we tolerate before disabling the layer, in CSS pixels. */
 export const LAYER_ALIGNMENT_TOLERANCE_PX = 1;
+
+/**
+ * The drift to tolerate for a draft of this height.
+ *
+ * Browsers lay lines out in 1/64px steps, and a text box and a div round a
+ * fractional line height differently: 180 identical lines measured 2px apart in
+ * WebKit. So the allowance grows by one step per line, and stops at a quarter
+ * of a line, because a real divergence is a whole line at any length.
+ */
+export function composerLayerTolerance(scrollHeight: number, lineHeight: number): number {
+  if (!Number.isFinite(lineHeight) || lineHeight <= 0) return LAYER_ALIGNMENT_TOLERANCE_PX;
+  const rounding = scrollHeight / lineHeight / 64;
+  return Math.max(LAYER_ALIGNMENT_TOLERANCE_PX, Math.min(LAYER_ALIGNMENT_TOLERANCE_PX + rounding, lineHeight / 4));
+}
 
 /** Advance-width drift we tolerate on the italic probe, in CSS pixels. */
 export const METRIC_PROBE_TOLERANCE_PX = 0.5;

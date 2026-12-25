@@ -451,6 +451,22 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.quick-chat-overlay__speed {
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.quick-chat-overlay__speed .chat-speed {
+  padding: var(--space-2) var(--space-3);
+}
+
+.quick-chat-overlay__speed .chat-speed__note {
+  max-width: none;
+}
+
+.quick-chat-overlay__speed--notice {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
 /* Quick Chat details shared by the tray and notch panes (#6421).
  * Component-imported by quick-chat-controls.tsx, after cave-composer.css, so
  * only /quick-chat pays for it and its overrides land later in the cascade. */

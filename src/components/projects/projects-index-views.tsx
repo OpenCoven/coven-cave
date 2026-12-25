@@ -7,7 +7,6 @@ import { ProjectAvatar } from "@/components/project-avatar";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
-import { Sparkline } from "@/components/ui/sparkline";
 import { Icon } from "@/lib/icon";
 import type { CaveProject } from "@/lib/cave-projects-types";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -23,7 +22,6 @@ import {
   type AccessCell,
   type GridPosition,
 } from "@/lib/projects/project-access-matrix";
-import { chatActivitySummary, chatBucketLabels } from "@/lib/projects/project-stats";
 import {
   PINNED_SECTION_KEY,
   sectionNamePeek,
@@ -95,7 +93,6 @@ function SortHeader({
 /** Dense rows: one project per line, with sortable columns. */
 export function ProjectsRowsView({
   rows,
-  total,
   sort,
   now,
   onSort,
@@ -107,14 +104,12 @@ export function ProjectsRowsView({
   onTogglePin,
 }: SharedViewProps & {
   rows: readonly IndexRow[];
-  total: number;
   sort: IndexSort;
   now: number;
   onSort: (key: IndexSortKey) => void;
   /** The open button of each row, in order, for arrow-key movement. */
   rowRefs: RefObject<Array<HTMLButtonElement | null>>;
 }) {
-  const labels = useMemo(() => chatBucketLabels(now), [now]);
   return (
     <div className="cave-projects__rows">
       <div className="cave-projects__table" role="table" aria-label="Projects" aria-rowcount={rows.length + 1}>
@@ -123,7 +118,6 @@ export function ProjectsRowsView({
             <SortHeader label="Project" sortKey="name" sort={sort} onSort={onSort} />
             <span role="columnheader" className="cave-projects__col-wide">Familiars</span>
             <SortHeader label="Tasks" sortKey="tasks" sort={sort} onSort={onSort} className="cave-projects__col-wide" />
-            <span role="columnheader" className="cave-projects__col-wide">Chats · 14d</span>
             <span role="columnheader">Status</span>
             <SortHeader label="Last active" sortKey="recent" sort={sort} onSort={onSort} className="cave-projects__col-wide" />
             <span role="columnheader"><span className="sr-only">Pin</span></span>
@@ -132,7 +126,6 @@ export function ProjectsRowsView({
         <div role="rowgroup" className="cave-projects__row-list">
           {rows.map((row, index) => {
             const { project, stats } = row;
-            const points = stats.chatBuckets.map((value, bucket) => ({ label: labels[bucket] ?? "", value }));
             return (
               <div
                 key={project.id}
@@ -150,26 +143,22 @@ export function ProjectsRowsView({
                       name={project.name}
                       onOpen={() => onOpen(project.id)}
                     />
-                    <span className="cave-projects__root" title={project.root}>{row.displayRoot}</span>
+                    <span className="cave-projects__root" title={project.root}>{row.shortRoot}</span>
                   </span>
                 </span>
                 <span role="cell" className="cave-projects__col-wide">
                   <FamiliarStack entries={accessByProject.get(project.id) ?? NO_ACCESS} />
                 </span>
                 <span role="cell" className="cave-projects__col-wide cave-projects__cell-tasks">
+                  {/* Only what has happened: no count and no empty bar without open tasks (issue 7164). */}
                   {tasksUnavailable ? (
                     <span className="cave-projects__muted">Tasks unavailable</span>
-                  ) : (
+                  ) : stats.open > 0 ? (
                     <>
                       <span className="cave-projects__task-summary">{taskSummary(stats)}</span>
                       <TaskBar tasks={stats.tasks} />
                     </>
-                  )}
-                </span>
-                <span role="cell" className="cave-projects__col-wide">
-                  <span className="cave-projects__spark" role="img" aria-label={chatActivitySummary(stats)}>
-                    <Sparkline points={points} color="var(--accent-presence)" height={24} />
-                  </span>
+                  ) : null}
                 </span>
                 <span role="cell">
                   <ProjectStatusLabel status={row.status} />
@@ -185,14 +174,6 @@ export function ProjectsRowsView({
           })}
         </div>
       </div>
-      <footer className="cave-projects__footer">
-        <span className="cave-projects__keys" aria-hidden>
-          <kbd>/</kbd> filter · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>↵</kbd> open · <kbd>N</kbd> new project · <kbd>esc</kbd> clear
-        </span>
-        <span className="cave-projects__count">
-          {rows.length} of {total} project{total === 1 ? "" : "s"}
-        </span>
-      </footer>
     </div>
   );
 }
@@ -242,7 +223,11 @@ export function ProjectsGridView({
               <ul className="cave-projects__cards">
                 {section.rows.map((row) => {
                   const { project, stats } = row;
-                  const chats = `${stats.chats} chat${stats.chats === 1 ? "" : "s"}`;
+                  // Counts only when there is something to count (issue 7164).
+                  const meta = [
+                    !tasksUnavailable && stats.open > 0 ? `${stats.open} open` : null,
+                    stats.chats > 0 ? `${stats.chats} chat${stats.chats === 1 ? "" : "s"}` : null,
+                  ].filter(Boolean).join(" · ");
                   return (
                     <li
                       key={`${section.key === PINNED_SECTION_KEY ? "pin-" : ""}${project.id}`}
@@ -253,7 +238,7 @@ export function ProjectsGridView({
                         <ProjectAvatar name={project.name} root={project.root} color={project.color} size="lg" />
                         <span className="cave-projects__name-block">
                           <OpenProjectButton name={project.name} onOpen={() => onOpen(project.id)} />
-                          <span className="cave-projects__root" title={project.root}>{row.displayRoot}</span>
+                          <span className="cave-projects__root" title={project.root}>{row.shortRoot}</span>
                         </span>
                         <PinButton
                           name={project.name}
@@ -262,12 +247,10 @@ export function ProjectsGridView({
                           onToggle={() => onTogglePin(project.id)}
                         />
                       </div>
-                      <HeatStrip stats={stats} />
+                      {stats.recentChats > 0 ? <HeatStrip stats={stats} /> : null}
                       <div className="cave-projects__card-foot">
                         <FamiliarStack entries={accessByProject.get(project.id) ?? NO_ACCESS} size="md" />
-                        <span className="cave-projects__card-meta">
-                          {tasksUnavailable ? chats : `${stats.open} open · ${chats}`}
-                        </span>
+                        {meta ? <span className="cave-projects__card-meta">{meta}</span> : null}
                         <ProjectStatusLabel status={row.status} />
                       </div>
                     </li>

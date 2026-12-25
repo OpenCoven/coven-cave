@@ -198,7 +198,7 @@ const RenownCard = memo(function RenownCard({
  * is evidence for what this column asserts.
  *
  * Collapsing swaps it for a 64px rail of the same signals (avatar, trust score,
- * an attention badge, the two deep-dive entries) so the stage can take the
+ * an attention badge) so the stage can take the
  * width back without the reader losing the familiar's state.
  */
 export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
@@ -215,8 +215,6 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
   refreshing,
   onOpenTrust,
   onOpenRenown,
-  onOpenSignals,
-  onOpenModel,
   onAction,
   onReviewContract,
   onExpandContract,
@@ -236,8 +234,6 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
   refreshing: boolean;
   onOpenTrust: () => void;
   onOpenRenown: () => void;
-  onOpenSignals: () => void;
-  onOpenModel: () => void;
   onAction: (request: SelfHealRequest) => void;
   onReviewContract: () => void;
   onExpandContract: () => void;
@@ -300,30 +296,6 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
             </span>
           </span>
         ) : null}
-        <CovenButton
-          variant="ghost"
-          density="compact"
-          size="icon"
-          type="button"
-          className="fa-icon-btn fa-icon-btn--accent focus-ring"
-          onClick={onOpenSignals}
-          title="Thread signals"
-          aria-label="Thread signals"
-        >
-          <Icon name="ph:waveform-bold" width={14} aria-hidden />
-        </CovenButton>
-        <CovenButton
-          variant="ghost"
-          density="compact"
-          size="icon"
-          type="button"
-          className="fa-icon-btn fa-icon-btn--accent focus-ring"
-          onClick={onOpenModel}
-          title="Model performance"
-          aria-label="Model performance"
-        >
-          <Icon name="ph:thumbs-up" width={14} aria-hidden />
-        </CovenButton>
         {onRefresh ? (
           <CovenButton
             variant="ghost"

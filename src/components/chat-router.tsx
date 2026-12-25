@@ -13,6 +13,7 @@ import { ChatSplitHost, CHAT_SPLIT_PANE_ATTR, type ChatSplitTile } from "@/compo
 import { NewChatLaunch } from "@/components/new-chat-launch";
 import { FamiliarChatoutCodexSurface } from "@/components/familiar-chatout-codex";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
+import { navigationHistory } from "@/lib/surface-history";
 import { caveChatoutCodex } from "@/lib/feature-flags";
 import { useIsMobile } from "@/lib/use-viewport";
 import {
@@ -58,6 +59,7 @@ import { shouldRouterPromoteSession } from "@/lib/chat-router-promotion";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { SessionRemovalReason } from "@/lib/chat-session-removal";
+import { useUnlistedChatRow } from "@/lib/use-unlisted-chat-row";
 import { blankChatProjectRoot, retainOpenChatSession, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 
 type View =
@@ -322,6 +324,19 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // only (enableSplitPanes), never mobile, never the Codex surface.
   const enableSplit = enableSplitPanes && !isMobile && !caveChatoutCodex();
   const retainedSessionRef = useRef<SessionRow | null>(null);
+  /** The chat this router itself just started: the next list read has it. */
+  const startedHereRef = useRef<string | null>(null);
+  // An archived chat is never in `sessions`; its own row supplies its project.
+  const unlistedSession = useUnlistedChatRow(
+    sessionsLoaded === false
+      || activeSessionId === startedHereRef.current
+      || retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId)
+      ? null
+      : activeSessionId,
+  );
+  if (unlistedSession && unlistedSession.id === activeSessionId && retainedSessionRef.current?.id !== activeSessionId) {
+    retainedSessionRef.current = unlistedSession;
+  }
   const activeSession = retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId);
   retainedSessionRef.current = activeSession;
   // Archived familiars stay reachable from Familiar Studio Lifecycle so users
@@ -364,6 +379,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   }, [view, openedChatKey, openedFamiliarId, visibleFamiliars, onChatFamiliarOpened]);
   // A new chat getting its session id is the same chat, not another opening.
   const carryReportedChat = (newSessionId: string) => {
+    startedHereRef.current = newSessionId;
     if (reportedChatKeyRef.current?.startsWith("compose:")) reportedChatKeyRef.current = newSessionId;
   };
   const {
@@ -425,8 +441,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // the popstate listener). History semantics: opening a chat *pushes* an
   // entry — browser Back returns to the list; switching chats and session
   // promotion are view changes through this same effect. Returning to the
-  // list *replaces* — the hash is cleared without growing the stack, so a
-  // direct deep-link entry isn't trapped behind a synthetic entry.
+  // list *replaces* the address, so a direct deep-link entry isn't trapped
+  // behind a synthetic one. It is still a move: the arrows return to the chat.
   const hashSyncedOnceRef = useRef(false);
   useEffect(() => {
     if (!syncUrlHash || typeof window === "undefined") return;
@@ -437,7 +453,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       const next = `#chat-${encodeURIComponent(view.sessionId)}`;
       if (hash !== next) {
         pushHistoryUrl(next);
-        window.dispatchEvent(new Event("cave:chat-history-push"));
+        navigationHistory().visit("chat", view.sessionId, { pushed: true });
       }
       return;
     }
@@ -446,7 +462,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     if (isFirstRun) return;
     if (hash.startsWith("#chat-")) {
       replaceHistoryUrl(window.location.pathname + window.location.search);
-      window.dispatchEvent(new Event("cave:chat-history-replace"));
+      navigationHistory().visit("chat");
     }
   }, [syncUrlHash, view]);
 
@@ -819,7 +835,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         <div className="flex items-center gap-2">
           <button
             onClick={() => requestSummonFamiliar()}
-            className="rounded-md bg-[var(--accent-presence)] px-3 py-1.5 text-[length:var(--text-sm)] font-medium text-[var(--bg-base)] hover:opacity-90"
+            className="cave-action-primary rounded-md px-3 py-1.5 text-[length:var(--text-sm)] font-medium"
           >
             Summon a familiar
           </button>
@@ -889,6 +905,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         sessions={browseSessions}
         pendingProjectRoot={pendingProjectRoot}
         onRequestActor={onRequestNewChat}
+        onSeeAll={() => setView({ kind: "list" })}
         onPick={(familiarId) => {
           const next = selectFamiliarForChat(familiarId);
           setView({

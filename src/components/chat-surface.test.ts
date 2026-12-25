@@ -121,7 +121,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurface,
-  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{\s*selectScope\("conversation"\);\s*window\.setTimeout\(\(\) => \{\s*routerRef\.current\?\.goToList\(\);[\s\S]*?\}, 0\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
+  /const toggleGroupChat = useCallback\(\(trigger\?: HTMLElement \| null\) => \{\s*if \(scopeRef\.current === "coven"\) \{[\s\S]*?setScope\("conversation"\);\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "chat" \} \}\)\);\s*\} else selectScope\("conversation"\);\s*withRouter\(\(router\) => \{\s*router\.goToList\(\);[\s\S]*?\}\);\s*return;\s*\}\s*window\.dispatchEvent\(new CustomEvent\("cave:navigate-mode", \{ detail: \{ mode: "groupchat" \} \}\)\);/,
   "Group is a toggle: it opens through workspace history, and pressed again it returns to the chat list (the Chats tab's old job)",
 );
 assert.equal(
@@ -183,14 +183,14 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /scopeHistoryId = "chat:scope"[\s\S]*?id:\s*scopeHistoryId/,
-  "ChatSurface keeps its scope as a navigation level: leaving Group with the Group button records an entry, so Back returns to Group",
+  /MAIN_SCOPE_HISTORY_ID = "chat:scope"[\s\S]*?scopeHistoryId = MAIN_SCOPE_HISTORY_ID[\s\S]*?id:\s*scopeHistoryId/,
+  "ChatSurface keeps its scope as a navigation level, so Back returns to the scope a chat was left on",
 );
 
 assert.equal(
   chatSurface.match(/selectScope\(/g)?.length,
   1,
-  "leaving Group is the one user-initiated scope change that records an entry; every handoff uses showScope",
+  "leaving Group in a pane beside the page is the one scope change that records a step; the page itself is recorded by the Workspace",
 );
 
 assert.doesNotMatch(

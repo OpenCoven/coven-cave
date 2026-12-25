@@ -5,22 +5,23 @@ import { useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { TextArea } from "@/components/ui/text-area";
 import { Button } from "@/components/ui/button";
+import { AUTHOR_CHECK_FAILED, AUTHOR_OLDER_THAN_RECORDS, AUTHOR_TEXT_DIFFERS, AUTHOR_UNCONFIRMED, authorConfirmed } from "@/lib/reply-authorship";
 import type { ReplyCheck } from "@/lib/server/reply-attribution";
 
 export async function describeReply(result: ReplyCheck & { textDigest?: string }, text: string) {
-  if (result.label === "unverified_historical_text") return "Historical text · Unverified";
-  if (!("speaker" in result) || typeof result.speaker !== "string" || !result.speaker.trim()) return "Unverified";
+  if (result.label === "unverified_historical_text") return AUTHOR_OLDER_THAN_RECORDS;
+  if (!("speaker" in result) || typeof result.speaker !== "string" || !result.speaker.trim()) return AUTHOR_UNCONFIRMED;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
-  if (hex !== result.textDigest) return "Unverified";
-  const run = result.runCompleted === true ? " · Run completion verified" : "";
+  if (hex !== result.textDigest) return AUTHOR_TEXT_DIFFERS;
+  const run = result.runCompleted === true ? " · the run that wrote it finished" : "";
   switch (result.label) {
     case "direct_quotation": return "Verified quotation from " + result.speaker + run;
     case "attributed_summary": return "Verified summary from " + result.speaker + run;
     case "isolated_session_output": return "Verified isolated session output from " + result.speaker + run;
     case "represented_role": return typeof result.role === "string" && result.role.trim()
-      ? result.speaker + " speaking as " + result.role + run : "Unverified";
-    default: return "Unverified";
+      ? result.speaker + " speaking as " + result.role + run : AUTHOR_UNCONFIRMED;
+    default: return AUTHOR_UNCONFIRMED;
   }
 }
 
@@ -37,7 +38,7 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
   const current = check?.sessionId === sessionId && check.turnId === turnId && check.text === text ? check : null;
   async function inspect() {
     setCheck({ sessionId, turnId, text, description: "" });
-    let description = "Unverified";
+    let description = AUTHOR_CHECK_FAILED;
     let citation: string | undefined;
     let pending: Proposal | undefined;
     try {
@@ -45,13 +46,13 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
       if (response.ok) {
         const result = await response.json();
         description = await describeReply(result, text);
-        if (description !== "Unverified" && ["direct_quotation", "represented_role"].includes(result.label)
+        if (authorConfirmed(description) && ["direct_quotation", "represented_role"].includes(result.label)
             && result.canContinue === true && typeof result.citation === "string") citation = result.citation;
         if (citation && typeof result.pending?.id === "string" && typeof result.pending.prompt === "string") {
           pending = result.pending;
         }
       }
-    } catch { /* Offline and incompatible servers cannot establish authorship. */ }
+    } catch { /* No answer: the check failed, which says nothing about the author. */ }
     setCheck({ sessionId, turnId, text, description, citation, pending });
   }
   async function send(prompt: string, decision?: "approve" | "decline") {
@@ -81,7 +82,7 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
   return (
     <div className="cave-reply-source">
       <Button size="xs" variant="ghost" loading={current?.description === ""} disabled={sending} onClick={inspect}>
-        {current ? "Check again" : "Check reply source"}
+        {current ? "Check again" : "Check who wrote this"}
       </Button>
       <span role="status">{current?.description}</span>
       {current?.pending && (

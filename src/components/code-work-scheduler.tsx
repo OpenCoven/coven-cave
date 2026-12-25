@@ -37,6 +37,10 @@
  * The session list is fetched here rather than taken from the room's context:
  * that context is familiar-scoped, and a lane strip built from it would report
  * "idle" for every familiar whose sessions were never fetched.
+ *
+ * Two polls, because the two halves cost different things. The queue and gates
+ * spend the user's shared GitHub budget, so they are read once a minute. The
+ * lanes read only local state, and a minute-old "running" would be wrong.
  */
 
 import "@/styles/globals/surface-work-scheduler.css";
@@ -51,6 +55,7 @@ import { Icon } from "@/lib/icon";
 import { relativeTime } from "@/lib/relative-time";
 import { useMinuteTick } from "@/lib/use-minute-tick";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { queueReadAtMs } from "@/lib/work-queue";
 import {
   PRIORITY_BANDS,
   UNASSIGNED_LANE_KEY,
@@ -72,7 +77,8 @@ import {
 } from "@/lib/work-scheduler";
 import type { Familiar, SessionRow } from "@/lib/types";
 
-const POLL_MS = 8000;
+const GITHUB_POLL_MS = 60_000;
+const LOCAL_POLL_MS = 8_000;
 const RAIL_TABS = ["gates", "history", "issue"] as const;
 type RailTab = (typeof RAIL_TABS)[number];
 
@@ -94,6 +100,7 @@ type LoadState = {
   familiars: Familiar[];
   sessions: SessionRow[];
   sources: { queue: boolean; roster: boolean; gates: boolean };
+  /** When the queue on screen was read from GitHub, not when it was answered. */
   lastLoadedAtMs: number | null;
   project: QueueProject;
   projectMessage: string | null;
@@ -131,7 +138,9 @@ export function CodeWorkScheduler({
   onJumpToSession?: (sessionId: string, familiarId?: string | null) => void;
 }) {
   const [state, setState] = useState<LoadState>(EMPTY);
-  const [loading, setLoading] = useState(true);
+  // Each half's first read has finished. Until both have, an empty lane strip
+  // or queue would report a failure that has not happened.
+  const [settled, setSettled] = useState({ queue: false, roster: false });
   const [railTab, setRailTab] = useState<RailTab>("gates");
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
   const [issueDetail, setIssueDetail] = useState<{ id: string; body: unknown } | null>(null);
@@ -139,11 +148,14 @@ export function CodeWorkScheduler({
   const [busyId, setBusyId] = useState<string | null>(null);
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const rosterSeqRef = useRef(0);
+  const rosterAbortRef = useRef<AbortController | null>(null);
   const { announce } = useAnnouncer();
 
   // Ages and the freshness read tick between polls; nothing else would move them.
   useMinuteTick();
 
+  /** The GitHub half: the project's ready and blocked issues. */
   const load = useCallback(async () => {
     const seq = ++seqRef.current;
     abortRef.current?.abort();
@@ -160,6 +172,9 @@ export function CodeWorkScheduler({
       if (!readiness.readiness?.ok || !project) {
         setState((prev) => ({
           ...EMPTY,
+          familiars: prev.familiars,
+          sessions: prev.sessions,
+          sources: { ...EMPTY.sources, roster: prev.sources.roster },
           project: null,
           projectMessage: readiness.readiness?.message ?? "No project selected.",
           // A previous good read stays visible; the status chip says it is stale.
@@ -169,24 +184,17 @@ export function CodeWorkScheduler({
       }
 
       const query = `projectRoot=${encodeURIComponent(project.root)}`;
-      const [queueResult, gatesResult, rosterResult, sessionsResult] = await Promise.allSettled([
+      const [queueResult, gatesResult] = await Promise.allSettled([
         readJson(`/api/queue/issues?mode=ready&${query}`, signal),
         readJson(`/api/queue/issues?mode=blocked&${query}`, signal),
-        readJson("/api/familiars", signal),
-        readJson(
-          "/api/sessions/list?collapseFamiliarWorkspace=1&classifyFamiliarWorkspace=1",
-          signal,
-        ),
       ]);
       if (seq !== seqRef.current) return;
 
       const queueOk = queueResult.status === "fulfilled";
       const gatesOk = gatesResult.status === "fulfilled";
-      // The roster half needs BOTH calls: a familiar list with no session list
-      // cannot say what any lane is doing, and guessing "idle" is the lie.
-      const rosterOk = rosterResult.status === "fulfilled" && sessionsResult.status === "fulfilled";
 
       setState((prev) => ({
+        ...prev,
         ready: queueOk
           ? asArray<SchedulerIssue>((queueResult.value as { data?: unknown }).data)
           : prev.ready,
@@ -196,31 +204,65 @@ export function CodeWorkScheduler({
         blockerRecords: gatesOk
           ? asArray<SchedulerIssue>((gatesResult.value as { blockers?: unknown }).blockers)
           : prev.blockerRecords,
-        familiars: rosterOk
-          ? asArray<Familiar>((rosterResult.value as { familiars?: unknown }).familiars)
-          : prev.familiars,
-        sessions: rosterOk
-          ? asArray<SessionRow>((sessionsResult.value as { sessions?: unknown }).sessions)
-          : prev.sessions,
-        sources: { queue: queueOk, roster: rosterOk, gates: gatesOk },
-        lastLoadedAtMs: queueOk ? Date.now() : prev.lastLoadedAtMs,
+        sources: { ...prev.sources, queue: queueOk, gates: gatesOk },
+        lastLoadedAtMs: queueOk
+          ? queueReadAtMs(queueResult.value as { ageMs?: unknown }, Date.now())
+          : prev.lastLoadedAtMs,
         project,
         projectMessage: null,
       }));
     } catch (error) {
       if ((error as Error)?.name === "AbortError") return;
       if (seq !== seqRef.current) return;
-      setState((prev) => ({ ...prev, sources: { queue: false, roster: false, gates: false } }));
+      setState((prev) => ({ ...prev, sources: { ...prev.sources, queue: false, gates: false } }));
     } finally {
-      if (seq === seqRef.current) setLoading(false);
+      if (seq === seqRef.current) setSettled((prev) => (prev.queue ? prev : { ...prev, queue: true }));
     }
+  }, []);
+
+  /** The local half: who the familiars are and what their sessions are doing. */
+  const loadRoster = useCallback(async () => {
+    const seq = ++rosterSeqRef.current;
+    rosterAbortRef.current?.abort();
+    const controller = new AbortController();
+    rosterAbortRef.current = controller;
+    const signal = controller.signal;
+
+    const [rosterResult, sessionsResult] = await Promise.allSettled([
+      readJson("/api/familiars", signal),
+      readJson(
+        "/api/sessions/list?collapseFamiliarWorkspace=1&classifyFamiliarWorkspace=1",
+        signal,
+      ),
+    ]);
+    if (signal.aborted || seq !== rosterSeqRef.current) return;
+
+    // The roster half needs BOTH calls: a familiar list with no session list
+    // cannot say what any lane is doing, and guessing "idle" is the lie.
+    const rosterOk = rosterResult.status === "fulfilled" && sessionsResult.status === "fulfilled";
+    setState((prev) => ({
+      ...prev,
+      familiars: rosterOk
+        ? asArray<Familiar>((rosterResult.value as { familiars?: unknown }).familiars)
+        : prev.familiars,
+      sessions: rosterOk
+        ? asArray<SessionRow>((sessionsResult.value as { sessions?: unknown }).sessions)
+        : prev.sessions,
+      sources: { ...prev.sources, roster: rosterOk },
+    }));
+    setSettled((prev) => (prev.roster ? prev : { ...prev, roster: true }));
   }, []);
 
   useEffect(() => {
     void load();
     return () => abortRef.current?.abort();
   }, [load]);
-  usePausablePoll(() => void load(), POLL_MS, { pauseWhileInputActive: true });
+  useEffect(() => {
+    void loadRoster();
+    return () => rosterAbortRef.current?.abort();
+  }, [loadRoster]);
+  usePausablePoll(() => void load(), GITHUB_POLL_MS, { pauseWhileInputActive: true });
+  usePausablePoll(() => void loadRoster(), LOCAL_POLL_MS, { pauseWhileInputActive: true });
 
   const rows = useMemo(
     () => buildSchedulerQueue(state.ready, { familiars: state.familiars }),
@@ -240,17 +282,15 @@ export function CodeWorkScheduler({
     () => buildGateCards(state.blocked, state.blockerRecords),
     [state.blocked, state.blockerRecords],
   );
-  const status = useMemo(
-    () =>
-      deriveSchedulerStatus({
-        projectSelected: state.project !== null,
-        sources: state.sources,
-        lastLoadedAtMs: state.lastLoadedAtMs,
-        nowMs: Date.now(),
-        pollIntervalMs: POLL_MS,
-      }),
-    [state.project, state.sources, state.lastLoadedAtMs],
-  );
+  // Not memoized: a queue that stops refreshing changes none of these inputs,
+  // so only a fresh look at the clock can turn Live into Stale.
+  const status = deriveSchedulerStatus({
+    projectSelected: state.project !== null,
+    sources: state.sources,
+    lastLoadedAtMs: state.lastLoadedAtMs,
+    nowMs: Date.now(),
+    pollIntervalMs: GITHUB_POLL_MS,
+  });
 
   const selectedRow = rows.find((row) => row.issue.id === selectedIssueId) ?? null;
 
@@ -368,7 +408,7 @@ export function CodeWorkScheduler({
     setRailTab("issue");
   }, []);
 
-  if (loading && state.lastLoadedAtMs === null && state.projectMessage === null) {
+  if (!(settled.queue && settled.roster) && state.projectMessage === null) {
     return (
       <div className="wsch-root">
         <SkeletonRows count={6} />

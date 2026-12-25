@@ -1,5 +1,6 @@
 import { isModelInCatalog, type RuntimeModelOption } from "./runtime-models.ts";
 import { canonicalHarnessId } from "./harness-adapters.ts";
+import { STANDARD_SPEED } from "./runtime-speeds.ts";
 import { nearestThinkingLevel, thinkingLevelLabel } from "./thinking-levels.ts";
 
 /**
@@ -25,6 +26,8 @@ export type ModelControlDelivery =
 export type ModelControlValue = {
   value: string;
   label: string;
+  /** The runtime's own words for the value. */
+  description?: string;
 };
 
 export type ModelControlValidation = {
@@ -161,26 +164,31 @@ const verbosity = (delivery: ModelControlDelivery, parameter?: string): ModelCon
   ...(parameter ? { parameter } : {}),
 });
 
-/** The values are `coven run --speed`'s own vocabulary: the daemon maps them
- * onto the harness's native effort flag (Claude `--effort low|medium|high`),
- * so Cave never has to translate a Cave-only word at the launch boundary. */
-const performance = (delivery: ModelControlDelivery, parameter?: string): ModelControlCapability => ({
-  family: "performance",
-  label: delivery === "prompt-only" ? "Speed guidance" : "Speed",
-  delivery,
-  values: [
-    { value: "fast", label: "Fast" },
-    { value: "balanced", label: "Balanced" },
-    { value: "thorough", label: "Thorough" },
-  ],
-  validation: {},
-  ...(parameter ? { parameter } : {}),
-});
-
-/** The one runtime-CLI control Cave forwards today, and the wire flag the
- * send route and the model-state route both gate on the same `coven run`
- * help probe. */
+/** `coven run --speed`, which carries Claude's thinking level when Claude Code
+ * doesn't list one for the model. Despite its name it isn't a speed: Coven maps
+ * its three words onto Claude's `--effort low|medium|high`. The send route and
+ * the model-state route gate it on the same `coven run` help probe. */
 export const COVEN_SPEED_CONTROL_PARAMETER = "speed";
+const COVEN_SPEED_WORDS: Readonly<Record<string, string>> = { low: "fast", medium: "balanced", high: "thorough" };
+
+/** The word `coven run --speed` takes for a thinking level. */
+export function covenSpeedForLevel(level: string | undefined): string | null {
+  return (level && COVEN_SPEED_WORDS[level]) || null;
+}
+
+/** `codex -c service_tier=<id>`: how fast the same model replies (#7104). Only
+ * the ids the selected model lists are offered, and sending none means
+ * Standard. It is a separate setting from thinking. */
+export const CODEX_SPEED_CONTROL_PARAMETER = "service_tier";
+
+const codexSpeed = (model: RuntimeModelOption | undefined): ModelControlCapability[] => model?.speeds?.length ? [{
+  family: "performance",
+  label: "Speed",
+  delivery: "runtime-cli",
+  values: model.speeds.map(({ id, name, description }) => ({ value: id, label: name, ...(description ? { description } : {}) })),
+  validation: {},
+  parameter: CODEX_SPEED_CONTROL_PARAMETER,
+}] : [];
 
 /**
  * Return only controls Cave can truthfully deliver for this runtime/model.
@@ -215,22 +223,20 @@ export function modelControlCapabilities(
     ];
   }
 
-  // Claude launches through `coven run claude`, whose `--speed fast|balanced|
-  // thorough` the daemon maps onto Claude's own `--effort low|medium|high`
-  // (verified in coven-cli's harness tests). That flag is CLI-level, so it is
-  // offered for every Claude selection, including the runtime default. The
-  // route still gates it on the installed CLI advertising `--speed`.
-  //
-  // Thinking guidance stays prompt-only: Cave has no verified per-turn flag
-  // for Claude's extended thinking. It applies to the runtime default and to
-  // catalog models, never to a free-typed id whose behaviour is unknown.
-  //
   // When Claude Code's own model list reports the selected model's levels,
-  // Thinking is a real setting instead: exactly those levels, delivered as
-  // CLAUDE_CODE_EFFORT_LEVEL. Speed then goes away, since it set the same
-  // effort with three coarser words. A model reported with no levels takes
-  // neither. Where the launch cannot carry the variable (SSH), the prompt
-  // guidance above stands in.
+  // Thinking offers exactly those, delivered as CLAUDE_CODE_EFFORT_LEVEL. A
+  // model reported with no levels takes none.
+  //
+  // Otherwise Claude launches through `coven run claude`, whose `--speed
+  // fast|balanced|thorough` the daemon maps onto Claude's own `--effort
+  // low|medium|high` (verified in coven-cli's harness tests). Those words set
+  // thinking, so they are offered as the levels they are, never as a speed
+  // (#7104). The flag is CLI-level, so it is offered for every Claude
+  // selection; the route gates it on the installed CLI advertising it.
+  //
+  // Where the launch can carry neither (SSH, an older Coven), prompt guidance
+  // stands in, for the runtime default and catalog models only, never for a
+  // free-typed id whose behaviour is unknown.
   if (canonicalRuntime === "claude") {
     const promptGuidance = canonicalModel === "" || isModelInCatalog("claude", canonicalModel)
       ? reasoning("prompt-only")
@@ -243,10 +249,10 @@ export function modelControlCapabilities(
         ...(promptGuidance ? { promptFallback: promptGuidance } : {}),
       }];
     }
-    return [
-      ...(promptGuidance ? [promptGuidance] : []),
-      performance("runtime-cli", COVEN_SPEED_CONTROL_PARAMETER),
-    ];
+    return [{
+      ...reasoning("runtime-cli", COVEN_SPEED_CONTROL_PARAMETER, levelValues(["low", "medium", "high"])),
+      ...(promptGuidance ? { promptFallback: promptGuidance } : {}),
+    }];
   }
 
   // Codex and Copilot take a native reasoning level on the direct transports
@@ -258,20 +264,22 @@ export function modelControlCapabilities(
   // Both CLIs also list each model's own levels (`model/list`'s and
   // `models.list`'s `supportedReasoningEfforts`). When the selected model is
   // in that list, its levels are the only ones offered; the fixed lists below
-  // stand in only for a model the list does not describe.
+  // stand in only for a model the list does not describe. Codex also lists the
+  // speeds each model can reply at.
   if (canonicalRuntime === "codex" || canonicalRuntime === "copilot") {
     const parameter = canonicalRuntime === "codex" ? CODEX_REASONING_CONTROL_PARAMETER : COPILOT_REASONING_CONTROL_PARAMETER;
     const reported = reportedModelFor(canonicalModel, options.models);
+    const speed = canonicalRuntime === "codex" ? codexSpeed(reported) : [];
     if (reported?.efforts) {
       return reported.efforts.length
-        ? [reasoning("runtime-cli", parameter, levelValues(reported.efforts), reported.defaultEffort)]
-        : [];
+        ? [reasoning("runtime-cli", parameter, levelValues(reported.efforts), reported.defaultEffort), ...speed]
+        : speed;
     }
     return [reasoning(
       "runtime-cli",
       parameter,
       canonicalRuntime === "codex" ? CODEX_REASONING_VALUES : COPILOT_REASONING_VALUES,
-    )];
+    ), ...speed];
   }
 
   // AGY takes `--effort` only with an explicit model, and only an effort the
@@ -397,10 +405,17 @@ export function modelControlInputWithLegacy(
   if (typed === undefined) return migrated;
   if (!typed || typeof typed !== "object" || Array.isArray(typed)) return typed;
   const merged: Record<string, unknown> = { ...migrated, ...(typed as Record<string, unknown>) };
+  // Standard is what sending no speed means, so naming it changes nothing.
+  if (merged.performance === STANDARD_SPEED) delete merged.performance;
   // A Claude chat saved with a Speed pick (a retry, a queued turn, an older
-  // client) keeps working once Thinking carries Claude's effort natively:
-  // Speed's three words were low, medium and high on the same setting.
-  const nativeClaudeEffort = reasoningCapability?.parameter === CLAUDE_EFFORT_CONTROL_PARAMETER;
+  // client) keeps working: Speed's three words were always low, medium and
+  // high on this setting. So does one saved with the prompt guidance's lowest
+  // level, which `coven run` has no word for.
+  const nativeClaudeEffort = reasoningCapability?.parameter === CLAUDE_EFFORT_CONTROL_PARAMETER ||
+    reasoningCapability?.parameter === COVEN_SPEED_CONTROL_PARAMETER;
+  if (reasoningCapability?.parameter === COVEN_SPEED_CONTROL_PARAMETER && merged.reasoning === "minimal") {
+    merged.reasoning = "low";
+  }
   if (
     reasoningCapability && nativeClaudeEffort &&
     typeof merged.performance === "string" &&
@@ -417,6 +432,11 @@ export function modelControlInputWithLegacy(
 }
 
 const SPEED_AS_EFFORT: Readonly<Record<string, string>> = { fast: "low", balanced: "medium", thorough: "high" };
+
+/** One of the three words Claude chats saved while its levels were called Speed. */
+export function isClaudeSpeedWord(value: string): boolean {
+  return Object.hasOwn(SPEED_AS_EFFORT, value);
+}
 
 /**
  * Prompt-only controls are recorded as guidance, not as a runtime/provider

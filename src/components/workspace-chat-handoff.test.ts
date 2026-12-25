@@ -108,13 +108,13 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /useEffect\(\(\) => \{[\s\S]*if \(!pendingChatAction\) return[\s\S]*pendingChatAction\.kind === "new"[\s\S]*routerRef\.current\?\.newChat[\s\S]*pendingChatAction\.kind === "open"[\s\S]*routerRef\.current\?\.openSession[\s\S]*routerRef\.current\?\.goToList[\s\S]*onPendingChatActionHandled\(\)/,
+  /useEffect\(\(\) => \{[\s\S]*if \(!pendingChatAction\) return[\s\S]*pendingChatAction\.kind === "new"[\s\S]*router\.newChat[\s\S]*pendingChatAction\.kind === "open"[\s\S]*router\.openSession[\s\S]*router\.goToList[\s\S]*onPendingChatActionHandled\(\)/,
   "ChatSurface should consume pending chat actions after it is mounted",
 );
 
 assert.match(
   chatSurface,
-  /routerRef\.current\?\.newChat\([\s\S]*?pendingChatAction\.initialControls \?\? undefined/,
+  /router\.newChat\([\s\S]*?pendingChatAction\.initialControls \?\? undefined/,
   "ChatSurface should pass pending initial controls into ChatRouter.newChat",
 );
 
@@ -344,4 +344,8 @@ assert.match(workspace, /if \(await startSourceProjectChat\(request, generation\
 assert.match(workspace, /setPendingAgentsNewChat\(null\);\s*announceAgentsNewChatResult\(request, \{ ok: true \}\);/, "a started source-project chat confirms its request");
 assert.match(workspace, /const reportLaunchError = \(message: string\): false => \{\s*if \(workspaceMountedRef\.current && workspaceChatLaunchOwnerRef\.current\?\.generation === generation\) \{\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every refused source-project launch reports why");
 assert.match(workspace, /\(error\) => reportLaunchError\(error instanceof Error \? error\.message : "Couldn't open the chat\. Try again\."\)/, "a thrown source-project launch goes through the same report");
-assert.match(workspace, /if \(request\.initialPrompt \|\| request\.requestId\) pushToast\(message\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");
+assert.match(workspace, /announce\(message, "assertive"\);\s*announceAgentsNewChatResult\(request, \{ ok: false, error: message \}\);/, "every other refusal reports why");
+// The notice on screen carries the words; a toast repeating them stacked over
+// the notice's own actions (#7078).
+assert.doesNotMatch(workspace, /const reportProblem = \(message: string\) => \{[^}]*pushToast/, "a refused launch reports through its notice, not a second toast");
+assert.doesNotMatch(workspace, /const reportLaunchError = \(message: string\): false => \{[\s\S]{0,500}pushToast\(message\)/, "a refused source-project launch reports through its notice, not a second toast");

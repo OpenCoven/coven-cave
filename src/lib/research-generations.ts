@@ -13,6 +13,7 @@
  * an asynchronous kind.
  */
 
+import { caveResearchInfographic, caveResearchSocialThreads } from "./feature-flags.ts";
 import {
   elevenLabsDeliveryPreset,
   isValidElevenLabsModelId,
@@ -32,6 +33,17 @@ export const RESEARCH_GENERATION_KINDS = [
 ] as const;
 
 export type ResearchGenerationKind = (typeof RESEARCH_GENERATION_KINDS)[number];
+
+/**
+ * Kinds the Research page neither offers nor lists, because their flag is off.
+ * Saved ones are kept and come back with the flag.
+ */
+export function hiddenResearchGenerationKinds(): readonly ResearchGenerationKind[] {
+  const hidden: ResearchGenerationKind[] = [];
+  if (!caveResearchSocialThreads()) hidden.push("thread");
+  if (!caveResearchInfographic()) hidden.push("infographic");
+  return hidden;
+}
 
 export function isResearchGenerationKind(value: unknown): value is ResearchGenerationKind {
   return (RESEARCH_GENERATION_KINDS as readonly unknown[]).includes(value);
@@ -786,7 +798,10 @@ export async function listResearchGenerations(
     `/api/research/generations?familiarId=${encodeURIComponent(familiarId)}`,
     { cache: "no-store", signal },
   );
-  return readJson<ResearchGenerationListResponse>(response);
+  const result = await readJson<ResearchGenerationListResponse>(response);
+  if (!result.generations) return result;
+  const hidden: readonly string[] = hiddenResearchGenerationKinds();
+  return { ...result, generations: result.generations.filter(({ kind }) => !hidden.includes(kind)) };
 }
 
 async function mutateResearchGeneration<T>(
