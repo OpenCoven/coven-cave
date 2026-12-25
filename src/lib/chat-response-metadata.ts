@@ -68,14 +68,27 @@ export function responseMetadataModel(metadata?: ChatResponseMetadata): string |
 }
 
 /** What the runtime did not report about itself, in reading order. The chat
- *  header shows one muted "unverified" marker for any gap and names the gaps
- *  on hover (#5953): the facts stay honest, the presentation stays short. */
+ *  header shows one short muted marker for any gap (#5953) that says which
+ *  (#7104): the facts stay honest, the presentation stays short. */
 export function runtimeIdentityGaps(identity: ChatRuntimeIdentity | undefined): string[] {
   if (!identity) return ["Runtime not recorded"];
   const gaps: string[] = [];
   if (!identity.version) gaps.push("Runtime version not reported");
   if (!identity.model) gaps.push("Model not reported");
   return gaps;
+}
+
+/** The header's one marker, in place of a bare "unverified" (#7104). */
+export function identityGapLabel(gaps: readonly string[]): string {
+  return gaps.length > 1 ? "version and model not reported" : (gaps[0] ?? "").replace(/^Runtime version/, "version").toLowerCase();
+}
+
+/** The same fact as a sentence, for a tooltip and the run summary. */
+export function identityGapSentence(gaps: readonly string[]): string {
+  if (gaps.length > 1) return "The runtime didn’t report its version or model.";
+  if (gaps[0] === "Model not reported") return "The runtime didn’t report its model.";
+  if (gaps[0] === "Runtime version not reported") return "The runtime didn’t report its version.";
+  return "Cave has no record of which runtime version or model wrote this.";
 }
 
 /** Collapse a user home prefix to "~" so the directory reads as a location the

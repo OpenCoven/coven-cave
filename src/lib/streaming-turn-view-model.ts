@@ -97,7 +97,7 @@ const UNFINISHED_TOOL_LABEL: Partial<Record<ToolEvent["status"], string>> = {
   "policy-rejected": "Tool request rejected",
   "user-rejected": "Tool request rejected",
   cancelled: "Tool call cancelled",
-  unknown: "Tool outcome unknown",
+  unknown: "A tool reported no result",
 };
 const TOOL_ACTIVITY_STATE = { running: "running", done: "complete", notice: "notice", error: "failed" } as const;
 

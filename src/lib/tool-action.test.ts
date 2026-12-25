@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capLiveToolPayload, LIVE_TOOL_INPUT_CAP, PERSIST_INPUT_CAP, ToolCallTracker, toPersistedTools } from "./chat-tool-events.ts";
-import { describeToolCall, displayToolPath, plainCommand, toolInputRecord } from "./tool-action.ts";
+import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolInputRecord, toolReportedBy } from "./tool-action.ts";
 import { diffStat } from "./tool-edit-stat.ts";
 import { capToolInput } from "./tool-input-cap.ts";
 import { toolInputAsDiff, toolTargetPath } from "./tool-input-diff.ts";
@@ -201,4 +201,16 @@ test("looking in on work already started does not count as starting more", () =>
   assert.equal(describeToolCall("invoke_subagent", "{}").kind, "agent");
   assert.equal(describeToolCall("browser_subagent", "{}").kind, "agent");
   assert.equal(describeToolCall("notebook_execution", "{}").kind, "run");
+});
+
+test("a card says who reported the call in plain words (#7104)", () => {
+  const seen = (source: "runtime-report" | "hook-report" | "application", harness: string, version: string | null) =>
+    toolReportedBy({ source, producer: { harness, version } });
+  assert.equal(seen("runtime-report", "claude", "2.1.288"), "Reported by Claude Code 2.1.288.");
+  assert.equal(seen("runtime-report", "agy", null), "Reported by Antigravity CLI, which didn’t give its version.");
+  assert.equal(seen("hook-report", "codex", "0.180.0"), "Reported by a hook in Codex 0.180.0.");
+  assert.equal(seen("application", "codex", "0.180.0"), "Noted by Cave while Codex 0.180.0 ran.");
+  assert.equal(toolReportedBy(undefined), "Cave has no record of what reported this call.");
+  // What can't be confirmed is still said: never dropped, never called approved.
+  assert.match(APPROVAL_NOT_SHOWN, /can’t show who approved this call, or confirm what it changed/);
 });

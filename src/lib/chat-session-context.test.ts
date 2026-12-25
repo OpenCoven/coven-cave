@@ -57,7 +57,7 @@ test("run totals put the whole chat's calls and active time on one line", () => 
   const run = (status, durationMs) => ({ role: "assistant", durationMs, tools: [{ name: "Read", status, durationMs: 4_000 }] });
   const totals = chatRunTotals([run("ok", 38_000), { role: "user" }, run("unknown", 22_000)]);
   assert.equal(totals.line, "2 calls · 1m 00s", "every turn counts, not only the last run");
-  assert.equal(totals.title, "This chat: 2 tool calls · 1 outcome unknown · 1m 00s spent working");
+  assert.equal(totals.title, "This chat: 2 tool calls · 1 without a result · 1m 00s spent working");
   assert.equal(totals.details.calls.value, "2");
   // Only the parts that are real.
   assert.equal(chatRunTotals([{ role: "assistant", durationMs: 38_000 }]).line, "38s");

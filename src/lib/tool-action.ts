@@ -9,6 +9,8 @@
 // Pure: names and arguments in, words out. What happened to the call is its
 // status, never this description, so the wording claims no outcome.
 
+import type { ToolActivity } from "./chat-activity.ts";
+import { runtimeDisplayLabel } from "./harness-adapters.ts";
 import { toolArgSummary } from "./tool-arg-summary.ts";
 import { bareToolName, mcpToolName, toolCategory, type ToolCategory } from "./tool-visual.ts";
 
@@ -243,4 +245,18 @@ export function describeToolCall(name: string, input?: string | null, projectRoo
 
 function words(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-./]+/g, " ").trim().toLowerCase();
+}
+
+/** Cave has no approval receipt to show yet (#5765), so the card says that. */
+export const APPROVAL_NOT_SHOWN = "This card can’t show who approved this call, or confirm what it changed.";
+
+/** Who told Cave about a call, as a sentence (#7104). */
+export function toolReportedBy(
+  activity: { source: ToolActivity["source"]; producer: Pick<ToolActivity["producer"], "harness" | "version"> } | undefined,
+): string {
+  if (!activity) return "Cave has no record of what reported this call.";
+  const { harness, version } = activity.producer;
+  const runtime = `${runtimeDisplayLabel(harness)}${version ? ` ${version}` : ""}`;
+  if (activity.source === "application") return `Noted by Cave while ${runtime} ran.`;
+  return `Reported by ${activity.source === "hook-report" ? "a hook in " : ""}${runtime}${version ? "" : ", which didn’t give its version"}.`;
 }

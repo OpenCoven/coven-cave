@@ -35,7 +35,7 @@ const ROWS = [
   "Run git status --short | Succeeded | 2s",
   "Edit plan.md | Rejected | 0.3s",
   "Edit 2 files | Succeeded | 0.5s",
-  "Run pnpm test | Outcome unknown | 0.9s",
+  "Run pnpm test | No result reported | 0.9s",
 ];
 
 async function open(page: Page, saved: Tool[] = TOOLS) {

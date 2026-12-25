@@ -42,7 +42,7 @@ assert.equal(latePost.status, "ok");
 assert.equal(interrupted.snapshot().length, 1);
 assert.equal(toPersistedTools([{ id: "a", name: "read", status: "running" }], 0)?.[0]?.status, "unknown");
 assert.equal(toPersistedTools([{ id: "b", name: "read", status: "requested" }], 0)?.[0]?.status, "unknown");
-assert.equal(toolStatusLabel("unknown"), "Outcome unknown");
+assert.equal(toolStatusLabel("unknown"), "No result reported", "says what is missing, and claims no success or failure (#7104)");
 const terminal = { status: "ok" as ToolStatus, output: "original", durationMs: 1 };
 assert.deepEqual(mergeToolObservation(terminal, { status: "error", output: "replacement", durationMs: 2 }), {
   ...terminal, input: undefined,

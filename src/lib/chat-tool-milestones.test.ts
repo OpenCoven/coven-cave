@@ -9,7 +9,7 @@ assert.deepEqual(track({ id: "live", pending: true }), []);
 assert.deepEqual(track({ id: "live", pending: true, tools: [tool("a", "requested"), tool("b", "running")] }), ["Tool 1: requested.", "Tool 2: running."]);
 assert.deepEqual(track({ id: "live", pending: true, tools: [tool("a", "requested"), { ...tool("b", "running"), output: "more tokens" }] }), []);
 assert.deepEqual(track({ id: "live", pending: true, tools: [tool("a", "error"), tool("b", "ok"), tool("retry-a", "running")] }), ["Tool 1: failed.", "Tool 2: succeeded.", "Tool 3: running."]);
-assert.deepEqual(track({ id: "live", pending: false, tools: [tool("a", "error"), tool("b", "ok"), tool("retry-a", "unknown")] }), ["Tool 3: outcome unknown."]);
+assert.deepEqual(track({ id: "live", pending: false, tools: [tool("a", "error"), tool("b", "ok"), tool("retry-a", "unknown")] }), ["Tool 3: no result reported."]);
 assert.deepEqual(track({ id: "other-history", tools: [tool("x", "ok")] }), []);
 assert.deepEqual(track({ id: "next", pending: true, tools: [tool("a", "approval-requested")] }), ["Tool 1: approval requested."]);
 assert.deepEqual(track({ id: "next", pending: true, tools: [tool("a", "user-rejected")] }), ["Tool 1: rejected by user."]);

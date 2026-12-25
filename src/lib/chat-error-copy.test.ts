@@ -28,6 +28,11 @@ test("a refused send drops the request prefix and keeps the server's sentence", 
   const copy = describe("request failed (409): flow_session_read_only: Flow executions are read-only in Chat.", "HTTP 409");
   assert.deepEqual([copy.title, copy.body, copy.code], ["This chat is read only", "Flow executions are read-only in Chat.", "flow_session_read_only"]);
 });
+test("a folder that overlaps Cave's private state is named as the problem (#7104)", () => {
+  const body = "This chat’s folder (~/.coven) is Cave’s private state, so Cave won’t start a Full access turn. Start the chat in another project, then retry.";
+  const copy = describe(body, "cave_private_state_overlap");
+  assert.deepEqual([copy.title, copy.body], ["Build can’t use that folder", body]);
+});
 test("an unknown refusal still says the message wasn't sent", () => {
   const copy = describe("request failed (500): brand_new_problem: The thing broke", "HTTP 500");
   assert.deepEqual([copy.title, copy.body, copy.code], ["Your message wasn’t sent", "The thing broke.", "brand_new_problem"]);
@@ -54,6 +59,9 @@ test("every code a send can return has its own title and an explanation", () => 
     if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
     for (const match of readFileSync(new URL(name, dir), "utf8").matchAll(/code: "([a-z_]+)"/g)) if (match[1].includes("_")) codes.add(match[1]);
   }
+  // Coven's write-scope refusals pass through the same stream (#7104).
+  for (const match of readFileSync(new URL("../lib/claude-write-scope.ts", import.meta.url), "utf8").matchAll(/return \{ code: "([a-z_]+)"/g)) codes.add(match[1]);
+  assert.ok(codes.has("write_scope_profile_unqualified"), "the scan covers the write-scope codes");
   assert.ok(codes.size > 25, "the scan still finds the server's codes");
   const untitled = [...codes].filter((code) => ["Something interrupted this chat", "Your message wasn’t sent"].includes(describe("A reason.", code).title));
   assert.deepEqual(untitled, []);

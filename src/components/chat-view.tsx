@@ -29,6 +29,7 @@ import { useFirstUse } from "@/components/first-use-provider";
 
 import { mergeReasoningBlock, normalizeReasoningBlock, normalizeReasoningBlocks } from "@/lib/chat-reasoning-blocks";
 import { ReplyAttribution } from "@/components/reply-attribution";
+import { hasCheckableAuthor } from "@/lib/reply-authorship";
 import { ResponseRunDetails } from "@/components/response-run-details";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusCounts, toolStatusLabel } from "@/lib/chat-tool-state";
@@ -329,6 +330,8 @@ import {
   formatRuntime,
   responseMetadataModel,
   responseMetadataIdentity,
+  identityGapLabel,
+  identityGapSentence,
   runtimeIdentityGaps,
   type ChatResponseMetadata,
 } from "@/lib/chat-response-metadata";
@@ -1262,14 +1265,14 @@ function metaLineState(args: {
 
 /** A directory segment renders with a folder icon (the runtime IS the working
  *  directory — see formatRuntime); plain strings render as text. */
-type MetaSegment = string | { dir: { label: string; title: string } } | { unverified: string };
+type MetaSegment = string | { dir: { label: string; title: string } } | { gaps: string[] };
 
 function metaLineSegments(args: {
   state: MetaLineState;
   lifecycle: ChatTurnLifecycle | null;
   harness?: string;
   model?: string;
-  /** What the runtime did not report; one "unverified" segment stands for all of it (#5953). */
+  /** What the runtime did not report; one segment names all of it (#5953, #7104). */
   identityGaps?: string[];
   runtime?: string | null;
   projectRoot?: string | null;
@@ -1280,7 +1283,7 @@ function metaLineSegments(args: {
   const segs: MetaSegment[] = [
     ...(args.harness ? [args.harness] : []),
     ...(args.model ? [responseModelLabel(args.model)] : []),
-    ...(args.identityGaps?.length ? [{ unverified: args.identityGaps.join(" · ") }] : []),
+    ...(args.identityGaps?.length ? [{ gaps: args.identityGaps }] : []),
   ];
   // The runtime is the cwd; fall back to the project root so a directory shows
   // even before the first turn records runtime metadata. No dishonest "model:"
@@ -1467,9 +1470,8 @@ function MetaLine({
   const identity = responseMetadataIdentity(responseMetadata);
   const metaModel = identity?.model ?? undefined;
   const metaHarness = identity ? `${identity.harness}${identity.version ? ` ${identity.version}` : ""}` : undefined;
-  // The runtime's unreported identity reads as one muted "unverified" marker,
-  // with the gaps named on hover (#5953). The facts stay honest; two spelled-out
-  // gap phrases were the loudest part of a settled header.
+  // The runtime's unreported identity reads as one muted marker (#5953) that
+  // names the gap (#7104), with the full sentence on hover.
   const identityGaps = runtimeIdentityGaps(identity);
   // Historical diagnostics describe a response, never the selection for an
   // unsent message. Keep first-run settings in the composer until a run exists.
@@ -1564,7 +1566,7 @@ function MetaLine({
               {hasResponse && identityGaps.length ? (
                 <>
                   {" · "}
-                  <span className="cave-chat-meta-line__unverified" title={identityGaps.join(" · ")}>unverified</span>
+                  <span className="cave-chat-meta-line__unverified" title={identityGapSentence(identityGaps)}>{identityGapLabel(identityGaps)}</span>
                 </>
               ) : null}
             </span>
@@ -1583,8 +1585,8 @@ function MetaLine({
                 {i > 0 || state === "complete" ? " · " : null}
                 {typeof seg === "string" ? (
                   seg
-                ) : "unverified" in seg ? (
-                  <span className="cave-chat-meta-line__unverified" title={seg.unverified}>unverified</span>
+                ) : "gaps" in seg ? (
+                  <span className="cave-chat-meta-line__unverified" title={identityGapSentence(seg.gaps)}>{identityGapLabel(seg.gaps)}</span>
                 ) : (
                   <span className="cave-chat-meta-line__dir" title={seg.dir.title}>
                     <Icon name="ph:folder" width={11} aria-hidden />
@@ -5857,7 +5859,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           turnId: assistantId,
           // A signed-out runtime refused before any turn (#6857): keep its
           // code, so the strip offers the sign-in terminal, not only Retry.
-          code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code : `HTTP ${res.status}`,
+          code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code
+            // The title says which folder rule stopped it (#7104).
+            : overlapRefusal?.reason === "cave_private_state_overlap" ? "cave_private_state_overlap"
+            : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
           // The runtime and model the server named, so the card can offer a
           // pair that fits instead of a Retry that is refused again (#7062).
@@ -10694,7 +10699,7 @@ function TurnRowImpl({
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       <ResponseRunDetails metadata={turn.responseMetadata} />
-      {!pending && !turn.error && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
+      {hasCheckableAuthor({ ...turn, pending }) && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
         <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
       )}
       {streamingFlowOpsActive && streamingFlowOps
@@ -11184,7 +11189,7 @@ function RunActivityStrip({
         <span id={`${panelId}-counts`} className="cave-run-activity__counts">
           {!live && totals ? <span className="cave-run-activity__totals">{totals.line}</span> : null}
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-          {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+          {unknown ? <span className="cave-tool-count">{unknown} without a result</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
           {cancelled ? <span className="cave-tool-count">{cancelled} cancelled</span> : null}
           {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
@@ -11214,7 +11219,7 @@ function RunActivityStrip({
                   </div>
                 ) : null}
                 {!live && identityGaps.length ? (
-                  <div className="cave-run-activity-identity">Runtime unverified: {identityGaps.join(" · ")}</div>
+                  <div className="cave-run-activity-identity">{identityGapSentence(identityGaps)}</div>
                 ) : null}
                 {progress.length ? <ProgressGroup progress={progress} pending={live} /> : null}
                 {tools.length ? <ToolGroup tools={tools} /> : null}

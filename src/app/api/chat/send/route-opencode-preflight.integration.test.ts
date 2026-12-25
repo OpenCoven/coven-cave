@@ -176,7 +176,7 @@ try {
     );
     assert.match(
       body,
-      /harness errored[\s\S]*?returned no text/,
+      /OpenCode stopped with an error and sent no reply\./,
       "a non-zero exit with no reply keeps the errored-run diagnostic",
     );
     const done = events.findLast((event) => event.kind === "done");
@@ -186,7 +186,7 @@ try {
     const lastAssistant = (conversation?.turns ?? []).filter((turn) => turn.role === "assistant").at(-1);
     assert.match(
       lastAssistant?.text ?? "",
-      /harness errored/,
+      /^OpenCode stopped with an error and sent no reply\./,
       "a started CLI's failure diagnostic is persisted, unlike a launch failure",
     );
   }

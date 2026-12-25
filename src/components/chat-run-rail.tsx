@@ -101,7 +101,7 @@ function Counters({ model }: { model: RunRailModel }) {
     { key: "done", count: model.done, label: "done" },
     { key: "running", count: model.running, label: "running" },
     { key: "failed", count: model.failed, label: "failed", tone: "failed" },
-    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "unknown", tone: "unknown" as const }] : []),
+    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "no result", tone: "unknown" as const }] : []),
   ];
   return (
     <div className="cave-runrail__counters">

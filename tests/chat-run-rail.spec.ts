@@ -105,8 +105,8 @@ test("counters quiet their zeros and count unknown outcomes beside the rest", as
   await expect(counters.locator(".cave-runrail__counter")).toHaveCount(4);
   const unknown = counters.locator(".cave-runrail__counter--unknown");
   await expect(unknown).toContainText("1");
-  await expect(unknown).toContainText(/unknown/i);
-  await expect(rail.getByText(/outcome unknown/)).toHaveCount(0);
+  await expect(unknown).toContainText("no result");
+  await expect(rail.getByText(/without a result|no result reported/)).toHaveCount(0);
   // Zero counts stay in place but recede.
   for (const label of ["running", "failed"]) {
     await expect(counters.locator(".cave-runrail__counter").filter({ hasText: label })).toHaveClass(/cave-runrail__counter--zero/);
