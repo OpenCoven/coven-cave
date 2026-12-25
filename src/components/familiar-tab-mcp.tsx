@@ -20,14 +20,15 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Modal } from "@/components/ui/modal";
 import { Field } from "@/components/ui/field";
-import { DisclosureButton, DisclosureFacts } from "@/components/ui/disclosure";
+import { DisclosureButton } from "@/components/ui/disclosure";
 import { SearchInput } from "@/components/ui/search-input";
 import { TextInput } from "@/components/ui/text-input";
 import { TextArea } from "@/components/ui/text-area";
+import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
 import { Icon } from "@/lib/icon";
+import { resolveMarketplaceLogo } from "@/lib/marketplace-logo";
 import { relativeTime } from "@/lib/relative-time";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { CapabilitiesResponse, HarnessCapabilityManifest, HarnessPlugin } from "@/app/api/capabilities/route";
@@ -81,10 +82,20 @@ function pluginCommandLine(p: HarnessPlugin): string {
   return [p.command ?? "", ...(p.args ?? [])].join(" ").trim();
 }
 
+/** The Marketplace knows how a server writes its own name; the id is the key. */
+function serverTitle(id: string): string {
+  return resolveMarketplaceLogo(id, id).title;
+}
+
+/** Where the server runs, in words. The raw transport is in the details. */
+function transportLabel(transport: string): string {
+  return transport === "stdio" ? "Runs locally" : "Hosted";
+}
+
 // ── Rows ─────────────────────────────────────────────────────────────────────
 
 function HealthPill({ h }: { h: McpServerHealth }) {
-  const label = h.status === "needs-config" ? "needs config" : h.status;
+  const label = h.status === "needs-config" ? "Needs setup" : h.status === "ready" ? "Ready" : "Unavailable";
   const title = h.requires.length > 0 ? `${h.detail} — requires ${h.requires.join(", ")}` : h.detail;
   return (
     <span className={`familiar-mcp__pill familiar-mcp__health familiar-mcp__health--${h.status}`} title={title}>
@@ -97,8 +108,9 @@ function PluginRow({ p }: { p: HarnessPlugin }) {
   const cmd = pluginCommandLine(p);
   return (
     <li className={`familiar-mcp__row${p.enabled ? "" : " familiar-mcp__row--disabled"}`}>
-      <span className="familiar-mcp__row-name">{p.name}</span>
-      <span className="familiar-mcp__pill">{p.kind?.toLowerCase() || "plugin"}</span>
+      <span className="familiar-mcp__logo"><MarketplaceLogo id={p.id} displayName={p.name} /></span>
+      <span className="familiar-mcp__row-name">{p.name === p.id ? serverTitle(p.id) : p.name}</span>
+      <span className="familiar-mcp__pill">{p.kind?.toLowerCase() === "mcp" ? "Server" : "Plugin"}</span>
       {p.enabled ? null : <span className="familiar-mcp__disabled-marker">disabled</span>}
       {cmd ? (
         <span className="familiar-mcp__row-cmd" title={cmd}>
@@ -111,7 +123,7 @@ function PluginRow({ p }: { p: HarnessPlugin }) {
 
 // ── Section ──────────────────────────────────────────────────────────────────
 
-type CopiedState = { field: "name" | "command" | "config"; value: string } | null;
+type CopiedState = { field: "config"; value: string } | null;
 type Draft = { name: string; command: string; env: string };
 
 const EMPTY_DRAFT: Draft = { name: "", command: "", env: "" };
@@ -127,13 +139,10 @@ function CatalogServerRow({
 }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
-  const words = server.id.match(/[\p{L}\p{N}]+/gu) ?? [];
-  const monogram = (words.length > 1
-    ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
-    : Array.from(words[0] ?? server.id).slice(0, 2).join("")).toUpperCase();
+  const title = serverTitle(server.id);
 
   return (
-    <li className="familiar-mcp__server">
+    <li className="familiar-mcp__server" data-expanded={expanded || undefined}>
       <DisclosureButton
         className="familiar-mcp__server-trigger"
         expanded={expanded}
@@ -147,17 +156,17 @@ function CatalogServerRow({
         }}
       >
         <span className="familiar-mcp__server-heading">
-          <span className="familiar-mcp__server-monogram" aria-hidden>{monogram}</span>
+          <span className="familiar-mcp__logo"><MarketplaceLogo id={server.id} displayName={title} /></span>
           <span className="familiar-mcp__server-identity">
-            <span className="familiar-mcp__server-name">{server.id}</span>
-            <span className="familiar-mcp__server-transport">{server.transport}</span>
+            <span className="familiar-mcp__server-name">{title}</span>
+            <span className="familiar-mcp__server-transport">{transportLabel(server.transport)}</span>
             {server.launchChange ? (
               <span className="familiar-mcp__server-change">
                 {server.launchChange.known ? "New command" : "May have changed"}
               </span>
             ) : null}
-            {verdict ? <HealthPill h={verdict} /> : null}
           </span>
+          {verdict ? <HealthPill h={verdict} /> : null}
         </span>
       </DisclosureButton>
       <Button
@@ -166,29 +175,24 @@ function CatalogServerRow({
         size="xs"
         leadingIcon="ph:plus"
         onClick={() => onConnect(server)}
-        aria-label={`Connect ${server.id}`}
+        aria-label={`Connect ${title}`}
       >
         Connect
       </Button>
       <div className="familiar-mcp__server-details" id={detailsId} hidden={!expanded}>
-        <DisclosureFacts
-          title="Server details"
-          rows={[
-            {
-              label: server.transport === "stdio" ? "Command" : "URL",
-              value: server.target
-                ? <code className="familiar-mcp__server-target">{server.target}</code>
-                : "Unavailable",
-            },
-            ...(server.launchChange
-              ? [{ label: "Installed", value: `${server.launchChange.from}, now ${server.launchChange.to}` }]
-              : []),
-            ...(verdict ? [{ label: "Health", value: verdict.detail }] : []),
-            ...(verdict?.requires.length
-              ? [{ label: "Requires", value: verdict.requires.join(", ") }]
-              : []),
-          ]}
-        />
+        <dl className="familiar-mcp__facts" aria-label={`${title} details`}>
+          <div>
+            <dt>{server.transport === "stdio" ? "Command" : "Address"}</dt>
+            <dd>{server.target ? <code className="familiar-mcp__server-target">{server.target}</code> : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Name in config</dt>
+            <dd><code>{server.id}</code> over {server.transport}</dd>
+          </div>
+          {server.launchChange ? <div><dt>Installed</dt><dd>{server.launchChange.from}, now {server.launchChange.to}</dd></div> : null}
+          {verdict ? <div><dt>Health</dt><dd>{verdict.detail}</dd></div> : null}
+          {verdict?.requires.length ? <div><dt>Needs</dt><dd><code>{verdict.requires.join(", ")}</code></dd></div> : null}
+        </dl>
       </div>
     </li>
   );
@@ -303,7 +307,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     }
   }, []);
 
-  const copyText = useCallback((value: string, field: "name" | "command" | "config") => {
+  const copyText = useCallback((value: string, field: "config") => {
     if (!value) return;
     let write: Promise<void>;
     try {
@@ -341,7 +345,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
   const query = catalogQuery.trim().toLowerCase();
   const visibleServers = (catalog?.filter((server) =>
-    [server.id, server.transport].some((value) => value.toLowerCase().includes(query)),
+    [server.id, server.transport, serverTitle(server.id)].some((value) => value.toLowerCase().includes(query)),
   ) ?? [])
     // Changed servers lead the directory, so their rows sit under the notice.
     .sort((a, b) => Number(Boolean(b.launchChange)) - Number(Boolean(a.launchChange)));
@@ -352,35 +356,30 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     ? withdrawn.filter((server) => [server.id, server.displayName].some((value) => value.toLowerCase().includes(query)))
     : [];
 
-  const scannedNote = manifest?.scanned_at ? `scanned ${relativeTime(manifest.scanned_at) || "just now"}` : "not scanned yet";
+  const scannedNote = manifest?.scanned_at ? `Checked ${relativeTime(manifest.scanned_at) || "just now"}` : "Not checked yet";
 
-  const copyWrapClass = (field: "name" | "command") =>
-    copied?.field === field ? "familiar-mcp__copy-wrap familiar-mcp__copy-ok familiar-mcp__copy-pop" : "familiar-mcp__copy-wrap";
+  const snippet = draft.command.trim() ? buildMcpConfigSnippet(draft.name, draft.command, draft.env) : null;
+  const copiedConfig = copied?.field === "config";
 
   return (
     <section className="familiar-tab__card familiar-mcp" aria-label="MCP & plugins">
       <header className="familiar-mcp__head">
-        <div className="familiar-mcp__head-left">
-          <span className="familiar-tab__card-title">MCP &amp; plugins</span>
-          <span className="familiar-mcp__count">
-            {nonMcpPlugins.length} plugin{nonMcpPlugins.length === 1 ? "" : "s"} · {mcpPlugins.length} MCP
-          </span>
+        <span className="familiar-tab__tile" aria-hidden><Icon name="ph:plug" width={16} /></span>
+        <div className="familiar-mcp__head-text">
+          <h2 className="familiar-tab__card-title">MCP &amp; plugins</h2>
+          <p className="familiar-mcp__status-copy">
+            {rescanError ? (
+              <span className="familiar-mcp__status-error" role="alert">
+                {rescanError}
+              </span>
+            ) : hasPlugins ? (
+              "Rescan after changing your runtime configuration."
+            ) : (
+              "Choose a server below or connect a custom server."
+            )}
+          </p>
         </div>
         <span className="familiar-mcp__scanned">{scannedNote}</span>
-      </header>
-
-      <div className="familiar-mcp__status">
-        <span className="familiar-mcp__status-copy">
-          {rescanError ? (
-            <span className="familiar-mcp__status-error" role="alert">
-              {rescanError}
-            </span>
-          ) : hasPlugins ? (
-            "Rescan after changing your runtime configuration."
-          ) : (
-            "Choose a server below or connect a custom server."
-          )}
-        </span>
         <div className="familiar-mcp__status-actions">
           <Button
             variant="ghost"
@@ -392,15 +391,17 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
           >
             {rescanning ? "Rescanning…" : "Rescan"}
           </Button>
-          <Button variant="primary" size="sm" leadingIcon="ph:plus" onClick={() => openConnect()}>
+          <Button variant="secondary" size="sm" leadingIcon="ph:plus" onClick={() => openConnect()}>
             Connect custom server
           </Button>
         </div>
-      </div>
+      </header>
 
       {hasPlugins ? (
         <section aria-label="Installed capabilities">
-          <h3 className="familiar-mcp__catalog-title familiar-mcp__installed-title">Installed capabilities</h3>
+          <h3 className="familiar-mcp__catalog-title familiar-mcp__installed-title">
+            Installed <span className="familiar-tab__count">{nonMcpPlugins.length + mcpPlugins.length}</span>
+          </h3>
           <ul className="familiar-mcp__rows">
             {nonMcpPlugins.map((p) => (
               <PluginRow key={p.id} p={p} />
@@ -414,7 +415,9 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
       <div className="familiar-mcp__catalog">
         <div className="familiar-mcp__catalog-title-row">
-          <h3 className="familiar-mcp__catalog-title">Server directory</h3>
+          <h3 className="familiar-mcp__catalog-title">
+            Server directory {catalog?.length ? <span className="familiar-tab__count">{catalog.length}</span> : null}
+          </h3>
           <Button
             variant="ghost"
             size="xs"
@@ -451,9 +454,9 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
                       size="xs"
                       leadingIcon="ph:copy"
                       onClick={() => openConnect(server)}
-                      aria-label={`Copy ${server.id} again`}
+                      aria-label={`Copy ${serverTitle(server.id)} again`}
                     >
-                      {server.id}
+                      {serverTitle(server.id)}
                     </Button>
                   ))}
                 </div>
@@ -510,9 +513,9 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
             <Button
               variant="primary"
               size="sm"
-              leadingIcon={copied?.field === "config" ? "ph:check" : "ph:copy"}
+              leadingIcon={copiedConfig ? "ph:check" : "ph:copy"}
               onClick={() => copyText(buildMcpConfigSnippet(draft.name, draft.command, draft.env), "config")}
-              disabled={!draft.command.trim()}
+              disabled={!snippet}
             >
               Copy config
             </Button>
@@ -520,60 +523,23 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
         }
       >
         <div className="familiar-mcp__form">
-          <div
-            role="status"
-            className={`familiar-mcp__copied${copied ? "" : " familiar-mcp__copied--idle"}`}
-          >
-            {copied ? (
-              <>
-                <Icon name="ph:check" width={12} aria-hidden />
-                <span className="familiar-mcp__copied-label">Copied</span>
-                <span className="familiar-mcp__copied-value">{copied.value}</span>
-              </>
-            ) : null}
-          </div>
-
           <Field label="Server name" description="How this server shows up in capability scans.">
-            <div className="familiar-mcp__copy-row">
-              <div className="familiar-mcp__copy-row-input">
-                <TextInput
-                  placeholder="e.g., grimoire-search"
-                  value={draft.name}
-                  onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-                />
-              </div>
-              <span className={copyWrapClass("name")}>
-                <IconButton
-                  icon={copied?.field === "name" ? "ph:check" : "ph:copy"}
-                  size="sm"
-                  aria-label="Copy server name"
-                  onClick={() => copyText(draft.name, "name")}
-                />
-              </span>
-            </div>
+            <TextInput
+              placeholder="e.g., grimoire-search"
+              value={draft.name}
+              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+            />
           </Field>
 
           <Field
             label="Command or URL"
-            description="The command your runtime runs to start this server — or the server URL for HTTP transports."
+            description="What your runtime runs to start this server, or the address of a hosted one."
           >
-            <div className="familiar-mcp__copy-row">
-              <div className="familiar-mcp__copy-row-input">
-                <TextInput
-                  placeholder="e.g., npx @coven/mcp-grimoire"
-                  value={draft.command}
-                  onChange={(e) => setDraft((d) => ({ ...d, command: e.target.value }))}
-                />
-              </div>
-              <span className={copyWrapClass("command")}>
-                <IconButton
-                  icon={copied?.field === "command" ? "ph:check" : "ph:copy"}
-                  size="sm"
-                  aria-label="Copy command"
-                  onClick={() => copyText(draft.command, "command")}
-                />
-              </span>
-            </div>
+            <TextInput
+              placeholder="e.g., npx @coven/mcp-grimoire"
+              value={draft.command}
+              onChange={(e) => setDraft((d) => ({ ...d, command: e.target.value }))}
+            />
           </Field>
 
           <Field label="Environment" description="KEY=value, one per line." optional>
@@ -591,9 +557,25 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
               {draftChange.plugin} to {draftChange.to} in the Marketplace to clear its notice.
             </p>
           ) : null}
+
+          <div className="familiar-mcp__preview">
+            <div className="familiar-mcp__preview-head">
+              <span>Your config</span>
+              <span role="status" className="familiar-mcp__copied">
+                {copiedConfig ? (
+                  <span className="familiar-mcp__copy-ok familiar-mcp__copy-pop">
+                    <Icon name="ph:check" width={12} aria-hidden /> Copied
+                  </span>
+                ) : null}
+              </span>
+            </div>
+            {snippet
+              ? <pre tabIndex={0} aria-label="Config preview">{snippet}</pre>
+              : <p>Add a command or URL to see the config.</p>}
+          </div>
+
           <p className="familiar-mcp__hint">
-            Nothing is saved here — Copy config puts a ready-to-paste mcpServers block on your clipboard. Paste it into
-            your runtime&apos;s MCP config, then Rescan to pick it up.
+            Cave doesn&apos;t save this. Copy the config into your runtime&apos;s MCP settings, then Rescan to pick it up.
           </p>
         </div>
       </Modal>

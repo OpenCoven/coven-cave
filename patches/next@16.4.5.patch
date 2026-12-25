@@ -1,0 +1,70 @@
+diff --git a/dist/client/dev/hot-reloader/app/web-socket.js b/dist/client/dev/hot-reloader/app/web-socket.js
+index 4c751e0dda531f3b7cfe0580570df0355b2f0187..b17525b696c3d49ab4a2098b7d9d4025d9883ba9 100644
+--- a/dist/client/dev/hot-reloader/app/web-socket.js
++++ b/dist/client/dev/hot-reloader/app/web-socket.js
+@@ -59,8 +59,13 @@ function createWebSocket(staticIndicatorState) {
+     const processTurbopackMessage = createProcessTurbopackMessage(sendMessage);
+     function init() {
+         if (webSocket) {
++            // Cave #7233, vercel/next.js#98212: a replaced socket must not
++            // schedule another connection when its close event arrives.
++            webSocket.onclose = null;
++            webSocket.onerror = null;
+             webSocket.close();
+         }
++        clearTimeout(timer);
+         const newWebSocket = new window.WebSocket(`${(0, _getsocketurl.getSocketUrl)(_assetprefix.assetPrefix)}/_next/hmr?id=${self.__next_r}`);
+         newWebSocket.binaryType = 'arraybuffer';
+         function handleOnline() {
+@@ -125,14 +130,14 @@ function createWebSocket(staticIndicatorState) {
+         return newWebSocket;
+     }
+     function handleVisibilityChange() {
+-        if (document.visibilityState === 'visible' && webSocket.readyState !== WebSocket.OPEN) {
++        if (document.visibilityState === 'visible' && webSocket.readyState !== WebSocket.OPEN && webSocket.readyState !== WebSocket.CONNECTING) {
+             reconnections = 0;
+             clearTimeout(timer);
+             init();
+         }
+     }
+     function handleOnlineEvent() {
+-        if (webSocket.readyState !== WebSocket.OPEN) {
++        if (webSocket.readyState !== WebSocket.OPEN && webSocket.readyState !== WebSocket.CONNECTING) {
+             reconnections = 0;
+             clearTimeout(timer);
+             init();
+diff --git a/dist/esm/client/dev/hot-reloader/app/web-socket.js b/dist/esm/client/dev/hot-reloader/app/web-socket.js
+index 06b42325c57959ff00c4c36e201f86c4af7a464e..4ac2603713d90159caafb3c7a02cede8a2ad420d 100644
+--- a/dist/esm/client/dev/hot-reloader/app/web-socket.js
++++ b/dist/esm/client/dev/hot-reloader/app/web-socket.js
+@@ -33,8 +33,13 @@ export function createWebSocket(staticIndicatorState) {
+     const processTurbopackMessage = createProcessTurbopackMessage(sendMessage);
+     function init() {
+         if (webSocket) {
++            // Cave #7233, vercel/next.js#98212: a replaced socket must not
++            // schedule another connection when its close event arrives.
++            webSocket.onclose = null;
++            webSocket.onerror = null;
+             webSocket.close();
+         }
++        clearTimeout(timer);
+         const newWebSocket = new window.WebSocket(`${getSocketUrl(assetPrefix)}/_next/hmr?id=${self.__next_r}`);
+         newWebSocket.binaryType = 'arraybuffer';
+         function handleOnline() {
+@@ -99,14 +104,14 @@ export function createWebSocket(staticIndicatorState) {
+         return newWebSocket;
+     }
+     function handleVisibilityChange() {
+-        if (document.visibilityState === 'visible' && webSocket.readyState !== WebSocket.OPEN) {
++        if (document.visibilityState === 'visible' && webSocket.readyState !== WebSocket.OPEN && webSocket.readyState !== WebSocket.CONNECTING) {
+             reconnections = 0;
+             clearTimeout(timer);
+             init();
+         }
+     }
+     function handleOnlineEvent() {
+-        if (webSocket.readyState !== WebSocket.OPEN) {
++        if (webSocket.readyState !== WebSocket.OPEN && webSocket.readyState !== WebSocket.CONNECTING) {
+             reconnections = 0;
+             clearTimeout(timer);
+             init();

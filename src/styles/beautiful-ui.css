@@ -137,9 +137,9 @@
      page's ink keeps the hue readable as "this is the success one" while
      buying the lightness separation, exactly as --bui-accent-ink does.
      The fills keep using --bui-red/green/orange unchanged. */
-  --bui-red-text: color-mix(in oklch, var(--color-danger) 68%, var(--foreground) 32%);
-  --bui-green-text: color-mix(in oklch, var(--color-success) 68%, var(--foreground) 32%);
-  --bui-orange-text: color-mix(in oklch, var(--color-warning) 68%, var(--foreground) 32%);
+  --bui-red-text: color-mix(in oklab, var(--color-danger) 68%, var(--foreground) 32%);
+  --bui-green-text: color-mix(in oklab, var(--color-success) 68%, var(--foreground) 32%);
+  --bui-orange-text: color-mix(in oklab, var(--color-warning) 68%, var(--foreground) 32%);
 
   /* Elevation. Mixed off --shadow-color, which every palette defines — an
      undefined var collapses the whole color-mix and silently deletes the

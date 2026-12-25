@@ -69,7 +69,7 @@ export function NewChatRecents({
           const familiar = session.familiarId ? familiars.find((f) => f.id === session.familiarId) : undefined;
           // A name cut short from the opening message shows more of it (#7091).
           // Checked again here so a rename since the list loaded wins at once.
-          const title = expandedChatTitle(session.title, session.longTitle) ?? (session.title || "New chat");
+          const title = expandedChatTitle(session.title, session.longTitle, session.longTitleFrom) ?? (session.title || "New chat");
           const state = liveState(session);
           const metaId = `${idBase}-${session.id}`;
           const facts = [

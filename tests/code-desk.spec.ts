@@ -4655,6 +4655,21 @@ test.describe("Coding Desk edges (#6914)", () => {
     }
   });
 
+  test("Back steps through the desk's own tabs before leaving it (#7204)", async ({ page }) => {
+    await base(page);
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    const tab = (name: string) => page.getByRole("tablist", { name: "Code surface" }).getByRole("tab", { name, exact: true });
+    await expect(tab("Review")).toBeVisible({ timeout: 30_000 });
+    await tab("Work").click();
+    await tab("GitHub").click();
+    await page.getByRole("button", { name: "Go back", exact: true }).click();
+    await expect(tab("Work")).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Go back", exact: true }).click();
+    await expect(tab("Review")).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Go forward", exact: true }).click();
+    await expect(tab("Work")).toHaveAttribute("aria-selected", "true");
+  });
+
   test("80. with the Connection button showing, the desk header keeps its tabs and actions on one row", async ({ page }) => {
     await base(page);
     await page.route("**/api/daemon/connection**", (route) =>

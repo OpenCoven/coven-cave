@@ -87,6 +87,7 @@ class QuickChatFetch {
   delayStops = false;
   emitInitialSession = true;
   stopOutcome = { stopped: true, queued: false };
+  speed: object | null = null;
   private readonly stopReleases: Array<(() => void) | undefined> = [];
 
   releaseNextStop(): void {
@@ -121,7 +122,7 @@ class QuickChatFetch {
       return Response.json({ ok: true, projects: [PROJECT] });
     }
     if (url.startsWith("/api/chat/model-state?")) {
-      return Response.json({ ok: true, controls: [] });
+      return Response.json({ ok: true, controls: [], speed: this.speed });
     }
     if (url === "/api/chat/send") {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -235,6 +236,41 @@ describe("useQuickChat send cancellation", () => {
     expect(requests.sends[0].body.prompt).toBe("Original brief");
     expect(state!.draft).toBe("Newer draft while checking");
     await act(async () => { requests.sends[0].complete("Done"); await send; });
+  });
+
+  test("a chat keeps its speed for its next messages, and a new chat starts at Standard (#7104)", async () => {
+    const requests = new QuickChatFetch();
+    requests.speed = { label: "Speed", defaultValue: "standard", values: [{ value: "standard", label: "Standard" }, { value: "priority", label: "Fast", mayCostMore: true }] };
+    globalThis.fetch = requests.fetch as typeof fetch;
+    let state: UseQuickChat | null = null;
+    await act(async () => { renderer = create(<Probe onState={(next) => { state = next; }} />); });
+    await waitFor(() => state?.projectLaunchReady === true && Boolean(state.speed));
+    const sendAndFinish = async (text: string) => {
+      const index = requests.sends.length;
+      let sent!: Promise<void>;
+      await act(async () => { sent = state!.sendText(text); });
+      await waitFor(() => requests.sends.length === index + 1);
+      await act(async () => { requests.sends[index]!.complete("Done"); await sent; });
+      return requests.sends[index]!.body.modelControls;
+    };
+
+    expect(state!.speedValue).toBeNull();
+    expect(await sendAndFinish("At the usual speed")).toBeUndefined();
+    await waitFor(() => Boolean(state!.speed));
+    await act(async () => state!.setSpeed("priority"));
+    expect(await sendAndFinish("Quickly")).toEqual({ performance: "priority" });
+    // Sending the last message again uses the speed the chat has now.
+    await act(async () => state!.setSpeed(null));
+    await act(async () => { state!.regenerate(); });
+    await waitFor(() => requests.sends.length === 3);
+    expect(requests.sends[2]!.body.modelControls).toBeUndefined();
+    await act(async () => { requests.sends[2]!.complete("Done"); });
+    await waitFor(() => state!.sendState !== "sending");
+
+    await act(async () => state!.setSpeed("priority"));
+    await act(async () => state!.newThread());
+    await waitFor(() => Boolean(state!.speed));
+    expect(state!.speedValue).toBeNull();
   });
 
   test.each([

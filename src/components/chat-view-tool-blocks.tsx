@@ -12,13 +12,14 @@ import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Modal } from "@/components/ui/modal";
 import { SyntaxBlock } from "@/components/message-bubble";
+import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
 import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import { Icon } from "@/lib/icon";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { isToolActive, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
-import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
+import { batchLabel, formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
 import { groupConsecutiveTools } from "@/lib/turn-segments";
-import { toolArgSummary } from "@/lib/tool-arg-summary";
+import { APPROVAL_NOT_SHOWN, describeToolCall, toolReportedBy } from "@/lib/tool-action";
 import { toolVisual } from "@/lib/tool-visual";
 import { toolReadableFields, prettyToolOutput, type ReadableField } from "@/lib/tool-readable";
 import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
@@ -40,6 +41,14 @@ export function DurationText({ durationMs }: { durationMs?: number }) {
   return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
 }
 
+/** A tool call's own time. A quick call reads "0.4s", never "0s". Exactly zero
+ *  means the runtime reported the call only once it was over, so nothing was
+ *  measured. A run's steps keep DurationText: there, 0s is a measurement. */
+function ToolDurationText({ durationMs }: { durationMs?: number }) {
+  const duration = durationMs ? formatBatchDuration(durationMs) : "";
+  return duration ? <span className="font-mono text-[length:var(--text-2xs)] tabular-nums text-[var(--text-muted)]">{duration}</span> : null;
+}
+
 /** The tone of a call's outcome chip (.cave-tool-status). Live states and
  *  failures carry a tint; a finished, successful call reads as muted text;
  *  rejected, cancelled and unknown outcomes take a neutral fill. The label
@@ -56,7 +65,7 @@ export function toolGroupAriaLabel(summary: string, running: number, errors: num
   return [
     summary ? `Tool activity: ${summary}` : "",
     requested ? `${requested} requested` : "",
-    unknown ? `${unknown} outcome unknown` : "",
+    unknown ? `${unknown} without a result` : "",
     rejected ? `${rejected} rejected` : "",
     cancelled ? `${cancelled} cancelled` : "",
     running ? `${running} running` : "",
@@ -68,8 +77,8 @@ export function toolGroupAriaLabel(summary: string, running: number, errors: num
 
 export function ToolGroup({ tools }: { tools: ToolEvent[] }) {
   // Chat-revamp 1b, compacted: agent work collapses to ONE quiet bordered
-  // line — a call count plus the categories it touched ("6 calls · read,
-  // shell") — expandable to the full per-tool detail. aria-expanded mirrors
+  // line — a call count plus what those calls did ("6 calls · read 2 files,
+  // ran 3 commands") — expandable to the full per-tool detail. aria-expanded mirrors
   // the group disclosure state for assistive technology that reads button
   // semantics.
   // The per-tool rows mount on the group's first open (#5572): a collapsed
@@ -77,8 +86,8 @@ export function ToolGroup({ tools }: { tools: ToolEvent[] }) {
   const [open, setOpen] = useState(false);
   const [runsMounted, setRunsMounted] = useState(false);
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
-  // The turn's own compact activity summary — count + distinct categories,
-  // e.g. "6 calls · read, shell". Running/error calls keep their own tinted
+  // The turn's own compact activity summary — what was read, changed and run,
+  // e.g. "6 calls · read 2 files, ran 3 commands". Running/error calls keep their own tinted
   // counters beside it, so trouble never reads as neutral mono.
   const summary = toolActivitySummary(tools);
   // The capabilities this turn actually reached for, as the design's SKILLS
@@ -124,7 +133,7 @@ export function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           <span className="cave-work-line__label">{summary}</span>
           <span className="cave-tool-summary__meta cave-work-line__status">
             {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+            {unknown ? <span className="cave-tool-count">{unknown} without a result</span> : null}
             {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
             {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
@@ -132,7 +141,7 @@ export function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           </span>
         </>}>
         {runsMounted ? (
-          <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
+          <div className="cave-tool-group__runs mt-2 space-y-2 border-t border-[var(--border-hairline)]/70 pt-2">
             <ToolRuns tools={tools} />
           </div>
         ) : null}
@@ -197,7 +206,9 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
   // DOM, focus, and local disclosure state intact across the one→two transition.
   const repeated = tools.length > 1;
   const visual = toolVisual(name);
-  const displayName = name.trim() || "Tool";
+  // One tool can do different things: a delete, then an update (#7104).
+  const plurals = new Set(tools.map((tool) => describeToolCall(name, tool.input).plural));
+  const displayName = plurals.size > 1 ? batchLabel(tools) : describeToolCall(name, tools[0]?.input).plural;
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
 
   return (
@@ -205,7 +216,7 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
       repeated={repeated}
       statuses={tools.map((tool) => tool.status)}
       category={visual.category}
-      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} outcome unknown` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
+      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} without a result` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
       summary={
         <>
           <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
@@ -213,7 +224,7 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
           <span className="cave-tool-count">×{tools.length}</span>
           <span className="cave-tool-summary__meta cave-tool-run__status">
             {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+            {unknown ? <span className="cave-tool-count">{unknown} without a result</span> : null}
             {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
             {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
@@ -285,7 +296,7 @@ export function EditCardActions({
 
   const review = () => {
     if (relPath && targetFile) {
-      window.dispatchEvent(new CustomEvent("cave:open-file-diff", { detail: { path: targetFile } }));
+      openToolFile(targetFile, true, dispatchFileRefEvent);
     } else {
       setReviewOpen(true);
     }
@@ -370,7 +381,8 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   // instead of a dead button (the edit card's Review has its own modal
   // fallback and stays clickable regardless).
   const railRoot = useContext(ToolProjectRootContext);
-  const argSummary = toolArgSummary(tool.name, tool.input);
+  // Plain words for the action and its target, the same for every runtime.
+  const action = describeToolCall(tool.name, tool.input, railRoot);
   // CHAT-D8-02: Edit/Write/MultiEdit/NotebookEdit inputs render as a
   // structured before/after diff instead of the raw JSON payload; null for
   // every other tool (or unparseable input) falls back to the plain block.
@@ -388,11 +400,7 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
     if (!targetFile) return;
     e.preventDefault();
     e.stopPropagation();
-    window.dispatchEvent(
-      new CustomEvent(isEditTool ? "cave:open-file-diff" : "cave:open-project-file", {
-        detail: { path: targetFile },
-      }),
-    );
+    openToolFile(targetFile, isEditTool, dispatchFileRefEvent);
   };
   const visual = toolVisual(tool.name);
   // A card's body (highlighted input, output and diff) mounts on first open,
@@ -412,11 +420,12 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
   const provenance = (
     <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Observation</div>
+      <div className="cave-tool-io-label">Source</div>
       <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        {activity ? `${activity.source === "hook-report" ? "Hook report" : activity.source === "application" ? "Cave observation" : "Runtime report"} · ${activity.producer.harness}${activity.producer.version ? ` ${activity.producer.version}` : " · version unavailable"}` : "Source unavailable for this observation."}
+        {toolReportedBy(activity)}
       </p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Approval and change confirmation unavailable.</p>
+      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Tool name: <code>{tool.name}</code></p>
+      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{APPROVAL_NOT_SHOWN}</p>
     </div>
   );
   const omittedOutputState = outputOpen && output === undefined && outputOmitted ? (
@@ -441,38 +450,39 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   // opens the comux diff when the input carries an absolute target path.
   if (isEditTool) {
     const stat = diffStat(inputDiff ?? "");
-    const displayPath = targetPath ?? (argSummary || tool.name);
-    const base = displayPath.split("/").pop() || displayPath;
+    const displayPath = targetPath ?? (action.target || tool.name);
+    const several = action.paths.length + action.unnamedFiles > 1;
+    const fileList = action.paths.join(", ") + (action.unnamedFiles ? ` and ${action.unnamedFiles} more` : "");
+    const base = several ? action.target : displayPath.split("/").pop() || displayPath;
+    // Only a finished edit changed the file: until then, no counts and no undo.
+    const proposed = tool.status !== "ok";
     return (
       <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-        actions={<EditCardActions targetFile={targetFile} diff={inputDiff ?? ""} displayPath={displayPath} />}
+        actions={<EditCardActions targetFile={proposed || several ? null : targetFile} diff={inputDiff ?? ""} displayPath={several ? fileList : displayPath} />}
         triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
           <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
           <span className="cave-edit-card__body">
-            <span className="cave-edit-card__title">Edit {base}</span>
-            <span className="cave-edit-card__stat">
-              <span className="cave-edit-card__ins">+{stat.insertions}</span>{" "}
-              <span className="cave-edit-card__del">−{stat.deletions}</span>
-            </span>
+            <span className="cave-edit-card__title" title={displayPath}>{action.verb} {base}</span>
+            {proposed ? null : (
+              <span className="cave-edit-card__stat">
+                <span className="cave-edit-card__ins">+{stat.insertions}</span>{" "}
+                <span className="cave-edit-card__del">−{stat.deletions}</span>
+              </span>
+            )}
           </span>
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
-          <DurationText durationMs={tool.durationMs} />
+          <ToolDurationText durationMs={tool.durationMs} />
         </>}>
         {bodyMounted ? (
           <>
             {provenance}
             <div className="cave-tool-io mt-2">
-              <div className="cave-tool-io-label">Code changes</div>
+              <div className="cave-tool-io-label">{proposed ? "Proposed changes" : "Code changes"}</div>
               <SyntaxBlock text={inputDiff} lang="diff" />
             </div>
-            {output !== undefined ? (
-              <div className="cave-tool-io mt-2">
-                <div className="cave-tool-io-label">Output</div>
-                {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-              </div>
-            ) : omittedOutputState}
+            {omittedOutputState ?? <ToolOutput status={tool.status} output={output} />}
           </>
         ) : null}
       </DisclosurePanel>
@@ -480,26 +490,26 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   }
   return (
     <DisclosurePanel className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-      actions={argSummary && targetFile && railRoot ? (
+      actions={targetFile && railRoot && action.paths.length + action.unnamedFiles === 1 ? (
         <button
-              type="button"
-              onClick={openTargetFile}
-              title={isEditTool ? `View diff for ${targetFile}` : `Open ${targetFile} in the Code workspace`}
-              className="group/openfile inline-flex min-w-0 max-w-[18rem] items-center gap-1 truncate font-mono text-[var(--text-muted)] hover:text-[var(--accent-presence,var(--text-secondary))] hover:underline"
-            >
-              <span className="truncate">· {argSummary}</span>
-              <Icon name={isEditTool ? "ph:git-diff" : "ph:arrow-square-out"} width={10} className="shrink-0 opacity-0 transition-opacity group-hover/openfile:opacity-100" aria-hidden />
-            </button>
+          type="button"
+          onClick={openTargetFile}
+          title={`Open ${targetFile}`}
+          aria-label={`Open ${targetFile.split("/").pop()}`}
+          className="cave-tool-open focus-ring"
+        >
+          <Icon name="ph:arrow-square-out" width={12} aria-hidden />
+        </button>
       ) : null}
       triggerProps={{ className: "cave-tool-summary cave-tool-block__summary" }} summary={<>
         <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
-        <span className="cave-tool-name min-w-0 truncate font-mono">{tool.name}</span>
-        {argSummary && !(targetFile && railRoot) ? <span className="min-w-0 truncate">· {argSummary}</span> : null}
+        <span className="cave-tool-name">{action.verb}</span>{" "}
+        {action.target ? <span className="cave-tool-target" title={action.paths[0] ?? action.target}>{action.target}</span> : null}
         <span className="cave-tool-summary__meta">
           <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
             {toolStatusLabel(tool.status)}
           </span>
-          <DurationText durationMs={tool.durationMs} />
+          <ToolDurationText durationMs={tool.durationMs} />
         </span>
       </>}>
       {bodyMounted ? provenance : null}
@@ -513,13 +523,33 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
           )}
         </div>
       ) : null}
-      {bodyMounted && output !== undefined ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Output</div>
-          {output ? <SyntaxBlock text={prettyToolOutput(output)} /> : <p>No output was saved.</p>}
-        </div>
-      ) : bodyMounted ? omittedOutputState : null}
+      {bodyMounted ? omittedOutputState ?? <ToolOutput status={tool.status} output={output} /> : null}
     </DisclosurePanel>
+  );
+}
+
+/** Why a call has no output to show, in terms of what happened to it. */
+function missingOutputText(status: ToolStatus): string {
+  if (status === "approval-requested") return "Waiting for approval. It hasn't run yet.";
+  if (isToolActive(status)) return "No output yet.";
+  if (status === "rejected" || status === "policy-rejected" || status === "user-rejected") return "This action was refused, so it has no output.";
+  if (status === "cancelled") return "This action was cancelled before it returned anything.";
+  if (status === "unknown") return "The runtime never reported a result, so Cave can't tell whether this ran.";
+  return "The runtime reported no output for this action.";
+}
+
+/** A call's result. A JSON object reads as labelled fields, like its input. */
+function ToolOutput({ status, output }: { status: ToolStatus; output: string | undefined }) {
+  // Why a call was refused or failed is a sentence to read, not code to scroll.
+  const message = status !== "ok" && !isToolActive(status) && !output?.trim().includes("\n");
+  return (
+    <div className="cave-tool-io mt-2">
+      <div className="cave-tool-io-label">Output</div>
+      {!output?.trim() ? <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{missingOutputText(status)}</p>
+        : toolReadableFields(output) ? <ToolInputView input={output} />
+        : message ? <p className="text-[length:var(--text-xs)] text-[var(--text-secondary)] [overflow-wrap:anywhere]">{output.trim()}</p>
+        : <SyntaxBlock text={prettyToolOutput(output)} />}
+    </div>
   );
 }
 

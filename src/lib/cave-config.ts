@@ -14,11 +14,15 @@ import {
 import {
   type ChatAutoArchivePolicy,
   extendUntilIso,
+  heldByPerson,
   normalizeChatAutoArchivePolicy,
   type ReflectionTrigger,
   shouldAutoArchiveOnReflection,
   SUMMON_GRACE_DAYS,
+  waitingOnPerson,
 } from "./chat-auto-archive.ts";
+import { deriveChatAttention } from "./chat-attention.ts";
+import { hasActiveChatRun } from "./server/chat-stop-registry.ts";
 import {
   type ChatAutoRenamePolicy,
   normalizeChatAutoRenamePolicy,
@@ -27,7 +31,7 @@ import {
   type FamiliarRuntime,
   normalizeFamiliarRuntime,
 } from "./familiar-runtime.ts";
-import { loadConversation } from "./cave-conversations.ts";
+import { conversationAttentionEvidence, loadConversation } from "./cave-conversations.ts";
 import { normalizeHermesProfileBinding, type HermesProfileBinding } from "./hermes-profiles.ts";
 import {
   implicitNativeInferenceRoute,
@@ -164,6 +168,8 @@ function defaultState(): CaveState {
     sessionSacrificed: {},
     sessionKeep: {},
     sessionPinned: {},
+    sessionRestored: {},
+    sessionReflected: {},
     sessionArchiveExtendedUntil: {},
     sessionOwned: {},
     sessionFlow: {},
@@ -410,6 +416,12 @@ export type CaveState = {
   sessionKeep: Record<string, string>;
   /** Session id -> ISO stamp when it was pinned. Absent means unpinned. */
   sessionPinned: Record<string, string>;
+  /** Session to ISO timestamp when last restored in the Cave. Overrides an
+   *  older archive stamp Coven itself holds, which the Cave cannot clear. */
+  sessionRestored: Record<string, string>;
+  /** Session to ISO timestamp when an automatic reflection wrapped it up. The
+   *  sweep archives it once it is idle; anything a person does clears it. */
+  sessionReflected: Record<string, string>;
   /** Session to ISO deadline before which auto-archive sweeps must skip it. */
   sessionArchiveExtendedUntil: Record<string, string>;
   /** Sessions created through Cave's browser-facing session API. */
@@ -899,6 +911,8 @@ async function loadStateUnlocked(): Promise<CaveState> {
       sessionSacrificed: parsed.sessionSacrificed ?? {},
       sessionKeep: parsed.sessionKeep ?? {},
       sessionPinned: parsed.sessionPinned ?? {},
+      sessionRestored: parsed.sessionRestored ?? {},
+      sessionReflected: parsed.sessionReflected ?? {},
       sessionArchiveExtendedUntil: parsed.sessionArchiveExtendedUntil ?? {},
       sessionOwned: parsed.sessionOwned ?? {},
       sessionFlow,
@@ -1305,11 +1319,30 @@ export function archiveSessionLocal(sessionId: string): Promise<string> {
  *  re-archive the freshly summoned chat. */
 export async function summonSessionLocal(sessionId: string): Promise<void> {
   await updateState((state) => {
-    delete state.sessionArchived[sessionId];
-    state.sessionArchiveExtendedUntil[sessionId] = extendUntilIso(
-      new Date(),
-      SUMMON_GRACE_DAYS,
-    );
+    const now = new Date();
+    restoreInState(state, sessionId, now);
+    state.sessionArchiveExtendedUntil[sessionId] = extendUntilIso(now, SUMMON_GRACE_DAYS);
+  });
+  invalidateSessionsListCache();
+}
+
+function restoreInState(state: CaveState, sessionId: string, now: Date): void {
+  delete state.sessionArchived[sessionId];
+  delete state.sessionReflected[sessionId];
+  state.sessionRestored[sessionId] = now.toISOString();
+}
+
+/** A message was accepted for this chat, so it is active again: bring it back
+ *  if it was archived, and forget any reflection that had wrapped it up. The
+ *  restore is stamped even when Cave holds no archive mark, because Coven may
+ *  hold its own (see sessionRestored). */
+export async function recordChatSendLocal(sessionId: string): Promise<void> {
+  await updateState((state) => {
+    const now = new Date();
+    if (state.sessionArchived[sessionId]) {
+      state.sessionArchiveExtendedUntil[sessionId] = extendUntilIso(now, SUMMON_GRACE_DAYS);
+    }
+    restoreInState(state, sessionId, now);
   });
   invalidateSessionsListCache();
 }
@@ -1322,6 +1355,7 @@ async function setSessionFlag(
   await updateState((state) => {
     if (enabled) {
       state[field][sessionId] = new Date().toISOString();
+      delete state.sessionReflected[sessionId];
     } else {
       delete state[field][sessionId];
     }
@@ -1347,6 +1381,7 @@ export async function extendSessionAutoArchiveLocal(
 ): Promise<string> {
   await updateState((state) => {
     state.sessionArchiveExtendedUntil[sessionId] = untilIso;
+    delete state.sessionReflected[sessionId];
   });
   invalidateSessionsListCache();
   return untilIso;
@@ -1356,12 +1391,16 @@ export async function extendSessionAutoArchiveLocal(
  * Archive a single session after a successful reflection, atomically.
  *
  * Unlike the sweep-internal `autoArchiveSessionsLocal`, this helper applies the
- * reflection policy against `sessionKeep` and `sessionArchived`, and checks
- * `sessionSacrificed`, inside the same `updateState` write that sets the archive
+ * reflection policy against `sessionKeep`, `sessionPinned` and
+ * `sessionArchived`, and checks `sessionSacrificed`, inside the same `updateState` write that sets the archive
  * timestamp. A concurrent `setSessionKeepLocal` queued first therefore wins.
  * Authoritative session existence is checked before entering the write so no
  * external I/O holds the state lock. The sessions-list cache is invalidated
  * only when the write actually archives.
+ *
+ * An automatic reflection usually lands before the chat has been idle long
+ * enough. It is then remembered in `sessionReflected`, and the sweep archives
+ * the chat once it has.
  *
  * Returns the archive timestamp when archived, else null.
  */
@@ -1375,35 +1414,53 @@ export type ReflectionArchiveRequest = {
   sessionExists?: () => Promise<boolean>;
 };
 
+/** Whether the saved chat has asked a person for something still unanswered. */
+async function conversationWaitsOnPerson(sessionId: string): Promise<boolean> {
+  const conversation = await loadConversation(sessionId);
+  if (!conversation) return false;
+  return waitingOnPerson(deriveChatAttention({
+    evidence: conversationAttentionEvidence(conversation),
+    status: "completed",
+    archivedAt: null,
+    now: Date.now(),
+  }));
+}
+
 export async function autoArchiveReflectedSessionLocal(
   sessionId: string,
   request: ReflectionArchiveRequest,
 ): Promise<string | null> {
   const sessionExists = request.sessionExists ?? (async () =>
     Boolean(await loadConversation(sessionId)));
-  let exists: boolean;
+  let waiting: boolean;
   try {
-    exists = await sessionExists();
+    if (!await sessionExists()) return null;
+    waiting = await conversationWaitsOnPerson(sessionId);
   } catch {
     return null;
   }
-  if (!exists) return null;
 
   let archivedAt: string | null = null;
   await updateState((state) => {
     if (state.sessionSacrificed[sessionId]) return;
-    if (!shouldAutoArchiveOnReflection(
-      sessionId,
-      request.trigger,
-      request.policy,
-      {
-        keep: state.sessionKeep,
-        archivedSessionIds: Object.keys(state.sessionArchived),
-        lastActivityAt: request.lastActivityAt,
-        requiresHumanAction: request.requiresHumanAction,
-      },
-    )) return;
+    const context = {
+      keep: state.sessionKeep,
+      pinned: state.sessionPinned,
+      extendedUntil: state.sessionArchiveExtendedUntil,
+      archivedSessionIds: Object.keys(state.sessionArchived),
+      running: hasActiveChatRun(sessionId),
+      waiting,
+      requiresHumanAction: request.requiresHumanAction,
+    };
+    const archives = (lastActivityAt: string | null | undefined) =>
+      shouldAutoArchiveOnReflection(sessionId, request.trigger, request.policy, { ...context, lastActivityAt });
     const now = new Date().toISOString();
+    delete state.sessionReflected[sessionId];
+    if (!archives(request.lastActivityAt)) {
+      // Only the idle wait stands in the way: remember it for the sweep.
+      if (request.lastActivityAt && archives(new Date(0).toISOString())) state.sessionReflected[sessionId] = now;
+      return;
+    }
     state.sessionArchived[sessionId] = now;
     archivedAt = now;
   });
@@ -1450,10 +1507,20 @@ export async function autoArchiveReviewRunLocal(
   return archivedAt;
 }
 
+function heldFromSweep(state: CaveState, sessionId: string, now: Date): boolean {
+  return hasActiveChatRun(sessionId) || heldByPerson({
+    keep: state.sessionKeep,
+    pinned: state.sessionPinned,
+    extendedUntil: state.sessionArchiveExtendedUntil,
+  }, sessionId, now);
+}
+
 /**
  * Archive a batch of sessions in one state write (auto-archive sweep).
- * Sessions already archived or sacrificed are skipped. Returns the ids that
- * were archived now, mapped to their shared archive timestamp.
+ * Sessions already archived or sacrificed are skipped, and so is one that a
+ * person kept, pinned or extended, or that began a reply, after the caller read
+ * its rows: those are checked again here, inside the write. Returns the ids
+ * that were archived now, mapped to their shared archive timestamp.
  *
  * Deliberately does NOT invalidate the sessions-list cache: the sweeps run
  * INSIDE the list compute and their result is already folded into the
@@ -1462,15 +1529,17 @@ export async function autoArchiveReviewRunLocal(
  */
 export async function autoArchiveSessionsLocal(
   sessionIds: string[],
+  now: Date = new Date(),
 ): Promise<Map<string, string>> {
   const archived = new Map<string, string>();
   if (sessionIds.length === 0) return archived;
   await updateState((state) => {
-    const now = new Date().toISOString();
+    const at = new Date().toISOString();
     for (const sessionId of sessionIds) {
       if (state.sessionArchived[sessionId] || state.sessionSacrificed[sessionId]) continue;
-      state.sessionArchived[sessionId] = now;
-      archived.set(sessionId, now);
+      if (heldFromSweep(state, sessionId, now)) continue;
+      state.sessionArchived[sessionId] = at;
+      archived.set(sessionId, at);
     }
   });
   return archived;
@@ -1479,21 +1548,30 @@ export async function autoArchiveSessionsLocal(
 /**
  * Archive a batch of sessions whose pull requests just merged, recording each
  * (session, PR) pair so the sweep is one-shot — summoning the chat later won't
- * be undone by the next poll. Returns the archive timestamp used.
+ * be undone by the next poll. Holds are checked again inside the write, as in
+ * autoArchiveSessionsLocal, and a held chat's pair is not recorded, so the merge
+ * still counts once the hold ends. Returns the ids archived now with their
+ * timestamp.
  * Sweep-internal: no sessions-list cache invalidation (see
  * autoArchiveSessionsLocal).
  */
 export async function archiveSessionsForMergedPrs(
   entries: Array<{ sessionId: string; prKey: string }>,
-): Promise<string> {
-  const at = new Date().toISOString();
+  now: Date = new Date(),
+): Promise<Map<string, string>> {
+  const archived = new Map<string, string>();
   await updateState((state) => {
+    const at = new Date().toISOString();
     for (const { sessionId, prKey } of entries) {
-      if (!state.sessionArchived[sessionId]) state.sessionArchived[sessionId] = at;
+      if (!state.sessionArchived[sessionId]) {
+        if (heldFromSweep(state, sessionId, now)) continue;
+        state.sessionArchived[sessionId] = at;
+        archived.set(sessionId, at);
+      }
       state.mergedPrAutoArchived[sessionId] = prKey;
     }
   });
-  return at;
+  return archived;
 }
 
 /**

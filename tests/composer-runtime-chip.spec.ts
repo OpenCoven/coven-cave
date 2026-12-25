@@ -11,7 +11,7 @@ test.use({ serviceWorkers: "block" });
 
 // Verifies the composer runtime · model · control chips (cave-yq5l / cave-v25g
 // / cave-bfwk, split-chip grammar since cave-g21f, Runtime and Model split into
-// separate chips plus capability-driven Thinking · Speed chips in #5896): the
+// separate chips plus a capability-driven Thinking chip in #5896): the
 // chat composer footer always shows the active runtime and the effective model
 // as separately labelled chips, each opening its own radio menu; picking a
 // runtime rebinds the familiar through /api/config — flipping the Runtime chip,
@@ -19,9 +19,9 @@ test.use({ serviceWorkers: "block" });
 // is chosen), refetching the familiar roster (cave:familiars-refresh), and
 // catching the new-chat landing's identity line up without a reload. A model
 // pick then closes the menu. Once the model-state report carries controls for
-// the new runtime, the Thinking and Speed chips appear on their own, a Speed
-// pick rides the next send's typed modelControls, and a runtime without
-// controls shows no such chips at all.
+// the new runtime, the Thinking chip appears on its own, a pick rides the next
+// send's typed modelControls, and a runtime without controls shows no such chip
+// at all. Speed has its own spec, chat-speed.spec.ts (#7104).
 //
 // Desktop and phone recovery use the same composer controls. All APIs are mocked;
 // the config mock is stateful so the roster refetch observably changes what
@@ -80,35 +80,25 @@ const CODEX_CONTROLS = [
   },
 ];
 
+// Claude Code lists no levels here, so `coven run --speed` carries three. They
+// are thinking levels, and are called that (#7104).
 const CLAUDE_CONTROLS = [
   {
     family: "reasoning",
-    label: "Reasoning guidance",
-    delivery: "prompt-only",
+    label: "Reasoning",
+    delivery: "runtime-cli",
+    parameter: "speed",
     values: [
-      { value: "minimal", label: "Minimal" },
       { value: "low", label: "Low" },
       { value: "medium", label: "Medium" },
       { value: "high", label: "High" },
     ],
     validation: {},
   },
-  {
-    family: "performance",
-    label: "Speed",
-    delivery: "runtime-cli",
-    parameter: "speed",
-    values: [
-      { value: "fast", label: "Fast" },
-      { value: "balanced", label: "Balanced" },
-      { value: "thorough", label: "Thorough" },
-    ],
-    validation: {},
-  },
 ];
 
 // A local Claude binding whose Claude Code reports per-model levels: Thinking
-// is applied by the runtime (CLAUDE_CODE_EFFORT_LEVEL) and Speed is gone.
+// is applied by the runtime (CLAUDE_CODE_EFFORT_LEVEL).
 const CLAUDE_LEVELS: Record<string, string[]> = {
   "claude-sonnet-5": ["low", "medium", "high", "xhigh", "max"],
   "claude-sonnet-4-6": ["low", "medium", "high", "max"],
@@ -127,7 +117,7 @@ function claudeNativeControls(model: string) {
 }
 
 type Mutable = {
-  /** Serve Claude's per-model native levels instead of guidance + Speed. */
+  /** Serve Claude's per-model native levels instead of coven run's three. */
   claudeNative?: boolean;
   harness: string;
   /** Opt the Codex fixture into reporting its Thinking control (#5905). */
@@ -210,8 +200,8 @@ async function seed(page: Page, inventoryAvailable = true, harness = "codex"): P
           applicationState: "saved",
           reason: "e2e",
         },
-        // Controls follow the runtime: Claude reports Thinking guidance and
-        // the runtime Speed flag; Codex reports its native reasoning level only
+        // Controls follow the runtime: Claude reports its thinking levels;
+        // Codex reports its native reasoning level only
         // when the test opts in (the real route gates it on the direct
         // transport), so the default Codex fixture shows no chips.
         controls: state.harness === "claude" && state.claudeNative ? claudeNativeControls(state.effectiveModel)
@@ -294,7 +284,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(modelMenu.getByRole("menuitemradio", { name: `${CODEX_MODEL.label} · ${CODEX_MODEL.id}`, exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(modelMenu.getByRole("menuitemradio", { name: "Codex", exact: true })).toHaveCount(0);
 
-    // Codex reports no selected-model controls, so no Thinking / Speed chips.
+    // Codex reports no selected-model controls, so no Thinking chip.
     await expect(main.getByRole("button", { name: /change thinking/ })).toHaveCount(0);
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
   });
@@ -372,32 +362,31 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(modelMenu.getByRole("menuitemradio", { name: new RegExp(CLAUDE_MODEL.label) })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
 
-    // The model-state report for Claude carries controls, so the Thinking and
-    // Speed chips appear on their own, unset (Auto) until picked.
+    // The model-state report for Claude carries a control, so the Thinking
+    // chip appears on its own, unset (Auto) until picked. Its levels were once
+    // called Speed: no speed is offered for a model that lists none (#7104).
     await main.getByRole("button", { name: "More composer options", exact: true }).click();
     const thinkingChip = main.getByRole("button", { name: /change thinking/ });
-    const speedChip = main.getByRole("button", { name: /change speed/ });
+    const thinkingPanel = page.getByRole("dialog", { name: "Thinking", exact: true });
+    const slider = thinkingPanel.getByRole("slider", { name: "Thinking", exact: true });
     await expect(thinkingChip).toBeVisible({ timeout: 10_000 });
     await expect(thinkingChip).toContainText("Thinking · Auto");
-    await expect(speedChip).toBeVisible();
-    await expect(speedChip).toContainText("Speed · Auto");
-    await expect(speedChip).toHaveAttribute("title", /Applied by the runtime/);
-    await expect(thinkingChip).toHaveAttribute("title", /Sent as prompt guidance/);
+    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    await expect(main.getByRole("button", { name: /speed/i })).toHaveCount(0);
 
-    await speedChip.click();
-    const speedMenu = page.getByRole("menu", { name: "Speed", exact: true });
-    await expect(speedMenu).toBeVisible();
-    await expect(speedMenu.getByRole("menuitemradio", { name: "Auto", exact: true })).toHaveAttribute("aria-checked", "true");
-    for (const name of ["Fast", "Balanced", "Thorough"]) {
-      await expect(speedMenu.getByRole("menuitemradio", { name, exact: true })).toBeVisible();
-    }
-    await speedMenu.getByRole("menuitemradio", { name: "Thorough", exact: true }).click();
-    await expect(speedMenu).not.toBeVisible();
-    await expect(speedChip).toContainText("Speed · Thorough");
+    await thinkingChip.click();
+    await expect(slider).toHaveAttribute("aria-valuemax", "3");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^Auto/);
+    await expect(thinkingPanel.getByText(/speed|thorough|balanced/i)).toHaveCount(0);
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", /^High/);
+    await page.keyboard.press("Escape");
+    await expect(thinkingPanel).not.toBeVisible();
+    await expect(thinkingChip).toContainText("Thinking · High");
 
     // The pick rides the next send as a typed control, nothing else.
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await composer.fill("Run with the thorough speed");
+    await composer.fill("Think it through");
     await composer.press("Enter");
     await expect(() => expect(state.sendBodies.length).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
     expect(state.sendBodies).toHaveLength(1);
@@ -405,7 +394,7 @@ test.describe("composer runtime picker (context chips)", () => {
     expect(state.harness).toBe("claude");
     expect(state.sendBodies[0].modelOverride ?? state.effectiveModel).toBe(CLAUDE_MODEL.id);
     const sent = state.sendBodies.at(-1) as { modelControls?: Record<string, string>; responseSpeed?: unknown };
-    expect(sent.modelControls).toEqual({ performance: "thorough" });
+    expect(sent.modelControls).toEqual({ reasoning: "high" });
     expect(sent.responseSpeed).toBeUndefined();
   });
 
@@ -654,7 +643,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(thinkingChip).toBeVisible({ timeout: 45_000 });
     await expect(thinkingChip).toContainText("Thinking · Auto");
     await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
-    // Codex reports no Speed control: that chip stays absent.
+    // This Codex model lists no speed, so none is offered.
     await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
 
     await thinkingChip.click();

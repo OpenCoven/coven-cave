@@ -92,11 +92,11 @@
   color: var(--accent-presence);
 }
 .trace-kind--end {
-  border-color: color-mix(in oklch, var(--color-success) 40%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 40%, var(--border-hairline));
   color: var(--color-success);
 }
 .trace-kind--error {
-  border-color: color-mix(in oklch, var(--color-danger) 40%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 40%, var(--border-hairline));
   color: var(--color-danger);
 }
 .trace-item__time {

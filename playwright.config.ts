@@ -63,6 +63,8 @@ const E2E_RUN_ID = randomUUID();
 const E2E_PROJECTS_PATH = join(fixtureTmpRoot, `cave-e2e-projects-${E2E_RUN_ID}.json`);
 const E2E_QUEUE_PROJECT_PATH = join(fixtureTmpRoot, `cave-e2e-queue-project-${E2E_RUN_ID}.json`);
 const E2E_PROJECT_PERMISSIONS_PATH = join(fixtureTmpRoot, `cave-e2e-project-permissions-${E2E_RUN_ID}.json`);
+const fixtureUserHome = browserPerformance ? join(fixtureTmpRoot, "home") : join(fixtureTmpRoot, `cave-e2e-home-${E2E_RUN_ID}`);
+if (!browserPerformance) mkdirSync(join(fixtureUserHome, ".coven"), { recursive: true });
 const E2E_COVEN_HOME = join(fixtureTmpRoot, `cave-e2e-coven-${E2E_RUN_ID}`);
 const E2E_CAVE_HOME = join(fixtureTmpRoot, `cave-e2e-cave-${E2E_RUN_ID}`);
 const E2E_COVEN_SOCKET = join(fixtureTmpRoot, `cave-e2e-socket-${E2E_RUN_ID}.sock`);
@@ -104,11 +106,22 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // ones that measure it.
 // familiar-runtime-charts joins too (#6735): the runtime performance charts
 // draw model names and figures in SVG, which does not wrap or clip itself, so
-// they are measured at phone width as well.
+// they are measured at phone width as well. familiar-stat-band-charts joins
+// for the same page's pulse chart and trust ring, which sit in the narrowest
+// tiles the page has.
 // projects-page joins too (#6811): the Projects page folds its columns by
 // its own width, which only a phone-width run can measure.
+// chat-archive-restore joins too (#7104): finding and restoring an archived
+// chat has to work with a finger as well as a mouse.
+// chat-model-replaced joins too (#7192): the notice sits right above the phone
+// message box, and its buttons have to stay reachable there.
+// interface-polish joins too (#7195): the squeezed header, clipped titles and
+// small targets it guards only exist at phone width.
+// chat-terminal, chat-files and chat-commit join too (#7104): the terminal must
+// leave the phone message box usable, and a file's change and a commit's
+// confirmation have to be readable and reachable there.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|projects-page|project-settings|chart-gallery|familiar-runtime-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-error-card|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|familiar-stat-band-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|nav-history-order|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-stops|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish|familiar-tabs|chat-terminal|chat-files|chat-commit|chat-labels|chat-speed|chat-tool-clarity)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -405,9 +418,9 @@ export default defineConfig({
     // to an arbitrary server that may be using the developer's real ~/.coven.
     reuseExistingServer: false,
     env: {
+      HOME: fixtureUserHome,
+      USERPROFILE: fixtureUserHome,
       ...(browserPerformance ? {
-        HOME: join(fixtureTmpRoot, "home"),
-        USERPROFILE: join(fixtureTmpRoot, "home"),
         XDG_CONFIG_HOME: join(fixtureTmpRoot, "config"),
         XDG_CACHE_HOME: join(fixtureTmpRoot, "cache"),
         XDG_DATA_HOME: join(fixtureTmpRoot, "data"),

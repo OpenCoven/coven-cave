@@ -95,7 +95,7 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1100, height: 800
       // Closed: the trail is one line naming the runtime, the state and the
       // gaps; the long reason is not on screen.
       // Gaps: version not reported, model unconfirmed, activity not recorded.
-      await expect(summary).toHaveAccessibleName("Run details codex · model unsupported · 3 unverified");
+      await expect(summary).toHaveAccessibleName("Run details codex · model not supported · not confirmed: version, activity");
       await expect(page.getByText(LONG_REASON)).toBeHidden();
       await expect.poll(async () => {
         const g = await geometry(page);

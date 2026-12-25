@@ -4,6 +4,8 @@ import type {
   ToolEvent,
   VerifiedResultEvidence,
 } from "./chat-turn-state.ts";
+import { toolProgressStatus } from "./chat-tool-state.ts";
+import { toolCategory, type ToolCategory } from "./tool-visual.ts";
 import type { TurnResult, TurnResultState } from "./chat-result-markers.ts";
 import {
   partitionStreamingMarkdown,
@@ -44,12 +46,18 @@ export type StreamingTurnInput = {
   verifiedResults?: readonly VerifiedResultEvidence[];
 };
 
-const TOOL_ACTIVITY: ReadonlyArray<[RegExp, string]> = [
-  [/(grep|glob|search|find)/i, "Searching the chat implementation…"],
-  [/(test|vitest|playwright)/i, "Running focused tests…"],
-  [/(build|compile)/i, "Checking the production build…"],
-  [/(diff|review)/i, "Reviewing the final changes…"],
-];
+/** What a call is doing, by its kind. Never its arguments or a guess at why. */
+const TOOL_ACTIVITY: Record<ToolCategory, string> = {
+  read: "Reading files…",
+  search: "Searching files…",
+  edit: "Changing files…",
+  shell: "Running a command…",
+  web: "Using the web…",
+  agent: "Working with an agent…",
+  task: "Updating tasks…",
+  mcp: "Using a connected tool…",
+  other: "Using a tool…",
+};
 // ChatView mirrors live tool status into one synthetic progress row. Once the
 // turn has real ToolEvent records, that row is only a duplicate and may carry
 // raw tool summaries that the shared activity model must not expose.
@@ -80,15 +88,24 @@ function normalizeProgressEvent(progress: ProgressEvent): ActivityEvent {
   };
 }
 
-function toolActivityLabel(tool: ToolEvent): string {
-  return TOOL_ACTIVITY.find(([pattern]) => pattern.test(tool.name))?.[1] ?? "Inspecting project context…";
-}
+/** A call that didn't run to a result says so instead of naming its activity. */
+const UNFINISHED_TOOL_LABEL: Partial<Record<ToolEvent["status"], string>> = {
+  requested: "Tool call requested",
+  "approval-requested": "Tool call waiting for approval",
+  "cancel-requested": "Cancelling a tool call",
+  rejected: "Tool request rejected",
+  "policy-rejected": "Tool request rejected",
+  "user-rejected": "Tool request rejected",
+  cancelled: "Tool call cancelled",
+  unknown: "A tool reported no result",
+};
+const TOOL_ACTIVITY_STATE = { running: "running", done: "complete", notice: "notice", error: "failed" } as const;
 
 function normalizeToolEvent(tool: ToolEvent): ActivityEvent {
   return {
     id: `tool:${tool.id}`,
-    label: tool.status === "requested" ? "Tool call requested" : tool.status === "unknown" ? "Tool outcome unknown" : tool.status === "rejected" ? "Tool request rejected" : toolActivityLabel(tool),
-    state: tool.status === "requested" ? "running" : tool.status === "running" ? "running" : tool.status === "ok" ? "complete" : tool.status === "unknown" || tool.status === "rejected" ? "notice" : "failed",
+    label: UNFINISHED_TOOL_LABEL[tool.status] ?? TOOL_ACTIVITY[toolCategory(tool.name)],
+    state: TOOL_ACTIVITY_STATE[toolProgressStatus(tool.status)],
     source: "tool",
     durationMs: tool.durationMs,
   };

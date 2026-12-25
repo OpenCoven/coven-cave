@@ -108,13 +108,13 @@ assert.match(
 
 assert.match(
   chatSurface,
-  /useEffect\(\(\) => \{[\s\S]*if \(!pendingChatAction\) return[\s\S]*pendingChatAction\.kind === "new"[\s\S]*routerRef\.current\?\.newChat[\s\S]*pendingChatAction\.kind === "open"[\s\S]*routerRef\.current\?\.openSession[\s\S]*routerRef\.current\?\.goToList[\s\S]*onPendingChatActionHandled\(\)/,
+  /useEffect\(\(\) => \{[\s\S]*if \(!pendingChatAction\) return[\s\S]*pendingChatAction\.kind === "new"[\s\S]*router\.newChat[\s\S]*pendingChatAction\.kind === "open"[\s\S]*router\.openSession[\s\S]*router\.goToList[\s\S]*onPendingChatActionHandled\(\)/,
   "ChatSurface should consume pending chat actions after it is mounted",
 );
 
 assert.match(
   chatSurface,
-  /routerRef\.current\?\.newChat\([\s\S]*?pendingChatAction\.initialControls \?\? undefined/,
+  /router\.newChat\([\s\S]*?pendingChatAction\.initialControls \?\? undefined/,
   "ChatSurface should pass pending initial controls into ChatRouter.newChat",
 );
 

@@ -271,7 +271,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatSurfaceSource,
-  /\}, \[onRequestNewChat, onSetActiveFamiliar, routerRef\]\);/,
+  /\}, \[onRequestNewChat, onSetActiveFamiliar, withRouter\]\);/,
   "mounted Chat event listeners always use the current shell launch authority",
 );
 assert.match(

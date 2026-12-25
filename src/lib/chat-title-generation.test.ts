@@ -68,13 +68,13 @@ assert.deepEqual(latestExchangeForTitle(blankReply), {
   assistantText: null,
 });
 
-// ── generateChatTitle inherits the ≤40 char / ≤7 word contract ──────────────
+// ── generateChatTitle inherits the ≤40 char / ≤4 word contract ──────────────
 {
   const title = generateChatTitle(thread);
   assert.ok(title !== null, "thread yields a title");
   assert.ok(title.length <= 40, `≤40 chars: "${title}" (${title.length})`);
   const wc = title.replace(/…$/, "").trimEnd().split(/\s+/).length;
-  assert.ok(wc <= 7, `≤7 words: "${title}" (${wc})`);
+  assert.ok(wc <= 4, `≤4 words: "${title}" (${wc})`);
 }
 
 // ── Generation is pure: same input, same output, no I/O ──────────────────────
@@ -82,7 +82,7 @@ assert.equal(generateChatTitle(thread), generateChatTitle(thread));
 assert.equal(typeof generateChatTitle(thread), "string");
 assert.ok(generateChatTitle(thread).length > 0);
 
-// ── Long/over-limit inputs: ≤40 chars, ≤7 words, differs from raw input ──────
+// ── Long/over-limit inputs: ≤40 chars, ≤4 words, differs from raw input ──────
 {
   const longThread = [
     turn(
@@ -96,7 +96,7 @@ assert.ok(generateChatTitle(thread).length > 0);
   assert.ok(title !== null, "long thread yields a title");
   assert.ok(title.length <= 40, `≤40 chars: "${title}" (${title.length})`);
   const wc = title.replace(/…$/, "").trimEnd().split(/\s+/).length;
-  assert.ok(wc <= 7, `≤7 words: "${title}" (${wc})`);
+  assert.ok(wc <= 4, `≤4 words: "${title}" (${wc})`);
   assert.notEqual(title, longThread[0].text, "output differs from raw user text");
 }
 

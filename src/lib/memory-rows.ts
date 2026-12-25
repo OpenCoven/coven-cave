@@ -233,3 +233,25 @@ export function memoryTimelineDays(
   }
   return days;
 }
+
+/**
+ * A row's name on the timeline. A dated file repeats the heading it sits under,
+ * so it reads as what it is: its own words, or "Daily note". Edited on another
+ * day, it says which day it is for.
+ */
+export function memoryTimelineTitle(
+  row: Pick<MemoryRow, "title" | "sortTime">,
+  prefs: DateTimePrefs,
+  now = Date.now(),
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[-_ ]+(.+?))?\.(?:md|markdown|txt)$/i.exec(row.title);
+  if (!match) return row.title;
+  const [, year, month, day, rest = ""] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return row.title;
+  const words = /[a-z]/i.test(rest) ? rest.replace(/[-_]+/g, " ").trim() : "";
+  const name = words ? words[0].toUpperCase() + words.slice(1) : "Daily note";
+  const edited = Date.parse(row.sortTime);
+  if (!Number.isNaN(edited) && localDayKey(new Date(edited)) === localDayKey(date)) return name;
+  return `${name} · ${timelineDayLabel(date, prefs, new Date(now))}`;
+}

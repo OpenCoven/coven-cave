@@ -27,9 +27,9 @@ test("well-known servers render registry facts only — no invented descriptions
   assert.doesNotMatch(src, /Knowledge-graph memory shared across sessions/, "no fake memory blurb");
   assert.doesNotMatch(src, /\bdesc\b\s*:/, "no desc field synthesized for catalog entries");
   assert.match(src, /fetch\("\/api\/mcp"\)/, "catalog comes from the marketplace registry route");
-  assert.match(src, /familiar-mcp__server-transport">\{server\.transport\}/, "transport from registry data");
+  assert.match(src, /familiar-mcp__server-transport">\{transportLabel\(server\.transport\)\}/, "transport from registry data, in words");
   assert.match(src, /<SearchInput[\s\S]*?aria-label="Search well-known servers"/, "catalog has a named search field");
-  assert.match(src, /\[server\.id, server\.transport\]\.some/, "search covers identity and transport");
+  assert.match(src, /\[server\.id, server\.transport, serverTitle\(server\.id\)\]\.some/, "search covers identity, transport and the shown name");
   assert.match(src, /<Disclosure[\s\S]*?<code className="familiar-mcp__server-target">\{server\.target\}/, "the full raw target is in the disclosure");
   assert.match(src, /<section aria-label="Installed capabilities">/, "installed capabilities have a separate group");
 });
@@ -45,7 +45,7 @@ test("an installed server whose command changed is shown first, with a way to co
   const route = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8");
   assert.match(src, /const changedServers = catalog\?\.filter\(\(server\) => server\.launchChange\)/, "changed servers come from the registry route");
   assert.match(src, /<strong>Copy these commands again\.<\/strong>/, "the notice says what to do");
-  assert.match(src, /onClick=\{\(\) => openConnect\(server\)\}\s*aria-label=\{`Copy \$\{server\.id\} again`\}/, "each changed server opens its Copy config dialog");
+  assert.match(src, /onClick=\{\(\) => openConnect\(server\)\}\s*aria-label=\{`Copy \$\{serverTitle\(server\.id\)\} again`\}/, "each changed server opens its Copy config dialog");
   assert.match(src, /server\.launchChange\.known \? "New command" : "May have changed"/, "the row says whether Cave could compare the commands");
   assert.match(src, /\.sort\(\(a, b\) => Number\(Boolean\(b\.launchChange\)\) - Number\(Boolean\(a\.launchChange\)\)\)/, "changed servers lead the directory");
   assert.match(src, /This replaces the command you copied for \{draftChange\.from\}/, "the dialog says the copy replaces the old entry");
@@ -83,7 +83,7 @@ test("copy feedback: single timer, check + success flip, role=status band", () =
   assert.doesNotMatch(src, /writeText\(value\)\.catch\(\(\) => \{\}\)/, "no swallowed failure with an unconditional Copied");
   const timerClears = src.match(/window\.clearTimeout\(copyTimer\.current\)/g) ?? [];
   assert.ok(timerClears.length >= 2, "one timer ref, cleared on re-copy and on unmount");
-  assert.match(src, /copied\?\.field === "name" \? "ph:check" : "ph:copy"/, "icon flips to a check");
+  assert.match(src, /leadingIcon=\{copiedConfig \? "ph:check" : "ph:copy"\}/, "icon flips to a check");
   assert.match(src, /role="status"/, "Copied confirmation is a live status region");
 });
 

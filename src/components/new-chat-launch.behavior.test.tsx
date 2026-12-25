@@ -220,13 +220,16 @@ test("a title cut short from the opening message shows more of it, and a renamed
   const opening = "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved";
   const rows = [
     { id: "cut", title: "Close issue #99 if #153 fully covers…", longTitle: opening, familiarId: "nova", updated_at: at(1_000) },
+    // A short name says which name the longer line belongs to (#7104).
+    { id: "short", title: "Close issue #98", longTitle: `${opening} too`, longTitleFrom: "Close issue #98", familiarId: "nova", updated_at: at(1_500) },
+    { id: "short-renamed", title: "Issue tidy", longTitle: opening, longTitleFrom: "Close issue #99", familiarId: "nova", updated_at: at(1_600) },
     // Renamed since the list loaded: the stale longer line no longer extends the name.
     { id: "renamed", title: "Issue cleanup", longTitle: opening, familiarId: "nova", updated_at: at(2_000) },
   ];
   act(() => {
     renderer = create(<NewChatLaunch familiars={familiars} sessions={rows} onPick={() => {}} onRequestActor={() => {}} onResume={() => {}} />);
   });
-  expect(titles()).toEqual([opening, "Issue cleanup"]);
+  expect(titles()).toEqual([opening, `${opening} too`, "Issue tidy", "Issue cleanup"]);
   expect(byLabel(`Resume ${opening}`).props.title).toBe(opening);
   expect(hasLabel("Resume Issue cleanup")).toBe(true);
 });

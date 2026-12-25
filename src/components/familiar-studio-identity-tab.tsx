@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import {
   setFamiliarOverride,
-  clearFamiliarOverrideField,
   useFamiliarOverrides,
-  type FamiliarOverride,
 } from "@/lib/cave-familiar-overrides";
 import { FAMILIAR_TYPES, parseFamiliarTypeIds, type FamiliarTypeSpec } from "@/lib/familiar-types";
 import { roomEnabledInBuild } from "@/lib/room-flags";
@@ -27,8 +24,10 @@ import { showSettingsSavedToast } from "@/lib/settings-save-feedback";
 
 type Props = {
   familiar: ResolvedFamiliar;
-  /** Underlying daemon values shown as ghosted placeholders when no override is set. */
-  rawDaemonValues: Partial<FamiliarOverride>;
+  /** What the roster reports now, Cave overrides included. */
+  savedValues: FieldValues;
+  /** The values underneath those overrides: where Reset goes back to. */
+  originalValues: FieldValues;
   /** Full resolved roster — the appearance controls diff accent colors across familiars. */
   allFamiliars: ResolvedFamiliar[];
   /** Re-fetch the roster after the lifecycle section removes/restores a familiar. */
@@ -36,20 +35,19 @@ type Props = {
   focusContract?: boolean;
 };
 
-const FIELDS: Array<{
-  key: keyof FamiliarOverride;
-  label: string;
-  textarea?: boolean;
-}> = [
+const FIELDS = [
   { key: "display_name", label: "Display name" },
   { key: "role", label: "Role" },
   { key: "pronouns", label: "Pronouns" },
-  { key: "description", label: "Description", textarea: true },
-];
+  { key: "description", label: "Description" },
+] as const;
+type FieldKey = typeof FIELDS[number]["key"];
+type FieldValues = Partial<Record<FieldKey, string>>;
 
 export function FamiliarStudioIdentityTab({
   familiar,
-  rawDaemonValues,
+  savedValues,
+  originalValues,
   allFamiliars,
   onRosterChanged,
   focusContract = false,
@@ -64,42 +62,27 @@ export function FamiliarStudioIdentityTab({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusContract]);
-  const overrides = useFamiliarOverrides();
-  const current = overrides[familiar.id] ?? {};
+  const types = parseFamiliarTypeIds(familiar.familiarType);
+  const typeNames = FAMILIAR_TYPES.filter((type) => types.includes(type.id)).map((type) => type.label);
 
   // Core identity stays in view; optional editors load on explicit intent.
   return (
-    <div ref={root} className="familiar-studio-identity">
-      {FIELDS.map((f) => (
-        <IdentityField
-          key={`${familiar.id}:${f.key}`}
-          field={f.key}
-          label={f.label}
-          textarea={f.textarea}
-          value={current[f.key]}
-          daemonValue={rawDaemonValues[f.key]}
-          onSave={(v) => {
-            setFamiliarOverride(familiar.id, { [f.key]: v });
-            showSettingsSavedToast(`${f.label} saved.`);
-          }}
-          onReset={() => {
-            clearFamiliarOverrideField(familiar.id, f.key);
-            showSettingsSavedToast(`${f.label} reset.`);
-          }}
-        />
-      ))}
-      <FamiliarSettingsDisclosure title="Type and rooms" description="Choose the kinds of work this familiar can do.">
-        <FamiliarTypePicker familiar={familiar} />
-      </FamiliarSettingsDisclosure>
-      <FamiliarSettingsDisclosure title="Appearance" description="Avatar, icon, backdrop, and accent color.">
-        <FamiliarStudioLookTab familiar={familiar} allFamiliars={allFamiliars} />
-      </FamiliarSettingsDisclosure>
-      <FamiliarSettingsDisclosure title="Grimoire files" description="Check identity, memory, and guardrail files." reveal={focusContract}>
-        <FamiliarGrimoireFiles familiarId={familiar.id} />
-      </FamiliarSettingsDisclosure>
-      <FamiliarSettingsDisclosure title="Lifecycle" description="Archive or remove this familiar from your Cave.">
-        <FamiliarLifecycleSection familiar={familiar} onRosterChanged={onRosterChanged} />
-      </FamiliarSettingsDisclosure>
+    <div ref={root} className="familiar-studio-identity familiar-studio-columns">
+      <IdentityForm familiarId={familiar.id} savedValues={savedValues} originalValues={originalValues} />
+      <div className="familiar-studio-card familiar-settings-disclosures">
+        <FamiliarSettingsDisclosure title="Type and rooms" description={`Set to ${typeNames.length ? typeNames.join(", ") : "General"}.`}>
+          <FamiliarTypePicker familiar={familiar} />
+        </FamiliarSettingsDisclosure>
+        <FamiliarSettingsDisclosure title="Appearance" description="Avatar, icon, backdrop, and accent color.">
+          <FamiliarStudioLookTab familiar={familiar} allFamiliars={allFamiliars} />
+        </FamiliarSettingsDisclosure>
+        <FamiliarSettingsDisclosure title="Grimoire files" description="Check identity, memory, and guardrail files." reveal={focusContract}>
+          <FamiliarGrimoireFiles familiarId={familiar.id} />
+        </FamiliarSettingsDisclosure>
+        <FamiliarSettingsDisclosure title="Lifecycle" description="Archive or remove this familiar from your Cave.">
+          <FamiliarLifecycleSection familiar={familiar} onRosterChanged={onRosterChanged} />
+        </FamiliarSettingsDisclosure>
+      </div>
     </div>
   );
 }
@@ -352,90 +335,148 @@ function FamiliarTypePicker({ familiar }: { familiar: ResolvedFamiliar }) {
   );
 }
 
-function IdentityField({
-  field,
-  label,
-  textarea,
-  value,
-  daemonValue,
-  onSave,
-  onReset,
-}: {
-  field: keyof FamiliarOverride;
-  label: string;
-  textarea?: boolean;
-  value: string | undefined;
-  daemonValue: string | undefined;
-  onSave: (v: string) => void;
-  onReset: () => void;
+/**
+ * One form, one Save. A field holds its draft only while it differs from what
+ * is saved, so the roster poll can refresh the rest without touching an edit.
+ * Blank, or the original typed back, clears the Cave override.
+ */
+function IdentityForm({ familiarId, savedValues, originalValues }: {
+  familiarId: string;
+  savedValues: FieldValues;
+  originalValues: FieldValues;
 }) {
-  const inputId = useId();
-  const [draft, setDraft] = useState(value ?? "");
-  const placeholder = daemonValue ?? "—";
-  const hasOverride = value !== undefined;
-  const dirty = draft !== (value ?? "");
+  const formId = useId();
+  const overrides = useFamiliarOverrides()[familiarId];
+  const [drafts, setDrafts] = useState<FieldValues>({});
+  // A cleared override reads as the original at once; the roster follows.
+  const [restored, setRestored] = useState<FieldValues>({});
+  const fields = useRef<Partial<Record<FieldKey, HTMLInputElement | HTMLTextAreaElement | null>>>({});
 
   useEffect(() => {
-    setDraft(value ?? "");
-  }, [field, value]);
+    setRestored((current) => {
+      const waiting = Object.fromEntries(Object.entries(current)
+        .filter(([key, value]) => value !== (savedValues[key as FieldKey] ?? "")));
+      return Object.keys(waiting).length === Object.keys(current).length ? current : waiting;
+    });
+  }, [savedValues]);
 
-  function commit() {
-    if (!dirty) return;
-    if (draft.trim() === "") {
-      // Empty input clears the override (reverts to daemon).
-      setDraft("");
-      if (hasOverride) onReset();
-      return;
+  const original = (key: FieldKey) => originalValues[key] ?? "";
+  const saved = (key: FieldKey) => overrides?.[key] ?? restored[key] ?? savedValues[key] ?? "";
+  const shown = (key: FieldKey) => drafts[key] ?? saved(key);
+  const edited = FIELDS.filter(({ key }) => shown(key) !== saved(key));
+
+  function apply(values: FieldValues) {
+    const patch: FieldValues = {};
+    const cleared: FieldValues = {};
+    for (const { key } of FIELDS) {
+      if (values[key] === undefined) continue;
+      const value = values[key].trim();
+      const next = value || original(key);
+      if (next === saved(key)) continue;
+      patch[key] = next === original(key) ? "" : next;
+      if (patch[key] === "") cleared[key] = original(key);
     }
-    if (draft !== value) onSave(draft);
+    const changed = FIELDS.filter(({ key }) => patch[key] !== undefined);
+    if (changed.length === 0) return [];
+    setRestored((current) => {
+      const rest = { ...current };
+      for (const { key } of changed) delete rest[key];
+      return { ...rest, ...cleared };
+    });
+    setFamiliarOverride(familiarId, patch);
+    return changed;
   }
 
-  const sharedProps = {
-    id: inputId,
-    value: draft,
-    placeholder,
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(e.target.value),
-    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (event.nativeEvent.isComposing) return;
-      if (event.key === "Enter" && (!textarea || event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        commit();
-      }
-    },
-    className: "familiar-studio-identity__input",
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (edited.length === 0) return;
+    const first = edited[0].key;
+    const changed = apply(drafts);
+    setDrafts({});
+    if (!fields.current[first]?.form?.contains(document.activeElement) || document.activeElement?.tagName === "BUTTON") {
+      fields.current[first]?.focus();
+    }
+    if (changed.length > 0) showSettingsSavedToast(`${sentenceList(changed.map((field) => field.label))} saved.`);
+  }
+
+  function discard() {
+    const first = edited[0]?.key;
+    setDrafts({});
+    if (first) fields.current[first]?.focus();
+  }
+
+  const field = ({ key, label }: typeof FIELDS[number]) => {
+    const id = `${formId}-${key}`;
+    const value = shown(key);
+    const blank = value.trim() === "" && original(key) !== "";
+    const changedFromOriginal = drafts[key] === undefined && saved(key) !== original(key) && original(key) !== "";
+    const shared = {
+      id,
+      value,
+      "data-dirty": value !== saved(key) || undefined,
+      "aria-describedby": blank ? `${id}-hint` : undefined,
+      className: "familiar-studio-field__input",
+      ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => { fields.current[key] = element; },
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const next = event.target.value;
+        setDrafts((current) => ({ ...current, [key]: next }));
+      },
+    };
+    return (
+      <div key={key} className="familiar-studio-field">
+        <div className="familiar-studio-field__head">
+          <label htmlFor={id} className="familiar-studio-field__label">{label}</label>
+          {changedFromOriginal ? (
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Reset ${label} to ${original(key)}`}
+              title={`Back to “${original(key)}”`}
+              onClick={() => {
+                apply({ [key]: "" });
+                fields.current[key]?.focus();
+                showSettingsSavedToast(`${label} reset.`);
+              }}
+            >
+              Reset
+            </Button>
+          ) : null}
+        </div>
+        {key === "description" ? (
+          <textarea rows={3} {...shared} onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }} />
+        ) : (
+          <input type="text" autoComplete="off" {...shared} />
+        )}
+        {blank ? <p id={`${id}-hint`} className="familiar-studio-field__hint">Leave blank to use “{original(key)}”.</p> : null}
+      </div>
+    );
   };
 
   return (
-    <div className="familiar-studio-identity__row">
-      <label htmlFor={inputId} className="familiar-studio-identity__label">{label}</label>
-      <div className="familiar-studio-identity__control">
-        {textarea ? (
-          <textarea rows={3} {...(sharedProps as any)} />
-        ) : (
-          <input type="text" {...(sharedProps as any)} />
-        )}
-        <IconButton
-          icon="ph:arrow-counter-clockwise"
-          size="lg"
-          aria-label={`Reset ${label} to daemon value`}
-          title="Reset to daemon value"
-          disabled={!hasOverride}
-          onClick={() => {
-            onReset();
-            setDraft("");
-          }}
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          leadingIcon="ph:floppy-disk-bold"
-          disabled={!dirty}
-          onClick={commit}
-        >
-          Save
-        </Button>
+    <form className="familiar-studio-card familiar-studio-form" aria-label="Identity details" onSubmit={save}>
+      {field(FIELDS[0])}
+      <div className="familiar-studio-form__pair">
+        {field(FIELDS[1])}
+        {field(FIELDS[2])}
       </div>
-    </div>
+      {field(FIELDS[3])}
+      {edited.length > 0 ? (
+        <div className="familiar-studio-form__save">
+          <p role="status">{edited.length === 1 ? "1 unsaved change" : `${edited.length} unsaved changes`}</p>
+          <Button variant="ghost" size="sm" onClick={discard}>Discard</Button>
+          <Button type="submit" variant="primary" size="sm">Save changes</Button>
+        </div>
+      ) : null}
+    </form>
   );
+}
+
+function sentenceList(labels: string[]): string {
+  const [first, ...rest] = labels;
+  const all = [first, ...rest.map((label) => label.toLowerCase())];
+  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
 }

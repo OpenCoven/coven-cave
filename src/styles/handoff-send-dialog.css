@@ -113,7 +113,7 @@
 }
 
 .handoff-send__notice[data-tone="caution"] {
-  border-color: color-mix(in oklch, var(--color-warning) 40%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 40%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 6%, transparent);
 }
 

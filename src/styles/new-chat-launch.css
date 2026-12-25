@@ -190,7 +190,16 @@
   scrollbar-width: none;
 }
 .cave-fam-strip__scroll::-webkit-scrollbar { display: none; }
-.cave-fam-strip__item { flex: none; scroll-snap-align: start; }
+.cave-fam-strip__item { flex: none; scroll-snap-align: start; transform: translateX(var(--strip-stretch, 0)); }
+
+/* Dragged with a mouse (useDragScroll): the hand says so, and the cards keep
+   still under it. Snapping waits, or it would fight the glide. */
+@media (hover: hover) and (pointer: fine) {
+  .cave-fam-strip__scroll[data-draggable] .cave-fam-card { cursor: grab; }
+}
+.cave-fam-strip__scroll:is([data-dragging], [data-gliding]) { scroll-snap-type: none; }
+.cave-fam-strip__scroll[data-dragging] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.cave-fam-strip__scroll[data-dragging] .cave-fam-card { pointer-events: none; }
 
 .cave-fam-strip__nav {
   position: absolute;
@@ -244,7 +253,7 @@
 }
 .cave-fam-card:hover,
 .cave-fam-card:focus-visible {
-  border-color: color-mix(in oklch, var(--familiar-accent) 55%, var(--border-strong));
+  border-color: color-mix(in oklab, var(--familiar-accent) 55%, var(--border-strong));
   box-shadow: 0 var(--space-2) var(--space-6) calc(var(--space-2) * -1) color-mix(in oklch, var(--familiar-accent) 45%, transparent);
   transform: translateY(-2px);
 }
@@ -256,7 +265,7 @@
   height: calc(var(--space-10) * 1.4);
   margin-block-end: var(--space-2);
   border-radius: 50%;
-  background: color-mix(in oklch, var(--familiar-accent) 12%, var(--bg-elevated));
+  background: color-mix(in oklab, var(--familiar-accent) 12%, var(--bg-elevated));
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--familiar-accent) 40%, transparent),
     0 0 var(--space-6) color-mix(in oklch, var(--familiar-accent) 22%, transparent);
@@ -291,7 +300,7 @@
 .cave-fam-card__meta { color: var(--text-muted); font-size: var(--text-xs); }
 .cave-fam-card[data-latest] .cave-fam-card__meta {
   /* Toward the text colour so a pale familiar colour still reads on light. */
-  color: color-mix(in oklch, var(--familiar-accent) 60%, var(--text-primary));
+  color: color-mix(in oklab, var(--familiar-accent) 60%, var(--text-primary));
   font-weight: 600;
 }
 
@@ -414,7 +423,7 @@
 }
 
 /* The app's status words, coloured toward the text so they read on any theme. */
-.cave-launch__recent-state { --state: var(--status-awaiting); color: color-mix(in oklch, var(--state) 60%, var(--text-primary)); font-weight: 600; }
+.cave-launch__recent-state { --state: var(--status-awaiting); color: color-mix(in oklab, var(--state) 60%, var(--text-primary)); font-weight: 600; }
 .cave-launch__recent-state::before {
   content: "";
   display: inline-block;

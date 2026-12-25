@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { SearchInput } from "@/components/ui/search-input";
-import { Segmented } from "@/components/ui/settings-controls";
+import { StandardSelect, type StandardSelectGroup } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { UndoToast } from "@/components/ui/undo-toast";
@@ -15,6 +15,7 @@ import { publishBoardChanged } from "@/lib/board-cache-events";
 import type { Card } from "@/lib/cave-board-types";
 import { normalizeProjectRoot } from "@/lib/cave-projects-types";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
+import { Icon } from "@/lib/icon";
 import { readStoredValue, writeStoredValue } from "@/lib/local-json-storage";
 import { PRIVATE_STATE_READ_ONLY_NOTE } from "@/lib/private-state-access";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
@@ -35,10 +36,7 @@ import type { ProjectAccessLevel } from "@/lib/project-access-levels";
 import { isVisibleProjectChat, projectStatsById, taskProjectId } from "@/lib/projects/project-stats";
 import {
   EMPTY_FILTER_REASONS,
-  INDEX_FILTERS,
   INDEX_FILTER_LABELS,
-  INDEX_LAYOUTS,
-  INDEX_VIEW_LABELS,
   buildIndexRows,
   filterTabDisabled,
   indexEmptyState,
@@ -47,6 +45,7 @@ import {
   indexSummaryParts,
   moveRowFocus,
   nextIndexSort,
+  visibleIndexFilters,
   visibleIndexRows,
   type IndexFilter,
   type IndexSort,
@@ -103,6 +102,22 @@ type Toast = { id: number; message: string; undo: () => void };
 const EMPTY_GRANTS = { grants: [], groups: [], privateStateProjectIds: new Set<string>() };
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6];
 
+/** One View menu (issue 7164). Rows and Grid are layouts of one list; the
+ *  Access matrix stays a tool of its own under its own label (#6843). */
+const VIEW_MENU: StandardSelectGroup<IndexView>[] = [
+  {
+    label: "Layout",
+    options: [
+      { value: "rows", label: "Rows", icon: "ph:rows" },
+      { value: "grid", label: "Grid", icon: "ph:squares-four" },
+    ],
+  },
+  {
+    label: "Access",
+    options: [{ value: "access", label: "Access matrix", icon: "ph:users-three", detail: "Which familiars can open each project" }],
+  },
+];
+
 function encodeRoute(route: ProjectsRoute): string {
   return route.projectId === null ? "" : JSON.stringify(route);
 }
@@ -138,13 +153,21 @@ export function ProjectsPage({
   // The route is one history level: Back from a project returns to the index,
   // and Back between tabs returns to the previous tab. It is a string so the
   // history's identity check sees two equal routes as equal.
-  const history = useSurfaceHistory<string>({ id: "projects-page", initial: "" });
+  const history = useSurfaceHistory<string>({
+    id: "projects-page",
+    initial: "",
+    // A removed project is passed over, once the list can tell.
+    exists: (stored) => {
+      const { projectId } = parseProjectsRoute(stored);
+      return !projectId || projectsState.loading || projects.some((project) => project.id === projectId);
+    },
+  });
   const restoredRef = useRef(false);
   useEffect(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
     const remembered = readStoredValue(ROUTE_STORAGE_KEY);
-    if (remembered) history.show(encodeRoute(parseProjectsRoute(remembered)));
+    if (remembered && !history.restored()) history.show(encodeRoute(parseProjectsRoute(remembered)));
   }, [history]);
   useEffect(() => {
     if (restoredRef.current) writeStoredValue(ROUTE_STORAGE_KEY, history.value);
@@ -156,6 +179,11 @@ export function ProjectsPage({
   const route = projectsState.loading && projects.length === 0
     ? INDEX_ROUTE
     : resolveProjectsRoute(requestedRoute, knownIds);
+  // Undo of a just-added project leaves its page only if you are still on it.
+  const routeProjectRef = useRef<string | null>(null);
+  useEffect(() => {
+    routeProjectRef.current = route.projectId ?? null;
+  }, [route.projectId]);
 
   const [view, setView] = useState<IndexView>("rows");
   // The layout Access returns to; Access itself is a separate mode (#6843).
@@ -203,7 +231,6 @@ export function ProjectsPage({
     writeStoredValue(INDEX_VIEW_STORAGE_KEY, next);
   };
   const toggleAccessMode = () => chooseView(accessMode ? layout : "access");
-  const layoutChangedRef = useRef(false);
   const chooseSort = (key: IndexSortKey) => {
     const next = nextIndexSort(sort, key);
     setSort(next);
@@ -238,6 +265,10 @@ export function ProjectsPage({
   const rows = useMemo(() => buildIndexRows({ projects, stats, pins: pinSet, now }), [projects, stats, pinSet, now]);
   const visibleRows = useMemo(() => visibleIndexRows(rows, { filter, query, sort }), [rows, filter, query, sort]);
   const counts = useMemo(() => indexFilterCounts(rows, query), [rows, query]);
+  // Which tabs show is judged over the whole registry, so the bar keeps its
+  // shape while you type; a tab a search empties is disabled instead (#6842).
+  const registryCounts = useMemo(() => indexFilterCounts(rows, ""), [rows]);
+  const shownFilters = visibleIndexFilters(registryCounts, filter);
   const searching = query.trim().length > 0;
   const sections = useMemo(
     () => indexSections(visibleRows, { searching, collapsed: new Set(collapsed) }),
@@ -426,7 +457,10 @@ export function ProjectsPage({
       const target = event.target as HTMLElement | null;
       if (target?.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')) return;
       if (isTypingTarget(event.target)) return;
+      // With no projects there is nothing to filter or map; N still works.
+      const empty = rows.length === 0;
       if (event.key === "/") {
+        if (empty) return;
         event.preventDefault();
         searchRef.current?.focus();
         return;
@@ -437,6 +471,7 @@ export function ProjectsPage({
         return;
       }
       if (event.key === "a" || event.key === "A") {
+        if (empty) return;
         event.preventDefault();
         toggleAccessMode();
         return;
@@ -455,7 +490,7 @@ export function ProjectsPage({
     return () => document.removeEventListener("keydown", onKeyDown);
     // toggleAccessMode reads only view and layout, both listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onIndex, dialogOpen, view, layout, visibleRows.length]);
+  }, [onIndex, dialogOpen, view, layout, visibleRows.length, rows.length]);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
   const addProject = async (input: NewProjectInput): Promise<string | null> => {
@@ -486,12 +521,16 @@ export function ProjectsPage({
         }
       }
       publishProjectAccessChanged(created.id);
-      void grantsState.reload();
+      // Land with the new grant already read, so the page never asks for the
+      // access just chosen (issue 7164).
+      await grantsState.reload();
     }
     setDialogOpen(false);
     setQuery("");
     setFilter("all");
     setFlashId(created.id);
+    // A new project opens on its own page (issue 7164).
+    openProject(created.id);
     announce(`Project added.${note}`);
     setToast({
       id: Date.now(),
@@ -500,6 +539,7 @@ export function ProjectsPage({
         void (async () => {
           const ok = await projectsState.deleteProject(created.id);
           void grantsState.reload();
+          if (ok && routeProjectRef.current === created.id) history.show("");
           announce(ok ? `${created.name} removed from the registry.` : "Couldn’t undo. Remove the project from its Settings tab.", ok ? "polite" : "assertive");
         })();
       },
@@ -563,6 +603,7 @@ export function ProjectsPage({
   const toastNode = toast ? (
     <UndoToast
       key={toast.id}
+      icon="ph:check-circle"
       message={toast.message}
       onUndo={() => {
         toast.undo();
@@ -598,6 +639,7 @@ export function ProjectsPage({
           pendingKeys={pendingKeys}
           accessBusy={pendingKeys.size > 0}
           accessUnavailable={grantsState.data === null && grantsState.failed}
+          accessLoading={grantsState.data === null && !grantsState.failed}
           writeBlocked={snapshot.privateStateProjectIds.has(project.id)}
           chats={projectChats}
           tasks={projectTasks}
@@ -679,6 +721,8 @@ export function ProjectsPage({
 
   const loading = projectsState.loading && projects.length === 0;
   const loadFailed = Boolean(projectsState.error) && projects.length === 0;
+  const hasProjects = rows.length > 0;
+  const welcome = !hasProjects && !loading && !loadFailed;
   const summary = indexSummaryParts(rows);
   const empty = indexEmptyState(filter, query);
   const onEmptyAction = () => {
@@ -689,107 +733,97 @@ export function ProjectsPage({
 
   return (
     <div className="cave-projects" data-projects-route="index">
-      <header className="cave-projects__head">
+      <header className="cave-projects__head" data-bare={hasProjects ? undefined : true}>
         <div className="cave-projects__head-row">
           <div className="cave-projects__head-text">
             <h2 className="cave-projects__title">Projects</h2>
-            <p className="cave-projects__summary">
-              {loading ? (
-                "Loading projects…"
-              ) : loadFailed ? (
-                "Projects unavailable"
-              ) : (
-                <>
-                  {summary.lead}
-                  {summary.needs > 0 ? (
-                    <>
-                      {" · "}
-                      <button
-                        type="button"
-                        className="cave-projects__inline-action focus-ring"
-                        aria-pressed={filter === "needs"}
-                        onClick={() => setFilter("needs")}
-                      >
-                        {summary.needs} {summary.needs === 1 ? "needs" : "need"} you
-                      </button>
-                    </>
-                  ) : null}
-                </>
-              )}
-            </p>
+            {/* A registry with nothing in it shows only its welcome (issue 7164). */}
+            {welcome ? null : (
+              <p className="cave-projects__summary">
+                {loading ? (
+                  "Loading projects…"
+                ) : loadFailed ? (
+                  "Projects unavailable"
+                ) : (
+                  <>
+                    {summary.lead}
+                    {summary.needs > 0 ? (
+                      <>
+                        {" · "}
+                        <button
+                          type="button"
+                          className="cave-projects__inline-action focus-ring"
+                          aria-pressed={filter === "needs"}
+                          onClick={() => setFilter("needs")}
+                        >
+                          {summary.needs} {summary.needs === 1 ? "needs" : "need"} you
+                        </button>
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </p>
+            )}
           </div>
-          <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" aria-keyshortcuts="N" onClick={() => setDialogOpen(true)}>
-            New project
-          </Button>
-        </div>
-        <div className="cave-projects__toolbar">
-          <Tabs
-            size="sm"
-            bordered={false}
-            ariaLabel="Filter projects by status"
-            value={filter}
-            onChange={setFilter}
-            indicator="slide"
-            // An empty status tab is disabled, not hidden: the bar keeps its
-            // shape as work starts and stops, and the reason is its tooltip
-            // and description (#6842).
-            items={INDEX_FILTERS.map((id) => {
-              const disabled = filterTabDisabled(id, counts[id], filter);
-              return {
-                id,
-                label: INDEX_FILTER_LABELS[id],
-                count: counts[id],
-                disabled,
-                title: disabled && id !== "all" ? EMPTY_FILTER_REASONS[id] : undefined,
-              };
-            })}
-          />
-          <div className="cave-projects__toolbar-end">
-            <SearchInput
-              ref={searchRef}
-              value={query}
-              onValueChange={setQuery}
-              clearable
-              placeholder="Filter projects…"
-              aria-label="Filter projects"
-              aria-keyshortcuts="/"
-              containerClassName="cave-projects__search"
-            />
-            {/* In Access mode the switch keeps the layout Access returns to,
-                dimmed; choosing either layout, even that one, leaves Access. */}
-            <span
-              className="cave-projects__layout"
-              data-dimmed={accessMode || undefined}
-              onClick={() => {
-                if (accessMode && !layoutChangedRef.current) chooseView(layout);
-                layoutChangedRef.current = false;
-              }}
-            >
-              <Segmented
-                ariaLabel="View"
-                options={[...INDEX_LAYOUTS]}
-                value={layout}
-                onChange={(next) => {
-                  layoutChangedRef.current = true;
-                  chooseView(next);
-                }}
-                getLabel={(option) => INDEX_VIEW_LABELS[option]}
-              />
-            </span>
-            <Button
-              variant={accessMode ? "secondary" : "ghost"}
-              size="sm"
-              leadingIcon="ph:users-three"
-              aria-pressed={accessMode}
-              aria-keyshortcuts="A"
-              className="cave-projects__access-toggle"
-              data-pressed={accessMode || undefined}
-              onClick={toggleAccessMode}
-            >
-              Access matrix
+          {hasProjects ? (
+            <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" aria-keyshortcuts="N" onClick={() => setDialogOpen(true)}>
+              New project
             </Button>
-          </div>
+          ) : null}
         </div>
+        {hasProjects ? (
+          <div className="cave-projects__toolbar">
+            {/* Only the states that separate projects show (issue 7164). A tab a
+                search empties is disabled with its reason, so the bar keeps its
+                shape while you type (#6842). */}
+            {shownFilters.length > 1 ? (
+              <Tabs
+                size="sm"
+                bordered={false}
+                ariaLabel="Filter projects by status"
+                value={filter}
+                onChange={setFilter}
+                indicator="slide"
+                items={shownFilters.map((id) => {
+                  const disabled = filterTabDisabled(id, counts[id], filter);
+                  return {
+                    id,
+                    label: INDEX_FILTER_LABELS[id],
+                    count: counts[id],
+                    disabled,
+                    title: disabled && id !== "all" ? EMPTY_FILTER_REASONS[id] : undefined,
+                  };
+                })}
+              />
+            ) : null}
+            <div className="cave-projects__toolbar-end">
+              <SearchInput
+                ref={searchRef}
+                value={query}
+                onValueChange={setQuery}
+                clearable
+                placeholder="Filter projects…"
+                aria-label="Filter projects"
+                aria-keyshortcuts="/"
+                containerClassName="cave-projects__search"
+              />
+              <span className="cave-projects__view">
+                <StandardSelect
+                  label="View"
+                  value={view}
+                  onChange={chooseView}
+                  options={VIEW_MENU}
+                  renderValue={(selected) => (
+                    <span className="cave-projects__view-value">
+                      {selected?.icon ? <Icon name={selected.icon} width={14} aria-hidden /> : null}
+                      <span>{selected?.label}</span>
+                    </span>
+                  )}
+                />
+              </span>
+            </div>
+          </div>
+        ) : null}
       </header>
 
       <div className="cave-projects__body">
@@ -817,9 +851,10 @@ export function ProjectsPage({
           />
         ) : rows.length === 0 ? (
           <EmptyState
+            className="cave-projects__empty"
             icon="ph:folder-open"
             headline="No projects yet"
-            subtitle="Register a folder to group chats, tasks and familiar access by codebase."
+            subtitle="A project is a folder your familiars can work in. Its chats and tasks gather here."
             actions={
               <Button variant="primary" size="sm" leadingIcon="ph:plus-bold" onClick={() => setDialogOpen(true)}>
                 New project
@@ -836,7 +871,6 @@ export function ProjectsPage({
         ) : view === "rows" ? (
           <ProjectsRowsView
             rows={visibleRows}
-            total={rows.length}
             sort={sort}
             now={now}
             onSort={chooseSort}
