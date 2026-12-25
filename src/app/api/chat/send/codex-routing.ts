@@ -170,6 +170,11 @@ export async function prepareCodexChatRouting(input: {
   });
 }
 
+/** Codex's own word for standard speed. Its source says this means "the user
+ * intentionally selected no service tier, so model catalog defaults should not
+ * apply" (codex-rs/protocol/src/config_types.rs). */
+export const CODEX_STANDARD_SPEED = "default";
+
 /**
  * Direct `codex exec` argv. Every flag is gated on the exact capability the
  * bounded help probe observed (fresh and resume help are distinct contracts),
@@ -186,6 +191,8 @@ export function buildCodexExecArgs(input: {
   /** Validated Thinking pick (`model_reasoning_effort` level, #5905); null
    *  leaves the CLI's own default in place. */
   reasoningEffort?: string | null;
+  /** Validated speed (`service_tier` id, #7104); null when the model lists none. */
+  serviceTier?: string | null;
   /** Codex local mode's `-c` overrides from the local preflight, passed on
    *  fresh and resumed turns alike so a session never leaves its server. */
   localConfigArgs?: readonly string[];
@@ -203,10 +210,15 @@ export function buildCodexExecArgs(input: {
     typeof input.reasoningEffort === "string" && /^[a-z]+$/.test(input.reasoningEffort)
       ? input.reasoningEffort
       : null;
+  const serviceTier =
+    typeof input.serviceTier === "string" && /^[a-z0-9][a-z0-9_-]*$/i.test(input.serviceTier)
+      ? input.serviceTier
+      : null;
   if (resumeSessionId) {
     const a = ["exec", "resume", resumeSessionId, "--json"];
     if (input.model && caps.resumeModel) a.push("--model", input.model);
     if (reasoningEffort && caps.resumeConfig) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
+    if (serviceTier && caps.resumeConfig) a.push("-c", `service_tier=${serviceTier}`);
     if (input.localConfigArgs?.length && caps.resumeConfig) a.push(...input.localConfigArgs);
     if (caps.resumeSkipGitRepoCheck) a.push("--skip-git-repo-check");
     a.push("--", input.prompt);
@@ -215,6 +227,7 @@ export function buildCodexExecArgs(input: {
   const a = ["exec", "--json"];
   if (input.model && caps.model) a.push("--model", input.model);
   if (reasoningEffort && caps.config) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
+  if (serviceTier && caps.config) a.push("-c", `service_tier=${serviceTier}`);
   if (input.localConfigArgs?.length && caps.config) a.push(...input.localConfigArgs);
   // Cave's Read-only chip maps onto Codex's native sandbox exactly like
   // `coven run --permission read-only` does; "full" stays implicit so the

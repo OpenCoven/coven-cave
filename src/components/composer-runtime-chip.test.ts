@@ -97,17 +97,16 @@ assert.match(
   "the Tools menu reaches both pickers, each row marked as opening one (#6772)",
 );
 
-// ── Control chips (#5896): Thinking · Speed, capability-driven ─────────────
+// ── Thinking and speed (#5896, #7104): one chip, capability-driven ──────────
 assert.match(
   chip,
-  /export const COMPOSER_CONTROL_CHIP_FAMILIES: readonly ModelControlFamily\[\] = \[\s*\n\s*"reasoning",\s*\n\s*"performance",\s*\n\];/,
-  "only the reasoning and performance families earn a chip; the rest stay under Tools → Response options",
+  /export function thinkingControl\([\s\S]*?capability\.family === "reasoning" && capability\.delivery !== "unsupported",\s*\n\s*\) \?\? null;/,
+  "thinking comes only from the reported capability list, so a model without it shows none; other families stay under Tools → Response options",
 );
-assert.match(chip, /reasoning: "Thinking",\s*\n\s*performance: "Speed",/, "the chips carry people's words, not the wire families");
 assert.match(
-  chip,
-  /export function composerControlChips\([\s\S]*?capability\.delivery !== "unsupported"/,
-  "chips come only from the reported capability list, so a model without a control shows no chip",
+  contextPill,
+  /const speed = props\.speed \?\? null;[\s\S]*?const tuning = thinking\s*\n[\s\S]*?: speed\s*\n[\s\S]*?: null;/,
+  "the chip shows when the model reports thinking, speed or both, and not otherwise",
 );
 assert.match(
   chip,
@@ -116,23 +115,28 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /\{context\.controlChips\.map\(\(capability\) => \{[\s\S]*?aria-label=\{`\$\{label\}: \$\{valueLabel\} — change \$\{label\.toLowerCase\(\)\}`\}[\s\S]*?title=\{`\$\{label\}: \$\{valueLabel\} · \$\{controlDeliveryNote\(capability\)\}`\}/,
-  "control chips are separately labelled and name their delivery",
+  /name: `Thinking: \$\{controlValueLabel\(thinking, thinkingValue\)\}[^\n]*— change thinking\$\{speed \? " and speed" : ""\}`,\s*\n\s*title: `Thinking: [^\n]*\$\{controlDeliveryNote\(thinking\)\}/,
+  "the chip is labelled with both values and names how thinking is delivered",
 );
 assert.match(
   contextPill,
-  /<ComposerModelControlPopover[\s\S]*?value=\{props\.modelControls\?\.\[capability\.family\]\}[\s\S]*?onChange=\{\(value\) => props\.onModelControlChange\?\.\(capability\.family, value\)\}/,
-  "a control pick writes the same typed modelControls the Tools sections and the send body use",
+  /<ComposerTuningPopover[\s\S]*?onThinkingChange=\{\(value\) => props\.onModelControlChange\?\.\("reasoning", value\)\}/,
+  "a thinking pick writes the same typed modelControls the Tools sections and the send body use",
 );
 assert.match(
   chip,
-  /export function ComposerModelControlPopover[\s\S]*?checked=\{!value\}[\s\S]*?if \(value\) onChange\(null\);[\s\S]*?\{CONTROL_AUTO_LABEL\}[\s\S]*?\{capability\.values\.map\(\(option\) =>/,
-  "the control menu offers Auto (unset: nothing is sent) plus the capability's reported values",
+  /export function ComposerTuningPopover[\s\S]*?<ThinkingLevelControl[\s\S]*?capability=\{thinking\}[\s\S]*?<ChatSpeedSwitch[\s\S]*?speed=\{speed\}/,
+  "one panel holds the thinking slider, with the speed switch under it",
 );
 assert.match(
   chatView,
   /<ComposerContextChips[\s\S]*?modelCapabilities=\{modelCapabilities\}\s*\n\s*modelControls=\{modelControls\}\s*\n\s*onModelControlChange=\{handleModelControlChange\}/,
   "chat threads the live capability report and typed controls into the chips",
+);
+assert.match(
+  chatView,
+  /<ComposerContextChips[\s\S]*?speed=\{chatSpeed\.speed\}\s*\n\s*speedValue=\{chatSpeed\.value\}\s*\n\s*onSpeedChange=\{chatSpeed\.choose\}/,
+  "chat gives the chip this chat's own speed",
 );
 assert.match(
   chatView,

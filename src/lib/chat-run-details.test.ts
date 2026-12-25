@@ -135,7 +135,7 @@ const base = { familiarId: "astra", harness: "claude", model: "anthropic/claude-
     "Forwarded model: gpt-6-astra",
     "Runtime rejected the selected model.",
     "Forwarded — not confirmed: reasoning high",
-    "Rejected: performance fast",
+    "Rejected: speed fast",
     "Rejected: verbosity",
     "Runtime path: Not yet selected",
     "Tool details: not available on this path",

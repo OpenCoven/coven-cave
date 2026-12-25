@@ -153,6 +153,9 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { ChatAccessBar } from "@/components/chat-access-bar";
+import { ChatSpeedResetNotice } from "@/components/chat-speed-reset-notice";
+import { parseChatSpeed, sendSpeedControls } from "@/lib/chat-speed";
+import { useChatSpeed } from "@/lib/use-chat-speed";
 import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
@@ -2009,6 +2012,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [modelState, setModelState] = useState<ChatModelState | null>(null);
   const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
+  const chatSpeed = useChatSpeed(familiar.id, sessionId);
+  const { report: reportChatSpeed } = chatSpeed;
   // Picks made before a model or harness switch, re-applied (to the nearest
   // offered level) once the new model's capability report arrives.
   const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
@@ -2558,6 +2563,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
   /** A draft chat's Access, and any grant Undo, follow it onto the session its first turn mints. */
   function adoptDraftAccess(newSessionId: string) {
+    chatSpeed.adopt(newSessionId);
     grantUndoCarryRef.current = newSessionId;
     const mode = pendingDraftAccessRef.current;
     if (!mode) return;
@@ -2798,6 +2804,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         modelStateRef.current = next;
         setModelState(next);
         setModelCapabilities(json.ok && Array.isArray(json.controls) ? json.controls : []);
+        reportChatSpeed(next ? parseChatSpeed(json) : undefined);
         setBuildAccess(json.ok ? parseChatBuildAccess(json) : null);
       }
       result = next;
@@ -2806,12 +2813,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         modelStateRef.current = null;
         setModelState(null);
         setModelCapabilities([]);
+        reportChatSpeed(undefined);
         setBuildAccess(null);
       }
       result = null;
     });
     return result;
-  }, [familiar.id, sessionId]);
+  }, [familiar.id, reportChatSpeed, sessionId]);
 
   const resolvedUsageModel =
     modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
@@ -2924,6 +2932,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       setModelCapabilities([]);
       setModelControls({});
+      reportChatSpeed(undefined);
       const current = modelStateRef.current;
       const optimistic: ChatModelState = {
         familiarId: familiar.id,
@@ -2978,7 +2987,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }
       });
     },
-    [familiar.harness, familiar.id, refreshModelState, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
+    [familiar.harness, familiar.id, refreshModelState, reportChatSpeed, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
   );
   // Switch the runtime from the composer chip. Familiar-level, like the home
   // composer's selectRuntime (/api/config is the only channel that rebinds a
@@ -3047,6 +3056,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       }
       setModelCapabilities([]);
       setModelControls({});
+      reportChatSpeed(undefined);
       // Optimistic: the chip flips immediately; the refetch reconciles.
       const current = modelStateRef.current;
       const optimistic: ChatModelState = {
@@ -3117,7 +3127,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       );
       runtimeMutationRef.current = runtimeMutation;
     },
-    [announce, familiar.id, refreshModelState, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
+    [announce, familiar.id, refreshModelState, reportChatSpeed, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
   );
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Focus return for an access action's own control (#6445). It runs in the
@@ -5249,6 +5259,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               ? "next-message" as const
               : "session" as const
             : undefined);
+    // One place decides the speed, so a retry, an edit or a queued message
+    // uses what the chat shows now (#7104).
+    const outgoingModelControls = sendSpeedControls(
+      controlsOverride?.modelControls ?? modelControls, chatSpeed.current(), currentModelState?.harness ?? modelHarness);
     const resolvedSendOptions: ChatSendOptions = {
       ...opts,
       projectRoot: requestedProjectRoot,
@@ -5287,7 +5301,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         controls: {
           thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
           responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-          modelControls: controlsOverride?.modelControls ?? modelControls,
+          modelControls: outgoingModelControls,
           permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
         },
@@ -5316,7 +5330,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         controls: {
           thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
           responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-          modelControls: controlsOverride?.modelControls ?? modelControls,
+          modelControls: outgoingModelControls,
           permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           queuedRuntimeHost:
             controlsOverride && "queuedRuntimeHost" in controlsOverride
@@ -5385,7 +5399,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       controls: {
         thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
         responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-        modelControls: controlsOverride?.modelControls ?? modelControls,
+        modelControls: outgoingModelControls,
         permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
         ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
       },
@@ -5429,8 +5443,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       role: "user",
       text: trimmed,
       ...(outgoingAttachments.length ? { attachments: outgoingAttachments } : {}),
-      ...(Object.keys(controlsOverride?.modelControls ?? modelControls).length
-        ? { modelControls: controlsOverride?.modelControls ?? modelControls }
+      ...(Object.keys(outgoingModelControls).length
+        ? { modelControls: outgoingModelControls }
         : {}),
       ...(modelOverrideScopeForRequest === "runtime-default" ||
       (modelOverrideScopeForRequest === "next-message" && modelOverrideForRequest === "")
@@ -5615,7 +5629,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
           ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
-          modelControls: controlsOverride?.modelControls ?? modelControls,
+          modelControls: outgoingModelControls,
           // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
           // Composer Host chip: only an explicit pick rides; the server
@@ -8120,6 +8134,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelDisabled={busy}
       projectRoot={activeProjectRoot}
       onOpenUrl={onOpenUrl}
+      speed={chatSpeed.speed}
+      speedValue={chatSpeed.value}
+      onSpeedChange={chatSpeed.choose}
       registerCurrentRoot={setupCandidateRoot ?? undefined}
       onRegisterCurrentRoot={
         setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
@@ -8314,6 +8331,15 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               onClosed={() => { if (!isMobile) inputRef.current?.focus(); }}
             />
           ) : null}
+          <ChatSpeedResetNotice
+            text={chatSpeed.notice}
+            busy={busy}
+            onChangeModel={(from) => setModelMenuRequest({ from })}
+            onClose={() => {
+              chatSpeed.dismissNotice();
+              if (!isMobile) inputRef.current?.focus();
+            }}
+          />
           {setupCandidateRoot && !setupBannerDismissed ? (
             <div
               role="status"
@@ -8779,7 +8805,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                           prompt: buildQuotedPrompt(replyTarget, input.trim()),
                           projectRoot: requestProjectRoot ?? undefined,
                           attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
-                          modelControls: { ...modelControls }, permissionMode: effectivePermissionMode,
+                          modelControls: sendSpeedControls(modelControls, chatSpeed.value, modelHarness), permissionMode: effectivePermissionMode,
                           ...(runtimeHost ? { runtimeHost } : {}),
                           ...(modelState?.source === "runtime-default" && !modelState.effectiveModel
                             ? { modelOverride: "", modelOverrideScope: "next-message" as const }

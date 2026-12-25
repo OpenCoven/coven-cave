@@ -198,8 +198,8 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /const forwardSpeed = speedForwardingEnabled \? controlValidation\.values\.performance \?\? null : null;/,
-  "only a validated explicit performance pick is forwarded",
+  /const forwardSpeed = speedForwardingEnabled && controlCapabilities\.some\(\s*\n\s*\(capability\) => capability\.parameter === COVEN_SPEED_CONTROL_PARAMETER,\s*\n\s*\) \? covenSpeedForLevel\(controlValidation\.values\.reasoning\) : null;/,
+  "only a validated explicit thinking level is forwarded, and only when coven run's flag is what carries it",
 );
 assert.match(
   chatRoute,
@@ -512,7 +512,7 @@ assert.doesNotMatch(
 
 assert.match(
   chatView,
-  /fetch\("\/api\/chat\/send"[\s\S]*body: JSON\.stringify\(\{[\s\S]*modelControls: controlsOverride\?\.modelControls \?\? modelControls/,
+  /const outgoingModelControls = sendSpeedControls\(\s*\n\s*controlsOverride\?\.modelControls \?\? modelControls, chatSpeed\.current\(\)[\s\S]*fetch\("\/api\/chat\/send"[\s\S]*body: JSON\.stringify\(\{[\s\S]*modelControls: outgoingModelControls/,
   "ChatView should send the selected-model capability map through the chat send body",
 );
 assert.match(

@@ -235,7 +235,7 @@ assert.doesNotMatch(source, /StandardSelect/, "the composer no longer wraps cont
 
 assert.match(
   source,
-  /thinkingEffort: controlsOverride\?\.thinkingEffort \?\? thinkingEffort,[\s\S]*responseSpeed: controlsOverride\?\.responseSpeed \?\? responseSpeed,[\s\S]*modelControls: controlsOverride\?\.modelControls \?\? modelControls,/,
+  /thinkingEffort: controlsOverride\?\.thinkingEffort \?\? thinkingEffort,[\s\S]*responseSpeed: controlsOverride\?\.responseSpeed \?\? responseSpeed,[\s\S]*modelControls: outgoingModelControls,/,
   "Send payload should preserve legacy command controls and the selected model-control snapshot",
 );
 assert.match(
