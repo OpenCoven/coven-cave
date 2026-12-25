@@ -35,13 +35,6 @@ html[data-backdrop-on] .shell-familiar-column {
   background: var(--familiar-column-bg);
 }
 
-/* macOS overlay title bar: the traffic lights and the drag strip own the
-   window's top edge, so the column starts below them, level with the body. */
-@media (min-width: 1024px) {
-  :root[data-tauri-titlebar] .shell-familiar-column {
-    padding-block-start: var(--shell-native-titlebar-height);
-  }
-}
 
 .familiar-column {
   display: flex;
@@ -50,6 +43,23 @@ html[data-backdrop-on] .shell-familiar-column {
   min-height: 0;
   width: 100%;
   padding-top: var(--space-3);
+}
+/* macOS overlay title bar: the column starts just below the traffic lights,
+   and level with the sidebar's top row when there are none (full screen, or a
+   closed sidebar). desktop-titlebar.css owns the value. */
+@media (min-width: 1024px) {
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    padding-block-start: var(--shell-column-start);
+    transition: padding-block-start var(--duration-base) var(--ease-standard);
+  }
+  :root[data-tauri-titlebar] .familiar-column {
+    padding-top: 0;
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  :root[data-tauri-titlebar] .shell-familiar-column {
+    transition: none;
+  }
 }
 .familiar-column__list {
   display: flex;

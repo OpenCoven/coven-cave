@@ -23,8 +23,18 @@ test("an outside write to board.json publishes one board invalidation", async ()
   const watch = startBoardFileWatch();
   try {
     assert.deepEqual(watch.watchedDirectories(), [home]);
-    writeFileSync(path.join(home, "board.json"), JSON.stringify({ cards: [] }));
-    writeFileSync(path.join(home, "board.json"), JSON.stringify({ cards: [] }));
+    const board = path.join(home, "board.json");
+    // On macOS, fs.watch can miss writes made in its first moments (#7141).
+    // Write until the watch is seen to work, then let that window close.
+    await waitFor(() => {
+      writeFileSync(board, JSON.stringify({ cards: [] }));
+      return seen.length > 0;
+    }, { timeoutMs: 3_000, intervalMs: 25, describe: "the watch to report a write" });
+    await wait(FAMILIAR_WATCH_COALESCE_MS * 2);
+    seen.length = 0;
+
+    writeFileSync(board, JSON.stringify({ cards: [] }));
+    writeFileSync(board, JSON.stringify({ cards: [] }));
     writeFileSync(path.join(home, "unrelated.json"), "{}");
     await waitFor(() => seen.length > 0, { timeoutMs: 3_000, describe: "board invalidation" });
     await wait(FAMILIAR_WATCH_COALESCE_MS);
