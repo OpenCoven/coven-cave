@@ -214,7 +214,7 @@ assert.equal(
 );
 assert.equal(
   runRailSegmentLabel({ id: "b", category: "edit", ratio: 0.01, durationMs: Number.NaN, status: "unknown" }),
-  "edit · no measured time · Outcome unknown",
+  "edit · no measured time · No result reported",
   "an unmeasured segment says so instead of printing a dash",
 );
 
@@ -249,7 +249,7 @@ assert.equal(unresolved.failed, 0);
 assert.equal(unresolved.running, 0);
 assert.equal(unresolved.requested, 1);
 assert.equal(unresolved.unknown, 1);
-assert.equal(unresolved.now?.heading, "Outcome unknown");
+assert.equal(unresolved.now?.heading, "No result reported");
 
 const rejection = runRailModel([{ id: "denied", tools: [{ id: "a", name: "Bash", status: "rejected" }] }], { nowMs: 0 });
 assert.equal(rejection.rejected, 1);

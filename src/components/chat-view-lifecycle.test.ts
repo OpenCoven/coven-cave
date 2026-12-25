@@ -193,7 +193,7 @@ assert.match(
 
 assert.match(
   source,
-  /AbortError[\s\S]*lifecycle: "cancelled"/,
+  /function settleStoppedTurn\(turn: Turn\): Turn \{[\s\S]*?lifecycle: "cancelled"[\s\S]*?AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)[\s\S]*AbortError[\s\S]*?t\.id === assistantId\s*\? settleStoppedTurn\(t\)/,
   "Cancelled sends should leave an explicit cancelled lifecycle in the transcript",
 );
 

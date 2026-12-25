@@ -290,6 +290,7 @@ export const SUITES = {
     "src-tauri/auxiliary-window-chrome.test.mjs",
     "scripts/react-compiler-config.test.mjs",
     "scripts/turbopack-dev-cache.test.mjs",
+    "scripts/next-hmr-reconnect.test.mjs",
     "scripts/start-playwright-production.test.mjs",
     "scripts/turbopack-runtime-boundaries.test.mjs",
     "scripts/corepack-launch.test.mjs",
@@ -447,6 +448,7 @@ export const SUITES = {
     "src/lib/canonical-response-buffer.test.ts",
     "src/lib/chat-sse.test.ts",
     "src/lib/chat-stream-health.test.ts",
+    "src/lib/chat-stopped-reply.test.ts",
     "src/lib/chat-project-selection.test.ts",
     "src/lib/chat-session-order.test.ts",
     "src/lib/chat-session-grouping.test.ts",
@@ -2031,6 +2033,8 @@ export const SUITES = {
     "src/lib/chat-runtime-identity.test.ts",
     "src/lib/chat-runtime-activity.test.ts",
     "src/lib/chat-run-details.test.ts",
+    "src/lib/reply-authorship.test.ts",
+    "src/lib/empty-reply.test.ts",
     "src/lib/chat-activity-corpus.test.ts",
     "src/lib/chat-runtime-handoff.test.ts",
     "src/lib/claude-models.test.ts",
@@ -2140,6 +2144,7 @@ export const SUITES = {
     "src/lib/server/server-pty-detach.test.ts",
     "src/server-entry-preload.test.ts",
     "src/server-heap-monitor.test.ts",
+    "src/lib/server/dev-server-monitor.test.ts",
     "src/lib/pty-upgrade-auth.test.ts",
     "src/lib/pty-ws-bridge.test.ts",
     "src/lib/websocket-url.test.ts",
@@ -2532,6 +2537,8 @@ const ALIAS_LOADER = new Set([
   "src/app/api/events/capability/route.test.ts",
   // saved-history mapping uses the existing shared chat-turn-state contract
   "src/lib/chat/history-load.test.ts",
+  // the same mapping, for a reply the person stopped (#7104)
+  "src/lib/chat-stopped-reply.test.ts",
   // drives the real changes route against real repositories (#5781)
   "src/app/api/changes/route-git-states.test.ts",
   "src/app/api/changes/route-boundaries.test.ts",

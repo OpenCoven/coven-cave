@@ -52,7 +52,7 @@ export function callOutcomeNotes(counts: CallCounts): CallOutcomeNote[] {
     { id: "failed", count: counts.failed, text: `${counts.failed} failed` },
     { id: "rejected", count: counts.rejected, text: `${counts.rejected} rejected` },
     { id: "cancelled", count: counts.cancelled, text: `${counts.cancelled} cancelled` },
-    { id: "unknown", count: counts.unknown, text: `${counts.unknown} outcome unknown` },
+    { id: "unknown", count: counts.unknown, text: `${counts.unknown} without a result` },
   ];
   return notes.filter((note) => note.count > 0);
 }

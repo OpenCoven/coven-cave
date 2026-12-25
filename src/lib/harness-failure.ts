@@ -197,6 +197,8 @@ const LOGIN_COMMANDS: Record<string, string> = {
   claude: "claude auth login",
   codex: "codex login",
   copilot: "copilot",
+  grok: "grok login",
+  hermes: "hermes setup",
   opencode: "opencode auth login",
 };
 
@@ -226,12 +228,17 @@ export function parseHarnessAuthFailure(
 }
 
 /** Runtimes whose sign-in Cave can run in its own window. */
-const SIGN_IN_WINDOW_HARNESSES = new Set(["agy", "claude", "codex", "copilot"]);
+const SIGN_IN_WINDOW_HARNESSES = new Set(["agy", "claude", "codex", "copilot", "grok", "opencode"]);
+
+/** Whether Cave can run this sign-in in its own window. */
+export function opensSignInWindow(failure: HarnessAuthFailure): boolean {
+  return Boolean(failure.kind === "login" && failure.loginCommand && failure.harness && SIGN_IN_WINDOW_HARNESSES.has(failure.harness));
+}
 
 /** The sign-in window's input for a runtime, or null when Cave has none. */
 export function runtimeSignIn(harnessId: string | null | undefined): HarnessAuthFailure | null {
   const failure = parseHarnessAuthFailure("authentication required", harnessId);
-  return failure?.harness && failure.loginCommand && SIGN_IN_WINDOW_HARNESSES.has(failure.harness) ? failure : null;
+  return failure && opensSignInWindow(failure) ? failure : null;
 }
 
 // Whole-text matches only, so a reply that mentions signing in stays a reply.

@@ -354,9 +354,11 @@ export function AccessFixActions({
                 leadingIcon="ph:key"
                 aria-expanded={confirming === "grant"}
                 disabled={busy}
+                // A long project name wraps instead of leaving the card.
+                className="h-auto max-w-full whitespace-normal text-left"
                 onClick={() => setConfirming("grant")}
               >
-                {`Give ${familiarName} ${grantAccess} access to ${projectName} and retry`}
+                {`Give ${familiarName} ${grantAccess} access to ${projectName} and retry${exploring && grantAccess === "write" ? " in Build" : ""}`}
               </Button>
             ) : null;
           case "retry-explore":

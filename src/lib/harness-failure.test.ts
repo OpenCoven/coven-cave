@@ -130,7 +130,7 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   ]) assert.equal(savedSignInNotice(reply, "claude"), null, `an ordinary reply stays a reply: ${reply}`);
   assert.equal(savedSignInNotice("Not logged in · Please run /login", "hermes"), null, "no button without a sign-in Cave can run");
 
-  for (const [harness, command] of [["claude", "claude auth login"], ["codex", "codex login"], ["copilot", "copilot"], ["agy", "agy"]]) {
+  for (const [harness, command] of [["claude", "claude auth login"], ["codex", "codex login"], ["copilot", "copilot"], ["agy", "agy"], ["grok", "grok login"], ["opencode", "opencode auth login"]]) {
     assert.equal(runtimeSignIn(harness)?.loginCommand, command);
   }
   for (const harness of ["hermes", "openclaw", "nonsense", null]) assert.equal(runtimeSignIn(harness), null);

@@ -485,6 +485,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   overflow-wrap: anywhere;
 }
 
+.cave-progress-action { margin-top: var(--space-2); }
+
 .cave-progress-row--running { color: var(--text-secondary); }
 .cave-progress-step[data-running] .cave-progress-row > svg:first-child { animation: cave-progress-spin 1s linear infinite; color: var(--accent-presence); }
 .cave-progress-row--done { color: var(--text-muted); }
@@ -607,6 +609,9 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 @media (max-width: 767px), (pointer: coarse) {
   .cave-tool-open { min-width: var(--touch-target); min-height: var(--touch-target); }
   .cave-tool-raw-toggle { min-height: var(--touch-target); }
+  /* The way on from a stopped reply or a refused path is easy to tap (#7104). */
+  .cave-progress-step .cave-progress-action,
+  .streaming-turn-current__actions .streaming-turn-current__continue { min-height: var(--touch-target); }
 }
 
 /* Shared status chip row for work-line and repeated-run summaries. */
@@ -768,6 +773,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 
 /* The field list sits in a sunken well, the same step a code block takes. */
 .cave-tool-fields {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
   margin: 0;
@@ -790,6 +796,15 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-field[data-multiline="true"] {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
+}
+
+/* A card inside a group on a phone: the label gutter would leave the value two
+   letters wide, so every field stacks (#7104). */
+@container (max-width: 280px) {
+  .cave-tool-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }
 
 .cave-tool-field-label {

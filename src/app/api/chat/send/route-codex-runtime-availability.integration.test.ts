@@ -576,7 +576,7 @@ try {
     assert.equal(events.find((event) => event.kind === "error")?.code, "harness_empty_response", "an empty reply offers setup recovery without misclassifying the process exit");
     assert.doesNotMatch(body, /\/private\/fixture|ghp_|failed reading/i, "the relayed reason is never rendered or persisted");
     const answer = events.filter((event) => event.kind === "assistant_chunk").map((event) => event.text).join("");
-    assert.match(answer, /Runtime diagnostic output was withheld to protect local data/, "chat reports diagnostic presence without repeating its contents");
+    assert.match(answer, /It reported a problem, but Cave keeps that text private/, "chat reports diagnostic presence without repeating its contents");
     const done = events.findLast((event) => event.kind === "done");
     assert.equal(done?.isError, true);
     const saved = await loadConversation(done.sessionId);

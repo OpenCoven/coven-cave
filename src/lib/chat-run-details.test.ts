@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { USAGE_LIMIT_APPLICATION_REASON } from "./chat-model-state.ts";
 import { responseRunDetails, runDetailsLineTexts, runDetailsSummaryText } from "./chat-run-details.ts";
 
 // #6026: the per-turn trail folds into one disclosure. Its closed line names
-// the runtime, the model state when it is not applied, and how many facts the
-// runtime did not report or confirm; the open list keeps every fact.
+// the runtime, a model that did not apply, and which facts the runtime did not
+// report or confirm (#7104: by name, never a bare count); the open list keeps
+// every fact.
 // #6039: one Model row carries the model fact, and the activity rows read in
 // plain words.
 
@@ -26,13 +28,13 @@ const base = { familiarId: "astra", harness: "claude", model: "anthropic/claude-
     modelApplicationReason: "Cave saved the model intent and is waiting for runtime confirmation.",
   });
   assert.ok(details);
-  assert.equal(runDetailsSummaryText(details), "Run details · claude 2.1.289 · model pending · 2 unverified");
+  assert.equal(runDetailsSummaryText(details), "Run details · claude 2.1.289 · not confirmed: model, reasoning summaries");
   assert.deepEqual(details.groups.map((group) => group.id), ["runtime", "model", "activity"]);
   // One Model row says selection, state and source; the pending reason
   // sentence restated the state and is gone.
   assert.deepEqual(runDetailsLineTexts(details), [
     "Runtime: claude 2.1.289",
-    "Model: anthropic/claude-fable-5-1 · pending confirmation · familiar default",
+    "Model: anthropic/claude-fable-5-1 · not confirmed by the runtime · familiar default",
     "Runtime path: Coven relay",
     "Tool details: available",
     "Reasoning summaries: not verified on this path",
@@ -94,7 +96,7 @@ const base = { familiarId: "astra", harness: "claude", model: "anthropic/claude-
   // shows because it differs; every unreported fact counts.
   const details = responseRunDetails({ ...base, confirmedModel: "legacy-inferred-model", modelApplicationState: "applied" });
   assert.ok(details);
-  assert.equal(runDetailsSummaryText(details), "Run details · runtime not recorded · 2 unverified");
+  assert.equal(runDetailsSummaryText(details), "Run details · runtime not recorded · not confirmed: activity");
   assert.deepEqual(runDetailsLineTexts(details), [
     "Runtime: Identity not recorded in this response",
     "Recorded model: legacy-inferred-model",
@@ -127,7 +129,7 @@ const base = { familiarId: "astra", harness: "claude", model: "anthropic/claude-
   });
   assert.ok(details);
   // Version not reported, model unconfirmed, reasoning forwarded, path unknown.
-  assert.equal(runDetailsSummaryText(details), "Run details · codex · model unsupported · 4 unverified · 2 rejected");
+  assert.equal(runDetailsSummaryText(details), "Run details · codex · model not supported · not confirmed: version, reasoning, runtime path · rejected: speed, verbosity");
   assert.deepEqual(runDetailsLineTexts(details), [
     "Runtime: codex · Version not reported",
     "Model: openai/gpt-6-astra · not supported by the runtime",
@@ -164,6 +166,48 @@ const base = { familiarId: "astra", harness: "claude", model: "anthropic/claude-
     "Model: anthropic/claude-fable-5-1 · saved, waiting for the runtime · this message only",
   ]);
   assert.equal(details.groups.find((group) => group.id === "model")?.lines.length, 1);
+}
+
+{
+  // A run that stopped at a usage limit says so: the model was accepted, and
+  // the limit is why it was never confirmed (#7104).
+  const details = responseRunDetails({
+    ...base,
+    runtimeIdentity: {
+      schemaVersion: 1, harness: "claude", version: "2.1.289", model: null,
+      activity: { schemaVersion: 1, path: "coven", tools: "supported", reasoning: "supported" },
+    },
+    desiredModel: "anthropic/claude-fable-5-1",
+    modelApplicationState: "pending",
+    modelApplicationReason: USAGE_LIMIT_APPLICATION_REASON,
+  });
+  assert.ok(details);
+  assert.equal(runDetailsSummaryText(details), "Run details · claude 2.1.289 · not confirmed: model");
+  assert.ok(runDetailsLineTexts(details).includes(USAGE_LIMIT_APPLICATION_REASON), "the known reason is not hidden");
+}
+
+{
+  // Many gaps stay one readable line, and the rest are still announced.
+  const details = responseRunDetails({
+    ...base,
+    harness: "codex",
+    runtimeIdentity: {
+      schemaVersion: 1, harness: "codex", version: null, model: null,
+      activity: { schemaVersion: 1, path: "unknown", tools: "unknown", reasoning: "unknown" },
+    },
+    desiredModel: "gpt-6-astra",
+    modelApplicationState: "pending",
+  });
+  assert.ok(details);
+  assert.equal(runDetailsSummaryText(details), "Run details · codex · not confirmed: version, model, runtime path and 2 more");
+  assert.equal(details.unverified, 5);
+}
+
+// No bare count, state id or "unverified" reaches the closed line.
+for (const state of ["unknown", "saved", "pending", "unsupported", "failed"] as const) {
+  const details = responseRunDetails({ ...base, modelApplicationState: state });
+  assert.ok(details);
+  assert.doesNotMatch(runDetailsSummaryText(details), /unverified|pending|\d+ (?:rejected|unverified)|model (?:unknown|saved)/, state);
 }
 
 console.log("chat-run-details.test.ts: ok");

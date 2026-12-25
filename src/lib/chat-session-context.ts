@@ -129,7 +129,7 @@ export function chatContextDetails(args: {
   });
   const outcomeRows: ChatContextDetailRow[] = callOutcomeNotes(outcomes).map((note) => ({
     id: note.id,
-    label: note.id === "unknown" ? "outcome unknown" : note.id,
+    label: note.id === "unknown" ? "without a result" : note.id,
     value: callsLabel(note.count),
     tint: note.id === "failed" ? "danger" : note.id === "running" ? "accent" : "warning",
   }));

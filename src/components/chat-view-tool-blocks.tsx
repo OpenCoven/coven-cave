@@ -19,7 +19,7 @@ import { normalizeToolActivity } from "@/lib/chat-activity";
 import { isToolActive, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
 import { batchLabel, formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
 import { groupConsecutiveTools } from "@/lib/turn-segments";
-import { describeToolCall } from "@/lib/tool-action";
+import { APPROVAL_NOT_SHOWN, describeToolCall, toolReportedBy } from "@/lib/tool-action";
 import { toolVisual } from "@/lib/tool-visual";
 import { toolReadableFields, prettyToolOutput, type ReadableField } from "@/lib/tool-readable";
 import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
@@ -65,7 +65,7 @@ export function toolGroupAriaLabel(summary: string, running: number, errors: num
   return [
     summary ? `Tool activity: ${summary}` : "",
     requested ? `${requested} requested` : "",
-    unknown ? `${unknown} outcome unknown` : "",
+    unknown ? `${unknown} without a result` : "",
     rejected ? `${rejected} rejected` : "",
     cancelled ? `${cancelled} cancelled` : "",
     running ? `${running} running` : "",
@@ -133,7 +133,7 @@ export function ToolGroup({ tools }: { tools: ToolEvent[] }) {
           <span className="cave-work-line__label">{summary}</span>
           <span className="cave-tool-summary__meta cave-work-line__status">
             {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+            {unknown ? <span className="cave-tool-count">{unknown} without a result</span> : null}
             {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
             {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
@@ -216,7 +216,7 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
       repeated={repeated}
       statuses={tools.map((tool) => tool.status)}
       category={visual.category}
-      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} outcome unknown` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
+      ariaLabel={`${displayName}, ${tools.length} ${tools.length === 1 ? "call" : "calls"}${running ? `, ${running} running` : ""}${requested ? `, ${requested} requested` : ""}${unknown ? `, ${unknown} without a result` : ""}${rejected ? `, ${rejected} rejected` : ""}${cancelled ? `, ${cancelled} cancelled` : ""}${errors ? `, ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}
       summary={
         <>
           <Icon name={visual.icon} width={12} className="cave-tool-icon shrink-0" aria-hidden />
@@ -224,7 +224,7 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
           <span className="cave-tool-count">×{tools.length}</span>
           <span className="cave-tool-summary__meta cave-tool-run__status">
             {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
-            {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
+            {unknown ? <span className="cave-tool-count">{unknown} without a result</span> : null}
             {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
             {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
             {errors ? <span className="cave-tool-count cave-tool-count--error">{errors} {errors === 1 ? "error" : "errors"}</span> : null}
@@ -420,12 +420,12 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
   const provenance = (
     <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Observation</div>
+      <div className="cave-tool-io-label">Source</div>
       <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        {activity ? `${activity.source === "hook-report" ? "Hook report" : activity.source === "application" ? "Cave observation" : "Runtime report"} · ${activity.producer.harness}${activity.producer.version ? ` ${activity.producer.version}` : " · version unavailable"}` : "Source unavailable for this observation."}
+        {toolReportedBy(activity)}
       </p>
       <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Tool name: <code>{tool.name}</code></p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Approval and change confirmation unavailable.</p>
+      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{APPROVAL_NOT_SHOWN}</p>
     </div>
   );
   const omittedOutputState = outputOpen && output === undefined && outputOmitted ? (

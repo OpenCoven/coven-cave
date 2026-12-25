@@ -199,7 +199,7 @@ assert.match(
 );
 assert.match(
   route,
-  /const diagnosticHint = tailSource\.length\s*\? "Runtime diagnostic output was withheld to protect local data\. "/,
+  /emptyReplyText\(harness, \{ errored: result\.is_error === true, diagnosticWithheld: tailSource\.length > 0 \}\)/,
   "raw diagnostics from every runtime remain withheld in empty-response copy",
 );
 assert.match(
