@@ -251,7 +251,8 @@
       ]
     },
     "patchedDependencies": {
-      "@create-markdown/core@2.0.3": "patches/@create-markdown__core@2.0.3.patch"
+      "@create-markdown/core@2.0.3": "patches/@create-markdown__core@2.0.3.patch",
+      "next@16.4.5": "patches/next@16.4.5.patch"
     }
   },
   "optionalDependencies": {

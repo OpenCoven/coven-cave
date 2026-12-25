@@ -26,6 +26,9 @@ patchedDependencies:
   '@create-markdown/core@2.0.3':
     hash: 70006c676c9a62b94ee6cf2f564f93a1209ec87f4a608caf0fb1b378ddd52aa3
     path: patches/@create-markdown__core@2.0.3.patch
+  next@16.4.5:
+    hash: dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda
+    path: patches/next@16.4.5.patch
 
 importers:
 
@@ -174,7 +177,7 @@ importers:
         version: 11.16.1
       next:
         specifier: 16.4.5
-        version: 16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: 16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -305,7 +308,7 @@ importers:
     optionalDependencies:
       '@opencoven/research':
         specifier: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz
-        version: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        version: https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
 
 packages:
 
@@ -4968,9 +4971,9 @@ snapshots:
     dependencies:
       '@opencoven/sdk-core': file:vendor/opencoven-sdk/opencoven-sdk-core-0.0.1.tgz
 
-  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@opencoven/research@https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz(@types/node@24.13.2)(next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
-      next: 16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      next: 16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       pdfjs-dist: 6.2.108
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -6791,7 +6794,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@16.4.5(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+  next@16.4.5(patch_hash=dafcd5155648d6e06137f2a25604a4176bd923a3bbc46a8d8c99c8105c073cda)(@babel/core@7.29.17)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
     dependencies:
       '@next/env': 16.4.5
       '@swc/helpers': 0.5.23

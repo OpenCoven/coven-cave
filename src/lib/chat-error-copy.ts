@@ -46,6 +46,7 @@ const TITLES: Record<string, string> = {
   runtime_probe_failed: "The runtime couldn’t be checked",
   runtime_process_failed: "The reply stopped early",
   runtime_signed_out: "Sign in to continue",
+  runtime_timed_out: "The reply ran out of time",
   runtime_switch_failed: "The runtime didn’t change",
   runtime_unlaunchable: "The runtime couldn’t start",
   runtime_unsupported: "This runtime can’t run here",

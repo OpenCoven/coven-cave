@@ -52,7 +52,8 @@ assert.ok(
   Buffer.byteLength(hostilePrompt, "utf8") > 40_000,
   "the fixture must stay above Windows' command-line limit",
 );
-const failPrompt = "FAIL_AUTH_EXIT";
+const signedOutPrompt = "FAIL_AUTH_EXIT";
+const failPrompt = "FAIL_OTHER_EXIT";
 const outcomeCallLog = path.join(home, "outcome-calls.log");
 
 // The shim is a Node script behind the same launcher shape npm installs use
@@ -76,6 +77,10 @@ await writeFile(shimScript, [
   "for await (const chunk of process.stdin) input += chunk;",
   "if (input.includes(\"FAIL_AUTH_EXIT\")) {",
   "  console.error(\"opencode: authentication required for provider\");",
+  "  process.exit(3);",
+  "}",
+  "if (input.includes(\"FAIL_OTHER_EXIT\")) {",
+  "  console.error(\"opencode: provider closed the stream\");",
   "  process.exit(3);",
   "}",
   "if (input.includes('TOOL_OUTCOME_FIXTURE')) {",
@@ -160,7 +165,7 @@ try {
   }
 
   // Scenario 2 — a CLI that STARTS and fails keeps its existing
-  // classification: an auth/config failure is never a missing install, and
+  // classification: a failure is never a missing install, and
   // its diagnostic assistant turn is persisted.
   {
     const { body, events } = await readSse(await send(failPrompt));
@@ -189,6 +194,19 @@ try {
       /^OpenCode stopped with an error and sent no reply\./,
       "a started CLI's failure diagnostic is persisted, unlike a launch failure",
     );
+  }
+  // A signed-out CLI gets its own sign-in card, never the vague diagnostic
+  // above (#7104). OpenCode's own words stay private.
+  {
+    const { body, events } = await readSse(await send(signedOutPrompt));
+    assert.deepEqual(events.filter((event) => event.kind === "error").map((event) => [event.code, event.harness]),
+      [["harness_auth_required", "opencode"]]);
+    assert.doesNotMatch(body, /not found on PATH|harness errored|for provider/);
+    const done = events.findLast((event) => event.kind === "done");
+    assert.equal(done.isError, true);
+    const conversation = await loadConversation(done.sessionId);
+    const lastAssistant = (conversation?.turns ?? []).filter((turn) => turn.role === "assistant").at(-1);
+    assert.match(lastAssistant?.text ?? "", /^OpenCode needs sign-in\. Connect it, then retry\.$/, "the saved chat says so too");
   }
   // Explicit nonterminal/unknown states cannot be upgraded by preview text.
   // Keep this last: the incompatible frame quarantines the selected schema.

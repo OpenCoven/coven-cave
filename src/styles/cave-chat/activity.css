@@ -485,6 +485,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   overflow-wrap: anywhere;
 }
 
+.cave-progress-action { margin-top: var(--space-2); }
+
 .cave-progress-row--running { color: var(--text-secondary); }
 .cave-progress-step[data-running] .cave-progress-row > svg:first-child { animation: cave-progress-spin 1s linear infinite; color: var(--accent-presence); }
 .cave-progress-row--done { color: var(--text-muted); }
@@ -607,6 +609,9 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 @media (max-width: 767px), (pointer: coarse) {
   .cave-tool-open { min-width: var(--touch-target); min-height: var(--touch-target); }
   .cave-tool-raw-toggle { min-height: var(--touch-target); }
+  /* The way on from a stopped reply or a refused path is easy to tap (#7104). */
+  .cave-progress-step .cave-progress-action,
+  .streaming-turn-current__actions .streaming-turn-current__continue { min-height: var(--touch-target); }
 }
 
 /* Shared status chip row for work-line and repeated-run summaries. */

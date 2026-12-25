@@ -277,5 +277,7 @@ for (const kind of ["signed_out", "model_rejected", "conversation_not_found", "i
   const message = agyFailureMessage(kind);
   assert.ok(message && !/\/workspace|@|conversation_id/.test(message), `${kind}: fixed copy`);
 }
+// A timeout says so (#7104): "stopped" reads like the person's own Stop.
+assert.match(agyFailureMessage("timeout"), /ran out of time/);
 
 console.log("agy-chat tests passed");
