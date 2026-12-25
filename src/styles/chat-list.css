@@ -455,6 +455,7 @@
 /* Touch sizing for the list's own controls. Desktop density is unchanged. */
 @media (hover: none) and (pointer: coarse) {
   .chat-list-group-tabs > button,
+  .chat-list-group-toggle,
   .chat-sessions-toolbar .ui-btn,
   .chat-sessions-toolbar .ui-icon-btn {
     min-height: var(--touch-target);
