@@ -632,6 +632,11 @@ final class AppModel {
     /// observes this, pushes the thread, and clears it back to nil.
     var threadToOpen: ChatThread?
 
+    /// The conversation Chats is showing, for the drawer's highlight. Chats
+    /// owns the selection. Only the drawer reads this: a parent view that did
+    /// would redraw while a conversation is being pushed and cancel the push.
+    var visibleThreadId: String?
+
     /// A task the central resolver asked Tasks to open. `TasksView` observes
     /// this, pushes the card, and clears it (mirrors `threadToOpen`).
     var cardToOpen: BoardCard?

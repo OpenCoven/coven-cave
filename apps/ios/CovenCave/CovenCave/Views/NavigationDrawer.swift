@@ -10,7 +10,6 @@ struct CaveNavigationDrawer: View {
 
     @Binding var isOpen: Bool
     @Binding var recentsExpanded: Bool
-    var currentThreadId: String? = nil
     var openThread: (ChatThread) -> Void
     var newChat: () -> Void
     var openSearch: () -> Void
@@ -100,7 +99,7 @@ struct CaveNavigationDrawer: View {
 
                         if recentsExpanded {
                             ForEach(recentThreads) { thread in
-                                let isCurrent = thread.id == currentThreadId
+                                let isCurrent = app.selectedTab == .chats && thread.id == app.visibleThreadId
                                 Button {
                                     close()
                                     openThread(thread)
@@ -267,9 +266,6 @@ struct CaveNavigationHost<Content: View>: View {
     @Environment(\.caveNavigationAllowed) private var inheritedNavigationAllowed
     var navigate: (@escaping () -> Void) -> Void = { $0() }
     var navigationEnabled = true
-    /// Conversation the destination is showing, highlighted in the drawer's
-    /// recents. Presentation readout only; ChatsHome owns selection.
-    var currentThreadId: String? = nil
     @State private var exitBlocked = false
     @State private var presentedChild = false
     @State private var recentsExpanded = true
@@ -313,7 +309,6 @@ struct CaveNavigationHost<Content: View>: View {
                         CaveNavigationDrawer(
                             isOpen: Binding(get: { app.navigationDrawerOpen }, set: { app.navigationDrawerOpen = $0 }),
                             recentsExpanded: $recentsExpanded,
-                            currentThreadId: currentThreadId,
                             openThread: { thread in
                                 performNavigation { _ = app.requestOpen(thread) }
                             },

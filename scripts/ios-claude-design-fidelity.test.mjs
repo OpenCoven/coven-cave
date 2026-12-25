@@ -138,9 +138,9 @@ assert.match(
   "Chats renders its shared conversation projection",
 );
 assert.match(root, /CaveNavigationHost(?:\([^{}]*\))? \{/, "the app root uses the shared navigation host");
-assert.match(root, /CaveNavigationHost\(currentThreadId: app\.selectedTab == \.chats \? visibleThreadId : nil\)/,
+assert.match(drawer, /isCurrent = app\.selectedTab == \.chats && thread\.id == app\.visibleThreadId/,
   "the drawer highlights the conversation the Chats destination is showing");
-assert.match(drawer, /currentThreadId: currentThreadId,/, "the shared host forwards the current conversation to its drawer");
+assert.doesNotMatch(root, /visibleThreadId/, "the shell never reads it: redrawing there cancels a conversation being opened");
 assert.match(drawer, /CaveNavigationDrawer\(/, "the shared host mounts the global drawer");
 assert.match(
   drawer,
@@ -163,7 +163,7 @@ assert.doesNotMatch(root, /MainTabView/, "RootView mounts the semantically neutr
 assert.match(root, /struct MainShellView/, "the connected root uses MainShellView");
 assert.match(
   root,
-  /ChatsHomeView\(onVisibleThreadChange: \{ visibleThreadId = \$0 \}\)[\s\S]*accessibilityHidden\(app\.selectedTab == \.settings\)[\s\S]*if settingsMounted \|\| app\.selectedTab == \.settings \{\s*SettingsView\(\)/s,
+  /ChatsHomeView\(\)[\s\S]*accessibilityHidden\(app\.selectedTab == \.settings\)[\s\S]*if settingsMounted \|\| app\.selectedTab == \.settings \{\s*SettingsView\(\)/s,
   "Settings preserves the mounted conversation while hiding it from interaction and accessibility",
 );
 assert.match(

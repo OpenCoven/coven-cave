@@ -28,8 +28,6 @@ enum ChatNewConversationContext {
 /// Global, resumable conversations. A chat owns its project binding; the
 /// sidebar's search, archive filter, and selection never change that binding.
 struct ChatsHomeView: View {
-    /// Readout from this view's existing navigation owner, for drawer styling.
-    var onVisibleThreadChange: (String?) -> Void = { _ in }
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -127,7 +125,7 @@ struct ChatsHomeView: View {
         }
         .onDisappear { cancelSearchMeasurement() }
         .onChange(of: lastThreadId, initial: true) { _, id in
-            onVisibleThreadChange(id)
+            app.visibleThreadId = id
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancelSearchMeasurement() }

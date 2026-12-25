@@ -26,14 +26,19 @@ final class ChatBlackPillUITests: XCTestCase {
         add(attachment)
     }
 
+    /// `pinsEmptyDraft: false` is for tests that rotate a phone: rotation
+    /// rebuilds the chat, which reads its saved draft again, and the pinned
+    /// launch argument would answer that read with an empty string.
     @MainActor
-    private func launchChat(extraArguments: [String] = []) -> XCUIApplication {
+    private func launchChat(extraArguments: [String] = [], pinsEmptyDraft: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         // Override only this fixture's initial persisted draft in the launch
         // argument domain. Each test starts empty without erasing app data or
         // changing the production draft-persistence owner.
-        app.launchArguments = ["--ui-preview-empty-chat",
-                               "-cave.chat.draft.ui-preview-empty-chat", ""] + extraArguments
+        app.launchArguments = ["--ui-preview-empty-chat"] + extraArguments
+        if pinsEmptyDraft {
+            app.launchArguments += ["-cave.chat.draft.ui-preview-empty-chat", ""]
+        }
         app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-empty-chat"
         tracePath = NSTemporaryDirectory() + "cave6331-composer-\(UUID().uuidString).log"
         app.launchEnvironment["CAVE_SCROLL_TRACE_PATH"] = tracePath
@@ -201,26 +206,29 @@ final class ChatBlackPillUITests: XCTestCase {
 
     @MainActor
     func testStagedImageAndDraftSurviveSessionSettingsAndRotation() throws {
-        let app = launchChat(extraArguments: ["--ui-preview-staged-image"])
+        let app = launchChat(extraArguments: ["--ui-preview-staged-image"], pinsEmptyDraft: false)
         let remove = app.buttons["Remove image"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         let message = app.descendants(matching: .any).matching(identifier: "Message").firstMatch
         message.tap()
         message.typeText("Keep the staged image with this draft")
+        // Compared as a whole: an earlier run on this device may have left text.
+        let draft = message.value as? String
+        XCTAssertEqual(draft?.contains("Keep the staged image with this draft"), true)
         capture("Staged synthetic attachment and focused draft")
         app.buttons["Session controls"].tap()
         app.buttons["Switch session"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.value as? String, "Keep the staged image with this draft")
+        XCTAssertEqual(message.value as? String, draft)
         app.buttons["Open navigation"].firstMatch.tap()
         app.buttons["Profile and settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["Open navigation"].firstMatch.tap()
         app.buttons["Chats"].tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.value as? String, "Keep the staged image with this draft")
+        XCTAssertEqual(message.value as? String, draft)
         capture("Staged image after session and Settings round trips")
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -230,11 +238,11 @@ final class ChatBlackPillUITests: XCTestCase {
         try XCTSkipUnless(XCTWaiter.wait(for: [landscape], timeout: 5) == .completed,
                           "the simulator ignored rotation; staged-image rotation remains unverified")
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.value as? String, "Keep the staged image with this draft")
+        XCTAssertEqual(message.value as? String, draft)
         capture("Staged image after session Settings and rotation round trips")
         remove.tap()
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(message.value as? String, "Keep the staged image with this draft")
+        XCTAssertEqual(message.value as? String, draft)
     }
 
     @MainActor
