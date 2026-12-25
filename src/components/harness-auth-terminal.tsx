@@ -36,7 +36,9 @@ export function HarnessAuthTerminal({
             other local {failure.harnessLabel ?? "runtime"} CLI launches, not only this chat. Existing running sessions keep
             their current account. API keys or Vault credentials can override CLI sign-in.
             Check the account printed here after sign-in, then close the terminal and send your next message.</>
-        ) : <>Complete sign-in here. {failure.harness === "claude" || failure.harness === "copilot"
+        ) : <>Complete sign-in here. {failure.harness === "claude"
+          ? "Your browser opens the sign-in page. If it gives you a code, paste it here. "
+          : failure.harness === "copilot"
           ? "If the CLI does not prompt, enter /login. "
           : failure.harness === "agy"
             ? "Open the sign-in address the Antigravity CLI prints, then paste the authorization code here. " : ""}

@@ -144,7 +144,10 @@ assert.match(
   /const retryResponse = turn\.error \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}/,
   "only failed turns expose Retry, with one action next to a failed skill when applicable",
 );
-assert.match(main, /canContinue=\{false\}/, "Main Chat does not claim unsupported continuation");
+// Continue sends a new message, and only for the chat's last reply once the
+// person has stopped it (#7104). chat-stopped-reply.test.ts holds the gate.
+assert.match(main, /canContinue=\{Boolean\(onContinue\)\}\s*onContinue=\{onContinue\}/, "Main Chat offers Continue only where the gate allows it");
+assert.match(main, /onContinue=\{canContinueStoppedReply\(allTurns, t, \{ busy, readOnly, saved \}\) \?/, "the gate decides which turn carries Continue");
 assert.match(
   main,
   /streamingModel\.committedText[\s\S]*copyText\(projectUiBlocksToReadable\(streamingModel\.committedText, \{ streaming: pending \}\)\)/,

@@ -228,22 +228,22 @@ test("Agenda paginates all dated entries within its available height and returns
   await expect(rail).toBeVisible();
 });
 
-test("compact workspace navigation keeps destinations accessible and supports a persistent pin", async ({ page }) => {
+test("compact workspace navigation keeps destinations accessible and remembers whether it was open", async ({ page }) => {
   await gotoMonthGrid(page);
   const toggle = page.locator(".shell-top-toggle--nav");
   if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
   const icons = page.getByRole("complementary", { name: "Compact sidebar" });
   await expect(icons.getByRole("button", { name: /Calendar/ }).first()).toBeVisible();
   await toggle.click();
-  const pin = page.getByRole("button", { name: "Pin navigation open" });
-  await pin.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: /pin (navigation|sidebar)/i })).toHaveCount(0);
   await page.reload();
-  await expect(pin).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
   await expect(icons).toBeVisible();
-  await toggle.click();
-  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(icons).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
 test.describe("calendar view tabs on a phone", () => {

@@ -13,6 +13,12 @@ import { Icon, type IconName } from "@/lib/icon";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { parseFamiliarToken, resolveFamiliarIds } from "@/lib/command-palette-scope";
+import {
+  paletteLinkSave,
+  paletteLinkSaveOutcome,
+  paletteLinkSaveRow,
+  type PaletteLinkSave,
+} from "@/lib/palette-save-links";
 import { fuzzyMatch, bestFuzzyScore } from "@/lib/fuzzy-match";
 import { relativeTime } from "@/lib/relative-time";
 import { useDateTimePrefs } from "@/lib/datetime-format";
@@ -77,7 +83,9 @@ type PaletteIntent =
       section: SettingsIndexEntry["section"];
       group?: string;
     }
-  | { kind: "open-href"; href: string };
+  | { kind: "open-href"; href: string }
+  /** Links were saved to the Research Desk; the workspace says so (#7110). */
+  | { kind: "links-saved"; title: string; body?: string; surface?: { mode: `surface:${string}`; familiarId?: string } };
 
 type Card = {
   id: string;
@@ -138,6 +146,7 @@ type Row =
   | { id: string; kind: "command"; name: string; hint: string; intent: PaletteIntent }
   | { id: string; kind: "shortcut"; label: string; shortcut: string; action: () => void }
   | { id: string; kind: "create-task"; title: string; familiarId?: string }
+  | { id: string; kind: "save-links"; save: PaletteLinkSave }
   | { id: string; kind: "conversation-hit"; hit: ConversationHit }
   | { id: string; kind: "setting"; entry: SettingsIndexEntry }
   | { id: string; kind: "search-result"; result: GlobalSearchHit };
@@ -209,6 +218,11 @@ const RESULT_LIMITS = {
 // to preserve the existing public import site.
 export { parseFamiliarToken, resolveFamiliarIds };
 
+/** The familiar scope, unless the query is a link to save (#7110). */
+function readScope(query: string): { token: string | null; rest: string } {
+  return paletteLinkSave(query) ? { token: null, rest: query } : parseFamiliarToken(query);
+}
+
 export function CommandPalette({
   open,
   onClose,
@@ -254,6 +268,10 @@ export function CommandPalette({
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalPartial, setGlobalPartial] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  // Saving links (#7110): a failure keeps the palette open with the query, so
+  // Enter tries again.
+  const [linkSaving, setLinkSaving] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const keys = useKeySymbols();
@@ -262,6 +280,7 @@ export function CommandPalette({
 
   const updateQuery = (next: string) => {
     setQuery(next);
+    setLinkError(null);
     onQueryChange?.(next);
   };
 
@@ -316,8 +335,9 @@ export function CommandPalette({
   // Global mode is on when the query is structured (any filter), a shared link
   // was restored, or the user explicitly broadened. Plain text keeps the rich
   // palette rows.
+  const linkSave = useMemo(() => paletteLinkSave(query), [query]);
   const globalModeActive =
-    globalMode || liveLinkState !== null || parsed.state.filters.length > 0;
+    globalMode || liveLinkState !== null || (parsed.state.filters.length > 0 && linkSave === null);
 
   const globalStateKey = useMemo(
     () => (globalModeActive && effectiveGlobalState ? JSON.stringify(effectiveGlobalState) : null),
@@ -327,7 +347,7 @@ export function CommandPalette({
   // Plain searches augment local matches with chat content. Structured search
   // is owned by the coordinator, so it must not also start this unused read.
   useEffect(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     const text = rest.trim();
     setContentHits([]);
     setContentError(null);
@@ -572,7 +592,7 @@ export function CommandPalette({
   const familiarById = useMemo(() => new Map(familiars.map((f) => [f.id, f])), [familiars]);
   const workflowBuilderEnabled = useWorkflowBuilderEnabled();
   const allRows: Row[] = useMemo(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     const q = rest.trim().toLowerCase();
     // Fuzzy match: power users type subsequences ("brd" → Board). `fz` widens the
     // per-field predicates; `rank` sorts a matched set by best fuzzy score (over
@@ -675,7 +695,11 @@ export function CommandPalette({
     const slashArgs = slashMatch?.[2]?.trim() ?? "";
     const slashCanonical = slashToken ? canonicalize(slashToken) : null;
 
-    const cmdRows: Row[] = scoped
+    // A pasted link, or /save <url>, offers to save it (#7110).
+    const linkSave = paletteLinkSave(query);
+    const saveRows: Row[] = linkSave ? [{ id: "save-links", kind: "save-links", save: linkSave }] : [];
+
+    const cmdRows: Row[] = scoped || linkSave?.command
       ? []
       : SLASH_COMMANDS.filter((c) =>
           slashToken
@@ -894,6 +918,7 @@ export function CommandPalette({
           ...shortcutRows,
         ]
       : [
+          ...(linkSave?.leads ? saveRows : []),
           ...(scoped || assignCommand || slashToken === "/task" ? createRows : []),
           ...familiarRows,
           ...sessionRows,
@@ -905,6 +930,7 @@ export function CommandPalette({
           ...boardViewRows,
           ...projectRows,
           ...shortcutRows,
+          ...(linkSave && !linkSave.leads ? saveRows : []),
           ...(!scoped && !assignCommand && slashToken !== "/task" ? createRows : []),
           ...conversationRows,
         ];
@@ -932,7 +958,7 @@ export function CommandPalette({
 
   const displayRows = globalModeActive ? globalRows : rows;
   const resultSummary = useMemo(
-    () => paletteResultSummary(rows, category, parseFamiliarToken(query).rest),
+    () => paletteResultSummary(rows, category, readScope(query).rest),
     [rows, category, query],
   );
 
@@ -944,7 +970,7 @@ export function CommandPalette({
   // chip below the input so the active scope is explicit (and announced) rather
   // than only implied by the filtered results.
   const scopeInfo = useMemo(() => {
-    const { token } = parseFamiliarToken(query);
+    const { token } = readScope(query);
     if (token === null) return null;
     const ids = resolveFamiliarIds(familiars, token);
     const matched = familiars.filter((f) => ids?.has(f.id));
@@ -954,11 +980,64 @@ export function CommandPalette({
   // Render-time mirror of the in-memo `browsing` flag (empty + unscoped query),
   // so the section headers only show in the default browse list, not in search.
   const browsing = useMemo(() => {
-    const { token, rest } = parseFamiliarToken(query);
+    const { token, rest } = readScope(query);
     return rest.trim() === "" && resolveFamiliarIds(familiars, token) === null;
   }, [query, familiars]);
 
+  // The Research Desk room, when this scope has one, for the toast's Open.
+  const deskSurface = roleSurfaces?.find((room) => room.mode === "surface:researcher-desk");
+
+  const saveLinks = async (save: PaletteLinkSave) => {
+    if (save.urls.length === 0) {
+      // Bare /save: ask for the link rather than close on nothing.
+      updateQuery("/save ");
+      setActiveIdx(0);
+      inputRef.current?.focus();
+      return;
+    }
+    if (linkSaving) return;
+    setLinkSaving(true);
+    setLinkError(null);
+    let outcome: ReturnType<typeof paletteLinkSaveOutcome>;
+    try {
+      const res = await fetch("/api/links", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // The store records chat or desk; ⌘K saves on the person's behalf,
+        // as chat's /save does.
+        body: JSON.stringify({ urls: save.urls, source: "chat" }),
+      });
+      outcome = paletteLinkSaveOutcome(res.status, await res.json().catch(() => null));
+    } catch {
+      outcome = { ok: false, message: "Couldn’t save the link. Is the desktop reachable?" };
+    }
+    setLinkSaving(false);
+    if (!outcome.ok) {
+      setLinkError(outcome.message);
+      inputRef.current?.focus();
+      return;
+    }
+    onIntent({
+      kind: "links-saved",
+      title: outcome.title,
+      ...(outcome.body ? { body: outcome.body } : {}),
+      ...(deskSurface ? { surface: { mode: deskSurface.mode, ...(deskSurface.familiarId ? { familiarId: deskSurface.familiarId } : {}) } } : {}),
+    });
+    closeWithState();
+    // The link is saved, so it doesn't stay behind in the search box.
+    updateQuery("");
+  };
+
   const fire = (row: Row) => {
+    if (row.kind === "save-links") {
+      void saveLinks(row.save);
+      return;
+    }
+    // The /save row with nothing after it asks for the link.
+    if (row.kind === "command" && row.intent.kind === "slash" && !row.intent.args && canonicalize(row.intent.command) === "/save") {
+      void saveLinks({ urls: [], found: 0, command: true, leads: true });
+      return;
+    }
     const search = query.trim();
     if (search.length >= 2 && row.kind !== "create-task") {
       setRecentSearches(recordRecentSearch(window.localStorage, search));
@@ -988,7 +1067,7 @@ export function CommandPalette({
         kind: "open-session",
         sessionId: row.hit.sessionId,
         familiarId,
-        findQuery: parseFamiliarToken(query).rest.trim(),
+        findQuery: readScope(query).rest.trim(),
       });
     } else if (row.kind === "setting") {
       onIntent({
@@ -1076,7 +1155,8 @@ export function CommandPalette({
       // press to the control underneath (click-through) — see its definition.
       onPointerDown={onScrimPointerDown}
       role="presentation"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)]!"
+      // Above page chrome (phone chat bar 55) and toasts (50), below dialogs (350).
+      className="fixed inset-0 z-[340] flex items-start justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)]!"
     >
       <div
         ref={dialogRef}
@@ -1285,6 +1365,11 @@ export function CommandPalette({
             <CaveAction type="button" variant="ghost" size="sm" className="ml-2" aria-label="Retry global search" onClick={retrySearch}>Retry</CaveAction>
           </div>
         ) : null}
+        {linkError ? (
+          <div role="alert" className="border-b border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--danger-text)]">
+            {linkError} Press {keys.enter} to try again.
+          </div>
+        ) : null}
         {!globalModeActive && contentLoading ? (
           <div role="status" className="border-b border-[var(--border-hairline)] px-4 py-2 text-[length:var(--text-xs)] text-[var(--text-muted)]">
             Searching chats…
@@ -1475,6 +1560,23 @@ export function CommandPalette({
                       {active ? <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">↵</span> : null}
                     </>
                   ) : null}
+                  {row.kind === "save-links" ? (() => {
+                    const line = paletteLinkSaveRow(row.save);
+                    return (
+                      <>
+                        <Icon name="ph:bookmark-simple" className="text-[var(--accent-presence)]" width="1.1rem" height="1.1rem" aria-hidden />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-[var(--text-primary)]">{line.title}</span>
+                          <span className="truncate text-[length:var(--text-2xs)] text-[var(--text-muted)]">{line.detail}</span>
+                        </span>
+                        {linkSaving ? (
+                          <span role="status" className="shrink-0 text-[length:var(--text-2xs)] text-[var(--text-muted)]">Saving…</span>
+                        ) : active ? (
+                          <span className="text-[length:var(--text-2xs)] text-[var(--text-muted)]">{row.save.urls.length > 0 ? "save" : "add a link"}</span>
+                        ) : null}
+                      </>
+                    );
+                  })() : null}
                   {row.kind === "conversation-hit" ? (
                     <>
                       <Icon name="ph:chat-circle-dots-bold" className="text-[var(--text-secondary)]" width="1.1rem" height="1.1rem" />
@@ -1521,7 +1623,7 @@ export function CommandPalette({
             <kbd className="palette-kbd">esc</kbd> close
           </span>
           <span className="flex items-center gap-1">
-            {browsing && category === "all" ? `${familiars.length} familiar${familiars.length === 1 ? "" : "s"}` : `${counts[category]} results`}
+            {browsing && category === "all" ? `${familiars.length} familiar${familiars.length === 1 ? "" : "s"}` : `${counts[category]} result${counts[category] === 1 ? "" : "s"}`}
             <span className="touch-hidden flex items-center gap-1">
               {" "}· <kbd className="palette-kbd">{keys.mod}K</kbd>
             </span>

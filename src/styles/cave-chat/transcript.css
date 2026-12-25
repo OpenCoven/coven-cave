@@ -228,7 +228,7 @@
 .cave-linear-turn-crest {
   display: inline-flex;
   align-items: center;
-  color: color-mix(in oklch, var(--color-success) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--color-success) 72%, var(--text-secondary));
   margin-left: 1px;
 }
 
@@ -582,6 +582,12 @@
 
   .cave-chat-header-status {
     max-width: 100%;
+  }
+
+  /* The row scrolls here, so the run's status leads and usage facts follow
+     (#6927 item 4: issues and failures stay visible). */
+  .cave-chat-header-status > .cave-run-activity {
+    order: -1;
   }
 
   /* No header context strip to re-show here any more (cave-zfmqm): the
@@ -1110,7 +1116,7 @@
 .cave-group-chat-crest {
   display: inline-flex;
   align-items: center;
-  color: color-mix(in oklch, var(--color-success) 72%, var(--text-secondary));
+  color: color-mix(in oklab, var(--color-success) 72%, var(--text-secondary));
 }
 
 .cave-group-chat-badge--op {

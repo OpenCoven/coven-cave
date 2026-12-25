@@ -14,31 +14,26 @@ export type StartFromGroupMeta = {
   kind: StartFromKind;
   label: string;
   icon: "ph:chat-circle-dots" | "ph:kanban" | "ph:stack" | "ph:git-branch";
-  /** "3 of 12" when the group is capped, a bare count when it isn't. */
+  /** How much this source holds, whatever fits on the page. */
   count: string;
   /** Quiet right-hand note in the group header. */
   note: string;
 };
 
-function startFromTotals(shown: number, total: number) {
+/** A total that lags what is on screen (a stale snapshot) never reads lower. */
+function startFromTotal(shown: number, total: number): number {
   const normalize = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0);
-  const safeShown = normalize(shown);
-  return { safeShown, safeTotal: Math.max(safeShown, normalize(total)) };
+  return Math.max(normalize(shown), normalize(total));
 }
 
-function formatStartFromCount({ safeShown, safeTotal }: ReturnType<typeof startFromTotals>) {
-  return safeTotal > safeShown ? `${safeShown} of ${safeTotal}` : String(safeShown);
-}
-
-/** "3 of 12" when more exists than fits, else the bare count. */
+/** The whole source's count. The band's last tile opens what doesn't fit. */
 export function startFromCount(shown: number, total: number): string {
-  return formatStartFromCount(startFromTotals(shown, total));
+  return String(startFromTotal(shown, total));
 }
 
 export function startFromGroup(kind: StartFromKind, shown: number, total: number): StartFromGroupMeta {
-  const totals = startFromTotals(shown, total);
-  const { safeTotal } = totals;
-  const count = formatStartFromCount(totals);
+  const safeTotal = startFromTotal(shown, total);
+  const count = String(safeTotal);
   if (kind === "chats") {
     return {
       kind,
@@ -83,6 +78,15 @@ export function taskTileBadge(card: { status: string; priority: string }): strin
 
 /** "coven-cave · review" — where the work lives, then its state. Segments with
  *  nothing to say are dropped rather than rendered empty. */
+/** A project folder's own name for a tile's quiet second line: where the
+ *  work lives. Null for an empty or home-only root. */
+export function startFromProjectLabel(root: string | null | undefined): string | null {
+  const trimmed = root?.trim().replace(/[\\/]+$/, "");
+  if (!trimmed) return null;
+  const name = trimmed.split(/[\\/]/).pop();
+  return name && name !== "~" ? name : null;
+}
+
 export function startFromSub(parts: (string | null | undefined)[]): string {
   return parts
     .map((part) => part?.trim())

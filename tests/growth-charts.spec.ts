@@ -183,3 +183,30 @@ test("the activity chart stays inside its section at this viewport, and a tap re
     await capture(page, testInfo, `growth-activity-${name}`, ".growth-section[aria-labelledby='growth-activity']");
   }
 });
+
+test("the plot is inside its frame from the first time it is drawn", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Recharts keeps a plot at its starting size until a later task, so a wrong
+  // starting size is on the page for a moment on every load. A check made after
+  // the page settles only meets it on a slow machine (#7183); this reads every
+  // size the plot is given, as it is given.
+  await page.addInitScript(() => {
+    const sizes: string[] = [];
+    (window as unknown as { __plotSizes: string[] }).__plotSizes = sizes;
+    new MutationObserver(() => {
+      const plot = document.querySelector(".growth-activity-chart .recharts-surface");
+      const frame = document.querySelector(".growth-activity-chart");
+      if (!plot || !frame) return;
+      const a = plot.getBoundingClientRect();
+      const b = frame.getBoundingClientRect();
+      const fits = a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+      const size = `${a.width}x${a.height} in ${b.width}x${b.height}: ${fits ? "inside" : "outside"}`;
+      if (sizes.at(-1) !== size) sizes.push(size);
+    }).observe(document, { childList: true, subtree: true, attributes: true });
+  });
+  await gotoGrowth(page);
+  await expect(chart(page).locator(".recharts-bar-rectangle")).toHaveCount(4);
+  const sizes = await page.evaluate(() => (window as unknown as { __plotSizes: string[] }).__plotSizes);
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(sizes.filter((size) => size.endsWith("outside"))).toEqual([]);
+});

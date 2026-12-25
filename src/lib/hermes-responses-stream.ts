@@ -15,7 +15,7 @@ export type HermesResponsesEvent =
   | { kind: "reasoning"; id: string; phase: "running" | "complete" | "unavailable"; text?: string }
   | { kind: "tool_start"; id: string; name: string; input?: unknown; itemId?: string; executionObserved?: true }
   | { kind: "tool_input"; id?: string; itemId?: string; input: string; isFinal: boolean }
-  | { kind: "tool_end"; id: string; output?: unknown; isError: boolean }
+  | { kind: "tool_end"; id: string; output?: unknown; isError: boolean; outcome?: "rejected" }
   | { kind: "session"; id: string }
   | { kind: "done"; isError: boolean; model?: string; id?: string; message?: string; invalidPreviousResponseId?: boolean }
   | { kind: "error"; message: string; invalidPreviousResponseId?: boolean }
@@ -91,6 +91,35 @@ function toolFailed(value: RecordValue, item: RecordValue | null): boolean {
   return hasError(value.error) || hasError(item?.error) ||
     failedStatuses.has(string(value.status) ?? "") ||
     failedStatuses.has(string(item?.status) ?? "");
+}
+
+/** The JSON object a Hermes tool returned, as text or one text block. */
+function toolResultObject(output: unknown): RecordValue | null {
+  const text = typeof output === "string" ? output
+    : Array.isArray(output) && output.length === 1 ? string(record(output[0])?.text) : undefined;
+  if (!text?.trimStart().startsWith("{")) return record(output);
+  try { return record(JSON.parse(text)); } catch { return null; }
+}
+
+/**
+ * Hermes marks every call "completed", even one it refused or that failed, so
+ * the status alone would call them all successful (#7104). Its tools return a
+ * JSON object, judged here the way Hermes judges it (agent/display.py
+ * `_detect_tool_failure`): by its own top-level fields, never by text inside
+ * them. Anything else is only as good as the reported status.
+ */
+function toolEnd(id: string, value: RecordValue, item: RecordValue | null): Extract<HermesResponsesEvent, { kind: "tool_end" }> {
+  const output = toolOutput(value);
+  const result = toolResultObject(output);
+  if (result && (result.status === "blocked" || result.declined === true || result.guardrail_refusal === true)) {
+    return { kind: "tool_end", id, output, isError: true, outcome: "rejected" };
+  }
+  const exitCode = result?.exit_code;
+  const resultFailed = result !== null && (
+    (typeof exitCode === "number" && exitCode !== 0) ||
+    result.success === false || Boolean(result.error) ||
+    result.status === "failed" || result.status === "error");
+  return { kind: "tool_end", id, output, isError: resultFailed || toolFailed(value, item) };
 }
 
 function knownToolOutcome(value: RecordValue, item: RecordValue | null): boolean {
@@ -184,7 +213,7 @@ export function parseHermesResponsesEvent(eventName: string, payload: unknown): 
     }
     if (type === "response.output_item.added" && item.status !== "completed") return { kind: "ignore" };
     return knownToolOutcome(value, item)
-      ? { kind: "tool_end", id, output: toolOutput(value), isError: toolFailed(value, item) }
+      ? toolEnd(id, value, item)
       : { kind: "ignore" };
   }
 
@@ -228,7 +257,7 @@ export function parseHermesResponsesEvent(eventName: string, payload: unknown): 
     if (value.status !== undefined && !status) return { kind: "ignore" };
     if (id && (status === "completed" || status === "complete" || status === "error" || status === "failed")) {
       if (!knownToolOutcome(value, record(value.item))) return { kind: "ignore" };
-      return { kind: "tool_end", id, output: toolOutput(value), isError: toolFailed(value, record(value.item)) };
+      return toolEnd(id, value, record(value.item));
     }
     if (status !== undefined && !["running", "in_progress", "pending", "queued"].includes(status)) return { kind: "ignore" };
     return id && name
@@ -244,8 +273,7 @@ export function parseHermesResponsesEvent(eventName: string, payload: unknown): 
     if (!id) return { kind: "ignore" };
     const item = record(value.item);
     if (!knownToolOutcome(value, item)) return { kind: "ignore" };
-    const failed = toolFailed(value, item);
-    return { kind: "tool_end", id, output: toolOutput(value), isError: failed };
+    return toolEnd(id, value, item);
   }
 
   if (type === "response.completed") {

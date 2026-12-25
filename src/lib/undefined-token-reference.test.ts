@@ -105,9 +105,9 @@ const names = (list: { name: string }[]) => list.map((x) => x.name);
 
 // ── theme-scoped definitions are not global definitions ─────────────────────
 //
-// The default Coven palette has NO [data-theme] block: it is the :root in
-// foundations.css. So a token defined only inside `[data-theme="snow"]`
-// resolves to nothing on the palette a fresh profile gets.
+// Every palette inherits :root in foundations.css and adds its own block. So a
+// token defined only inside `[data-theme="snow"]` resolves to nothing on every
+// other palette, the default Coven one included.
 
 {
   const defs = collectCssDefinitions(

@@ -23,6 +23,7 @@ test.beforeEach(async ({ page }) => {
   };
   await page.route("**/api/**", (route) => route.fulfill({ json: responses[new URL(route.request().url()).pathname] ?? { ok: false } }));
   await page.goto("/dashboard/familiars/cody/analytics");
+  await page.getByRole("tab", { name: /^Requests/ }).click();
 });
 
 test("recovery strip has one review action and traces the originating session", async ({ page }) => {

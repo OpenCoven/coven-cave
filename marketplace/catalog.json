@@ -9,7 +9,7 @@
     {
       "name": "github",
       "displayName": "GitHub",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Repository, issue, and pull request context for implementation, review, release, and triage workflows.",
       "category": "Developer Tools",
       "keywords": [
@@ -32,7 +32,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-github"
+            "@modelcontextprotocol/server-github@2025.4.8"
           ],
           "type": "stdio",
           "env": {
@@ -429,7 +429,7 @@
     {
       "name": "filesystem",
       "displayName": "Filesystem",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Scoped local file access through the MCP reference filesystem server.",
       "category": "Core MCP",
       "keywords": [
@@ -452,7 +452,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-filesystem",
+            "@modelcontextprotocol/server-filesystem@2.4.2",
             "${COVEN_MCP_FILESYSTEM_ROOT}"
           ],
           "type": "stdio"
@@ -486,7 +486,7 @@
     {
       "name": "git",
       "displayName": "Git",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Repository history and diff operations through the MCP reference Git server.",
       "category": "Core MCP",
       "keywords": [
@@ -509,6 +509,8 @@
         "git": {
           "command": "uvx",
           "args": [
+            "--from",
+            "mcp-server-git==2026.12.5",
             "mcp-server-git",
             "--repository",
             "${COVEN_MCP_GIT_REPOSITORY}"
@@ -544,7 +546,7 @@
     {
       "name": "fetch",
       "displayName": "Fetch",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Web content retrieval through the MCP reference Fetch server.",
       "category": "Core MCP",
       "keywords": [
@@ -566,6 +568,8 @@
         "fetch": {
           "command": "uvx",
           "args": [
+            "--from",
+            "mcp-server-fetch==2026.12.11",
             "mcp-server-fetch"
           ],
           "type": "stdio"
@@ -588,7 +592,7 @@
     {
       "name": "memory",
       "displayName": "Memory",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Knowledge-graph memory through the MCP reference Memory server.",
       "category": "Core MCP",
       "keywords": [
@@ -611,7 +615,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-memory"
+            "@modelcontextprotocol/server-memory@2.2.3"
           ],
           "type": "stdio"
         }
@@ -633,7 +637,7 @@
     {
       "name": "sequential-thinking",
       "displayName": "Sequential Thinking",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Structured reasoning support through the MCP reference Sequential Thinking server.",
       "category": "Core MCP",
       "keywords": [
@@ -654,7 +658,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-sequential-thinking"
+            "@modelcontextprotocol/server-sequential-thinking@2.2.0"
           ],
           "type": "stdio"
         }
@@ -676,7 +680,7 @@
     {
       "name": "time",
       "displayName": "Time",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Timezone conversion and current-time lookup through the MCP reference Time server.",
       "category": "Core MCP",
       "keywords": [
@@ -696,6 +700,8 @@
         "time": {
           "command": "uvx",
           "args": [
+            "--from",
+            "mcp-server-time==2026.11.27",
             "mcp-server-time",
             "--local-timezone",
             "${COVEN_MCP_LOCAL_TIMEZONE}"
@@ -730,7 +736,7 @@
     {
       "name": "serena",
       "displayName": "Serena",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Semantic code retrieval and editing toolkit purpose-built for coding agents and harnesses.",
       "category": "Agents & Harnesses",
       "keywords": [
@@ -756,7 +762,7 @@
           "command": "uvx",
           "args": [
             "--from",
-            "git+https://github.com/oraios/serena",
+            "git+https://github.com/oraios/serena@5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc",
             "serena",
             "start-mcp-server",
             "--context",
@@ -824,7 +830,7 @@
     {
       "name": "markitdown",
       "displayName": "Markitdown",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Convert PDF, Office, image, and audio files to Markdown for agent ingestion.",
       "category": "Agents & Harnesses",
       "keywords": [
@@ -846,6 +852,12 @@
         "markitdown": {
           "command": "uvx",
           "args": [
+            "--from",
+            "markitdown-mcp==0.0.1a8",
+            "--with",
+            "markitdown==0.1.9",
+            "--with",
+            "azure-ai-contentunderstanding==1.2.0b3",
             "markitdown-mcp"
           ],
           "type": "stdio"
@@ -868,7 +880,7 @@
     {
       "name": "playwright",
       "displayName": "Playwright",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Drive real web browsers via accessibility trees for testing, navigation, and data extraction.",
       "category": "Browser & Web",
       "keywords": [
@@ -892,7 +904,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@playwright/mcp@latest"
+            "@playwright/mcp@0.0.86"
           ],
           "type": "stdio"
         }
@@ -914,7 +926,7 @@
     {
       "name": "chrome-devtools",
       "displayName": "Chrome DevTools",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Inspect and control Chrome via the DevTools protocol for debugging and performance work.",
       "category": "Browser & Web",
       "keywords": [
@@ -938,7 +950,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "chrome-devtools-mcp@latest"
+            "chrome-devtools-mcp@1.14.0"
           ],
           "type": "stdio"
         }
@@ -960,7 +972,7 @@
     {
       "name": "firecrawl",
       "displayName": "Firecrawl",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Crawl, scrape, and extract structured web data through the Firecrawl platform.",
       "category": "Browser & Web",
       "keywords": [
@@ -983,7 +995,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "firecrawl-mcp"
+            "firecrawl-mcp@3.42.0"
           ],
           "type": "stdio",
           "env": {
@@ -1018,7 +1030,7 @@
     {
       "name": "tavily",
       "displayName": "Tavily",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Advanced web search and answer extraction tuned for AI agents.",
       "category": "Browser & Web",
       "keywords": [
@@ -1041,7 +1053,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "tavily-mcp@latest"
+            "tavily-mcp@0.2.22"
           ],
           "type": "stdio",
           "env": {
@@ -1076,7 +1088,7 @@
     {
       "name": "brightdata",
       "displayName": "Bright Data",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Search, extract, and navigate the public web at scale through Bright Data's Web MCP.",
       "category": "Browser & Web",
       "keywords": [
@@ -1099,7 +1111,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@brightdata/mcp"
+            "@brightdata/mcp@4.10.0"
           ],
           "type": "stdio",
           "env": {
@@ -1185,7 +1197,7 @@
     {
       "name": "searxng",
       "displayName": "SearXNG Search",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Privacy-respecting metasearch with pagination and URL reading through a SearXNG instance.",
       "category": "Browser & Web",
       "keywords": [
@@ -1208,7 +1220,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "mcp-searxng"
+            "mcp-searxng@2.12.0"
           ],
           "type": "stdio",
           "env": {
@@ -1244,7 +1256,7 @@
     {
       "name": "dbhub",
       "displayName": "DBHub",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Token-efficient universal database MCP for PostgreSQL, MySQL, SQL Server, SQLite, and MariaDB.",
       "category": "Databases",
       "keywords": [
@@ -1267,7 +1279,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@bytebase/dbhub",
+            "@bytebase/dbhub@2.1.0",
             "--transport",
             "stdio",
             "--dsn",
@@ -1303,7 +1315,7 @@
     {
       "name": "supabase",
       "displayName": "Supabase",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Manage and query Supabase projects — database, auth, storage, and edge functions.",
       "category": "Databases",
       "keywords": [
@@ -1326,7 +1338,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@supabase/mcp-server-supabase@latest"
+            "@supabase/mcp-server-supabase@0.21.0"
           ],
           "type": "stdio",
           "env": {
@@ -1361,7 +1373,7 @@
     {
       "name": "mongodb",
       "displayName": "MongoDB",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Inspect and query MongoDB databases and collections through the official MCP server.",
       "category": "Databases",
       "keywords": [
@@ -1384,7 +1396,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "mongodb-mcp-server"
+            "mongodb-mcp-server@3.6.0"
           ],
           "type": "stdio",
           "env": {
@@ -1419,7 +1431,7 @@
     {
       "name": "azure",
       "displayName": "Azure MCP Server",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Connect agents to Azure services across storage, databases, monitoring, and more.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -1443,7 +1455,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@azure/mcp@latest",
+            "@azure/mcp@3.0.0",
             "server",
             "start"
           ],
@@ -1467,7 +1479,7 @@
     {
       "name": "azure-devops",
       "displayName": "Azure DevOps",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Work with Azure DevOps repos, work items, builds, releases, test plans, and code search.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -1490,7 +1502,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@azure-devops/mcp",
+            "@azure-devops/mcp@2.11.1",
             "${AZURE_DEVOPS_ORG}"
           ],
           "type": "stdio"
@@ -1523,7 +1535,7 @@
     {
       "name": "terraform",
       "displayName": "Terraform",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Generate accurate Terraform and automate HCP Terraform and Terraform Enterprise workflows.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -1549,7 +1561,7 @@
             "run",
             "-i",
             "--rm",
-            "hashicorp/terraform-mcp-server"
+            "hashicorp/terraform-mcp-server:1.4.1@sha256:11dd418bba6003dd5777e9d0979b68de59929a155b355f338f407947e00e9d80"
           ],
           "type": "stdio"
         }
@@ -1832,7 +1844,7 @@
     {
       "name": "desktop-commander",
       "displayName": "Desktop Commander",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Terminal commands, file operations, and process management on the local machine over MCP.",
       "category": "Developer Tools",
       "keywords": [
@@ -1857,7 +1869,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@wonderwhy-er/desktop-commander@latest"
+            "@wonderwhy-er/desktop-commander@0.3.4"
           ],
           "type": "stdio"
         }
@@ -1879,7 +1891,7 @@
     {
       "name": "netdata",
       "displayName": "Netdata",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Real-time infrastructure metrics, logs, alerts, and anomaly detection for AI troubleshooting.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -1902,8 +1914,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "mcp-remote@latest",
-            "--http",
+            "mcp-remote@0.17.2",
             "${NETDATA_MCP_URL}",
             "--header",
             "Authorization: Bearer ${NETDATA_API_KEY}"
@@ -1947,7 +1958,7 @@
     {
       "name": "fabric",
       "displayName": "Microsoft Fabric",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Microsoft Fabric REST/OpenAPI context for AI-assisted Fabric development, served locally.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -1970,7 +1981,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@microsoft/fabric-mcp@latest",
+            "@microsoft/fabric-mcp@1.9.0",
             "server",
             "start",
             "--mode",
@@ -1996,7 +2007,7 @@
     {
       "name": "unity",
       "displayName": "Unity",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Bridge AI assistants to the Unity Editor — assets, scenes, scripts, and task automation.",
       "category": "Developer Tools",
       "keywords": [
@@ -2020,7 +2031,7 @@
           "command": "uvx",
           "args": [
             "--from",
-            "mcpforunityserver",
+            "mcpforunityserver==10.3.0",
             "mcp-for-unity",
             "--transport",
             "stdio"
@@ -2045,7 +2056,7 @@
     {
       "name": "nuget",
       "displayName": "NuGet",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Real-time NuGet package info, vulnerability remediation, and upgrade planning for .NET.",
       "category": "Developer Tools",
       "keywords": [
@@ -2067,7 +2078,7 @@
         "nuget": {
           "command": "dnx",
           "args": [
-            "NuGet.Mcp.Server",
+            "NuGet.Mcp.Server@1.4.23",
             "--source",
             "https://api.nuget.org/v3/index.json",
             "--yes"
@@ -2145,7 +2156,7 @@
     {
       "name": "stackql",
       "displayName": "StackQL",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Query, provision, and operate cloud, SaaS, and API resources using SQL, over MCP.",
       "category": "Cloud & Infrastructure",
       "keywords": [
@@ -2170,7 +2181,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@stackql/mcp-server"
+            "@stackql/mcp-server@1.1.959"
           ],
           "type": "stdio"
         }
@@ -2192,7 +2203,7 @@
     {
       "name": "next-devtools",
       "displayName": "Next.js DevTools",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Bridge agents to a running Next.js 16+ dev server — errors, logs, routes, and server actions.",
       "category": "Developer Tools",
       "keywords": [
@@ -2216,7 +2227,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "next-devtools-mcp@latest"
+            "next-devtools-mcp@0.4.2"
           ],
           "type": "stdio"
         }
@@ -4735,7 +4746,7 @@
     {
       "name": "slack",
       "displayName": "Slack",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Read channels, search history, and post approved messages to Slack workspaces.",
       "category": "Productivity",
       "keywords": [
@@ -4758,7 +4769,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-slack"
+            "@modelcontextprotocol/server-slack@2025.4.25"
           ],
           "type": "stdio",
           "env": {
@@ -4797,12 +4808,15 @@
           "Preserve exact approved text when posting",
           "Record message timestamps/permalinks"
         ]
+      },
+      "withdrawn": {
+        "reason": "Its publisher archived this server with a known data-leak flaw (CVE-2025-34072) that has no fixed release: a message the agent posts can leak private data through Slack link previews."
       }
     },
     {
       "name": "postgres",
       "displayName": "PostgreSQL",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Read-only SQL introspection and queries against a PostgreSQL database for analysis and debugging.",
       "category": "Databases",
       "keywords": [
@@ -4825,7 +4839,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@modelcontextprotocol/server-postgres",
+            "@modelcontextprotocol/server-postgres@0.6.2",
             "${POSTGRES_CONNECTION_STRING}"
           ],
           "type": "stdio"
@@ -4853,6 +4867,10 @@
           "Never expose connection credentials",
           "Bound result sets with LIMIT"
         ]
+      },
+      "withdrawn": {
+        "reason": "Its publisher archived this server with a known flaw that has no fixed release: a crafted query can escape its read-only mode and change the database. Use DBHub instead.",
+        "replacement": "dbhub"
       }
     },
     {
@@ -5042,7 +5060,7 @@
     {
       "name": "e2b",
       "displayName": "E2B Code Sandbox",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Run code in secure, ephemeral E2B cloud sandboxes for execution and testing.",
       "category": "Developer Tools",
       "keywords": [
@@ -5066,7 +5084,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@e2b/mcp-server"
+            "@e2b/mcp-server@0.2.3"
           ],
           "type": "stdio",
           "env": {
@@ -5158,7 +5176,7 @@
     {
       "name": "browserbase",
       "displayName": "Browserbase",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Drive cloud headless browsers for automation, scraping, and end-to-end checks.",
       "category": "Browser & Web",
       "keywords": [
@@ -5182,7 +5200,7 @@
           "command": "npx",
           "args": [
             "-y",
-            "@browserbasehq/mcp-server-browserbase"
+            "@browserbasehq/mcp-server-browserbase@2.4.3"
           ],
           "type": "stdio",
           "env": {
@@ -5226,7 +5244,7 @@
     {
       "name": "elevenlabs",
       "displayName": "ElevenLabs",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Text-to-speech, voice synthesis, and audio transcription via ElevenLabs.",
       "category": "Media & Creative",
       "keywords": [
@@ -5248,6 +5266,8 @@
         "elevenlabs": {
           "command": "uvx",
           "args": [
+            "--from",
+            "elevenlabs-mcp==0.12.2",
             "elevenlabs-mcp"
           ],
           "type": "stdio",
@@ -5283,7 +5303,7 @@
     {
       "name": "sqlite",
       "displayName": "SQLite",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Query and introspect local SQLite databases for lightweight analysis.",
       "category": "Databases",
       "keywords": [
@@ -5305,6 +5325,10 @@
         "sqlite": {
           "command": "uvx",
           "args": [
+            "--from",
+            "mcp-server-sqlite==2025.4.25",
+            "--with",
+            "mcp==1.30.0",
             "mcp-server-sqlite",
             "--db-path",
             "${SQLITE_DB_PATH}"

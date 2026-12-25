@@ -1,6 +1,6 @@
 {
   "name": "elevenlabs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Text-to-speech, voice synthesis, and audio transcription via ElevenLabs.",
   "author": {
     "name": "OpenCoven"
@@ -41,6 +41,8 @@
     "elevenlabs": {
       "command": "uvx",
       "args": [
+        "--from",
+        "elevenlabs-mcp==0.12.2",
         "elevenlabs-mcp"
       ],
       "type": "stdio",

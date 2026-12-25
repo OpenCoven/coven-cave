@@ -1,7 +1,7 @@
-import {
-  assertCurrentPinnedLaunchRootIn,
-  pinnedProjectRoot,
-} from "@/lib/server/project-root-pin";
+import { codexKeyBaseUrl, codexKeyConfigArgs, createCodexKeyLauncher } from "@/lib/server/codex-key-launcher";
+import { claudeApiKeyEnvironment } from "@/lib/server/claude-api-key-environment";
+import { isVaultKeyGrantedTo, loadVaultMap, resolveVaultManagedSecret } from "@/lib/vault";
+import { assertCurrentPinnedLaunchRootIn, pinnedProjectRoot } from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectTextOffsets } from "@/lib/project-text-offsets";
 import { projectProgressDetails } from "@/lib/server/chat-display-projection";
@@ -18,30 +18,14 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { NextResponse } from "next/server";
 import { resolveBackspaces, stripAnsi } from "@/lib/ansi";
-import {
-  bindingFor,
-  enqueueOfflineTravelItem,
-  type CaveConfig,
-  loadConfig,
-  loadState,
-  recordSessionFamiliar,
-  sessionTitleRevision,
-  setSessionTitleAutoIfOwned,
-} from "@/lib/cave-config";
-import { chatSummaryTitle, chatTitleFromPrompt, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
-import {
-  hasMaterialTitleChange,
-  isRenameDueAtTurn,
-  normalizeChatAutoRenamePolicy,
-  renameTitleFromLatestExchange,
-} from "@/lib/chat-auto-rename";
-import { resolveActivePath } from "@/lib/conversation-tree";
+import { bindingFor, loadConfig, recordChatSendLocal, recordSessionFamiliar } from "@/lib/cave-config";
+import { chatSummaryTitle, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
+
 import {
   buildPromptWithAttachments,
   extractAgentAttachmentMarkers,
   normalizeChatAttachments,
   stripPreviewOnlyAttachmentFields,
-  type ChatAttachment,
 } from "@/lib/chat-attachments";
 import type { SessionOrigin } from "@/lib/types";
 import { normalizeChatAttentionOperationId } from "@/lib/chat-attention";
@@ -50,7 +34,6 @@ import {
   flattenToolResultContent,
   formatToolInputValue,
   formatToolPayload,
-  toolTextCorrection,
   toPersistedTools,
   ToolCallTracker,
 } from "@/lib/chat-tool-events";
@@ -60,14 +43,10 @@ import {
   covenWrapperSpawnEnv,
   type CovenLaunchCommand,
 } from "@/lib/coven-bin";
-import { harnessSpawnEnv } from "@/lib/harness-spawn-env";
+import { harnessSpawnEnv, warmGrantedVaultRefsAsync } from "@/lib/harness-spawn-env";
 import { parseHarnessAuthFailure, parseHarnessUsageLimit } from "@/lib/harness-failure";
 import { sweepStuckCreatedSessions } from "@/lib/server/stuck-created-sweep";
-import {
-  detectBuiltinAdapterConflict,
-  healBuiltinShadowedManifest,
-  type BuiltinAdapterConflict,
-} from "@/lib/server/adapter-conflict-heal";
+import { detectBuiltinAdapterConflict, healBuiltinShadowedManifest, type BuiltinAdapterConflict } from "@/lib/server/adapter-conflict-heal";
 import {
   buildCopilotStreamArgs,
   copilotIdentityPreamble,
@@ -91,8 +70,10 @@ import {
 import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
   agyAccessNote,
-  agyDeniedActionsNotice,
-  AGY_REFUSAL_ENDED_TURN_TEXT,
+  agyActionOperation,
+  agyRefusalEndedTurnText,
+  agyRefusedCall,
+  AGY_UNCONFIRMED_CALL_NOTE,
   agyFailureMessage,
   agyIdentityPreamble,
   addAgyUsage,
@@ -104,6 +85,8 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
+import { lastReportedRuntimeModels, listedRuntimeDefaultModel, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { modelReplacementMessage } from "@/lib/chat-model-replacement";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -111,15 +94,8 @@ import {
   redactedGrokEventFingerprint,
   resolveGrokCompatibility,
 } from "@/lib/grok-compatibility";
-import {
-  openCodeAvailabilityProbe,
-  openCodeLaunch,
-  openCodeSpawnEnv,
-} from "@/lib/opencode-bin";
-import {
-  codexAdapterFailureAvailability,
-  probeCodexRuntimeAvailability,
-} from "@/lib/codex-runtime-availability";
+import { openCodeAvailabilityProbe, openCodeLaunch, openCodeSpawnEnv } from "@/lib/opencode-bin";
+import { codexAdapterFailureAvailability, probeCodexRuntimeAvailability } from "@/lib/codex-runtime-availability";
 import {
   codexProbeEnv,
   codexSchemaSupportsReasoning,
@@ -129,12 +105,18 @@ import {
 } from "@/lib/codex-compatibility";
 import { codexLaunchCommand } from "@/lib/codex-bin";
 import { buildCodexExecArgs, prepareCodexChatRouting } from "./codex-routing";
-import { isCodexFamilyHarness, isLocalCodexHarness, localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
+import {
+  isCodexFamilyHarness,
+  isLocalCodexHarness,
+  localCodexBackendInfo,
+  type LocalCodexRefusalCode,
+} from "@/lib/local-codex";
 import { applyLocalCodexSpawnEnv, preflightLocalCodex } from "@/lib/server/local-codex-backends";
 import { codexReasoningForwardable } from "@/lib/server/direct-transport-reasoning-gates";
 import {
   covenRelayedRunError,
   classifyRuntimeProcessFailure,
+  type RuntimeProcessFailureReason,
   evaluateCovenBackedRuntimeAvailability,
   evaluateRuntimeAvailability,
   localRuntimeLaunchError,
@@ -143,9 +125,7 @@ import {
   resolveHermesLaunch,
   runtimeLaunchDiagnostics,
   runtimeProcessFailure,
-  type DirectRunnerId,
   type RuntimeAvailability,
-  type RuntimeRunnerId,
 } from "@/lib/runtime-availability";
 import {
   isModelAllowedByRuntime,
@@ -154,11 +134,7 @@ import {
   runtimeModelIdForLaunch,
   runtimeModelProviderMismatch,
 } from "@/lib/runtime-models";
-import {
-  quarantineOpenCodeSchema,
-  redactedOpenCodeEventFingerprint,
-  resolveOpenCodeCompatibility,
-} from "@/lib/opencode-compatibility";
+import { quarantineOpenCodeSchema, redactedOpenCodeEventFingerprint, resolveOpenCodeCompatibility } from "@/lib/opencode-compatibility";
 import { handleOpenCodeJsonLine } from "@/lib/opencode-stream";
 import {
   hasUnsupportedClaudeToolFrame,
@@ -168,10 +144,7 @@ import {
   parseClaudeTextOnlyEnvelope,
 } from "@/lib/claude-stream";
 import { redactedEventFingerprint } from "@/lib/runtime-compatibility";
-import {
-  claudeCompatibilityDiagnostic,
-  resolveInstalledClaudeRuntime,
-} from "@/lib/server/claude-runtime-compatibility";
+import { claudeCompatibilityDiagnostic, resolveInstalledClaudeRuntime } from "@/lib/server/claude-runtime-compatibility";
 import {
   HermesSseDecoder,
   hermesApiConfig,
@@ -185,46 +158,30 @@ import {
 import { redactSecretText, redactSecretsDeep } from "@/lib/secret-redaction";
 import { buildPromptWithCovenIdentityCanon } from "@/lib/coven-identity-canon";
 import { buildPromptWithDeliveryEvidenceContract } from "@/lib/delivery-evidence-contract";
-import {
-  buildFamiliarContractContext,
-  buildPromptWithFamiliarContract,
-  familiarContractNotice,
-} from "@/lib/server/familiar-contract-context";
-import {
-  buildPromptWithKnowledgeVault,
-  listCollections,
-  readKnowledgeVaultForPrompt,
-} from "@/lib/server/knowledge-vault";
+import { buildFamiliarContractContext, buildPromptWithFamiliarContract, familiarContractNotice } from "@/lib/server/familiar-contract-context";
+import { buildPromptWithKnowledgeVault, listCollections, readKnowledgeVaultForPrompt } from "@/lib/server/knowledge-vault";
+import { buildPromptWithProjectSources, canUseProjectSources } from "@/lib/project-sources";
+import { listProjectSources } from "@/lib/server/project-sources-store";
 import { parseAgentAttachments } from "@/lib/server/agent-attachments";
 import {
   tryRegisterChatRun,
   blockingChatRunId,
-  setChatRunStopHandler,
   markChatRunProjectionSettled,
   markChatRunTransportSettled,
-  registerChatRun,
   unregisterChatRun,
   addChatRunKeys,
   type ChatRunHandle,
 } from "@/lib/server/chat-stop-registry";
-import { openRunBuffer, type RunBufferHandle, type RunStreamHooks } from "@/lib/server/chat-stream-buffer";
+import { openRunBuffer, type RunBufferHandle } from "@/lib/server/chat-stream-buffer";
 import { COMPATIBILITY_ADAPTERS } from "@/lib/harness-adapters";
 import { ensureAdapterManifestScaffold } from "@/lib/server/adapter-manifest-scaffold";
 import { probeCopilotCapability } from "@/lib/server/copilot-capability-probe";
 import { resolveCopilotRuntimeLaunch } from "@/lib/server/copilot-runtime-launch";
-import {
-  probeReadyLocalRuntimeCapability,
-  probeReadyLocalRuntimeCapabilityOutcome,
-  type LocalRuntimeCapabilityPlan,
-} from "@/lib/server/local-runtime-capability-gate";
+import { probeReadyLocalRuntimeCapability, probeReadyLocalRuntimeCapabilityOutcome } from "@/lib/server/local-runtime-capability-gate";
 import { resolveRuntimeCompatibility } from "@/lib/server/runtime-compatibility-registry";
 import { resolveInferenceLaunchPlan } from "@/lib/server/inference-launch-plan";
 import { loadProjects } from "@/lib/cave-projects";
-import {
-  chatProjectAccessId,
-  resumeRootIsRegisteredProject,
-  taskWorktreeProjectAccessId,
-} from "@/lib/chat-project-access";
+import { chatProjectAccessId, resumeRootIsRegisteredProject, taskWorktreeProjectAccessId } from "@/lib/chat-project-access";
 import {
   authorizeChatProjectLaunch,
   PROJECT_ACCESS_REVOKED_MESSAGE,
@@ -240,50 +197,29 @@ import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
 import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
-import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, countClaudeWriteDenials, claudeWriteScopeRefusal } from "@/lib/claude-write-scope";
+import {
+  buildClaudeWriteScope,
+  ClaudeAuthorityRootError,
+  loadClaudeFamiliarMcpServers,
+  prepareClaudeWriteScopeFile,
+  countClaudeWriteDenials,
+  claudeWriteScopeRefusal,
+} from "@/lib/claude-write-scope";
 import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-plugins";
-import { openClawLaunchCommand, openClawSpawnEnv } from "@/lib/openclaw-bin";
-import {
-  dispatchOpenClawGatewayTurn,
-  openClawGatewayPairedDeviceAuthStatus,
-} from "@/lib/openclaw-gateway";
-import type { OpenClawDeviceCredentialStore } from "@/lib/server/openclaw-device-credentials";
-import {
-  OpenClawAgentResolutionError,
-  OpenClawBridgeNegotiationLedger,
-  createOpenClawBridgeToolProjector,
-  extractOpenClawSessionId,
-  extractOpenClawText,
-  hasValidOpenClawPayloadEnvelope,
-  isOpenClawGatewayCredentialFailure,
-  openClawAgentArgs,
-  openClawBridgeCapabilitiesFromNegotiation,
-  openClawBridgeNegotiationDiagnostic,
-  openClawCliExecutionMode,
-  openClawRuntimeBridge,
-  openClawSessionKey,
-  resolveOpenClawAgentBinding,
-  type OpenClawAgentJson,
-  type OpenClawBridgeNegotiation,
-  type OpenClawBridgeToolProjector,
-} from "@/lib/openclaw-bridge";
-import {
-  adoptOpenClawRegistryProfileBundle,
-  OpenClawRegistryBundleLedger,
-} from "@/lib/openclaw-registry-bundle";
-import type {
-  OpenClawRegistryCheckpoint,
-  OpenClawRegistryKeyring,
-} from "@/lib/openclaw-compatibility";
-import { isTrustedChatHarness, canonicalHarnessId } from "@/lib/harness-adapters";
-import { resolveRuntimeHandoff, runtimeHandoffEpoch } from "@/lib/chat-runtime-handoff";
+
+import { openClawSessionKey } from "@/lib/openclaw-bridge";
+
+import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
+import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
+import { covenHome } from "@/lib/coven-paths";
+import { claudeRefusedCallIds, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
+import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
+import { emptyReplyText } from "@/lib/empty-reply";
 import {
   type ChatTurn,
-  type ConversationFile,
   createConversationStub,
   isSafeConversationSessionId,
   loadConversation,
-  persistQueuedOfflineConversation,
   saveConversation,
   stripConversationStubTurn,
   withConversationLock,
@@ -291,10 +227,7 @@ import {
 import { dispatchTaskOnFirstSend } from "@/lib/server/task-first-send";
 import { flowSessionReferenceFor, isUnstartedFlowDiscussion } from "@/lib/flow-session";
 import { loadFlowSessionState } from "@/lib/server/flow-store";
-import {
-  captureWorkBranch,
-  cwdFromConversationRuntime,
-} from "@/lib/server/chat-work-branch";
+import { captureWorkBranch, cwdFromConversationRuntime } from "@/lib/server/chat-work-branch";
 import { latestPrUrlFromText } from "@/lib/chat-pr-link";
 import { buildResumeRetryPrompt } from "@/lib/chat-history-fallback";
 import {
@@ -303,7 +236,6 @@ import {
   modelApplicationFromRun,
   modelRejectionInError,
   USAGE_LIMIT_APPLICATION_REASON,
-  type ChatModelState,
 } from "@/lib/chat-model-state";
 import {
   RuntimeScopeError,
@@ -316,7 +248,7 @@ import {
 import {
   buildPromptWithBoundaryReminder,
   createBoundarySentinel,
-  formatBoundaryNotice,
+  boundaryNotice,
   recordBoundaryViolations,
 } from "@/lib/chat-boundary-sentinel";
 import {
@@ -326,39 +258,19 @@ import {
   listAccessibleProjects,
 } from "@/lib/project-permissions";
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
-import {
-  buildTaskContext,
-  buildTaskAwarePrompt,
-  taskCardForSession,
-} from "@/lib/task-chat-context";
-import {
-  buildPromptWithFamiliarStartupContext,
-  readFamiliarDailyMemoryStartupContext,
-  buildOperatorProfileContext,
-} from "@/lib/server/familiar-startup-context";
-import {
-  buildSshSpawnArgs,
-  isSshRuntime,
-} from "@/lib/familiar-runtime";
+import { buildTaskContext, buildTaskAwarePrompt, taskCardForSession } from "@/lib/task-chat-context";
+import { buildPromptWithFamiliarStartupContext, readFamiliarDailyMemoryStartupContext, buildOperatorProfileContext } from "@/lib/server/familiar-startup-context";
+import { buildSshSpawnArgs, isSshRuntime } from "@/lib/familiar-runtime";
 import { resolveRequestedRuntime, sshHostRegistry } from "@/lib/chat-hosts";
 import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@/lib/connectors";
 import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
-import {
-  parseCostUsd,
-  parseStreamJsonUsage,
-  type TurnUsage,
-} from "@/lib/usage-format";
+import { parseCostUsd, parseStreamJsonUsage, type TurnUsage } from "@/lib/usage-format";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
-import {
-  extractChatAttentionMarker,
-  extractIncompleteChatAttentionMarker,
-} from "@/lib/chat-attention-marker";
-import { splitReasoning } from "@/lib/chat-reasoning";
-import { protectApproveMarkers } from "@/lib/approve-blocks";
+
 import { LegacyReasoningStreamProjection, projectLegacyAssistantText, projectLegacyToolOffsets } from "@/lib/server/legacy-reasoning-projection";
 import type { StreamEvent } from "@/lib/stream-events";
-import { deriveTravelClientStatus } from "@/lib/travel-client-state";
+
 import {
   appendMentionedFilesBlock,
   cleanupStagedAttachmentFiles,
@@ -367,14 +279,30 @@ import {
   writeAttachmentsToRuntime,
 } from "./chat-send-attachments";
 import {
+  codexSupportsAppServerStdio,
   covenRunSupportsAddDir,
   covenRunModelFlagOutcome,
   hermesChatSupportsModel,
   covenRunSupportsPermission,
+  covenRunSupportsStreamJsonInput,
   covenRunSupportsWriteScope,
+  covenRunSupportsReplyRetention,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
+import {
+  buildCodexAppServerPolicyKey,
+  getSharedCodexAppServerPool,
+  warmCodexAppServerEnabled,
+  type CodexAppServerWorker,
+} from "@/lib/server/codex-app-server-pool";
+import {
+  buildWarmWorkerPolicyKey,
+  getSharedHarnessWorkerPool,
+  isWarmStreamInputHarness,
+  warmHarnessWorkersEnabled,
+  type WarmHarnessWorker,
+} from "@/lib/server/harness-worker-pool";
 import {
   buildPromptWithResponseControls,
   modelIntentForSend,
@@ -382,7 +310,6 @@ import {
   isValidModelOverrideIntent,
   modelRuntimeMismatchMessage,
   needsClaudeOpus5Routability,
-  offlineQueuedModelIntent,
   persistedTurnControls,
   persistSendModelIntent,
   resolveSendModelMetadata,
@@ -392,6 +319,7 @@ import {
 import { claudeOpus5Routability } from "@/lib/server/claude-models";
 import {
   appliedModelControls,
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -401,7 +329,6 @@ import {
   modelControlInputWithLegacy,
   promptOnlyModelControls,
   validateModelControlValues,
-  type ModelControlValues,
 } from "@/lib/model-control-capabilities";
 import { emitSessionFinishedItem } from "@/lib/session-finished-inbox-emit";
 import { chatSse, startChatSseHeartbeat } from "./chat-send-sse";
@@ -411,9 +338,13 @@ import {
   resolveFamiliarWorkspace,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime";
-import { claimGroupReply, GroupChatStoreError, recordGroupReplyRejection, revalidateGroupReplyLaunch } from "@/lib/server/group-chat-store";
+import {
+  claimGroupReply,
+  GroupChatStoreError,
+  recordGroupReplyRejection,
+  revalidateGroupReplyLaunch,
+} from "@/lib/server/group-chat-store";
 import { isLocalOrigin } from "@/lib/server/local-origin";
-import { resolveOpenClawGatewayOutcome } from "./openclaw-gateway-outcome";
 
 export const dynamic = "force-dynamic";
 // One copy for both refusals: the onboarding access review (#6462) must
@@ -422,1615 +353,34 @@ const PROJECT_WRITE_ACCESS_REQUIRED_MESSAGE =
   "This project's access is read-only. Choose Read-only mode or request write access, then retry.";
 export const runtime = "nodejs";
 
-// A transport drop no longer kills the harness (deliberate Stop goes through
-// /api/chat/stop), but a detached run must not outlive its usefulness forever
-// — SIGTERM the child if it is still running this long after the client
-// vanished. Long enough for any real reply to finish, short enough to bound
-// runaway children nobody is listening to.
-const CHAT_DETACH_MAX_MS = Math.max(
-  60_000,
-  Number(process.env.COVEN_CAVE_CHAT_DETACH_MAX_MS ?? 10 * 60_000) || 10 * 60_000,
-);
+import {
+  attentionClearOperationForTurn,
+  autoNameSessionFromFirstExchange,
+  CHAT_DETACH_MAX_MS,
+  createLocalRuntimePlan,
+  finalizeRuntimeHandoff,
+  hermesLaunchFailure,
+  maybeAutoRenameFromContext,
+  maybeQueueOfflineChat,
+  prepareAttentionRequest,
+  registerAdmittedChatRun,
+  setDefaultStubTitleAuto,
+  sleep,
+  startAdmittedChatStream,
+  TOOL_HOOK_RE,
+  type ChatRunAdmission,
+  type ChatSendRouteDependencies,
+  type LocalRuntimePlan,
+  type SendBody,
+} from "./chat-send-helpers";
+import { openClawChatResponse } from "./openclaw-chat-response";
 
-type LocalRuntimePlan = LocalRuntimeCapabilityPlan & {
-  command: string;
-  fixedArgs: string[];
-  requiredFiles?: string[];
-  env: NodeJS.ProcessEnv;
-  cwd?: string;
-  unresolvedWindowsShim?: boolean;
-};
-
-function createLocalRuntimePlan(input: {
-  runner: DirectRunnerId;
-  launch: Pick<CovenLaunchCommand, "command" | "fixedArgs" | "unresolvedWindowsShim"> & {
-    requiredFiles?: string[];
-  };
-  env: NodeJS.ProcessEnv;
-  availability?: RuntimeAvailability;
-  /** Names the runner a supplied Coven-backed availability was tagged for, so
-   * the capability gate can tell a wrapper launch from a drifted plan. */
-  availabilityRunner?: RuntimeRunnerId;
-  cwd?: string;
-}): LocalRuntimePlan {
-  const availability = input.availability ?? evaluateRuntimeAvailability({
-    runner: input.runner,
-    command: input.launch.command,
-    env: input.env,
-    requiredFiles: input.launch.requiredFiles,
-    unresolvedWindowsShim: input.launch.unresolvedWindowsShim === true,
-    cwd: input.cwd,
-  });
-  return {
-    runner: input.runner,
-    command: input.launch.command,
-    fixedArgs: input.launch.fixedArgs,
-    ...(input.launch.requiredFiles ? { requiredFiles: input.launch.requiredFiles } : {}),
-    env: input.env,
-    ...(input.cwd ? { cwd: input.cwd } : {}),
-    availability,
-    ...(input.availabilityRunner ? { availabilityRunner: input.availabilityRunner } : {}),
-    ...(input.launch.unresolvedWindowsShim
-      ? { unresolvedWindowsShim: true as const }
-      : {}),
-  };
-}
-
-function hermesLaunchFailure(plan?: LocalRuntimePlan): { code: string; message: string } {
-  const availability = plan && evaluateRuntimeAvailability({
-    runner: "hermes",
-    command: plan.command,
-    env: plan.env,
-    cwd: plan.cwd,
-  });
-  if (availability && availability.state !== "ready") {
-    return { code: availability.code, message: availability.message };
-  }
-  return {
-    code: "runtime_unlaunchable",
-    message: "Hermes failed to start. Check its installation and try again.",
-  };
-}
-
-type SendBody = {
-  familiarId: string;
-  prompt?: string;
-  /** Per-send client token for /api/chat/stop — lets Stop target this run
-   *  before the server has assigned/echoed a conversation id. */
-  runId?: string;
-  groupRoomId?: string;
-  sessionId?: string;
-  /** A Board handoff or Group Chat dispatch can reserve Cave's stable id before any harness
-   * session exists. Start its first turn fresh instead of treating that id as
-   * a harness resume token. */
-  startNewConversation?: boolean;
-  projectRoot?: string;
-  noProject?: boolean;
-  modelOverride?: string;
-  modelOverrideScope?: "next-message" | "session" | "runtime-default";
-  reasoningEffort?: string;
-  responseSpeed?: string;
-  /** Selected-model capability controls. Legacy fields above are accepted for
-   * historical clients but are never treated as universal provider settings. */
-  modelControls?: ModelControlValues;
-  /** Composer Access chip: "full" (default) or "read". Forwarded to
-   *  `coven run --permission` (mapped to the harness's native sandbox flag)
-   *  only when the installed CLI advertises it; "full" is left implicit so the
-   *  harness keeps its default sandbox rather than being widened. */
-  permissionMode?: string;
-  /** Composer Host chip: "local" or a REGISTERED ssh host id from /api/hosts.
-   *  Resolved against the server-side registry (config.remoteHosts ∪ familiar
-   *  runtime bindings) — an unregistered host is rejected fail-closed, and the
-   *  remote command always comes from the registry, never this field. Absent ⇒
-   *  a conversation recorded on an ssh host stays pinned there, else the
-   *  familiar's own runtime binding decides. */
-  runtimeHost?: string;
-  attachments?: ChatAttachment[];
-  /** Connectors the user turned on for this chat (allowlisted ids such as
-   *  "github"). Credentials never travel in the body; see
-   *  src/lib/connectors.ts. Unknown ids are dropped. */
-  connectors?: string[];
-  /** Repo-relative paths the user @-mentioned in the composer (CHAT-D1-04). */
-  mentionedFiles?: string[];
-  /** Project root the mentions are relative to — resumed sessions don't carry
-   * projectRoot in the body, so the composer sends the root it knows. */
-  mentionedFilesRoot?: string;
-  /** Branching: when set, the new user turn is parented here (its prior
-   *  sibling stays in the tree) and the new assistant turn becomes the tip.
-   *  Explicit null means "branch at the root" (sibling of a root turn) and is
-   *  distinct from the field being absent (a normal, non-branch send). */
-  parentTurnId?: string | null;
-  /** Provenance for a brand-new conversation (e.g. "eval"). Stamped on the
-   *  conversation file once, when it's first created. */
-  origin?: SessionOrigin;
-  /** The workflow builder's draft when this chat is attached to it (#6821).
-   *  Untrusted: re-validated and bounded by parseWorkflowBuilderContext. It
-   *  only adds prompt context; it authorizes nothing. */
-  workflowBuilder?: unknown;
-};
-
-type OfflineChatQueuePayload = Pick<
-  SendBody,
-  | "familiarId"
-  | "projectRoot"
-  | "runId"
-  | "modelOverride"
-  | "modelOverrideScope"
-  | "reasoningEffort"
-  | "responseSpeed"
-  | "modelControls"
-  | "mentionedFiles"
-  | "mentionedFilesRoot"
-  | "parentTurnId"
-  | "origin"
-> & {
-  prompt: string;
-  sessionId: string;
-  userTurnId: string;
-  attachments: ChatAttachment[];
-  responseMetadata: ChatResponseMetadata;
-};
-
-type ChatSendRouteDependencies = {
-  openClawGatewayCredentialStore?: OpenClawDeviceCredentialStore;
-  /**
-   * Slice 2 (issue #4892) route-input seam: the discovered OpenClaw gateway
-   * record this turn's bridge negotiation runs against. Raw and untrusted —
-   * it is validated by the negotiation, never by the caller's claim. When it
-   * is absent, the Gateway dispatch's authenticated hello provides the
-   * discovered record instead.
-   */
-  openClawBridgeDiscovery?: unknown;
-  /**
-   * Registry-bundle seam: a candidate compatibility profile bundle to adopt
-   * in place of the built-in profile. Verified (ed25519 signature, expiry,
-   * checkpoint, rollback) before use; a failing bundle never replaces the
-   * conversation's last validated set. No network: the caller supplies the
-   * bytes (inline or from an offline cache).
-   */
-  openClawRegistryBundle?: unknown;
-  openClawRegistryBundleSource?: "inline" | "cache";
-  openClawRegistryPublicKeys?: OpenClawRegistryKeyring;
-  openClawRegistryCheckpoint?: OpenClawRegistryCheckpoint;
-};
-
-// Slice 2 (issue #4892): per-conversation bridge negotiation state. The
-// negotiation ledger remembers each conversation's last validated schema so a
-// degraded turn can never adopt an unvalidated discovery; the registry ledger
-// remembers each conversation's last validated bundle so a failing candidate
-// never rolls the validated set back.
-const openClawBridgeNegotiationLedger = new OpenClawBridgeNegotiationLedger();
-const openClawRegistryBundleLedger = new OpenClawRegistryBundleLedger();
-
-
-// Hook-line shapes emitted by codex/claude harnesses while a tool runs.
-// Examples:
-//   hook: tool_use Bash {...}
-//   hook: pre_tool_use Edit { ... }
-//   hook: post_tool_use Bash {... exitCode: 0 ...}
-const TOOL_HOOK_RE =
-  /^hook:\s+(?:pre_tool_use|post_tool_use|tool_use)\s+(\S+)(?:\s+(.*))?$/;
-
-async function sleep(ms: number) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-/** Chat sidebar attention (task 3): every assistant-turn persistence path
- *  calls this exactly once, immediately before building the persisted turn,
- *  so an explicit `<coven:attention reason="...">` marker becomes a durable
- *  `attentionRequest` stamp instead of leaking into the saved transcript
- *  text. Returns the marker-stripped text unconditionally and a nullable
- *  request the caller clones onto its OWN copy of `responseMetadata` — never
- *  mutate `responseMetadata` in place here, since the same object is reused
- *  for the SSE `done` event emitted right after persistence. */
-function prepareAttentionRequest(args: {
-  text: string;
-  sessionId: string;
-  turnId: string;
-  requestedAt: string;
-  incomplete?: boolean;
-}): {
-  text: string;
-  request: ChatResponseMetadata["attentionRequest"] | null;
-} {
-  const approveSplit = protectApproveMarkers(projectLegacyAssistantText(args.text, args.incomplete));
-  const { visible: visibleBody } = splitReasoning(approveSplit.text);
-  const { visible, request: marker } = args.incomplete
-    ? extractIncompleteChatAttentionMarker(visibleBody)
-    : extractChatAttentionMarker(visibleBody);
-  return {
-    text: approveSplit.restore(visible, true),
-    request: marker
-      ? {
-          sessionId: args.sessionId,
-          turnId: args.turnId,
-          requestedAt: args.requestedAt,
-          reason: marker.reason,
-        }
-      : null,
-  };
-}
-
-function attentionClearOperationForTurn(
-  value: unknown,
-): Pick<ChatTurn, "attentionClearOperationId"> {
-  const operationId = normalizeChatAttentionOperationId(value);
-  return operationId ? { attentionClearOperationId: operationId } : {};
-}
-
-/** Set a session title from the first-turn stub path with auto-provenance,
- *  atomically skipping when a manual title is already present. Best effort. */
-async function setDefaultStubTitleAuto(sessionId: string, title: string): Promise<void> {
-  const autoDefaults = new Set([defaultChatTitleForSession(sessionId)]);
-  await setSessionTitleAutoIfOwned(sessionId, title, autoDefaults).catch(() => {
-    console.warn("[chat-title] initial title persistence failed");
-  });
-}
-
-/** Auto-name a thread from its first user/assistant exchange with a short
- *  summary title. Derives the title from the settled conversation first (so
- *  the ownership check never races with a manual rename made during the
- *  loadConversation await), then atomically writes only when the title is still
- *  absent, a known auto default, or auto-owned via provenance. Best effort:
- *  failures leave the default title in place. */
-async function autoNameSessionFromFirstExchange(
-  sessionId: string,
-  promptText: string,
-): Promise<void> {
-  try {
-    const state = await loadState();
-    const conversation = await loadConversation(sessionId);
-    const turns = conversation?.activeLeafId
-      ? resolveActivePath(conversation.turns, conversation.activeLeafId)
-      : conversation?.turns ?? [];
-    const firstUser = turns.find((t) => t.role === "user")?.text ?? promptText;
-    const firstAssistant =
-      turns.find((t) => t.role === "assistant" && !t.isError && !t.cancelled)?.text ?? null;
-    const summary = chatSummaryTitle({ userText: firstUser, assistantText: firstAssistant });
-    if (!summary) return;
-
-    // Atomic ownership check + write: recognizes auto-derived defaults from both
-    // the stub path (chatTitleFromPrompt, chatSummaryTitle) and the neutral default,
-    // so a manual rename made at any point always wins.
-    const autoDefaults = new Set(
-      [
-        chatTitleFromPrompt(promptText),           // legacy prompt-derived default
-        chatSummaryTitle({ userText: promptText }), // concise summary from prompt alone
-        defaultChatTitleForSession(sessionId),      // "New chat"
-      ].filter((t): t is string => Boolean(t)),
-    );
-    await setSessionTitleAutoIfOwned(
-      sessionId, summary, autoDefaults, true,
-      sessionTitleRevision(state, sessionId), state.sessionTitles[sessionId],
-    );
-  } catch {
-    console.warn("[chat-title] first-exchange naming failed");
-  }
-}
-
-/**
- * Periodic, context-aware rename (chat-auto-rename.ts). Controlled by the
- * `chatAutoRename` policy: once a thread reaches a multiple of `everyTurns`
- * assistant turns, re-derive its title from the LATEST exchange so a long
- * conversation's name tracks where it actually went. Preserves manual titles
- * under the configured ownership policy, and always fences newer writes. Any
- * failure leaves the current title in place. `firstPromptText` seeds the set of
- * auto-derived defaults the first-exchange name may have left behind.
- */
-async function maybeAutoRenameFromContext(
-  sessionId: string,
-  firstPromptText: string,
-): Promise<void> {
-  try {
-    const config = await loadConfig();
-    const policy = normalizeChatAutoRenamePolicy(config.chatAutoRename);
-    if (!policy.enabled) return;
-
-    const state = await loadState();
-    const conversation = await loadConversation(sessionId);
-    const turns = conversation?.activeLeafId
-      ? resolveActivePath(conversation.turns, conversation.activeLeafId)
-      : conversation?.turns ?? [];
-    const latestDialogueTurn = turns.findLast((turn) => turn.role === "user" || turn.role === "assistant");
-    if (
-      latestDialogueTurn?.role !== "assistant" ||
-      latestDialogueTurn.isError || latestDialogueTurn.cancelled || !latestDialogueTurn.text.trim()
-    ) return;
-    const assistantTurns = turns.filter((t) => t.role === "assistant" && !t.isError && !t.cancelled).length;
-    if (!isRenameDueAtTurn(assistantTurns, policy.everyTurns)) return;
-
-    const assistantIndex = turns.findLastIndex((t) => t.role === "assistant" && !t.isError && !t.cancelled);
-    const lastUser = turns.slice(0, assistantIndex).findLast((t) => t.role === "user")?.text ?? null;
-    const lastAssistant = turns[assistantIndex]?.text ?? null;
-    const next = renameTitleFromLatestExchange({ userText: lastUser, assistantText: lastAssistant });
-    if (!next) return;
-    if (!hasMaterialTitleChange(state.sessionTitles[sessionId] ?? conversation?.title, next)) return;
-
-    const firstPrompt = turns.find((t) => t.role === "user")?.text ?? firstPromptText;
-    const autoDefaults = new Set(
-      [
-        defaultChatTitleForSession(sessionId),
-        chatTitleFromPrompt(firstPrompt),
-        chatSummaryTitle({ userText: firstPrompt }),
-      ].filter(
-        (t): t is string => Boolean(t),
-      ),
-    );
-    await setSessionTitleAutoIfOwned(
-      sessionId,
-      next,
-      autoDefaults,
-      policy.preserveManualTitles,
-      sessionTitleRevision(state, sessionId),
-      state.sessionTitles[sessionId],
-    );
-  } catch {
-    console.warn("[chat-title] periodic naming failed");
-  }
-}
-
-async function maybeQueueOfflineChat(args: {
-  body: SendBody;
-  config: CaveConfig;
-  promptText: string;
-  persistedAttachments: ChatAttachment[];
-  responseMetadata: ChatResponseMetadata;
-}): Promise<Response | null> {
-  const state = await loadState();
-  const travelStatus = deriveTravelClientStatus({
-    multiHost: args.config.multiHost,
-    travel: state.travel,
-    hubReachable: state.travel.hubUnreachableSince ? false : null,
-  });
-  if (travelStatus.authority !== "travel-local") return null;
-
-  const sessionId = args.body.sessionId ?? crypto.randomUUID();
-  const queuedUserTurnId = crypto.randomUUID();
-  const queuedModelIntent = offlineQueuedModelIntent({
-    body: args.body,
-    responseMetadata: args.responseMetadata,
-  });
-  const payload: OfflineChatQueuePayload = {
-    familiarId: args.body.familiarId,
-    prompt: args.promptText,
-    sessionId,
-    userTurnId: queuedUserTurnId,
-    projectRoot: args.body.projectRoot,
-    runId: args.body.runId,
-    modelOverride: queuedModelIntent.modelOverride,
-    modelOverrideScope: queuedModelIntent.modelOverrideScope,
-    reasoningEffort: args.body.reasoningEffort,
-    responseSpeed: args.body.responseSpeed,
-    modelControls: args.body.modelControls,
-    attachments: args.persistedAttachments,
-    mentionedFiles: args.body.mentionedFiles,
-    mentionedFilesRoot: args.body.mentionedFilesRoot,
-    parentTurnId: args.body.parentTurnId,
-    origin: args.body.origin,
-    responseMetadata: args.responseMetadata,
-  };
-  const queued = await enqueueOfflineTravelItem({
-    kind: "chat",
-    summary: chatTitleFromPrompt(args.promptText) ?? `Offline chat with ${args.body.familiarId}`,
-    payload,
-  });
-  await persistQueuedOfflineConversation({
-    sessionId,
-    familiarId: args.body.familiarId,
-    harness: args.responseMetadata.harness ?? bindingFor(args.config, args.body.familiarId).harness,
-    ...(args.responseMetadata.inferenceRouteId
-      ? { inferenceRouteId: args.responseMetadata.inferenceRouteId }
-      : {}),
-    ...(Object.prototype.hasOwnProperty.call(args.responseMetadata, "model")
-      ? { model: args.responseMetadata.model ?? undefined }
-      : {}),
-    ...(Object.prototype.hasOwnProperty.call(args.responseMetadata, "runtime")
-      ? { runtime: args.responseMetadata.runtime ?? undefined }
-      : {}),
-    title: chatTitleFromPrompt(args.promptText) ?? defaultChatTitleForSession(sessionId),
-    ...(args.body.origin ? { origin: args.body.origin } : {}),
-    createdAt: queued.createdAt,
-    userTurn: {
-      id: queuedUserTurnId,
-      text: args.promptText,
-      ...(args.persistedAttachments.length ? { attachments: args.persistedAttachments } : {}),
-      ...attentionClearOperationForTurn(args.body.runId),
-      ...persistedTurnControls(args.body, args.responseMetadata.retryModel),
-      ...(args.body.parentTurnId !== undefined ? { parentId: args.body.parentTurnId } : {}),
-    },
-  });
-
-  const stream = new ReadableStream<Uint8Array>({
-    start: (controller) => {
-      const push = (event: StreamEvent) => controller.enqueue(chatSse(event));
-      push({ kind: "session", sessionId });
-      push({ kind: "user", text: args.promptText });
-      push({
-        kind: "progress",
-        ...projectProgressDetails({ id: "queued-offline", label: "Queued for travel sync", detail: `${travelStatus.reason}: ${queued.id}` }),
-        status: "done",
-      });
-      push({
-        kind: "done",
-        isError: false,
-        sessionId,
-        responseMetadata: args.responseMetadata,
-      });
-      controller.close();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-transform",
-      connection: "keep-alive",
-    },
-  });
-}
-
-function finalizeRuntimeHandoff(
-  conversation: ConversationFile,
-  succeeded: boolean,
-  epoch: string | null,
-): void {
-  const handoff = conversation.pendingRuntimeHandoff;
-  if (!handoff || !succeeded) return;
-  // Finalize only the marker that selected this turn. A runtime picked while
-  // the turn was still in flight owns its own boundary: consuming it here
-  // would move the conversation to a target that never ran and clear the
-  // fresh-start that target is still waiting for.
-  if (runtimeHandoffEpoch(handoff) !== epoch) return;
-  conversation.harness = canonicalHarnessId(handoff.toHarness);
-  delete conversation.pendingRuntimeHandoff;
-}
-
-type ChatRunAdmission = {
-  groupReply?: { roomId: string; runId: string };
-  handle: ChatRunHandle | null;
-  streamOwnsAdmission: boolean;
-  transportRegistered: boolean;
-};
-
-function registerAdmittedChatRun(
-  admission: ChatRunAdmission,
-  keys: Array<string | null | undefined>,
-  kill: () => void,
-  options: { runId?: string | null },
-): ChatRunHandle {
-  if (admission.handle) {
-    addChatRunKeys(admission.handle, keys);
-    setChatRunStopHandler(admission.handle, kill);
-  } else {
-    admission.handle = registerChatRun(keys, kill, options);
-  }
-  admission.transportRegistered = true;
-  return admission.handle;
-}
-
-// A stream can return before its asynchronous setup completes. Early returns
-// and setup failures release admission; an attached transport owns cleanup
-// until its existing completion/persistence path settles the run.
-async function startAdmittedChatStream(
-  admission: ChatRunAdmission,
-  start: () => Promise<void>,
-): Promise<void> {
-  admission.streamOwnsAdmission = true;
-  try {
-    await start();
-  } finally {
-    if (!admission.transportRegistered && admission.handle) unregisterChatRun(admission.handle);
-  }
-}
-
-function openClawChatResponse(args: {
-  admission: ChatRunAdmission;
-  assertLaunchFoldersUnchanged: () => Promise<void>;
-  req: Request;
-  body: SendBody;
-  promptText: string;
-  harnessPrompt: string;
-  attachments: ChatAttachment[];
-  cwd: string;
-  desiredModel: string;
-  modelState: ChatModelState;
-  initialModelIntent: string | null;
-  ownsFirstExchangeTitle: boolean;
-  gatewaySessionKey?: string;
-  /** Marker that selected this turn; only it may be finalized on success. */
-  runtimeHandoffEpoch?: string | null;
-  openClawGatewayCredentialStore?: OpenClawDeviceCredentialStore;
-  openClawBridgeDiscovery?: unknown;
-  openClawRegistryBundle?: unknown;
-  openClawRegistryBundleSource?: "inline" | "cache";
-  openClawRegistryPublicKeys?: OpenClawRegistryKeyring;
-  openClawRegistryCheckpoint?: OpenClawRegistryCheckpoint;
-}): Response {
-  const stream = new ReadableStream<Uint8Array>({
-    start: (controller) => startAdmittedChatStream(args.admission, async () => {
-      let closed = false;
-      // A user "stop" aborts the request while the OpenClaw child is still
-      // running; its late `close`/`error` handlers keep calling push after the
-      // client stream has been cancelled. Guard every enqueue so those tail
-      // events are dropped instead of throwing ERR_INVALID_STATE on a closed
-      // controller (mirrors the native coven-run stream below).
-      const displayProjection = new LegacyReasoningStreamProjection();
-      const push = (incoming: StreamEvent) => {
-        for (const event of displayProjection.project(incoming)) {
-          // Tee EVERY event through the per-run ring first (cave-h40l): the
-          // buffer is what makes a dropped client resumable, so it must see
-          // events even after the original transport closed. The returned seq
-          // rides the SSE `id:` so live clients always hold a resume cursor.
-          const seq = runBuffer?.record(event);
-          if (closed || args.req.signal.aborted) continue;
-          try {
-            controller.enqueue(chatSse(event, seq));
-          } catch (error) {
-            closed = true;
-            if (!args.req.signal.aborted) console.warn("Failed to enqueue chat stream event", error);
-          }
-        }
-      };
-      let runBuffer: RunBufferHandle | null = null;
-      let runStreamHooks: RunStreamHooks | null = null;
-      let hasLiveStreamTail = false;
-      const pushProgress = (
-        id: string,
-        label: string,
-        status: "running" | "done" | "notice" | "error",
-        detail?: string,
-        durationMs?: number,
-      ) =>
-        push({
-          kind: "progress",
-          ...projectProgressDetails({ id, label, detail }),
-          status,
-          ...(durationMs != null ? { durationMs } : {}),
-        });
-      const heartbeat = startChatSseHeartbeat(controller, () => closed || args.req.signal.aborted);
-      const close = () => {
-        runBuffer?.finish();
-        if (closed) return;
-        closed = true;
-        clearInterval(heartbeat);
-        try {
-          controller.close();
-        } catch {
-          /* already */
-        }
-      };
-
-      push({ kind: "user", text: args.promptText });
-
-      const startedAt = Date.now();
-      // New chats mint their identity here; continuing chats reuse the one
-      // the client got back on the first turn. The gateway session is keyed
-      // off this id, so it survives OpenClaw's internal session-id rotation.
-      const conversationId = args.body.sessionId ?? crypto.randomUUID();
-      // Gateway dispatch may drain accepted events before its promise returns.
-      // Register replay first, then bind the selected transport's stop hooks.
-      // CLI fallback keeps the same buffer and already-published cursors.
-      const replayKeys = [args.body.runId, conversationId];
-      const replayOwner = args.admission.handle ?? registerChatRun(
-        replayKeys, () => {}, { runId: args.body.runId },
-      );
-      args.admission.handle = replayOwner;
-      addChatRunKeys(replayOwner, replayKeys);
-      // Keep transportRegistered false until a transport is bound, so setup
-      // failures still release this early owner in startAdmittedChatStream.
-      runBuffer = openRunBuffer(replayKeys, {
-        attach: () => { hasLiveStreamTail = true; runStreamHooks?.attach(); },
-        detach: () => { hasLiveStreamTail = false; runStreamHooks?.detach(); },
-      }, replayOwner);
-      const gatewaySessionKey = args.gatewaySessionKey ?? openClawSessionKey(conversationId);
-      const ownsFirstExchangeTitle = args.ownsFirstExchangeTitle;
-      pushProgress("openclaw-resolve", "Resolving OpenClaw agent", "running");
-      let agentBinding;
-      try {
-        agentBinding = await resolveOpenClawAgentBinding(args.body.familiarId);
-      } catch (error) {
-        if (error instanceof OpenClawAgentResolutionError) {
-          pushProgress("openclaw-resolve", "OpenClaw agent resolution failed", "error", error.message);
-          push({ kind: "error", code: error.code, message: error.message });
-          push({
-            kind: "done",
-            durationMs: Date.now() - startedAt,
-            isError: true,
-          });
-          close();
-          return;
-        }
-        throw error;
-      }
-      const agentId = agentBinding.openclawAgentId;
-      pushProgress("openclaw-resolve", "OpenClaw agent resolved", "done", `${agentId} (${agentBinding.source})`);
-      const responseMetadata: ChatResponseMetadata = {
-        familiarId: args.body.familiarId,
-        harness: "openclaw",
-        runtimeIdentity: runtimeIdentityForLaunch("openclaw", null, runtimeActivityForAdapter("unknown")),
-        model: args.desiredModel,
-        runtime: `local:${args.cwd}`,
-        requestedModel: args.body.modelOverride === ""
-          ? ""
-          : cleanModelId(args.body.modelOverride) ?? undefined,
-        desiredModel: args.desiredModel,
-        confirmedModel: undefined,
-        retryModel: turnRetryModel({ requestedModel: args.body.modelOverride }),
-        modelSource: args.modelState.source,
-        modelApplicationState: args.modelState.applicationState,
-        modelApplicationReason: args.modelState.reason,
-        openclawAgentId: agentBinding.openclawAgentId,
-        openclawAgentSource: agentBinding.source,
-        caveSessionId: conversationId,
-        gatewaySessionId: undefined,
-        sessionKey: gatewaySessionKey,
-      };
-      push({ kind: "response_metadata", responseMetadata: { ...responseMetadata } });
-
-      // Slice 2 (issue #4892): per-conversation bridge negotiation. The
-      // discovered gateway record arrives through existing seams — the route
-      // input seam below, or the Gateway dispatch's authenticated hello —
-      // never stdout parsing, and no live OpenClaw call happens here. The
-      // negotiated outcome (not the hardcoded bridge capability flags)
-      // decides whether this turn may stream structured tool activity; a
-      // degraded turn stays on plain chat and surfaces one visible,
-      // value-free diagnostic on the same progress channel as every other
-      // gateway outcome message.
-      const registryAdoption = adoptOpenClawRegistryProfileBundle({
-        conversationId,
-        bundle: args.openClawRegistryBundle,
-        ...(args.openClawRegistryBundleSource
-          ? { source: args.openClawRegistryBundleSource }
-          : {}),
-        ...(args.openClawRegistryPublicKeys
-          ? { publicKeys: args.openClawRegistryPublicKeys }
-          : {}),
-        ...(args.openClawRegistryCheckpoint
-          ? { checkpoint: args.openClawRegistryCheckpoint }
-          : {}),
-        ledger: openClawRegistryBundleLedger,
-      });
-      const negotiationProfiles = registryAdoption.outcome === "adopted"
-        ? registryAdoption.validated.profiles
-        : registryAdoption.profiles;
-      if (registryAdoption.outcome === "retained" && registryAdoption.diagnostic !== "registry-bundle-absent") {
-        // A candidate bundle failed validation: the conversation keeps its
-        // last validated set (or the built-in profile) and the rejection is
-        // visible without carrying any bundle payload.
-        pushProgress(
-          "openclaw-registry-bundle",
-          "OpenClaw registry bundle rejected",
-          "notice",
-          registryAdoption.diagnostic,
-        );
-      }
-      const negotiateOpenClawTurn = (discovery: unknown): OpenClawBridgeNegotiation =>
-        openClawRuntimeBridge.negotiateSession
-          ? openClawRuntimeBridge.negotiateSession({
-              conversationId,
-              discovery,
-              profiles: negotiationProfiles,
-              ledger: openClawBridgeNegotiationLedger,
-            })
-          : {
-              // A runtime bridge without the optional negotiation hook
-              // defaults to plain chat for every conversation.
-              outcome: "degraded",
-              diagnostic: "gateway-discovery-unavailable",
-              gatewayVersion: null,
-              protocol: null,
-              discoveredSchemaHash: null,
-              capabilities: { streaming: false, toolEvents: false },
-            };
-      // Active projector for this turn: created from the negotiated outcome
-      // that decided tool projection, and null whenever the turn is plain
-      // chat (degraded negotiation) so no tool activity can stream.
-      let bridgeProjector: OpenClawBridgeToolProjector | null = null;
-      let negotiationDegradedDiagnostic: string | null = null;
-      let negotiatedGatewayVersion: string | null = null;
-      let negotiatedGatewayProfile: string | null = null;
-      const negotiateFromDiscoveredRecord = (discovery: unknown): OpenClawBridgeNegotiation => {
-        const negotiation = negotiateOpenClawTurn(discovery);
-        negotiatedGatewayVersion = negotiation.gatewayVersion;
-        negotiatedGatewayProfile = negotiation.outcome === "structured" ? negotiation.profileId : null;
-        bridgeProjector = negotiation.outcome === "structured"
-          ? createOpenClawBridgeToolProjector(negotiation)
-          : null;
-        negotiationDegradedDiagnostic = openClawBridgeNegotiationDiagnostic(negotiation);
-        return negotiation;
-      };
-      let seamNegotiation: OpenClawBridgeNegotiation | null = null;
-      if (args.openClawBridgeDiscovery !== undefined) {
-        seamNegotiation = negotiateFromDiscoveredRecord(args.openClawBridgeDiscovery);
-        const seamDiagnostic = openClawBridgeNegotiationDiagnostic(seamNegotiation);
-        if (seamDiagnostic) {
-          pushProgress(
-            "openclaw-negotiation",
-            "OpenClaw tool activity unavailable",
-            "notice",
-            seamDiagnostic,
-          );
-          negotiationDegradedDiagnostic = null;
-        }
-      }
-
-      // Gateway dispatch owns a turn only after it returns the authoritative
-      // run id. Until then this branch leaves the existing CLI bridge as the
-      // safe compatibility fallback; after a request might have reached the
-      // Gateway it deliberately never starts a second CLI turn.
-      let gatewayAssistantText = "";
-      let gatewayAssistantTextEmitted = false;
-      const observationRunId = randomUUID();
-      const gatewayToolTracker = new ToolCallTracker(Date.now, "openclaw:", () => ({
-        runId: observationRunId, harness: "openclaw", version: negotiatedGatewayVersion, protocol: negotiatedGatewayProfile,
-      }));
-      // The negotiated outcome decides the turn's tool behavior. With a seam
-      // record the negotiation already ran; without one the Gateway dispatch
-      // negotiates against its own authenticated hello before dispatching.
-      let gatewayToolProjectionEnabled = seamNegotiation
-        ? openClawBridgeCapabilitiesFromNegotiation(seamNegotiation).toolEvents
-        : true;
-      let gatewayCompatibilityDiagnosticSent = false;
-      const settleOpenGatewayTools = (output: string) => {
-        for (const tool of gatewayToolTracker.failOpenCalls(output)) {
-          push({ kind: "tool_use", ...tool });
-        }
-      };
-      // Slice 2 (issue #4892): every Gateway tool frame streams through the
-      // negotiation's bridge projector first. It fail-closes unknown shapes,
-      // pauses after the first violation, and projects nothing for a
-      // degraded (plain-chat) negotiation — so an event that projects empty
-      // never reaches tool activity or persistence.
-      const projectOpenClawGatewayToolEvent = (
-        event:
-          | { kind: "tool_start"; id: string; name: string; input: unknown; seq: number }
-          | { kind: "tool_progress"; id: string; output: unknown; seq: number }
-          | { kind: "tool_end"; id: string; name: string; output: unknown; isError: boolean; seq: number },
-      ): boolean => {
-        const projector = bridgeProjector;
-        if (!projector) return false;
-        return projector.project(event).length > 0;
-      };
-      const gatewayAuth = openClawGatewayPairedDeviceAuthStatus(
-        args.openClawGatewayCredentialStore,
-      );
-      try {
-        await args.assertLaunchFoldersUnchanged();
-      } catch (error) {
-        if (!(error instanceof ChatProjectLaunchError)) throw error;
-        push({ kind: "error", code: error.code, message: error.message });
-        push({ kind: "done", durationMs: Date.now() - startedAt, isError: true, responseMetadata });
-        runBuffer?.finish();
-        close();
-        return;
-      }
-      const gatewayDispatch = gatewayAuth.available
-        ? await dispatchOpenClawGatewayTurn({
-        sessionKey: gatewaySessionKey,
-        agentId,
-        message: args.harnessPrompt,
-        // A direct Gateway turn is only safe when Cave has the caller's
-        // stable request id. Reusing it as Gateway's idempotency key makes a
-        // retry observable to the Gateway instead of creating another run.
-        idempotencyKey: args.body.runId ?? "",
-        credentialStore: args.openClawGatewayCredentialStore,
-        // Unless the route-input seam already negotiated this turn (and
-        // degraded it to plain chat), the dispatch negotiates the
-        // conversation against its own authenticated hello record before
-        // any tool event may stream.
-        ...(seamNegotiation && seamNegotiation.outcome !== "structured"
-          ? {}
-          : {
-              negotiateSession: negotiateFromDiscoveredRecord,
-              negotiationProfiles,
-            }),
-        onEvent: (event) => {
-          if (event.kind === "compatibility") {
-            responseMetadata.runtimeIdentity = {
-              ...responseMetadata.runtimeIdentity!,
-              activity: { ...runtimeActivityForAdapter("gateway", false, false), tools: "disabled" },
-            };
-            push({ kind: "response_metadata", responseMetadata: { ...responseMetadata } });
-            if (gatewayToolProjectionEnabled) {
-              gatewayToolProjectionEnabled = false;
-              settleOpenGatewayTools("[OpenClaw tool activity became incompatible]");
-            }
-            if (gatewayCompatibilityDiagnosticSent) return;
-            gatewayCompatibilityDiagnosticSent = true;
-            const fingerprint =
-              event.fingerprint && /^[0-9a-f]{16}$/i.test(event.fingerprint)
-                ? event.fingerprint.toLowerCase()
-                : undefined;
-            pushProgress(
-              "openclaw-tool-compatibility",
-              "OpenClaw tool activity needs an update",
-              "notice",
-              `${event.code}${fingerprint ? ` (${fingerprint})` : ""}`,
-            );
-            return;
-          }
-          if (event.kind === "tool_start" && gatewayToolProjectionEnabled) {
-            if (!projectOpenClawGatewayToolEvent(event)) return;
-            const rawInput = formatToolInputValue(redactSecretsDeep(event.input));
-            const input = rawInput === undefined ? undefined : redactSecretText(rawInput);
-            const tool = gatewayToolTracker.envelopeToolStart(
-              event.id,
-              event.name,
-              input,
-              gatewayAssistantText.length,
-            );
-            if (tool) push({ kind: "tool_use", ...tool });
-            const pendingProgress = gatewayToolTracker.consumePendingEnvelopeProgress(event.id);
-            if (pendingProgress) push({ kind: "tool_use", ...pendingProgress });
-            const pendingResult = gatewayToolTracker.consumePendingEnvelopeResult(event.id);
-            if (pendingResult) push({ kind: "tool_use", ...pendingResult });
-            return;
-          }
-          if (event.kind === "tool_progress" && gatewayToolProjectionEnabled) {
-            if (!projectOpenClawGatewayToolEvent(event)) return;
-            const safeOutput = redactSecretsDeep(event.output);
-            const rawOutput = flattenToolResultContent(safeOutput);
-            const output = rawOutput === undefined ? undefined : redactSecretText(rawOutput);
-            const tool = gatewayToolTracker.envelopeToolProgress(
-              event.id,
-              output,
-            );
-            if (tool) push({ kind: "tool_use", ...tool });
-            return;
-          }
-          if (event.kind === "tool_end" && gatewayToolProjectionEnabled) {
-            if (!projectOpenClawGatewayToolEvent(event)) return;
-            const safeOutput = redactSecretsDeep(event.output);
-            const rawOutput = flattenToolResultContent(safeOutput);
-            const output = rawOutput === undefined ? undefined : redactSecretText(rawOutput);
-            const tool = gatewayToolTracker.envelopeToolResult(
-              event.id,
-              output,
-              event.isError,
-            );
-            if (tool) {
-              push({ kind: "tool_use", ...tool });
-              return;
-            }
-            if (!gatewayToolTracker.hasSettledEnvelopeId(event.id)) {
-              const started = gatewayToolTracker.envelopeToolUse(
-                event.id,
-                event.name,
-                undefined,
-                gatewayAssistantText.length,
-              );
-              if (started) push({ kind: "tool_use", ...started });
-              const pendingProgress = gatewayToolTracker.consumePendingEnvelopeProgress(event.id);
-              if (pendingProgress) push({ kind: "tool_use", ...pendingProgress });
-              const pendingResult = gatewayToolTracker.consumePendingEnvelopeResult(event.id);
-              if (pendingResult) push({ kind: "tool_use", ...pendingResult });
-            }
-            return;
-          }
-          if (event.kind === "status") {
-            pushProgress("openclaw-gateway", "OpenClaw Gateway", "running", event.phase);
-            return;
-          }
-          if (event.kind === "delta") {
-            if (event.replace) {
-              const correction = toolTextCorrection(gatewayAssistantText, event.text);
-              if (correction) {
-                gatewayToolTracker.rebaseTextOffsets(correction.after, correction.delta);
-              }
-              gatewayAssistantText = event.text;
-              gatewayAssistantTextEmitted = true;
-              push({
-                kind: "assistant_replace",
-                text: event.text,
-                ...(correction ? { toolOffsetCorrection: correction } : {}),
-              });
-              return;
-            }
-            gatewayAssistantText += event.text;
-            gatewayAssistantTextEmitted = true;
-            push({ kind: "assistant_chunk", text: event.text });
-            return;
-          }
-          if (event.kind === "final" && event.text) {
-            if (gatewayAssistantText !== event.text) {
-              const correction = toolTextCorrection(gatewayAssistantText, event.text);
-              if (correction) {
-                gatewayToolTracker.rebaseTextOffsets(correction.after, correction.delta);
-              }
-              if (gatewayAssistantTextEmitted) {
-                push({
-                  kind: "assistant_replace",
-                  text: event.text,
-                  ...(correction ? { toolOffsetCorrection: correction } : {}),
-                });
-              }
-            }
-            gatewayAssistantText = event.text;
-          }
-          if (event.kind === "error") {
-            settleOpenGatewayTools("[tool did not settle before the Gateway turn ended]");
-            pushProgress("openclaw-gateway", "OpenClaw Gateway", "error", event.message);
-          }
-        },
-      })
-        : { kind: "unavailable" as const, reason: gatewayAuth.reason ?? "Gateway paired-device authentication is unavailable" };
-      if (gatewayDispatch.kind === "indeterminate") {
-        pushProgress("openclaw-gateway", "OpenClaw Gateway dispatch is indeterminate", "error", gatewayDispatch.reason);
-        push({ kind: "error", code: "openclaw_gateway_indeterminate", message: gatewayDispatch.reason });
-        push({ kind: "done", durationMs: Date.now() - startedAt, isError: true, responseMetadata });
-        close();
-        return;
-      }
-      if (gatewayDispatch.kind === "unavailable" && negotiationDegradedDiagnostic) {
-        // The per-conversation negotiation degraded the turn to plain chat
-        // before the Gateway dispatched anything: surface its value-free
-        // diagnostic on the usual progress channel, then keep the existing
-        // CLI plain-chat path below.
-        pushProgress(
-          "openclaw-negotiation",
-          "OpenClaw tool activity unavailable",
-          "notice",
-          negotiationDegradedDiagnostic,
-        );
-        negotiationDegradedDiagnostic = null;
-      }
-      if (gatewayDispatch.kind === "accepted") {
-        responseMetadata.runtimeIdentity = runtimeIdentityForLaunch("openclaw", negotiatedGatewayVersion, {
-          ...runtimeActivityForAdapter("gateway", gatewayToolProjectionEnabled, false),
-          ...(gatewayCompatibilityDiagnosticSent ? { tools: "disabled" as const } : {}),
-        });
-        responseMetadata.gatewaySessionId = gatewayDispatch.runId;
-        pushProgress("openclaw-gateway", "OpenClaw Gateway dispatch accepted", "done", `run ${gatewayDispatch.runId}`);
-        const pendingUserTurnId = crypto.randomUUID();
-        const stubTitle = ownsFirstExchangeTitle
-          ? chatSummaryTitle({ userText: args.promptText }) ?? defaultChatTitleForSession(conversationId)
-          : defaultChatTitleForSession(conversationId);
-        const stubWrite = createConversationStub({
-          sessionId: conversationId,
-          familiarId: args.body.familiarId,
-          harness: "openclaw",
-          ...(responseMetadata.inferenceRouteId
-            ? { inferenceRouteId: responseMetadata.inferenceRouteId }
-            : {}),
-          ...(responseMetadata.model ? { model: responseMetadata.model } : {}),
-          ...(responseMetadata.runtime ? { runtime: responseMetadata.runtime } : {}),
-          title: stubTitle,
-          ...(args.body.origin ? { origin: args.body.origin } : {}),
-          modelIntent: modelIntentForSend(args.body, args.modelState),
-          userTurn: {
-            id: pendingUserTurnId,
-            text: args.promptText,
-            ...(args.attachments.length ? { attachments: args.attachments } : {}),
-            ...attentionClearOperationForTurn(args.body.runId),
-            ...persistedTurnControls(args.body, responseMetadata.retryModel),
-          },
-        }).then(async (created) => {
-          // The session's first prompt landed: start its task (#6562).
-          if (created) void dispatchTaskOnFirstSend(conversationId);
-          if (created && ownsFirstExchangeTitle) {
-            await setDefaultStubTitleAuto(conversationId, stubTitle);
-          }
-          return created;
-        }).catch(() => {
-          // A lost stub still saves the turn at stream close; don't strand the task.
-          void dispatchTaskOnFirstSend(conversationId);
-          return false;
-        });
-        const abortGateway = (toolOutcome: string) => {
-          settleOpenGatewayTools(toolOutcome);
-          void gatewayDispatch.abort();
-        };
-        const stopGateway = () => abortGateway("[tool outcome unknown after cancellation request]");
-        const stopDetachedGateway = () => abortGateway("[tool did not settle before the Gateway turn ended]");
-        const runHandle = registerAdmittedChatRun(
-          args.admission,
-          [args.body.runId, conversationId],
-          stopGateway,
-          { runId: args.body.runId },
-        );
-        let detachKillTimer: ReturnType<typeof setTimeout> | null = null;
-        let detachTimeoutFired = false;
-        const armDetachKill = () => {
-          if (hasLiveStreamTail || runHandle.stopRequested || detachKillTimer != null) return;
-          detachKillTimer = setTimeout(() => {
-            detachTimeoutFired = true;
-            stopDetachedGateway();
-          }, CHAT_DETACH_MAX_MS);
-        };
-        runStreamHooks = {
-          attach: () => {
-            if (detachKillTimer != null) {
-              clearTimeout(detachKillTimer);
-              detachKillTimer = null;
-            }
-          },
-          detach: () => {
-            if (args.req.signal.aborted) armDetachKill();
-          },
-        };
-        const onAbort = () => armDetachKill();
-        args.req.signal.addEventListener("abort", onAbort, { once: true });
-        if (args.req.signal.aborted) armDetachKill();
-        push({ kind: "response_metadata", responseMetadata: { ...responseMetadata } });
-        pushProgress("openclaw-response", "Waiting for OpenClaw Gateway response", "running");
-        const gatewayResult = await gatewayDispatch.done;
-        markChatRunTransportSettled(runHandle);
-        settleOpenGatewayTools(
-          runHandle.stopRequested
-            ? "[tool outcome unknown after cancellation request]"
-            : "[tool did not settle before the Gateway turn ended]",
-        );
-        args.req.signal.removeEventListener("abort", onAbort);
-        if (detachKillTimer != null) clearTimeout(detachKillTimer);
-        const durationMs = Date.now() - startedAt;
-        const gatewayOutcome = resolveOpenClawGatewayOutcome(
-          gatewayResult,
-          runHandle.stopRequested,
-          detachTimeoutFired,
-        );
-        const { cancelledByUser } = gatewayOutcome;
-        if (cancelledByUser) displayProjection.interrupt();
-        let { isError } = gatewayOutcome;
-        if (!gatewayAssistantText.trim()) {
-          gatewayAssistantText = gatewayOutcome.emptyText;
-        }
-        pushProgress(
-          "openclaw-response",
-          isError ? "OpenClaw Gateway response failed" : "OpenClaw Gateway response received",
-          isError ? "error" : "done",
-          gatewayOutcome.progressMessage,
-          durationMs,
-        );
-        push({ kind: "session", sessionId: conversationId });
-        if (!gatewayAssistantTextEmitted) push({ kind: "assistant_chunk", text: gatewayAssistantText });
-        let persistedTurnId: string | undefined;
-        try {
-          pushProgress("save-transcript", "Saving transcript", "running");
-          await recordSessionFamiliar(conversationId, args.body.familiarId);
-          await stubWrite;
-          const existing = await loadConversation(conversationId);
-          const hadFirstTurnStub = existing ? stripConversationStubTurn(existing, pendingUserTurnId) : false;
-          const isFirstExchange =
-            ownsFirstExchangeTitle && (!existing || hadFirstTurnStub);
-          const now = new Date().toISOString();
-          const chatTitle = existing?.title ?? defaultChatTitleForSession(conversationId);
-          if (!existing && ownsFirstExchangeTitle) {
-            await setDefaultStubTitleAuto(conversationId, chatTitle);
-          }
-          const branchParentId =
-            args.body.parentTurnId !== undefined ? args.body.parentTurnId : existing?.activeLeafId ?? null;
-          const conv = existing ?? {
-            sessionId: conversationId,
-            familiarId: args.body.familiarId,
-            harness: "openclaw",
-            model: responseMetadata.model,
-            runtime: responseMetadata.runtime,
-            title: chatTitle,
-            ...(args.body.origin ? { origin: args.body.origin } : {}),
-            createdAt: now,
-            updatedAt: now,
-            turns: [],
-          };
-          conv.model = responseMetadata.model;
-          conv.runtime = responseMetadata.runtime;
-          finalizeRuntimeHandoff(conv, !isError && !cancelledByUser, args.runtimeHandoffEpoch ?? null);
-          if (!isError && !cancelledByUser) {
-            conv.harnessSessionId = gatewaySessionKey;
-          }
-          if (!isError && !cancelledByUser && responseMetadata.inferenceRouteId) {
-            conv.inferenceRouteId = responseMetadata.inferenceRouteId;
-            if (responseMetadata.inferenceRouteFingerprint) {
-              conv.inferenceRouteFingerprint = responseMetadata.inferenceRouteFingerprint;
-            }
-          }
-          persistSendModelIntent(
-            conv,
-            args.body,
-            args.modelState,
-            args.initialModelIntent,
-          );
-          const workBranch = await captureWorkBranch(cwdFromConversationRuntime(conv.runtime));
-          if (workBranch) conv.branch = workBranch;
-          const gatewayDisplayText = projectLegacyAssistantText(gatewayAssistantText, cancelledByUser || isError);
-          const reportedPrUrl = latestPrUrlFromText(gatewayDisplayText);
-          if (reportedPrUrl) conv.prUrl = reportedPrUrl;
-          const assistantTurnId = crypto.randomUUID();
-          const assistantCreatedAt = new Date().toISOString();
-          const leadingTrimShift =
-            gatewayDisplayText.length - gatewayDisplayText.trimStart().length;
-          const persistedGatewayTools = toPersistedTools(
-            projectLegacyToolOffsets(gatewayToolTracker.snapshot(), gatewayAssistantText),
-            leadingTrimShift,
-          );
-          const gatewayAttention = prepareAttentionRequest({
-            text: gatewayAssistantText,
-            sessionId: conversationId,
-            turnId: assistantTurnId,
-            requestedAt: assistantCreatedAt,
-            incomplete: cancelledByUser || isError,
-          });
-          conv.turns.push(
-            {
-              id: pendingUserTurnId,
-              role: "user",
-              text: args.promptText,
-              ...(args.attachments.length ? { attachments: args.attachments } : {}),
-              ...attentionClearOperationForTurn(args.body.runId),
-              ...persistedTurnControls(args.body, responseMetadata.retryModel),
-              createdAt: now,
-              ...(branchParentId != null ? { parentId: branchParentId } : {}),
-            },
-            {
-              id: assistantTurnId,
-              role: "assistant",
-              text: gatewayAttention.text.trim(),
-              createdAt: assistantCreatedAt,
-              durationMs,
-              isError,
-              parentId: pendingUserTurnId,
-              responseMetadata: gatewayAttention.request
-                ? { ...responseMetadata, attentionRequest: gatewayAttention.request }
-                : responseMetadata,
-              ...(persistedGatewayTools ? { tools: persistedGatewayTools } : {}),
-              ...(cancelledByUser ? { cancelled: true } : {}),
-            },
-          );
-          conv.activeLeafId = assistantTurnId;
-          await saveConversation(conv);
-          persistedTurnId = assistantTurnId;
-          if (isFirstExchange && !isError) await autoNameSessionFromFirstExchange(conversationId, args.promptText);
-          if (!isError) await maybeAutoRenameFromContext(conversationId, args.promptText);
-          pushProgress("save-transcript", "Transcript saved", "done");
-        } catch {
-          isError = true;
-          pushProgress("save-transcript", "Transcript save failed", "error");
-          push({ kind: "error", code: "transcript_save_failed", message: "Cave could not save the transcript." });
-        }
-        markChatRunProjectionSettled(runHandle);
-        unregisterChatRun(runHandle);
-        push({
-          kind: "done",
-          durationMs,
-          isError,
-          sessionId: conversationId,
-          responseMetadata,
-          ...(persistedTurnId ? { persistedTurnId } : {}),
-        });
-        gatewayDispatch.close();
-        runBuffer?.finish();
-        await sleep(20);
-        close();
-        return;
-      }
-      const openclawLaunch = openClawLaunchCommand();
-      const openclawEnv = openClawSpawnEnv();
-      const openclawAvailability = evaluateRuntimeAvailability({
-        runner: "openclaw",
-        command: openclawLaunch.command,
-        env: openclawEnv,
-        requiredFiles: openclawLaunch.requiredFiles,
-        unresolvedWindowsShim: openclawLaunch.unresolvedWindowsShim === true,
-        cwd: args.cwd,
-      });
-      if (openclawAvailability.state !== "ready") {
-        pushProgress(
-          "openclaw-start",
-          "OpenClaw bridge not started",
-          "error",
-          openclawAvailability.message,
-        );
-        push({
-          kind: "error",
-          code: openclawAvailability.code,
-          message: openclawAvailability.message,
-        });
-        push({
-          kind: "done",
-          durationMs: Date.now() - startedAt,
-          isError: true,
-        });
-        close();
-        return;
-      }
-      let executionMode = openClawCliExecutionMode();
-      let child: ReturnType<typeof spawn> | null = null;
-      let stdout = "";
-      let stderr = "";
-      let terminal = false;
-      let localRecoveryAttempted = false;
-      let stopChildOnLaunch = false;
-      const spawnChild = async (mode: "gateway" | "local") => {
-        try {
-          await args.assertLaunchFoldersUnchanged();
-        } catch (error) {
-          if (!(error instanceof ChatProjectLaunchError)) throw error;
-          failChild(error);
-          return null;
-        }
-        const argv = openClawAgentArgs(args.harnessPrompt, agentId, conversationId, mode, gatewaySessionKey);
-        const launched = spawn(/* turbopackIgnore: true */ openclawLaunch.command, [...openclawLaunch.fixedArgs, ...argv], {
-          windowsHide: true,
-          cwd: args.cwd,
-          stdio: ["ignore", "pipe", "pipe"],
-          env: openclawEnv,
-          shell: false,
-        });
-        if (stopChildOnLaunch) {
-          try {
-            launched.kill("SIGTERM");
-          } catch {
-            /* ignore */
-          }
-        }
-        return launched;
-      };
-      const killChild = () => {
-        stopChildOnLaunch = true;
-        try {
-          child?.kill("SIGTERM");
-        } catch {
-          /* ignore */
-        }
-      };
-      // Deliberate Stop arrives via /api/chat/stop (which kills through this
-      // registration); a bare transport abort means the client vanished — let
-      // the turn finish server-side so resync recovers the full reply, bounded
-      // by the detach cap in case nothing ever comes back for it.
-      const runHandle = registerAdmittedChatRun(
-        args.admission,
-        [args.body.runId, conversationId],
-        killChild,
-        { runId: args.body.runId },
-      );
-      let detachKillTimer: ReturnType<typeof setTimeout> | null = null;
-      const armDetachKill = () => {
-        if (hasLiveStreamTail || runHandle.stopRequested || detachKillTimer != null) return;
-        detachKillTimer = setTimeout(killChild, CHAT_DETACH_MAX_MS);
-      };
-      // Re-attach (GET /api/chat/stream) cancels the pending kill; the last
-      // tail dropping re-arms it — but only once the ORIGINAL request is
-      // gone, so a resume tail closing can't kill a still-attached turn.
-      runStreamHooks = {
-        attach: () => {
-          if (detachKillTimer != null) {
-            clearTimeout(detachKillTimer);
-            detachKillTimer = null;
-          }
-        },
-        detach: () => {
-          if (args.req.signal.aborted) armDetachKill();
-        },
-      };
-      const onAbort = () => armDetachKill();
-      args.req.signal.addEventListener("abort", onAbort, { once: true });
-      if (args.req.signal.aborted) armDetachKill();
-      responseMetadata.runtimeIdentity = runtimeIdentityForLaunch("openclaw", null, runtimeActivityForAdapter("cli", false, false));
-      push({ kind: "response_metadata", responseMetadata: { ...responseMetadata } });
-
-      // First-turn visibility (cave-0g2x): the OpenClaw path knows its
-      // conversation id up front, so persist the stub (and the default title)
-      // as soon as the bridge is running — the sessions list can surface the
-      // chat during its entire first turn. Best-effort; a no-op for resumed
-      // chats. The close handler strips the stub turn and re-appends the
-      // authoritative one under the same id.
-      const pendingUserTurnId = crypto.randomUUID();
-      const stubTitle = ownsFirstExchangeTitle
-        ? chatSummaryTitle({ userText: args.promptText }) ?? defaultChatTitleForSession(conversationId)
-        : defaultChatTitleForSession(conversationId);
-      const stubWrite = createConversationStub({
-        sessionId: conversationId,
-        familiarId: args.body.familiarId,
-        harness: "openclaw",
-        ...(responseMetadata.inferenceRouteId
-          ? { inferenceRouteId: responseMetadata.inferenceRouteId }
-          : {}),
-        ...(responseMetadata.model ? { model: responseMetadata.model } : {}),
-        ...(responseMetadata.runtime ? { runtime: responseMetadata.runtime } : {}),
-        title: stubTitle,
-        ...(args.body.origin ? { origin: args.body.origin } : {}),
-        modelIntent: modelIntentForSend(args.body, args.modelState),
-        userTurn: {
-          id: pendingUserTurnId,
-          text: args.promptText,
-          ...(args.attachments.length ? { attachments: args.attachments } : {}),
-          ...attentionClearOperationForTurn(args.body.runId),
-          ...persistedTurnControls(args.body, responseMetadata.retryModel),
-        },
-      }).then(async (created) => {
-        // The session's first prompt landed: start its task (#6562).
-        if (created) void dispatchTaskOnFirstSend(conversationId);
-        if (created && ownsFirstExchangeTitle) {
-          await setDefaultStubTitleAuto(conversationId, stubTitle);
-        }
-        return created;
-      }).catch(() => {
-        // A lost stub still saves the turn at stream close; don't strand the task.
-        void dispatchTaskOnFirstSend(conversationId);
-        return false;
-      });
-
-      const failChild = (err: NodeJS.ErrnoException | ChatProjectLaunchError) => {
-        if (terminal) return;
-        terminal = true;
-        markChatRunTransportSettled(runHandle);
-        const failure = err instanceof ChatProjectLaunchError
-          ? { code: err.code, message: err.message }
-          : localRuntimeLaunchError("openclaw", err.code);
-        pushProgress("openclaw-response", "OpenClaw bridge failed", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
-        push({
-          kind: "done",
-          durationMs: Date.now() - startedAt,
-          isError: true,
-          responseMetadata,
-        });
-        args.req.signal.removeEventListener("abort", onAbort);
-        if (detachKillTimer != null) clearTimeout(detachKillTimer);
-        markChatRunProjectionSettled(runHandle);
-        unregisterChatRun(runHandle);
-        runBuffer?.finish();
-        close();
-      };
-      const attachChild = (launchedChild: ReturnType<typeof spawn>) => {
-        launchedChild.stdout?.on("data", (data: Buffer) => {
-          stdout += data.toString("utf8");
-        });
-        launchedChild.stderr?.on("data", (data: Buffer) => {
-          stderr += stripAnsi(data.toString("utf8"));
-        });
-        launchedChild.on("error", failChild);
-        launchedChild.on("close", (code) => {
-          void finalizeChild(code);
-        });
-      };
-      async function finalizeChild(code: number | null) {
-        if (terminal) return;
-        const cancelledByUser = runHandle.stopRequested;
-        if (cancelledByUser) displayProjection.interrupt();
-        if (
-          !cancelledByUser &&
-          executionMode === "gateway" &&
-          !localRecoveryAttempted &&
-          code !== 0 &&
-          !stdout.trim() &&
-          isOpenClawGatewayCredentialFailure(stderr)
-        ) {
-          // The CLI proved it never owned a Gateway turn: its own credential
-          // gate rejected the connection before assistant output. Keep valid
-          // paired/remote Gateway routing on the first attempt, then recover
-          // a local-only installation with one embedded retry.
-          localRecoveryAttempted = true;
-          executionMode = "local";
-          stdout = "";
-          stderr = "";
-          pushProgress(
-            "openclaw-local-retry",
-            "Gateway CLI is unavailable; retrying embedded local OpenClaw",
-            "running",
-          );
-          child = await spawnChild(executionMode);
-          if (!child) return;
-          attachChild(child);
-          pushProgress("openclaw-local-retry", "Embedded local OpenClaw started", "done");
-          return;
-        }
-        terminal = true;
-        markChatRunTransportSettled(runHandle);
-        args.req.signal.removeEventListener("abort", onAbort);
-        if (detachKillTimer != null) clearTimeout(detachKillTimer);
-        const durationMs = Date.now() - startedAt;
-        // Identity stays cave-owned: the gateway's internal session id is
-        // surfaced as diagnostics only, never adopted as the conversation
-        // key (adopting it forked the chat whenever the id rotated).
-        const sessionId: string = conversationId;
-        let gatewaySessionId: string | null = null;
-        let assistantText = "";
-        let isError = code !== 0;
-
-        pushProgress(
-          "openclaw-response",
-          code === 0 ? "OpenClaw response received" : "OpenClaw bridge exited with an issue",
-          code === 0 ? "done" : "error",
-          code == null ? undefined : `exit ${code}`,
-          durationMs,
-        );
-
-        // User cancel (CHAT-D5-02): a deliberate Stop (/api/chat/stop)
-        // SIGTERMs the bridge, so stdout is usually empty or truncated JSON.
-        // Persist an honest cancelled marker — never raw truncated output or
-        // the fabricated "returned no text" error diagnostic. A bare transport
-        // abort is NOT a cancel: the turn ran to completion above and persists
-        // as a normal reply the client recovers on resync.
-        if (cancelledByUser) {
-          assistantText = "(cancelled)";
-          isError = false;
-        } else if (stdout.trim()) {
-          try {
-            const parsed = JSON.parse(stdout.trim()) as OpenClawAgentJson;
-            if (!hasValidOpenClawPayloadEnvelope(parsed)) throw new Error("invalid OpenClaw payload envelope");
-            gatewaySessionId = extractOpenClawSessionId(parsed);
-            if (gatewaySessionId) responseMetadata.gatewaySessionId = gatewaySessionId;
-            assistantText = extractOpenClawText(parsed);
-            isError = isError || parsed.status === "error";
-          } catch {
-            // Never persist raw bridge output: it can contain prompts, paths,
-            // or secrets. Keep the fixed diagnostic, then fall through to the
-            // normal close/finalization path.
-            isError = true;
-            assistantText = "The OpenClaw bridge emitted an invalid response.";
-            pushProgress(
-              "openclaw-protocol",
-              "OpenClaw response was malformed",
-              "error",
-              "The bridge emitted an invalid response.",
-            );
-          }
-        }
-        if (gatewaySessionId) {
-          pushProgress(
-            "openclaw-session",
-            "Gateway session",
-            "done",
-            `key ${gatewaySessionKey} · id ${gatewaySessionId}`,
-          );
-        }
-
-        if (!cancelledByUser && !assistantText.trim()) {
-          // Stderr is unclassified process output, not a provider-designated
-          // display unit. Retain only its presence in the user-facing failure.
-          const diagnosticHint = stderr.trim()
-            ? "Runtime diagnostic output was withheld to protect local data. "
-            : "";
-          assistantText = `_The "openclaw" agent bridge returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
-          isError = true;
-        }
-
-        if (sessionId) push({ kind: "session", sessionId });
-        push({ kind: "assistant_chunk", text: assistantText });
-
-        let persistedTurnId: string | undefined;
-        if (sessionId) {
-          try {
-            pushProgress("save-transcript", "Saving transcript", "running");
-            await recordSessionFamiliar(sessionId, args.body.familiarId);
-            // Settle the spawn-time stub write first so it can never race (and
-            // clobber) the authoritative transcript saved below.
-            await stubWrite;
-            const isFirstExchange = await withConversationLock(sessionId, async () => {
-              const existing = await loadConversation(sessionId);
-              // First-turn visibility (cave-0g2x): drop the spawn-time stub turn
-              // so the authoritative user turn below re-lands under the same id.
-              const hadFirstTurnStub = existing
-                ? stripConversationStubTurn(existing, pendingUserTurnId)
-                : false;
-              const firstExchange =
-                ownsFirstExchangeTitle && (!existing || hadFirstTurnStub);
-              const now = new Date().toISOString();
-              const userTurnId = pendingUserTurnId;
-              const assistantTurnId = crypto.randomUUID();
-              const chatTitle = existing?.title ?? defaultChatTitleForSession(sessionId);
-              if (!existing && ownsFirstExchangeTitle) {
-                await setDefaultStubTitleAuto(sessionId, chatTitle);
-              }
-              const branchParentId =
-                args.body.parentTurnId !== undefined
-                  ? args.body.parentTurnId
-                  : existing?.activeLeafId ?? null;
-              const conv = existing ?? {
-                sessionId,
-                familiarId: args.body.familiarId,
-                harness: "openclaw",
-                model: responseMetadata.model,
-                runtime: responseMetadata.runtime,
-                title: chatTitle,
-                ...(args.body.origin ? { origin: args.body.origin } : {}),
-                createdAt: now,
-                updatedAt: now,
-                turns: [],
-              };
-              conv.model = responseMetadata.model;
-              conv.runtime = responseMetadata.runtime;
-              finalizeRuntimeHandoff(conv, !isError && !cancelledByUser, args.runtimeHandoffEpoch ?? null);
-              if (!isError && !cancelledByUser) {
-                conv.harnessSessionId = gatewaySessionKey;
-              }
-              if (!isError && !cancelledByUser && responseMetadata.inferenceRouteId) {
-                conv.inferenceRouteId = responseMetadata.inferenceRouteId;
-                if (responseMetadata.inferenceRouteFingerprint) {
-                  conv.inferenceRouteFingerprint = responseMetadata.inferenceRouteFingerprint;
-                }
-              }
-              persistSendModelIntent(
-                conv,
-                args.body,
-                args.modelState,
-                args.initialModelIntent,
-              );
-              const workBranch = await captureWorkBranch(cwdFromConversationRuntime(conv.runtime));
-              if (workBranch) conv.branch = workBranch;
-              const reportedPrUrl = latestPrUrlFromText(projectLegacyAssistantText(assistantText, cancelledByUser || isError));
-              if (reportedPrUrl) conv.prUrl = reportedPrUrl;
-              const assistantCreatedAt = new Date().toISOString();
-              const nativeAttention = prepareAttentionRequest({
-                text: assistantText,
-                sessionId,
-                turnId: assistantTurnId,
-                requestedAt: assistantCreatedAt,
-                incomplete: cancelledByUser || isError,
-              });
-              conv.turns.push(
-                {
-                  id: userTurnId,
-                  role: "user",
-                  text: args.promptText,
-                  ...(args.attachments.length ? { attachments: args.attachments } : {}),
-                  ...attentionClearOperationForTurn(args.body.runId),
-                  ...persistedTurnControls(args.body, responseMetadata.retryModel),
-                  createdAt: now,
-                  ...(branchParentId != null ? { parentId: branchParentId } : {}),
-                },
-                {
-                  id: assistantTurnId,
-                  role: "assistant",
-                  text: nativeAttention.text.trim(),
-                  createdAt: assistantCreatedAt,
-                  durationMs,
-                  isError,
-                  parentId: userTurnId,
-                  responseMetadata: nativeAttention.request
-                    ? { ...responseMetadata, attentionRequest: nativeAttention.request }
-                    : responseMetadata,
-                  ...(cancelledByUser ? { cancelled: true } : {}),
-                },
-              );
-              conv.activeLeafId = assistantTurnId;
-              await saveConversation(conv);
-              persistedTurnId = assistantTurnId;
-              return firstExchange;
-            });
-            if (isFirstExchange && !isError) {
-              await autoNameSessionFromFirstExchange(sessionId, args.promptText);
-            }
-            if (!isError) await maybeAutoRenameFromContext(sessionId, args.promptText);
-            pushProgress("save-transcript", "Transcript saved", "done");
-          } catch {
-            isError = true;
-            pushProgress("save-transcript", "Transcript save failed", "error");
-            push({ kind: "error", code: "transcript_save_failed", message: "Cave could not save the transcript." });
-          }
-        }
-
-        markChatRunProjectionSettled(runHandle);
-        unregisterChatRun(runHandle);
-        push({
-          kind: "done",
-          durationMs,
-          isError,
-          sessionId: sessionId ?? undefined,
-          responseMetadata,
-          ...(persistedTurnId ? { persistedTurnId } : {}),
-        });
-        runBuffer?.finish();
-        await sleep(20);
-        close();
-      }
-      pushProgress("openclaw-start", "Starting OpenClaw bridge", "running", args.cwd);
-      child = await spawnChild(executionMode);
-      if (!child) return;
-      attachChild(child);
-      pushProgress("openclaw-start", "OpenClaw bridge started", "done");
-      pushProgress("openclaw-response", "Waiting for OpenClaw response", "running");
-    }),
-  });
-
-  return new Response(stream, {
-    headers: {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-transform",
-      connection: "keep-alive",
-    },
-  });
-}
+/** Failures only a runtime that ran can report, unlike one that never started. */
+const STARTED_THEN_STOPPED: ReadonlySet<string> = new Set([
+  "harness_auth_required",
+  RUNTIME_AVAILABILITY_ERROR_CODES.timed_out,
+  RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+]);
 
 export async function POST(req: Request) {
   return postChat(req);
@@ -2073,6 +423,13 @@ async function postChat(
       } catch (error) {
         console.warn("[group-chat] could not record reply refusal", error);
       }
+    }
+    // An accepted message makes the chat active again (#7104). A failure here
+    // must not cost the person the reply that is already running.
+    if (response.ok && admission.sentToChat) {
+      await recordChatSendLocal(admission.sentToChat).catch((error) => {
+        console.warn("[chat] could not mark the chat active again", error);
+      });
     }
     return response;
   } finally {
@@ -2277,6 +634,7 @@ async function postAdmittedChat(
       error: "This chat is still running an earlier turn. Wait for it to finish, or stop it, then send again.",
     }, { status: 409 });
   }
+  if (existingConversation && !surfaceOrigin && !metaRun) admission.sentToChat = body.sessionId;
   // Persisted transcripts keep metadata plus a durable store id; base64
   // payloads stay out of the conversation JSON. Reloads and retries can then
   // render images/media or rematerialize source files for a local harness.
@@ -2293,6 +651,9 @@ async function postAdmittedChat(
   // run` is invoked with an unknown harness name. Every downstream check and
   // the spawn use this canonical id.
   binding.harness = canonicalHarnessId(binding.harness);
+  const configuredRoute = binding.hasInvalidInferenceRouteBinding || Boolean(
+    binding.inferenceRouteId && binding.inferenceRouteId !== `native:${binding.harness}`,
+  );
   const runtimeHandoff = existingConversation
     ? resolveRuntimeHandoff(existingConversation)
     : null;
@@ -2319,6 +680,30 @@ async function postAdmittedChat(
         existingConversation.inferenceRouteId ?? `native:${binding.harness}`;
       delete binding.hasInvalidInferenceRouteBinding;
     }
+  }
+  if (body.credentialMode !== undefined && body.credentialMode !== "api-key" && body.credentialMode !== "runtime") {
+    return NextResponse.json({ ok: false, error: "Choose a supported authentication mode." }, { status: 400 });
+  }
+  const supportsCredentialMode = binding.harness === "codex" || binding.harness === "claude";
+  const previousRoute = existingConversation?.inferenceRouteId;
+  const wasExplicit = previousRoute?.startsWith("chat-key:") || previousRoute?.startsWith("native:pinned:");
+  if (body.credentialMode !== undefined && !supportsCredentialMode) {
+    return NextResponse.json({ ok: false, error: "This harness does not support credential selection." }, { status: 400 });
+  }
+  const sameHarness = previousRoute === `chat-key:${binding.harness}`
+    || previousRoute === `native:pinned:${binding.harness}`;
+  if (supportsCredentialMode && wasExplicit && !sameHarness && !body.credentialMode) {
+    return NextResponse.json({ ok: false, error: "Choose authentication for the new harness in Response options." }, { status: 409 });
+  }
+  const previousMode = previousRoute?.startsWith("chat-key:") ? "api-key" : "runtime";
+  const selectedMode = body.credentialMode ?? (sameHarness ? previousMode : undefined);
+  if (selectedMode) {
+    if (configuredRoute || !supportsCredentialMode) {
+      return NextResponse.json({ ok: false, error: "Check this familiar’s inference route before selecting authentication." }, { status: 409 });
+    }
+    binding.inferenceRouteId = selectedMode === "api-key"
+      ? `chat-key:${binding.harness}`
+      : `native:pinned:${binding.harness}`;
   }
   // Native Board handoffs reserve Cave's conversation id before the harness
   // writes its transcript. Bind that pre-transcript id to the server-owned
@@ -2423,10 +808,18 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "OpenCode does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
     );
+  }
+
+  // Pre-warm any granted Vault CLI refs (`op://`, `dl://`) asynchronously before
+  // synchronous `harnessSpawnEnv` calls so CLI waits never freeze the event loop.
+  if (!sshRuntime) {
+    await warmGrantedVaultRefsAsync(body.familiarId);
   }
 
   // Tool activity from Hermes is only reliable over its documented structured
@@ -2660,6 +1053,8 @@ async function postAdmittedChat(
         JSON.stringify({
           ok: false,
           code: preflight.state === "signed_out" ? "runtime_signed_out" : "runtime_outdated",
+          // The runtime, so Chat can offer its own update or sign-in (#7104).
+          harness: "agy",
           error: message,
         }),
         { status: 409, headers: { "content-type": "application/json" } },
@@ -2716,6 +1111,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "Hermes does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -3057,6 +1454,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "model_runtime_mismatch",
+        harness: binding.harness,
         error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel: requestedModel }),
         requestedModel,
         modelApplicationState: "rejected",
@@ -3070,6 +1468,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected model is not allowed by this runtime.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -3097,6 +1496,7 @@ async function postAdmittedChat(
       JSON.stringify({
         ok: false,
         code: "unsupported_model_override",
+        harness: binding.harness,
         error: "The selected runtime cannot accept a model override.",
         requestedModel,
         modelApplicationState: "rejected",
@@ -3163,19 +1563,29 @@ async function postAdmittedChat(
     codexReasoningForwardable(codexDirectCapabilities, Boolean(codexResumeTarget));
   const copilotReasoningForwardingEnabled =
     Boolean(copilotStream) && copilotSupportsReasoningEffort(copilotCapability?.version ?? null);
+  // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+  // `coven run` launch, which passes its environment through to Claude Code.
+  // The SSH builder starts a remote process with its own environment.
+  const claudeEffortForwardingEnabled =
+    !sshRuntime && binding.harness === "claude" && localRuntimePlan?.runner === "coven";
   const forwardableControlParameters = new Set<string>([
+    ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
-  const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
-    body,
-    config,
-    binding,
-    existingConversation,
-    modelForwardingEnabled,
-  });
+  const modelResolution = { body, config, binding, existingConversation, modelForwardingEnabled };
+  let resolvedModel = resolveSendModelMetadata(modelResolution);
+  // A saved model this runtime can't run is replaced by the runtime's listed
+  // default, by name, so the turn runs the model the message box shows (#7192).
+  if (resolvedModel.modelState.replacedModel && !resolvedModel.desiredModel && body.modelOverride == null && !sshRuntime) {
+    resolvedModel = resolveSendModelMetadata({
+      ...modelResolution,
+      runtimeDefaultModel: await listedRuntimeDefaultModel(binding.harness, body.familiarId),
+    });
+  }
+  const { desiredModel, modelState } = resolvedModel;
   const inferenceLaunch = resolveInferenceLaunchPlan({
     routes: config.inferenceRoutes,
     binding,
@@ -3190,7 +1600,32 @@ async function postAdmittedChat(
     }, { status: 400 });
   }
   const inferencePlan = inferenceLaunch.plan;
-  if (!inferencePlan.route.id.startsWith("native:")) {
+  const chatKeyRoute = inferencePlan.route.id === `chat-key:${binding.harness}`;
+  const wrappedCodexKey = chatKeyRoute && process.platform === "darwin" && !sshRuntime
+    && codexRouting.mode === "fallback" && codexRouting.diagnosticCode === "unsupported-version"
+    && codexRouting.report?.version === "0.177.0" && codexLaunchAvailability?.state === "ready"
+    && localRuntimePlan?.runner === "coven" && !!codexDirectLaunch
+    && inferencePlan.route.supportTier === "native-byok" && inferencePlan.route.harness === "codex"
+    && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY";
+  const directCodexKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
+    && inferencePlan.route.harness === "codex"
+    && inferencePlan.route.credentialRef === "vault:OPENAI_API_KEY"
+    && !sshRuntime && codexDirect && localRuntimePlan?.runner === "codex";
+  const localCodexKey = directCodexKey || wrappedCodexKey;
+  const localClaudeKey = chatKeyRoute && inferencePlan.route.supportTier === "native-byok"
+    && inferencePlan.route.harness === "claude"
+    && inferencePlan.route.credentialRef === "vault:ANTHROPIC_API_KEY"
+    && !sshRuntime && localRuntimePlan?.runner === "coven";
+  if (inferencePlan.route.supportTier === "native-byok" && !localCodexKey && !localClaudeKey) {
+    return NextResponse.json({
+      ok: false,
+      code: "inference_route_unavailable",
+      error: inferencePlan.route.harness === "codex"
+        ? "The selected OpenAI key requires a local Codex CLI with direct Chat support. Choose a supported runtime or change the authentication mode."
+        : "The selected Anthropic key requires a local Claude Code runtime. Choose a supported runtime or change the authentication mode.",
+    }, { status: 409 });
+  }
+  if (!inferencePlan.route.id.startsWith("native:") && !localCodexKey && !localClaudeKey) {
     return NextResponse.json({
       ok: false,
       code: "inference_route_not_implemented",
@@ -3202,19 +1637,7 @@ async function postAdmittedChat(
     modelState,
     harness: binding.harness,
     modelForwardingEnabled,
-    invalidSavedModel,
-    suppressedSavedModel,
   });
-  if (savedModelRejection === "invalid") {
-    return NextResponse.json({
-      ok: false,
-      code: "invalid_saved_model",
-      error: "The saved model selection is not safe for launch.",
-      desiredModel,
-      modelApplicationState: "rejected",
-      modelApplicationReason: "The saved model id failed launch-boundary validation.",
-    }, { status: 400 });
-  }
   // Codex local mode (#6049): the server, the model and its tool support are
   // checked before anything spawns. A session that cannot run locally stops
   // here with what to do; it never falls back to cloud Codex. Both transports
@@ -3257,6 +1680,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "model_runtime_mismatch",
+      harness: binding.harness,
       error: modelRuntimeMismatchMessage({ harness: binding.harness, desiredModel }),
       desiredModel,
       modelApplicationState: "rejected",
@@ -3267,6 +1691,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection is not allowed by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -3292,6 +1717,7 @@ async function postAdmittedChat(
     return NextResponse.json({
       ok: false,
       code: "unsupported_saved_model",
+      harness: binding.harness,
       error: "The saved model selection cannot be applied by this runtime.",
       desiredModel,
       modelApplicationState: "rejected",
@@ -3311,6 +1737,7 @@ async function postAdmittedChat(
       return NextResponse.json({
         ok: false,
         code: "unroutable_opus5_selection",
+        harness: binding.harness,
         error: "This Claude Code install can no longer route Claude Opus 5, so the turn was not run.",
         desiredModel,
         modelApplicationState: "rejected",
@@ -3340,12 +1767,29 @@ async function postAdmittedChat(
   const agyInventoryModels = agySelectedModel
     ? (await listAgyModelInventory(body.familiarId, { staleOk: true }).catch(() => null))?.models
     : undefined;
+  // Claude Code, Codex and Copilot report each model's own reasoning levels.
+  // A turn validates against the list the composer was offered (the model
+  // state route records it); only a turn that asks for a level before any list
+  // exists runs discovery here, and a failure leaves the fixed fallbacks.
+  const effortReportingHarness = !sshRuntime &&
+    (binding.harness === "claude" || binding.harness === "codex" || binding.harness === "copilot");
+  const requestsReasoningLevel = Boolean(
+    typeof body.reasoningEffort === "string" ||
+    (body.modelControls && typeof body.modelControls === "object" &&
+      ("reasoning" in body.modelControls || "performance" in body.modelControls)),
+  );
+  const effortInventoryModels = effortReportingHarness
+    ? lastReportedRuntimeModels(binding.harness, body.familiarId) ??
+      (requestsReasoningLevel
+        ? (await listRuntimeModelInventory(binding.harness, body.familiarId).catch(() => null))?.models
+        : undefined)
+    : undefined;
   // Controls are negotiated after model resolution and before any prompt or
   // argv is built. A native Hermes control is available only for its verified
   // Responses API transport; the CLI path must fail closed rather than quietly
   // turning a provider setting into prompt prose.
   const controlCapabilities = withForwardableRuntimeCliControls(
-    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels })
+    modelControlCapabilities(binding.harness, desiredModel, { models: agyInventoryModels ?? effortInventoryModels })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     forwardableControlParameters,
   );
@@ -3374,6 +1818,14 @@ async function postAdmittedChat(
     codexReasoningForwardingEnabled || copilotReasoningForwardingEnabled
       ? controlValidation.values.reasoning ?? null
       : null;
+  const forwardClaudeEffort = controlCapabilities.some(
+    (capability) => capability.parameter === CLAUDE_EFFORT_CONTROL_PARAMETER,
+  ) ? controlValidation.values.reasoning ?? null : null;
+  // Set on the launch environment only for an explicit, validated pick; Auto
+  // leaves Claude Code on its own setting (including one the person exported).
+  if (forwardClaudeEffort && claudeEffortForwardingEnabled && localRuntimePlan) {
+    localRuntimePlan.env[CLAUDE_EFFORT_CONTROL_PARAMETER] = forwardClaudeEffort;
+  }
   const promptModelControls = promptOnlyModelControls(controlCapabilities, controlValidation.values);
   const appliedModelControlValues = appliedModelControls(controlCapabilities, controlValidation.values);
   const hermesReasoningEffort = controlCapabilities.some(
@@ -3399,6 +1851,21 @@ async function postAdmittedChat(
     return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  // What a refused action fell in, and this familiar's access there (#7104).
+  const refusalContext = (runtime: { runsCommands: boolean } = { runsCommands: true }): RefusalContext => ({
+    permissionMode: body.permissionMode === "read" ? "read" : "full",
+    runsCommands: runtime.runsCommands,
+    cwd,
+    covenRoot: covenHome(),
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      root: project.root,
+      access: accessibleProjects.find((entry) => entry.project.id === project.id)?.access ?? null,
+      // Grants refuse Write here, so a refusal never offers it (#7104).
+      privateState: overlapsCavePrivateState(project.root),
+    })),
+  });
   const assertLaunchFoldersUnchanged = async () => {
     // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
     // access lost or narrowed to Read since the claim refuses this start.
@@ -3472,6 +1939,11 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        // Full access passes no sandbox to Codex, so Codex keeps its own and
+        // the familiar is told so (#6824). Nothing passed to Codex changes.
+        ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
+          ? { runtimeLimits: [CODEX_SANDBOX_BOUNDARY] }
+          : {}),
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths
   // outside the granted roots. Never blocks the stream — violations surface
@@ -3557,55 +2029,52 @@ async function postAdmittedChat(
         body.mentionedFilesRoot,
       )
     : [];
-  const dailyMemoryContext = metaRun
-    ? null
-    : await readFamiliarDailyMemoryStartupContext(
+  const skipKnowledgeVault = body.origin === "enhance";
+  const dailyMemoryPromise = metaRun
+    ? Promise.resolve(null)
+    : readFamiliarDailyMemoryStartupContext(
         resolvedFamiliarWorkspace,
       );
+  const knowledgeVaultEntriesPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : readKnowledgeVaultForPrompt(body.familiarId);
+  const knowledgeVaultCollectionsPromise = skipKnowledgeVault
+    ? Promise.resolve([])
+    : listCollections();
+  // Project sources — the project's shared familiar knowledge base. Only a
+  // familiar holding Full (write) access to this chat's project receives
+  // them; Read access or no grant gets nothing, matching the API route's
+  // "project-sources" surface. Skipped for `enhance` like the vault.
+  const projectSourcesProject = authorizedProjectId
+    ? projects.find((project) => project.id === authorizedProjectId)
+    : undefined;
+  const projectSourcesPromise =
+    skipKnowledgeVault || !projectSourcesProject || !canUseProjectSources(primaryProjectAccess)
+      ? Promise.resolve([])
+      : listProjectSources(projectSourcesProject.id).catch((error) => {
+          console.warn("[chat/send] could not read project sources:", error instanceof Error ? error.message : error);
+          return [];
+        });
+  const familiarContract =
+    body.sessionId || body.origin === "enhance"
+      ? { block: null, loaded: [], clamped: [] }
+      : await buildFamiliarContractContext(body.familiarId);
+  const [
+    dailyMemoryContext,
+    knowledgeVaultEntries,
+    knowledgeVaultCollections,
+    projectSourcesForPrompt,
+  ] = await Promise.all([
+    dailyMemoryPromise,
+    knowledgeVaultEntriesPromise,
+    knowledgeVaultCollectionsPromise,
+    projectSourcesPromise,
+  ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
   const operatorProfileContext = body.sessionId
     ? null
     : buildOperatorProfileContext(config.profile);
-  // Knowledge Vault — curated, cross-harness reference knowledge, separate from
-  // memory. Injected here so every harness (claude/codex/hermes/openclaw) that
-  // consumes `harnessPrompt` below receives the same authoritative context.
-  //
-  // Except for `enhance`: that origin is the one-shot utility lane (prompt
-  // enhance, reply recommendation, gh review draft, thread reflection). Those
-  // runs are self-contained — their whole input is in the prompt — so curated
-  // repo reference material is pure ballast. It actively corrupted the thread
-  // self-report signal: reflection runs inherited the vault and then rated
-  // their OWN view as `critical` context pressure ("the actual exchange is
-  // truncated while a very large knowledge vault dominates the context"),
-  // reporting pressure that the thread being judged never had.
-  const skipKnowledgeVault = body.origin === "enhance";
-  const knowledgeVaultEntries = skipKnowledgeVault
-    ? []
-    : await readKnowledgeVaultForPrompt(body.familiarId);
-  const knowledgeVaultCollections = skipKnowledgeVault ? [] : await listCollections();
-
-  // Familiar Contract — SOUL.md / IDENTITY.md from the familiar's own workspace.
-  // The identity canon injected on every turn asserts these files define the
-  // familiar; until cave-gw3iq chat never actually loaded them, so the claim was
-  // unbacked in the one surface users spend most of their time in.
-  //
-  // New sessions only, matching the operator profile: a resumed conversation
-  // already carries the block in its transcript, and re-sending several KB of
-  // identity prose on every turn is exactly the imbalance this fix is meant to
-  // correct — not to invert.
-  //
-  // `enhance` is skipped for the same reason it skips the Knowledge Vault: that
-  // origin is the one-shot utility lane (prompt enhance, reply recommendation,
-  // gh review draft, thread reflection), whose entire input is already in the
-  // prompt. Persona prose there is pure ballast.
-  //
-  // MEMORY.md is deliberately excluded — see FamiliarContractBlockOptions. Chat
-  // already injects today's daily memory as its own startup-context block.
-  const familiarContract =
-    body.sessionId || body.origin === "enhance"
-      ? { block: null, loaded: [], clamped: [] }
-      : await buildFamiliarContractContext(body.familiarId);
   const familiarContractBlock = familiarContract.block;
 
   // Reuse the task card already loaded to authorize this reserved handoff.
@@ -3621,24 +2090,31 @@ async function postAdmittedChat(
         // applied outermost and therefore still leads the assembled prompt.
         buildPromptWithFamiliarContract(
           buildTaskAwarePrompt(
-            buildPromptWithKnowledgeVault(
-              buildPromptWithFamiliarStartupContext(
-                appendMentionedFilesBlock(
-                  buildPromptWithResponseControls(
-                    buildPromptWithAttachments(promptText, attachments, {
-                      imagesSupported,
-                      filesSupported: imagesSupported,
-                      attachmentFilePaths,
-                    }),
-                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
-                    { origin: generationOrigin },
+            buildPromptWithProjectSources(
+              buildPromptWithKnowledgeVault(
+                buildPromptWithFamiliarStartupContext(
+                  appendMentionedFilesBlock(
+                    buildPromptWithResponseControls(
+                      buildPromptWithAttachments(promptText, attachments, {
+                        imagesSupported,
+                        filesSupported: imagesSupported,
+                        attachmentFilePaths,
+                      }),
+                      { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
+                      { origin: generationOrigin },
+                    ),
+                    mentionedFiles,
                   ),
-                  mentionedFiles,
+                  [operatorProfileContext, dailyMemoryContext],
                 ),
-                [operatorProfileContext, dailyMemoryContext],
+                knowledgeVaultEntries,
+                knowledgeVaultCollections,
               ),
-              knowledgeVaultEntries,
-              knowledgeVaultCollections,
+              {
+                projectName: projectSourcesProject?.name ?? "",
+                access: primaryProjectAccess,
+                sources: projectSourcesForPrompt,
+              },
             ),
             taskContext,
           ),
@@ -3784,6 +2260,29 @@ async function postAdmittedChat(
           : "A granted folder is unavailable. Review project access and retry before writing." }, { status: 409 });
     }
   }
+  const consent = existingConversation?.replyRetention;
+  const retainReply = !sshRuntime && !metaRun && localRuntimePlan?.runner === "coven" &&
+    !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
+    await probeCovenCapability(covenRunSupportsReplyRetention);
+  const warmCovenStreamEligible =
+    warmHarnessWorkersEnabled() &&
+    !sshRuntime &&
+    !metaRun &&
+    !retainReply &&
+    localRuntimePlan?.runner === "coven" &&
+    isWarmStreamInputHarness(binding.harness) &&
+    await probeCovenCapability(covenRunSupportsStreamJsonInput);
+  const warmCodexAppServerEligible =
+    warmCodexAppServerEnabled() &&
+    codexDirect &&
+    !sshRuntime &&
+    !metaRun &&
+    localRuntimePlan?.runner === "codex" &&
+    await codexSupportsAppServerStdio({
+      command: localRuntimePlan.command,
+      fixedArgs: localRuntimePlan.fixedArgs,
+      env: localRuntimePlan.env,
+    });
   const forwardPermission =
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
@@ -4008,6 +2507,7 @@ async function postAdmittedChat(
       });
     }
     const a = ["run", binding.harness, "--stream-json"];
+    if (retainReply) a.push("--retain-final-reply");
     if (resumeSessionId) a.push("--continue", resumeSessionId);
     if (forwardModel) a.push("--model", forwardModel);
     // Enforce Read-only by mapping to the harness's native sandbox flag via
@@ -4214,7 +2714,13 @@ async function postAdmittedChat(
           id === "runtime-process" ||
           id === "runtime-launch-diagnostics" ||
           id === "runtime-grants" ||
+          id === "model-replaced" ||
           id === "runtime-write-denied" ||
+          // Why a run ended early, and what it used outside the chat's
+          // folders, still matter after a reload (#7104).
+          id === "harness-stopped" ||
+          id === "boundary-sentinel" ||
+          id === "boundary-private" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
         ) {
@@ -4245,6 +2751,8 @@ async function postAdmittedChat(
       };
 
       push({ kind: "user", text: promptText });
+      const replacement = modelReplacementMessage(modelState);
+      if (replacement) pushProgress("model-replaced", "Model changed", "notice", replacement);
       if (omittedGrantCount > 0) {
         pushProgress(
           "runtime-grants",
@@ -4319,6 +2827,9 @@ async function postAdmittedChat(
       // Track the native attempt independently of body.sessionId, which stays
       // Cave's stable identity. In particular, a seeded discussion must accept
       // the first native announcement rather than persisting its Cave UUID.
+      // A resumed chat can already have a display or harness session ID.
+      // Only this launch's Coven init frame identifies its ledger record.
+      let replyLaunchId: string | null | undefined;
       let sessionId: string | null = freshNativeSessionRequired ? null : resumeTarget;
       // Grok's end frame still carries the native session id, which
       // may change when an access-mode switch starts a fresh native session.
@@ -4337,9 +2848,23 @@ async function postAdmittedChat(
       // resumed turn; per-step usage is not. Sum the steps for this turn.
       let agyTurnUsage: TurnUsage | undefined;
       let agyFailure: AgyFailureKind | null = null;
+      // What AGY refused, read from its refused calls (#7104). A deny rule
+      // (Explore) never reaches `denied_actions`, so the calls are the record.
+      const agyRefusedCalls: ReportedRefusal[] = [];
+      // AGY reports DONE, with no output, for calls a refusal in the same
+      // batch cut short. Such a call counts as done once AGY takes its next
+      // step; a turn the refusal ended leaves it unconfirmed.
+      let agyQuietEnds: string[] = [];
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
-      let agyRefusedAction = false;
+      let agyRefusalTitle: string | null = null;
+      // Calls Codex's sandbox (#6824) or OpenCode's own permissions refused
+      // this turn (#7104), shown once at its end.
+      const runtimeRefusedCalls: ReportedRefusal[] = [];
+      const noteCodexRefusal = (tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string }) => {
+        const refused = codexReportedRefusal(tool, { fullAccess: body.permissionMode !== "read" });
+        if (refused) runtimeRefusedCalls.push(refused);
+      };
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -4404,7 +2929,7 @@ async function postAdmittedChat(
       // actually ran. Downstream it suppresses the empty-output diagnostic
       // (a never-launched CLI must not be diagnosed as "installed but not
       // authenticated") and skips persisting a fabricated assistant turn.
-      let launchFailure: { code: string; message: string } | null = null;
+      let launchFailure: { code: string; message: string; fix?: "update-coven" } | null = null;
       // A Coven-backed child can exit non-zero before it writes even one
       // stream frame. Defer classifying that condition until all buffered
       // stdout has passed through the more-specific adapter failure parser.
@@ -4414,10 +2939,10 @@ async function postAdmittedChat(
       // adapter has already supplied a successful structured result; that
       // completed assistant response remains authoritative for this attempt.
       let covenCompletedSuccessfulResult = false;
-      // Grok Build is launched directly. Its initial interactive sign-in
-      // failure can exit non-zero without emitting stdout or stderr, so retain
-      // the child outcome until buffered stream text has been fully decoded.
-      let grokProcessFailed = false;
+      // Grok Build is launched directly. It can exit non-zero without emitting
+      // stdout or stderr, so retain how it ended until buffered stream text
+      // has been fully decoded.
+      let grokProcessFailed: { exitCode: number | null; emittedDiagnostic: boolean; reason: RuntimeProcessFailureReason } | null = null;
       // Coven can send adapter startup failures through stdout, where Codex's
       // transcript filter intentionally suppresses pre-assistant noise. Keep
       // only the classified, fixed remediation so those failures cannot fall
@@ -4567,6 +3092,19 @@ async function postAdmittedChat(
       };
       const recordUsageLimit = (text: unknown) => {
         recordUsageLimitKind(parseHarnessUsageLimit(text, binding.harness)?.kind);
+      };
+      // Claude Code also delivers "Not logged in · Please run /login" as
+      // CLI-authored assistant text (#7201). Cave answers that with its own
+      // sign-in card, so the notice is never part of the reply. Call this only
+      // for `<synthetic>` text: a model that writes those words is a reply.
+      let claudeSignInNotice = false;
+      const withholdSyntheticNotice = (text: string): boolean => {
+        recordUsageLimit(text);
+        const kind = parseHarnessAuthFailure(text, binding.harness)?.kind;
+        if (!kind) return false;
+        recordRuntimeAuthKind(kind);
+        claudeSignInNotice = true;
+        return true;
       };
       // Some harnesses (notably codex) route their error output through
       // stdout, where the AssistantFilter discards it. Capture any stdout
@@ -5060,7 +3598,10 @@ async function postAdmittedChat(
                 costUsd: parseCostUsd(event.totalCostUsd),
               };
               // Provider error frames are untrusted structured payloads; keep
-              // their values out of transcript diagnostics.
+              // their values out of transcript diagnostics, and only the
+              // verdict on what failed (#7104).
+              recordRuntimeAuthKind(parseHarnessAuthFailure(event.message, binding.harness)?.kind);
+              recordUsageLimit(event.message);
               recordStdoutErrorTail("Grok Build returned a structured error", true);
               return;
             case "tool_request":
@@ -5132,6 +3673,15 @@ async function postAdmittedChat(
       // values are untrusted: tool output goes only to tool bubbles, and an
       // error string is reduced to a fixed category, never shown verbatim.
       const MAX_AGY_FRAME_CHARS = 512 * 1024;
+      // Calls AGY finished with no output count as done once AGY moves on.
+      const flushAgyQuietEnds = () => {
+        for (const id of agyQuietEnds) {
+          const ended = toolTracker.envelopeToolResult(id, "", false);
+          if (ended) push({ kind: "tool_use", ...ended });
+        }
+        agyQuietEnds = [];
+      };
+
       const handleAgyLine = (line: string) => {
         if (line.length > MAX_AGY_FRAME_CHARS || !line.trimStart().startsWith("{")) {
           recordStdoutErrorTail("Antigravity CLI wrote an unframed line", true);
@@ -5153,6 +3703,7 @@ async function postAdmittedChat(
               }
               break;
             case "text":
+              flushAgyQuietEnds();
               assistantText += event.text;
               push({ kind: "assistant_chunk", text: event.text });
               break;
@@ -5170,11 +3721,18 @@ async function postAdmittedChat(
               break;
             }
             case "tool_end": {
-              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
+              const refused = event.isError ? agyRefusedCall(event.name, event.input, event.output) : null;
+              if (refused) agyRefusedCalls.push(refused);
+              if (!event.isError && event.output == null && toolTracker.hasOpenEnvelopeCall(event.id)) {
+                agyQuietEnds.push(event.id);
+                break;
+              }
+              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError, refused ? "rejected" : undefined);
               if (ended) push({ kind: "tool_use", ...ended });
               break;
             }
             case "step_usage":
+              flushAgyQuietEnds();
               agyTurnUsage = addAgyUsage(agyTurnUsage, event.usage);
               break;
             case "result": {
@@ -5191,13 +3749,31 @@ async function postAdmittedChat(
                 // the summed step usage is this turn's.
                 usage: agyTurnUsage,
               };
-              const notice = agyDeniedActionsNotice(
-                event.deniedActions,
-                body.permissionMode === "read" ? "read" : "full",
+              const reported: ReportedRefusal[] = agyRefusedCalls.length
+                ? agyRefusedCalls
+                : event.deniedActions.map((entry) => ({ operation: agyActionOperation(entry.action) }));
+              const refusal = turnRefusal(
+                runtimeDisplayLabel(binding.harness),
+                reported,
+                // AGY runs no shell commands in Cave in any mode.
+                refusalContext({ runsCommands: false }),
+                { ended: !assistantText.trim() },
               );
-              if (notice) {
-                agyRefusedAction = true;
-                pushProgress("agy-permission", notice, "notice");
+              if (refusal) {
+                // The calls in the refused batch may not have run.
+                for (const id of agyQuietEnds) {
+                  const unconfirmed = toolTracker.envelopeToolUnconfirmed(id, AGY_UNCONFIRMED_CALL_NOTE);
+                  if (unconfirmed) push({ kind: "tool_use", ...unconfirmed });
+                }
+                agyQuietEnds = [];
+                // Name the action and the project, never the path (#7104, #6356).
+                const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+                agyRefusalTitle = copy.title;
+                const message = `${copy.title}. ${copy.body}`;
+                pushProgress("agy-permission", copy.title, "error", message);
+                push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+              } else {
+                flushAgyQuietEnds();
               }
               if (!event.ok && event.failure !== "interrupted") {
                 recordStdoutErrorTail("Antigravity CLI returned an error result", true);
@@ -5239,7 +3815,12 @@ async function postAdmittedChat(
         }
         // Structured JSON supplies a protocol boundary, so this known CLI
         // control line cannot be mistaken for assistant content.
-        if (/^permission requested\b[\s\S]*\bauto-rejecting\b/i.test(plainText.trim())) return;
+        // It is the runtime's record of a refusal, which the turn's card names.
+        const refusedByOpenCode = openCodeReportedRefusal(plainText);
+        if (refusedByOpenCode) {
+          runtimeRefusedCalls.push(refusedByOpenCode);
+          return;
+        }
         // Current OpenCode writes this human-oriented permission control
         // notice to stdout even in `--format json` mode before it rejects the
         // request. It is neither an event nor assistant output; parsing it as
@@ -5287,6 +3868,8 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
+              ev.durationMs,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -5319,6 +3902,7 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -5343,6 +3927,7 @@ async function postAdmittedChat(
             // "model unavailable": the id was accepted, the plan is spent.
             const openCodeUsageLimit = parseHarnessUsageLimit(ev.message, binding.harness);
             recordUsageLimitKind(openCodeUsageLimit?.kind);
+            recordRuntimeAuthKind(parseHarnessAuthFailure(ev.message, binding.harness)?.kind);
             if (!openCodeUsageLimit) {
               openCodeModelRejected ||= modelRejectionInError(ev.message);
             }
@@ -5460,6 +4045,7 @@ async function postAdmittedChat(
             if (started) push({ kind: "tool_use", ...started });
             const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
             if (ended) push({ kind: "tool_use", ...ended });
+            noteCodexRefusal(event);
             return;
           }
           case "failure": {
@@ -5591,17 +4177,34 @@ async function postAdmittedChat(
             // Coven may synthesize system.init with the forwarded model before
             // launching the downstream harness. Only the validated native
             // assistant envelope below establishes its reported model.
+            if (!sshRuntime && localRuntimePlan?.runner === "coven" && ev.type === "system" && ev.subtype === "init") {
+              replyLaunchId = typeof ev.session_id === "string" && (replyLaunchId === undefined || replyLaunchId === ev.session_id)
+                ? ev.session_id : null;
+            }
             if (ev.session_id && !sessionId) {
               // Same contract as announceSession (stable-id announce, default
               // title, first-turn stub) for the stream-json protocol path.
               announceSession(ev.session_id);
             }
             if (ev.type === "result") {
+              // Claude reports a refused call as a plain error first, and names
+              // it only here (#7104).
+              if (binding.harness === "claude") {
+                for (const id of claudeRefusedCallIds(ev)) {
+                  const refusedCall = toolTracker.envelopeToolRefused(id);
+                  if (refusedCall) push({ kind: "tool_use", ...refusedCall });
+                }
+              }
               if (binding.harness === "claude" && countClaudeWriteDenials(ev) > 0 && !claudeWriteDenied) {
                 claudeWriteDenied = true;
-                const message = "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
-                pushProgress("runtime-write-denied", "Write blocked by runtime permissions", "error", message);
-                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness });
+                // Name the action and the project, never the path (#7104, #6356).
+                const refusal = turnRefusal(runtimeDisplayLabel("claude"), claudeReportedRefusals(ev), refusalContext(), { ended: false });
+                const copy = refusal ? refusalCopy(refusal, binding.display_name?.trim() || body.familiarId) : null;
+                const message = copy
+                  ? `${copy.title}. ${copy.body}`
+                  : "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
+                pushProgress("runtime-write-denied", copy?.title ?? "Write blocked by runtime permissions", "error", message);
+                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness, ...(refusal ? { refusal } : {}) });
               }
               const scopeRefusal = writeScopeFile && ev.is_error === true ? claudeWriteScopeRefusal(ev.error) : null;
               if (scopeRefusal) {
@@ -5715,8 +4318,8 @@ async function postAdmittedChat(
                   syntheticEnvelope = true;
                   continue;
                 }
-                if (claudeEvent.kind === "text" && syntheticEnvelope) {
-                  recordUsageLimit(claudeEvent.text);
+                if (claudeEvent.kind === "text" && syntheticEnvelope && withholdSyntheticNotice(claudeEvent.text)) {
+                  continue;
                 }
                 if (claudeEvent.kind === "model") {
                   responseMetadata.runtimeIdentity = withReportedRuntimeModel(
@@ -5768,7 +4371,7 @@ async function postAdmittedChat(
               }
               const synthetic = isSyntheticClaudeEnvelope(ev);
               for (const text of parseClaudeTextOnlyEnvelope(ev)) {
-                if (synthetic) recordUsageLimit(text);
+                if (synthetic && withholdSyntheticNotice(text)) continue;
                 assistantText += text;
                 push({ kind: "assistant_chunk", text });
               }
@@ -5846,9 +4449,20 @@ async function postAdmittedChat(
       // run as user-cancelled. A bare transport abort no longer kills — the
       // turn finishes and persists, bounded by the detach cap.
       let currentChild: ReturnType<typeof spawn> | null = null;
+      let currentWarmWorker: WarmHarnessWorker | null = null;
+      let currentCodexWarmWorker: CodexAppServerWorker | null = null;
+      let codexAppServerFallbackUsed = false;
       let currentHermesAbort: AbortController | null = null;
       const killCurrentChild = () => {
         try {
+          if (currentWarmWorker) {
+            getSharedHarnessWorkerPool().destroy(currentWarmWorker, true);
+            currentWarmWorker = null;
+          }
+          if (currentCodexWarmWorker) {
+            getSharedCodexAppServerPool().destroy(currentCodexWarmWorker, true);
+            currentCodexWarmWorker = null;
+          }
           currentChild?.kill("SIGTERM");
           currentHermesAbort?.abort();
         } catch {
@@ -6044,7 +4658,7 @@ async function postAdmittedChat(
                 // original value would bypass the shared result decoder.
                 const rawOutput = flattenToolResultContent(safeOutput);
                 const output = rawOutput === undefined ? undefined : redactSecretText(rawOutput);
-                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError);
+                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError, event.outcome);
                 if (toolEv) push({ kind: "tool_use", ...toolEv });
                 return false;
               }
@@ -6234,6 +4848,7 @@ async function postAdmittedChat(
               message: launchError,
             });
           };
+          let handledByWarmWorker = false;
           let child:
             | ChildProcessWithoutNullStreams
             | ChildProcessByStdio<null, Readable, Readable>
@@ -6317,7 +4932,9 @@ async function postAdmittedChat(
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
                   launchFailure = { code: "scoped_write_unavailable",
-                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled) };
+                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled),
+                    // Too old to forward permissions: updating Coven clears it (#7104).
+                    ...(permissionForwardingEnabled ? {} : { fix: "update-coven" as const }) };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
                   push({ kind: "error", ...launchFailure, harness: binding.harness });
@@ -6328,7 +4945,58 @@ async function postAdmittedChat(
                     command: localPlan.command,
                     args: [...localPlan.fixedArgs, ...spawnArgs],
                   };
+                let launcher: ReturnType<typeof createCodexKeyLauncher> | undefined;
                 try {
+                  let launchEnv = localPlan.env;
+                  if (inferencePlan.route.id === `native:pinned:${binding.harness}`) {
+                    // Vault also supplies granted variables to ordinary harness launches.
+                    // An explicit runtime sign-in must leave credential selection to
+                    // the saved runtime account when both sources are present.
+                    launchEnv = { ...localPlan.env };
+                    if (binding.harness === "codex") {
+                      delete launchEnv.CODEX_API_KEY;
+                      delete launchEnv.OPENAI_API_KEY;
+                    } else if (binding.harness === "claude") {
+                      delete launchEnv.ANTHROPIC_API_KEY;
+                    }
+                  }
+                  if (localCodexKey || localClaudeKey) {
+                    if (localPlan.runner !== (directCodexKey ? "codex" : "coven")) {
+                      launchFailure = { code: "inference_route_unavailable", message: "The selected API key is unavailable on this runtime." };
+                      result.is_error = true;
+                      push({ kind: "error", ...launchFailure, harness: binding.harness });
+                      return null;
+                    }
+                    const vaultKey = localCodexKey ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
+                    const entry = loadVaultMap(true)[vaultKey];
+                    const key = entry && isVaultKeyGrantedTo(entry, body.familiarId)
+                      ? resolveVaultManagedSecret(vaultKey, entry)?.trim()
+                      : undefined;
+                    if (!key) {
+                      launchFailure = {
+                        code: "harness_auth_configuration_required",
+                        message: "Set the selected API key in Vault and grant this familiar access before retrying.",
+                      };
+                      result.is_error = true;
+                      push({ kind: "error", ...launchFailure, harness: binding.harness });
+                      return null;
+                    }
+                    if (localCodexKey) {
+                      launchEnv = {
+                        ...localPlan.env,
+                        CODEX_API_KEY: key,
+                        OPENAI_BASE_URL: codexKeyBaseUrl,
+                      };
+                      if (wrappedCodexKey && codexDirectLaunch) {
+                        launcher = createCodexKeyLauncher(codexDirectLaunch.command, codexDirectLaunch.fixedArgs);
+                        launchEnv.PATH = launcher.directory + ":" + (launchEnv.PATH ?? "");
+                      } else {
+                        command.args = [...localPlan.fixedArgs, ...codexKeyConfigArgs, ...spawnArgs];
+                      }
+                    } else {
+                      launchEnv = claudeApiKeyEnvironment(localPlan.env, key);
+                    }
+                  }
                   const spawnOptions = {
                     // Spawn IN the familiar's workspace when no project root was
                     // supplied, so coven's project-root resolver picks that dir as
@@ -6336,18 +5004,415 @@ async function postAdmittedChat(
                     // from the familiar's home. When a project root IS supplied,
                     // honor that instead.
                     cwd: localPlan.cwd ?? cwd,
-                    env: localPlan.env,
+                    env: launchEnv,
                     shell: false,
                     // The sidecar runs without a console (CREATE_NO_WINDOW), so
                     // a console-subsystem child would be given a fresh, visible
                     // one. Every research familiar step spawns through here.
                     windowsHide: true,
                   } as const;
+                  if (warmCodexAppServerEligible && !codexAppServerFallbackUsed && codexDirect) {
+                    handledByWarmWorker = true;
+                    const pool = getSharedCodexAppServerPool();
+                    const configArgs = [
+                      ...(localCodexKey && !wrappedCodexKey ? codexKeyConfigArgs : []),
+                      ...(localCodexConfigArgs ?? []),
+                    ];
+                    const permissionMode: "read" | "full" = body.permissionMode === "read" ? "read" : "full";
+                    const policyKey = buildCodexAppServerPolicyKey({
+                      harness: binding.harness,
+                      familiarId: body.familiarId,
+                      cwd: spawnOptions.cwd,
+                      command: localPlan.command,
+                      fixedArgs: localPlan.fixedArgs,
+                      configArgs,
+                      permissionMode,
+                      grantDirs,
+                      runtimeAccessFingerprint,
+                      env: launchEnv,
+                    });
+                    const resumeThreadId =
+                      spawnArgs[0] === "exec" && spawnArgs[1] === "resume" && typeof spawnArgs[2] === "string"
+                        ? spawnArgs[2]
+                        : null;
+                    const conversationKeys = [
+                      body.sessionId,
+                      existingConversation?.harnessSessionId,
+                      codexSessionId,
+                      sessionId,
+                    ];
+                    if (freshNativeSessionRequired || !resumeThreadId) {
+                      pool.evictKeys(conversationKeys, false);
+                    }
+                    const turnParams = {
+                      prompt: apiPrompt,
+                      resumeThreadId,
+                      cwd: spawnOptions.cwd,
+                      model: codexDirectLaunchModel ?? null,
+                      effort: forwardReasoning ?? null,
+                      readOnly: permissionMode === "read",
+                      grantDirs,
+                    };
+                    const handleCodexWarmStderr = (data: Buffer) => {
+                      const text = stripAnsi(data.toString("utf8"));
+                      if (RESUME_ERR_RE.test(text)) resumeFailed = true;
+                      for (const line of text.split(/\r?\n/)) {
+                        const trimmed = line.trim();
+                        if (!trimmed) continue;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
+                        recordUsageLimit(trimmed);
+                        stderrTail.push(trimmed);
+                        if (stderrTail.length > STDERR_KEEP) stderrTail.shift();
+                      }
+                    };
+                    const turnCallbacks = {
+                      onSession: (threadId: string) => {
+                        codexSessionId = threadId;
+                        if (!sessionId) announceSession(threadId);
+                      },
+                      onTextDelta: (delta: string) => {
+                        assistantText += delta;
+                        push({ kind: "assistant_chunk", text: delta });
+                      },
+                      onReasoning: (event: { id: string; phase: "running" | "complete"; text: string }) => {
+                        observeReasoning(event);
+                      },
+                      onToolStart: (event: { id: string; name: string; input: unknown }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const input = formatToolInputValue(event.input);
+                        const started = toolTracker.envelopeToolStart(event.id, event.name, input, assistantText.length);
+                        if (started) push({ kind: "tool_use", ...started });
+                        else {
+                          const updated = toolTracker.envelopeToolInput(event.id, input);
+                          if (updated) push({ kind: "tool_use", ...updated });
+                        }
+                        const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
+                        if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
+                      },
+                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" }) => {
+                        boundarySentinel?.observe(event.name, event.input);
+                        const started = toolTracker.envelopeToolUse(
+                          event.id,
+                          event.name,
+                          formatToolInputValue(event.input),
+                          assistantText.length,
+                        );
+                        if (started) push({ kind: "tool_use", ...started });
+                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
+                        if (ended) push({ kind: "tool_use", ...ended });
+                        noteCodexRefusal(event);
+                      },
+                      onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => {
+                        result = { ...result, usage: parseStreamJsonUsage(usage) };
+                      },
+                      onFailure: (message: string) => {
+                        if (RESUME_ERR_RE.test(message)) resumeFailed = true;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(message, binding.harness)?.kind);
+                        recordUsageLimit(message);
+                        result = { ...result, is_error: true };
+                        recordStdoutErrorTail("Codex reported a failure event", true);
+                      },
+                      onStderr: handleCodexWarmStderr,
+                    };
+                    const onCodexAbort = () => {
+                      armDetachKill();
+                    };
+                    req.signal.addEventListener("abort", onCodexAbort, { once: true });
+                    void (async () => {
+                      let fallBackToExec = false;
+                      try {
+                        let worker: CodexAppServerWorker | null = null;
+                        if (!freshNativeSessionRequired && resumeThreadId) {
+                          worker = pool.checkout(conversationKeys, policyKey);
+                        }
+                        if (worker) {
+                          currentCodexWarmWorker = worker;
+                          currentChild = worker.child;
+                          const warmOutcome = await worker.runTurn(turnParams, turnCallbacks);
+                          if (!warmOutcome.completed && !warmOutcome.receivedAnyOutput && !runHandle.stopRequested) {
+                            pool.destroy(worker, true);
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            worker = null;
+                          } else {
+                            if (warmOutcome.durationMs !== undefined) result.duration_ms = warmOutcome.durationMs;
+                            if (warmOutcome.completed && !result.is_error && !runHandle.stopRequested && !resumeFailed && !worker.isClosed) {
+                              pool.park(worker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                              pushProgress("harness-start", `${binding.harness} warm turn finished`, "done", undefined, Date.now() - attemptStartedAt);
+                            } else {
+                              if (!warmOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                              pool.destroy(worker, true);
+                              pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                            }
+                            if (currentCodexWarmWorker === worker) currentCodexWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            return;
+                          }
+                        }
+
+                        // Cold miss: spawn a persistent `codex app-server --stdio` worker.
+                        let freshWorker: CodexAppServerWorker;
+                        try {
+                          freshWorker = pool.spawnWorker({
+                            command: localPlan.command,
+                            fixedArgs: localPlan.fixedArgs,
+                            configArgs,
+                            cwd: spawnOptions.cwd,
+                            env: launchEnv,
+                            policyKey,
+                            launcherCleanup: launcher?.cleanup,
+                          });
+                        } catch {
+                          launcher?.cleanup();
+                          fallBackToExec = true;
+                          return;
+                        }
+                        currentCodexWarmWorker = freshWorker;
+                        currentChild = freshWorker.child;
+                        const coldOutcome = await freshWorker.runTurn(turnParams, turnCallbacks);
+                        if (!coldOutcome.completed && !coldOutcome.receivedAnyOutput && !runHandle.stopRequested && !resumeFailed) {
+                          // Fail-closed: if app-server init/RPC failed before emitting
+                          // any output, transparently fall back to `codex exec --json`.
+                          pool.destroy(freshWorker, true);
+                          if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                          if (currentChild === freshWorker.child) currentChild = null;
+                          fallBackToExec = true;
+                          return;
+                        }
+                        if (coldOutcome.durationMs !== undefined) result.duration_ms = coldOutcome.durationMs;
+                        if (
+                          coldOutcome.completed &&
+                          !result.is_error &&
+                          !runHandle.stopRequested &&
+                          !resumeFailed &&
+                          !freshWorker.isClosed &&
+                          Boolean(body.sessionId || codexSessionId || sessionId || existingConversation?.harnessSessionId)
+                        ) {
+                          pool.park(freshWorker, [body.sessionId, codexSessionId, sessionId, existingConversation?.harnessSessionId]);
+                        } else {
+                          if (!coldOutcome.completed && !runHandle.stopRequested) result = { ...result, is_error: true };
+                          pool.destroy(freshWorker, true);
+                        }
+                        pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                        if (currentCodexWarmWorker === freshWorker) currentCodexWarmWorker = null;
+                        if (currentChild === freshWorker.child) currentChild = null;
+                      } finally {
+                        req.signal.removeEventListener("abort", onCodexAbort);
+                        if (fallBackToExec) {
+                          codexAppServerFallbackUsed = true;
+                          void runAttempt(spawnArgs, apiPrompt, true).then(resolve, resolve);
+                        } else {
+                          resolve();
+                        }
+                      }
+                    })();
+                    return null;
+                  }
+                  if (warmCovenStreamEligible && !openCodeDirect) {
+                    handledByWarmWorker = true;
+                    const pool = getSharedHarnessWorkerPool();
+                    const policyKey = buildWarmWorkerPolicyKey({
+                      harness: binding.harness,
+                      familiarId: body.familiarId,
+                      cwd: spawnOptions.cwd,
+                      command: localPlan.command,
+                      fixedArgs: localPlan.fixedArgs,
+                      model: forwardModel ?? null,
+                      speed: forwardSpeed ?? null,
+                      permission: forwardPermission ?? null,
+                      runtimeAccessFingerprint,
+                      addDirs: forwardAddDirs,
+                      writeScopeDigest: writeScopeFile?.digest ?? null,
+                      env: launchEnv,
+                    });
+                    const conversationKeys = [
+                      body.sessionId,
+                      existingConversation?.harnessSessionId,
+                      sessionId,
+                    ];
+                    if (freshNativeSessionRequired || !spawnArgs.includes("--continue")) {
+                      pool.evictKeys(conversationKeys, false);
+                    }
+                    const warmArgs = (() => {
+                      if (command.args.includes("--stream-json-input")) return [...command.args];
+                      const idx = command.args.indexOf("--stream-json");
+                      return idx < 0
+                        ? [...command.args]
+                        : [...command.args.slice(0, idx + 1), "--stream-json-input", ...command.args.slice(idx + 1)];
+                    })();
+                    const handleWarmStderr = (data: Buffer) => {
+                      const text = stripAnsi(data.toString("utf8"));
+                      if (writeScopeFile && !claudeScopeRefused) {
+                        claudeScopeStderr = (claudeScopeStderr + text).slice(-8192);
+                        const refusal = claudeWriteScopeRefusal(claudeScopeStderr);
+                        if (refusal) {
+                          claudeScopeRefused = true;
+                          launchFailure = refusal;
+                          result.is_error = true;
+                          pushProgress("runtime-write-scope", "Project write access unavailable", "error", refusal.message);
+                          push({ kind: "error", ...refusal, harness: binding.harness });
+                        }
+                      }
+                      if (RESUME_ERR_RE.test(text)) resumeFailed = true;
+                      if (!adapterConflict) adapterConflict = detectBuiltinAdapterConflict(text);
+                      for (const line of text.split(/\r?\n/)) {
+                        const trimmed = line.trim();
+                        if (!trimmed) continue;
+                        recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
+                        recordUsageLimit(trimmed);
+                        if (/(?:spawn\s+claude\s+ENOENT|claude:\s*command not found|command not found:\s*claude)/i.test(trimmed)) {
+                          claudeInnerLaunchMissing = true;
+                        }
+                      }
+                    };
+                    const onWarmAbort = () => {
+                      armDetachKill();
+                    };
+                    req.signal.addEventListener("abort", onWarmAbort, { once: true });
+                    void (async () => {
+                      try {
+                        let reused = false;
+                        let worker: WarmHarnessWorker | null = null;
+                        if (!freshNativeSessionRequired && spawnArgs.includes("--continue")) {
+                          worker = pool.checkout(conversationKeys, policyKey);
+                          if (worker) reused = true;
+                        }
+                        if (worker) {
+                          currentWarmWorker = worker;
+                          currentChild = worker.child;
+                          const warmOutcome = await worker.runTurn(apiPrompt, {
+                            onLine: handleLine,
+                            onStderr: handleWarmStderr,
+                          });
+                          if (!warmOutcome.completed && !warmOutcome.receivedAnyOutput && !runHandle.stopRequested) {
+                            // Dead/broken parked worker produced no output — transparently
+                            // evict and fall through to a fresh cold worker spawn below.
+                            pool.destroy(worker, true);
+                            if (currentWarmWorker === worker) currentWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            worker = null;
+                            reused = false;
+                          } else {
+                            const tail = assistantFilter.flush();
+                            if (tail) {
+                              assistantText += tail;
+                              push({ kind: "assistant_chunk", text: tail });
+                            }
+                            if (
+                              warmOutcome.completed &&
+                              !result.is_error &&
+                              !runHandle.stopRequested &&
+                              !claudeWriteDenied &&
+                              !claudeScopeRefused &&
+                              !resumeFailed &&
+                              !worker.isClosed
+                            ) {
+                              pool.park(worker, [body.sessionId, sessionId, existingConversation?.harnessSessionId]);
+                              pushProgress("harness-start", `${binding.harness} warm turn finished`, "done", undefined, Date.now() - attemptStartedAt);
+                            } else {
+                              if (binding.harness === "claude" && claudeInnerLaunchMissing) {
+                                const message = missingRunnerMessage("claude");
+                                result = { ...result, is_error: true };
+                                launchFailure ??= { code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message };
+                                push({ kind: "error", code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message });
+                              }
+                              covenBackedProcessFailed ||=
+                                !runHandle.stopRequested &&
+                                !covenCompletedSuccessfulResult &&
+                                typeof warmOutcome.exitCode === "number" &&
+                                warmOutcome.exitCode !== 0;
+                              if (covenBackedProcessFailed && typeof warmOutcome.exitCode === "number" && warmOutcome.exitCode !== 0) {
+                                covenBackedExitCode = warmOutcome.exitCode;
+                              }
+                              if (covenBackedProcessFailed) result = { ...result, is_error: true };
+                              pool.destroy(worker, true);
+                              pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                            }
+                            if (currentWarmWorker === worker) currentWarmWorker = null;
+                            if (currentChild === worker.child) currentChild = null;
+                            return;
+                          }
+                        }
+
+                        // Cold miss (Turn 1, policy changed, or dead warm worker fallback):
+                        // spawn a persistent stream-json-input worker and park it if healthy.
+                        let freshWorker: WarmHarnessWorker;
+                        try {
+                          freshWorker = pool.spawnWorker({
+                            command: command.command,
+                            args: warmArgs,
+                            cwd: spawnOptions.cwd,
+                            env: launchEnv,
+                            policyKey,
+                            launcherCleanup: launcher?.cleanup,
+                          });
+                        } catch (err) {
+                          launcher?.cleanup();
+                          reportLaunchFailure(err as NodeJS.ErrnoException);
+                          return;
+                        }
+                        currentWarmWorker = freshWorker;
+                        currentChild = freshWorker.child;
+                        const coldOutcome = await freshWorker.runTurn(apiPrompt, {
+                          onLine: handleLine,
+                          onStderr: handleWarmStderr,
+                        });
+                        if (coldOutcome.launchError && !coldOutcome.receivedAnyOutput) {
+                          pool.destroy(freshWorker, true);
+                          reportLaunchFailure(coldOutcome.launchError);
+                        } else {
+                          const tail = assistantFilter.flush();
+                          if (tail) {
+                            assistantText += tail;
+                            push({ kind: "assistant_chunk", text: tail });
+                          }
+                          if (binding.harness === "claude" && claudeInnerLaunchMissing) {
+                            const message = missingRunnerMessage("claude");
+                            result = { ...result, is_error: true };
+                            launchFailure ??= { code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message };
+                            push({ kind: "error", code: RUNTIME_AVAILABILITY_ERROR_CODES.claude_missing, message });
+                          }
+                          covenBackedProcessFailed ||=
+                            !runHandle.stopRequested &&
+                            !covenCompletedSuccessfulResult &&
+                            typeof coldOutcome.exitCode === "number" &&
+                            coldOutcome.exitCode !== 0;
+                          if (covenBackedProcessFailed && typeof coldOutcome.exitCode === "number" && coldOutcome.exitCode !== 0) {
+                            covenBackedExitCode = coldOutcome.exitCode;
+                          }
+                          if (covenBackedProcessFailed) result = { ...result, is_error: true };
+                          const canPark =
+                            !reused &&
+                            coldOutcome.completed &&
+                            !result.is_error &&
+                            !runHandle.stopRequested &&
+                            !claudeWriteDenied &&
+                            !claudeScopeRefused &&
+                            !resumeFailed &&
+                            !freshWorker.isClosed &&
+                            Boolean(body.sessionId || sessionId);
+                          if (canPark) {
+                            pool.park(freshWorker, [body.sessionId, sessionId]);
+                          } else {
+                            pool.destroy(freshWorker, true);
+                          }
+                          pushProgress("harness-start", `${binding.harness} exited`, "done", undefined, Date.now() - attemptStartedAt);
+                        }
+                        if (currentWarmWorker === freshWorker) currentWarmWorker = null;
+                        if (currentChild === freshWorker.child) currentChild = null;
+                      } finally {
+                        req.signal.removeEventListener("abort", onWarmAbort);
+                        resolve();
+                      }
+                    })();
+                    return null;
+                  }
                   if (openCodeDirect) {
                     const child = spawn(/* turbopackIgnore: true */ command.command, command.args, {
                       ...spawnOptions,
                       stdio: ["pipe", "pipe", "pipe"],
                     });
+                    if (launcher) child.once("close", launcher.cleanup);
                     // Always observe stdin errors: a fast child exit can close
                     // the pipe while a large prompt is still being written.
                     // Keep diagnostics fixed and value-free so prompt contents
@@ -6359,11 +5424,14 @@ async function postAdmittedChat(
                     child.stdin.end(apiPrompt, "utf8");
                     return child;
                   }
-                  return spawn(/* turbopackIgnore: true */ command.command, command.args, {
+                  const spawned = spawn(/* turbopackIgnore: true */ command.command, command.args, {
                     ...spawnOptions,
                     stdio: ["ignore", "pipe", "pipe"],
                   });
+                  if (launcher) spawned.once("close", launcher.cleanup);
+                  return spawned;
                 } catch (error) {
+                  launcher?.cleanup();
                   reportLaunchFailure(error as NodeJS.ErrnoException);
                   return null;
                 }
@@ -6376,6 +5444,9 @@ async function postAdmittedChat(
             return;
           }
 
+          if (handledByWarmWorker) {
+            return;
+          }
           if (!child) {
             resolve();
             return;
@@ -6480,7 +5551,7 @@ async function postAdmittedChat(
             for (const line of text.split(/\r?\n/)) {
               const trimmed = line.trim();
               if (!trimmed) continue;
-              if (["codex", "claude", "copilot"].includes(binding.harness)) {
+              if (["codex", "claude", "copilot", "grok", "hermes", "opencode"].includes(binding.harness)) {
                 recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
               }
               // Classified before the Claude disclosure rule below: a quota
@@ -6527,11 +5598,14 @@ async function postAdmittedChat(
               announceSession(pendingHermesSessionId);
             }
             if (hermesProcessFailed) {
-              const failure = runtimeProcessFailure("hermes");
+              // Hermes has no sign-in window, so its card names the command (#7104).
+              const failure = runtimeAuthKind === "login"
+                ? { code: "harness_auth_required", message: "Hermes needs sign-in. Run `hermes setup` in a terminal, then retry." }
+                : runtimeProcessFailure("hermes");
               result.is_error = true;
               launchFailure ??= failure;
               pushProgress("harness-start", "Hermes exited with an error", "error", failure.message, Date.now() - attemptStartedAt);
-              push({ kind: "error", code: failure.code, message: failure.message });
+              push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
             } else if (hermesStdout && !hermesAttemptFailed) {
               for (const chunk of hermesStdout) {
                 const decoded = stdoutDecoder.write(chunk);
@@ -6553,7 +5627,11 @@ async function postAdmittedChat(
               result = { ...result, is_error: true };
             }
             if (grokDirect && code !== 0 && !runHandle.stopRequested) {
-              grokProcessFailed = true;
+              grokProcessFailed = {
+                exitCode: code,
+                emittedDiagnostic: stderrTail.length > 0,
+                reason: classifyRuntimeProcessFailure(stderrTail.join("\n")),
+              };
             }
             if (agyDirect && code !== 0 && !runHandle.stopRequested) {
               agyProcessFailed = true;
@@ -6788,6 +5866,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -6823,6 +5902,7 @@ async function postAdmittedChat(
           "running",
         );
         sessionId = null;
+        replyLaunchId = undefined;
         // A failed Hermes resume may have printed a stale session id before
         // exiting. The fresh retry must not announce or persist that token.
         pendingHermesSessionId = null;
@@ -6856,6 +5936,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -6911,14 +5992,23 @@ async function postAdmittedChat(
       }
       }
 
-      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && !assistantText.trim()
-          && ["codex", "claude", "copilot"].includes(binding.harness)
+      // A chat on another computer signs in there: Cave's window would sign in
+      // this one instead.
+      if (!launchFailure && sshRuntime && !runHandle.stopRequested && result.is_error && claudeSignInNotice) {
+        const message = "Claude Code is signed out on this chat's remote computer. Run `claude auth login` there, then retry.";
+        launchFailure = { code: "harness_auth_remote_required", message };
+        pushProgress("harness-auth", "Runtime sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
+          && ["codex", "claude", "copilot", "grok", "opencode"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
         for (const line of [...stderrTail, ...stdoutErrTail]) {
           recordRuntimeAuthKind(parseHarnessAuthFailure(line, binding.harness)?.kind);
         }
-        const configuration = runtimeAuthKind === "configuration";
+        const configuration = localCodexKey || localClaudeKey || runtimeAuthKind === "configuration";
         const code = configuration ? "harness_auth_configuration_required" : "harness_auth_required";
         const label = parseHarnessAuthFailure("authentication required", binding.harness)?.harnessLabel ?? "The runtime";
         const message = configuration
@@ -6958,7 +6048,7 @@ async function postAdmittedChat(
       if (!launchFailure && !sshRuntime && !runHandle.stopRequested && !assistantText.trim()
           && runtimeProcessReason === "unknown" && binding.harness === "codex" && codexDirectLaunch && localRuntimePlan
           && codexLaunchAvailability?.state === "ready"
-          && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
+          && !localCodexKey && await codexNeedsLogin(codexDirectLaunch, localRuntimePlan.env)
           && !runHandle.stopRequested) {
         const message = "Sign in to Codex, then retry your message.";
         launchFailure = { code: "harness_auth_required", message };
@@ -7024,7 +6114,7 @@ async function postAdmittedChat(
           "error",
           JSON.stringify(diagnostics),
         );
-        push({ kind: "error", code: failure.code, message: failure.message });
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // AGY failures map to fixed copy. A stop is not a failure, and a missing
@@ -7038,20 +6128,38 @@ async function postAdmittedChat(
         agyFailure !== "conversation_not_found"
       ) {
         const failure = agyFailure
-          ? { code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed, message: agyFailureMessage(agyFailure) }
+          ? {
+              code: agyFailure === "signed_out" ? "harness_auth_required"
+                : agyFailure === "timeout" ? RUNTIME_AVAILABILITY_ERROR_CODES.timed_out
+                : RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+              message: agyFailureMessage(agyFailure),
+            }
           : runtimeProcessFailure("agy");
         launchFailure = failure;
         result.is_error = true;
         pushProgress("harness-start", "Antigravity CLI did not finish the turn", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        if (agyFailure === "timeout") pushProgress("harness-stopped", "Antigravity CLI ran out of time", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       if (!launchFailure && grokProcessFailed && !assistantText.trim()) {
-        const failure = runtimeProcessFailure("grok");
+        const failure = runtimeProcessFailure("grok", grokProcessFailed);
         launchFailure = failure;
         result.is_error = true;
-        pushProgress("harness-start", "Grok Build needs interactive sign-in", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        pushProgress("harness-start", "Grok Build did not finish the turn", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
+      }
+
+      // The runtime refused a call: say what and why once, with the way on,
+      // instead of leaving it to the model's prose (#6824, #7104).
+      if (runtimeRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
+        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), runtimeRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
+        if (refusal) {
+          const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+          const message = `${copy.title}. ${copy.body}`;
+          pushProgress("runtime-write-denied", copy.title, "error", message);
+          push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+        }
       }
 
       // User cancel (CHAT-D5-02): when the client stops the response
@@ -7071,11 +6179,12 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        if (agyRefusedAction) {
-          // The permission notice above says what AGY refused. This is not a
-          // setup problem, so no setup recovery and no /doctor hint.
+        if (agyRefusalTitle) {
+          // A refusal, not a setup problem: no setup recovery or /doctor
+          // hint. The reply names the refusal itself, so it still reads
+          // right in a reloaded transcript without the live card (#7104).
           pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
-          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          assistantText = agyRefusalEndedTurnText(agyRefusalTitle);
           push({ kind: "assistant_chunk", text: assistantText });
         } else {
           // Empty-response diagnostic: when the harness reports done but never
@@ -7083,16 +6192,10 @@ async function postAdmittedChat(
           // bubble. Synthesize a short explanation so they know what to do.
           const harness = binding.harness;
           const durMs = result.duration_ms;
-          const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
           const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
           // No adapter designates raw process diagnostics as display content.
           // They remain private inputs to existing recovery classification.
-          const diagnosticHint = tailSource.length
-            ? "Runtime diagnostic output was withheld to protect local data. "
-            : "";
-          const diagnostic = result.is_error
-            ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
-            : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          const diagnostic = emptyReplyText(harness, { errored: result.is_error === true, diagnosticWithheld: tailSource.length > 0 });
           pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
           assistantText = diagnostic;
           result.is_error = true;
@@ -7136,12 +6239,8 @@ async function postAdmittedChat(
         if (boundarySessionId) {
           recordBoundaryViolations(boundarySessionId, boundaryViolations);
         }
-        pushProgress(
-          "boundary-sentinel",
-          `Touched ${boundaryViolations.length === 1 ? "a path" : `${boundaryViolations.length} paths`} outside the granted roots`,
-          "error",
-          formatBoundaryNotice(boundaryViolations),
-        );
+        const notice = boundaryNotice(boundaryViolations, { home: homedir(), privateRoot: covenHome() });
+        pushProgress(notice.id, notice.label, "error", notice.detail);
       }
 
       // Agent-produced inline attachments: pull `coven:attachment` marker
@@ -7310,9 +6409,13 @@ async function postAdmittedChat(
       // child that did start and then failed is different: persist a
       // clearly marked failure when the conversation already has an id, so a
       // reload retains the safe exit diagnostics instead of looking complete.
+      // So is any runtime that started and then stopped: what it wrote is
+      // kept, or the reason is, so a reload shows neither a lost reply nor a
+      // message nothing answered (#7104).
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
-          covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown")
+          covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
+          || (result.is_error && (assistantText.trim() || STARTED_THEN_STOPPED.has(launchFailure.code)))
         ),
       );
       let persistedTurnId: string | undefined;
@@ -7390,6 +6493,7 @@ async function postAdmittedChat(
           ).slice(0, 64);
           const assistantTurn: ChatTurn = {
             id: assistantTurnId,
+            ...(replyLaunchId && !result.is_error && !cancelledByUser ? { replyLaunchId } : {}),
             role: "assistant",
             text: covenAttention.text,
             ...(agentAttachments.length ? { attachments: agentAttachments } : {}),

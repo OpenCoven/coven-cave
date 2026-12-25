@@ -341,7 +341,7 @@ assert.match(pane, /sandbox="allow-same-origin allow-scripts allow-forms allow-p
 // A back/forward re-navigation lands on the URL already at the current index;
 // the page-load handler must skip the truncate-and-append that would destroy
 // the forward entries.
-assert.match(pane, /if \(h\.stack\[h\.idx\] === evUrl\) \{/, "page-load history push guards against clobbering forward entries");
+assert.match(pane, /if \(h\.stack\[h\.idx\]\.url === evUrl\) \{/, "page-load history push guards against clobbering forward entries");
 
 // ───────── Correctness: listen() unlisten race + perf throttle ─────────
 assert.match(pane, /then\(\(fn\) => \{ if \(cancelled\) fn\(\); else unlisten/, "async listen() unlistens if the effect was already torn down");

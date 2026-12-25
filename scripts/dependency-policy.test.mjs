@@ -12,8 +12,8 @@ const depBlocks = ["dependencies", "devDependencies", "optionalDependencies", "p
 
 // Independently released Research: one reviewed URL with locked content integrity.
 // Do not allow arbitrary URL, git, or local-path dependencies.
-const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.2/opencoven-research-0.2.2.tgz";
-const researchIntegrity = "sha512-dYqY9ErdMp7ynl2v4pOXwHtp33ND/Cs8tLV0VrZz6yc9cmO/4BXcIhTDXdEyjzXPrB3jvAmJGSNjzoIC71KPew==";
+const researchPin = "https://github.com/OpenCoven/research/releases/download/v0.2.6/opencoven-research-0.2.6.tgz";
+const researchIntegrity = "sha512-N+HDuKi3aE027IRNARaVQFLPdYQ1n6ec0SKMXK/dMLovF0TZtw8doY2TJuwypyvLI2lTXlPU0R3nJFghSqdyeA==";
 assert.equal(packageJson.optionalDependencies?.["@opencoven/research"], researchPin);
 
 // The selected SDK is not published. These two reviewed tarballs are immutable
@@ -34,6 +34,55 @@ for (const [name, [file, digest]] of Object.entries(sdkPins)) {
   assert.equal(packageJson.dependencies[name], `file:vendor/opencoven-sdk/${file}`);
 }
 assert.equal(packageJson.pnpm.overrides["@opencoven/sdk-core"], packageJson.dependencies["@opencoven/sdk-core"]);
+
+// Psyche publishes a read-only experimental observation kit for Cave. The
+// archives are consumer inputs only: they do not add a runtime dependency,
+// transport, authority path or sidecar component.
+const psycheObservationPins = {
+  "aarch64-apple-darwin": {
+    artifactId: 16346483321,
+    artifactName: "cave-observation-aarch64-apple-darwin-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+    outerZipSha256: "ccd653b8d6606278a57489250dd7c55d3669bdffb2f6896f096c7fea903a4c52",
+    archive: "cave-observation-aarch64-apple-darwin.tar.gz",
+    archiveSha256: "9f3236e5e80644beb472d47805af7c99fea5faa194b81b170c16c63ba505af66",
+    manifest: "manifest-aarch64-apple-darwin.json",
+    manifestSha256: "3c6a7f3956c01793bb353ea2c50870308a7a9ff9fcc290e1d26e7473a74781e6",
+  },
+  "x86_64-unknown-linux-gnu": {
+    artifactId: 16348140032,
+    artifactName: "cave-observation-x86_64-unknown-linux-gnu-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+    outerZipSha256: "4b99242daa86fa511dad3669e6b91f0b5edba987f5294ddcb5b4d27973e51d3d",
+    archive: "cave-observation-x86_64-unknown-linux-gnu.tar.gz",
+    archiveSha256: "3e970837f8102085ec05032a72090b6becde6ad4e099af842a8a752bea527b41",
+    manifest: "manifest-x86_64-unknown-linux-gnu.json",
+    manifestSha256: "c403dede32562c272dc55df8fd47eedfdb25508b0a1b7d1eaa92ce62e9b4ecd6",
+  },
+};
+const psycheObservationRoot = new URL("../vendor/psyche-cave-observation/", import.meta.url);
+const psycheObservationProvenance = JSON.parse(await readFile(new URL("provenance.json", psycheObservationRoot), "utf8"));
+assert.equal(psycheObservationProvenance.format, "psyche.experimental.cave-observation.v1");
+assert.equal(psycheObservationProvenance.repository, "https://github.com/OpenCoven/psyche");
+assert.equal(psycheObservationProvenance.candidateRevision, "c2fed26d6fcfd6485e771a2c7ce30228b47de391");
+assert.equal(psycheObservationProvenance.deliveredRevision, "40fc98dac3efbce6b446b1f2fbbf118d36904eaa");
+assert.equal(psycheObservationProvenance.sourceTree, "341feb8ebf4f95b0eceef27e757a1315cb892bf3");
+assert.equal(psycheObservationProvenance.workflowRun, 48431731167);
+assert.equal(psycheObservationProvenance.artifacts.length, 2);
+for (const [target, pin] of Object.entries(psycheObservationPins)) {
+  const archiveBytes = await readFile(new URL(pin.archive, psycheObservationRoot));
+  assert.equal(createHash("sha256").update(archiveBytes).digest("hex"), pin.archiveSha256, `${target} Psyche archive integrity`);
+  const manifestBytes = await readFile(new URL(pin.manifest, psycheObservationRoot));
+  assert.equal(createHash("sha256").update(manifestBytes).digest("hex"), pin.manifestSha256, `${target} Psyche manifest integrity`);
+  const manifest = JSON.parse(manifestBytes);
+  assert.deepEqual(
+    [manifest.format, manifest.repository, manifest.source_commit, manifest.target],
+    [psycheObservationProvenance.format, "OpenCoven/psyche", psycheObservationProvenance.candidateRevision, target],
+  );
+  const entry = psycheObservationProvenance.artifacts.find(entry => entry.target === target);
+  assert.deepEqual(
+    [entry?.artifactId, entry?.artifactName, entry?.outerZipSha256, entry?.archive, entry?.sha256, entry?.bytes, entry?.manifest, entry?.manifestSha256],
+    [pin.artifactId, pin.artifactName, pin.outerZipSha256, pin.archive, pin.archiveSha256, archiveBytes.length, pin.manifest, pin.manifestSha256],
+  );
+}
 
 // The UI updater vendors one versioned release asset. Match only that package, directory
 // and filename, then verify the version and all archive bytes against the frozen lock.
@@ -180,7 +229,7 @@ for (const [name, versions] of nativeVersions) {
 // Security floors for the dependency families used by Cave (#6139, #6264). Check
 // every resolved copy, not just direct dependencies or override declarations.
 const securityFloors = {
-  "vite": "8.1.6", // GHSA-698v-4r3x-3vcv
+  "vite": "8.1.7", // GHSA-698v-4r3x-3vcv, GHSA-p4f5-76q4-ffq7
   "dompurify": "3.4.17", // GHSA-6688-9rhm-gjv2, GHSA-p98j-92pf-mc4p, GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr
   "next": "16.4.1", // GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, GHSA-p3m5-59mp-jv5r
   "@vitest/mocker": "4.1.12", // GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp

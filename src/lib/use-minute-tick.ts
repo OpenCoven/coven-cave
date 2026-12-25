@@ -1,18 +1,80 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
- * Re-renders the calling component about once a minute so relative-time labels
- * ("4m ago") stay current without waiting for a data refresh. The returned
- * counter is incidental — callers don't need to read it; the state change is
- * what triggers the re-render.
+ * Re-renders subscribed components about once a minute so relative-time labels
+ * ("4m ago") stay current without waiting for a data refresh.
  *
- * Cheap by design: a single 60s interval per consumer, cleared on unmount.
+ * Shared across all mounted consumers (one 60s timer instead of N) and paused
+ * while `document.hidden` so background tabs incur zero periodic re-renders.
  */
+let tickCount = 0;
+let lastTickAt = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+let attachedDocument: Document | null = null;
+const listeners = new Set<() => void>();
+
+function emitTick() {
+  lastTickAt = Date.now();
+  tickCount += 1;
+  for (const fn of listeners) fn();
+}
+
+function startTimer() {
+  if (timer !== null) return;
+  if (typeof document !== "undefined" && document.hidden) return;
+  timer = setInterval(emitTick, 60_000);
+}
+
+function stopTimer() {
+  if (timer === null) return;
+  clearInterval(timer);
+  timer = null;
+}
+
+function onVisibilityChange() {
+  if (typeof document === "undefined") return;
+  if (document.hidden) {
+    stopTimer();
+    return;
+  }
+  if (Date.now() - lastTickAt >= 60_000) {
+    emitTick();
+  }
+  startTimer();
+}
+
+function attachVisibilityListener() {
+  const currentDoc = typeof document !== "undefined" ? document : null;
+  if (attachedDocument === currentDoc) return;
+  attachedDocument?.removeEventListener("visibilitychange", onVisibilityChange);
+  attachedDocument = currentDoc;
+  attachedDocument?.addEventListener("visibilitychange", onVisibilityChange);
+}
+
+function detachVisibilityListener() {
+  attachedDocument?.removeEventListener("visibilitychange", onVisibilityChange);
+  attachedDocument = null;
+}
+
+function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  if (listeners.size === 1) {
+    lastTickAt = Date.now();
+    startTimer();
+  }
+  attachVisibilityListener();
+  return () => {
+    listeners.delete(fn);
+    if (listeners.size === 0) {
+      stopTimer();
+      detachVisibilityListener();
+    }
+  };
+}
+
+const getSnapshot = () => tickCount;
+const getServerSnapshot = () => 0;
+
 export function useMinuteTick(): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 60_000);
-    return () => clearInterval(id);
-  }, []);
-  return tick;
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -269,7 +269,7 @@ assert.match(
 );
 assert.match(
   codeView,
-  /value=\{githubTab !== null \? "github"[\s\S]*?setTopTab\(tab === "github" \? lastGithubTabRef\.current : tab\)/,
+  /value=\{githubTab !== null \? "github"[\s\S]*?selectTopTab\(tab === "github" \? lastGithubTabRef\.current : tab\)/,
   "activating the GitHub primary tab re-enters the last remembered GitHub subtab instead of always resetting to Activity",
 );
 assert.match(

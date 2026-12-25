@@ -6,8 +6,10 @@ import {
   AGY_READ_ONLY_SETTINGS,
   addAgyUsage,
   agyAccessNote,
-  agyDeniedActionsNotice,
+  agyActionOperation,
   agyFailureMessage,
+  agyRefusalEndedTurnText,
+  agyRefusedCall,
   agyIdentityPreamble,
   buildAgyChatArgs,
   classifyAgyFailure,
@@ -31,13 +33,13 @@ function replay(name: string): AgyStreamEvent[] {
 function summarize(events: AgyStreamEvent[]) {
   let text = "";
   let usage: TurnUsage | undefined;
-  const tools: Array<{ id: string; name: string; isError?: boolean; output?: string | null }> = [];
+  const tools: Array<{ id: string; name: string; input: Record<string, unknown>; isError?: boolean; output?: string | null }> = [];
   let result: Extract<AgyStreamEvent, { kind: "result" }> | undefined;
   let init: Extract<AgyStreamEvent, { kind: "init" }> | undefined;
   for (const event of events) {
     if (event.kind === "text") text += event.text;
     if (event.kind === "step_usage") usage = addAgyUsage(usage, event.usage);
-    if (event.kind === "tool_start") tools.push({ id: event.id, name: event.name });
+    if (event.kind === "tool_start") tools.push({ id: event.id, name: event.name, input: event.input });
     if (event.kind === "tool_end") {
       const open = tools.find((tool) => tool.id === event.id);
       assert.ok(open, `tool ${event.id} ended before it started`);
@@ -199,10 +201,9 @@ for (const name of ["sigint", "sigterm"]) {
   assert.match(denied.tools[0].output ?? "", /^permission check failed/);
   assert.equal(denied.result?.ok, true);
   assert.deepEqual(denied.result?.deniedActions, [{ action: "command", displayName: "Bash" }]);
-  assert.equal(
-    agyDeniedActionsNotice(denied.result?.deniedActions ?? [], "full"),
-    "Antigravity CLI refused Bash: Antigravity CLI runs no shell commands and edits only granted folders in Cave. Other actions requested at the same time may not have run.",
-  );
+  // Cave's card says why from the refusal record (#7104): the action names
+  // a command, which AGY never runs in Cave.
+  assert.equal(agyActionOperation(denied.result?.deniedActions[0].action ?? ""), "command");
 }
 
 for (const name of ["deny-rule-write", "deny-rule-command"]) {
@@ -218,7 +219,38 @@ for (const name of ["deny-rule-write", "deny-rule-command"]) {
   assert.equal(batch.tools.filter((tool) => tool.isError).length, 1);
   assert.equal(batch.text, "");
   assert.deepEqual(batch.result?.deniedActions, [{ action: "write_file", displayName: "Edit" }]);
-  assert.match(agyDeniedActionsNotice(batch.result?.deniedActions ?? [], "read") ?? "", /Read only does not allow it/);
+  assert.equal(agyActionOperation(batch.result?.deniedActions[0].action ?? ""), "change");
+  // The calls AGY reported DONE carry no output: nothing shows they ran.
+  assert.ok(batch.tools.filter((tool) => !tool.isError).every((tool) => tool.output == null));
+}
+
+{
+  // #7104: a refused call gives Cave the kind of action and its target, so
+  // Cave can say why from its own grants. Every captured refusal starts
+  // "permission check failed", whether a headless denial or a deny rule.
+  for (const name of ["write-outside-denied", "deny-rule-write"]) {
+    const [tool] = summarize(replay(name)).tools;
+    assert.deepEqual(agyRefusedCall(tool.name, tool.input, tool.output), {
+      operation: "change", path: tool.input.Path,
+    }, name);
+  }
+  for (const name of ["accept-edits-command-denied", "deny-rule-command", "turn-plan-command-denied"]) {
+    const [tool] = summarize(replay(name)).tools;
+    // A command line is a tool input; it never travels further (#6356).
+    assert.deepEqual(agyRefusedCall(tool.name, tool.input, tool.output), { operation: "command" }, name);
+  }
+  assert.deepEqual(agyRefusedCall("view_file", { AbsolutePath: "/w/a.md" }, "permission check failed for view_file"), { operation: "read", path: "/w/a.md" });
+  assert.deepEqual(agyRefusedCall("read_url_content", { Url: "https://example.com" }, "permission check failed for read_url_content"), { operation: "web" });
+  assert.deepEqual(agyRefusedCall("ask_question", {}, "permission check failed for ask_question"), { operation: "tool" });
+  // An ordinary failure is not a refusal.
+  assert.equal(agyRefusedCall("run_command", { CommandLine: "false" }, "Command exited with code 1."), null);
+  assert.equal(agyRefusedCall("write_file", { Path: "/w/a" }, null), null);
+  // The reply Cave writes when the refusal ended the turn stands on its own,
+  // in a reloaded transcript as much as under the live card.
+  assert.equal(
+    agyRefusalEndedTurnText("Antigravity CLI couldn’t run a command"),
+    "_Antigravity CLI couldn’t run a command, so it stopped without a reply._",
+  );
 }
 
 for (const name of [
@@ -245,5 +277,7 @@ for (const kind of ["signed_out", "model_rejected", "conversation_not_found", "i
   const message = agyFailureMessage(kind);
   assert.ok(message && !/\/workspace|@|conversation_id/.test(message), `${kind}: fixed copy`);
 }
+// A timeout says so (#7104): "stopped" reads like the person's own Stop.
+assert.match(agyFailureMessage("timeout"), /ran out of time/);
 
 console.log("agy-chat tests passed");

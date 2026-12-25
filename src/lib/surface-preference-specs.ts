@@ -52,6 +52,9 @@ function codeRailFileSelectionSpec(key: string): SurfacePreferenceSpec<CodeRailF
   };
 }
 
+/** Deleted chats are never pruned by id, so the list is capped instead. */
+const MAX_FOLDED_CHATS = 500;
+
 export const surfacePreferenceSpecs = {
   github: {
     filter: enumSpec("github.filter", "all", ["all", "pr", "review_request", "issue"] as const),
@@ -65,8 +68,7 @@ export const surfacePreferenceSpecs = {
   board: {
     activeTab: enumSpec("board.activeTab", "tasks", ["tasks", "queue"] as const),
     viewMode: enumSpec("board.viewMode", "kanban", ["kanban", "table", "gantt"] as const),
-    groupBy: enumSpec("board.groupBy", "status", ["status", "familiar", "project"] as const),
-    ganttGroup: enumSpec("board.ganttGroup", "project", ["project", "task", "familiar"] as const),
+    ganttGroup: enumSpec("board.ganttGroup", "status", ["status", "task"] as const),
     tableSortKey: enumSpec("board.tableSortKey", "updatedAt", ["title", "status", "priority", "familiar", "lifecycle", "startDate", "endDate", "updatedAt"] as const),
     tableSortDir: enumSpec("board.tableSortDir", "desc", ["asc", "desc"] as const),
   },
@@ -119,6 +121,17 @@ export const surfacePreferenceSpecs = {
   browser: {
     activeTabId: stringSpec("browser.activeTabId", "browser-start"),
     address: stringSpec("browser.address", ""),
+  },
+  chatRail: {
+    // Chats folded away under their project heading. Keyed by chat, not by
+    // position, so a fold survives the list reordering around it. Newest last.
+    foldedChats: {
+      key: "chatRail.foldedChats",
+      defaultValue: [] as readonly string[],
+      parse: (value: unknown) => Array.isArray(value) && value.every((id) => typeof id === "string")
+        ? value.length > MAX_FOLDED_CHATS ? value.slice(-MAX_FOLDED_CHATS) : value
+        : undefined,
+    } satisfies SurfacePreferenceSpec<readonly string[]>,
   },
   codeRail: {
     // The code rail unmounts between edit batches (use-code-rail dismissal),

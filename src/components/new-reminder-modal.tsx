@@ -387,7 +387,7 @@ export function NewReminderModal({
 
         <div aria-live="polite">
           {whenText && !parsed ? (
-            <div className="rounded-[var(--radius-control)] border border-[color-mix(in_oklch,var(--color-warning)_42%,var(--border-hairline))] bg-[color-mix(in_oklch,var(--color-warning)_8%,var(--bg-raised))] px-3 py-2 text-[length:var(--text-sm)] leading-5 text-[var(--text-secondary)]">
+            <div className="rounded-[var(--radius-control)] border border-[color-mix(in_oklab,var(--color-warning)_42%,var(--border-hairline))] bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--bg-raised))] px-3 py-2 text-[length:var(--text-sm)] leading-5 text-[var(--text-secondary)]">
               Couldn't parse that phrase. Try one of the examples, or open Schedule details
               to set an exact date and time.
             </div>

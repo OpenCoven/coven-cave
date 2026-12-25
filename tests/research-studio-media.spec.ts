@@ -686,6 +686,8 @@ test.describe("Research Studio media honesty and playback", () => {
         guest: ELEVENLABS_GUEST_VOICE_ID,
       },
       style: "debate",
+      // Podcasts start on the Conversational delivery, not the flat baseline.
+      voiceSettings: { stability: 0.35, similarityBoost: 0.75, style: 0.35, speed: 1, useSpeakerBoost: true },
     });
     let review = page.getByRole("dialog", {
       name: "Review before rendering",
@@ -694,7 +696,13 @@ test.describe("Research Studio media honesty and playback", () => {
       "An extracted finding for the podcast.",
     );
     await expect(review).toContainText("ElevenLabs");
-    await expect(review).toContainText(ELEVENLABS_GUEST_VOICE_ID);
+    // Voices read by their catalog names; no provider voice id is printed
+    // anywhere on the sheet (Cave #6919).
+    const reviewConfig = review.locator(".research-studio-review__config");
+    await expect(reviewConfig).toContainText("Rachel");
+    await expect(reviewConfig).toContainText("Domi");
+    await expect(review).not.toContainText(ELEVENLABS_VOICE_ID);
+    await expect(review).not.toContainText(ELEVENLABS_GUEST_VOICE_ID);
     await expect(review).toContainText("debate");
     // The transcript names the narrator's voice by its catalog name, never
     // by the provider voice id (Cave #6919).

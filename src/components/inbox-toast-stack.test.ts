@@ -11,7 +11,7 @@ const src = readFileSync(new URL("./inbox-toast.tsx", import.meta.url), "utf8");
 assert.match(src, /groupToasts\(toasts\)/, "stack renders grouped toasts, not raw clones");
 assert.match(
   src,
-  /slice\(0, MAX_VISIBLE_TOAST_GROUPS\)/,
+  /slice\(0, isMobile \? MAX_VISIBLE_TOAST_GROUPS_PHONE : MAX_VISIBLE_TOAST_GROUPS\)/,
   "visible cards are capped so a burst cannot wallpaper the corner",
 );
 assert.match(src, /\u00d7\{g\.count\}/, "collapsed repeats surface as a ×N badge");

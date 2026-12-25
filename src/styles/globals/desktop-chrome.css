@@ -1,10 +1,8 @@
 /* ────────────────────────────────────────────────
-   Top-bar panel toggles
-   The side-panel triggers live in the desktop top menu bar: the nav toggle
-   anchors the bar's left edge, the side-panel + expand toggles its right edge.
-   They share the bar's height/background so they read as one continuous strip.
-   Desktop-only — they're rendered only when !isMobile (≥1024px), matching the
-   `.menu-bar` breakpoint; below that the mobile `.top-bar` carries its own.
+   Phone top bar
+   Below 1024px this band holds the drawer toggle and search. The desktop
+   window has no title row: the sidebar's own top row carries the toggle,
+   history and search (.shell-nav-head in desktop-titlebar.css).
    ──────────────────────────────────────────────── */
 .shell-top {
   position: relative;
@@ -38,10 +36,6 @@
   z-index: 140;
 }
 
-.shell-titlebar-drag-lane {
-  display: none;
-}
-
 .shell-window-titlebar {
   display: none;
 }
@@ -53,15 +47,6 @@
   min-width: 0;
   /* overflow must stay visible for the bell popover (see .shell-top). */
   overflow: visible;
-}
-
-.shell-top .menu-bar {
-  width: 100%;
-  height: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
 }
 
 /* ────────────────────────────────────────────────
@@ -281,23 +266,11 @@
     padding-left: var(--space-6);
   }
 
-  :root[data-tauri-titlebar] .shell-titlebar-drag-lane {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    display: block;
-    pointer-events: none;
-    -webkit-app-region: drag;
-    app-region: drag;
-  }
-
   :root[data-tauri-titlebar] :is(
     .shell-window-titlebar,
     .shell-top,
     .shell-top__bar,
-    .shell-top .menu-bar,
     .shell-top .top-bar,
-    .shell-top .menu-bar__group,
     .shell-top .top-bar__lead,
     .shell-top .top-bar__actions
   ) {
@@ -307,11 +280,11 @@
 
   :root[data-tauri-titlebar] .shell-top :is(
     button, a, input, select, textarea, kbd, label,
-    [role="button"], [role="textbox"], [contenteditable], .menu-bar__search
+    [role="button"], [role="textbox"], [contenteditable]
   ),
   :root[data-tauri-titlebar] .shell-top :is(
     button, a, input, select, textarea, kbd, label,
-    [role="button"], [role="textbox"], [contenteditable], .menu-bar__search
+    [role="button"], [role="textbox"], [contenteditable]
   ) *,
   :root[data-tauri-titlebar] .shell-top :is(
     .top-bar__search,
@@ -741,228 +714,42 @@
    keyboard shortcuts keep search available.
    ──────────────────────────────────────────────── */
 
-/* Desktop top menu bar — centered search with compact action/status controls.
-   Hidden below 1024px, where the mobile `.top-bar` takes over (the two are
-   mutually exclusive so they never both render). Lives in the Shell's `topBar`
-   slot above `.shell-body`. */
-.menu-bar {
-  display: none;
-  /* Search is absolutely centered in the bar (Codex-style); the task chrome
-     anchors the right edge. position: relative hosts the centered search. */
-  position: relative;
-  align-items: center;
-  justify-content: flex-end;
-  /* --space-2, matching the gap INSIDE each __group. The right-hand icons read
-     as one continuous strip but are split across two flex children (--tasks
-     and --status), so a wider gap here put 12px between Settings and the bell
-     where every other pitch was 8px. Search is position: absolute and out of
-     flow, so this governs that one seam and nothing else (cave-l9slw). */
-  gap: var(--space-2);
-  min-width: 0;
-  width: 100%;
-  padding: 5px var(--space-3);
-  /* min-height (not a fixed height) so the bar grows with scaled-up content
-     under screen magnification instead of clipping the search row. */
-  min-height: 36px;
-  background: var(--bg-base);
-  border-bottom: 0;
-  font-size: var(--text-sm);
-  user-select: none;
-  /* overflow stays visible so the notification-bell popover (now hosted in
-     this bar's right cluster) can hang below the slim band. */
-  overflow: visible;
-}
-
-@media (min-width: 1024px) {
-  .menu-bar {
-    display: flex;
-  }
-}
-
-.menu-bar__group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.menu-bar__group--tasks {
-  flex: 0 0 auto;
-}
-
-.menu-bar__search {
-  /* Centered in the title bar (Codex-style), with the pill border always
-     visible so search reads as a landmark rather than a ghost. */
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  /* Stay geometrically centered, but reserve equal room on both sides for the
-     action cluster (task verbs + compact status controls) plus breathing room.
-     Basing the third cap on this bar's own width makes compact native windows
-     shrink gracefully. Phase-D command bar: 557px max per the revamp design. */
-  width: min(557px, 42vw, calc(100% - 560px));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  /* Phase-D command bar: the field sits on the panel surface so it reads as a
-     landmark against the seamless base-canvas band. */
-  background: var(--bg-panel);
-  color: var(--text-muted);
-  transition: border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-/* Enrichment progress is intentionally visible text, so its action grows
-   beyond the icon-only baseline. Contract the centered search only while that
-   live label exists; wide windows still keep the 557px search cap. */
-.menu-bar:has(.menu-bar__task-label--live) .menu-bar__search {
-  width: min(557px, 42vw, calc(100% - 692px));
-}
-
-.menu-bar__search:hover,
-.menu-bar__search:focus-within {
-  border-color: var(--border-strong);
-  background: var(--bg-raised);
-  color: var(--text-secondary);
-}
-
-.menu-bar__search:focus-within {
-  outline: var(--ring-width) solid var(--ring-focus);
-  outline-offset: 2px;
-}
-
-.menu-bar__search-icon {
-  flex-shrink: 0;
-  /* Compact top-chrome standard (var(--icon-sm), 14px) — shared with the
-     menu-bar action icons and the sidepanel toggle glyph. */
-  align-self: center;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-
-.menu-bar__search-input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--text-base);
-  line-height: 1.4;
-}
-
-.menu-bar__search-input::placeholder {
-  color: var(--text-muted);
-}
-
-.menu-bar__search-input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.menu-bar__search kbd {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1;
-  color: var(--text-muted);
-  padding: 2px 5px;
-  border-radius: 4px;
-  /* Always-visible keycap (phase-D command bar) — the ⌘K affordance is part
-     of the field's resting look, not hover-only chrome. */
-  border: 1px solid var(--border-hairline);
-  background: transparent;
-}
-
-.menu-bar__search:hover kbd,
-.menu-bar__search:focus-within kbd {
-  border-color: var(--border-hairline);
-  background: var(--bg-raised);
-}
-
-.menu-bar__task,
-.menu-bar__status,
-.menu-bar__group--status .notification-bell__trigger {
+/* Needs-you trigger, at the top of the chat list: a 28px square like the
+   controls beside it, with one compact glyph size (var(--icon-sm), 14px). */
+.menu-bar__status {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   width: 28px;
   height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--text-base);
   white-space: nowrap;
+  cursor: pointer;
   transition: background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
 }
 
-.menu-bar__task {
-  cursor: pointer;
-}
-
-/* The running-processes control is interactive now (it opens the process
-   list popover) — same affordance as its .menu-bar__task neighbors. */
-.menu-bar__status {
-  cursor: pointer;
-  color: var(--text-secondary);
-}
-
-.menu-bar__task:hover,
 .menu-bar__status:hover {
   background: var(--bg-raised);
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
-/* Live enrich progress is visible text (information, not chrome) — let that
-   one box widen around it while the rest of the row stays square. */
-.menu-bar__task:has(.menu-bar__task-label--live) {
-  width: auto;
-  padding: 0 var(--space-2);
-}
-
-/* Ultra-minimal: the bar shows icons only. Labels stay in the DOM for the
-   markup (aria-labels already name every button); the one exception is the
-   enrich label while a run is live — that's progress, not chrome. */
-.menu-bar__task-label {
-  display: none;
-}
-
-.menu-bar__task-label--live {
-  display: inline;
-}
-
-/* One compact standard across the top chrome (var(--icon-sm), 14px): action
-   and status glyphs, the search glyph, and the sidepanel toggle all share this
-   size, rather than scaling with their own label.
-
-   The notification bell is in this list because it sits in the same status
-   cluster as .menu-bar__status and must match it. It was previously omitted,
-   and its own <Icon> passed no size at the time, so the glyph fell through to
-   the 1em default and rendered at the inherited font-size instead of the 14px
-   standard — the one control in the bar sized by accident rather than by this
-   rule. The component now passes an explicit size too; this rule is what
-   narrows it to the compact standard on desktop. */
-.menu-bar__task > svg,
-.menu-bar__status > svg,
-.menu-bar__group--status .notification-bell__trigger > svg {
+.menu-bar__status > svg {
   flex-shrink: 0;
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
 
 /* Notification badge baseline matches the mobile top-bar geometry and alert
-   semantics. Desktop overrides only its geometry inside `.menu-bar`. */
+   semantics. */
 .notification-bell__badge {
   position: absolute;
   top: -4px;
@@ -980,8 +767,8 @@
      --bg-raised (opaque) because the chip overlaps the glyph; transparent
      fills would let the bell bleed through the count. */
   color: var(--color-warning);
-  background: color-mix(in oklch, var(--color-warning) 14%, var(--bg-raised));
-  border: 1px solid color-mix(in oklch, var(--color-warning) 40%, var(--bg-raised));
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--bg-raised));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 40%, var(--bg-raised));
   font-size: var(--text-2xs);
   font-weight: 700;
   line-height: 1;
@@ -990,12 +777,11 @@
 
 /* Desktop count badges sit off each 28px square's top-right corner so the
    squares stay uniform without the count covering its glyph (#5956: a "99+"
-   at 15px and -4px hid a third of the icon). The menu bar leaves ~3px above
-   the buttons, so the badge moves sideways, not up. The bg-base ring
+   at 15px and -4px hid a third of the icon). The badge moves
+   sideways, not up. The bg-base ring
    separates each badge from its icon. The count sits at the 10px label floor
    (#6781); "99+" is about 2px wider than it was at 9px. */
-.menu-bar__badge,
-.menu-bar .notification-bell__badge {
+.menu-bar__badge {
   min-width: 13px;
   height: 13px;
   border-radius: var(--radius-control);
@@ -1018,21 +804,6 @@
   /* Solid accent so the paired foreground keeps its contrast. A 60%-alpha fill
      composited over the dark app background dropped the count to ~1:1 (WCAG). */
   background: var(--accent-presence);
-}
-
-/* ── Right status cluster (chat-revamp phase D) ──────────────────────────────
- * Compact running-session status and notification controls anchor the bar's
- * right edge. */
-.menu-bar__group--status {
-  padding-inline-start: var(--space-2);
-  border-inline-start: 1px solid var(--border-hairline);
-  flex: 0 0 auto;
-}
-
-/* The bell popover hangs from the slim title band; keep it clear of the
-   band's bottom edge (the bar itself no longer clips — see .shell-top). */
-.menu-bar .notification-bell__popover {
-  margin-top: var(--space-1);
 }
 
 .top-bar {
@@ -1238,7 +1009,7 @@
 .familiar-switcher__trigger:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
 }
 
 /* Reply-needed dot on the collapsed trigger. */
@@ -1637,7 +1408,7 @@
 .familiar-pin-order__chip:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
 }
 
 .familiar-pin-order__chip-name {
