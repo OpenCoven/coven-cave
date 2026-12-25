@@ -61,6 +61,8 @@ export function toolCategory(name: string): ToolCategory {
 
   // Order matters: more specific buckets win before the broad ones.
   if (/(todo|task(create|update|list|get|output|stop)|cron|schedule|reminder)/.test(n)) return "task";
+  if (/(notebook.?exec|write.?stdin)/.test(n)) return "shell";
+  if (/subagent/.test(n)) return "agent";
   if (/(edit|write|(str|search|file).?replace|replace.?file|notebook|apply.?patch|create.?file|file.?change|(delete|remove|move|rename).?file)/.test(n)
     || n === "patch" || n === "create") return "edit";
   if (/(bash|shell|terminal|exec|command|run.?command)/.test(n)) return "shell";

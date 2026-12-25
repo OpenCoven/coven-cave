@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  batchLabel,
   LONG_RUNNING_BATCH_MS,
   formatBatchDuration,
   toolActivitySummary,
@@ -193,4 +194,18 @@ test("an unnamed skill yields no chip", () => {
 
 test("ordinary tools are not mistaken for capabilities", () => {
   assert.deepEqual(turnSkills([tool({ id: "a", name: "Bash" }), tool({ id: "b", name: "Read" })]), []);
+});
+
+test("a group of one tool names each thing it did", () => {
+  const change = (kind: string) => ({ name: "file_change", input: JSON.stringify({ changes: [{ path: "/w/a.md", kind }] }) });
+  assert.equal(batchLabel([change("delete"), change("update")]), "Delete a file · Edit a file");
+  assert.equal(batchLabel([change("delete"), change("delete")]), "Delete files");
+});
+
+test("status checks and clicks are not counted as commands or web pages (#7104)", () => {
+  const ok = (name: string, input: unknown = {}) => ({ id: name, name, status: "ok" as const, input: JSON.stringify(input) });
+  assert.equal(toolActivitySummary([ok("run_command", { CommandLine: "pnpm test" }), ok("command_status", { CommandId: "1" }), ok("command_status", { CommandId: "1" })]),
+    "3 calls · ran 1 command, made 2 other calls");
+  assert.equal(toolActivitySummary([ok("open_browser_url", { Url: "https://example.com" }), ok("browser_scroll"), ok("click_browser_pixel")]),
+    "3 calls · opened 1 web page, made 2 other calls");
 });

@@ -38,7 +38,7 @@ const ROWS = [
   "Run pnpm test | Outcome unknown | 0.9s",
 ];
 
-async function open(page: Page) {
+async function open(page: Page, saved: Tool[] = TOOLS) {
   let complete = false;
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
   await page.addInitScript(() => {
@@ -77,7 +77,7 @@ async function open(page: Page) {
     else if (path === "/api/sessions/list") payload = { ok: true, sessions: [{ id: "clarity-7104", title: "Update the notes", status: "completed", origin: "chat", project_root: project.root, harness: "agy", familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO }] };
     else if (path.startsWith("/api/chat/conversation/")) payload = { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: "answer", createdAt: ISO, turns: [
       { id: "request", parentId: null, role: "user", text: "Update the notes", createdAt: ISO },
-      { id: "answer", parentId: "request", role: "assistant", text: complete ? ANSWER : "Ready.", createdAt: ISO, lifecycle: "complete", ...(complete ? { tools: TOOLS } : {}) },
+      { id: "answer", parentId: "request", role: "assistant", text: complete ? ANSWER : "Ready.", createdAt: ISO, lifecycle: "complete", ...(complete ? { tools: saved } : {}) },
     ] } };
     await route.fulfill({ json: payload });
   });
@@ -157,4 +157,21 @@ test("tool calls say what was done and what happened, live and after a reload", 
   const least = await page.evaluate(() => matchMedia("(max-width: 767px), (pointer: coarse)").matches) ? 44 : 24;
   expect(box.width).toBeGreaterThanOrEqual(least);
   expect(box.height).toBeGreaterThanOrEqual(least);
+});
+
+// #7227 review: a shortened edit across files dropped the files it can't list.
+test("a saved edit counts the files it no longer lists", async ({ page }) => {
+  const change = (id: string, input: object, index: number): Tool => ({ id, name: "file_change", status: "ok", input: JSON.stringify(input), durationMs: 500, textOffset: 0, activity: activity(id, "ok", index) });
+  const { main, finish } = await open(page, [
+    change("gone", { changes: [{ path: "/tmp/clarity/old.md", kind: "delete" }] }, 1),
+    change("many", { changes: [{ path: "/tmp/clarity/a.md", kind: "update" }], filesNotKept: { count: 11, kinds: ["update"], diff: "" } }, 2),
+    change("diff", { changes: [{ path: "/tmp/clarity/a.md", kind: "update", diff: "-old\n+new" }], filesNotKept: { count: 2, kinds: ["update"], diff: "-… 4 more lines not kept\n+… 6 more lines not kept" } }, 3),
+  ]);
+  finish();
+  await page.reload();
+  await expect(main.getByText(ANSWER, { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => rows(page)).toEqual(["Delete old.md | Succeeded | 0.5s", "Edit 12 files | Succeeded | 0.5s", "Edit 3 files | Succeeded | 0.5s"]);
+  await expect(main.locator(".cave-edit-card__stat")).toHaveText("+7 −5");
+  await expect(main.getByRole("button", { name: "Open a.md", exact: true }), "a change to 12 files opens none alone").toHaveCount(0);
+  await expect(main.getByRole("button", { name: /Undo/ })).toHaveCount(0);
 });

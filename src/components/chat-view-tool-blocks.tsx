@@ -17,7 +17,7 @@ import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import { Icon } from "@/lib/icon";
 import { normalizeToolActivity } from "@/lib/chat-activity";
 import { isToolActive, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
-import { formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
+import { batchLabel, formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
 import { groupConsecutiveTools } from "@/lib/turn-segments";
 import { describeToolCall } from "@/lib/tool-action";
 import { toolVisual } from "@/lib/tool-visual";
@@ -206,7 +206,9 @@ export function ToolRunGroup({ name, tools }: { name: string; tools: ToolEvent[]
   // DOM, focus, and local disclosure state intact across the one→two transition.
   const repeated = tools.length > 1;
   const visual = toolVisual(name);
-  const displayName = describeToolCall(name, tools[0]?.input).plural;
+  // One tool can do different things: a delete, then an update (#7104).
+  const plurals = new Set(tools.map((tool) => describeToolCall(name, tool.input).plural));
+  const displayName = plurals.size > 1 ? batchLabel(tools) : describeToolCall(name, tools[0]?.input).plural;
   const { running, error: errors, requested, unknown, rejected, cancelled } = toolStatusCounts(tools.map((tool) => tool.status));
 
   return (
@@ -449,13 +451,13 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   if (isEditTool) {
     const stat = diffStat(inputDiff ?? "");
     const displayPath = targetPath ?? (action.target || tool.name);
-    const several = action.paths.length > 1;
+    const several = action.paths.length + action.unnamedFiles > 1;
     const base = several ? action.target : displayPath.split("/").pop() || displayPath;
     // Only a finished edit changed the file: until then, no counts and no undo.
     const proposed = tool.status !== "ok";
     return (
       <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-        actions={<EditCardActions targetFile={proposed || several ? null : targetFile} diff={inputDiff ?? ""} displayPath={several ? action.paths.join(", ") : displayPath} />}
+        actions={<EditCardActions targetFile={proposed || several ? null : targetFile} diff={inputDiff ?? ""} displayPath={several ? `${action.paths.join(", ")}${action.unnamedFiles ? ` and ${action.unnamedFiles} more` : ""}` : displayPath} />}
         triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
           <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
           <span className="cave-edit-card__body">
@@ -487,7 +489,7 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   }
   return (
     <DisclosurePanel className="cave-tool-block" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-      actions={targetFile && railRoot && action.paths.length === 1 ? (
+      actions={targetFile && railRoot && action.paths.length + action.unnamedFiles === 1 ? (
         <button
           type="button"
           onClick={openTargetFile}

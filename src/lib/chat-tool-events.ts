@@ -3,7 +3,7 @@ import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
 import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
 import { isKnownToolOutcome, isToolActive, namesRefusal, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
-import { capToolInputJson } from "./tool-input-cap.ts";
+import { capToolInput } from "./tool-input-cap.ts";
 
 // Tool-call event tracking for the native chat SSE stream.
 //
@@ -99,7 +99,7 @@ function projectLiveToolPayload(value: string | undefined, cap: number): string 
   if (projected === undefined) return "[tool payload omitted: could not safely inspect]";
   if (cap === LIVE_TOOL_INPUT_CAP && utf8Bytes(projected) > cap) {
     // Cut an input's long values, not its JSON: the card reads its file and diff from it.
-    return capToolInputJson(projected, cap, utf8Bytes) ?? capLiveToolPayload(projected, cap);
+    return capToolInput(projected, cap, utf8Bytes) ?? capLiveToolPayload(projected, cap);
   }
   return capLiveToolPayload(projected, cap);
 }
@@ -959,7 +959,7 @@ export const PERSIST_OUTPUT_CAP = 4_000;
 
 function persistedToolInput(input: string): string {
   if (input.length <= PERSIST_INPUT_CAP) return input;
-  return capToolInputJson(input, PERSIST_INPUT_CAP) ?? input.slice(0, PERSIST_INPUT_CAP);
+  return capToolInput(input, PERSIST_INPUT_CAP) ?? input.slice(0, PERSIST_INPUT_CAP);
 }
 
 /**

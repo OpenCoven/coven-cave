@@ -12,9 +12,8 @@
 // already minimal context by construction (the harness requires a unique
 // match), so a full-block -/+ diff is faithful.
 
-import { describeToolCall, toolFileChanges, toolInputRecord, toolPatchText, type ToolFileChange } from "./tool-action.ts";
-import { isDiffFileHeader } from "./tool-edit-stat.ts";
-import { cutLineCount } from "./tool-input-cap.ts";
+import { describeToolCall, fileChangeLines, filesNotKept, toolFileChanges, toolInputRecord, toolPatchText, type ToolFileChange } from "./tool-action.ts";
+import { hiddenDiffLines } from "./tool-edit-stat.ts";
 import { toolCategory } from "./tool-visual.ts";
 
 /** How each runtime names an edit's before and after text. */
@@ -60,24 +59,14 @@ function editPair(record: Rec): [string, string] | null {
   return null;
 }
 
-/** One file of a Codex change set. An added or deleted file may arrive as its
- *  plain content; an updated one as unified-diff hunks. */
-function changeDiff({ path, kind, diff = "" }: ToolFileChange): string[] {
-  const hunks = kind === "update" || /^(@@|\+|-)/.test(diff)
-    ? diff.replace(/\n$/, "").split("\n")
-    : prefixLines(diff, kind === "add" ? "+" : "-");
-  return [`--- a/${path}`, `+++ b/${path}`, ...hunks];
+/** One file of a Codex change set. */
+function changeDiff(change: ToolFileChange): string[] {
+  return [`--- a/${change.path}`, `+++ b/${change.path}`, ...fileChangeLines(change)];
 }
 
 function capLines(lines: string[]): string {
   if (lines.length <= MAX_DIFF_LINES) return lines.join("\n");
-  const hidden = lines.slice(MAX_DIFF_LINES);
-  // Say how much of each side is missing, so the +/− counts still add up.
-  const rest = (["-", "+"] as const).flatMap((sign) => {
-    const count = hidden.reduce((sum, line) => line.startsWith(sign) && !isDiffFileHeader(line) ? sum + cutLineCount(line) : sum, 0);
-    return count ? [`${sign}… ${count.toLocaleString("en-US")} more ${count === 1 ? "line" : "lines"} truncated`] : [];
-  });
-  return [...lines.slice(0, MAX_DIFF_LINES), ...rest].join("\n");
+  return [...lines.slice(0, MAX_DIFF_LINES), ...hiddenDiffLines(lines.slice(MAX_DIFF_LINES), "truncated")].join("\n");
 }
 
 /**
@@ -95,7 +84,8 @@ export function toolInputAsDiff(name: string, input?: string | null): string | n
   const file = describeToolCall(name, input).paths[0] ?? "file";
 
   const changes = toolFileChanges(record).filter((change) => change.diff);
-  if (changes.length) return capLines(changes.flatMap(changeDiff));
+  const gone = filesNotKept(record)?.diff;
+  if (changes.length || gone) return capLines([...changes.flatMap(changeDiff), ...(gone ? gone.split("\n") : [])]);
 
   // Edit-like: { old_string, new_string } → -old/+new with a/b headers.
   const pair = editPair(record);

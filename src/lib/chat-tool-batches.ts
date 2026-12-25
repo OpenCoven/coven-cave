@@ -113,7 +113,7 @@ function dominantCategory(group: readonly BatchTool[]): ToolCategory {
 
 /** What was asked for: the distinct actions in the order the batch used them,
  *  rolled up past three so a wide fan-out stays one line. */
-function batchLabel(group: readonly BatchTool[]): string {
+export function batchLabel(group: readonly BatchTool[]): string {
   const actions = group.map((tool) => describeToolCall(tool.name, tool.input));
   const names = [...new Set(actions.map((action) => action.plural))].map((many) => {
     const same = actions.filter((action) => action.plural === many);
@@ -175,7 +175,8 @@ export function toolActivitySummary(tools: readonly BatchTool[]): string {
     if (!byFile) return [say(done.length)];
     // The same file read twice is one file; a call that names none counts once.
     const files = new Set(done.flatMap(({ action }) => action.paths));
-    return [say(files.size + done.filter(({ action }) => !action.paths.length).length)];
+    const unnamed = done.reduce((sum, { action }) => sum + action.unnamedFiles, 0);
+    return [say(files.size + unnamed + done.filter(({ action }) => !action.paths.length).length)];
   });
   // "1 call · made 1 other call" says nothing twice.
   const described = actions.some(({ action }) => action.kind !== "mcp" && action.kind !== "other");

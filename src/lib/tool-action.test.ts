@@ -3,7 +3,7 @@ import test from "node:test";
 import { capLiveToolPayload, LIVE_TOOL_INPUT_CAP, PERSIST_INPUT_CAP, ToolCallTracker, toPersistedTools } from "./chat-tool-events.ts";
 import { describeToolCall, displayToolPath, plainCommand, toolInputRecord } from "./tool-action.ts";
 import { diffStat } from "./tool-edit-stat.ts";
-import { capToolInputJson } from "./tool-input-cap.ts";
+import { capToolInput } from "./tool-input-cap.ts";
 import { toolInputAsDiff, toolTargetPath } from "./tool-input-diff.ts";
 import { toolCategory } from "./tool-visual.ts";
 
@@ -98,25 +98,25 @@ test("a long edit keeps its file, its diff and its counts, live and after a relo
 });
 
 test("capping keeps JSON whole, short values untouched, and refuses what it can't cut", () => {
-  const capped = JSON.parse(capToolInputJson(JSON.stringify({ command: "x".repeat(9_000), cwd: "/w" }), 2_000)!) as { command: string; cwd: string };
+  const capped = JSON.parse(capToolInput(JSON.stringify({ command: "x".repeat(9_000), cwd: "/w" }), 2_000)!) as { command: string; cwd: string };
   assert.equal(capped.cwd, "/w");
   assert.match(capped.command, /^x+… [\d,]+ more characters not kept$/);
-  const twice = JSON.parse(capToolInputJson(JSON.stringify(capped), 300)!) as { command: string };
+  const twice = JSON.parse(capToolInput(JSON.stringify(capped), 300)!) as { command: string };
   const kept = /^x+/.exec(twice.command)![0].length;
   assert.equal(Number(/… ([\d,]+) more/.exec(twice.command)![1]!.replaceAll(",", "")) + kept, 9_000);
-  assert.equal(capToolInputJson("plain text", 5), null);
-  assert.equal(capToolInputJson(JSON.stringify(Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`key${i}`, i]))), 500), null);
+  assert.equal(capToolInput("plain text", 5), null);
+  assert.equal(capToolInput(JSON.stringify(Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`key${i}`, i]))), 500), null);
   assert.ok(capLiveToolPayload("a".repeat(9_000), LIVE_TOOL_INPUT_CAP)!.length <= LIVE_TOOL_INPUT_CAP);
 });
 
 test("capping never cuts a file's path, so its card opens the right file", () => {
   const file_path = `/Users/someone/projects/${"nested-folder/".repeat(8)}notes.md`;
   const edits = Array.from({ length: 8 }, (_, i) => ({ old_string: `${i}`.repeat(200), new_string: "n".repeat(200) }));
-  const edit = capToolInputJson(JSON.stringify({ file_path, edits }), 3_300)!;
+  const edit = capToolInput(JSON.stringify({ file_path, edits }), 3_300)!;
   assert.match(edit, /not kept/, "the edits were cut");
   assert.equal(toolTargetPath("MultiEdit", edit), file_path);
   const changes = Array.from({ length: 4 }, (_, i) => ({ path: `${file_path}.${i}`, kind: "update", diff: "+x".repeat(400) }));
-  assert.deepEqual(describeToolCall("file_change", capToolInputJson(JSON.stringify({ changes }), 1_400)).paths, changes.map(({ path }) => path));
+  assert.deepEqual(describeToolCall("file_change", capToolInput(JSON.stringify({ changes }), 1_400)).paths, changes.map(({ path }) => path));
 });
 
 test("a shortened diff counts changed lines, not the headers of hidden files", () => {
@@ -129,4 +129,76 @@ test("a chat saved before the fix still names its file and command", () => {
   assert.equal(describeToolCall("Edit", cut).title, "Edit /w/a.md");
   assert.deepEqual(toolInputRecord(cut), { file_path: "/w/a.md" });
   assert.equal(toolInputRecord("{\"other\": \"x\", "), null);
+});
+
+// #7227 review: a saved edit across files kept only its first file, and long
+// Codex diffs lost one side of their counts.
+const lines = (sign: string, count: number, text = "a changed line of text") => Array.from({ length: count }, (_, i) => `${sign}${text} ${i}`).join("\n");
+const savedInput = (name: string, input: string) => {
+  const tracker = new ToolCallTracker(() => 1_000);
+  const live = tracker.envelopeToolUse("e", name, input)!.input!;
+  tracker.envelopeToolResult("e", "ok", false);
+  const saved = toPersistedTools(tracker.snapshot(), 0)![0]!.input!;
+  assert.ok(saved.length <= PERSIST_INPUT_CAP, `${saved.length} characters saved`);
+  return { live, saved };
+};
+
+test("a patch across files keeps every file and its counts after a reload", () => {
+  const patch = ["*** Begin Patch", ...["a", "b", "c"].flatMap((file) => [`*** Update File: /w/${file}.ts`, "@@", lines("-", 40), lines("+", 40)]), "*** End Patch"].join("\n");
+  assert.ok(patch.length > 4_000);
+  for (const input of [patch, JSON.stringify({ input: patch }), JSON.stringify({ patchText: patch })]) {
+    const { live, saved } = savedInput("apply_patch", input);
+    for (const shown of [live, saved]) {
+      assert.equal(describeToolCall("apply_patch", shown).title, "Edit 3 files");
+      assert.deepEqual(describeToolCall("apply_patch", shown).paths, ["/w/a.ts", "/w/b.ts", "/w/c.ts"]);
+      assert.deepEqual(diffStat(toolInputAsDiff("apply_patch", shown)!), { insertions: 120, deletions: 120 });
+    }
+  }
+});
+
+test("a long change set keeps both sides of its counts after a reload", () => {
+  for (const [kind, diff, expected] of [
+    ["update", `@@ -1,150 +1,150 @@\n${lines("-", 150)}\n${lines("+", 150)}\n`, { insertions: 150, deletions: 150 }],
+    ["add", `${lines("", 300)}\n`, { insertions: 300, deletions: 0 }],
+    ["add", `${"x".repeat(5_000)}\n${lines("", 299)}\n`, { insertions: 300, deletions: 0 }],
+    ["delete", lines("", 300), { insertions: 0, deletions: 300 }],
+  ] as const) {
+    const { live, saved } = savedInput("file_change", JSON.stringify({ changes: [{ path: "/w/a.md", kind, diff }] }));
+    for (const shown of [live, saved]) assert.deepEqual(diffStat(toolInputAsDiff("file_change", shown)!), expected, kind);
+    // Cutting it again, live and then to save it, still counts every line.
+    assert.deepEqual(diffStat(toolInputAsDiff("file_change", capToolInput(saved, 300)!)!), expected, kind);
+  }
+});
+
+test("more files than fit are counted, with their lines, instead of dropped", () => {
+  const changes = Array.from({ length: 60 }, (_, i) => ({ path: `/w/some/folder/file${i}.md`, kind: "update" }));
+  const plain = savedInput("file_change", JSON.stringify({ changes })).saved;
+  assert.equal(describeToolCall("file_change", plain).title, "Edit 60 files");
+  assert.equal(toolInputAsDiff("file_change", plain), null);
+  const withDiffs = savedInput("file_change", JSON.stringify({ changes: changes.map((change) => ({ ...change, diff: `@@\n${lines("-", 3)}\n${lines("+", 5)}` })) })).saved;
+  assert.equal(describeToolCall("file_change", withDiffs).title, "Edit 60 files");
+  assert.deepEqual(diffStat(toolInputAsDiff("file_change", withDiffs)!), { insertions: 300, deletions: 180 });
+  const patch = ["*** Begin Patch", ...changes.flatMap(({ path }) => [`*** Update File: ${path}`, "@@", lines("-", 3), lines("+", 5)]), "*** End Patch"].join("\n");
+  const cutPatch = savedInput("apply_patch", patch).saved;
+  assert.equal(describeToolCall("apply_patch", cutPatch).title, "Edit 60 files");
+  assert.deepEqual(diffStat(toolInputAsDiff("apply_patch", cutPatch)!), { insertions: 300, deletions: 180 });
+  assert.equal(describeToolCall("apply_patch", capToolInput(cutPatch, 400)).title, "Edit 60 files");
+  // The files it can't name aren't all the same kind as the ones it can.
+  const mixed = savedInput("file_change", JSON.stringify({ changes: changes.map((change, i) => ({ ...change, kind: i ? "update" : "delete" })) })).saved;
+  assert.equal(describeToolCall("file_change", mixed).title, "Edit 60 files");
+});
+
+test("looking in on work already started does not count as starting more", () => {
+  assert.equal(say("command_status", { CommandId: "1" }), "Check a command");
+  assert.equal(say("send_command_input", { Input: "y" }), "Send input to a command");
+  // Every browser, terminal and agent tool Antigravity CLI 1.5.27 announces.
+  for (const name of ["browser_click_element", "browser_scroll", "browser_get_dom", "browser_input", "browser_press_key", "capture_browser_screenshot", "click_browser_pixel",
+    "list_browser_pages", "browser_refresh_page", "execute_browser_javascript", "manage_task", "manage_subagents", "define_subagent"]) {
+    assert.equal(describeToolCall(name, "{}").kind, "other", name);
+  }
+  assert.equal(say("open_browser_url", { Url: "https://example.com" }), "Open example.com");
+  assert.equal(describeToolCall("read_url_content", "{}").kind, "page");
+  assert.equal(describeToolCall("invoke_subagent", "{}").kind, "agent");
+  assert.equal(describeToolCall("browser_subagent", "{}").kind, "agent");
+  assert.equal(describeToolCall("notebook_execution", "{}").kind, "run");
 });
