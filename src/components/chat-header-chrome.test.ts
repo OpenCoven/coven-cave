@@ -33,8 +33,18 @@ assert.match(
 );
 assert.match(
   sessionHeader,
-  /<PopoverBody role="menu" ariaLabel="Chat options">[\s\S]*promotableFamiliars\.length > 0[\s\S]*<PopoverLabel>Start a coven with<\/PopoverLabel>/,
-  "Session options must expose coven promotion inside a named menu section",
+  /<PopoverBody role="menu" ariaLabel="Chat options">[\s\S]*promotableFamiliars\.length > 0[\s\S]*<CovenSubmenu\s+familiars=\{promotableFamiliars\}/,
+  "Session options must expose coven promotion as one submenu row (#6927 item 2)",
+);
+assert.match(
+  sessionHeader,
+  /<PopoverSubmenu\s+icon="ph:users-three"\s+label="Start a coven with…"\s+hint=\{familiars\.length\}/,
+  "the coven submenu row is named and shows how many familiars it holds",
+);
+assert.match(
+  sessionHeader,
+  /const COVEN_SEARCH_THRESHOLD = 8;[\s\S]*const searchable = familiars\.length > COVEN_SEARCH_THRESHOLD;[\s\S]*panelRole=\{searchable \? "dialog" : "menu"\}/,
+  "the coven submenu gains a search field (and a dialog panel) above eight familiars",
 );
 assert.match(
   sessionHeader,
@@ -53,7 +63,7 @@ assert.match(
 );
 assert.match(
   sessionHeader,
-  /promotableFamiliars\.map\(\(candidate\) => \([\s\S]{0,700}?<PopoverItem[\s\S]{0,300}?leading=\{<span aria-hidden><FamiliarIcon familiar=\{candidate\} size="sm" \/><\/span>\}[\s\S]{0,300}?onSelect=\{\(\) => \{\s*close\(\);\s*onPromoteToCoven\(candidate\.id\);\s*\}\}[\s\S]{0,300}?\{candidate\.display_name\}/,
+  /<CovenSubmenu[\s\S]{0,200}?onPick=\{\(id\) => \{\s*close\(\);\s*onPromoteToCoven\(id\);\s*\}\}[\s\S]*shown\.map\(\(candidate\) => \([\s\S]{0,100}?<PopoverItem[\s\S]{0,100}?leading=\{<span aria-hidden><FamiliarIcon familiar=\{candidate\} size="sm" \/><\/span>\}[\s\S]{0,200}?onSelect=\{\(\) => onPick\(candidate\.id\)\}[\s\S]{0,100}?\{candidate\.display_name\}/,
   "each eligible familiar must have a decorative icon and close Session options before promotion",
 );
 assert.match(
@@ -96,7 +106,7 @@ console.log("chat-header-chrome.test.ts: ok");
 // coven list render before the danger section, never after it.
 assert.match(
   sessionHeader,
-  /<PopoverLabel>Start a coven with<\/PopoverLabel>[\s\S]*?dangerSections\.map\([\s\S]*?<\/PopoverBody>/,
+  /<CovenSubmenu[\s\S]*?dangerSections\.map\([\s\S]*?<\/PopoverBody>/,
   "the danger section renders after the coven list, at the end of the menu",
 );
 assert.match(

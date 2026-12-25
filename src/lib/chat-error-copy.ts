@@ -24,6 +24,7 @@ const TITLES: Record<string, string> = {
   familiar_unavailable: "This familiar isn’t available",
   flow_session_read_only: "This chat is read only",
   harness_auth_configuration_required: "Sign-in details are missing",
+  harness_auth_remote_required: "Sign in on the remote computer",
   harness_auth_required: "Sign in to continue",
   harness_empty_response: NO_REPLY,
   harness_usage_limit: "Usage limit reached",
@@ -52,6 +53,7 @@ const TITLES: Record<string, string> = {
   scoped_write_unavailable: "Build isn’t available here",
   transcript_save_failed: "The reply wasn’t saved",
   write_permission_denied: "A change was blocked",
+  action_refused: "An action was refused",
   ENOENT: "The runtime isn’t installed",
   NO_STREAM: NO_REPLY,
 };

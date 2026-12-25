@@ -143,6 +143,30 @@ export function grantChangeOriginLabel(change: Pick<ConsoleGrantChange, "actor" 
 
 export type AuditFilter = "all" | AuditDecision;
 
+export type AuditRun = ConsoleAuditEntry & {
+  /** How many identical checks in a row this line stands for. */
+  count: number;
+};
+
+/**
+ * Fold a run of identical checks into one line that keeps the newest time. One
+ * chat turn checks the same project over and over, which buried the decision
+ * that differed. Expects the newest entry first.
+ */
+export function foldAudit(entries: readonly ConsoleAuditEntry[]): AuditRun[] {
+  const runs: AuditRun[] = [];
+  for (const entry of entries) {
+    const last = runs.at(-1);
+    if (last && last.projectId === entry.projectId && last.decision === entry.decision
+      && last.reason === entry.reason && last.surface === entry.surface && last.familiarId === entry.familiarId) {
+      last.count += 1;
+    } else {
+      runs.push({ ...entry, count: 1 });
+    }
+  }
+  return runs;
+}
+
 /** Stable key for a (familiar, project) grant pair. */
 export const grantKey = (familiarId: string, projectId: string): string =>
   `${familiarId}::${projectId}`;

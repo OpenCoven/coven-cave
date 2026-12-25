@@ -160,7 +160,7 @@ assert.match(
 );
 assert.match(
   workspace,
-  /<ChatSurface[\s\S]*?onOpenUrl=\{\(url\) => \{[\s\S]*?dismissNavMobile\(\);[\s\S]*?openUrlInApp\(url\);/,
+  /<ChatSurface[\s\S]*?onOpenUrl=\{openChatLinkBeside\}/,
   "PR links dismiss the mobile nav before opening the in-app browser",
 );
 assert.doesNotMatch(workspace, /dismissListMobile/, "nothing targets the unused list drawer");
@@ -243,7 +243,7 @@ assert.match(
 
 assert.match(
   globals,
-  /@media \(max-width: 1023px\) \{[\s\S]*\.top-bar__actions \.notification-bell__trigger,[\s\S]*\.top-bar__account\s*\{[\s\S]*width:\s*var\(--touch-target\)[\s\S]*height:\s*var\(--touch-target\)/,
+  /@media \(max-width: 1023px\) \{[\s\S]*\.top-bar__actions \.notification-bell__trigger,[\s\S]*\.top-bar__account(?:,[^{}]*)?\s*\{[^}]*width:\s*var\(--touch-target\)[\s\S]*height:\s*var\(--touch-target\)/,
   "Mobile top-bar notification and account buttons should meet the 44px touch target",
 );
 

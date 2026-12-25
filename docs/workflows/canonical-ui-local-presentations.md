@@ -32,7 +32,6 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [board-card-stack.tsx](../../src/components/board-card-stack.tsx) · 281, 294 | Button with visible label and icon (adopted) | Keep jumping to a linked conversation separate from starting new work. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 353, 626 | Button | Keep app-browser and Asana destinations distinct, with truncation inside the attachment row. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 2260, 2271 | Button | Retain local and fleet dispatch permissions. |
-| [board-kanban.tsx](../../src/components/board-kanban.tsx) · 527, 535 | IconButton | Scroll the originating board lane and retain boundary disabled states. |
 | [bottom-terminal.tsx](../../src/components/bottom-terminal.tsx) · 1145, 1149, 1153 | IconButton | Preserve terminal search direction and focus return when closing find. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 921, 927 | IconButton | Retain embedded browser back and forward availability. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 933, 964, 970 | IconButton | Preserve reload versus stop, Home and opening the system browser. |

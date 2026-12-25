@@ -18,7 +18,7 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { NextResponse } from "next/server";
 import { resolveBackspaces, stripAnsi } from "@/lib/ansi";
-import { bindingFor, loadConfig, recordSessionFamiliar } from "@/lib/cave-config";
+import { bindingFor, loadConfig, recordChatSendLocal, recordSessionFamiliar } from "@/lib/cave-config";
 import { chatSummaryTitle, defaultChatTitleForSession } from "@/lib/cave-chat-titles";
 
 import {
@@ -70,8 +70,10 @@ import {
 import { grokLaunchCommand } from "@/lib/grok-bin";
 import {
   agyAccessNote,
-  agyDeniedActionsNotice,
-  AGY_REFUSAL_ENDED_TURN_TEXT,
+  agyActionOperation,
+  agyRefusalEndedTurnText,
+  agyRefusedCall,
+  AGY_UNCONFIRMED_CALL_NOTE,
   agyFailureMessage,
   agyIdentityPreamble,
   addAgyUsage,
@@ -83,7 +85,8 @@ import {
 } from "@/lib/agy-chat";
 import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
-import { lastReportedRuntimeModels, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { lastReportedRuntimeModels, listedRuntimeDefaultModel, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
+import { modelReplacementMessage } from "@/lib/chat-model-replacement";
 import {
   parseGrokCompatibilityEvent,
   probeGrokRunCapabilities,
@@ -205,7 +208,10 @@ import { resolveBundledCopilotPluginDirs } from "@/lib/server/bundled-copilot-pl
 
 import { openClawSessionKey } from "@/lib/openclaw-bridge";
 
-import { isTrustedChatHarness, canonicalHarnessId } from "@/lib/harness-adapters";
+import { isTrustedChatHarness, canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
+import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
+import { covenHome } from "@/lib/coven-paths";
+import { claudeRefusedCallIds, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
 import {
   type ChatTurn,
@@ -408,6 +414,13 @@ async function postChat(
       } catch (error) {
         console.warn("[group-chat] could not record reply refusal", error);
       }
+    }
+    // An accepted message makes the chat active again (#7104). A failure here
+    // must not cost the person the reply that is already running.
+    if (response.ok && admission.sentToChat) {
+      await recordChatSendLocal(admission.sentToChat).catch((error) => {
+        console.warn("[chat] could not mark the chat active again", error);
+      });
     }
     return response;
   } finally {
@@ -612,6 +625,7 @@ async function postAdmittedChat(
       error: "This chat is still running an earlier turn. Wait for it to finish, or stop it, then send again.",
     }, { status: 409 });
   }
+  if (existingConversation && !surfaceOrigin && !metaRun) admission.sentToChat = body.sessionId;
   // Persisted transcripts keep metadata plus a durable store id; base64
   // payloads stay out of the conversation JSON. Reloads and retries can then
   // render images/media or rematerialize source files for a local harness.
@@ -1546,13 +1560,17 @@ async function postAdmittedChat(
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
-  const { desiredModel, modelState, invalidSavedModel, suppressedSavedModel } = resolveSendModelMetadata({
-    body,
-    config,
-    binding,
-    existingConversation,
-    modelForwardingEnabled,
-  });
+  const modelResolution = { body, config, binding, existingConversation, modelForwardingEnabled };
+  let resolvedModel = resolveSendModelMetadata(modelResolution);
+  // A saved model this runtime can't run is replaced by the runtime's listed
+  // default, by name, so the turn runs the model the message box shows (#7192).
+  if (resolvedModel.modelState.replacedModel && !resolvedModel.desiredModel && body.modelOverride == null && !sshRuntime) {
+    resolvedModel = resolveSendModelMetadata({
+      ...modelResolution,
+      runtimeDefaultModel: await listedRuntimeDefaultModel(binding.harness, body.familiarId),
+    });
+  }
+  const { desiredModel, modelState } = resolvedModel;
   const inferenceLaunch = resolveInferenceLaunchPlan({
     routes: config.inferenceRoutes,
     binding,
@@ -1604,20 +1622,7 @@ async function postAdmittedChat(
     modelState,
     harness: binding.harness,
     modelForwardingEnabled,
-    invalidSavedModel,
-    suppressedSavedModel,
   });
-  if (savedModelRejection === "invalid") {
-    return NextResponse.json({
-      ok: false,
-      code: "invalid_saved_model",
-      harness: binding.harness,
-      error: "The saved model selection is not safe for launch.",
-      desiredModel,
-      modelApplicationState: "rejected",
-      modelApplicationReason: "The saved model id failed launch-boundary validation.",
-    }, { status: 400 });
-  }
   // Codex local mode (#6049): the server, the model and its tool support are
   // checked before anything spawns. A session that cannot run locally stops
   // here with what to do; it never falls back to cloud Codex. Both transports
@@ -1831,6 +1836,21 @@ async function postAdmittedChat(
     return pin ? [{ ...entry, project: { ...entry.project, root: pin } }] : [];
   });
   const omittedGrantCount = accessibleProjects.length - effectiveAccessibleProjects.length;
+  // What a refused action fell in, and this familiar's access there (#7104).
+  const refusalContext = (runtime: { runsCommands: boolean } = { runsCommands: true }): RefusalContext => ({
+    permissionMode: body.permissionMode === "read" ? "read" : "full",
+    runsCommands: runtime.runsCommands,
+    cwd,
+    covenRoot: covenHome(),
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      root: project.root,
+      access: accessibleProjects.find((entry) => entry.project.id === project.id)?.access ?? null,
+      // Grants refuse Write here, so a refusal never offers it (#7104).
+      privateState: overlapsCavePrivateState(project.root),
+    })),
+  });
   const assertLaunchFoldersUnchanged = async () => {
     // A Group Chat reply re-checks its room grants at the spawn boundary (#6700):
     // access lost or narrowed to Read since the claim refuses this start.
@@ -1904,6 +1924,11 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        // Full access passes no sandbox to Codex, so Codex keeps its own and
+        // the familiar is told so (#6824). Nothing passed to Codex changes.
+        ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
+          ? { runtimeLimits: [CODEX_SANDBOX_BOUNDARY] }
+          : {}),
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths
   // outside the granted roots. Never blocks the stream — violations surface
@@ -2674,6 +2699,7 @@ async function postAdmittedChat(
           id === "runtime-process" ||
           id === "runtime-launch-diagnostics" ||
           id === "runtime-grants" ||
+          id === "model-replaced" ||
           id === "runtime-write-denied" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
@@ -2705,6 +2731,8 @@ async function postAdmittedChat(
       };
 
       push({ kind: "user", text: promptText });
+      const replacement = modelReplacementMessage(modelState);
+      if (replacement) pushProgress("model-replaced", "Model changed", "notice", replacement);
       if (omittedGrantCount > 0) {
         pushProgress(
           "runtime-grants",
@@ -2800,9 +2828,23 @@ async function postAdmittedChat(
       // resumed turn; per-step usage is not. Sum the steps for this turn.
       let agyTurnUsage: TurnUsage | undefined;
       let agyFailure: AgyFailureKind | null = null;
+      // What AGY refused, read from its refused calls (#7104). A deny rule
+      // (Explore) never reaches `denied_actions`, so the calls are the record.
+      const agyRefusedCalls: ReportedRefusal[] = [];
+      // AGY reports DONE, with no output, for calls a refusal in the same
+      // batch cut short. Such a call counts as done once AGY takes its next
+      // step; a turn the refusal ended leaves it unconfirmed.
+      let agyQuietEnds: string[] = [];
       // AGY ends a headless turn when it refuses a tool call, often with no
       // reply. The empty-reply copy then names the refusal, not setup.
-      let agyRefusedAction = false;
+      let agyRefusalTitle: string | null = null;
+      // Calls Codex's sandbox (#6824) or OpenCode's own permissions refused
+      // this turn (#7104), shown once at its end.
+      const runtimeRefusedCalls: ReportedRefusal[] = [];
+      const noteCodexRefusal = (tool: { name: string; input?: unknown; output?: string; isError: boolean; outcome?: string }) => {
+        const refused = codexReportedRefusal(tool, { fullAccess: body.permissionMode !== "read" });
+        if (refused) runtimeRefusedCalls.push(refused);
+      };
       let agyProcessFailed = false;
       let agyUnknownEventNoticeSent = false;
       // Codex's native thread id (from `thread.started`) is likewise retained
@@ -3030,6 +3072,19 @@ async function postAdmittedChat(
       };
       const recordUsageLimit = (text: unknown) => {
         recordUsageLimitKind(parseHarnessUsageLimit(text, binding.harness)?.kind);
+      };
+      // Claude Code also delivers "Not logged in · Please run /login" as
+      // CLI-authored assistant text (#7201). Cave answers that with its own
+      // sign-in card, so the notice is never part of the reply. Call this only
+      // for `<synthetic>` text: a model that writes those words is a reply.
+      let claudeSignInNotice = false;
+      const withholdSyntheticNotice = (text: string): boolean => {
+        recordUsageLimit(text);
+        const kind = parseHarnessAuthFailure(text, binding.harness)?.kind;
+        if (!kind) return false;
+        recordRuntimeAuthKind(kind);
+        claudeSignInNotice = true;
+        return true;
       };
       // Some harnesses (notably codex) route their error output through
       // stdout, where the AssistantFilter discards it. Capture any stdout
@@ -3595,6 +3650,15 @@ async function postAdmittedChat(
       // values are untrusted: tool output goes only to tool bubbles, and an
       // error string is reduced to a fixed category, never shown verbatim.
       const MAX_AGY_FRAME_CHARS = 512 * 1024;
+      // Calls AGY finished with no output count as done once AGY moves on.
+      const flushAgyQuietEnds = () => {
+        for (const id of agyQuietEnds) {
+          const ended = toolTracker.envelopeToolResult(id, "", false);
+          if (ended) push({ kind: "tool_use", ...ended });
+        }
+        agyQuietEnds = [];
+      };
+
       const handleAgyLine = (line: string) => {
         if (line.length > MAX_AGY_FRAME_CHARS || !line.trimStart().startsWith("{")) {
           recordStdoutErrorTail("Antigravity CLI wrote an unframed line", true);
@@ -3616,6 +3680,7 @@ async function postAdmittedChat(
               }
               break;
             case "text":
+              flushAgyQuietEnds();
               assistantText += event.text;
               push({ kind: "assistant_chunk", text: event.text });
               break;
@@ -3633,11 +3698,18 @@ async function postAdmittedChat(
               break;
             }
             case "tool_end": {
-              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError);
+              const refused = event.isError ? agyRefusedCall(event.name, event.input, event.output) : null;
+              if (refused) agyRefusedCalls.push(refused);
+              if (!event.isError && event.output == null && toolTracker.hasOpenEnvelopeCall(event.id)) {
+                agyQuietEnds.push(event.id);
+                break;
+              }
+              const ended = toolTracker.envelopeToolResult(event.id, event.output ?? "", event.isError, refused ? "rejected" : undefined);
               if (ended) push({ kind: "tool_use", ...ended });
               break;
             }
             case "step_usage":
+              flushAgyQuietEnds();
               agyTurnUsage = addAgyUsage(agyTurnUsage, event.usage);
               break;
             case "result": {
@@ -3654,13 +3726,31 @@ async function postAdmittedChat(
                 // the summed step usage is this turn's.
                 usage: agyTurnUsage,
               };
-              const notice = agyDeniedActionsNotice(
-                event.deniedActions,
-                body.permissionMode === "read" ? "read" : "full",
+              const reported: ReportedRefusal[] = agyRefusedCalls.length
+                ? agyRefusedCalls
+                : event.deniedActions.map((entry) => ({ operation: agyActionOperation(entry.action) }));
+              const refusal = turnRefusal(
+                runtimeDisplayLabel(binding.harness),
+                reported,
+                // AGY runs no shell commands in Cave in any mode.
+                refusalContext({ runsCommands: false }),
+                { ended: !assistantText.trim() },
               );
-              if (notice) {
-                agyRefusedAction = true;
-                pushProgress("agy-permission", notice, "notice");
+              if (refusal) {
+                // The calls in the refused batch may not have run.
+                for (const id of agyQuietEnds) {
+                  const unconfirmed = toolTracker.envelopeToolUnconfirmed(id, AGY_UNCONFIRMED_CALL_NOTE);
+                  if (unconfirmed) push({ kind: "tool_use", ...unconfirmed });
+                }
+                agyQuietEnds = [];
+                // Name the action and the project, never the path (#7104, #6356).
+                const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+                agyRefusalTitle = copy.title;
+                const message = `${copy.title}. ${copy.body}`;
+                pushProgress("agy-permission", copy.title, "error", message);
+                push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+              } else {
+                flushAgyQuietEnds();
               }
               if (!event.ok && event.failure !== "interrupted") {
                 recordStdoutErrorTail("Antigravity CLI returned an error result", true);
@@ -3702,7 +3792,12 @@ async function postAdmittedChat(
         }
         // Structured JSON supplies a protocol boundary, so this known CLI
         // control line cannot be mistaken for assistant content.
-        if (/^permission requested\b[\s\S]*\bauto-rejecting\b/i.test(plainText.trim())) return;
+        // It is the runtime's record of a refusal, which the turn's card names.
+        const refusedByOpenCode = openCodeReportedRefusal(plainText);
+        if (refusedByOpenCode) {
+          runtimeRefusedCalls.push(refusedByOpenCode);
+          return;
+        }
         // Current OpenCode writes this human-oriented permission control
         // notice to stdout even in `--format json` mode before it rejects the
         // request. It is neither an event nor assistant output; parsing it as
@@ -3750,6 +3845,7 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -3782,6 +3878,7 @@ async function postAdmittedChat(
               ev.id,
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
+              ev.outcome,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -3923,6 +4020,7 @@ async function postAdmittedChat(
             if (started) push({ kind: "tool_use", ...started });
             const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
             if (ended) push({ kind: "tool_use", ...ended });
+            noteCodexRefusal(event);
             return;
           }
           case "failure": {
@@ -4064,11 +4162,24 @@ async function postAdmittedChat(
               announceSession(ev.session_id);
             }
             if (ev.type === "result") {
+              // Claude reports a refused call as a plain error first, and names
+              // it only here (#7104).
+              if (binding.harness === "claude") {
+                for (const id of claudeRefusedCallIds(ev)) {
+                  const refusedCall = toolTracker.envelopeToolRefused(id);
+                  if (refusedCall) push({ kind: "tool_use", ...refusedCall });
+                }
+              }
               if (binding.harness === "claude" && countClaudeWriteDenials(ev) > 0 && !claudeWriteDenied) {
                 claudeWriteDenied = true;
-                const message = "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
-                pushProgress("runtime-write-denied", "Write blocked by runtime permissions", "error", message);
-                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness });
+                // Name the action and the project, never the path (#7104, #6356).
+                const refusal = turnRefusal(runtimeDisplayLabel("claude"), claudeReportedRefusals(ev), refusalContext(), { ended: false });
+                const copy = refusal ? refusalCopy(refusal, binding.display_name?.trim() || body.familiarId) : null;
+                const message = copy
+                  ? `${copy.title}. ${copy.body}`
+                  : "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
+                pushProgress("runtime-write-denied", copy?.title ?? "Write blocked by runtime permissions", "error", message);
+                push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness, ...(refusal ? { refusal } : {}) });
               }
               const scopeRefusal = writeScopeFile && ev.is_error === true ? claudeWriteScopeRefusal(ev.error) : null;
               if (scopeRefusal) {
@@ -4182,8 +4293,8 @@ async function postAdmittedChat(
                   syntheticEnvelope = true;
                   continue;
                 }
-                if (claudeEvent.kind === "text" && syntheticEnvelope) {
-                  recordUsageLimit(claudeEvent.text);
+                if (claudeEvent.kind === "text" && syntheticEnvelope && withholdSyntheticNotice(claudeEvent.text)) {
+                  continue;
                 }
                 if (claudeEvent.kind === "model") {
                   responseMetadata.runtimeIdentity = withReportedRuntimeModel(
@@ -4235,7 +4346,7 @@ async function postAdmittedChat(
               }
               const synthetic = isSyntheticClaudeEnvelope(ev);
               for (const text of parseClaudeTextOnlyEnvelope(ev)) {
-                if (synthetic) recordUsageLimit(text);
+                if (synthetic && withholdSyntheticNotice(text)) continue;
                 assistantText += text;
                 push({ kind: "assistant_chunk", text });
               }
@@ -4522,7 +4633,7 @@ async function postAdmittedChat(
                 // original value would bypass the shared result decoder.
                 const rawOutput = flattenToolResultContent(safeOutput);
                 const output = rawOutput === undefined ? undefined : redactSecretText(rawOutput);
-                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError);
+                const toolEv = toolTracker.envelopeToolResult(event.id, output, event.isError, event.outcome);
                 if (toolEv) push({ kind: "tool_use", ...toolEv });
                 return false;
               }
@@ -4951,7 +5062,7 @@ async function postAdmittedChat(
                         const reorderedEnd = toolTracker.consumePendingEnvelopeResult(event.id);
                         if (reorderedEnd) push({ kind: "tool_use", ...reorderedEnd });
                       },
-                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => {
+                      onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" }) => {
                         boundarySentinel?.observe(event.name, event.input);
                         const started = toolTracker.envelopeToolUse(
                           event.id,
@@ -4960,8 +5071,9 @@ async function postAdmittedChat(
                           assistantText.length,
                         );
                         if (started) push({ kind: "tool_use", ...started });
-                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError);
+                        const ended = toolTracker.envelopeToolResult(event.id, event.output, event.isError, event.outcome);
                         if (ended) push({ kind: "tool_use", ...ended });
+                        noteCodexRefusal(event);
                       },
                       onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => {
                         result = { ...result, usage: parseStreamJsonUsage(usage) };
@@ -5720,6 +5832,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5789,6 +5902,7 @@ async function postAdmittedChat(
         relayedErrTail.length = 0;
         runtimeAuthKind = null;
         runtimeUsageLimit = null;
+        claudeSignInNotice = false;
         codexAdapterFailure = null;
         covenBackedProcessFailed = false;
         covenBackedExitCode = null;
@@ -5844,7 +5958,16 @@ async function postAdmittedChat(
       }
       }
 
-      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && !assistantText.trim()
+      // A chat on another computer signs in there: Cave's window would sign in
+      // this one instead.
+      if (!launchFailure && sshRuntime && !runHandle.stopRequested && result.is_error && claudeSignInNotice) {
+        const message = "Claude Code is signed out on this chat's remote computer. Run `claude auth login` there, then retry.";
+        launchFailure = { code: "harness_auth_remote_required", message };
+        pushProgress("harness-auth", "Runtime sign-in required", "error", message);
+        push({ kind: "error", ...launchFailure, harness: binding.harness });
+      }
+
+      if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
           && ["codex", "claude", "copilot"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
@@ -5987,6 +6110,18 @@ async function postAdmittedChat(
         push({ kind: "error", code: failure.code, message: failure.message });
       }
 
+      // The runtime refused a call: say what and why once, with the way on,
+      // instead of leaving it to the model's prose (#6824, #7104).
+      if (runtimeRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
+        const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), runtimeRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
+        if (refusal) {
+          const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+          const message = `${copy.title}. ${copy.body}`;
+          pushProgress("runtime-write-denied", copy.title, "error", message);
+          push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
+        }
+      }
+
       // User cancel (CHAT-D5-02): when the client stops the response
       // (Esc/Stop → POST /api/chat/stop), the harness child gets SIGTERM —
       // usually before any "result" event. Without this guard the
@@ -6004,11 +6139,12 @@ async function postAdmittedChat(
         if (!assistantText.trim()) assistantText = "(cancelled)";
         result.is_error = false;
       } else if (!assistantText.trim() && !launchFailure) {
-        if (agyRefusedAction) {
-          // The permission notice above says what AGY refused. This is not a
-          // setup problem, so no setup recovery and no /doctor hint.
+        if (agyRefusalTitle) {
+          // A refusal, not a setup problem: no setup recovery or /doctor
+          // hint. The reply names the refusal itself, so it still reads
+          // right in a reloaded transcript without the live card (#7104).
           pushProgress("assistant-output", "Ended after a refused action", "notice", binding.harness, result.duration_ms);
-          assistantText = AGY_REFUSAL_ENDED_TURN_TEXT;
+          assistantText = agyRefusalEndedTurnText(agyRefusalTitle);
           push({ kind: "assistant_chunk", text: assistantText });
         } else {
           // Empty-response diagnostic: when the harness reports done but never
@@ -6245,7 +6381,7 @@ async function postAdmittedChat(
       // reload retains the safe exit diagnostics instead of looking complete.
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
-          covenBackedProcessFailed || (result.is_error && runtimeProcessReason !== "unknown")
+          covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
         ),
       );
       let persistedTurnId: string | undefined;

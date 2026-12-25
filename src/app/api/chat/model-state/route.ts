@@ -98,6 +98,7 @@ async function currentState(
   familiarId: string,
   sessionId?: string | null,
   nextMessageModel?: string | null,
+  runtimeDefaultModel?: string | null,
 ) {
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
@@ -118,6 +119,7 @@ async function currentState(
     familiarModel: config.familiars[familiarId]?.model ?? null,
     sessionModel: conversation?.modelIntent?.model,
     nextMessageModel,
+    runtimeDefaultModel,
     lastResponseModel: lastResponseModel(conversation),
   });
 }
@@ -154,7 +156,7 @@ export async function GET(req: Request) {
     return jsonError("not found", 404);
   }
 
-  const state = await currentState(familiarId, sessionId, previewModel);
+  let state = await currentState(familiarId, sessionId, previewModel);
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
   // Also hand back the pickable model menu for this chat's runtime so non-web
@@ -194,6 +196,12 @@ export async function GET(req: Request) {
       allowHermesInventory: canReadHermesInventory,
     },
   );
+  // Name the model standing in for one this runtime can't run, so the message
+  // box shows what the send route will use (#7192).
+  if (state.replacedModel && !state.effectiveModel && previewModel === undefined) {
+    const runtimeDefault = inventory.models.find((model) => model.runtimeDefault)?.id;
+    if (runtimeDefault) state = await currentState(familiarId, sessionId, previewModel, runtimeDefault);
+  }
   // Native Hermes controls are available only through its configured Responses
   // API transport. Keep the state response aligned with the send boundary so
   // a client never renders a provider setting that would be rejected later.

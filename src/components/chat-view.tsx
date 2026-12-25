@@ -1,5 +1,7 @@
 "use client";
 
+import { ChatLinkContext } from "./chat-link-context";
+
 import "@/styles/thread-signal-card.css";
 
 import "@/styles/empty-workspace.css";
@@ -66,6 +68,16 @@ const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
   { ssr: false },
 );
+// The sign-in window carries a terminal, so it loads only when it is needed:
+// for /login, or for a saved reply that only said to sign in (#7201).
+const HarnessAuthTerminal = dynamic(
+  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
+  { ssr: false },
+);
+const RuntimeSignInNotice = dynamic(
+  () => import("@/components/runtime-sign-in-notice").then((m) => m.RuntimeSignInNotice),
+  { ssr: false },
+);
 // Workflow builder change cards (#6821) load only when a familiar's reply
 // carries a coven:flow-ops block, so ordinary chats never pay for the parser,
 // the node catalog, or the card's stylesheet.
@@ -86,13 +98,15 @@ import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder
 import { useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatArtifactViewer } from "@/components/chat-artifact-viewer";
-import { ChatSessionContextRow } from "@/components/chat-session-context-row";
+import { ChatSessionContextRow, RunTotalsBreakdown } from "@/components/chat-session-context-row";
+import { chatRunTotals } from "@/lib/chat-session-context";
 import { ChatActivityMap } from "@/components/chat-run-rail";
 import { buildSketchPrompt, extractArtifactBlocks, titleFromPrompt } from "@/lib/canvas-artifacts";
 import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-command";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
 import { segmentTurn } from "@/lib/turn-segments";
+import { callCounts, callsLabel } from "@/lib/run-activity-counts";
 import {
   CHAT_OPEN_COVEN_EVENT,
   markCovenGroupPending,
@@ -110,7 +124,16 @@ import { loadGroups, saveGroups } from "@/lib/group-chat";
 import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
 import { createChatStreamAccessGuard, invalidateChatAccess, subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
 import {
+  CODEX_SANDBOX_GUIDE_URL,
+  continueWithoutPrompt,
+  normalizeTurnRefusal,
+  refusalCopy,
+  type TurnRefusal,
+} from "@/lib/chat-refusal";
+import {
   accessRefusalActions,
+  refusalAccessFix,
+  type AccessGrantTarget,
   BUILD_PLAN_PROMPT,
   GrantChangeError,
   grantProjectAccess,
@@ -125,6 +148,7 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { ChatAccessBar } from "@/components/chat-access-bar";
+import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import { publishBoardChanged } from "@/lib/board-cache-events";
@@ -188,7 +212,7 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { authRecoveryHarness } from "@/lib/harness-failure";
+import { authRecoveryHarness, runtimeSignIn, savedSignInNotice, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -224,6 +248,7 @@ import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import type { Card } from "@/lib/cave-board-types";
 import {
   cancelSystemBrowserUrlWindow,
+  openExternalUrl,
   openSystemBrowserUrl,
   reserveSystemBrowserUrlWindow,
 } from "@/lib/open-external";
@@ -277,7 +302,7 @@ import {
   modelForRuntimeSwitch,
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
-import { canonicalHarnessId } from "@/lib/harness-adapters";
+import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import { VoiceCallOverlay } from "./voice-call-overlay";
@@ -291,11 +316,8 @@ import { ThreadSignalCard } from "@/components/thread-signal-card";
 import { UserChatAvatar } from "@/components/user-chat-avatar";
 import { readUserProfileSnapshot, useUserProfile, userDisplayName } from "@/lib/user-profile";
 import { usageBreakdown, usageSummary, type TurnUsage } from "@/lib/usage-format";
-import {
-  chatUsagePlanTooltip,
-  formatChatUsagePlanSummary,
-  type ChatUsagePlanSnapshot,
-} from "@/lib/chat-usage-plan";
+import { type ChatUsagePlanSnapshot } from "@/lib/chat-usage-plan";
+import { UsagePlanChip } from "@/components/chat-usage-chip";
 import { formatChatRecency, formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
 import { computeContextMeter } from "@/lib/context-meter";
 import {
@@ -363,8 +385,8 @@ import { GitHubCard } from "@/components/github-card";
 import { ImageCarousel } from "@/components/image-carousel";
 import { ChatSpecCard } from "@/components/chat-spec-card";
 import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
-import { ChatFileReader, type ChatFileReaderTarget } from "@/components/chat-file-reader";
-import { joinProjectPath } from "@/components/message-dom-wiring";
+import { ChatFileReader } from "@/components/chat-file-reader";
+import { chatFileTarget, type ChatFileTarget } from "@/lib/chat-file-target";
 import { ChatPreviewCard } from "@/components/chat-preview-card";
 import { UiBlockHostContext, UiBlockStateScope, splitSegmentsForUiBlocks, type UiBlockHost } from "@/components/chat-ui-block";
 import { GitHubActionCard } from "@/components/github-action-card";
@@ -1342,25 +1364,6 @@ function ComposerContextMeter({ usage, model }: { usage?: TurnUsage; model?: str
   );
 }
 
-function UsagePlanChip({ usagePlan }: { usagePlan: ChatUsagePlanSnapshot | null }) {
-  // Ultra-minimal header: an "unconfigured" plan is the common, uninformative
-  // case — suppress the "No plan limits" chip entirely and only surface the
-  // plan when there's an actual limit/usage (or a degraded "unavailable").
-  if (!usagePlan || usagePlan.availability === "unconfigured") return null;
-  const summary = formatChatUsagePlanSummary(usagePlan);
-  if (!summary) return null;
-  return (
-    <span
-      className="cave-chat-meta-line__usage-plan inline-flex items-center gap-1"
-      title={chatUsagePlanTooltip(usagePlan) ?? undefined}
-    >
-      {" · "}
-      <Icon name="ph:chart-bar-bold" width={11} aria-hidden />
-      <span>{summary}</span>
-    </span>
-  );
-}
-
 /** Single header row: title and quiet provenance, with one status pill
  *  carrying the response state and transport indicator. */
 function MetaLine({
@@ -2034,7 +2037,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   /** The server's view of Build for this chat (null = not reported; the send route decides). */
   const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
   /** The last refusal Chat can answer with an access action. */
-  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode } | null>(null);
+  // `refusal` is what the runtime refused and why, when it said (#7104).
+  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null } | null>(null);
   /** A grant made from Chat that Undo can restore. */
   const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
   const [accessActionBusy, setAccessActionBusy] = useState(false);
@@ -2211,6 +2215,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [queuedMessages, setQueuedMessages] = useState<QueuedChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // /login opens this chat's runtime sign-in (#7201).
+  const [signInFailure, setSignInFailure] = useState<HarnessAuthFailure | null>(null);
   // Debug context for the inline error strip below the chat: which turn failed
   // and an optional machine code. `seq` increments per occurrence so the strip
   // re-expands its detail every time a *new* error fires (not just the first).
@@ -3823,6 +3829,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
       ? modelState.effectiveModel
       : "";
+  const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement } | null>(null);
   const [composerCaret, setComposerCaret] = useState(0);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
     setInput(nextText);
@@ -4057,32 +4064,26 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     [fileRefIndex, transcriptFileRoot],
   );
 
-  // A `.md` ref reads in the chat's own Markdown reader rather than the Code
-  // workspace (Val, 2026-08-20): docs are read, not edited, at the moment they
-  // are cited. The wiring event is cancelable, so claiming it here is what
-  // keeps every other surface on the Code route — and a path this transcript
-  // cannot resolve stays unclaimed and falls through to that route too.
-  const [documentTarget, setDocumentTarget] = useState<ChatFileReaderTarget | null>(null);
+  // A file named or changed in this chat opens here, not in the Code workspace
+  // (Val, 2026-08-20 for documents; #7104 for every file, since a released
+  // build has no Code workspace). The event is cancelable, so claiming it is
+  // what keeps every other surface on the Code route.
+  const [documentTarget, setDocumentTarget] = useState<ChatFileTarget | null>(null);
   useEffect(() => {
-    const onOpenDocument = (event: Event) => {
+    const onOpenFile = (event: Event) => {
       // A second transcript (the right-hand chat panel) listens too; the first
       // to claim it wins, so two readers never stack over one click.
       if (event.defaultPrevented) return;
-      const detail = (event as CustomEvent<{ path?: string; line?: number }>).detail;
-      const path = typeof detail?.path === "string" ? detail.path : null;
-      if (!path || !transcriptFileRoot || fileRefIndex?.root !== transcriptFileRoot) return;
-      const rel = resolveFileRefTarget({ path }, transcriptFileRoot, fileRefIndex.files);
-      if (!rel) return;
+      const detail = (event as CustomEvent<{ path?: string; line?: number; view?: "changes" }>).detail;
+      const files = fileRefIndex?.root === transcriptFileRoot ? fileRefIndex?.files : null;
+      const target = typeof detail?.path === "string" ? chatFileTarget(detail.path, transcriptFileRoot, files) : null;
+      if (!target) return;
       event.preventDefault();
-      setDocumentTarget({
-        path: rel,
-        absPath: joinProjectPath(transcriptFileRoot, rel),
-        line: typeof detail?.line === "number" ? detail.line : undefined,
-      });
+      setDocumentTarget({ ...target, view: detail.view, line: typeof detail.line === "number" ? detail.line : undefined });
     };
-    window.addEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
+    window.addEventListener("cave:open-chat-file", onOpenFile as EventListener);
     return () => {
-      window.removeEventListener("cave:open-markdown-document", onOpenDocument as EventListener);
+      window.removeEventListener("cave:open-chat-file", onOpenFile as EventListener);
     };
   }, [transcriptFileRoot, fileRefIndex]);
 
@@ -5040,6 +5041,19 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         .catch(() => appendSystem("Research couldn't start — is the desktop reachable?"));
       return true;
     }
+    if (command === "/login") {
+      setInput("");
+      const label = runtimeDisplayLabel(modelHarness) ?? "This runtime";
+      const signIn = runtimeSignIn(modelHarness);
+      if (composerHostValue !== LOCAL_HOST_ID) {
+        appendSystem(`This chat runs on ${composerHostValue}. Sign in to ${label} in a terminal on that computer.`);
+      } else if (signIn) {
+        setSignInFailure(signIn);
+      } else {
+        appendSystem(`Cave can’t open a sign-in for ${label}. Check its setup in Settings.`);
+      }
+      return true;
+    }
     if (command === "/doctor" || command === "/daemon") {
       setInput("");
       void runCovenExec(command === "/doctor" ? "doctor" : "daemon");
@@ -5153,7 +5167,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? opts.modelOverride
         : hasPendingModelOverride
           ? pendingModelOverride
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? ""
           : (currentModelState?.source === "session" || pendingFamiliarModel) &&
               currentModelState.effectiveModel &&
@@ -5166,7 +5180,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         ? modelOverrideForRequest ? "session" as const : undefined
         : hasPendingModelOverride
           ? pendingModelScopeRef.current
-        : currentModelState?.source === "runtime-default"
+        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
           ? pendingRuntimeDefault && sessionId
             ? "runtime-default" as const
             : "next-message" as const
@@ -6258,6 +6272,22 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     keepFocusInChat();
   }
 
+  // Carry on without the refused action: one new message, never the refused
+  // one again (#7104).
+  function continueWithoutRefusal(refusal: TurnRefusal) {
+    if (busy) return;
+    setAccessRefusal(null);
+    setError(null);
+    setLastFailedSend(null);
+    void sendRaw(continueWithoutPrompt(refusal), [], [], undefined, currentSendControls());
+    keepFocusInChat();
+  }
+
+  // Cave's own Browser surface, like every other external link in Chat.
+  function openExternalGuide(url: string) {
+    (onOpenUrl ?? openExternalUrl)(url);
+  }
+
   function buildThisPlan() {
     if (busy) return;
     setChatAccess("full");
@@ -6266,8 +6296,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     keepFocusInChat();
   }
 
-  async function grantChatProjectWrite(retry: boolean) {
-    const project = accessProject;
+  // `target` is the refused project and level from a refusal record (#7104);
+  // without one, the chat's own project gets write access.
+  async function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
+    const project = target ? { id: target.projectId, name: target.projectName } : accessProject;
+    const level = target?.access ?? "write";
     if (!project || accessActionBusy) return;
     setAccessActionBusy(true);
     await runWithFinally(
@@ -6277,14 +6310,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           familiarName: familiar.display_name,
           projectId: project.id,
           projectName: project.name,
-        }, "write");
+        }, level);
         priorChatAccessRef.current = chatAccessOverride;
         setGrantUndo(undo);
         reloadProjects();
-        setChatAccess("full");
+        if (level === "write") setChatAccess("full");
         setAccessRefusal(null);
-        announce(`${familiar.display_name} can now change files in ${project.name}.`, "polite");
-        if (retry) retryFailedSend(undefined, { permissionMode: "full" });
+        announce(`${familiar.display_name} can now ${level === "write" ? "change" : "read"} files in ${project.name}.`, "polite");
+        if (retry) retryFailedSend(undefined, level === "write" ? { permissionMode: "full" } : undefined);
       }, (failure) => {
         const message = `Couldn't change ${familiar.display_name}'s access: ${failure instanceof Error ? failure.message : "the request failed"}`;
         setError(message);
@@ -6731,7 +6764,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         modelState.effectiveModel &&
         modelState.effectiveModel !== "unknown"
           ? modelState.effectiveModel
-          : modelState?.source === "runtime-default"
+          : modelState?.source === "runtime-default" && !modelState.replacedModel
             ? ""
             : modelState?.source === "familiar-default" &&
                 modelState.applicationState === "pending" &&
@@ -6739,7 +6772,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 modelState.effectiveModel !== "unknown"
               ? modelState.effectiveModel
               : null,
-      ...(modelState?.source === "runtime-default"
+      ...(modelState?.source === "runtime-default" && !modelState.replacedModel
         ? {
             modelOverrideScope:
               modelState.applicationState === "pending" && sessionId
@@ -7415,7 +7448,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         setError(ev.message);
         setLastFailedSend(request);
         if (isAccessRefusalCode(ev.code)) {
-          setAccessRefusal({ code: ev.code, requested: request.controls?.permissionMode ?? effectivePermissionMode });
+          setAccessRefusal({
+            code: ev.code,
+            requested: request.controls?.permissionMode ?? effectivePermissionMode,
+            refusal: normalizeTurnRefusal(ev.refusal),
+          });
         }
         markAssistantError(
           assistantId,
@@ -7898,6 +7935,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       modelInventory={composerModelInventory}
       onPickRuntime={handleSelectRuntime}
       onPickModel={handleSelectModel}
+      modelMenuRequest={modelMenuRequest}
       promotableModel={promotableModel}
       onPromoteModelToDefault={handlePromoteModelToDefault}
       modelCapabilities={modelCapabilities}
@@ -8081,6 +8119,20 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 setGrantUndo(null);
                 priorChatAccessRef.current = null;
               }}
+            />
+          ) : null}
+          {pendingModelOverrideState === undefined && modelState ? (
+            <ChatModelReplacedNotice
+              key={`${sessionId ?? "new"}:${modelState.replacedModel?.model ?? ""}`}
+              state={modelState}
+              models={composerModelOptions}
+              busy={busy}
+              onChangeModel={(from) => setModelMenuRequest({ from })}
+              // A chat remembers the model it moved to. A new chat has nothing
+              // of its own to save yet, so there this only hides the message.
+              onKeep={sessionId ? () => handleSelectModel(modelState.effectiveModel || null) : undefined}
+              // The pressed button goes away; a phone would raise its keyboard.
+              onClosed={() => { if (!isMobile) inputRef.current?.focus(); }}
             />
           ) : null}
           {setupCandidateRoot && !setupBannerDismissed ? (
@@ -8547,7 +8599,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                           attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
                           modelControls: { ...modelControls }, permissionMode: effectivePermissionMode,
                           ...(runtimeHost ? { runtimeHost } : {}),
-                          ...(modelState?.source === "runtime-default"
+                          ...(modelState?.source === "runtime-default" && !modelState.effectiveModel
                             ? { modelOverride: "", modelOverrideScope: "next-message" as const }
                             : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
                               ? { modelOverride: modelState.effectiveModel, modelOverrideScope: "next-message" as const } : {}),
@@ -8644,6 +8696,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
 
 
   return (
+    <ChatLinkContext.Provider value={onOpenUrl}>
     <UiBlockHostContext.Provider value={uiBlockHost}>
     <HandoffDeliveryContext.Provider value={handoffDelivery}>
     <section
@@ -8745,15 +8798,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <div className="cave-chat-header-status">
                 {sessionId !== null || turns.length > 0 ? (
                   <ChatSessionContextRow
-                    turns={turns}
                     usage={lastSettledAssistantTurn?.usage}
                     costUsd={lastSettledAssistantTurn?.costUsd}
-                    durationMs={lastSettledAssistantTurn?.durationMs}
                   />
                 ) : null}
                 <RunActivityStrip
                   activeTurn={activePendingTurn}
                   lastTurn={lastSettledAssistantTurn}
+                  turns={turns}
                   identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
                 />
               </div>
@@ -9094,7 +9146,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onDismiss={() => setThreadSignalReport(null)}
             onOpenDailyNote={openFamiliarDailyNote}
             onViewFull={() => {
-              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId });
+              const params = new URLSearchParams({ sessionId: threadSignalReport.sessionId, tab: "signals" });
               window.location.href = `/dashboard/familiars/${encodeURIComponent(threadSignalReport.familiarId)}/analytics?${params.toString()}`;
             }}
           />
@@ -9137,6 +9189,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       {documentTarget ? (
         <ChatFileReader
           target={documentTarget}
+          familiarId={familiar.id}
           onClose={() => setDocumentTarget(null)}
           onOpenUrl={onOpenUrl}
         />
@@ -9184,31 +9237,45 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </div>
       ) : null}
 
+      {signInFailure ? (
+        <HarnessAuthTerminal failure={signInFailure} onClose={() => setSignInFailure(null)} />
+      ) : null}
+
       {error ? (
         <ChatErrorStrip
           message={error}
-          accessFix={accessRefusal ? {
-            actions: accessRefusalActions({
+          accessFix={accessRefusal ? (() => {
+            // A refusal the runtime described picks its own buttons and words (#7104).
+            const refusal = accessRefusal.refusal ?? null;
+            const fromRefusal = refusal ? refusalAccessFix(refusal, { buildRunnable: buildAccess?.available !== false }) : null;
+            return {
+            actions: (fromRefusal?.actions ?? accessRefusalActions({
               code: accessRefusal.code,
               requested: accessRefusal.requested,
               buildAccess,
               projectAccess: accessProject?.access ?? null,
               canGrant: Boolean(accessProject && lastFailedSend),
-            }).filter((action) => action === "open-project-access" || Boolean(lastFailedSend)),
+            })).filter((action) => action === "open-project-access" || action === "continue-without"
+              || action === "sandbox-guide" || Boolean(lastFailedSend)),
             familiarName: familiar.display_name,
-            projectName: accessProject?.name ?? null,
-            // Retry resends the refused Build turn unchanged, so it can only be
+            projectName: fromRefusal ? fromRefusal.grant?.projectName ?? null : accessProject?.name ?? null,
+            grantAccess: fromRefusal?.grant?.access ?? "write",
+            copy: refusal ? refusalCopy(refusal, familiar.display_name) : null,
+            // Retry resends the refused turn unchanged, so it can only be
             // refused again. Runtime blockers keep Retry: it follows a runtime
             // switch in the composer (#6419).
-            replacesRetry: accessRefusal.code === "project_write_access_required",
+            replacesRetry: Boolean(fromRefusal) || accessRefusal.code === "project_write_access_required",
             busy: busy || accessActionBusy,
-            onGrantWriteAndRetry: () => void grantChatProjectWrite(true),
+            onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
+            onContinueWithout: refusal ? () => continueWithoutRefusal(refusal) : undefined,
+            onOpenSandboxGuide: () => openExternalGuide(CODEX_SANDBOX_GUIDE_URL),
             onRetryExplore: () => retryWithAccess("read"),
             onRetryBuild: () => retryWithAccess("full"),
             // Familiar → Projects, for this chat's familiar: a split or side
             // chat can belong to a different one from the sidebar's.
             onOpenProjectAccess: () => openFamiliarProjects({ familiarId: familiar.id }),
-          } : undefined}
+            };
+          })() : undefined}
           code={debugError?.code}
           localRefusal={debugError?.localRefusal}
           errorSeq={debugError?.seq ?? 0}
@@ -9427,6 +9494,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     </section>
     </HandoffDeliveryContext.Provider>
     </UiBlockHostContext.Provider>
+    </ChatLinkContext.Provider>
   );
 });
 
@@ -10359,8 +10427,15 @@ function TurnRowImpl({
         )
       : undefined;
 
+  // A saved "please run /login" is a way to sign in, not a reply (#7201). A
+  // chat on another computer keeps the words: Cave's window signs in this one.
+  const signInNotice = !pending && turn.error && !turn.responseMetadata?.runtime?.startsWith("ssh:")
+    ? savedSignInNotice(visible, turn.responseMetadata?.harness ?? familiar.harness)
+    : null;
   const proseContent =
-    !pending
+    signInNotice
+      ? <RuntimeSignInNotice failure={signInNotice} />
+      : !pending
       ? renderSegments
         ? renderSegments.map((segment, index) =>
             segment.kind === "text" ? (
@@ -10471,7 +10546,7 @@ function TurnRowImpl({
                       aria-label={`Review all ${editedFiles.length} changed files in the Changes tab`}
                       onClick={() =>
                         window.dispatchEvent(
-                          new CustomEvent("cave:open-file-diff", { detail: { path: editedFiles[0] } }),
+                          new CustomEvent("cave:changes-open"),
                         )
                       }
                     >
@@ -10822,7 +10897,8 @@ const TurnRow = memo(TurnRowImpl, areTurnRowPropsEqual);
  * is doing *now* — the running tool (with its arg summary) or current
  * plan/todo step, plus running/done/issue counts — and, unlike the inline
  * per-turn ProgressGroup (hidden after settle, CHAT-D13-01), keeps a compact,
- * dismissible "last run" summary after the turn settles. It used to be its own
+ * run summary after the turn settles: the whole chat's calls and active time,
+ * with the last run's status (#6927 item 4, D7). It used to be its own
  * band above the transcript; it is now a chip whose details (the full running
  * tool, any unverified runtime identity, the ProgressGroup and tool list) open
  * in an anchored popover. Reads live turn data directly, so it works for both
@@ -10831,35 +10907,41 @@ const TurnRow = memo(TurnRowImpl, areTurnRowPropsEqual);
 function RunActivityStrip({
   activeTurn,
   lastTurn,
+  turns,
   identityGaps = [],
 }: {
   activeTurn: Turn | undefined;
   lastTurn: Turn | undefined;
+  /** Every turn of the chat, for the totals. */
+  turns: Turn[];
   /** What the last run's runtime did not report about itself (#5953). */
   identityGaps?: string[];
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [dismissedId, setDismissedId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
   const live = !!activeTurn;
   const turn = activeTurn ?? lastTurn;
-  if (!turn) return null;
-  if (!live && dismissedId === turn.id) return null;
+  const totals = chatRunTotals(turns);
 
-  const tools = turn.tools ?? [];
-  const progress = turn.progress ?? [];
-  if (tools.length === 0 && progress.length === 0) return null;
+  const tools = turn?.tools ?? [];
+  const progress = turn?.progress ?? [];
+  const recorded = tools.length > 0 || progress.length > 0;
+  if (!recorded && !totals) return null;
 
   const toolCounts = toolStatusCounts(tools.map((t) => t.status));
   const runningTool = [...tools].reverse().find((t) => toolStatusCounts([t.status]).running);
   const runningToolDetail = live && runningTool ? toolArgDetail(runningTool.name, runningTool.input) : "";
   const step = currentProgress(progress);
-  const running = toolCounts.running + progress.filter((p) => p.status === "running").length;
+  // The same unit as the calls chip beside it: a step's "running" counts only
+  // while the run has no calls, or the strip reads "3 running 2 calls".
+  const running = tools.length ? toolCounts.running : progress.filter((p) => p.status === "running").length;
   const issues = toolCounts.error + progress.filter((p) => p.status === "error").length;
   const { requested, unknown, rejected, cancelled } = toolCounts;
   const notices = progress.filter((p) => p.status === "notice").length;
-  const done = toolCounts.ok + progress.filter((p) => p.status === "done").length;
+  // Settled, the line is the whole chat's (D7). A live run counts its own calls,
+  // whatever their outcome. Progress steps are not calls; the popover lists them.
+  const calls = callCounts(tools.map((t) => t.status)).calls;
 
   let headline: string;
   if (live && runningTool) {
@@ -10871,6 +10953,7 @@ function RunActivityStrip({
     headline = issues ? "Last run needs attention" : "Last run";
   }
 
+  const showHeadline = live || issues > 0 || !totals;
   const tint = live ? "is-live" : issues ? "is-issue" : notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
   return (
     <div className={`cave-run-activity ${tint}`}>
@@ -10882,9 +10965,9 @@ function RunActivityStrip({
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"
-        aria-label={live ? "Agent activity" : "Last run summary"}
-        aria-describedby={`${live || issues ? `${panelId}-headline ` : ""}${panelId}-counts`}
-        title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : headline}
+        aria-label={live ? "Agent activity" : "Run summary"}
+        aria-describedby={`${showHeadline ? `${panelId}-headline ` : ""}${panelId}-counts`}
+        title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : !live && totals ? totals.title : headline}
       >
         <Icon
           name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
@@ -10892,10 +10975,11 @@ function RunActivityStrip({
           className="cave-run-activity__icon"
           aria-hidden
         />
-        {/* A clean settled run is just its icon and counts on the title row;
-            the trigger's name and tooltip still say "Last run". */}
-        {live || issues ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        {/* A clean settled run is its icon and the chat's totals; the last run's
+            notices and issues join only when there are any. */}
+        {showHeadline ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
         <span id={`${panelId}-counts`} className="cave-run-activity__counts">
+          {!live && totals ? <span className="cave-run-activity__totals">{totals.line}</span> : null}
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}
           {unknown ? <span className="cave-tool-count">{unknown} outcome unknown</span> : null}
           {rejected ? <span className="cave-tool-count">{rejected} rejected</span> : null}
@@ -10903,20 +10987,10 @@ function RunActivityStrip({
           {running ? <span className="cave-tool-count cave-tool-count--running">{running} running</span> : null}
           {notices ? <span className="cave-tool-count cave-tool-count--notice">{notices} {notices === 1 ? "notice" : "notices"}</span> : null}
           {issues ? <span className="cave-tool-count cave-tool-count--error">{issues} {issues === 1 ? "issue" : "issues"}</span> : null}
-          {done ? <span className="cave-tool-count">{done} done</span> : null}
+          {live && calls ? <span className="cave-tool-count">{callsLabel(calls)}</span> : null}
         </span>
         <Icon name={expanded ? "ph:caret-up" : "ph:caret-down"} width={11} className="cave-run-activity__caret" aria-hidden />
       </button>
-      {!live ? (
-        <button
-          type="button"
-          onClick={() => setDismissedId(turn.id)}
-          className="cave-run-activity__dismiss focus-ring"
-          aria-label="Dismiss last run summary"
-        >
-          <Icon name="ph:x" width={11} aria-hidden />
-        </button>
-      ) : null}
       <Popover
         open={expanded}
         onOpenChange={setExpanded}
@@ -10924,20 +10998,31 @@ function RunActivityStrip({
         placement="bottom-end"
         minWidth={360}
         className="cave-run-activity-popover"
-        ariaLabel={live ? "Agent activity" : "Last run details"}
+        ariaLabel={live ? "Agent activity" : "Run details"}
       >
         <PopoverBody>
           <div id={panelId} className="cave-run-activity-panel">
-            {live && runningTool && runningToolDetail ? (
-              <div className="cave-run-activity-context" title={`${runningTool.name}(${runningToolDetail})`}>
-                <span className="cave-run-activity-context__tool">{runningTool.name}</span>({runningToolDetail})
-              </div>
+            {recorded || (!live && identityGaps.length) ? (
+              <section className="cave-run-activity-section" aria-labelledby={`${panelId}-run`}>
+                <h3 id={`${panelId}-run`} className="cave-run-activity-section__title">{live ? "This run" : "Last run"}</h3>
+                {live && runningTool && runningToolDetail ? (
+                  <div className="cave-run-activity-context" title={`${runningTool.name}(${runningToolDetail})`}>
+                    <span className="cave-run-activity-context__tool">{runningTool.name}</span>({runningToolDetail})
+                  </div>
+                ) : null}
+                {!live && identityGaps.length ? (
+                  <div className="cave-run-activity-identity">Runtime unverified: {identityGaps.join(" · ")}</div>
+                ) : null}
+                {progress.length ? <ProgressGroup progress={progress} pending={live} /> : null}
+                {tools.length ? <ToolGroup tools={tools} /> : null}
+              </section>
             ) : null}
-            {!live && identityGaps.length ? (
-              <div className="cave-run-activity-identity">Runtime unverified: {identityGaps.join(" · ")}</div>
+            {totals ? (
+              <section className="cave-run-activity-section" aria-labelledby={`${panelId}-chat`}>
+                <h3 id={`${panelId}-chat`} className="cave-run-activity-section__title">This chat</h3>
+                <RunTotalsBreakdown totals={totals} />
+              </section>
             ) : null}
-            {progress.length ? <ProgressGroup progress={progress} pending={live} /> : null}
-            {tools.length ? <ToolGroup tools={tools} /> : null}
           </div>
         </PopoverBody>
       </Popover>

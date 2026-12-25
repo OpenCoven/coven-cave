@@ -368,10 +368,19 @@
 }
 
 @container (max-width: 620px) {
+  /* Stretch, not flex-start: a row sized to its content lets a long title run
+     past the card. Here it wraps to two lines before it is cut. */
   .rituals-overview__need-row {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
     padding-block: var(--space-1);
+  }
+
+  .rituals-overview__need-main > .rituals-overview__row-title:not(.rituals-overview__finished-latest) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
   }
 
   .rituals-overview__need-row > span {
@@ -646,4 +655,14 @@
     min-width: 0;
   }
 
+}
+
+/* Done, Snooze and Dismiss drop to bare icons in a narrow pane; under a finger
+   they still need a full target. */
+@media (pointer: coarse) {
+  .rituals-overview__need-row > span > button,
+  .rituals-search-actions > button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }

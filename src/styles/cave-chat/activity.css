@@ -166,6 +166,73 @@
   padding: var(--space-2) var(--space-3);
 }
 
+/* A turn's activity is one hairline block (#6927 item 13, D4). Its trigger is
+   the block's header row and its body sits under a hairline in the same
+   frame: the shape of .ui-disclosure--card without that card's elevation,
+   which would lift every turn of the transcript. The tool group inside is a
+   row of the block, never a second box. Container only: what opens, and
+   when, stays with the disclosure (#5765). */
+.streaming-turn-activity {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
+}
+.streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.streaming-turn-activity > .ui-disclosure__header .ui-disclosure__action,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header .ui-disclosure__action {
+  background: transparent;
+  padding: 0;
+}
+@media (hover: hover) {
+  .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger:hover,
+  .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+.streaming-turn-activity > .ui-disclosure__body {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+}
+.streaming-turn-activity .cave-tool-group.cave-work-line,
+.streaming-turn-activity .cave-tool-group.cave-work-line[data-expanded="true"] {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.streaming-turn-activity .cave-work-line > .ui-disclosure__body {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 0 var(--space-4);
+}
+/* The run list below draws the one hairline under the group's row. */
+.streaming-turn-activity .cave-tool-group__runs {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+/* Each call is a row too. An opened call's input and output keep their own
+   frame: that is content, not a container. */
+.streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger {
+  border-color: transparent;
+  background: transparent;
+}
+@media (hover: hover) {
+  .streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+
 /* A quiet timeline inside the existing activity disclosure. Intrinsic grid
    tracks must shrink: runtime labels and paths are unbounded input. */
 .cave-progress-group {
@@ -324,13 +391,13 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-count--running {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
 }
 
 .cave-tool-count--error {
   color: var(--color-danger);
   background: color-mix(in oklch, var(--color-danger) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
 }
 
 /* A call's outcome. Live states and failures carry a tint; a finished,
@@ -484,7 +551,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-run__name {
   min-width: 0;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary));
+  color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary));
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,7 +575,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   background: color-mix(in oklch, var(--tool-accent) 12%, transparent);
   color: var(--tool-accent);
 }
-.cave-tool-name { color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary)); }
+.cave-tool-name { color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary)); }
 
 /* Shared status chip row for work-line and repeated-run summaries. */
 .cave-work-line__status,
@@ -1118,7 +1185,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   --ring-offset: calc(-1 * var(--ring-width));
 }
 
-/* The stats remain inline facts, with their existing detail popovers. */
+/* The last run's usage, as inline facts. */
 .cave-chat-header-status .cave-chat-context-row {
   min-height: 0;
   padding: 0;
@@ -1136,7 +1203,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   cursor: help;
 }
 
-/* Last run chip: the summary trigger, with its details in a popover. */
+/* Run summary: the chat's totals with the last run's status, one trigger for
+   one popover (#6927 item 4). */
 .cave-run-activity {
   display: inline-flex;
   min-width: 0;
@@ -1197,32 +1265,42 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   font-size: var(--text-2xs);
 }
 
+.cave-run-activity__totals {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .cave-run-activity__caret {
   flex: none;
   color: var(--text-muted);
 }
 
-.cave-run-activity__dismiss {
-  display: grid;
-  width: var(--space-5);
-  height: var(--space-5);
-  flex: none;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-}
-
-.cave-run-activity__dismiss:hover {
-  color: var(--text-secondary);
-}
-
 .cave-run-activity-panel {
   display: grid;
   max-height: min(60vh, 32rem);
-  gap: var(--space-2);
+  gap: var(--space-3);
   overflow-y: auto;
   padding: var(--space-3);
   font-size: var(--text-xs);
+}
+
+.cave-run-activity-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.cave-run-activity-section + .cave-run-activity-section {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: var(--space-3);
+}
+
+.cave-run-activity-section__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .cave-run-activity-panel .cave-run-activity-context {

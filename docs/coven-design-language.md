@@ -21,7 +21,7 @@ letting it drift.**
 
 ## 1. Brand foundations
 
-- **Coven uses neutral surfaces and lavender accents.** The default background follows the Coven presentation on ui.opencoven.ai in both modes. All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 7 theme palettes ships both modes.
+- **Coven uses neutral surfaces and lavender accents.** The default palette is the OpenCoven UI v2 canon in both modes: graphite structures, lavender acts (§2). All shared components consume the surface and type roles below. Light mode has its own contrast adjustments and every one of the 7 theme palettes ships both modes.
 - **One palette, two vocabularies.** Tokens exist under shadcn-style names
   (`--background`, `--card`, `--muted`) *and* semantic aliases (`--bg-base`,
   `--bg-raised`, `--border-hairline`, `--text-*`). They resolve to the same
@@ -34,8 +34,8 @@ letting it drift.**
   no fallback: `scripts/postcss-drop-color-mix-fallback.cjs` removes the pair
   Tailwind would otherwise write.
 - **The accent is presence first, call-to-action sparingly.**
-  `--accent-presence` (`#9386d0` dark / `#6859ac` light — "OpenCoven
-  lavender") marks familiar presence — presence dots, the health strip — and
+  `--accent-presence` (`#b3a7e6` dark / `#5d4d9f` light — "Coven
+  Lavender") marks familiar presence — presence dots, the health strip — and
   may tint **at most one designated primary CTA per surface**. A primary is a
   **quiet primary**, never a solid block of accent: a top-lit accent tint
   (16% → 8%), one accent-tinted hairline, `--text-primary` ink with the glyph
@@ -49,8 +49,7 @@ letting it drift.**
   is alive, or the one thing to do next.
 - **Desktop-app density.** Body baseline is **13px** (`--text-base`), labels
   go down to 10-11px, and `--text-muted` is deliberately tuned to
-  `color-mix(… 72%, transparent)` dark / 76% light because lower mixes failed
-  AA at those sizes on the full palette roster (a11y audit 2026-07,
+  clear AA at those sizes on the full palette roster (a11y audit 2026-07,
   `src/styles/globals/foundations.css`). Density is a feature; illegibility
   is a bug.
 
@@ -80,37 +79,50 @@ Specialized Home observation rows and chat transcript, progress, and tool rows k
 
 ## 2. Token contract (summary — authority is `src/styles/globals/foundations.css` + `/aesthetic`)
 
-### Surfaces (dark defaults)
-| Token | Value | Use |
-|---|---|---|
-| `--bg-panel` | `#191919` | shell and sidebar floor |
-| `--bg-base` | `#121212` | page background |
-| `--bg-raised` | `#191919` | cards, panels |
-| `--bg-elevated` | `#212121` | popovers, dropdowns |
-| `--bg-hover` | `#2c2c2c` | hover state |
-| `--bg-subtle` | 72% raised-surface mix | inline fills: chips, keycaps, recent-search pills |
-| `--bg-sunken` | 88% base-toward-black mix | recessed wells: sticky strips, modal inputs |
-| `--code-surface` | `oklch(0.12 0.012 280 / 92%)` | fixed "ink" for code |
+Coven's own colours follow the OpenCoven UI v2 canon: graphite structures,
+lavender acts. They live in the `html:root[data-theme="coven"]` blocks of
+`foundations.css`; `:root` is the shared base the other palettes inherit from.
+`src/lib/coven-canon-palette.test.ts` pins every role to its canon value.
+
+### Surfaces (Coven)
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg-base` | `#131313` | `#f7f6f8` | page background |
+| `--bg-panel`, `--bg-raised` | `#1b1b1b` | `#ffffff` | shell and sidebar floor, cards, panels |
+| `--popover` | `#1b1b1b` | `#ffffff` | menus, tooltips |
+| `--bg-elevated` | `#232323` | `#f0eef2` | quiet fills, dropdowns |
+| `--bg-hover` | `#2c2c2c` | `#e6e1ee` | hovered and selected rows |
+| `--bg-subtle` | 72% raised-surface mix | same | inline fills: chips, keycaps, recent-search pills |
+| `--bg-sunken` | 88% base-toward-black mix | 96% | recessed wells: sticky strips, modal inputs |
+| `--code-surface` | `oklch(0.12 0.012 280 / 92%)` | same | fixed "ink" for code |
+
+Coven's tinted neutrals are written `oklch(L C var(--graphite-hue))`. Keep
+that form when you add one: Chromium drops the hue of a low-chroma hex when
+`color-mix()` converts it, and the mix comes out pink.
 
 Elevation is expressed by **stepping lightness up the same hue**, not by
 shadows alone. A popover is lighter than a card is lighter than the page.
 
 ### Text
-`--text-primary` (near-white) › `--text-secondary` (`oklch(0.66 0.01 291)`)
-› `--text-muted` (72% foreground mix dark / 76% light). Three tiers; don't
-invent a fourth.
+`--text-primary` (`#f1eff4` dark / `#1c1a21` light) › `--text-secondary`
+(`#c0bbc7` / `#56515d`) › `--text-muted` (`#9c97a4` / `#65606c`). Three tiers;
+don't invent a fourth. The shared base mixes `--text-muted` from each palette's
+own foreground, `color-mix(… 72%, transparent)` dark / 76% light, because lower
+mixes failed AA at 10-11px.
 
 ### Semantic state
 `--color-success` (green 158) · `--color-warning` (amber 78) ·
 `--color-danger` (red 24) · `--color-info` (= accent). Each has a `-soft`
 partner. Light mode retunes all of them for contrast — never hardcode a state
-color.
+color. In Coven the first three are the canon's status inks, too pale or dark to
+mix a chart series from, so its `--chart-from-*` tokens keep the shared ones.
 
 ### Structure
-- Borders: `--border-hairline` (12% foreground mix) for nearly everything;
-  `--border-strong` (76% dark / 60% light) for inputs and interactive
-  boundaries — it must hold ≥3:1 against the base surface (WCAG 1.4.11).
-  Because they derive from `--foreground`, they invert automatically in light
+- Borders: `--border-hairline` (Coven `#333333` dark / `#dedae3` light) for
+  nearly everything; `--border-strong` (`#747474` / `#8a8493`) for inputs and
+  interactive boundaries — it must hold ≥3:1 against the base surface (WCAG
+  1.4.11). The shared base mixes both from the palette's own ink (12% for the
+  hairline, 76% dark / 60% light for the strong one), so they invert with the
   mode.
 - Radii: `--radius-control: 8px` · `--radius-card: 12px` ·
   `--radius-panel: 16px` · and the signature **999px pill** (§3), tokenized as
@@ -122,8 +134,9 @@ color.
 - Motion: `--duration-fast: 120ms` / `base: 180ms` / `slow: 260ms` with the
   standard/emphasized/decelerate easings. Reduced-motion collapses all of it
   globally (`src/styles/globals/foundations.css`).
-- Focus: `--ring-focus` (a **solid** 55% accent / 45% foreground mix — a
-  keyboard indicator must hit 3:1, WCAG 1.4.11/2.4.13; the translucent
+- Focus: `--ring-focus` (always **solid**: Coven `#c9bff2` dark / `#5d4d9f`
+  light, a 55% accent / 45% foreground mix elsewhere — a keyboard indicator must
+  hit 3:1, WCAG 1.4.11/2.4.13; the translucent
   `--ring-focus-soft` is decoration only), 2px, applied only on
   `:focus-visible` via the `.focus-ring` / `.focus-ring-inset` utilities.
 
@@ -152,8 +165,12 @@ State-colored badges/chips/banners always derive from one solid token:
 ```css
 color:        var(--color-danger);                                     /* text: solid */
 background:   color-mix(in oklch, var(--color-danger) 14%, transparent);  /* fill: 6–18% */
-border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline)); /* border: 30–45% */
+border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline)); /* border: 30–45% */
 ```
+
+Mix a state, tone or familiar colour into another token `in oklab`. `oklch`
+turns the hue on the way, so on a tinted neutral red goes lavender and green
+goes brown (`src/lib/state-tint-space.test.ts`). Accent mixes stay in `oklch`.
 
 Examples: board overdue cards (`src/styles/board/kanban-inspector.css`),
 lifecycle badges (`.ui-lifecycle-badge`, `src/styles/globals/primitives.css`),
@@ -407,9 +424,8 @@ stays reachable in ≤2 interactions.
    suite by `src/lib/undefined-token-reference.test.ts`) resolves every
    `var(--x)` in CSS, in Tailwind arbitrary values and in inline styles
    against the defined set, and fails a token defined only inside a
-   `[data-theme]`/`[data-mode]` block — the default Coven palette has no
-   `[data-theme]` block, so such a token is undefined on the palette a fresh
-   profile gets.
+   `[data-theme]`/`[data-mode]` block — such a token is undefined on every
+   palette that does not define it. Give it a base value in `:root`.
 2. Reuse the primitives (`src/components/ui/`: Button, EmptyState, Skeleton,
    Popover, Modal, ViewHeader, SearchInput…) before writing new ones.
 3. Chrome within budget (§8): ≤3 always-visible actions + one `OverflowMenu`;

@@ -26,6 +26,8 @@ type Fixture = {
   harness?: string;
   /** Open a new chat (no session yet) instead of the saved one. */
   draft?: boolean;
+  /** More registered projects, with Nova's direct grant on each. */
+  extraProjects?: Array<{ id: string; name: string; root: string; access: "read" | "write" | null }>;
   send: (route: Route, count: number) => Promise<void> | void;
 };
 
@@ -54,6 +56,7 @@ async function setup(page: Page, fixture: Fixture) {
   const sends: Array<Record<string, unknown>> = [];
   const grantWrites: Array<{ method: string; body: Record<string, unknown> | null }> = [];
   let directAccess: "read" | "write" | null = fixture.projectAccess === "read" ? "read" : "write";
+  const extraAccess = new Map((fixture.extraProjects ?? []).map((project) => [project.id, project.access]));
   await page.addInitScript(({ access, key }) => {
     localStorage.setItem("cave:active-familiar", "nova");
     localStorage.setItem("cave:familiar:nova:last-surface", "chat");
@@ -86,18 +89,32 @@ async function setup(page: Page, fixture: Fixture) {
     sessions: fixture.draft ? [] : [{ id: SESSION_ID, title: "Access chat", status: "idle", project_root: "/tmp/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: [{ id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" }],
+    ok: true, projects: [
+      { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave", access: directAccess ?? "read" },
+      ...(fixture.extraProjects ?? []).map((project) => ({ ...project, access: extraAccess.get(project.id) ?? undefined })),
+    ],
   } }));
   await page.route("**/api/project-grants**", async (route) => {
     const request = route.request();
     if (request.method() === "GET") {
       return route.fulfill({ json: {
         ok: true, accessGroups: [], supremeFamiliarId: null, audit: [], grantChanges: [],
-        grants: directAccess ? [{ familiarId: "nova", projectId: "p1", access: directAccess, source: "human", grantedAt: ISO }] : [],
+        grants: [
+          ...(directAccess ? [{ familiarId: "nova", projectId: "p1", access: directAccess, source: "human", grantedAt: ISO }] : []),
+          ...[...extraAccess].flatMap(([projectId, access]) => access ? [{ familiarId: "nova", projectId, access, source: "human", grantedAt: ISO }] : []),
+        ],
       } });
     }
     const body = request.postDataJSON() as Record<string, unknown> | null;
     grantWrites.push({ method: request.method(), body });
+    if (typeof body?.projectId === "string" && extraAccess.has(body.projectId)) {
+      const current = extraAccess.get(body.projectId) ?? null;
+      if ("expectedAccess" in body && body.expectedAccess !== current) {
+        return route.fulfill({ status: 409, json: { ok: false, code: "grant_changed", current, error: "This familiar's access to the project changed after it was shown." } });
+      }
+      extraAccess.set(body.projectId, request.method() === "DELETE" ? null : (body.access as "read" | "write"));
+      return route.fulfill({ json: { ok: true } });
+    }
     // Mirrors the route's compare-and-set: a stale precondition changes nothing.
     if (body && "expectedAccess" in body && body.expectedAccess !== directAccess) {
       return route.fulfill({ status: 409, json: { ok: false, code: "grant_changed", current: directAccess,
@@ -433,4 +450,212 @@ test("a grant made in a new chat keeps its Undo once the retry starts the chat",
   await expect.poll(() => grantWrites.length).toBe(2);
   expect(grantWrites[1]).toEqual({ method: "POST", body: { targetFamiliarId: "nova", projectId: "p1", access: "read", expectedAccess: "write" } });
   await expect(undo).toHaveCount(0);
+});
+
+// #7104: a refusal the runtime reported names the action and the project, and
+// offers the ways on that can work there, never the same message twice.
+function refused(refusal: Record<string, unknown>, message: string) {
+  return stream([
+    { kind: "error", code: "write_permission_denied", harness: "claude", message, refusal },
+    { kind: "done", sessionId: SESSION_ID, isError: true },
+  ]);
+}
+
+test("a refusal's fix buttons are Cave's buttons, each icon beside its label", async ({ page }) => {
+  const { chat } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+      "Claude Code couldn’t change a file in Ledger.",
+    )),
+  });
+  await send(chat, "Save the ledger.");
+  const fix = chat.locator(".cave-chat-error-strip .cave-chat-error-card__fix");
+  await expect(fix.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  // Since the shared primitives own the button styles (#6618), a bare
+  // <button> with their class names renders unstyled, icon above label.
+  const shapes = await fix.getByRole("button").evaluateAll((buttons) => buttons.map((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector("svg")?.getBoundingClientRect();
+    return {
+      name: button.textContent?.trim(),
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      // Themes paint the primary as a colour or a gradient.
+      filled: getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(button).backgroundImage !== "none",
+    };
+  }));
+  expect(shapes.length).toBeGreaterThanOrEqual(3);
+  for (const shape of shapes) expect(shape.iconBeside, shape.name).toBe(true);
+  expect(shapes[0].filled, "the first fix is the primary, filled button").toBe(true);
+});
+
+test("a refusal's grant confirmation is never under the composer's floating tools", async ({ page }) => {
+  const { chat } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+      "Claude Code couldn’t change a file in Ledger.",
+    )),
+  });
+  await send(chat, "Save the ledger.");
+  const strip = chat.locator(".cave-chat-error-strip");
+  await strip.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
+  const confirm = strip.getByRole("button", { name: "Confirm write access" });
+  await expect(confirm).toBeFocused();
+  // On phones the tools and mode switch float above the composer's edge; a
+  // long card scrolls in its own space, which must end above them.
+  const covered = await confirm.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    return [[box.left + 4, box.top + 4], [box.right - 4, box.top + 4], [box.left + 4, box.bottom - 4], [box.right - 4, box.bottom - 4]]
+      .map(([x, y]) => document.elementFromPoint(x, y))
+      .filter((hit) => !hit || !button.contains(hit))
+      .map((hit) => hit ? `${hit.tagName.toLowerCase()} ${hit.getAttribute("aria-label") ?? hit.textContent?.trim().slice(0, 30) ?? ""}` : "nothing");
+  });
+  expect(covered).toEqual([]);
+});
+
+test("a refused change names what and where, and grants access to that project (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    extraProjects: [{ id: "p2", name: "Ledger", root: "/tmp/ledger", access: "read" }],
+    send: (route, count) => count === 1
+      ? route.fulfill(refused(
+        { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "read-only", projectId: "p2", projectName: "Ledger" }] },
+        "Claude Code couldn’t change a file in Ledger. Ledger is read only for Nova. Give Nova write access and retry, or continue without it.",
+      ))
+      : ok(route),
+  });
+  await send(chat, "Update the ledger.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Claude Code couldn’t change a file in Ledger");
+  await expect(card.getByText("Ledger is read only for Nova. Give Nova write access and retry, or continue without it.", { exact: true })).toBeVisible();
+  // The same Build turn would be refused again, so plain Retry is not offered.
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Review project access" })).toBeVisible();
+  await chat.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
+  // The grant lasts until it is changed, and the confirmation says so.
+  await expect(chat.getByText("Nova will be able to change files in Ledger until you change it in Projects. You can undo this.")).toBeVisible();
+  expect(grantWrites).toEqual([]);
+  await chat.getByRole("button", { name: "Confirm write access" }).click();
+  await expect.poll(() => grantWrites.length).toBe(1);
+  expect(grantWrites[0]).toEqual({ method: "POST", body: { targetFamiliarId: "nova", projectId: "p2", access: "write", expectedAccess: "read" } });
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
+test("when no grant can help, Continue without it sends one follow-up instead of the same message (#7104)", async ({ page }) => {
+  const { chat, sends, grantWrites } = await setup(page, {
+    send: (route, count) => count === 1
+      ? route.fulfill(refused(
+        { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "runtime-guard", projectId: "p1", projectName: "Coven Cave" }] },
+        "Claude Code couldn’t change a file in Coven Cave.",
+      ))
+      : ok(route),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Nova already has write access to Coven Cave, but Claude Code refused anyway, so changing access won’t help. Continue without it, or ask for something else.", { exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /write access/ })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await chat.getByRole("button", { name: "Continue without it" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe("Continue without changing files in Coven Cave. Don’t try that again; tell me what you couldn’t do.");
+  expect(grantWrites).toEqual([]);
+});
+
+test("Cave's private folder is never offered, and the card says why (#7104)", async ({ page }) => {
+  const { chat } = await setup(page, {
+    send: (route) => route.fulfill(refused(
+      { runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder" }] },
+      "Claude Code couldn’t change a file in Cave’s private folder.",
+    )),
+  });
+  await send(chat, "Tidy your settings.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Claude Code couldn’t change a file in Cave’s private folder");
+  await expect(card.getByText("Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats.", { exact: false })).toBeVisible();
+  await expect(chat.getByRole("button", { name: /access/ })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
+});
+
+test("a change refused in Explore offers Build, and Build retries the same message (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    access: "read",
+    harness: "agy",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "error", code: "action_refused", harness: "agy",
+          message: "Antigravity CLI couldn’t change a file in Coven Cave.",
+          refusal: { runtime: "Antigravity CLI", ended: false, actions: [{ operation: "change", reason: "explore", projectId: "p1", projectName: "Coven Cave" }] } },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Antigravity CLI couldn’t change a file in Coven Cave");
+  await expect(card.getByText("Nova is in Explore, which only reads. Use Build and retry, or continue without it.", { exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await chat.getByRole("button", { name: "Use Build and retry" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe(sends[0].prompt);
+  expect(sends[1].permissionMode).toBe("full");
+});
+
+test("a command Antigravity never runs offers only a way on without it (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    harness: "agy",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "error", code: "action_refused", harness: "agy",
+          message: "Antigravity CLI couldn’t run a command.",
+          refusal: { runtime: "Antigravity CLI", ended: true, actions: [{ operation: "command", reason: "no-commands" }] } },
+        { kind: "assistant_chunk", text: "_Antigravity CLI couldn’t run a command, so it stopped without a reply._" },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Run the tests.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Antigravity CLI doesn’t run commands in Cave. Continue without it, or ask for something else.", { exact: true })).toBeVisible();
+  // The card's own row: the composer keeps its access menu.
+  const strip = chat.locator(".cave-chat-error-strip");
+  await expect(strip.getByRole("button", { name: /access|Build|Explore|Retry/ })).toHaveCount(0);
+  await strip.getByRole("button", { name: "Continue without it" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].prompt).toBe("Continue without running commands. Don’t try that again; tell me what you couldn’t do.");
+});
+
+test("Codex's own sandbox names the setting, opens its guide, and offers no grant (#6824)", async ({ page }) => {
+  // The guide opens in Cave's Browser surface; never fetch the real page.
+  await page.route("https://github.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Guide</title>" }));
+  const { chat, sends, grantWrites } = await setup(page, {
+    harness: "codex",
+    send: (route, count) => count === 1
+      ? route.fulfill(stream([
+        { kind: "text", text: "I couldn't save the file." },
+        { kind: "error", code: "action_refused", harness: "codex",
+          message: "Codex’s own sandbox refused a change in Coven Cave.",
+          refusal: { runtime: "Codex", ended: false, actions: [{ operation: "change", reason: "runtime-sandbox", projectId: "p1", projectName: "Coven Cave" }] } },
+        { kind: "done", sessionId: SESSION_ID, isError: true },
+      ]))
+      : ok(route),
+  });
+  await send(chat, "Save the fixture.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Codex’s own sandbox refused a change in Coven Cave");
+  await expect(card.getByText("Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset. Change that setting and retry, or continue without it.", { exact: true })).toBeVisible();
+  const strip = chat.locator(".cave-chat-error-strip");
+  // Nova already has write access; a grant can't widen Codex's sandbox.
+  await expect(strip.getByRole("button", { name: /access/ })).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Continue without it" })).toBeVisible();
+  await strip.getByRole("button", { name: "How to change Codex’s sandbox" }).click();
+  // Cave's own Browser surface opens the docs section.
+  await expect(page.getByRole("textbox", { name: "Address bar" })).toHaveValue(
+    "https://github.com/OpenCoven/coven-cave/blob/main/docs/local-models.md#full-access-and-codexs-sandbox",
+  );
+  expect(sends).toHaveLength(1);
+  expect(grantWrites).toEqual([]);
 });

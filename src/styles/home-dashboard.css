@@ -53,6 +53,15 @@
   pointer-events: none;
   container: crown-field / size;
 }
+/* A soft pool of the accent under the crown, so it reads as lit, not printed. */
+.home-dash__crown-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70cqi 80cqb at 100% 100%, color-mix(in oklch, var(--accent-presence) 9%, transparent), transparent 70%),
+    radial-gradient(90cqi 45cqb at 50% 0%, color-mix(in oklch, var(--text-primary) 3%, transparent), transparent 75%);
+}
 .home-dash__crown {
   position: absolute;
   right: -4cqi;
@@ -60,16 +69,17 @@
   width: clamp(220px, min(46cqi, 74cqb), 640px);
   height: auto;
   color: var(--text-primary);
-  opacity: 0.045;
+  opacity: 0.06;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to top left, black 18%, transparent 90%);
   mask-image: linear-gradient(to top left, black 18%, transparent 90%);
   transition: opacity 600ms var(--ease-standard);
 }
-.cave-chat-transcript:has(.home-dash__composer textarea:not(:placeholder-shown)) .home-dash__crown { opacity: 0.075; }
+.cave-chat-transcript:has(.home-dash__composer textarea:not(:placeholder-shown)) .home-dash__crown { opacity: 0.09; }
 /* A short pane has no empty corner, and a picture you chose is the background. */
 @container crown-field (max-height: 400px) { .home-dash__crown { display: none; } }
-html[data-backdrop-on] .home-dash__crown { display: none; }
+html[data-backdrop-on="1"] .home-dash__crown,
+html[data-backdrop-on="1"] .home-dash__crown-field::before { display: none; }
 
 /* ── Work board ─────────────────────────────────────────────────────────── */
 .home-dash__board {
@@ -115,6 +125,10 @@ html[data-backdrop-on] .home-dash__crown { display: none; }
   border-radius: var(--radius-card);
   background: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, var(--bg-raised)), var(--bg-raised));
   color: var(--text-secondary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--foreground) 8%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 16%, transparent),
+    0 14px 28px -16px color-mix(in oklch, var(--shadow-color) 70%, transparent);
 }
 .home-dash__head-text {
   display: flex;
@@ -218,6 +232,11 @@ html[data-backdrop-on] .home-dash__crown { display: none; }
    on the heading. Reserve the overhang here instead. */
 .home-dash__composer:has(.cave-composer-edge-actions:not(:empty)) {
   padding-top: calc(var(--touch-target) / 2 + var(--space-2));
+}
+/* Under a notice the message box keeps that room itself (issue 7163), so the
+   notice sits at the page's normal distance from the heading. */
+.home-dash__composer:has(.cave-composer-dock > * + .cave-composer-shell) {
+  padding-top: 0;
 }
 
 /* The board scrolls and is a size container. Neither reaches

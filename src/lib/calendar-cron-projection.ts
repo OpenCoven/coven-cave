@@ -168,14 +168,13 @@ export function groupProjectedRunsByDay(
 }
 
 /**
- * The frame's footer sentence: *"13 active crons project onto this calendar"*.
+ * The frame's footer sentence: *"13 active scheduled jobs shown on this calendar"*.
  * Returns null when nothing projects, so the caller renders no footer rather
- * than a "0 active crons" line that draws attention to an absence.
+ * than a "0 active jobs" line that draws attention to an absence.
  */
 export function projectionSummary(projection: CronProjection): string | null {
   if (projection.projectedCount === 0) return null;
-  // Verb agrees with the subject: one cron *projects*, several crons *project*.
   const one = projection.projectedCount === 1;
-  const base = `${projection.projectedCount} active ${one ? "cron projects" : "crons project"} onto this calendar`;
+  const base = `${projection.projectedCount} active scheduled ${one ? "job" : "jobs"} shown on this calendar`;
   return projection.truncated ? `${base} · showing the first ${projection.runs.length}` : base;
 }

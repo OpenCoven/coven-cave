@@ -767,8 +767,8 @@
      --bg-raised (opaque) because the chip overlaps the glyph; transparent
      fills would let the bell bleed through the count. */
   color: var(--color-warning);
-  background: color-mix(in oklch, var(--color-warning) 14%, var(--bg-raised));
-  border: 1px solid color-mix(in oklch, var(--color-warning) 40%, var(--bg-raised));
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--bg-raised));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 40%, var(--bg-raised));
   font-size: var(--text-2xs);
   font-weight: 700;
   line-height: 1;
@@ -1009,7 +1009,7 @@
 .familiar-switcher__trigger:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
 }
 
 /* Reply-needed dot on the collapsed trigger. */
@@ -1408,7 +1408,7 @@
 .familiar-pin-order__chip:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
-  border-color: color-mix(in oklch, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--familiar-accent, var(--accent-presence)) 45%, var(--border-hairline));
 }
 
 .familiar-pin-order__chip-name {

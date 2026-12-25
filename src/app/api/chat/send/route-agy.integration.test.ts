@@ -57,10 +57,21 @@ const resumed = args.includes("--conversation");
 let stream = "turn-tools", exit = 0;
 if (mode === "bad-model") { stream = "bad-model"; exit = 1; process.stderr.write(read("bad-model.stderr.txt")); }
 else if (mode === "denied") stream = "accept-edits-command-denied";
+else if (mode === "explore-denied") stream = "deny-rule-write";
+else if (mode === "parallel-denied") stream = "parallel-tools-denied";
+else if (mode === "quiet-write") stream = "turn-plan";
 else if (mode === "missing-conversation" && resumed) { stream = "unknown-conversation"; exit = 1; }
 else if (mode === "crash") { process.stderr.write("private agy stderr payload\\n"); process.exit(2); }
 else if (resumed) stream = "turn-resume";
-process.stdout.write(read(stream + ".stream.jsonl"));
+// The captures ran in /workspace; these modes replay them in the fixture's
+// own registered folders, so Cave can place each refused path.
+let out = read(stream + ".stream.jsonl");
+if (mode === "explore-denied" || mode === "parallel-denied") {
+  for (const [from, to] of ${JSON.stringify([["/workspace/project", workspace], ["/workspace/added", granted]])}) {
+    out = out.split(from).join(to);
+  }
+}
+process.stdout.write(out);
 process.exit(exit);
 `;
 const launcherPath = path.join(bin, "agy");
@@ -77,7 +88,6 @@ async function argvCalls(): Promise<string[][]> {
 
 try {
   const { saveConfig } = await import("@/lib/cave-config");
-  const { AGY_REFUSAL_ENDED_TURN_TEXT } = await import("@/lib/agy-chat");
   const { loadConversation } = await import("@/lib/cave-conversations");
   const { createProject } = await import("@/lib/cave-projects");
   const { grantProjectToFamiliar } = await import("@/lib/project-permissions");
@@ -184,16 +194,63 @@ try {
   assert.equal((await refused.json()).code, "model_control_unsupported");
   assert.equal((await argvCalls()).length, callsBeforeRefusal, "an unlisted effort never starts a turn");
 
-  // A refused command is reported as a notice, and the turn still completes.
+  // A refused command names what was refused and why, from what Cave knows,
+  // and the card offers the ways on (#7104).
   process.env.AGY_TEST_MODE = "denied";
   const denied = await readSse(await send({ prompt: "touch a file" }));
-  assert.match(denied.body, /Antigravity CLI refused Bash/);
-  assert.ok(denied.events.some((event) => event.kind === "tool_use" && event.name === "run_command" && event.status === "error"),
-    "the refused command shows as a failed tool");
-  // AGY ended the turn with no reply: say so, without setup recovery.
-  assert.ok(denied.events.some((event) => event.kind === "assistant_chunk" && event.text === AGY_REFUSAL_ENDED_TURN_TEXT), denied.body);
-  assert.ok(!denied.events.some((event) => event.kind === "error"), "a refusal is not a setup failure");
-  assert.doesNotMatch(denied.body, /produced no output|\/doctor/);
+  assert.ok(denied.events.some((event) => event.kind === "tool_use" && event.name === "run_command" && event.status === "rejected"),
+    "the refused command shows as refused, not as a crash");
+  assert.ok(!denied.events.some((event) => event.kind === "tool_use" && (event.status === "error" || event.status === "ok")), denied.body);
+  const deniedErrors = denied.events.filter((event) => event.kind === "error");
+  assert.equal(deniedErrors.length, 1, "the refusal is the only error: not a setup failure");
+  assert.equal(deniedErrors[0].code, "action_refused");
+  assert.deepEqual(deniedErrors[0].refusal, {
+    runtime: "Antigravity CLI", ended: true, actions: [{ operation: "command", reason: "no-commands" }],
+  });
+  assert.equal(deniedErrors[0].message,
+    "Antigravity CLI couldn’t run a command. Antigravity CLI doesn’t run commands in Cave. Continue without it, or ask for something else.");
+  assert.ok(denied.events.some((event) => event.kind === "progress" && event.id === "agy-permission"
+    && event.label === "Antigravity CLI couldn’t run a command"), denied.body);
+  // AGY ended the turn with no reply. Cave's reply says what happened on its
+  // own, without pointing at a notice or offering setup recovery.
+  assert.ok(denied.events.some((event) => event.kind === "assistant_chunk"
+    && event.text === "_Antigravity CLI couldn’t run a command, so it stopped without a reply._"), denied.body);
+  assert.doesNotMatch(denied.body, /produced no output|\/doctor|notice above|Grant the folder/);
+  // The command line is a tool input and stays out of the refusal (#6356).
+  assert.doesNotMatch(JSON.stringify(deniedErrors[0]), /touch/);
+
+  // Explore: AGY's deny rules refuse every write but never reach
+  // denied_actions, so Cave reads the refused call itself (#7104).
+  process.env.AGY_TEST_MODE = "explore-denied";
+  const explore = await readSse(await send({ prompt: "write f", permissionMode: "read", startNewConversation: true }));
+  const exploreError = explore.events.find((event) => event.kind === "error");
+  assert.deepEqual(exploreError?.refusal, {
+    runtime: "Antigravity CLI", ended: false,
+    actions: [{ operation: "change", reason: "explore", projectId: project.id, projectName: "AGY route fixture" }],
+  }, explore.body);
+  assert.equal(exploreError.code, "action_refused");
+
+  // One refusal in a parallel batch: AGY reports the other calls DONE, but
+  // none of them ran. Cave doesn't call them succeeded (#7104).
+  process.env.AGY_TEST_MODE = "parallel-denied";
+  const batch = await readSse(await send({ prompt: "write three files", startNewConversation: true }));
+  const lastStatus = new Map();
+  for (const event of batch.events) if (event.kind === "tool_use") lastStatus.set(event.id, event);
+  const finals = [...lastStatus.values()];
+  assert.deepEqual(finals.map((tool) => tool.status).sort(), ["rejected", "unknown", "unknown", "unknown", "unknown"], batch.body);
+  for (const tool of finals.filter((entry) => entry.status === "unknown")) {
+    assert.match(tool.output ?? "", /may not have run/);
+  }
+  assert.deepEqual(batch.events.find((event) => event.kind === "error")?.refusal, {
+    runtime: "Antigravity CLI", ended: true, actions: [{ operation: "change", reason: "outside-projects" }],
+  });
+
+  // A finished write with no output, followed by AGY's next step, did run.
+  process.env.AGY_TEST_MODE = "quiet-write";
+  const quiet = await readSse(await send({ prompt: "plan it", startNewConversation: true }));
+  const quietWrite = quiet.events.findLast((event) => event.kind === "tool_use" && event.name === "write_file");
+  assert.equal(quietWrite?.status, "ok", quiet.body);
+  assert.ok(!quiet.events.some((event) => event.kind === "error"), quiet.body);
 
   // A conversation AGY no longer has is retried fresh with recent context.
   // (A new Full-access conversation: an access change already starts fresh.)
