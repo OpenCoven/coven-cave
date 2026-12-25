@@ -594,7 +594,9 @@ async function installDaemonlessFixture(
     // still asks for a file inside the worktree.
     const filePath = new URL(route.request().url()).searchParams.get("path");
     expect(filePath).toBeTruthy();
-    expect(filePath!.startsWith(WORKTREE_ROOT)).toBe(true);
+    // The desk reads the session's worktree; the chat's own reader (#7104) the
+    // folder the chat runs in.
+    expect(filePath!.startsWith(WORKTREE_ROOT) || filePath === `${PROJECT_ROOT}/src/auth.ts`).toBe(true);
     return route.fulfill({
       json: {
         ok: true,
@@ -821,7 +823,14 @@ test("repo chat hands an exact changed file to the same Coding Desk session and 
   await handoffReader.getByRole("button", { name: "Close handoff reader" }).click();
   await expect(handoffReader).toBeHidden();
 
+  // An edit opens on its diff in the chat, and the desk's review of the same
+  // file is one press on (#7104).
   await page.locator(".cave-edit-card").getByRole("button", { name: "Review", exact: true }).click();
+  const fileReader = page.getByRole("dialog", { name: "auth.ts" });
+  await expect(fileReader.getByRole("button", { name: "Diff", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(fileReader).toContainText("return true;");
+  await fileReader.getByRole("button", { name: "Open in Code" }).click();
+  await expect(fileReader).toBeHidden();
 
   const header = page.getByTestId("code-workbench-header");
   await expect(header.getByRole("button", { name: new RegExp(SESSION_TITLE) })).toBeVisible({

@@ -4,7 +4,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 const ISO = "2026-10-03T00:00:00.000Z";
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-async function setup(page: Page, configuration: boolean, empty = false, agy = false) {
+async function setup(page: Page, configuration: boolean, empty = false, agy = false, saved?: { text: string; harness: string; runtime?: string }) {
   const sends: Array<Record<string, unknown>> = [];
   const project = { id: "p1", name: "Coven Cave", root: "/tmp/coven-cave" };
   await installCompletedFirstUse(page, {
@@ -23,13 +23,17 @@ async function setup(page: Page, configuration: boolean, empty = false, agy = fa
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
-    sessions: [{ id: "auth-recovery", title: "Auth recovery", status: "idle", project_root: "/tmp/coven-cave", harness: agy ? "agy" : "copilot", familiarId: "nova", model: "test", runtime: "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
+    sessions: [{ id: "auth-recovery", title: "Auth recovery", status: "idle", project_root: "/tmp/coven-cave", harness: saved?.harness ?? (agy ? "agy" : "copilot"), familiarId: "nova", model: "test", runtime: saved?.runtime ?? "local:/tmp/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
     ok: true, projects: [{ ...project, access: "write" }],
   } }));
+  if (saved) await page.route("**/api/chat/model-state**", (route) => route.fulfill({ json: { ok: true, state: {
+    familiarId: "nova", runtime: saved.runtime ?? null, harness: saved.harness, effectiveModel: "unknown",
+    source: "runtime-default", applicationState: "saved", reason: "e2e",
+  } } }));
   await page.route("**/api/chat/conversation/**", (route) => route.fulfill({ json: {
-    ok: true, conversation: { activeLeafId: "a1", turns: [{ id: "a1", parentId: null, role: "assistant", text: "Ready for a message.", createdAt: ISO }] },
+    ok: true, conversation: { activeLeafId: "a1", turns: [{ id: "a1", parentId: null, role: "assistant", text: saved?.text ?? "Ready for a message.", createdAt: ISO, ...(saved ? { isError: true, responseMetadata: { harness: saved.harness, runtime: saved.runtime ?? "local:/tmp/coven-cave" } } : {}) }] },
   } }));
   await page.route("**/api/vault**", (route) => route.fulfill({ json: { ok: true, mappings: [] } }));
   await page.route("**/api/chat/send", (route) => {
@@ -47,6 +51,7 @@ async function setup(page: Page, configuration: boolean, empty = false, agy = fa
   await page.goto("/?mode=chat#chat-auth-recovery", { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");
   await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  if (saved) return { chat, sends };
   await chat.locator(".cave-composer-input").fill("Keep this exact message for retry.");
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => sends.length).toBe(1);
@@ -139,4 +144,53 @@ test("a signed-out Antigravity CLI offers its sign-in terminal, then retries the
   await chat.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.poll(() => sends.length).toBe(2);
   expect(sends[1].prompt).toBe(sends[0].prompt);
+});
+
+const typed = (frames: Buffer[]) => frames.filter((frame) => frame[0] === 0x03).map((frame) => frame.subarray(1).toString()).join("");
+
+test("a saved \"please run /login\" reply offers the sign-in window instead (#7201)", async ({ page }) => {
+  const frames: Buffer[] = [];
+  await page.routeWebSocket("**/api/pty-ws**", (socket) => { socket.onMessage((message) => frames.push(Buffer.from(message))); });
+  const { chat } = await setup(page, false, false, false, { text: "Not logged in · Please run /login", harness: "claude" });
+  await expect(chat.getByText("Claude Code wasn’t signed in, so it couldn’t reply. Sign in, then send your message again.")).toBeVisible();
+  await expect(chat.getByText("Please run /login")).toHaveCount(0);
+  const signIn = chat.getByRole("button", { name: "Sign in to Claude Code", exact: true });
+  await chat.locator(".cave-composer-input").focus();
+  await signIn.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Your browser opens the sign-in page\./)).toBeVisible();
+  await expect.poll(() => typed(frames)).toBe("claude auth login\r");
+  await dialog.getByRole("button", { name: "Close terminal" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(signIn).toBeFocused();
+});
+
+test("/login opens this chat's runtime sign-in and sends nothing (#7201)", async ({ page }) => {
+  const frames: Buffer[] = [];
+  await page.routeWebSocket("**/api/pty-ws**", (socket) => { socket.onMessage((message) => frames.push(Buffer.from(message))); });
+  const { chat, sends } = await setup(page, false, false, false, { text: "Earlier reply.", harness: "claude" });
+  const composer = chat.locator(".cave-composer-input");
+  await composer.fill("/log");
+  await expect(page.getByRole("option", { name: /\/login/ })).toBeVisible();
+  await composer.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => typed(frames)).toBe("claude auth login\r");
+  await dialog.getByRole("button", { name: "Close terminal" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("");
+  expect(sends).toHaveLength(0);
+});
+
+test("a chat on another computer is told to sign in there (#7201)", async ({ page }) => {
+  const { chat, sends } = await setup(page, false, false, false, { text: "Not logged in · Please run /login", harness: "claude", runtime: "ssh:studio:/srv/work" });
+  await expect(chat.getByText("Not logged in · Please run /login")).toBeVisible();
+  await expect(chat.getByRole("button", { name: /^Sign in to / })).toHaveCount(0);
+  const composer = chat.locator(".cave-composer-input");
+  await composer.fill("/login");
+  await composer.press("Enter");
+  await expect(chat.getByText("This chat runs on studio. Sign in to Claude Code in a terminal on that computer.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sends).toHaveLength(0);
 });

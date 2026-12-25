@@ -1414,7 +1414,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 28%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 28%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 7%, transparent);
 }
@@ -1467,7 +1467,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 36px;
-  border-top: 1px solid color-mix(in oklch, var(--color-warning) 16%, var(--border-hairline));
+  border-top: 1px solid color-mix(in oklab, var(--color-warning) 16%, var(--border-hairline));
 }
 
 .cave-projects__waiting-row .cave-projects__link-title {
@@ -2175,5 +2175,33 @@
   .cave-projects__waiting-row .cave-projects__secondary,
   .cave-projects__task-familiar {
     margin-left: auto;
+  }
+}
+
+/* ── Touch ───────────────────────────────────────────────────────────────── */
+
+@media (pointer: coarse) {
+  .cave-projects__head-row > button,
+  .cave-projects__toolbar [role="tab"] {
+    min-height: var(--touch-target);
+  }
+
+  /* The pin and the summary's link keep their size and take a larger hit area,
+     so the row and the sentence do not grow around them. */
+  .cave-projects__inline-action,
+  .cave-projects__pin {
+    position: relative;
+  }
+
+  .cave-projects__inline-action::after,
+  .cave-projects__pin::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    content: "";
+    transform: translate(-50%, -50%);
   }
 }

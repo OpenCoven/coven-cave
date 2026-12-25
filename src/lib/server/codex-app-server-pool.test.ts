@@ -87,6 +87,8 @@ rl.on("line", (line) => {
     send({ method: "item/completed", params: { item: { id: "rsn-" + turnCount, type: "reasoning", summary: ["thinking done"] } } });
     send({ method: "item/started", params: { item: { id: "cmd-" + turnCount, type: "commandExecution", command: "ls" } } });
     send({ method: "item/completed", params: { item: { id: "cmd-" + turnCount, type: "commandExecution", command: "ls", exitCode: 0, aggregatedOutput: "ok", status: "completed" } } });
+    send({ method: "item/started", params: { item: { id: "collab-" + turnCount, type: "collabAgentToolCall", tool: "delegate", prompt: "check" } } });
+    send({ method: "item/completed", params: { item: { id: "collab-" + turnCount, type: "collabAgentToolCall", tool: "delegate", prompt: "check", output: "done", status: "completed" } } });
     send({ method: "item/agentMessage/delta", params: { itemId: "msg-" + turnCount, delta: "pid=" + process.pid + ":" } });
     send({ method: "item/agentMessage/delta", params: { itemId: "msg-" + turnCount, delta: "init=" + initCount + ":turn=" + turnCount + ":" + prompt } });
     // Emit item/completed with full text too — pool must NOT duplicate already-streamed text!
@@ -136,7 +138,7 @@ rl.on("close", () => process.exit(0));
     assert.equal(out1.completed, true);
     assert.equal(sess1, `thr-${workerA.pid}-1`);
     assert.equal(deltas1.join(""), `pid=${workerA.pid}:init=1:turn=1:first`);
-    assert.deepEqual(tools1, ["start:Bash", "end:Bash:ok"]);
+    assert.deepEqual(tools1, ["start:Bash", "end:Bash:ok", "start:delegate", "end:delegate:done"]);
     assert.deepEqual(reasonings1, ["running:thinking ", "complete:thinking done"]);
     assert.deepEqual(usage1, { input_tokens: 12, cache_read_input_tokens: 4, output_tokens: 8 });
     assert.equal(pool.park(workerA, ["conv-1", sess1]), true);

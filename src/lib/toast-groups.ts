@@ -14,6 +14,9 @@ export type GroupableToast = {
  *  lands in the notification bell. */
 export const MAX_VISIBLE_TOAST_GROUPS = 3;
 
+/** A phone card spans the page, so three of them cover it: show one. */
+export const MAX_VISIBLE_TOAST_GROUPS_PHONE = 1;
+
 /** One rendered card: the lead toast plus any later toasts that share its
  *  normalized title and kind (identical repeats collapse into a ×N badge
  *  instead of stacking as clones). */

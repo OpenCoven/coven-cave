@@ -58,6 +58,7 @@ import { shouldRouterPromoteSession } from "@/lib/chat-router-promotion";
 import type { InitialCommandControls } from "@/lib/command-controls";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { SessionRemovalReason } from "@/lib/chat-session-removal";
+import { useUnlistedChatRow } from "@/lib/use-unlisted-chat-row";
 import { blankChatProjectRoot, retainOpenChatSession, scopeChatBrowseSessions, type ChatBrowseScope } from "@/lib/chat-browse-scope";
 
 type View =
@@ -322,6 +323,19 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // only (enableSplitPanes), never mobile, never the Codex surface.
   const enableSplit = enableSplitPanes && !isMobile && !caveChatoutCodex();
   const retainedSessionRef = useRef<SessionRow | null>(null);
+  /** The chat this router itself just started: the next list read has it. */
+  const startedHereRef = useRef<string | null>(null);
+  // An archived chat is never in `sessions`; its own row supplies its project.
+  const unlistedSession = useUnlistedChatRow(
+    sessionsLoaded === false
+      || activeSessionId === startedHereRef.current
+      || retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId)
+      ? null
+      : activeSessionId,
+  );
+  if (unlistedSession && unlistedSession.id === activeSessionId && retainedSessionRef.current?.id !== activeSessionId) {
+    retainedSessionRef.current = unlistedSession;
+  }
   const activeSession = retainOpenChatSession(retainedSessionRef.current, sessions, activeSessionId);
   retainedSessionRef.current = activeSession;
   // Archived familiars stay reachable from Familiar Studio Lifecycle so users
@@ -364,6 +378,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   }, [view, openedChatKey, openedFamiliarId, visibleFamiliars, onChatFamiliarOpened]);
   // A new chat getting its session id is the same chat, not another opening.
   const carryReportedChat = (newSessionId: string) => {
+    startedHereRef.current = newSessionId;
     if (reportedChatKeyRef.current?.startsWith("compose:")) reportedChatKeyRef.current = newSessionId;
   };
   const {

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -240,9 +241,47 @@ function clearPendingPtyOutput(session: PtySession): void {
   session.pendingOutputBytes = 0;
 }
 
+/** Shells that belong to a chat session, by the thread ids their hosts use.
+ *  Temporary ones (a sign-in, say) are not here: they keep the plain bound. */
+const SESSION_SHELL_PREFIXES = ["cave.rail.", "cave.pane.", "cave.code."];
+
+function listParentPids(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("ps", ["-A", "-o", "ppid="], { windowsHide: true, timeout: 5_000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+  });
+}
+
+/** Whether a shell has a command under it, in front or in the background.
+ *  "unknown" when this computer can't say (Windows has no `ps`). */
+async function shellActivity(
+  pid: number,
+  parents: () => Promise<string> = listParentPids,
+): Promise<"running" | "idle" | "unknown"> {
+  try {
+    const wanted = String(pid);
+    return (await parents()).split("\n").some((line) => line.trim() === wanted) ? "running" : "idle";
+  } catch {
+    return "unknown";
+  }
+}
+
 function armPtyDetach(threadId: string, session: PtySession): void {
   if (session.detachTimer) clearTimeout(session.detachTimer);
-  session.detachTimer = setTimeout(() => {
+  const timer = setTimeout(async () => {
+    // Leaving a chat must not end what runs in its terminal (#7104): look
+    // again after another window, and end the shell once it is idle.
+    if (SESSION_SHELL_PREFIXES.some((prefix) => threadId.startsWith(prefix))) {
+      const activity = await shellActivity(session.pty.pid);
+      // Reattached (or left again, with a timer of its own) while asking.
+      if (session.detachTimer !== timer) return;
+      if (activity !== "idle") {
+        if (sessions.get(threadId) === session && !session.ws) armPtyDetach(threadId, session);
+        return;
+      }
+    }
     const current = sessions.get(threadId);
     if (current !== session || current.ws) return;
     sessions.delete(threadId);
@@ -252,6 +291,7 @@ function armPtyDetach(threadId: string, session: PtySession): void {
       // Already gone.
     }
   }, DETACH_GRACE_MS);
+  session.detachTimer = timer;
 }
 
 function detachPtyConsumer(threadId: string, session: PtySession, ws: WebSocket): void {
@@ -557,6 +597,7 @@ export {
   sanitizedEnv,
   SCROLLBACK_LIMIT_BYTES,
   scrollbackFrom,
+  shellActivity,
   terminatePtySessions,
   validateCwd,
 };

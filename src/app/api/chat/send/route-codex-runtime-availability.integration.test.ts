@@ -168,7 +168,7 @@ try {
   const { refreshCovenBin } = await import("@/lib/coven-bin");
   refreshCovenBin();
   const { saveConfig } = await import("@/lib/cave-config");
-  const { loadConversation } = await import("@/lib/cave-conversations");
+  const { loadConversation, saveConversation } = await import("@/lib/cave-conversations");
   const { createProject } = await import("@/lib/cave-projects");
   const { grantProjectToFamiliar } = await import("@/lib/project-permissions");
   const { requestChatStop } = await import("@/lib/server/chat-stop-registry");
@@ -451,6 +451,36 @@ try {
       !callsAfter.some((args) => args[0] === "run"),
       `a provider mismatch must never start a Coven run: ${JSON.stringify(callsAfter)}`,
     );
+  }
+
+  // #7192: a chat keeps running on Codex after its familiar moves to Claude.
+  // The familiar's Claude model can't run there, so Codex's own model answers,
+  // and the turn says so, live and after a reload.
+  {
+    await saveConversation({
+      sessionId: "moved-familiar-session", familiarId: "opal", harness: "codex", title: "Older Codex chat",
+      createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T10:00:00.000Z", turns: [],
+    });
+    await saveConfig({ defaults: { model: "openai/gpt-5.5" }, familiars: { opal: { harness: "claude", model: "anthropic/claude-opus-5-6" } } });
+    const callsBefore = (await readFile(log, "utf8")).trim().split("\n").filter(Boolean).length;
+    const response = await POST(new Request("http://localhost/api/chat/send", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ familiarId: "opal", sessionId: "moved-familiar-session", prompt: "still there?", projectRoot: familiarWorkspace }),
+    }));
+    assert.equal(response.status, 200, "the message is sent, not refused");
+    const { events } = await readSse(response);
+    assert.ok(events.some((event) => event.kind === "assistant_chunk"), "Codex answers");
+    const notice = events.find((event) => event.kind === "progress" && event.id === "model-replaced");
+    assert.equal(notice?.status, "notice");
+    assert.match(notice?.detail ?? "", /^Opus 5\.6 can’t run on Codex, so this chat now uses /);
+    const run = (await readFile(log, "utf8")).trim().split("\n").filter(Boolean).slice(callsBefore)
+      .map((line) => JSON.parse(line)).find((args) => args[0] === "run" && args[1] === "codex" && args.includes("--stream-json"));
+    assert.ok(run, "Codex was started");
+    assert.doesNotMatch(run.join(" "), /claude-opus|gpt-5\.5/, "neither the Claude model nor the stale Cave default is forwarded");
+    const saved = await loadConversation(events.findLast((event) => event.kind === "done").sessionId);
+    assert.ok(saved.turns.some((turn) => turn.progress?.some((step) => step.id === "model-replaced")), "the saved chat keeps the notice");
+    await saveConfig({ familiars: { opal: { harness: "codex", model: "" } } });
   }
 
   // Coven relays Codex's own failure reason in the result frame, not on

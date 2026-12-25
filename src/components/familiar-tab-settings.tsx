@@ -4,7 +4,6 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import dynamic from "next/dynamic";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
-import { CovenMark } from "@/components/coven-mark";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -89,7 +88,6 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
 
   return (
     <section className="familiar-tab__settings" aria-label={`Studio for ${familiar.display_name}`}>
-      <div className="familiar-studio-crown-field"><CovenMark className="familiar-studio-crown" /></div>
       <header className="familiar-studio-head">
         <div className="familiar-studio-head__title">
           <h3>{current.label}</h3>

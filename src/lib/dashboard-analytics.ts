@@ -303,10 +303,10 @@ const SPACE_ACTIONS: Record<string, { href: string; label: string }> = {
   memory: { href: "/?mode=agents", label: "Manage memory" },
   knowledge: { href: "/?mode=agents", label: "Open vault" },
   journal: { href: "/?mode=journal", label: "Open journal" },
-  // FlowView is retired; flow data is managed from the Schedules surface.
+  // FlowView is retired; flow data is managed from Routines.
   // ?mode=flow now remaps to inbox in setMode anyway (cave-hyor) — link the
   // real destination directly.
-  flows: { href: "/?mode=inbox", label: "Open schedules" },
+  flows: { href: "/?mode=inbox", label: "Open routines" },
   prompts: { href: "/?mode=marketplace", label: "Manage prompts" },
   skills: { href: "/?mode=marketplace", label: "Manage skills" },
 };

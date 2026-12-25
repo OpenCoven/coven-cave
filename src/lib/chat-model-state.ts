@@ -32,6 +32,9 @@ export type ChatModelState = {
   familiarDefaultModel: string | null;
   applicationState: ModelApplicationState;
   reason?: string;
+  /** A saved model this chat's runtime can't run, which `effectiveModel` stands
+   *  in for (#7192). `model` is null when the saved id is malformed. */
+  replacedModel?: { model: string | null };
 };
 
 export type ModelApplicationInput = {
@@ -54,6 +57,9 @@ export type ResolveChatModelStateInput = {
   sessionModel?: string | null;
   nextMessageModel?: string | null;
   lastResponseModel?: string | null;
+  /** The model the runtime lists as its current default. Used only to replace
+   *  a saved model the runtime can't run. */
+  runtimeDefaultModel?: string | null;
   application?: ModelApplicationInput;
 };
 
@@ -115,6 +121,13 @@ function effectiveModelForHarness(model: unknown, harness: string): string | nul
     return null;
   }
   return cleanModel;
+}
+
+/** A saved choice the runtime can't run. Empty means "runtime default" and a
+ * `*-local` placeholder was never a choice, so neither counts. */
+function unusableSavedModel(model: string | null | undefined, harness: string): ChatModelState["replacedModel"] {
+  if (!model?.trim() || isSyntheticLocalModel(model, harness) || effectiveModelForHarness(model, harness)) return undefined;
+  return { model: cleanModelId(model) };
 }
 
 export function modelApplicationForHarness(input?: ModelApplicationInput | null): ModelApplicationResult {
@@ -197,7 +210,12 @@ export function modelApplicationFromRun(input: {
   return { supported: true };
 }
 
+/** One rule for the message box and the send route, so the model on screen is
+ * the model that runs. */
 export function resolveChatModelState(input: ResolveChatModelStateInput): ChatModelState {
+  const replacedModel = input.sessionModel === "" || effectiveModelForHarness(input.sessionModel, input.harness)
+    ? undefined
+    : unusableSavedModel(input.sessionModel, input.harness) ?? unusableSavedModel(input.familiarModel, input.harness);
   // Empty string is the explicit one-turn Runtime-default sentinel. It must be
   // evaluated before the durable session intent so regenerate/retry can use
   // the provider default once without changing the chat's saved selection.
@@ -207,6 +225,7 @@ export function resolveChatModelState(input: ResolveChatModelStateInput): ChatMo
       source: "runtime-default",
       applicationState: "saved",
       reason: "Using the runtime's configured default model for this message.",
+      ...(replacedModel ? { replacedModel } : {}),
     });
   }
   const nextMessageModel = effectiveModelForHarness(input.nextMessageModel, input.harness);
@@ -245,7 +264,7 @@ export function resolveChatModelState(input: ResolveChatModelStateInput): ChatMo
   // A familiar-scoped empty value is the durable clear sentinel. It is
   // intentionally distinct from an absent config field, which may inherit
   // Cave's configured global default for Cave-owned runtimes.
-  if (input.familiarModel === "") {
+  if (input.familiarModel === "" && !replacedModel) {
     return chatModelState(input, {
       effectiveModel: "",
       source: "runtime-default",
@@ -262,6 +281,19 @@ export function resolveChatModelState(input: ResolveChatModelStateInput): ChatMo
       source: "familiar-default",
       applicationState: application?.state ?? "saved",
       reason: application?.reason ?? UNSUPPORTED_REASON,
+      ...(replacedModel ? { replacedModel } : {}),
+    });
+  }
+
+  // The runtime's own current default, not Cave's stored global default: that
+  // one can name a model the runtime has since retired (#7192).
+  if (replacedModel) {
+    return chatModelState(input, {
+      effectiveModel: effectiveModelForHarness(input.runtimeDefaultModel, input.harness) ?? "",
+      source: "runtime-default",
+      applicationState: "saved",
+      reason: "The saved model can't run on this runtime.",
+      replacedModel,
     });
   }
 
