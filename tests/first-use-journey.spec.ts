@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { advanceFirstUse, createFirstUseState, createQuickStartState, type FirstUseState } from "../src/lib/first-use";
 import { NO_CHAT_ATTENTION } from "../src/lib/chat-attention";
 import type { SessionRow } from "../src/lib/types";
@@ -145,6 +145,103 @@ test("each first-chat starter card holds its own icon, title and description", a
     await page.evaluate((next) => { document.documentElement.dataset.mode = next; }, mode);
     await starters.screenshot({ animations: "disabled", path: testInfo.outputPath(`first-chat-starters-${mode}.png`) });
   }
+});
+
+// Issue 7163: on phones the message box's Tools row sits across the box's top
+// edge. A notice above the box has to end before that row begins, and its
+// button has to take the tap.
+async function expectNoticeClear(page: Page, state: string) {
+  const layout = await page.getByTestId("chat-main").evaluate((chat) => {
+    const rect = (element: Element) => { const { top, bottom, left, right } = element.getBoundingClientRect(); return { top, bottom, left, right }; };
+    const notice = chat.querySelector('[aria-label="Chat access"]')!;
+    const panel = chat.querySelector(".cave-composer-panel")!;
+    const row = [...panel.querySelectorAll(".cave-composer-edge-actions button")].filter((button) => button.getClientRects().length > 0);
+    return { notice: rect(notice), panel: rect(panel), row: row.map(rect) };
+  });
+  const top = Math.min(layout.panel.top, ...layout.row.map((button) => button.top));
+  expect(top - layout.notice.bottom, `${state}: the message box and its Tools row start below the notice`).toBeGreaterThanOrEqual(4);
+}
+
+async function checkNoticeAtEveryWidth(page: Page, place: string, testInfo: TestInfo) {
+  const chat = page.getByTestId("chat-main");
+  const input = chat.getByRole("textbox", { name: "Message", exact: true });
+  const grant = chat.getByRole("button", { name: "Give write access…", exact: true });
+  const phone = (page.viewportSize()?.width ?? 1280) < 600;
+  for (const width of phone ? [320, 390, 430] : [1280]) {
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    for (const [state, draft] of [["empty", ""], ["focused", ""], ["long draft", "A long draft line that wraps on a phone.\n".repeat(10)]] as const) {
+      await input.fill(draft);
+      if (state === "empty") await input.blur(); else await input.focus();
+      await expect(grant).toBeVisible();
+      await expect(chat.locator(".cave-composer-edge-actions button").first()).toBeVisible({ visible: phone });
+      await expectNoticeClear(page, `${place}, ${width}px, ${state}`);
+      // Every part of the button takes the press, not only its uncovered half.
+      const covered = await grant.evaluate((button) => {
+        button.scrollIntoView({ block: "center" });
+        const box = button.getBoundingClientRect();
+        return [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2].filter((y) =>
+          [box.left + 6, (box.left + box.right) / 2, box.right - 6].some((x) => !button.contains(document.elementFromPoint(x, y)))).length;
+      });
+      expect(covered, `${place}, ${width}px, ${state}: nothing covers Give write access`).toBe(0);
+      for (const mode of ["dark", "light"]) {
+        await page.evaluate((next) => { document.documentElement.dataset.mode = next; }, mode);
+        await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`notice-${place}-${width}-${state.replace(" ", "-")}-${mode}.png`) });
+      }
+    }
+    await input.fill("");
+    await grant.click();
+    const confirm = chat.getByRole("button", { name: "Cancel", exact: true });
+    await expect(confirm).toBeVisible();
+    await expectNoticeClear(page, `${place}, ${width}px, confirming`);
+    await confirm.click();
+    await expect(grant).toBeVisible();
+  }
+}
+
+test("the read-only notice stays clear of the message box on a new chat", async ({ page }, testInfo) => {
+  test.slow();
+  const done = advanceFirstUse(
+    advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" }),
+    { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" },
+  );
+  await fixture(page, done);
+  await page.addInitScript(() => localStorage.setItem("cave:active-familiar", "nova"));
+  await page.goto("/?mode=chat");
+  if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole("button", { name: "New session", exact: true }).click();
+  await checkNoticeAtEveryWidth(page, "new-chat", testInfo);
+});
+
+test("the read-only notice stays clear of the message box in an open chat", async ({ page }, testInfo) => {
+  test.slow();
+  const state: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
+  await fixture(page, state);
+  const at = "2026-11-11T00:00:00.000Z";
+  const session = { id: "notice-thread", title: "Notice thread", familiarId: "nova", project_root: PROJECT.root, harness: "codex", status: "completed", hasLocalConversation: true, created_at: at, updated_at: at };
+  const turns = [{ id: "u-1", parentId: null, role: "user", text: "What is here?", createdAt: at }, { id: "a-1", parentId: "u-1", role: "assistant", text: "A small practice project.", createdAt: at }];
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [session] } }));
+  await page.route("**/api/chat/conversation/notice-thread**", (route) => route.fulfill({ json: { ok: true, conversation: { sessionId: session.id, familiarId: "nova", harness: "codex", title: session.title, activeLeafId: "a-1", turns, createdAt: at, updatedAt: at }, context: null } }));
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:active-familiar", "nova");
+    localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "read" }));
+  });
+  await page.goto("/?mode=chat#chat-notice-thread");
+  await expect(page.getByText("A small practice project.")).toBeVisible({ timeout: 30_000 });
+  await checkNoticeAtEveryWidth(page, "open-chat", testInfo);
+  if ((page.viewportSize()?.width ?? 1280) >= 600) return;
+  // With the keyboard up, the action strip comes between the notice and the
+  // box. A desktop browser can't raise the keyboard, so set what it sets.
+  const chat = page.locator(".cave-chat-linear");
+  await chat.evaluate((section) => section.setAttribute("data-keyboard-open", "true"));
+  const strip = chat.locator(".cave-mobile-action-strip");
+  await expect(strip).toBeVisible();
+  await expectNoticeClear(page, "open-chat, keyboard up");
+  const [notice, chips, tools] = await Promise.all([
+    chat.locator('[aria-label="Chat access"]').boundingBox(),
+    strip.locator("button").first().boundingBox(),
+    chat.locator(".cave-composer-tools-tab").first().boundingBox(),
+  ]);
+  expect(chips!.y, "the action strip starts below the notice").toBeGreaterThanOrEqual(notice!.y + notice!.height);
+  expect(tools!.y, "the Tools row starts below the action strip").toBeGreaterThanOrEqual(chips!.y + chips!.height);
 });
 
 test("Close keeps setup available and Hide turns off automatic setup on this browser", async ({ page }) => {

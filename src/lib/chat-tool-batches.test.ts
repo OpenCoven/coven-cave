@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  batchLabel,
   LONG_RUNNING_BATCH_MS,
   formatBatchDuration,
   toolActivitySummary,
@@ -35,13 +36,13 @@ test("consecutive calls sharing a text offset are one batch", () => {
   assert.equal(batches[0].headToolId, "a", "the header renders above the batch's first row");
 });
 
-test("a batch names the distinct tools it ran, in first-use order", () => {
+test("a batch names its distinct actions in plain words, in first-use order", () => {
   const [batch] = toolBatches([
     tool({ id: "a", name: "Bash", textOffset: 0 }),
     tool({ id: "b", name: "Grep", textOffset: 0 }),
     tool({ id: "c", name: "Bash", textOffset: 0 }),
   ]);
-  assert.equal(batch.label, "Bash · Grep", "a repeated tool is named once");
+  assert.equal(batch.label, "Run commands · Search files", "a repeated action is named once");
 });
 
 test("a wide fan-out rolls its label up rather than wrapping", () => {
@@ -50,7 +51,7 @@ test("a wide fan-out rolls its label up rather than wrapping", () => {
       tool({ id: `t${i}`, name, textOffset: 0 }),
     ),
   );
-  assert.equal(batch.label, "Bash · Grep · Read +2");
+  assert.equal(batch.label, "Run a command · Search files · Read a file +2");
 });
 
 test("mode reports the shape the transcript can actually see", () => {
@@ -109,7 +110,7 @@ test("an offsetless call joins the batch in progress", () => {
   assert.deepEqual(batches[0].toolIds, ["a", "b"]);
 });
 
-test("activity summary counts calls and derives unique tool categories in first-use order", () => {
+test("activity summary counts calls and says what was read, changed and run", () => {
   const tools = [
     tool({ id: "a", name: "Grep", textOffset: 0 }),
     tool({ id: "b", name: "Read", textOffset: 0 }),
@@ -118,14 +119,22 @@ test("activity summary counts calls and derives unique tool categories in first-
   ];
   assert.equal(
     toolActivitySummary(tools),
-    "4 calls · search, read, shell",
-    "derives unique categories in first-use order",
+    "4 calls · read 1 file, made 2 searches, ran 1 command",
+    "says what the calls did, in plain words",
   );
+  const edit = (id: string, status: string, path: string) => ({ ...tool({ id, name: "Edit", textOffset: 0 }), status, input: JSON.stringify({ file_path: path }) });
+  assert.equal(toolActivitySummary([edit("a", "ok", "/w/a"), edit("b", "ok", "/w/a"), edit("c", "ok", "/w/b")]), "3 calls · changed 2 files", "one file edited twice is one file");
+  for (const status of ["rejected", "policy-rejected", "user-rejected", "cancelled", "unknown", "requested", "running", "error"]) {
+    assert.equal(toolActivitySummary([edit("a", status, "/w/a")]), "1 call", `a ${status} edit never counts as a change`);
+  }
+  const failed = { ...tool({ id: "f", name: "Bash", textOffset: 0 }), status: "error" };
+  assert.equal(toolActivitySummary([failed]), "1 call · ran 1 command", "a command that exited with an error still ran");
+  assert.equal(toolActivitySummary([{ ...failed, status: "rejected" }]), "1 call", "a refused command did not");
 });
 
 test("activity summary shows singular 'call' for one tool", () => {
   const tools = [tool({ id: "a", name: "UnknownTool", textOffset: 0 })];
-  assert.equal(toolActivitySummary(tools), "1 call · other");
+  assert.equal(toolActivitySummary(tools), "1 call");
 });
 
 test("activity summary returns empty string for empty array", () => {
@@ -185,4 +194,18 @@ test("an unnamed skill yields no chip", () => {
 
 test("ordinary tools are not mistaken for capabilities", () => {
   assert.deepEqual(turnSkills([tool({ id: "a", name: "Bash" }), tool({ id: "b", name: "Read" })]), []);
+});
+
+test("a group of one tool names each thing it did", () => {
+  const change = (kind: string) => ({ name: "file_change", input: JSON.stringify({ changes: [{ path: "/w/a.md", kind }] }) });
+  assert.equal(batchLabel([change("delete"), change("update")]), "Delete a file · Edit a file");
+  assert.equal(batchLabel([change("delete"), change("delete")]), "Delete files");
+});
+
+test("status checks and clicks are not counted as commands or web pages (#7104)", () => {
+  const ok = (name: string, input: unknown = {}) => ({ id: name, name, status: "ok" as const, input: JSON.stringify(input) });
+  assert.equal(toolActivitySummary([ok("run_command", { CommandLine: "pnpm test" }), ok("command_status", { CommandId: "1" }), ok("command_status", { CommandId: "1" })]),
+    "3 calls · ran 1 command, made 2 other calls");
+  assert.equal(toolActivitySummary([ok("open_browser_url", { Url: "https://example.com" }), ok("browser_scroll"), ok("click_browser_pixel")]),
+    "3 calls · opened 1 web page, made 2 other calls");
 });

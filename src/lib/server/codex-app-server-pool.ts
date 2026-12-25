@@ -3,6 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { warmHarnessWorkersEnabled } from "./harness-worker-pool.ts";
+import {
+  getSharedWarmWorkerGovernor,
+  type GovernedWarmWorker,
+  type WarmWorkerGovernor,
+} from "./warm-worker-governor.ts";
 
 /**
  * Bounded pool of persistent warm `codex app-server --stdio` workers.
@@ -50,6 +55,9 @@ export type CodexAppServerTurnParams = {
   cwd: string;
   model: string | null;
   effort: string | null;
+  /** Codex keeps a tier for the thread's later turns, so pass one on every turn
+   * of a model that lists any (#7104). */
+  serviceTier?: string | null;
   readOnly: boolean;
   grantDirs: readonly string[];
 };
@@ -59,7 +67,7 @@ export type CodexAppServerTurnCallbacks = {
   onTextDelta: (text: string) => void;
   onReasoning: (event: { id: string; phase: "running" | "complete"; text: string }) => void;
   onToolStart: (event: { id: string; name: string; input: unknown }) => void;
-  onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean }) => void;
+  onToolEnd: (event: { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" }) => void;
   onUsage: (usage: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number }) => void;
   onFailure: (message: string) => void;
   onStderr: (chunk: Buffer) => void;
@@ -174,13 +182,15 @@ function numberField(obj: Record<string, unknown>, key: string): number | undefi
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
-function extractToolInfo(item: Record<string, unknown>): {
-  id: string;
-  name: string;
-  input: unknown;
-  output?: string;
-  isError: boolean;
-} | null {
+type CodexToolInfo = { id: string; name: string; input: unknown; output?: string; isError: boolean; outcome?: "rejected" };
+
+export function extractToolInfo(item: Record<string, unknown>): CodexToolInfo | null {
+  const tool = describeToolItem(item);
+  // A declined action never ran. The exec stream reports it the same way.
+  return tool && stringField(item, "status") === "declined" ? { ...tool, outcome: "rejected" } : tool;
+}
+
+function describeToolItem(item: Record<string, unknown>): CodexToolInfo | null {
   const type = stringField(item, "type");
   const id = stringField(item, "id");
   if (!type || !id) return null;
@@ -230,6 +240,22 @@ function extractToolInfo(item: Record<string, unknown>): {
       name: "WebSearch",
       input: query ? { query } : {},
       isError,
+    };
+  }
+  if (type === "collabAgentToolCall") {
+    const tool = stringField(item, "tool") ?? "collab";
+    const prompt = stringField(item, "prompt");
+    const output = item.error != null
+      ? (typeof item.error === "string" ? item.error : JSON.stringify(item.error))
+      : item.output != null
+        ? (typeof item.output === "string" ? item.output : JSON.stringify(item.output))
+        : undefined;
+    return {
+      id,
+      name: tool,
+      input: prompt ? { tool, prompt } : { tool },
+      output,
+      isError: isError || item.error != null,
     };
   }
   return null;
@@ -659,6 +685,7 @@ export class CodexAppServerWorker {
         sandboxPolicy,
         ...(params.model ? { model: params.model } : {}),
         ...(params.effort ? { effort: params.effort } : {}),
+        ...(params.serviceTier ? { serviceTier: params.serviceTier } : {}),
       }).then(
         (res) => {
           const rec = isRecord(res) ? res : {};
@@ -764,6 +791,7 @@ export type CodexAppServerPoolOptions = {
   idleTtlMs?: number;
   now?: () => number;
   spawnImpl?: typeof spawn;
+  governor?: WarmWorkerGovernor;
 };
 
 export class CodexAppServerPool {
@@ -771,28 +799,51 @@ export class CodexAppServerPool {
   private readonly byKey = new Map<string, CodexAppServerWorker>();
   private readonly maxWorkers: number;
   private readonly idleTtlMs: number;
+  private readonly explicitIdleTtlMs: boolean;
   private readonly now: () => number;
   private readonly spawnImpl: typeof spawn;
+  private readonly governor: WarmWorkerGovernor | null;
   private hits = 0;
   private misses = 0;
   private evictions = 0;
   private closing = false;
 
   constructor(options: CodexAppServerPoolOptions = {}) {
+    this.governor = options.governor ?? null;
     this.maxWorkers = options.maxWorkers ?? parseBoundedInt(
       process.env.COVEN_CAVE_MAX_WARM_WORKERS,
-      DEFAULT_MAX_WARM_CODEX_WORKERS,
+      this.governor?.maxTotalWorkers ?? DEFAULT_MAX_WARM_CODEX_WORKERS,
       1,
       16,
     );
+    this.explicitIdleTtlMs = options.idleTtlMs !== undefined;
     this.idleTtlMs = options.idleTtlMs ?? parseBoundedInt(
       process.env.COVEN_CAVE_WARM_WORKER_IDLE_MS,
-      DEFAULT_WARM_CODEX_IDLE_TTL_MS,
+      this.governor?.idleTtlMs ?? DEFAULT_WARM_CODEX_IDLE_TTL_MS,
       5_000,
       3_600_000,
     );
     this.now = options.now ?? Date.now;
     this.spawnImpl = options.spawnImpl ?? spawn;
+
+    if (this.governor) {
+      this.governor.registerPool({
+        name: "codex-app-server",
+        listWorkers: (): GovernedWarmWorker[] =>
+          [...this.workers].map((worker) => ({
+            id: worker.id,
+            pid: worker.pid,
+            state: worker.state,
+            lastUsedAt: worker.lastUsedAt,
+            evictIdle: () => {
+              if (worker.state === "idle") {
+                this.evictions += 1;
+                this.destroy(worker, false);
+              }
+            },
+          })),
+      });
+    }
   }
 
   stats(): CodexAppServerPoolStats {
@@ -883,6 +934,7 @@ export class CodexAppServerPool {
       onClosed: (closedWorker) => this.detachWorker(closedWorker),
     });
     this.workers.add(worker);
+    this.governor?.enforceGlobalCapacity(worker.id);
     return worker;
   }
 
@@ -903,15 +955,23 @@ export class CodexAppServerPool {
     }
     worker.state = "idle";
     worker.lastUsedAt = this.now();
+    const effectiveIdleTtlMs =
+      !this.explicitIdleTtlMs && this.governor
+        ? this.governor.effectiveIdleTtlMs()
+        : this.idleTtlMs;
     if (worker.idleTimer) clearTimeout(worker.idleTimer);
     worker.idleTimer = setTimeout(() => {
       if (worker.state === "idle") {
         this.evictions += 1;
         this.destroy(worker, false);
       }
-    }, this.idleTtlMs);
+    }, effectiveIdleTtlMs);
     worker.idleTimer.unref?.();
     this.enforceCapacity(worker);
+    if (this.governor) {
+      this.governor.enforceGlobalCapacity(worker.id);
+      void this.governor.reclaimOverBudgetMemory(worker.id);
+    }
     return true;
   }
 
@@ -978,7 +1038,7 @@ declare global {
 
 export function getSharedCodexAppServerPool(): CodexAppServerPool {
   if (!globalThis.__covenCaveWarmCodexAppServerPool) {
-    const pool = new CodexAppServerPool();
+    const pool = new CodexAppServerPool({ governor: getSharedWarmWorkerGovernor() });
     globalThis.__covenCaveWarmCodexAppServerPool = pool;
     const prevDrain = globalThis.__covenCaveDrainWarmHarnessWorkers;
     globalThis.__covenCaveDrainWarmHarnessWorkers = async () => {

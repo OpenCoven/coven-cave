@@ -52,6 +52,9 @@ import {
   type PromptOption,
 } from "@/lib/slash-prompt";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
+import { ChatSpeedResetNotice } from "@/components/chat-speed-reset-notice";
+import { ChatSpeedSwitch } from "@/components/chat-speed-switch";
+import type { ChatSpeed } from "@/lib/chat-speed";
 import { ThinkingLevelControl } from "@/components/thinking-level-control";
 import {
   FamiliarMark,
@@ -250,6 +253,11 @@ export function QuickChatComposer({
   modelControls = {},
   modelControlsLoading = false,
   onModelControlChange,
+  speed = null,
+  speedValue = null,
+  onSpeedChange,
+  speedNotice = null,
+  onDismissSpeedNotice,
   queued,
   onRemoveQueued,
   onSteerQueued,
@@ -302,6 +310,12 @@ export function QuickChatComposer({
   modelControls?: ModelControlValues;
   modelControlsLoading?: boolean;
   onModelControlChange?: (family: ModelControlFamily, value: string) => void;
+  /** The speeds this chat's model lists (#7104), and the one in use. */
+  speed?: ChatSpeed | null;
+  speedValue?: string | null;
+  onSpeedChange?: (value: string | null) => void;
+  speedNotice?: string | null;
+  onDismissSpeedNotice?: () => void;
   /** Messages parked behind the in-flight turn (chips above the actions row). */
   queued?: QueuedQuickChatMessage[];
   onRemoveQueued?: (id: string) => void;
@@ -786,6 +800,22 @@ export function QuickChatComposer({
               className="min-w-0 flex-1"
             />
           ))}
+        </div>
+      ) : null}
+      {familiar && speed && onSpeedChange ? (
+        <div className="quick-chat-overlay__speed">
+          <ChatSpeedSwitch speed={speed} value={speedValue} onChange={onSpeedChange} disabled={sending} />
+        </div>
+      ) : null}
+      {speedNotice ? (
+        <div className="quick-chat-overlay__speed quick-chat-overlay__speed--notice">
+          <ChatSpeedResetNotice
+            text={speedNotice}
+            onClose={() => {
+              onDismissSpeedNotice?.();
+              composerRef?.current?.focus();
+            }}
+          />
         </div>
       ) : null}
       {error ? (

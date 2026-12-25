@@ -150,17 +150,12 @@
   line-height: var(--leading-normal);
 }
 
-.vault-btn:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
-}
-
 /* A familiar's Vault (Studio, and the sign-in window): its surroundings name
    it, and each key says who can use it, with the change beside it. */
 .vault-panel[data-familiar] { height: auto; overflow: visible; gap: var(--space-3); }
 .vault-panel[data-familiar] .vault-header { padding: 0; border: 0; background: none; }
 .vault-panel[data-familiar] .vault-header-sub { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.vault-panel[data-familiar] .vault-list { gap: 0; padding: 0 var(--space-4); overflow: visible; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: color-mix(in oklch, var(--bg-raised) 82%, transparent); }
+.vault-panel[data-familiar] .vault-list { gap: 0; padding: 0 var(--space-4); overflow: visible; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--studio-card-ground, var(--bg-raised)); box-shadow: var(--studio-shadow, none); }
 .vault-panel[data-familiar] .vault-filter { padding: 0; }
 .vault-panel[data-familiar] .vault-footer-note { padding: 0; border: 0; font-size: var(--text-xs); }
 .vault-row[data-access] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-4); padding: var(--space-4) 0; border: 0; border-radius: 0; background: none; }
@@ -171,4 +166,4 @@
 .vault-row[data-access] > .vault-row-actions { position: static; grid-column: 2; grid-row: 1 / span 3; align-self: center; align-items: center; gap: var(--space-2); opacity: 1; }
 .vault-row-access { font-size: var(--text-xs); color: var(--text-muted); }
 .vault-row[data-granted="true"] > .vault-row-access { color: var(--text-secondary); }
-.vault-panel[data-familiar] .vault-add-wrapper { border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); }
+.vault-panel[data-familiar] .vault-add-wrapper { border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--studio-card-ground, var(--bg-raised)); box-shadow: var(--studio-shadow, none); }

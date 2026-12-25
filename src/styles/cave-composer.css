@@ -113,6 +113,20 @@
   display: none;
 }
 
+/* Issue 7163: that row rises half its height above the panel. The dock's top
+   padding makes room for it only when the message box comes first; under a
+   notice, the room has to sit between the two or the row covers the notice. */
+.cave-composer-dock > * + .cave-composer-shell:has(.cave-composer-edge-actions:not(:empty)) {
+  margin-top: calc(var(--touch-target) / 2 + var(--space-2));
+}
+/* With the keyboard up the action strip leads the message box and keeps its
+   own room below it, so the box closes up to the notice again. */
+@media (max-width: 767px) {
+  .cave-chat-linear[data-keyboard-open="true"] .cave-composer-dock > * + .cave-composer-shell:has(.cave-composer-edge-actions:not(:empty)) {
+    margin-top: 0;
+  }
+}
+
 /* Desktop's Tools sits in the action cluster, not floating on the edge. */
 .cave-composer-utility-row > .cave-composer-tools-tab {
   justify-self: start;

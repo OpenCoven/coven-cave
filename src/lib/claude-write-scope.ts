@@ -500,7 +500,9 @@ export function claudeWriteScopeRefusal(error: unknown): { code: string; message
     return { code: "write_scope_path_unsupported", message: "A folder this familiar can access has a name Claude's sandbox can't use. Rename it or remove its access so no folder name contains * ? [ ] { } ! ( or ), then retry." };
   }
   if (/Claude scoped.write (?:profile|qualification)|Claude scoped writes (?:are not qualified|require a qualified)/.test(error)) {
-    return { code: "write_scope_profile_unqualified", message: "This Claude runtime has not been qualified for project write access. Use a qualified runtime or update Coven's runtime support, then retry." };
+    // Coven refuses for another platform or a Claude Code it can't qualify; a
+    // newer Coven fixes neither, so no Coven update is offered (#7104).
+    return { code: "write_scope_profile_unqualified", message: "Project write access needs a current Claude Code on a Mac. Update Claude Code, then retry. Explore still works." };
   }
   if (/writeScope|Claude scoped.write/.test(error)) {
     return { code: "runtime_write_scope_unavailable", message: "Coven could not apply this familiar's write access. Review project access and the runtime version, then retry." };

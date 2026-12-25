@@ -126,40 +126,61 @@ test("nightly validation runs the full candidate suite on the tip of main", asyn
   assert.deepEqual(health.on.workflow_run.workflows, [nightly.name]);
 });
 
-test("the runtime lane accepts the commit its run started from, and checks it before checkout (#7069)", async () => {
+test("every runtime-lane step that reads the ref accepts the commit its run started from (#7069, #7183)", async () => {
   const { spawnSync } = await import("node:child_process");
   const steps = (await workflow("sidecar-qualification.yml")).jobs.runtime.steps;
+  const label = (step) => step.name ?? step.id;
   const checkoutIndex = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
-  const guards = steps.slice(0, checkoutIndex).filter((step) => typeof step.run === "string");
-  assert.ok(guards.some((step) => step.id === "trusted_ref"), "the trusted-ref guard runs before any checked-out code");
+  assert.ok(
+    steps.slice(0, checkoutIndex).some((step) => step.id === "trusted_ref"),
+    "the trusted-ref guard runs before any checked-out code",
+  );
   assert.ok(!steps.slice(checkoutIndex).some((step) => step.id === "trusted_ref"));
-  for (const step of guards) {
-    assert.doesNotMatch(step.run, /\$\{\{/, `${step.name ?? step.id} reads inputs through env, never inline`);
-  }
 
-  const expressions = (ref, workflowSha) => ({
-    "${{ inputs.ref }}": ref,
-    "${{ inputs.platform }}": "ubuntu-24.04",
-    "${{ github.workflow_sha }}": workflowSha,
-  });
-  // Every pre-checkout guard must accept one and the same value: requiring
-  // both a commit SHA and the literal "main" refused every caller (#7069).
-  const passes = (ref, workflowSha) => guards.every((step) => {
-    const values = expressions(ref, workflowSha);
-    const env = Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => {
-      assert.ok(value in values, `unmodelled expression ${value}`);
-      return [name, values[value]];
-    }));
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
-      env: { PATH: process.env.PATH, RUNNER_OS: "Linux", ...env },
-      encoding: "utf8",
+  // A guard can sit anywhere in the job. Reading only the steps before checkout
+  // missed one added after it that accepted nothing but "main" (#7183), so this
+  // runs each step that reads the ref, wherever it is.
+  const refSteps = steps.filter((step) =>
+    typeof step.run === "string" && /inputs\.ref\b/.test(JSON.stringify([step.run, step.env ?? {}])));
+  assert.ok(refSteps.some((step) => step.id === "trusted_ref"));
+
+  const refusals = (ref, workflowSha) => {
+    const values = {
+      "inputs.ref": ref,
+      "inputs.platform": "ubuntu-24.04",
+      "github.workflow_sha": workflowSha,
+    };
+    const expand = (text) => String(text).replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_match, name) => {
+      if (/^steps\.\w+\.outcome$/.test(name)) return "success";
+      assert.ok(name in values, `unmodelled expression ${name}`);
+      return values[name];
     });
-    return result.status === 0;
-  });
+    return refSteps.filter((step) => spawnSync(
+      "bash",
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", expand(step.run)],
+      {
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_OS: "Linux",
+          GITHUB_STEP_SUMMARY: "/dev/null",
+          ...Object.fromEntries(Object.entries(step.env ?? {}).map(([name, value]) => [name, expand(value)])),
+        },
+        encoding: "utf8",
+      },
+    ).status !== 0).map(label);
+  };
   const commit = "0123456789abcdef0123456789abcdef01234567";
-  assert.equal(passes(commit, commit), true, "nightly and tag-pushed candidates pass their run's own commit");
-  assert.equal(passes("main", commit), false, "a branch name is not an immutable revision");
-  assert.equal(passes("fedcba9876543210fedcba9876543210fedcba98", commit), false, "another commit is refused");
+  assert.deepEqual(refusals(commit, commit), [], "nightly and tag-pushed candidates pass their run's own commit");
+
+  // What the lane must refuse, it refuses before checkout.
+  const guards = steps.slice(0, checkoutIndex).map(label);
+  const refusedBeforeCheckout = (ref) => refusals(ref, commit).some((name) => guards.includes(name));
+  assert.ok(refusedBeforeCheckout("main"), "a branch name is not an immutable revision");
+  assert.ok(refusedBeforeCheckout("fedcba9876543210fedcba9876543210fedcba98"), "another commit is refused");
+
+  for (const step of steps.filter((step) => typeof step.run === "string")) {
+    assert.doesNotMatch(step.run, /\$\{\{\s*inputs\./, `${label(step)} reads inputs through env, never inline`);
+  }
 });
 
 test("candidate validation requires signed tag provenance and calls every deferred suite", async () => {
@@ -1394,4 +1415,45 @@ test("promotion reads the digest-verified execution archive and rejects changed 
     assert.equal(check({}, {...expected,image:"changed"}), false);
     assert.equal(check({}, expected, true), false);
   } finally { rmSync(directory, {recursive:true, force:true}); }
+});
+
+test("a rerun shard gets the browser bundle its own build job made, on any attempt (#7159)", async () => {
+  for (const [file, buildName, shardName] of [
+    ["full-validation.yml", "e2e-build", "e2e"],
+    ["ci.yml", "frontend-e2e-build", "frontend-e2e"],
+  ]) {
+    const { jobs } = await workflow(file);
+    const build = jobs[buildName];
+    const shard = jobs[shardName];
+    const upload = build.steps.find((step) => step.name === "Upload shared E2E bundle");
+    const download = shard.steps.find((step) => step.name === "Download shared E2E bundle");
+    assert.ok(needs(shard).includes(buildName), `${file}: a shard waits for the build, so a failed build gives it no bundle`);
+    assert.equal(upload["continue-on-error"], undefined, `${file}: a failed upload fails the build`);
+    assert.deepEqual(Object.keys(download.with).sort(), ["name", "path"], `${file}: a shard asks for one exact artifact, never a pattern`);
+
+    const expand = (text, attempt, outputs = {}) => String(text).replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_match, name) => {
+      const values = { "github.run_id": "77", "github.run_attempt": String(attempt), ...outputs };
+      assert.ok(name in values, `${file}: unmodelled expression ${name}`);
+      return values[name];
+    });
+    // Artifacts belong to the run, so every attempt sees the earlier ones. A
+    // job's outputs are fixed when it finishes, and GitHub carries them forward
+    // with a successful job that a rerun leaves alone.
+    const artifacts = new Map();
+    const runBuild = (attempt) => {
+      const name = expand(upload.with.name, attempt);
+      assert.ok(!artifacts.has(name) || upload.with.overwrite === true, `${file}: attempt ${attempt} cannot upload ${name} twice`);
+      artifacts.set(name, attempt);
+      return Object.fromEntries(Object.entries(build.outputs ?? {}).map(([key, value]) =>
+        [`needs.${buildName}.outputs.${key}`, expand(value, attempt)]));
+    };
+    const bundleFor = (attempt, outputs) => artifacts.get(expand(download.with.name, attempt, outputs));
+
+    const first = runBuild(1);
+    assert.equal(bundleFor(1, first), 1, `${file}: the first attempt tests its own bundle`);
+    assert.equal(bundleFor(2, first), 1, `${file}: "Rerun failed jobs" finds the bundle the carried-forward build made`);
+    const third = runBuild(3);
+    assert.equal(bundleFor(3, third), 3, `${file}: a whole-workflow rerun tests the bundle it just built`);
+    assert.equal(bundleFor(4, third), 3, `${file}: a failed-jobs rerun after that keeps the newest build`);
+  }
 });

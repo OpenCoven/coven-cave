@@ -1,4 +1,5 @@
-import { toolStatusCounts, type ToolStatus } from "./chat-tool-state.ts";
+import { describeToolCall, plainCommand } from "./tool-action.ts";
+import { NO_RESULT_LABEL, toolStatusCounts, toolStatusLabel, type ToolStatus } from "./chat-tool-state.ts";
 // Pure model for the chat run rail — the right-hand instrument column from
 // `Coven Cave - Chat Session.html` (cave-w716g).
 //
@@ -55,10 +56,14 @@ export type RunRailMixRow = {
 
 /** The live/last step. Heading mirrors the frame's own three states. */
 export type RunRailNow = {
-  heading: "Doing now" | "Requested" | "Rejected" | "Cancelled" | "Outcome unknown" | "Stopped at" | "Last step";
+  /** The call's own identity: two calls in a row can carry the same command. */
+  id: string;
+  heading: "Doing now" | "Requested" | "Rejected" | "Cancelled" | typeof NO_RESULT_LABEL | "Stopped at" | "Last step";
   name: string;
   /** The command or argument line, when the call carried one. */
   command: string | null;
+  /** What `command` holds: a shell line, or another tool's file or query. */
+  kind: "command" | "step";
   durationMs?: number;
 };
 
@@ -96,9 +101,9 @@ export function runRailCommand(input: string | undefined): string | null {
         const record = parsed as Record<string, unknown>;
         // The keys a shell/read/edit call actually uses, in the order a reader
         // would want them. `path` last: a command beats a bare filename.
-        for (const key of ["command", "cmd", "script", "query", "pattern", "path", "file_path"]) {
+        for (const key of ["command", "cmd", "CommandLine", "script", "query", "pattern", "path", "file_path", "filePath", "target_file", "Path", "AbsolutePath", "TargetFile"]) {
           const value = record[key];
-          if (typeof value === "string" && value.trim()) return value.trim();
+          if (typeof value === "string" && value.trim()) return plainCommand(value);
         }
       }
       return null;
@@ -131,8 +136,8 @@ export function runRailModel(
   const segments: RunRailSegment[] = [];
   const counts = new Map<ThreadToolCategory, number>();
   let totalMs = 0;
-  let liveCall: { name: string; input?: string; durationMs?: number } | null = null;
-  let lastCall: { name: string; input?: string; durationMs?: number; status: ToolStatus } | null = null;
+  let liveCall: { id: string; name: string; input?: string; durationMs?: number } | null = null;
+  let lastCall: { id: string; name: string; input?: string; durationMs?: number; status: ToolStatus } | null = null;
 
   for (const turn of turns) {
     for (const [toolIndex, tool] of (turn.tools ?? []).entries()) {
@@ -140,8 +145,9 @@ export function runRailModel(
       const durationMs = Math.max(0, tool.durationMs ?? 0);
       totalMs += durationMs;
       counts.set(category, (counts.get(category) ?? 0) + 1);
+      const id = JSON.stringify([turn.id, tool.id, toolIndex]);
       segments.push({
-        id: JSON.stringify([turn.id, tool.id, toolIndex]),
+        id,
         category,
         ratio: 0,
         durationMs,
@@ -149,9 +155,10 @@ export function runRailModel(
       });
       if (toolStatusCounts([tool.status]).running) {
         // Last running call wins: the newest is the one in flight.
-        liveCall = { name: tool.name, input: tool.input, durationMs: tool.durationMs };
+        liveCall = { id, name: tool.name, input: tool.input, durationMs: tool.durationMs };
       }
       lastCall = {
+        id,
         name: tool.name,
         input: tool.input,
         durationMs: tool.durationMs,
@@ -180,16 +187,20 @@ export function runRailModel(
   let now: RunRailNow | null = null;
   if (liveCall) {
     now = {
+      id: liveCall.id,
       heading: "Doing now",
-      name: liveCall.name,
+      name: describeToolCall(liveCall.name, liveCall.input).label,
+      kind: toolCategory(liveCall.name) === "shell" ? "command" : "step",
       command: runRailCommand(liveCall.input),
       ...(liveCall.durationMs !== undefined ? { durationMs: liveCall.durationMs } : {}),
     };
   } else if (lastCall) {
     const last = toolStatusCounts([lastCall.status]);
     now = {
-      heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? "Outcome unknown" : "Last step",
-      name: lastCall.name,
+      id: lastCall.id,
+      kind: toolCategory(lastCall.name) === "shell" ? "command" : "step",
+      heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? NO_RESULT_LABEL : "Last step",
+      name: describeToolCall(lastCall.name, lastCall.input).label,
       command: runRailCommand(lastCall.input),
       ...(lastCall.durationMs !== undefined ? { durationMs: lastCall.durationMs } : {}),
     };
@@ -236,4 +247,34 @@ export function runRailDuration(ms: number | null | undefined): string | null {
 export function runRailTicks(totalMs: number, count = 5): number[] {
   if (!Number.isFinite(totalMs) || totalMs <= 0 || count < 2) return [];
   return Array.from({ length: count }, (_, i) => Math.round((totalMs * i) / (count - 1)));
+}
+
+/** Axis label for a tick. The origin reads "0s": "0ms" names a unit the rest
+ *  of the axis never uses (#6927 item 9). */
+export function runRailTickLabel(ms: number): string | null {
+  return ms === 0 ? "0s" : runRailDuration(ms);
+}
+
+/** Hover label for one timeline segment: its category (the legend's word),
+ *  duration and outcome, so a segment is identifiable without counting bars (#6927 item 9). */
+export function runRailSegmentLabel(segment: RunRailSegment): string {
+  return `${segment.category} · ${runRailDuration(segment.durationMs) ?? "no measured time"} · ${toolStatusLabel(segment.status)}`;
+}
+
+/** Longest first line the rail prints before truncating. */
+const COMMAND_PREVIEW_CHARS = 120;
+
+/** The last step's command as one readable line. A heredoc or script would
+ *  otherwise print a dozen mono lines in a 300px rail (#6927 item 10). The
+ *  full text stays available behind Show full command and Copy. */
+export function runRailCommandPreview(command: string): { preview: string; truncated: boolean } {
+  const lines = command.split(/\r?\n/);
+  const first = lines.findIndex((line) => line.trim());
+  if (first === -1) return { preview: "", truncated: false };
+  const line = lines[first].trim();
+  const more = lines.slice(first + 1).some((rest) => rest.trim());
+  if (line.length > COMMAND_PREVIEW_CHARS) {
+    return { preview: `${line.slice(0, COMMAND_PREVIEW_CHARS)}…`, truncated: true };
+  }
+  return { preview: line, truncated: more };
 }

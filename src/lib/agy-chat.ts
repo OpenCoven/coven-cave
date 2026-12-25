@@ -219,7 +219,7 @@ export function agyFailureMessage(kind: AgyFailureKind): string {
     case "interrupted":
       return "Stopped.";
     case "timeout":
-      return "Antigravity CLI stopped before the turn finished.";
+      return "Antigravity CLI ran out of time before it finished this reply. Anything it wrote is kept above. Retry, or ask for a smaller step.";
     default:
       return "Antigravity CLI reported an error before finishing the turn. Check `agy` in a terminal, then retry.";
   }
@@ -325,21 +325,41 @@ export function parseAgyStreamEvent(raw: unknown): AgyStreamEvent {
   return parseAgyStreamEvents(raw)[0] ?? { kind: "ignore" };
 }
 
-/** User-facing note for a turn in which AGY refused an action. In a parallel
- * batch the other calls can report DONE without having run (see the
- * parallel-tools-denied capture), so the note says so. */
-/** The reply Cave shows when AGY ended a turn after a refusal, with no text of its own. */
-export const AGY_REFUSAL_ENDED_TURN_TEXT =
-  "_Antigravity CLI stopped after Cave refused one of its actions, so it sent no reply. The notice above names the action. Grant the folder, or ask for something else._";
-
-export function agyDeniedActionsNotice(
-  denied: readonly AgyDeniedAction[],
-  permissionMode: "full" | "read",
-): string | null {
-  if (!denied.length) return null;
-  const names = [...new Set(denied.map((entry) => entry.displayName ?? entry.action))].slice(0, 4).join(", ");
-  const why = permissionMode === "read"
-    ? "Read only does not allow it"
-    : "Antigravity CLI runs no shell commands and edits only granted folders in Cave";
-  return `Antigravity CLI refused ${names}: ${why}. Other actions requested at the same time may not have run.`;
+/** What a refused AGY call tried, for Cave's refusal classifier (#7104).
+ * Every captured refusal, a headless denial or a deny rule, ends the tool in
+ * ERROR with "permission check failed". The path is passed on only for Cave
+ * to find the registered project; it is never shown (#6356). */
+export function agyRefusedCall(
+  name: string,
+  input: Record<string, unknown>,
+  output: string | null | undefined,
+): { operation: "change" | "command" | "read" | "web" | "tool"; path?: string } | null {
+  if (!output || !/^permission check failed\b/.test(output)) return null;
+  const operation = agyActionOperation(name);
+  const target = [input.Path, input.AbsolutePath, input.TargetFile, input.DirectoryPath, input.SearchPath]
+    .find((value): value is string => typeof value === "string" && value.length > 0);
+  // Only a file action has a folder Cave can place; a command line never travels.
+  return target && (operation === "change" || operation === "read") ? { operation, path: target } : { operation };
 }
+
+/** The kind of action an AGY tool or `denied_actions` entry names. */
+export function agyActionOperation(name: string): "change" | "command" | "read" | "web" | "tool" {
+  const tool = name.toLowerCase();
+  if (tool === "run_command" || tool === "command") return "command";
+  if (/^(write|edit|replace|multi_replace|create|delete|move|rename)_/.test(tool) || tool.endsWith("_file_content")) return "change";
+  // Web first: read_url_content reads a page, not a file.
+  if (tool.startsWith("browser_") || tool.includes("url") || tool.includes("web")) return "web";
+  if (/^(view|read|list|grep|find|search_in)_/.test(tool) || tool === "list_dir") return "read";
+  return "tool";
+}
+
+/** Shown on a call AGY reported finished in a batch its refusal cut short. */
+export const AGY_UNCONFIRMED_CALL_NOTE =
+  "Antigravity CLI reported this call finished, but it ended the turn after refusing another action, so it may not have run.";
+
+/** The reply Cave writes when a refusal ended AGY's turn with no text. It
+ * stands on its own in a reloaded transcript, where the live card is gone. */
+export function agyRefusalEndedTurnText(title: string): string {
+  return `_${title}, so it stopped without a reply._`;
+}
+

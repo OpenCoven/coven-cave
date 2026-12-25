@@ -5,15 +5,12 @@ import { createPortal } from "react-dom";
 import type { Familiar, SessionRow } from "@/lib/types";
 import type { Card, CardStatus, CardPriority } from "@/lib/cave-board-types";
 import { scheduleLabel, scheduleUrgency } from "@/lib/board-schedule";
-import { smoothScrollBehavior } from "@/lib/use-prefers-reduced-motion";
 import { useDateTimePrefs } from "@/lib/datetime-format";
 import type { CaveProject } from "@/lib/cave-projects";
-import { NO_PROJECT_KEY, boardProjectKey, boardProjectLabel, compareBoardProjectSections, visibleStatusSections } from "@/lib/board-sections";
-import { ProjectAvatar } from "@/components/project-avatar";
+import { visibleStatusSections } from "@/lib/board-sections";
 import { LifecycleBadge } from "@/components/ui/lifecycle-badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
-import type { GroupBy } from "@/components/board-table";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { useResolvedFamiliars, type ResolvedFamiliar } from "@/lib/familiar-resolve";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -21,13 +18,15 @@ import { Popover } from "@/components/ui/popover";
 import { type WipLimits, wipState } from "@/lib/board-wip";
 import { sessionStatusTone, sessionStatusWord } from "@/lib/session-status";
 
-const COLUMNS: { id: CardStatus; label: string; hint: string }[] = [
-  { id: "backlog",  label: "Backlog",  hint: "Ideas and work not ready to dispatch." },
-  { id: "inbox",    label: "Inbox",    hint: "Ready for a familiar to pick up." },
-  { id: "running",  label: "Running",  hint: "In use by a familiar right now." },
-  { id: "review",   label: "Review",   hint: "Needs human or maintainer review." },
-  { id: "blocked",  label: "Blocked",  hint: "Waiting, failed, cancelled, or needs help." },
-  { id: "done",     label: "Done",     hint: "Completed work." },
+/** `hint` says what the column is for (its tooltip); `empty` is what an empty
+ *  column says, which must never read as if something were in it. */
+const COLUMNS: { id: CardStatus; label: string; hint: string; empty: string }[] = [
+  { id: "backlog",  label: "Backlog",  hint: "Ideas and work not ready to dispatch.", empty: "No ideas parked here." },
+  { id: "inbox",    label: "Inbox",    hint: "Ready for a familiar to pick up.", empty: "Nothing waiting to be picked up." },
+  { id: "running",  label: "Running",  hint: "In use by a familiar right now.", empty: "No familiar is working on a task." },
+  { id: "review",   label: "Review",   hint: "Needs human or maintainer review.", empty: "Nothing to review." },
+  { id: "blocked",  label: "Blocked",  hint: "Waiting, failed, cancelled, or needs help.", empty: "Nothing is blocked." },
+  { id: "done",     label: "Done",     hint: "Completed work.", empty: "No finished tasks yet." },
 ];
 
 const PRIORITIES: { id: CardPriority; label: string }[] = [
@@ -42,7 +41,6 @@ type Props = {
   familiars: Familiar[];
   projects: CaveProject[];
   sessions: SessionRow[];
-  groupBy: GroupBy;
   selectedCardId: string | null;
   onSelect: (id: string) => void;
   onMoveStatus: (id: string, status: CardStatus) => void;
@@ -52,17 +50,11 @@ type Props = {
   onToggleSelect?: (id: string) => void;
   onClearDone?: (cards: Card[]) => void;
   onNewCard: (status: CardStatus) => void;
-  /** Per-status WIP limits + setter. Shown/edited in status-grouping mode,
-      where a column's count is the unambiguous total for that status. */
+  /** Per-status WIP limits + setter. */
   wipLimits?: WipLimits;
   onSetWipLimit?: (status: CardStatus, limit: number | null) => void;
-  /** Inline quick-add: create a card from just a title in the given column
-      (status), scoped to the swimlane it was added under (familiar/project). */
-  onQuickAdd?: (
-    status: CardStatus,
-    title: string,
-    lane: { familiarId?: string | null; projectId?: string | null },
-  ) => Promise<void> | void;
+  /** Inline quick-add: create a card from just a title in the given status. */
+  onQuickAdd?: (status: CardStatus, title: string) => Promise<void> | void;
   onJumpToSession?: (sessionId: string, familiarId: string | null) => void;
   onOpenTaskChat?: (id: string) => Promise<void>;
   chatLinkingId?: string | null;
@@ -70,35 +62,11 @@ type Props = {
       on; reduced-motion collapses it in CSS). Cleared by the owner. */
   rewardCardId?: string | null;
   /** Statuses the toolbar Filter excludes: their columns are not drawn at all,
-      in any swimlane, and keyboard moves skip them (#6561). */
+      and keyboard moves skip them (#6561). */
   hiddenStatuses?: ReadonlySet<CardStatus>;
 };
 
-function getGroups(cards: Card[], by: GroupBy, familiars: Familiar[], projects: CaveProject[]): { key: string; label: string; cards: Card[] }[] {
-  // Status grouping is the single full-height board (status → columns).
-  if (by === "status") return [{ key: "all", label: "", cards }];
-  // familiar / project grouping → one swimlane per group.
-  const map = new Map<string, Card[]>();
-  for (const c of cards) {
-    const key = by === "familiar" ? (c.familiarId ?? "__unassigned__") : boardProjectKey(c);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(c);
-  }
-  const entries = [...map.entries()].map(([key, grpCards]) => ({
-    key,
-    label: by === "familiar"
-      ? (key === "__unassigned__" ? "Unassigned" : (familiars.find((f) => f.id === key)?.display_name ?? key))
-      : boardProjectLabel(key, projects),
-    cards: grpCards,
-  }));
-  if (by === "project") {
-    // Named projects alphabetically; the "No project" lane always last.
-    entries.sort(compareBoardProjectSections);
-  }
-  return entries;
-}
-
-// The column-count badge. In status mode it doubles as a WIP-limit control:
+// The column-count badge. It doubles as a WIP-limit control:
 // click to set/clear a limit; the badge shows "count/limit" and turns danger
 // when the column is over its limit.
 function WipBadge({
@@ -167,14 +135,12 @@ function WipBadge({
   );
 }
 
-export function BoardKanban({ cards, familiars, projects, sessions, groupBy, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, onClearDone, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
+export function BoardKanban({ cards, familiars, projects, sessions, selectedCardId, onSelect, onMoveStatus, selectMode = false, isSelected, onToggleSelect, onNewCard, onClearDone, wipLimits, onSetWipLimit, onQuickAdd, onJumpToSession, onOpenTaskChat, chatLinkingId, rewardCardId, hiddenStatuses }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<CardStatus | null>(null);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [grabbedCardId, setGrabbedCardId] = useState<string | null>(null);
-  // Inline quick-add: which column's composer is open (`${laneKey}:${colId}`)
-  // and its draft text.
-  const [composerKey, setComposerKey] = useState<string | null>(null);
+  // Inline quick-add: which column's composer is open and its draft text.
+  const [composerKey, setComposerKey] = useState<CardStatus | null>(null);
   const [composerText, setComposerText] = useState("");
   // Resolved after mount so schedule-urgency colors never trip a hydration
   // mismatch (the server has no "now").
@@ -184,7 +150,6 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   useDateTimePrefs();
   const { announce } = useAnnouncer();
   const draggingIdRef = useRef<string | null>(null);
-  const railRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   // Scopes the grab-and-move keydown handling to this board (the listener is
   // on window; without containment a grab session captured Space/Escape/Arrows
   // app-wide, even with focus in the sidebar or another surface).
@@ -304,20 +269,18 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
     return () => window.removeEventListener("keydown", onKey);
   }, [grabbedCardId, cards, columnIndex, visibleColumns, onMoveStatus, announce]);
 
-  const groups = useMemo(() => getGroups(cards, groupBy, familiars, projects), [cards, groupBy, familiars, projects]);
+  const cardsByStatus = useMemo(() => {
+    const byStatus = new Map<CardStatus, Card[]>(COLUMNS.map((col) => [col.id, []]));
+    for (const c of cards) byStatus.get(c.status)?.push(c);
+    return byStatus;
+  }, [cards]);
+  const projectNameById = useMemo(() => new Map(projects.map((p) => [p.id, p.name.trim()])), [projects]);
   // O(1) per-card lookups — replaces familiars.find()/sessions.find() inside every KanbanCard.
   // Resolution (overrides/images/glyphs — 5 hook subscriptions) runs ONCE here,
   // not once per card: same pattern as board-table's resolvedByIdMap.
   const resolvedFamiliars = useResolvedFamiliars(familiars, { includeArchived: true });
   const familiarById = useMemo(() => new Map(resolvedFamiliars.map((f) => [f.id, f])), [resolvedFamiliars]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
-
-  const grouped = (gc: Card[]) => {
-    const m = new Map<CardStatus, Card[]>();
-    for (const col of COLUMNS) m.set(col.id, []);
-    for (const c of gc) m.get(c.status)?.push(c);
-    return m;
-  };
 
   const handleDragStart = (e: React.DragEvent, id: string) => {
     draggingIdRef.current = id; setDraggingId(id);
@@ -339,12 +302,6 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
     const card = cards.find((c) => c.id === id);
     if (!card || card.status === s) return;
     onMoveStatus(id, s);
-  };
-
-  const scroll = (key: string, dir: -1 | 1) => {
-    const rail = railRefs.current.get(key);
-    if (!rail) return;
-    rail.scrollBy({ left: Math.max(rail.clientWidth * 0.72, 280) * dir, behavior: smoothScrollBehavior() });
   };
 
   // Click-and-drag horizontal scroll ("grabber") for the rail.
@@ -448,7 +405,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
         const el = document.elementFromPoint(x, y) as HTMLElement | null;
         const col = (el?.closest("[data-kanban-column]") as HTMLElement | null)?.dataset?.kanbanColumn as CardStatus | undefined;
         setDrop(col ?? null);
-        const rail = node.closest(".board-kanban-rail-wrap, .board-swimlane-rail") as HTMLElement | null;
+        const rail = node.closest(".board-kanban-rail-wrap") as HTMLElement | null;
         if (rail) {
           const r = rail.getBoundingClientRect();
           if (x > r.right - 48) rail.scrollLeft += 14;
@@ -485,215 +442,145 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
     window.addEventListener("pointercancel", onUp);
   }, [announce, onMoveStatus, setDrop]);
 
-  const toggleGroup = (key: string) =>
-    setCollapsedGroups((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      {groups.map(({ key, label, cards: gc }) => {
-        const isCollapsed = collapsedGroups.has(key);
-        const grpGrouped = grouped(gc);
-        // Project lanes lead with the project's identity tile (image/monogram);
-        // the "No project" lane and familiar/status grouping stay text-only.
-        const laneProject =
-          groupBy === "project" && key !== NO_PROJECT_KEY
-            ? projects.find((p) => p.id === key)
-            : undefined;
-        const isStatusGroup = groupBy === "status"; // single-group, full-height
-        const isMultiSwimlane = !isStatusGroup;
-        return (
-          <div key={key} className={isMultiSwimlane ? "board-swimlane" : ""} style={isMultiSwimlane ? {} : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-            {/* Status grouping is the whole board, so it has nothing to fold. */}
-            {isMultiSwimlane && (
-              <div className="board-swimlane-header">
-                <button data-disclosure-trigger="verb"
-                  type="button"
-                  className="board-swimlane-toggle focus-ring"
-                  onClick={() => toggleGroup(key)}
-                  aria-expanded={!isCollapsed}
-                >
-
-                  {laneProject ? (
-                    <ProjectAvatar
-                      name={laneProject.name}
-                      root={laneProject.root}
-                      color={laneProject.color}
-                      size="sm"
-                    />
-                  ) : null}
-                  {label}
-                  <span className="board-swimlane-badge">{gc.length}</span>
-                </button>
-                <div className="board-swimlane-scroll-group">
+      <div className="board-kanban-rail-wrap min-h-0 flex-1" onPointerDown={handleRailPointerDown}>
+        <div className="board-kanban-rail h-full">
+          {visibleColumns.map((col) => {
+            const rows = cardsByStatus.get(col.id) ?? [];
+            const isDrop = dropTarget === col.id;
+            const wipEnabled = !!onSetWipLimit;
+            const wipLimit = wipEnabled ? wipLimits?.[col.id] : undefined;
+            const wipOver = wipLimit != null && rows.length > wipLimit;
+            return (
+              <div key={col.id}
+                data-kanban-column={col.id}
+                tabIndex={-1}
+                onDragEnter={(e) => handleDragEnter(e, col.id)}
+                onDragOver={(e) => handleDragOver(e, col.id)}
+                onDragLeave={(e) => handleDragLeave(e, col.id)}
+                onDrop={(e) => handleDrop(e, col.id)}
+                className={`board-kanban-column${isDrop ? " board-kanban-column--drop" : ""}${wipOver ? " board-kanban-column--wip-over" : ""}`}>
+                <div className="board-kanban-column-header">
+                  <span className={`board-kanban-column-dot board-kanban-column-dot--${col.id}`} aria-hidden />
+                  <span className="board-kanban-column-label" title={col.hint}>{col.label}</span>
+                  {wipEnabled ? (
+                    <WipBadge status={col.id} count={rows.length} limit={wipLimit} onSet={onSetWipLimit!} />
+                  ) : (
+                    <span className="board-kanban-column-count">{rows.length}</span>
+                  )}
+                  {col.id === "done" && onClearDone && (
+                    <IconButton icon="ph:trash" aria-label="Clear done tasks" title="Clear done tasks"
+                      disabled={rows.length === 0} onClick={() => onClearDone(rows)} />
+                  )}
                   <button
                     type="button"
-                    className="board-swimlane-scroll-btn"
-                    aria-label="Scroll lane left"
-                    onClick={(e) => { e.stopPropagation(); scroll(key, -1); }}
+                    onClick={() => onNewCard(col.id)}
+                    title={`Add to ${col.label}`}
+                    className="board-kanban-column-add"
+                    aria-label={`Add to ${col.label}`}
                   >
-                    <Icon name="ph:arrow-left-bold" width={10} />
-                  </button>
-                  <button
-                    type="button"
-                    className="board-swimlane-scroll-btn"
-                    aria-label="Scroll lane right"
-                    onClick={(e) => { e.stopPropagation(); scroll(key, 1); }}
-                  >
-                    <Icon name="ph:arrow-right-bold" width={10} />
+                    <Icon name="ph:plus-bold" width={10} />
                   </button>
                 </div>
+                <ul className="board-kanban-list">
+                  {rows.length === 0 && (
+                    <li className={`board-kanban-empty${isDrop ? " board-kanban-empty--drop" : ""}`}>
+                      {isDrop ? (
+                        <>
+                          <Icon name="ph:arrow-down-bold" width={14} />
+                          <span>Drop here</span>
+                        </>
+                      ) : (
+                        <span>{col.empty}</span>
+                      )}
+                    </li>
+                  )}
+                  {rows.map((card) => (
+                    <KanbanCard key={card.id} card={card} familiarById={familiarById} sessionById={sessionById} todayMs={todayMs}
+                      isDragging={draggingId === card.id || touchDragId === card.id}
+                      isSelected={selectMode ? !!isSelected?.(card.id) : selectedCardId === card.id}
+                      isGrabbed={grabbedCardId === card.id || touchDragId === card.id}
+                      selectMode={selectMode}
+                      onSelect={() => (selectMode ? onToggleSelect?.(card.id) : onSelect(card.id))}
+                      onDragStart={(e) => handleDragStart(e, card.id)}
+                      onDragEnd={handleDragEnd}
+                      onPointerDownTouch={(e) => handleCardPointerDown(e, card)}
+                      onJumpToSession={onJumpToSession}
+                      onOpenTaskChat={onOpenTaskChat}
+                      chatLinking={chatLinkingId === card.id}
+                      projectName={card.projectId ? projectNameById.get(card.projectId) : undefined}
+                      hasReward={rewardCardId === card.id} />
+                  ))}
+                  {onQuickAdd && !selectMode && (
+                    <li className="board-kanban-quickadd">
+                      {composerKey === col.id ? (
+                        <form
+                          className="board-kanban-quickadd-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const title = composerText.trim();
+                            if (!title) return;
+                            setComposerText("");
+                            // A refused task gives its title back, unless a new one is being typed.
+                            void Promise.resolve(onQuickAdd(col.id, title)).catch(() => {
+                              setComposerKey((open) => open ?? col.id);
+                              setComposerText((text) => text || title);
+                            });
+                          }}
+                        >
+                          <textarea
+                            autoFocus
+                            rows={2}
+                            value={composerText}
+                            onChange={(e) => setComposerText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                e.currentTarget.form?.requestSubmit();
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                setComposerKey(null);
+                                setComposerText("");
+                              }
+                            }}
+                            onBlur={() => { if (!composerText.trim()) setComposerKey(null); }}
+                            placeholder={`Add to ${col.label}…`}
+                            aria-label={`New task in ${col.label}`}
+                            className="board-kanban-quickadd-input"
+                          />
+                          <div className="board-kanban-quickadd-actions">
+                            <button type="submit" className="board-kanban-quickadd-add" disabled={!composerText.trim()}>
+                              Add
+                            </button>
+                            <button
+                              type="button"
+                              className="board-kanban-quickadd-cancel"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => { setComposerKey(null); setComposerText(""); }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          className="board-kanban-quickadd-trigger focus-ring"
+                          onClick={() => { setComposerKey(col.id); setComposerText(""); }}
+                        >
+                          <Icon name="ph:plus" width={11} />
+                          Add task
+                        </button>
+                      )}
+                    </li>
+                  )}
+                </ul>
               </div>
-            )}
-            {!isCollapsed && (
-              <div
-                className={isMultiSwimlane ? "board-swimlane-rail" : "board-kanban-rail-wrap"}
-                style={isMultiSwimlane ? {} : { flex: 1, minHeight: 0 }}
-                ref={(el) => { if (el) railRefs.current.set(key, el); }}
-                onPointerDown={handleRailPointerDown}>
-                <div className="board-kanban-rail" style={isMultiSwimlane ? { height: 320 } : { height: "100%" }}>
-                  {visibleColumns.map((col) => {
-                    const rows = grpGrouped.get(col.id) ?? [];
-                    const isDrop = dropTarget === col.id;
-                    // WIP limits only apply in status mode, where rows.length is
-                    // the total for that status (not a per-swimlane slice).
-                    const wipEnabled = groupBy === "status" && !!onSetWipLimit;
-                    const wipLimit = wipEnabled ? wipLimits?.[col.id] : undefined;
-                    const wipOver = wipLimit != null && rows.length > wipLimit;
-                    return (
-                      <div key={col.id}
-                        data-kanban-column={col.id}
-                        tabIndex={-1}
-                        onDragEnter={(e) => handleDragEnter(e, col.id)}
-                        onDragOver={(e) => handleDragOver(e, col.id)}
-                        onDragLeave={(e) => handleDragLeave(e, col.id)}
-                        onDrop={(e) => handleDrop(e, col.id)}
-                        className={`board-kanban-column${isDrop ? " board-kanban-column--drop" : ""}${wipOver ? " board-kanban-column--wip-over" : ""}`}>
-                        <div className="board-kanban-column-header">
-                          <span className={`board-kanban-column-dot board-kanban-column-dot--${col.id}`} aria-hidden />
-                          <span className="board-kanban-column-label" title={col.hint}>{col.label}</span>
-                          {wipEnabled ? (
-                            <WipBadge status={col.id} count={rows.length} limit={wipLimit} onSet={onSetWipLimit!} />
-                          ) : (
-                            <span className="board-kanban-column-count">{rows.length}</span>
-                          )}
-                          {col.id === "done" && onClearDone && (
-                            <IconButton icon="ph:trash" aria-label="Clear done tasks" title="Clear done tasks"
-                              disabled={rows.length === 0} onClick={() => onClearDone(rows)} />
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onNewCard(col.id)}
-                            title={`Add to ${col.label}`}
-                            className="board-kanban-column-add"
-                            aria-label={`Add to ${col.label}`}
-                          >
-                            <Icon name="ph:plus-bold" width={10} />
-                          </button>
-                        </div>
-                        <ul className="board-kanban-list">
-                          {rows.length === 0 && (
-                            <li className={`board-kanban-empty${isDrop ? " board-kanban-empty--drop" : ""}`}>
-                              {isDrop ? (
-                                <>
-                                  <Icon name="ph:arrow-down-bold" width={14} />
-                                  <span>Drop here</span>
-                                </>
-                              ) : (
-                                <span>{col.hint}</span>
-                              )}
-                            </li>
-                          )}
-                          {rows.map((card) => (
-                            <KanbanCard key={card.id} card={card} familiarById={familiarById} sessionById={sessionById} todayMs={todayMs}
-                              isDragging={draggingId === card.id || touchDragId === card.id}
-                              isSelected={selectMode ? !!isSelected?.(card.id) : selectedCardId === card.id}
-                              isGrabbed={grabbedCardId === card.id || touchDragId === card.id}
-                              selectMode={selectMode}
-                              onSelect={() => (selectMode ? onToggleSelect?.(card.id) : onSelect(card.id))}
-                              onDragStart={(e) => handleDragStart(e, card.id)}
-                              onDragEnd={handleDragEnd}
-                              onPointerDownTouch={(e) => handleCardPointerDown(e, card)}
-                              onJumpToSession={onJumpToSession}
-                              onOpenTaskChat={onOpenTaskChat}
-                              chatLinking={chatLinkingId === card.id}
-                              hasReward={rewardCardId === card.id}
-                              inStatusColumn={groupBy === "status"} />
-                          ))}
-                          {onQuickAdd && !selectMode && (
-                            <li className="board-kanban-quickadd">
-                              {composerKey === `${key}:${col.id}` ? (
-                                <form
-                                  className="board-kanban-quickadd-form"
-                                  onSubmit={(e) => {
-                                    e.preventDefault();
-                                    const title = composerText.trim();
-                                    if (!title) return;
-                                    const lane =
-                                      groupBy === "familiar"
-                                        ? { familiarId: key === "__unassigned__" ? null : key }
-                                        : groupBy === "project"
-                                        ? { projectId: key === NO_PROJECT_KEY ? null : key }
-                                        : {};
-                                    void onQuickAdd(col.id, title, lane);
-                                    setComposerText("");
-                                  }}
-                                >
-                                  <textarea
-                                    autoFocus
-                                    rows={2}
-                                    value={composerText}
-                                    onChange={(e) => setComposerText(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter" && !e.shiftKey) {
-                                        e.preventDefault();
-                                        e.currentTarget.form?.requestSubmit();
-                                      } else if (e.key === "Escape") {
-                                        e.preventDefault();
-                                        setComposerKey(null);
-                                        setComposerText("");
-                                      }
-                                    }}
-                                    onBlur={() => { if (!composerText.trim()) setComposerKey(null); }}
-                                    placeholder={`Add to ${col.label}…`}
-                                    aria-label={`New task in ${col.label}`}
-                                    className="board-kanban-quickadd-input"
-                                  />
-                                  <div className="board-kanban-quickadd-actions">
-                                    <button type="submit" className="board-kanban-quickadd-add" disabled={!composerText.trim()}>
-                                      Add
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="board-kanban-quickadd-cancel"
-                                      onMouseDown={(e) => e.preventDefault()}
-                                      onClick={() => { setComposerKey(null); setComposerText(""); }}
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </form>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="board-kanban-quickadd-trigger focus-ring"
-                                  onClick={() => { setComposerKey(`${key}:${col.id}`); setComposerText(""); }}
-                                >
-                                  <Icon name="ph:plus" width={11} />
-                                  Add task
-                                </button>
-                              )}
-                            </li>
-                          )}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      </div>
       {/* Portaled like the task drawer (#537): .board-shell is a size query
           container, whose layout containment would otherwise trap this
           fixed-position clone inside the pane (wrong origin + clipped by the
@@ -714,7 +601,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, groupBy, sel
   );
 }
 
-function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSelected, isGrabbed, selectMode = false, onSelect, onDragStart, onDragEnd, onPointerDownTouch, onJumpToSession, onOpenTaskChat, chatLinking = false, hasReward = false, inStatusColumn = false }: {
+function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSelected, isGrabbed, selectMode = false, onSelect, onDragStart, onDragEnd, onPointerDownTouch, onJumpToSession, onOpenTaskChat, chatLinking = false, projectName, hasReward = false }: {
   card: Card; familiarById: Map<string, ResolvedFamiliar>; sessionById: Map<string, SessionRow>; todayMs: number | null;
   isDragging: boolean; isSelected: boolean; isGrabbed: boolean; selectMode?: boolean;
   onSelect: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
@@ -724,9 +611,8 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
   chatLinking?: boolean;
   /** One-shot completion flare (see BoardKanban.rewardCardId). */
   hasReward?: boolean;
-  /** True when the card sits in a column named after its status (groupBy
-   *  "status") — a lifecycle badge that merely restates the column is noise. */
-  inStatusColumn?: boolean;
+  /** Named on the card, since every project shares the same columns. */
+  projectName?: string;
 }) {
   const draggedRef = useRef(false);
   const resolvedFamiliar = card.familiarId ? familiarById.get(card.familiarId) ?? null : null;
@@ -738,12 +624,11 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
   const schedule = scheduleLabel(card.startDate, card.endDate);
   const urgency = scheduleUrgency(card.endDate, card.status, todayMs);
   const attachmentCount = card.attachments?.length ?? 0;
-  const hasChips = !!schedule || !!card.cwd || card.links.length > 0 || card.labels.length > 0 || attachmentCount > 0 || !!session;
+  const hasChips = !!schedule || !!projectName || !!card.cwd || card.links.length > 0 || card.labels.length > 0 || attachmentCount > 0 || !!session;
   // A lifecycle badge that just restates the column it sits in ("queued" in
   // Backlog, "running" in Running…) is chip noise; only divergent states —
   // dispatched, failed-vs-cancelled in Blocked, needs-human — earn the badge.
   const lifecycleRedundant =
-    inStatusColumn &&
     !card.needsHuman &&
     (((card.status === "backlog" || card.status === "inbox") && card.lifecycle === "queued") ||
       (card.status === "running" && card.lifecycle === "running") ||
@@ -755,6 +640,8 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
   // The metadata chips below are visual-only (title-attribute spans); fold the
   // same state into the card's accessible name so AT users hear it.
   const ariaMeta = [
+    card.needsHuman ? "needs your attention" : null,
+    projectName ? `project ${projectName}` : null,
     schedule
       ? urgency === "overdue"
         ? `overdue, was due ${schedule}`
@@ -865,10 +752,10 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
               {schedule}
             </span>
           )}
-          {card.cwd && (
-            <span className="board-kanban-card-chip board-kanban-card-chip--path" title={card.cwd}>
+          {(projectName || card.cwd) && (
+            <span className="board-kanban-card-chip board-kanban-card-chip--path" title={card.cwd ?? projectName}>
               <Icon name="ph:folder" width={9} />
-              {shortPath(card.cwd)}
+              {projectName || shortPath(card.cwd!)}
             </span>
           )}
           {card.links.length > 0 && (

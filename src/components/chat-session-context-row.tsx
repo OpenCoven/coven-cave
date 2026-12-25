@@ -7,105 +7,57 @@
 // in Inter/Garamond. This row used to also carry project/branch/model/cwd
 // chips (with a project picker), but those duplicated the header's identity
 // line one row up, so the band is now stats-only: what the last run cost, on
-// the right.
-
-import { useRef, useState } from "react";
+// the right. Calls and active time live in the run summary beside it, whose
+// popover uses RunTotalsBreakdown below (#6927 item 4).
 
 import {
   chatContextStats,
-  type ChatContextStat,
-  type ChatContextTurn,
+  type ChatContextDetail,
+  type ChatContextTint,
+  type ChatRunTotals,
 } from "@/lib/chat-session-context";
 import type { TurnUsage } from "@/lib/usage-format";
-import { Popover, PopoverBody } from "@/components/ui/popover";
 
-function StatBody({ stat }: { stat: ChatContextStat }) {
-  // One tint class on the root; the dot, value and meter fill read it as a
-  // custom property, so a new tint never has to be threaded through four
-  // child class names.
+function Breakdown({ detail, tint, title }: { detail: ChatContextDetail & { value: string }; tint: ChatContextTint; title?: string }) {
   return (
-    <>
-      <span className="cave-chat-context-stat__dot" aria-hidden />
-      <span className="cave-chat-context-stat__key">{stat.label}</span>
-      <span className="cave-chat-context-stat__value">{stat.value}</span>
-    </>
-  );
-}
-
-function StatPopover({ stat }: { stat: ChatContextStat }) {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-
-  if (!stat.detail) {
-    return (
-      <span className={`cave-chat-context-stat is-${stat.tint}`} title={stat.title}>
-        <StatBody stat={stat} />
-      </span>
-    );
-  }
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`cave-chat-context-stat cave-chat-context-stat--action focus-ring is-${stat.tint}`}
-        title={stat.title}
-        aria-label={`${stat.detail.heading} details`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <StatBody stat={stat} />
-      </button>
-      <Popover
-        open={open}
-        onOpenChange={setOpen}
-        anchorRef={triggerRef}
-        placement="bottom-end"
-        minWidth={320}
-        className="cave-chat-context-popover"
-        ariaLabel={`${stat.detail.heading} details`}
-      >
-        <PopoverBody className="cave-chat-context-breakdown">
-          <div className={`cave-chat-context-breakdown__heading is-${stat.tint}`}>
+    <div>
+      <div className={`cave-chat-context-breakdown__heading is-${tint}`} title={title}>
+        <span className="cave-chat-context-stat__dot" aria-hidden />
+        <span>{detail.heading}</span>
+        <span className="cave-chat-context-breakdown__total">{detail.value}</span>
+      </div>
+      <div className="cave-chat-context-breakdown__rows">
+        {detail.rows.map((row) => (
+          <div key={row.id} className={`cave-chat-context-breakdown__row is-${row.tint}`}>
             <span className="cave-chat-context-stat__dot" aria-hidden />
-            <span>{stat.detail.heading}</span>
-            <span className="cave-chat-context-breakdown__total">{stat.value}</span>
+            <span className="cave-chat-context-breakdown__label">{row.label}</span>
+            <span className="cave-chat-context-breakdown__value">{row.value}</span>
           </div>
-          <div className="cave-chat-context-breakdown__rows">
-            {stat.detail.rows.map((row) => (
-              <div key={row.id} className={`cave-chat-context-breakdown__row is-${row.tint}`}>
-                <span className="cave-chat-context-stat__dot" aria-hidden />
-                <span className="cave-chat-context-breakdown__label">{row.label}</span>
-                <span className="cave-chat-context-breakdown__value">{row.value}</span>
-              </div>
-            ))}
-          </div>
-        </PopoverBody>
-      </Popover>
-    </>
+        ))}
+      </div>
+    </div>
   );
 }
 
-function StatCell({ stat }: { stat: ChatContextStat }) {
+/** The whole chat's calls by tool and time by kind, for the run summary. */
+export function RunTotalsBreakdown({ totals }: { totals: ChatRunTotals }) {
+  const { calls, elapsed } = totals.details;
   return (
-    <StatPopover stat={stat} />
+    <div className="cave-chat-context-breakdown">
+      {calls ? <Breakdown detail={calls} tint="success" /> : null}
+      {elapsed ? <Breakdown detail={elapsed} tint="accent" title="Time spent working, not time since the chat opened" /> : null}
+    </div>
   );
 }
 
 export function ChatSessionContextRow({
-  turns,
   usage,
   costUsd,
-  durationMs,
 }: {
-  turns?: ChatContextTurn[];
   usage?: TurnUsage;
   costUsd?: number;
-  durationMs?: number;
 }) {
-  const stats = chatContextStats({ turns, usage, costUsd, durationMs });
+  const stats = chatContextStats({ usage, costUsd });
   // An empty row is chrome for nothing — a brand-new session with no run yet
   // renders nothing at all.
   if (!stats.length) return null;
@@ -114,7 +66,11 @@ export function ChatSessionContextRow({
     <div className="cave-chat-context-row" role="group" aria-label="Session context">
       <div className="cave-chat-context-row__stats">
         {stats.map((stat) => (
-          <StatCell key={stat.id} stat={stat} />
+          <span key={stat.id} className={`cave-chat-context-stat is-${stat.tint}`} title={stat.title}>
+            <span className="cave-chat-context-stat__dot" aria-hidden />
+            <span className="cave-chat-context-stat__key">{stat.label}</span>
+            <span className="cave-chat-context-stat__value">{stat.value}</span>
+          </span>
         ))}
       </div>
     </div>

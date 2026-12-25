@@ -262,11 +262,8 @@
   background: var(--bg-base);
   color: var(--text-secondary);
   font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   line-height: 1;
   white-space: nowrap;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 }
 
 .ui-lifecycle-badge[data-lifecycle="running"] {
@@ -278,7 +275,7 @@
 }
 .ui-lifecycle-badge[data-lifecycle="failed"] {
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 30%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger-soft) 30%, var(--border-hairline));
 }
 .ui-lifecycle-badge[data-lifecycle="cancelled"] {
   color: var(--text-muted);
@@ -290,17 +287,10 @@
 }
 
 .ui-lifecycle-badge[data-needs-human="true"] {
+  gap: var(--space-1);
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 40%, var(--border-hairline));
-}
-
-.ui-lifecycle-needs-human {
-  padding: 0 var(--space-1);
-  border-radius: 3px;
-  background: color-mix(in oklch, var(--color-danger-soft) 18%, transparent);
-  color: var(--color-danger-soft);
-  font-size: 9px;
-  letter-spacing: var(--tracking-eyebrow);
+  background: color-mix(in oklab, var(--color-danger) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
 }
 
 /* Light-mode: --color-danger-soft (L≈0.70) fails AA contrast on near-white.
@@ -308,7 +298,6 @@
    borders may keep the soft variant since they don't carry text. */
 :root[data-mode="light"] .ui-lifecycle-badge[data-lifecycle="failed"],
 :root[data-mode="light"] .ui-lifecycle-badge[data-needs-human="true"],
-:root[data-mode="light"] .ui-lifecycle-needs-human,
 :root[data-mode="light"] .ui-btn--danger-ghost,
 :root[data-mode="light"] .ui-popover-item--danger,
 :root[data-mode="light"] .cave-project-picker__error {
@@ -1422,7 +1411,7 @@ html[data-backdrop-on] .glass-overlay {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tile, var(--accent-presence)) 65%, var(--text-primary));
+  color: color-mix(in oklab, var(--tile, var(--accent-presence)) 50%, var(--text-primary));
   background: color-mix(in oklch, var(--tile, var(--accent-presence)) 14%, transparent);
   border: 1px solid color-mix(in oklch, var(--tile, var(--accent-presence)) 24%, transparent);
 }

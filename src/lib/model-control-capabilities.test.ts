@@ -5,6 +5,7 @@ import {
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
+  covenSpeedForLevel,
   appliedModelControls,
   carryModelControlValues,
   modelControlCapabilities,
@@ -31,8 +32,8 @@ test("runtime aliases resolve through the same canonical capability identity", (
   );
   assert.deepEqual(
     modelControlCapabilities("claude-code", "anthropic/claude-sonnet-4-6").map((capability) => [capability.family, capability.delivery]),
-    [["reasoning", "prompt-only"], ["performance", "runtime-cli"]],
-    "Claude binary aliases retain prompt-only reasoning guidance and the runtime Speed flag",
+    [["reasoning", "runtime-cli"]],
+    "Claude binary aliases retain the same thinking levels",
   );
 });
 
@@ -44,9 +45,9 @@ test("unknown models expose no invented global thinking or speed selector", () =
     "provider-looking custom Hermes ids must not manufacture native capabilities",
   );
   assert.deepEqual(
-    modelControlCapabilities("claude", "anthropic/claude-preview-foo").map((capability) => capability.family),
-    ["performance"],
-    "custom Claude ids must not manufacture prompt guidance capabilities; the CLI-level Speed flag is model-independent",
+    withForwardableRuntimeCliControls(modelControlCapabilities("claude", "anthropic/claude-preview-foo"), new Set()),
+    [],
+    "custom Claude ids must not manufacture prompt guidance capabilities; the CLI-level flag is model-independent",
   );
   assert.deepEqual(
     modelControlCapabilities("hermes", "openai/codex-auto-review"),
@@ -99,7 +100,7 @@ test("controls are accepted only for the selected capability values", () => {
 });
 
 test("prompt-only controls remain distinct from native delivery", () => {
-  const capabilities = modelControlCapabilities("claude", "anthropic/claude-sonnet-4-6");
+  const capabilities = withForwardableRuntimeCliControls(modelControlCapabilities("claude", "anthropic/claude-sonnet-4-6"), new Set());
   const validated = validateModelControlValues(capabilities, { reasoning: "medium" });
   assert.deepEqual(promptOnlyModelControls(capabilities, validated.values), { reasoning: "medium" });
   assert.deepEqual(
@@ -132,40 +133,45 @@ test("capability declarations can reject incompatible control families", () => {
   );
 });
 
-test("Claude's Speed control is coven run --speed, offered for the runtime default and gated on the CLI probe", () => {
+test("Claude's three words are thinking levels, delivered by coven run --speed and gated on the CLI probe", () => {
   const capabilities = modelControlCapabilities("claude", "");
   assert.deepEqual(
-    capabilities.map((capability) => [capability.family, capability.delivery, capability.parameter]),
-    [["reasoning", "prompt-only", undefined], ["performance", "runtime-cli", COVEN_SPEED_CONTROL_PARAMETER]],
-    "the runtime default still gets thinking guidance, and Speed rides the daemon's --speed flag",
+    capabilities.map((capability) => [capability.family, capability.label, capability.delivery, capability.parameter]),
+    [["reasoning", "Reasoning", "runtime-cli", COVEN_SPEED_CONTROL_PARAMETER]],
+    "they set how much Claude thinks, so they are one Thinking control and never a Speed",
   );
-  const speed = capabilities.find((capability) => capability.family === "performance");
+  assert.deepEqual(capabilities[0]?.values, [
+    { value: "low", label: "Low" },
+    { value: "medium", label: "Medium" },
+    { value: "high", label: "High" },
+  ]);
   assert.deepEqual(
-    speed?.values.map((option) => option.value),
-    ["fast", "balanced", "thorough"],
-    "Speed values are coven run --speed's own vocabulary, which the daemon maps onto Claude --effort low|medium|high",
+    ["low", "medium", "high", "max", undefined].map((level) => covenSpeedForLevel(level)),
+    ["fast", "balanced", "thorough", null, null],
+    "coven run --speed's own vocabulary, which the daemon maps back onto Claude --effort",
   );
   assert.deepEqual(
-    withForwardableRuntimeCliControls(capabilities, new Set()).map((capability) => capability.family),
-    ["reasoning"],
-    "a CLI that does not advertise --speed drops the control instead of rendering a chip the send route would reject",
+    withForwardableRuntimeCliControls(capabilities, new Set()).map((capability) => [capability.family, capability.delivery]),
+    [["reasoning", "prompt-only"]],
+    "a CLI that does not advertise --speed keeps the prompt guidance instead of a level the send route would reject",
   );
+  const forwardable = withForwardableRuntimeCliControls(capabilities, new Set([COVEN_SPEED_CONTROL_PARAMETER]));
+  assert.ok(!("promptFallback" in forwardable[0]!), "the fallback never reaches a client");
+  const validated = validateModelControlValues(forwardable, { reasoning: "high" });
+  assert.deepEqual(validated, { values: { reasoning: "high" }, rejected: [] });
   assert.deepEqual(
-    withForwardableRuntimeCliControls(capabilities, new Set([COVEN_SPEED_CONTROL_PARAMETER])).map((capability) => capability.family),
-    ["reasoning", "performance"],
-  );
-  const validated = validateModelControlValues(capabilities, { performance: "thorough" });
-  assert.deepEqual(validated, { values: { performance: "thorough" }, rejected: [] });
-  assert.deepEqual(
-    appliedModelControls(capabilities, validated.values),
-    { performance: "thorough" },
+    appliedModelControls(forwardable, validated.values),
+    { reasoning: "high" },
     "a forwarded runtime flag is reported as applied, unlike prompt guidance",
   );
-  assert.deepEqual(promptOnlyModelControls(capabilities, validated.values), {});
-  assert.ok(
-    !modelControlCapabilities("codex", "").some((capability) => capability.family === "performance"),
-    "no other runtime borrows the Claude Speed mapping",
-  );
+  assert.deepEqual(promptOnlyModelControls(forwardable, validated.values), {});
+  // Saved turns keep working: a Speed word, or the guidance's lowest level.
+  for (const [saved, level] of [[{ performance: "thorough" }, "high"], [{ performance: "fast" }, "low"], [{ reasoning: "minimal" }, "low"]] as const) {
+    assert.deepEqual(
+      validateModelControlValues(forwardable, modelControlInputWithLegacy(forwardable, {}, saved)),
+      { values: { reasoning: level }, rejected: [] },
+    );
+  }
 });
 
 test("Codex and Copilot carry Thinking on their direct transports, gated per wire flag (#5905)", () => {
@@ -239,8 +245,8 @@ test("the harness × model matrix offers exactly what each runtime reports", () 
     ["claude", "", claudeModels, [["reasoning", "runtime-cli", CLAUDE_EFFORT_CONTROL_PARAMETER, "low,medium,high,xhigh,max"]]],
     ["claude", "anthropic/claude-opus-5-5", claudeModels, [["reasoning", "runtime-cli", CLAUDE_EFFORT_CONTROL_PARAMETER, "low,medium,high,xhigh,max"]]],
     ["claude", "anthropic/claude-haiku-4-5-20251001", claudeModels, []],
-    // Claude without a reporting list keeps the previous pair.
-    ["claude", "", undefined, [["reasoning", "prompt-only", null, "minimal,low,medium,high"], ["performance", "runtime-cli", COVEN_SPEED_CONTROL_PARAMETER, "fast,balanced,thorough"]]],
+    // Claude without a reporting list: the three levels coven run can carry.
+    ["claude", "", undefined, [["reasoning", "runtime-cli", COVEN_SPEED_CONTROL_PARAMETER, "low,medium,high"]]],
     // Codex: the model's own list, including levels the fixed list never had.
     ["codex", "openai/gpt-6.3-astra", codexModels, [["reasoning", "runtime-cli", CODEX_REASONING_CONTROL_PARAMETER, "low,medium,high,xhigh,max,ultra,persistent"]]],
     ["codex", "", codexModels, [["reasoning", "runtime-cli", CODEX_REASONING_CONTROL_PARAMETER, "low,medium,high,xhigh,max,ultra,persistent"]]],

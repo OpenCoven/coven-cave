@@ -83,12 +83,12 @@
 /* Chats can't start: the one state that earns a box. */
 .cave-folder:is([data-state="unconfirmed"], [data-state="moved"], [data-state="missing"]) {
   padding: var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 7%, transparent);
 }
 
 .cave-folder:is([data-state="unconfirmed"], [data-state="moved"], [data-state="missing"]) .cave-folder__tile {
-  border-color: color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
   color: var(--color-warning);
 }

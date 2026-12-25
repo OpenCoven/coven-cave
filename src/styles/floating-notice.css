@@ -33,7 +33,7 @@
      competes with them. Depth comes from the tint and the shadow instead. */
   background: linear-gradient(
     180deg,
-    color-mix(in oklch, var(--floating-notice-accent) 6%, var(--bg-raised)),
+    color-mix(in oklab, var(--floating-notice-accent) 6%, var(--bg-raised)),
     var(--bg-raised) 60%
   );
   box-shadow:

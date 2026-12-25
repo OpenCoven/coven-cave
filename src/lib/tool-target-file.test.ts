@@ -53,8 +53,8 @@ assert.match(
 );
 assert.match(
   chatView,
-  /dispatchEvent\(\s*new CustomEvent\(isEditTool \? "cave:open-file-diff" : "cave:open-project-file", \{\s*detail: \{ path: targetFile \},/,
-  "clicking a tool's file dispatches the diff jump for edit tools, else the file preview",
+  /openToolFile\(targetFile, isEditTool, dispatchFileRefEvent\);/,
+  "clicking a tool's file opens its diff for edit tools, else the file (routing: file-ref-open.test.ts)",
 );
 // Click must not also toggle the <details> open/closed.
 assert.match(chatView, /openTargetFile = \(e: ReactMouseEvent\) => \{[\s\S]*?stopPropagation\(\)/, "open handler stops propagation");

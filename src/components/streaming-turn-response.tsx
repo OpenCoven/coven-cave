@@ -248,7 +248,7 @@ export function StreamingTurnResponse({
                 : model.status === "failed"
                   ? "ph:x-circle"
                   : model.status === "interrupted"
-                    ? "ph:warning-circle"
+                    ? "ph:stop-fill"
                     : "ph:check-circle"
             }
             width={14}
@@ -299,7 +299,7 @@ export function StreamingTurnResponse({
               <Button
                 size="xs"
                 variant="ghost"
-                className="focus-ring"
+                className="focus-ring streaming-turn-current__continue"
                 aria-label="Continue response"
                 onClick={onContinue}
               >
