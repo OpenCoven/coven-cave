@@ -11,6 +11,7 @@ import { isValidFamiliarId } from "@/lib/server/familiar-id";
 import {
   ProjectSourceLimitError,
   ProjectSourceNotFoundError,
+  ProjectSourcesUnreadableError,
   addProjectSource,
   listProjectSources,
   removeProjectSource,
@@ -97,6 +98,12 @@ function storeError(error: unknown): Response {
   if (error instanceof ProjectSourceNotFoundError || error instanceof ProjectSourceLimitError) {
     return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
   }
+  if (error instanceof ProjectSourcesUnreadableError) {
+    return NextResponse.json(
+      { ok: false, code: "project_sources_unreadable", error: error.message },
+      { status: error.status },
+    );
+  }
   throw error;
 }
 
@@ -111,10 +118,13 @@ export async function GET(req: Request, { params }: Params) {
   if (familiarId) {
     const refused = await requireFamiliarAccess(familiarId, id);
     if (refused) return refused;
-    const sources = (await listProjectSources(id)).filter((source) => source.enabled);
-    return NextResponse.json({ ok: true, sources });
   }
-  return NextResponse.json({ ok: true, sources: await listProjectSources(id) });
+  try {
+    const sources = await listProjectSources(id);
+    return NextResponse.json({ ok: true, sources: familiarId ? sources.filter((source) => source.enabled) : sources });
+  } catch (error) {
+    return storeError(error);
+  }
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -190,7 +200,11 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!sourceId) {
     return NextResponse.json({ ok: false, error: "sourceId is required" }, { status: 400 });
   }
-  const removed = await removeProjectSource(id, sourceId);
-  if (!removed) return NextResponse.json({ ok: false, error: "source not found" }, { status: 404 });
-  return NextResponse.json({ ok: true, removed: true });
+  try {
+    const removed = await removeProjectSource(id, sourceId);
+    if (!removed) return NextResponse.json({ ok: false, error: "source not found" }, { status: 404 });
+    return NextResponse.json({ ok: true, removed: true });
+  } catch (error) {
+    return storeError(error);
+  }
 }

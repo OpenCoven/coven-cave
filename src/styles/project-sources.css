@@ -10,7 +10,8 @@
   container-type: inline-size;
 }
 
-.project-sources__intro {
+/* Outweighs the shared panel's column, whichever sheet loads last. */
+.project-sources .project-sources__intro {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;

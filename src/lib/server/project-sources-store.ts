@@ -16,6 +16,7 @@ import {
   isValidProjectIdForSources,
   isValidProjectSourceId,
   normalizeProjectSourcesFile,
+  normalizeStoredSource,
   validateProjectSourceDraft,
   type ProjectSource,
   type ProjectSourceAuthor,
@@ -37,15 +38,34 @@ function sourcesPath(projectId: string): string {
   return resolved;
 }
 
-async function readFileFor(projectId: string): Promise<ProjectSourcesFile> {
+export class ProjectSourcesUnreadableError extends Error {
+  status = 500;
+  constructor() {
+    super("The file that holds this project’s sources is damaged. Cave can’t read it and has left it as it is.");
+    this.name = "ProjectSourcesUnreadableError";
+  }
+}
+
+/** `kept` holds records Cave can't use, so that a write puts them back. */
+type LoadedSources = ProjectSourcesFile & { kept: unknown[] };
+
+async function readFileFor(projectId: string): Promise<LoadedSources> {
+  let raw: string;
   try {
-    const raw = await readFile(/* turbopackIgnore: true */ sourcesPath(projectId), "utf8");
-    return normalizeProjectSourcesFile(JSON.parse(raw));
+    raw = await readFile(/* turbopackIgnore: true */ sourcesPath(projectId), "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return { version: 1, sources: [] };
-    if (error instanceof SyntaxError) return { version: 1, sources: [] };
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return { version: 1, sources: [], kept: [] };
     throw error;
   }
+  let records: unknown;
+  try {
+    records = (JSON.parse(raw) as { sources?: unknown } | null)?.sources;
+  } catch {
+    throw new ProjectSourcesUnreadableError();
+  }
+  // Reading damage as "no sources" would let the next write erase them all.
+  if (!Array.isArray(records)) throw new ProjectSourcesUnreadableError();
+  return { ...normalizeProjectSourcesFile({ sources: records }), kept: records.filter((record) => !normalizeStoredSource(record)) };
 }
 
 /** Every source for a project, newest first. */
@@ -60,7 +80,7 @@ function mutate<T>(projectId: string, update: (file: ProjectSourcesFile) => T): 
     const file = await readFileFor(projectId);
     const result = update(file);
     await mkdir(projectSourcesRoot(), { recursive: true });
-    await writeJsonAtomic(sourcesPath(projectId), file);
+    await writeJsonAtomic(sourcesPath(projectId), { version: file.version, sources: [...file.sources, ...file.kept] });
     return result;
   });
 }

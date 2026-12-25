@@ -27,8 +27,11 @@ A project holds up to 200 sources, each up to 20,000 characters.
 
 When a chat runs in a project and the familiar's effective access to that
 project is Full, `/api/chat/send` wraps the harness prompt with a
-`<PROJECT_SOURCES>` block holding the enabled sources (bounded to about 8,000
-characters, longest sources clipped first). The `enhance` utility lane skips
+`<PROJECT_SOURCES>` block holding the enabled sources. The whole block is at
+most 8,000 characters. The longest sources are clipped first, and sources that
+still don't fit are counted at the end. The most recently updated come first. Familiars can add
+sources, so stored text is treated as untrusted: anything that looks like Cave's
+own prompt markers is quoted, and a familiar's additions carry its name. The `enhance` utility lane skips
 the block, the same way it skips the Knowledge Vault.
 
 ## API
@@ -46,3 +49,7 @@ All calls are desktop-local (`rejectNonLocalRequest`).
 Each familiar call is checked and audited on the `project-sources` permission
 surface, which requires `write`. A refusal returns `403` with code
 `project_write_access_required`. Removing a project removes its sources.
+
+If the file is damaged, every call returns `500` with code
+`project_sources_unreadable` and the file is left as it is. A single record that
+Cave can't use is left out of the list but kept in the file.

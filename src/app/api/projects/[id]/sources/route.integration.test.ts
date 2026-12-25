@@ -136,6 +136,28 @@ test("only the person edits or removes", async () => {
   assert.equal(remove.status, 403);
 });
 
+test("a damaged file is reported and left alone", async () => {
+  const file = path.join(process.env.COVEN_PROJECT_SOURCES_DIR!, "proj1.json");
+  const damaged = '{"version":1,"sources":[{"id":"a","kind":"note","title":"Keep';
+  const whole = await readFile(file, "utf8");
+  await writeFile(file, damaged);
+  try {
+    const read = await GET(get(), ctx());
+    assert.equal(read.status, 500);
+    const body = await read.json();
+    assert.equal(body.code, "project_sources_unreadable");
+    assert.match(body.error, /damaged/);
+    assert.equal((await GET(get("?familiarId=writer"), ctx())).status, 500);
+    assert.equal((await POST(json("POST", { kind: "note", title: "x", body: "y" }), ctx())).status, 500);
+    assert.equal((await PATCH(json("PATCH", { sourceId: "a", title: "z" }), ctx())).status, 500);
+    const remove = new Request(`${base}?sourceId=a`, { method: "DELETE", headers: { host: "127.0.0.1:3000" } });
+    assert.equal((await DELETE(remove, ctx())).status, 500);
+    assert.equal(await readFile(file, "utf8"), damaged, "nothing overwrites a file Cave could not read");
+  } finally {
+    await writeFile(file, whole);
+  }
+});
+
 test("requests are validated and desktop-local", async () => {
   assert.equal((await GET(get("", "missing"), ctx("missing"))).status, 404, "unknown projects 404");
   assert.equal((await GET(get("", "..%2F"), ctx("../x"))).status, 400, "unsafe project ids are refused");

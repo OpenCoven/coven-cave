@@ -38,7 +38,7 @@ const KIND_OPTIONS: { value: ProjectSourceKind; label: string; detail: string }[
 
 type LoadState =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; message?: string }
   | { status: "ready"; sources: ProjectSource[] };
 
 function sourcesUrl(projectId: string, query = ""): string {
@@ -191,17 +191,32 @@ function SourceRow({
   onEdit: () => void;
   onCancelEdit: () => void;
   onSave: (draft: Draft) => Promise<string | null>;
-  onToggle: () => Promise<void>;
-  onRemove: () => Promise<void>;
+  /** Both answer with what went wrong, or null. */
+  onToggle: () => Promise<string | null>;
+  onRemove: () => Promise<string | null>;
 }) {
   const [removeArmed, setRemoveArmed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const cancelRemoveRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const wasArmed = useRef(false);
+  const wasEditing = useRef(false);
   const titleId = useId();
 
+  // The button that was pressed is gone while its question or form is open, so
+  // the keyboard goes back to it once it returns.
   useEffect(() => {
     if (removeArmed) cancelRemoveRef.current?.focus();
+    else if (wasArmed.current) removeRef.current?.focus();
+    wasArmed.current = removeArmed;
   }, [removeArmed]);
+
+  useEffect(() => {
+    if (!editing && wasEditing.current) editRef.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   if (editing) {
     return (
@@ -216,9 +231,10 @@ function SourceRow({
     );
   }
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
-    await action();
+    setError(null);
+    setError(await action());
     setBusy(false);
   };
 
@@ -241,6 +257,7 @@ function SourceRow({
         <span className="cave-projects__muted project-sources__meta">
           Added by {author}, updated <RelativeTime iso={source.updatedAt} now={now} fallback="recently" />
         </span>
+        {error ? <p className="cave-projects__form-error" role="alert">{error}</p> : null}
       </div>
       {removeArmed ? (
         <div className="project-sources__actions" role="group" aria-label={`Remove “${source.title}”?`}>
@@ -253,7 +270,17 @@ function SourceRow({
         </div>
       ) : (
         <div className="project-sources__actions reveal-on-hover">
-          <Button variant="ghost" size="xs" leadingIcon="ph:pencil-simple" aria-label={`Edit “${source.title}”`} onClick={onEdit}>
+          <Button
+            ref={editRef}
+            variant="ghost"
+            size="xs"
+            leadingIcon="ph:pencil-simple"
+            aria-label={`Edit “${source.title}”`}
+            onClick={() => {
+              setError(null);
+              onEdit();
+            }}
+          >
             Edit
           </Button>
           <Button
@@ -267,11 +294,15 @@ function SourceRow({
             {source.enabled ? "Turn off" : "Turn on"}
           </Button>
           <Button
+            ref={removeRef}
             variant="danger-ghost"
             size="xs"
             leadingIcon="ph:trash"
             aria-label={`Remove “${source.title}”`}
-            onClick={() => setRemoveArmed(true)}
+            onClick={() => {
+              setError(null);
+              setRemoveArmed(true);
+            }}
           >
             Remove
           </Button>
@@ -306,6 +337,12 @@ export function ProjectSourcesTab({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  // Counted rather than focused at once: the button may not be on screen until
+  // the form closes or the empty state shows.
+  const [focusAdd, setFocusAdd] = useState(0);
+  useEffect(() => {
+    if (focusAdd > 0) addButtonRef.current?.focus();
+  }, [focusAdd]);
 
   const familiarById = useMemo(() => new Map(familiars.map((familiar) => [familiar.id, familiar])), [familiars]);
   const writers = useMemo(
@@ -321,8 +358,12 @@ export function ProjectSourcesTab({
     setState({ status: "loading" });
     try {
       const res = await fetch(sourcesUrl(projectId), { cache: "no-store" });
+      const body = (await res.json()) as { sources?: ProjectSource[]; code?: string; error?: string };
+      if (body.code === "project_sources_unreadable") {
+        setState({ status: "error", message: body.error });
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
-      const body = (await res.json()) as { sources?: ProjectSource[] };
       setState({ status: "ready", sources: Array.isArray(body.sources) ? body.sources : [] });
     } catch {
       setState({ status: "error" });
@@ -353,6 +394,7 @@ export function ProjectSourcesTab({
         current.status === "ready" ? { status: "ready", sources: [body.source, ...current.sources] } : current,
       );
       setAdding(false);
+      setFocusAdd((count) => count + 1);
       announce(`“${body.source.title}” added to ${projectName}’s sources.`);
       return null;
     } catch {
@@ -387,26 +429,24 @@ export function ProjectSourcesTab({
 
   const toggle = async (source: ProjectSource) => {
     const failure = await patch(source, { enabled: !source.enabled });
-    if (failure) announce(failure, "assertive");
-    else announce(source.enabled ? `“${source.title}” turned off.` : `“${source.title}” turned on.`);
+    if (!failure) announce(source.enabled ? `“${source.title}” turned off.` : `“${source.title}” turned on.`);
+    return failure;
   };
 
-  const remove = async (source: ProjectSource) => {
+  const remove = async (source: ProjectSource): Promise<string | null> => {
     try {
       const res = await fetch(sourcesUrl(projectId, `?sourceId=${encodeURIComponent(source.id)}`), { method: "DELETE" });
-      if (!res.ok) {
-        announce(await readError(res, "Couldn’t remove the source."), "assertive");
-        return;
-      }
+      if (!res.ok) return await readError(res, "Couldn’t remove the source. Is the desktop reachable?");
       setState((current) =>
         current.status === "ready"
           ? { status: "ready", sources: current.sources.filter((entry) => entry.id !== source.id) }
           : current,
       );
       announce(`“${source.title}” removed.`);
-      addButtonRef.current?.focus();
+      setFocusAdd((count) => count + 1);
+      return null;
     } catch {
-      announce("Couldn’t remove the source. Is the desktop reachable?", "assertive");
+      return "Couldn’t remove the source. Is the desktop reachable?";
     }
   };
 
@@ -461,7 +501,7 @@ export function ProjectSourcesTab({
       ) : state.status === "error" ? (
         <ErrorState
           headline="Couldn’t load sources"
-          subtitle="The desktop didn’t answer. Your sources are untouched."
+          subtitle={state.message ?? "The desktop didn’t answer. Your sources are untouched."}
           actions={<Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" onClick={() => void load()}>Retry</Button>}
         />
       ) : (
@@ -473,7 +513,7 @@ export function ProjectSourcesTab({
               onSubmit={create}
               onCancel={() => {
                 setAdding(false);
-                addButtonRef.current?.focus();
+                setFocusAdd((count) => count + 1);
               }}
             />
           ) : state.sources.length > 0 ? (

@@ -346,6 +346,7 @@ export const SUITES = {
     "src/lib/session-finished-inbox-emit.test.ts",
     "src/lib/project-permissions.test.ts",
     "src/lib/project-sources.test.ts",
+    "src/lib/project-sources-prompt.test.ts",
     "src/components/projects/project-sources-tab.test.ts",
     "src/lib/cave-private-state-grants.test.ts",
     "src/lib/cave-private-state-paths.test.ts",
