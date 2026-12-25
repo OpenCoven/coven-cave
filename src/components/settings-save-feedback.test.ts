@@ -31,11 +31,12 @@ assert.equal(
 assert.doesNotMatch(shell, /<SettingsSaveToast \/>/, "app Settings does not create a duplicate host");
 assert.doesNotMatch(familiarSettings, /<SettingsSaveToast \/>/, "Familiar Settings does not create a duplicate host");
 
-assert.match(identity, /leadingIcon="ph:floppy-disk-bold"[\s\S]*?Save/, "identity fields expose Save buttons");
-assert.match(identity, /disabled=\{!dirty\}/, "identity Save buttons enable only for changed drafts");
-assert.doesNotMatch(identity, /onBlur:\s*commit/, "identity drafts do not save implicitly on blur");
-assert.match(identity, /if \(!dirty\) return;/, "unchanged identity fields do not claim a save");
-assert.match(identity, /setDraft\(""\);\s*if \(hasOverride\) onReset\(\)/, "empty identity drafts settle without a false reset");
+// #7112: one Save for the whole form, shown only while something changed.
+assert.match(identity, /\{edited\.length > 0 \? \([\s\S]*?type="submit"[\s\S]*?>Save changes</, "the identity form offers Save only for real edits");
+assert.doesNotMatch(identity, /onBlur/, "identity drafts do not save implicitly on blur");
+assert.match(identity, /if \(edited\.length === 0\) return;/, "an unchanged form does not claim a save");
+assert.match(identity, /if \(next === saved\(key\)\) continue;/, "a field typed back to its saved value is not written");
+assert.match(identity, /if \(changed\.length > 0\) showSettingsSavedToast\(/, "a save that wrote something says so");
 
 assert.match(brain, /showSettingsSavedToast\(\)/, "familiar auto-saves show visible feedback");
 assert.match(

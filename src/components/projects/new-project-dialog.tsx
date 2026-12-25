@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/settings-controls";
 import { TextInput } from "@/components/ui/text-input";
 import type { AccessState } from "@/lib/projects/access-page";
+import { detectRemote } from "@/lib/projects/detect-remote";
 import {
   folderLeaf,
   hasFieldErrors,
@@ -23,21 +24,17 @@ export type NewProjectInput = { root: string; name: string; repoUrl: string | nu
 const ACCESS_OPTIONS: AccessState[] = ["none", "read", "write"];
 const ACCESS_LABELS: Record<AccessState, string> = { none: "None", read: "Read", write: "Full" };
 
+/** What each choice means, in plain words (issue 7164). */
+function accessLine(access: AccessState, familiarName: string): string {
+  if (access === "write") return `${familiarName} can read and edit files here. You can add others later.`;
+  if (access === "read") return `${familiarName} can read files here but not change them. You can add others later.`;
+  return "No one can work here yet. You can choose later.";
+}
+
 const EMPTY: NewProjectDraft = { folder: "", name: "", repo: "" };
 
 type Touched = { folder: boolean; name: boolean; repo: boolean };
 const UNTOUCHED: Touched = { folder: false, name: false, repo: false };
-
-/** The folder's GitHub `origin` as `owner/repo`, or null. Read-only on the server. */
-async function detectRemote(folder: string, signal: AbortSignal): Promise<string | null> {
-  try {
-    const res = await fetch(`/api/fs-browse?remote=1&dir=${encodeURIComponent(folder)}`, { signal });
-    const json = (await res.json()) as { ok?: boolean; remote?: string | null };
-    return res.ok && json.ok && typeof json.remote === "string" ? json.remote : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Register a folder as a project: infer, then ask (#6845). Choosing a folder
@@ -99,6 +96,9 @@ export function NewProjectDialog({
   const repoDetected = !repoEdited && detectedRepo !== null && draft.repo === detectedRepo;
   // Detected, typed, or asked for: the field is in view; otherwise it waits.
   const repoShown = repoDetected || draft.repo.length > 0 || moreOpen;
+  // The folder comes first; the rest appears once there is one, and stays
+  // once you have typed into it (issue 7164).
+  const detailsShown = draft.folder.trim() !== "" || nameEdited || repoEdited;
 
   // Look for a GitHub origin once the folder path settles.
   const folder = draft.folder.trim();
@@ -215,67 +215,72 @@ export function NewProjectDialog({
               </Button>
             </div>
           </Field>
-          <Field
-            label="Name"
-            description={nameDetected ? "Detected from the folder name. Shown in the session rail and on tasks." : "Shown in the session rail and on tasks."}
-            error={fieldError("name")}
-          >
-            <TextInput
-              value={draft.name}
-              autoComplete="off"
-              onChange={(event) => {
-                setNameEdited(true);
-                setDraft((current) => ({ ...current, name: event.target.value }));
-              }}
-              onBlur={() => setTouched((current) => ({ ...current, name: true }))}
-            />
-          </Field>
-          {repoShown ? (
-            <Field
-              label="GitHub repository"
-              optional
-              description={repoDetected ? "Detected from the folder’s git remote." : undefined}
-              error={fieldError("repo")}
-            >
-              <TextInput
-                value={draft.repo}
-                autoComplete="off"
-                spellCheck={false}
-                ref={repoRef}
-                placeholder="owner/repo or https://github.com/owner/repo"
-                onChange={(event) => {
-                  setRepoEdited(true);
-                  setDraft((current) => ({ ...current, repo: event.target.value }));
-                }}
-                onBlur={() => setTouched((current) => ({ ...current, repo: true }))}
-              />
-            </Field>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon="ph:caret-right"
-              aria-expanded={false}
-              className="cave-projects__dialog-more"
-              onClick={() => setMoreOpen(true)}
-            >
-              More options
-            </Button>
-          )}
-          {familiarName ? (
-            <div className="cave-projects__dialog-access">
-              <span className="cave-projects__dialog-label">{familiarName}’s access</span>
-              <Segmented
-                ariaLabel={`${familiarName}’s access`}
-                options={ACCESS_OPTIONS}
-                value={access}
-                onChange={setAccess}
-                getLabel={(option) => ACCESS_LABELS[option]}
-              />
-              <p className="cave-projects__muted">
-                Grant the others from the project’s Access tab. A folder that holds Cave’s private state gets Read at most.
-              </p>
-            </div>
+          {detailsShown ? (
+            <>
+              <Field
+                label="Name"
+                description={nameDetected ? "Detected from the folder name. Shown in the session rail and on tasks." : "Shown in the session rail and on tasks."}
+                error={fieldError("name")}
+              >
+                <TextInput
+                  value={draft.name}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setNameEdited(true);
+                    setDraft((current) => ({ ...current, name: event.target.value }));
+                  }}
+                  onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+                />
+              </Field>
+              {repoShown ? (
+                <Field
+                  label="GitHub repository"
+                  optional
+                  description={repoDetected ? "Detected from the folder’s git remote." : undefined}
+                  error={fieldError("repo")}
+                >
+                  <TextInput
+                    value={draft.repo}
+                    autoComplete="off"
+                    spellCheck={false}
+                    ref={repoRef}
+                    placeholder="owner/repo or https://github.com/owner/repo"
+                    onChange={(event) => {
+                      setRepoEdited(true);
+                      setDraft((current) => ({ ...current, repo: event.target.value }));
+                    }}
+                    onBlur={() => setTouched((current) => ({ ...current, repo: true }))}
+                  />
+                </Field>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leadingIcon="ph:caret-right"
+                  aria-expanded={false}
+                  className="cave-projects__dialog-more"
+                  onClick={() => setMoreOpen(true)}
+                >
+                  More options
+                </Button>
+              )}
+              {familiarName ? (
+                <div className="cave-projects__dialog-access">
+                  <span className="cave-projects__dialog-label">Who can work here?</span>
+                  <div className="cave-projects__dialog-who-row">
+                    <span className="cave-projects__dialog-who">{familiarName}</span>
+                    <Segmented
+                      ariaLabel={`${familiarName}’s access`}
+                      options={ACCESS_OPTIONS}
+                      value={access}
+                      onChange={setAccess}
+                      getLabel={(option) => ACCESS_LABELS[option]}
+                    />
+                  </div>
+                  <p className="cave-projects__muted">{accessLine(access, familiarName)}</p>
+                </div>
+              ) : null}
+            </>
           ) : null}
           {failure ? <p className="cave-projects__form-error" role="alert">{failure}</p> : null}
           {/* Enter in a field submits; the visible button lives in the footer. */}

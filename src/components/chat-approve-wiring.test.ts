@@ -16,7 +16,8 @@ test("approval answers use the real send boundary with their own parent and no d
 });
 
 test("memoized cards read the latest send callback and compare availability", () => {
-  assert.match(source, /handlersRef\.current\.sendApprovalAnswers\(turn\.id, text\)/);
+  assert.match(source, /(?:handlersRef\.current\.sendApprovalAnswers|onSendApprovalAnswers)\(turn\.id, text\)/);
+  assert.match(source, /transcriptHandlersRef\.current\.sendApprovalAnswers\(turnId, text\)/);
   assert.match(source, /prev\.approvalDisabledReason === next\.approvalDisabledReason/);
   assert.match(source, /currentSessionRef\.current === originSessionId/);
   assert.match(source, /!transcriptHandlersRef\.current\.approvalUnavailableReason\(turnId\)/);
@@ -40,7 +41,10 @@ test("streamed questions use confirmed store identity without replacing display 
   assert.match(source.slice(rowStart, rowEnd), /t\.persistedTurnId === null \? APPROVAL_RELOAD_REQUIRED : undefined/);
   assert.match(source, /const row = renderTurn\(t, groupIndex, prev\)/);
   assert.match(source, /g\.turns\.map\(\(turn\) => renderTurn\(turn, groupIndex, previousTurn\(turn\)\)\)/);
-  const route = readFileSync(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8");
+  const route = [
+    readFileSync(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+    readFileSync(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
+  ].join("\n");
   assert.equal((route.match(/await saveConversation\(conv\);\s*persistedTurnId = assistantTurnId;/g) ?? []).length, 3);
   assert.equal((route.match(/\.\.\.\(persistedTurnId \? \{ persistedTurnId \} : \{\}\)/g) ?? []).length, 3);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { saveFlow, loadFlow } from "./flow-store.ts";
+import { saveFlow, loadFlow, linkAutomation, deleteFlow } from "./flow-store.ts";
 import type { FlowDoc } from "../flow/flow-doc.ts";
 
 const dir = await mkdtemp(path.join(tmpdir(), "coven-flow-store-"));
@@ -44,6 +44,13 @@ try {
   await saveFlow(flow);
   const loaded = await loadFlow("defaults");
   assert.ok(loaded, "saved flow can be loaded");
+  const concurrent = await Promise.allSettled(["First", "Second"].map(name =>
+    saveFlow({ ...loaded, name }, loaded.updatedAt)));
+  assert.equal(concurrent.filter(result => result.status === "fulfilled").length, 1);
+  const winner = await loadFlow(loaded.id);
+  assert.ok(winner);
+  assert.equal(winner.name, "First");
+  assert.deepEqual(await saveFlow({ ...loaded, name: "First" }, loaded.updatedAt), winner, "retry after lost response is idempotent");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.disabled, undefined, "enabled default is omitted");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.displayNote, undefined, "display-note default is omitted");
   assert.equal(loaded.nodes.find((node) => node.id === "a")?.settings, undefined, "execution-setting defaults are omitted");
@@ -77,6 +84,13 @@ try {
     ["e-valid"],
     "only the edge whose source and target both exist survives coercion",
   );
+  await linkAutomation(flow.id, "workflow-owner");
+  await saveFlow({ ...winner, name: "Changed after activation" });
+  await assert.rejects(deleteFlow(flow.id), /deactivate/);
+  await assert.rejects(deleteFlow(flow.id, async () => false), /deactivate/);
+  assert.ok(await loadFlow(flow.id));
+  assert.equal(await deleteFlow(flow.id, async id => id === "workflow-owner"), true);
+  assert.equal(await loadFlow(flow.id), null);
 } finally {
   await rm(dir, { recursive: true, force: true });
   delete process.env.COVEN_FLOWS_DIR;

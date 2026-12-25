@@ -2,8 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { OnboardingOverlay } from "@/components/onboarding-bootstrap-overlay";
 import type { OnboardingBootstrapState } from "@/lib/onboarding-bootstrap";
+
+const OnboardingOverlay = dynamic(
+  () => import("@/components/onboarding-bootstrap-overlay").then((module) => module.OnboardingOverlay),
+  { ssr: false, loading: () => null },
+);
 
 const WorkspaceApp = dynamic(
   () => import("@/components/workspace-app").then((module) => module.WorkspaceApp),

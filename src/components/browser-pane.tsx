@@ -90,7 +90,7 @@ export type BrowserPaneHandle = {
 // The imperative handle rides a regular `handleRef` prop (not an element ref):
 // BrowserPane loads through next/dynamic (lazy-surfaces), whose wrapper does
 // not forward element refs — a plain prop crosses the boundary losslessly.
-export function BrowserPane({ label = "default", active = true, handleRef, navigationRequest = null, onNavigationConsumed }: { label?: string; active?: boolean; handleRef?: React.Ref<BrowserPaneHandle>; navigationRequest?: BrowserNavigationRequest | null; onNavigationConsumed?: (request: BrowserNavigationRequest) => void }) {
+export function BrowserPane({ label = "default", active = true, handleRef, navigationRequest = null, onNavigationConsumed, onOpenDedicated }: { label?: string; active?: boolean; handleRef?: React.Ref<BrowserPaneHandle>; navigationRequest?: BrowserNavigationRequest | null; onOpenDedicated?: (url: string) => void; onNavigationConsumed?: (request: BrowserNavigationRequest) => void }) {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [bridge, setBridge] = useState<TauriBrowserBridge | null>(null);
@@ -787,6 +787,9 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
             placeholder="Search or enter address"
             className="browser-address-input focus-ring-inset flex-1 rounded bg-transparent text-[length:var(--text-sm)] text-[var(--fg-base)]"
           />
+          {onOpenDedicated && (
+            <IconButton icon="ph:arrows-out" aria-label="Open in dedicated Cave Browser" title="Open in dedicated Cave Browser" onClick={() => onOpenDedicated(activeUrl)} />
+          )}
           <IconButton className="browser-address-external" icon="ph:arrow-square-out" aria-label="Open in system browser" title="Open in system browser" onClick={openInSystemBrowser} />
         </form>
         <div className="browser-shortcuts" role="group" aria-label="OpenCoven sites">

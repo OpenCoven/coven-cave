@@ -501,10 +501,10 @@ async function startTaskChat(
     return reserveNativeChatTask();
   }
 
-  // The Antigravity CLI runs only through Chat's direct path (#6852): Coven
-  // has no `agy` runtime until the registry entry lands (#6860), so a daemon
-  // session would only fail. AGY is host-only, so an SSH familiar is refused
-  // before the card is touched (#6856).
+  // A board task is a chat turn, and the Antigravity CLI's chat turns run on
+  // Chat's direct path (#6852), where Cave's grants, permission notices and
+  // quota chip apply. AGY is host-only, so an SSH familiar is refused before
+  // the card is touched (#6856).
   if (binding.harness === "agy") {
     if (isSshRuntime(binding.runtime)) {
       return NextResponse.json(

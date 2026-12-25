@@ -78,8 +78,8 @@ assert.match(
 // The toggle's label/checked state derive from the pure menu model (cave-zolo).
 assert.match(
   menuModel,
-  /id: "thinking",\s*label: ctx\.showThinking \? "Hide thinking" : "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
-  "The menu model flips the thinking item label and checkmark with the preference",
+  /id: "thinking",[\s\S]*?label: "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
+  "The menu model keeps one Show thinking label and lets the checkbox carry the preference (#6927)",
 );
 
 // ToolGroup's accessible name is a dedicated helper: the compact activity
@@ -292,7 +292,7 @@ assert.match(
   "any structured file mutation diff stays visible inline, even when the tool input only has a relative path",
 );
 // Golden path 4 (cave-qva4): a multi-file turn gets ONE aggregate entry into
-// the working-tree review, riding the per-card cave:open-file-diff contract.
+// the working-tree review: the chat's own Changes tab, which every build has.
 assert.match(
   turnRow,
   /const editedFiles = Array\.from\(\s*\n\s*new Set\(\s*\n\s*editCards\s*\n\s*\.map\(\(tool\) => toolTargetFile\(tool\.name, tool\.input\)\)/,
@@ -305,8 +305,8 @@ assert.match(
 );
 assert.match(
   turnRow,
-  /aria-label=\{`Review all \$\{editedFiles\.length\} changed files in the Changes tab`\}[\s\S]{0,300}?cave:open-file-diff/,
-  "Review all opens the Changes tab through the cards' existing event contract",
+  /aria-label=\{`Review all \$\{editedFiles\.length\} changed files in the Changes tab`\}[\s\S]{0,300}?new CustomEvent\("cave:changes-open"\)/,
+  "Review all opens the Changes tab its label names",
 );
 assert.match(
   turnRow,

@@ -212,8 +212,8 @@ assert.match(
 // before first paint, so the takeover still appears without a Home flash.
 assert.match(
   workspaceSource,
-  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*if \(pendingChatDeepLinkRef\.current !== null\) setChatDeepLinkPending\(true\);\s*\}, \[\]\);/,
-  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect",
+  /const \[chatDeepLinkPending, setChatDeepLinkPending\] = useState\(false\);\s*useLayoutEffect\(\(\) => \{\s*const sid = pendingChatDeepLinkRef\.current;\s*if \(sid === null\) return;\s*setChatDeepLinkPending\(true\);[^}]*?void prefetchConversation\(sid\);\s*\}, \[\]\);/,
+  "the pending flag starts hydration-safe (false) and reveals pre-paint via useLayoutEffect, which also asks for the chat first",
 );
 assert.doesNotMatch(
   workspaceSource,
@@ -347,7 +347,7 @@ assert.match(
 //    preventDefault, NOT a window-level listener (ChatList's ⌘F session
 //    search and browser-native find elsewhere must keep working).
 const sectionKeyHandler =
-  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[openFind\],\s*\);/)?.[0] ?? "";
+  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[openFind(?:,\s*setExpandedAvatarTurnId)?\],\s*\);/)?.[0] ?? "";
 
 assert.ok(
   sectionKeyHandler.length > 0,

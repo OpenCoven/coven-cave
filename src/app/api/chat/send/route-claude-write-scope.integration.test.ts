@@ -22,7 +22,7 @@ const legacy = noPermission || process.argv.includes("legacy");
 const script = `const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('2.1.318 (Claude Code)'); process.exit(0); }
-if (args.includes('--help')) { console.log('--model ${noPermission ? "" : "--permission"} --add-dir ${legacy ? "" : "--write-scope <FILE>"} --output-format stream-json'); process.exit(0); }
+if (args.includes('--help')) { console.log('--model ${noPermission ? "" : "--permission"} --add-dir ${legacy ? "" : "--write-scope <FILE>"} --retain-final-reply --output-format stream-json'); process.exit(0); }
 if (args[0] === 'adapter') { console.log('[]'); process.exit(0); }
 if (args[0] !== 'run') process.exit(0);
 const index = args.indexOf('--write-scope');
@@ -35,7 +35,7 @@ if (process.env.CAVE_6393_STALE_RESUME && args.includes('--continue')) {
   process.stderr.write('No conversation found with session ID 64c936fa-736e-4218-b279-e72dd318b2da\\n');
   process.exit(1);
 }
-console.log(JSON.stringify({type:'system',subtype:'init',session_id:'64c936fa-736e-4218-b279-e72dd318b2da'}));
+console.log(JSON.stringify({type:'system',subtype:'init',session_id:process.env.CAVE_TEST_LAUNCH_ID || '64c936fa-736e-4218-b279-e72dd318b2da'}));
 console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic route reply'}]}}));
 console.log(JSON.stringify({type:'result',is_error:false,permission_denials:process.env.CAVE_6356_DENY ? [{tool_name:'Write',tool_input:{file_path:'PRIVATE_DENIAL_SENTINEL'}}] : []}));
 console.log(JSON.stringify({type:'result',is_error:false}));
@@ -51,7 +51,7 @@ const { saveConfig } = await import("@/lib/cave-config");
 const { createProject } = await import("@/lib/cave-projects");
 const { grantProjectToFamiliar, revokeProjectFromFamiliar } = await import("@/lib/project-permissions");
 const { POST } = await import("./route.ts");
-const { loadConversation } = await import("@/lib/cave-conversations");
+const { loadConversation, saveConversation } = await import("@/lib/cave-conversations");
 await saveConfig({ familiars: { sage: { harness: "claude" } } });
 const project = await createProject({ name: "Write scope", root: primary });
 const reader = await createProject({ name: "Read parent", root: read });
@@ -125,14 +125,28 @@ if (noPermission) {
   assert.ok(!launches[0].argv.includes("--permission"));
   assert.ok(!launches[0].argv.includes("--add-dir"));
   assert.ok(first.done?.sessionId,first.body);
+  assert.ok(!launches[0].argv.includes("--retain-final-reply"));
+  const optedIn = await loadConversation(first.done.sessionId);
+  optedIn.replyRetention = { sessionId: first.done.sessionId, familiarId: "sage" };
+  await saveConversation(optedIn);
+  const nextLaunch = "eefd5f98-3813-4c02-8a59-d1fb9676714b";
+  process.env.CAVE_TEST_LAUNCH_ID = nextLaunch;
   const resumed = await send({sessionId:first.done.sessionId});
+  delete process.env.CAVE_TEST_LAUNCH_ID;
+  const reopened = await loadConversation(first.done.sessionId);
+  assert.deepEqual(reopened?.turns.filter(turn => turn.role === "assistant").map(turn => turn.replyLaunchId),
+    ["64c936fa-736e-4218-b279-e72dd318b2da", nextLaunch], "each reply points to its own launch after resume");
   assert.equal(resumed.status,200,resumed.body);
   launches = await calls();
+  assert.ok(launches.at(-1).argv.includes("--retain-final-reply"), "the opted-in chat requests final reply retention");
+  delete reopened.replyRetention;
+  await saveConversation(reopened);
   assert.ok(launches.at(-1).argv.includes("--continue"),"unchanged authority can resume");
   await revokeProjectFromFamiliar({familiarId:"sage",projectId:writer.id,source:"human"});
   const revoked = await send({sessionId:first.done.sessionId});
   assert.equal(revoked.status,200,revoked.body);
   launches = await calls();
+  assert.ok(!launches.at(-1).argv.includes("--retain-final-reply"), "turning retention off takes effect on the next launch");
   assert.ok(!launches.at(-1).argv.includes("--continue"),"revocation starts a fresh native authority boundary");
   assert.equal(launches.at(-1).scope.writableRoots.length,1);
   process.env.CAVE_6356_DENY="1";
@@ -140,8 +154,13 @@ if (noPermission) {
   assert.equal(denied.status,200,denied.body);
   assert.ok(denied.events.some(e=>e.kind==="error"&&e.code==="write_permission_denied"),denied.body);
   assert.doesNotMatch(denied.body,/PRIVATE_DENIAL_SENTINEL/);
+  // #7104: the refusal names the action and the project, and says why no grant would help.
+  const deniedError = denied.events.find(e=>e.kind==="error"&&e.code==="write_permission_denied");
+  assert.deepEqual(deniedError.refusal,{runtime:"Claude Code",ended:false,actions:[{operation:"change",reason:"runtime-guard",projectId:project.id,projectName:"Write scope"}]});
+  assert.equal(deniedError.message,"Claude Code couldn’t change a file in Write scope. sage already has write access to Write scope, but Claude Code refused anyway, so changing access won’t help. Continue without it, or ask for something else.");
   assert.equal(denied.done?.isError,true,"Coven's final success wrapper must not erase the native denial");
   const saved = await loadConversation(first.done.sessionId);
+  assert.ok(saved?.turns.every(turn => !turn.isError || !turn.replyLaunchId));
   assert.ok(saved?.turns.some(turn=>turn.isError && turn.progress?.some(p=>p.id==="runtime-write-denied")), "denial survives reload in the saved turn");
   delete process.env.CAVE_6356_DENY;
   process.env.CAVE_6356_PREINIT="1";

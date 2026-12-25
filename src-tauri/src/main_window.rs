@@ -16,7 +16,6 @@ const SECONDARY_MAIN_WINDOW_PERMISSIONS: &[&str] = &[
     "allow-browser-navigate",
     "allow-browser-set-bounds",
     "allow-browser-hide",
-    "allow-browser-hide-all-except",
     "allow-browser-close",
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
@@ -25,6 +24,8 @@ const SECONDARY_MAIN_WINDOW_PERMISSIONS: &[&str] = &[
     "allow-shell-reveal-path",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    #[cfg(target_os = "macos")]
+    "core:window:allow-is-fullscreen",
     #[cfg(target_os = "windows")]
     "core:window:allow-set-theme",
 ];

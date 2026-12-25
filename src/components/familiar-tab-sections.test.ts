@@ -17,8 +17,9 @@ const css = read("../styles/familiar-tab.css");
 
 test("the shared card language survives in familiar-tab.css", () => {
   assert.match(css, /\.familiar-tab__card \{[^}]*border: 1px solid var\(--border-hairline\)/, "cards are hairline-bordered");
-  assert.match(css, /\.familiar-tab__card \{[^}]*color-mix\(in oklch, var\(--bg-raised\) 40%, transparent\)/, "40% translucent panel wash");
-  assert.match(css, /\.familiar-tab__card-title \{[^}]*text-transform: uppercase/, "uppercase card headers");
+  assert.match(css, /\.familiar-tab__card \{[^}]*background: var\(--studio-card-ground\);[^}]*box-shadow: var\(--studio-shadow\)/, "every card shares one raised ground and shadow");
+  assert.match(css, /\.familiar-tab__card-title \{[^}]*font-weight: 600/, "card headers carry their weight in sentence case");
+  assert.doesNotMatch(css, /\.familiar-tab__card-title \{[^}]*text-transform/, "no uppercase card headers");
 });
 
 test("every section is its own module importing its own CSS (surface CSS from the component, not globals)", () => {

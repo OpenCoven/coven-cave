@@ -18,6 +18,7 @@ import {
   type CardStep,
   type TaskDependency,
 } from "@/lib/cave-board-types";
+import { handleTaskCompletion } from "@/lib/task-archive-nudge-emit";
 import { normalizeTaskGitHubLinks } from "@/lib/task-github";
 import { bindingFor, loadConfig } from "@/lib/cave-config";
 import { runCovenOneShot, resolveFamiliarWorkspace } from "@/lib/server/coven-oneshot";
@@ -28,6 +29,7 @@ import { resolveGitHubToken } from "@/lib/github-token";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import { isRecord, positiveInteger } from "@/lib/server/upstream-answer";
 import { isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 import {
   appendEnrichmentProposal,
   assessEnrichmentGates,
@@ -520,7 +522,13 @@ async function finishLifecycleTransition(
   reason: string | undefined,
   written: Card,
 ): Promise<Card> {
-  if (!to) return written;
+  if (!to) {
+    // A review that closed the task files its chat away like any other finish.
+    if (written.lifecycle === "completed" && card.lifecycle !== "completed") {
+      await handleTaskCompletion(written, { offerWhenOff: false });
+    }
+    return written;
+  }
   try {
     return await transitionCard(card.id, { to, reason }) ?? written;
   } catch {
@@ -611,9 +619,13 @@ export async function POST(req: Request) {
         // Only bundled, reviewed Coven harnesses may run headlessly through
         // `coven run <harness> --stream-json`. OpenClaw and external adapter
         // manifests use their own bridges instead of this privileged runner.
-        // #6856: `coven run` has no AGY runtime until #6860, so an AGY
-        // familiar's tasks are skipped rather than failing twice each.
-        if (!isTrustedChatHarness(binding.harness) || isAgyHarness(binding.harness)) {
+        // #6856: `coven run` runs AGY only when the installed Coven has the
+        // runtime, so otherwise an AGY familiar's tasks are skipped rather
+        // than failing twice each.
+        if (
+          !isTrustedChatHarness(binding.harness)
+          || (isAgyHarness(binding.harness) && (await readCovenAgySupport()) !== "ready")
+        ) {
           push({
             kind: "skip",
             cardId: card.id,

@@ -11,6 +11,7 @@ import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
+  CLAUDE_EFFORT_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -97,6 +98,7 @@ async function currentState(
   familiarId: string,
   sessionId?: string | null,
   nextMessageModel?: string | null,
+  runtimeDefaultModel?: string | null,
 ) {
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
@@ -117,6 +119,7 @@ async function currentState(
     familiarModel: config.familiars[familiarId]?.model ?? null,
     sessionModel: conversation?.modelIntent?.model,
     nextMessageModel,
+    runtimeDefaultModel,
     lastResponseModel: lastResponseModel(conversation),
   });
 }
@@ -153,7 +156,7 @@ export async function GET(req: Request) {
     return jsonError("not found", 404);
   }
 
-  const state = await currentState(familiarId, sessionId, previewModel);
+  let state = await currentState(familiarId, sessionId, previewModel);
   const config = await loadConfig();
   const binding = bindingFor(config, familiarId);
   // Also hand back the pickable model menu for this chat's runtime so non-web
@@ -193,6 +196,12 @@ export async function GET(req: Request) {
       allowHermesInventory: canReadHermesInventory,
     },
   );
+  // Name the model standing in for one this runtime can't run, so the message
+  // box shows what the send route will use (#7192).
+  if (state.replacedModel && !state.effectiveModel && previewModel === undefined) {
+    const runtimeDefault = inventory.models.find((model) => model.runtimeDefault)?.id;
+    if (runtimeDefault) state = await currentState(familiarId, sessionId, previewModel, runtimeDefault);
+  }
   // Native Hermes controls are available only through its configured Responses
   // API transport. Keep the state response aligned with the send boundary so
   // a client never renders a provider setting that would be rejected later.
@@ -246,6 +255,9 @@ export async function GET(req: Request) {
     modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
+      // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
+      // `coven run` launch (the send route sets it); SSH cannot carry it.
+      ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
@@ -255,7 +267,14 @@ export async function GET(req: Request) {
   );
   return NextResponse.json({
     ok: true,
-    state,
+    state: conversation && sessionId ? {
+      ...state,
+      authentication: {
+        sessionId,
+        mode: conversation.inferenceRouteId === `chat-key:${state.harness}` ? "api-key"
+          : conversation.inferenceRouteId === `native:pinned:${state.harness}` ? "runtime" : "default",
+      },
+    } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
     controls,
     options: inventory.models,

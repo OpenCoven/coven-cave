@@ -620,7 +620,7 @@ export function OpenCovenToolsUpdate({
   const toolActionBtn =
     "settings-tool-action gap-1.5 rounded-[var(--radius-control)] text-[length:var(--text-xs)]";
   const accentBtn =
-    `${toolActionBtn} settings-tool-action--primary bg-[var(--accent-presence)] px-3 font-semibold text-[var(--accent-presence-foreground)] disabled:opacity-50`;
+    `${toolActionBtn} settings-tool-action--primary cave-action-primary px-3 font-semibold disabled:opacity-50`;
   const ghostBtn =
     `${toolActionBtn} border border-[var(--border-hairline)] px-2.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]`;
   const showToolFooter = checking || error || stale || showDiagnosticsAction || tools.length === 0 ||

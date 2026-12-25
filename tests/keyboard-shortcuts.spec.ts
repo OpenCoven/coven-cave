@@ -43,7 +43,7 @@ async function gotoApp(page: Page) {
   // window and failed outright rather than flaking to a pass (cave-i1c).
   //
   // So wait for the trap's observable half — focus inside the dialog, the guard
-  // right-chat-panel.spec.ts already uses — and then press until it actually
+  // main-chat-handoff.spec.ts already uses — and then press until it actually
   // closes, mirroring the open poll above. Both loops stop on the first press
   // that takes effect, so neither sends a stray key.
   await expect(palette.locator(":focus")).toHaveCount(1);
@@ -79,7 +79,7 @@ test.describe("keyboard shortcuts sheet", () => {
     }
     // Representative rows, including one from the #1605 additions.
     await expect(sheet(page).getByText("Open the command palette")).toBeVisible();
-    await expect(sheet(page).getByText("Toggle the right Chat panel")).toBeVisible();
+    await expect(sheet(page).getByText("Toggle the right Chat panel")).toHaveCount(0);
     await expect(sheet(page).getByText("Open Chat", { exact: true })).toBeVisible();
     // Removed-with-the-group row must NOT resurface (cave-7c9i).
     await expect(sheet(page).getByText("Broadcast input to every visible pane")).toBeHidden();

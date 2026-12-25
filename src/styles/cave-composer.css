@@ -48,9 +48,11 @@
   scrollbar-color: color-mix(in oklch, var(--accent-presence) 22%, transparent) transparent;
 }
 
-/* Reserve writing space through the first draft. */
+/* Reserve writing space through the first draft: two lines and a bit, so the
+   brief invites writing without pushing the work launcher below the fold.
+   It still grows with the draft. */
 .cave-chat-linear[data-new-chat] .cave-composer-input {
-  min-height: clamp(calc(var(--touch-target) * 2), 14dvh, calc(var(--touch-target) * 3));
+  min-height: clamp(calc(var(--touch-target) * 2), 10dvh, calc(var(--touch-target) * 2.5));
 }
 
 /* The textarea's 44px floor is exactly one line — 24px line-height plus its
@@ -109,6 +111,20 @@
 /* Desktop has nothing floating on the edge unless a task is linked (#5954). */
 .cave-composer-edge-actions:empty {
   display: none;
+}
+
+/* Issue 7163: that row rises half its height above the panel. The dock's top
+   padding makes room for it only when the message box comes first; under a
+   notice, the room has to sit between the two or the row covers the notice. */
+.cave-composer-dock > * + .cave-composer-shell:has(.cave-composer-edge-actions:not(:empty)) {
+  margin-top: calc(var(--touch-target) / 2 + var(--space-2));
+}
+/* With the keyboard up the action strip leads the message box and keeps its
+   own room below it, so the box closes up to the notice again. */
+@media (max-width: 767px) {
+  .cave-chat-linear[data-keyboard-open="true"] .cave-composer-dock > * + .cave-composer-shell:has(.cave-composer-edge-actions:not(:empty)) {
+    margin-top: 0;
+  }
 }
 
 /* Desktop's Tools sits in the action cluster, not floating on the edge. */
@@ -979,6 +995,10 @@
 .cave-composer-input {
   position: relative;
   z-index: 1;
+  /* WebKit kerns a whole line here but not across the layer's runs, so the two
+     could wrap differently. Off for both keeps them in step. */
+  font-kerning: none;
+  font-variant-ligatures: none;
 }
 
 /* Applied only once the layer reports itself aligned AND the draft has
@@ -1083,9 +1103,52 @@
   background: color-mix(in oklch, var(--foreground) 5%, transparent);
 }
 
-.cave-md-blk--code-block {
-  color: var(--accent-presence);
-  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+/* ── Code container (issue 7121) ───────────────────────────────────────────
+   One box per fenced block. The wrapper is a block so it spans the full width,
+   and it adds no padding, margin or border: the panel and the label are
+   generated boxes outside the flow, drawn into the space the text box already
+   leaves around its lines. Same-height lines, so the caret stays honest. */
+.cave-md-fence {
+  position: relative;
+  display: block;
+}
+
+/* The panel. Its first line is the header row, closed off by a hairline. */
+.cave-md-fence::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px calc(-1 * var(--space-2));
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(var(--border-hairline), var(--border-hairline)) 0 1lh / 100% 1px no-repeat,
+    linear-gradient(color-mix(in oklch, var(--foreground) 5%, transparent), color-mix(in oklch, var(--foreground) 5%, transparent)) 0 0 / 100% 1lh no-repeat,
+    color-mix(in oklch, var(--foreground) 3%, var(--bg-base));
+}
+
+/* Two blocks in a row each give up the overlap, so a gap shows between them. */
+.cave-md-fence + .cave-md-fence::before { top: 1px; }
+.cave-md-fence:has(+ .cave-md-fence)::before { bottom: 1px; }
+
+.cave-md-fence[data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+}
+
+.cave-md-tok--code-info {
+  color: var(--text-muted);
+}
+
+/* Inside the container the box says "code"; the words stay plain and legible. */
+.cave-md-blk--code-block.cave-md-tok--code {
+  color: var(--text-primary);
+  background: none;
+  box-shadow: none;
 }
 
 .cave-md-blk--list.cave-md-tok--marker {

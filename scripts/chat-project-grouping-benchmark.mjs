@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { sortProjectsAlphabetically } from "../src/lib/cave-projects-types.ts";
 import { performance } from "node:perf_hooks";
 import {
   createChatProjectIndex,
@@ -155,8 +156,28 @@ const sharedGroupingMs = measure(() => {
   return groupChecksum(grouped) + groupChecksum(sidebarGroups);
 });
 
+// Keep fixture creation and parity checks outside the timed operation. Use a
+// seeded shuffle so the sort has work to do even for naturally numbered names.
+const shuffled = [...projects];
+let seed = 335;
+for (let i = shuffled.length - 1; i > 0; i--) {
+  seed = (seed * 16807) % 2147483647;
+  const j = seed % (i + 1);
+  [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+}
+const options = { sensitivity: "base", numeric: true };
+const expected = [...shuffled].sort((a, b) =>
+  a.name.localeCompare(b.name, undefined, options)
+  || a.root.localeCompare(b.root, undefined, options),
+);
+assert.deepEqual(sortProjectsAlphabetically(shuffled), expected);
+const projectSortP50Ms = measure(() => sortProjectsAlphabetically(shuffled).length);
+const alreadySortedP50Ms = measure(() => sortProjectsAlphabetically(expected).length);
+
 console.log(JSON.stringify({
   fixture: { sessionCount, projectCount, iterations },
+  projectSortP50Ms,
+  alreadySortedP50Ms,
   linearLookupP50Ms: linearLookupMs,
   indexedLookupP50Ms: indexedLookupMs,
   linearFullGroupingP50Ms: linearFullGroupingMs,

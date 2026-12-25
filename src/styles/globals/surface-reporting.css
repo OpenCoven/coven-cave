@@ -136,7 +136,7 @@
   gap: var(--space-2);
   margin-bottom: 14px;
   padding: 11px 13px;
-  border: 1px solid color-mix(in oklch, var(--color-warning) 35%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 35%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
   color: var(--text-secondary);
@@ -279,12 +279,12 @@
 .growth-triage__chip--stalled {
   color: var(--color-danger);
   background: color-mix(in oklch, var(--color-danger) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-danger) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 34%, var(--border-hairline));
 }
 .growth-triage__chip--quiet {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
 }
 .growth-triage__chip--steady {
   color: var(--color-info);
@@ -294,7 +294,7 @@
 .growth-triage__chip--active {
   color: var(--color-success);
   background: color-mix(in oklch, var(--color-success) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-success) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 34%, var(--border-hairline));
 }
 .growth-layout {
   display: flex;
@@ -480,12 +480,12 @@
 .growth-delta--up {
   color: var(--color-success);
   background: color-mix(in oklch, var(--color-success) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-success) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 34%, var(--border-hairline));
 }
 .growth-delta--down {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
 }
 .growth-delta--flat { color: var(--text-muted); }
 .growth-section {

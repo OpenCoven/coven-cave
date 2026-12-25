@@ -79,7 +79,6 @@ const requiredPermissionIds = [
   "allow-browser-navigate",
   "allow-browser-set-bounds",
   "allow-browser-hide",
-  "allow-browser-hide-all-except",
   "allow-browser-close",
   "allow-browser-deactivate-all",
   "allow-browser-close-all",
@@ -121,7 +120,6 @@ const requiredCommands = [
   "browser_navigate",
   "browser_set_bounds",
   "browser_hide",
-  "browser_hide_all_except",
   "browser_close",
   "browser_deactivate_all",
   "browser_close_all",
@@ -304,7 +302,6 @@ test("packaged sidecar loopback origins can use browser commands and main-webvie
     "allow-browser-navigate",
     "allow-browser-set-bounds",
     "allow-browser-hide",
-    "allow-browser-hide-all-except",
     "allow-browser-close",
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
@@ -376,7 +373,7 @@ test("secondary main-window authority is granted only to exact native-registered
     mainWindowRust.indexOf("const SECONDARY_MAIN_WINDOW_PERMISSIONS"),
     mainWindowRust.indexOf("];", mainWindowRust.indexOf("const SECONDARY_MAIN_WINDOW_PERMISSIONS")) + 2,
   );
-  for (const permission of ["allow-pty-start", "allow-browser-navigate", "core:event:allow-listen"]) {
+  for (const permission of ["allow-pty-start", "allow-browser-navigate", "core:event:allow-listen", "core:window:allow-is-fullscreen"]) {
     assert.match(secondaryPermissions, new RegExp(`"${permission}"`));
   }
   for (const permission of [
@@ -467,7 +464,6 @@ test("native browser children can report metadata but cannot control browser lay
     "browser_navigate",
     "browser_set_bounds",
     "browser_hide",
-    "browser_hide_all_except",
     "browser_close",
     "browser_deactivate_all",
     "browser_close_all",
@@ -659,8 +655,8 @@ test("macOS main loopback chrome can synchronize native traffic-light visibility
   );
   assert.deepEqual(
     loopbackWindowControlsCapability.permissions,
-    ["allow-set-traffic-lights-visible"],
-    "the capability grants only traffic-light visibility synchronization",
+    ["core:window:allow-is-fullscreen", "allow-set-traffic-lights-visible"],
+    "the capability grants only traffic-light visibility, and reading whether the window is full screen",
   );
 });
 

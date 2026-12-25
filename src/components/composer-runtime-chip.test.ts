@@ -76,7 +76,7 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
+  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
   "each chip anchors its own popover from the same context controller",
 );
 // A runtime pick is not a complete switch until a model is chosen (cave-bfwk):
@@ -155,7 +155,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /if \(res\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
+  /if \(res\?\.ok\) window\.dispatchEvent\(new Event\("cave:familiars-refresh"\)\);/,
   "a chat runtime switch fires the roster refresh (only on a successful PATCH)",
 );
 
@@ -179,7 +179,7 @@ assert.match(
 // ── Runtime switching is real: familiar-level config, optimistic + refetch ──
 assert.match(
   chatView,
-  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
+  /const handleSelectRuntime = useCallback\(\s*\n\s*\(runtime: string(?:, options\?: \{ keepFamiliar\?: boolean \})?\) => \{[\s\S]*?const nextModel = modelForRuntimeSwitch\(runtime\);/,
   "a runtime pick uses the runtime-switch policy instead of carrying a foreign model id",
 );
 assert.match(
@@ -279,7 +279,7 @@ assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "chip styles stay on semantic to
 
 assert.match(
   chatView,
-  /const composerModelValue =\s*\n\s*pendingModelOverrideRef\.current !== undefined\s*\n\s*\? pendingModelOverrideRef\.current[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
+  /const composerModelValue =\s*\n\s*pendingModelOverride(?:Ref\.current|State) !== undefined\s*\n\s*\? pendingModelOverride(?:Ref\.current|State)[\s\S]*?modelState\?\.effectiveModel && modelState\.effectiveModel !== "unknown"[\s\S]*?: "";/,
   "the composer preserves a pending explicit model intent and otherwise carries an explicit empty runtime-default value",
 );
 assert.match(

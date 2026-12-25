@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./string-literals.ts";
 /**
  * Familiar removal — the detach half of the dual-track lifecycle (Archive, in
  * cave-familiar-archive.ts, is the hide half). Pure helpers shared by the
@@ -23,10 +24,6 @@ export type RemovedFamiliarTombstone = {
 /** Tombstones stay restorable for 30 days, capped at 20 entries (newest win). */
 export const TOMBSTONE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const TOMBSTONE_MAX_ENTRIES = 20;
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /**
  * Remove the `[[familiar]]` block whose `id` matches from a familiars.toml

@@ -8,12 +8,15 @@ import { fileURLToPath } from "node:url";
 
 import {
   AGENTIC_SPECS,
+  BUNDLE_SCRIPT_ENTRIES,
   classifyCiPaths,
   E2E_SPEC_LIMIT,
   e2eGraph,
+  frontendSubClosures,
   importClosure,
   laneClosures,
   selectChangedSpecs,
+  selectFrontendSubLanes,
   selectionOutputs,
   selectValidationLanes,
 } from "./ci-paths.mjs";
@@ -94,6 +97,7 @@ test("documentation changes run the docs contract and nothing heavier", () => {
 });
 
 test("workflow and script changes run their validation lanes", () => {
+  assert.equal(classifyCiPaths([".github/actions/example/action.yml"]).frontend, true);
   assert.deepEqual(classifyCiPaths([".github/workflows/ci.yml"]), {
     frontend: true,
     rust: true,
@@ -186,16 +190,19 @@ test("PR checks cannot silently skip suites after an earlier failure (cave-t8p1a
   );
   const prChecks = workflow.match(/^  pr-checks:\n[\s\S]*?(?=^  [a-z][a-z-]+:\n)/m)?.[0];
   assert.ok(prChecks, "CI must retain the PR checks job");
-  for (const suite of ["app-suite", "api-suite", "mobile-suite"]) {
-    assert.match(
-      prChecks,
-      new RegExp(`^      - id: ${suite}\n        name: [^\n]+\n        if: success\\(\\) \\|\\| failure\\(\\)\n        run: `, "m"),
-      `${suite} must run unless the job was cancelled, so an earlier failure cannot skip it`,
-    );
-  }
   assert.match(
     prChecks,
-    /- Suites: app=\$APP_OUTCOME api=\$API_OUTCOME mobile=\$MOBILE_OUTCOME/,
+    /^      - id: app-suite\n        name: [^\n]+\n        if: success\(\) \|\| failure\(\)\n        run: /m,
+    "app-suite must run unless the job was cancelled, so an earlier failure cannot skip it",
+  );
+  assert.match(
+    prChecks,
+    /^      - id: mobile-suite\n        name: [^\n]+\n        if: \(success\(\) \|\| failure\(\)\) && needs\.paths\.outputs\.mobile_tests == 'true'\n        run: /m,
+    "mobile-suite must run when mobile_tests is selected even after an earlier failure",
+  );
+  assert.match(
+    prChecks,
+    /- Suites: app=\$APP_OUTCOME mobile=\$MOBILE_OUTCOME/,
     "the summary must name each suite outcome so a skipped suite is distinguishable from a passed one",
   );
 });
@@ -293,6 +300,87 @@ test("iOS sources and generators request the macOS build", () => {
   ]) {
     assert.equal(classifyCiPaths([path]).ios, true, path);
   }
+  assert.equal(classifyCiPaths(["scripts/ci-paths.test.mjs"]).ios, false, "test-only ci-paths edits skip macOS");
+});
+
+test("scripts/run-tests.mjs triggers conformance only, not Windows or canary", () => {
+  const closures = {
+    conformance: new Set(["scripts/cross-environment.test.ts"]),
+    windows: new Set(["scripts/client-v1-conformance.test.mjs"]),
+    canary: new Set(["scripts/coven-automations-release-canary.ts"]),
+  };
+  assert.deepEqual(
+    selectValidationLanes(["scripts/run-tests.mjs"], { closures }),
+    { conformance: true, windows: false, canary: false, agentic: false },
+  );
+});
+
+test("frontend sub-lanes skip unrelated API, mobile, and bundle work while failing closed", () => {
+  const subClosures = {
+    api: new Set(["src/app/api/foo/route.ts", "src/lib/shared-api.ts"]),
+    mobile: new Set(["src/components/mobile-shell.tsx"]),
+    bundleScripts: new Set(["scripts/bundle-budget.mjs", "scripts/next-build.mjs"]),
+  };
+
+  assert.deepEqual(
+    selectFrontendSubLanes([".github/workflows/sync-runtimes.yml"], { frontend: true, subClosures }),
+    { api_tests: false, mobile_tests: false, frontend_bundle: false },
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["src/components/foo.test.ts"], { frontend: true, subClosures }),
+    { api_tests: false, mobile_tests: false, frontend_bundle: false },
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["scripts/unrelated-maintenance.mjs"], { frontend: true, subClosures }),
+    { api_tests: false, mobile_tests: false, frontend_bundle: false },
+  );
+  for (const file of ["scripts/bundle-budget.mjs", "scripts/sidecar-runtime-budget.json"]) {
+    assert.equal(
+      selectFrontendSubLanes([file], { frontend: true, subClosures }).frontend_bundle,
+      true,
+      file,
+    );
+  }
+  assert.deepEqual(
+    selectFrontendSubLanes(["src/components/desktop-only.tsx"], { frontend: true, subClosures }),
+    { api_tests: false, mobile_tests: false, frontend_bundle: true },
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["src/components/mobile-shell.tsx"], { frontend: true, subClosures }),
+    { api_tests: false, mobile_tests: true, frontend_bundle: true },
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["src/app/api/chat/send/route.ts"], { frontend: true, subClosures }),
+    { api_tests: true, mobile_tests: false, frontend_bundle: true },
+  );
+  for (const shared of ["package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", "scripts/ci-paths.mjs"]) {
+    assert.deepEqual(
+      selectFrontendSubLanes([shared], { frontend: true, subClosures }),
+      { api_tests: true, mobile_tests: true, frontend_bundle: true },
+      shared,
+    );
+  }
+  assert.equal(
+    selectFrontendSubLanes(["custom-root-config.ts"], { frontend: true, subClosures }).frontend_bundle,
+    true,
+    "unknown root files fail closed into frontend_bundle",
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["docs/x.md"], { frontend: false, full: true, subClosures }),
+    { api_tests: true, mobile_tests: true, frontend_bundle: true },
+    "ci:full enables every frontend sub-lane",
+  );
+  assert.deepEqual(
+    selectFrontendSubLanes(["docs/x.md"], { frontend: false, subClosures }),
+    { api_tests: false, mobile_tests: false, frontend_bundle: false },
+  );
+
+  const realSubs = frontendSubClosures();
+  for (const entry of BUNDLE_SCRIPT_ENTRIES) {
+    assert.ok(realSubs.bundleScripts.has(entry), `bundleScripts closure includes ${entry}`);
+  }
+  assert.ok(realSubs.api.size > 500, "api closure covers SUITES.api");
+  assert.ok(realSubs.mobile.size > 100, "mobile closure covers SUITES.mobile");
 });
 
 test("public client v1 changes run Cave API, E2E, and documentation validation", () => {
@@ -432,7 +520,7 @@ test("Select validation publishes the lane matrix and honours ci:full", () => {
   ]);
 
   for (const everything of [selectionOutputs(["docs/x.md"], { closures, full: true }), selectionOutputs(null, { closures })]) {
-    for (const key of ["frontend", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full", "phones"]) {
+    for (const key of ["frontend", "api_tests", "mobile_tests", "frontend_bundle", "rust", "e2e", "ios", "docs", "conformance", "windows", "canary", "agentic", "full", "phones"]) {
       assert.equal(everything[key], true, key);
     }
     assert.equal(everything.e2e_shards, "[1,2,3,4,5,6]");

@@ -6,6 +6,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PINNED_SESSIONS_KEY } from "@/lib/chat-session-prefs";
 import { sessionRailTitle } from "@/lib/session-rail-title";
+import { WorkspaceSurfacePreferencesProvider } from "@/lib/surface-preferences";
 
 const dragSignals = vi.hoisted(() => ({
   start: vi.fn(),
@@ -560,6 +561,46 @@ test("promoted Awaiting you rows keep open, split, row actions, PR badge, active
   expect(dragSignals.start).toHaveBeenCalledWith({ sessionId: session.id, title: railTitle });
   expect(dragSignals.end).toHaveBeenCalledTimes(1);
 
+  await act(async () => renderer.unmount());
+});
+
+test("consecutive chats from one project share a collapsible group", async () => {
+  // Newest first: two in /repo, one in /other, then /repo again.
+  const at = (minute: number) => `2026-08-05T19:${String(minute).padStart(2, "0")}:00.000Z`;
+  const chat = (id: string, root: string, minute: number) =>
+    ({ ...makeSession(), id, title: id, project_root: root, created_at: at(minute), updated_at: at(minute) });
+  const sessions = [chat("a1", "/repo", 50), chat("a2", "/repo", 40), chat("b1", "/other", 30), chat("a3", "/repo", 20)];
+  const props = { sessions, activeSessionId: "a2", onOpenSession: vi.fn(), onDeleteSession: async () => undefined };
+  const list = (next = props) => createElement(WorkspaceSurfacePreferencesProvider, null, createElement(SidebarChatsSection, next));
+  let renderer!: ReactTestRenderer;
+  await act(async () => { renderer = create(list()); });
+
+  const groups = () => renderer.root.findAll((node) => node.type === "li" && node.props.className === "cnav__project-group");
+  const titles = (group) => group.findAllByProps({ className: "cnav__thread-title" }).map((row) => row.props.title);
+  const toggle = (group) => group.find((node) => node.type === "button" && node.props.className?.includes("cnav__project-toggle"));
+  expect(groups().map(titles)).toEqual([["a1", "a2"], ["b1"], ["a3"]]);
+  expect(groups().map((group) => toggle(group).props["aria-expanded"])).toEqual([true, true, true]);
+
+  // Folding one run leaves the same project's other run open, and the folded
+  // run still says that it holds the open chat.
+  await act(async () => toggle(groups()[0]).props.onClick());
+  expect(groups().map(titles)).toEqual([[], ["b1"], ["a3"]]);
+  expect(toggle(groups()[0]).props["aria-expanded"]).toBe(false);
+  expect(groups()[0].props["data-holds-active"]).toBe(true);
+  expect(groups()[2].props["data-holds-active"]).toBeUndefined();
+
+  // Reordering keeps folded chats folded; a chat that is new to the run opens it.
+  await act(async () => { renderer.update(list({ ...props, sessions: [sessions[1], sessions[0], ...sessions.slice(2)] })); });
+  expect(groups().map(titles)).toEqual([[], ["b1"], ["a3"]]);
+  await act(async () => { renderer.update(list({ ...props, sessions: [chat("a0", "/repo", 55), ...sessions] })); });
+  expect(groups().map(titles)).toEqual([["a0", "a1", "a2"], ["b1"], ["a3"]]);
+
+  // The choice outlives the list, which unmounts whenever the rail closes.
+  await act(async () => renderer.unmount());
+  await act(async () => { renderer = create(list()); });
+  expect(groups().map(titles)).toEqual([[], ["b1"], ["a3"]]);
+  await act(async () => toggle(groups()[0]).props.onClick());
+  expect(groups().map(titles)).toEqual([["a1", "a2"], ["b1"], ["a3"]]);
   await act(async () => renderer.unmount());
 });
 

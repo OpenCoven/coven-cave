@@ -16,9 +16,10 @@ vi.mock("@/components/ui/live-region", () => ({
   }),
 }));
 vi.mock("@/components/ui/modal", () => ({
-  Modal: ({ children, footerActions }: { children: unknown; footerActions: unknown }) => (
+  Modal: ({ children, footerPills, footerActions }: { children: unknown; footerPills: unknown; footerActions: unknown }) => (
     <div>
       {children}
+      {footerPills}
       {footerActions}
     </div>
   ),
@@ -49,7 +50,7 @@ const legacy = {
 
 let renderer: ReactTestRenderer | null = null;
 
-function render(project, onConfirmRoot) {
+function render(project, onConfirmRoot, props = {}) {
   act(() => {
     renderer = create(
       <ProjectSettingsModal
@@ -57,6 +58,7 @@ function render(project, onConfirmRoot) {
         onClose={vi.fn()}
         onSaveRepoUrl={vi.fn(async () => true)}
         onConfirmRoot={onConfirmRoot}
+        {...props}
       />,
     );
   });
@@ -73,13 +75,20 @@ function button(root, label) {
   return root.root.find((node) => node.type === "button" && node.children.join("") === label);
 }
 
+let folder;
 beforeEach(() => {
   announcements.length = 0;
+  folder = { state: "unconfirmed", realpath: null };
+  vi.stubGlobal("fetch", async (url) => ({
+    ok: true, status: 200,
+    json: async () => (String(url).endsWith("/api/projects/proj-1") ? { ok: true, folder } : { ok: false }),
+  }));
 });
 
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+  vi.unstubAllGlobals();
 });
 
 test("an unconfirmed project explains the block and confirms its folder", async () => {
@@ -96,14 +105,24 @@ test("an unconfirmed project explains the block and confirms its folder", async 
   expect(announcements).toEqual([["Folder confirmed.", undefined]]);
 });
 
-test("a pinned project names the folder chats start in and offers a deliberate re-confirm", async () => {
+// #7130: re-confirming a folder that hasn't moved asked for Touch ID to approve
+// no change. The window checks instead; see project-folder-status.behavior.test.
+test("a pinned project in its place offers nothing to confirm; a moved one offers its new place", async () => {
+  folder = { state: "same", realpath: "/Volumes/Work/cave" };
+  const pinned = { ...legacy, rootRealpath: "/Volumes/Work/cave" };
   const onConfirmRoot = vi.fn(async () => ({ ok: true }));
-  const root = render({ ...legacy, rootRealpath: "/Volumes/Work/cave" }, onConfirmRoot);
+  const root = render(pinned, onConfirmRoot);
+  await act(async () => {});
   expect(text(root)).toContain("Folder confirmed");
-  expect(text(root)).toContain("/Volumes/Work/cave");
+  expect(root.root.findAll((node) => node.type === "button" && /^Confirm/.test(node.children.join("")))).toHaveLength(0);
 
+  act(() => renderer?.unmount());
+  folder = { state: "moved", realpath: "/Volumes/New/cave" };
+  const moved = render(pinned, onConfirmRoot);
+  await act(async () => {});
+  expect(text(moved)).toContain("/Volumes/New/cave");
   await act(async () => {
-    button(root, "Confirm again").props.onClick();
+    button(moved, "Confirm new place").props.onClick();
   });
   expect(onConfirmRoot).toHaveBeenCalledWith("proj-1");
 });
@@ -115,7 +134,8 @@ test("a folder that no longer exists fails with a repair, announced assertively"
     button(root, "Confirm folder").props.onClick();
   });
 
-  const message = "Couldn’t confirm the folder: it no longer exists. Choose the project’s folder again.";
+  // This window can't choose a folder, so the repair is one it can do.
+  const message = "There’s no folder at this path now. Put it back, or remove this project and add it from its new place.";
   expect(root.root.find((node) => node.props.role === "alert").children.join("")).toBe(message);
   expect(announcements).toEqual([[message, "assertive"]]);
 });
@@ -123,4 +143,48 @@ test("a folder that no longer exists fails with a repair, announced assertively"
 test("the row stays hidden when the surface wires no confirm handler", () => {
   const root = render(legacy, undefined);
   expect(text(root)).not.toContain("Folder not confirmed");
+});
+
+// Saving a new name updates the project while the sheet is open. The sheet
+// used to re-seed its fields then, so a repository save that failed next took
+// the typed repository with it.
+test("a repository that fails to save survives the rename that landed before it", async () => {
+  const onSaveRepoUrl = vi.fn(async () => false);
+  let root;
+  const props = {
+    onSaveRepoUrl,
+    onRename: vi.fn(async (_id, name) => {
+      root.update(element({ ...legacy, name }));
+      return true;
+    }),
+  };
+  const element = (project) => (
+    <ProjectSettingsModal project={project} onClose={vi.fn()} {...props} />
+  );
+  act(() => { root = renderer = create(element(legacy)); });
+  const inputs = () => root.root.findAllByType("input");
+  act(() => inputs()[0].props.onChange({ target: { value: "Cave two" }, currentTarget: { value: "Cave two" } }));
+  act(() => inputs()[1].props.onChange({ target: { value: "OpenCoven/cave" }, currentTarget: { value: "OpenCoven/cave" } }));
+  await act(async () => { await root.root.findByType("form").props.onSubmit({ preventDefault() {} }); });
+
+  expect(props.onRename).toHaveBeenCalledWith("proj-1", "Cave two");
+  expect(onSaveRepoUrl).toHaveBeenCalledWith("proj-1", "https://github.com/OpenCoven/cave");
+  expect(inputs()[1].props.value).toBe("OpenCoven/cave");
+  expect(text(root)).toContain("The new name is saved. Couldn’t save the repository link.");
+});
+
+test("Save changes waits for a change, and removal asks before it removes", async () => {
+  const onDelete = vi.fn(async () => true);
+  const root = render(legacy, undefined, { onRename: vi.fn(), onDelete });
+  expect(button(root, "Save changes").props.disabled).toBe(true);
+  expect(text(root)).not.toContain("Unsaved changes");
+  act(() => root.root.findAllByType("input")[0].props.onChange({ target: { value: "New" }, currentTarget: { value: "New" } }));
+  expect(button(root, "Save changes").props.disabled).toBe(false);
+  expect(text(root)).toContain("Unsaved changes");
+
+  await act(async () => { button(root, "Remove project").props.onClick(); });
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(text(root)).toContain("Remove Cave from Cave?");
+  await act(async () => { button(root, "Remove project").props.onClick(); });
+  expect(onDelete).toHaveBeenCalledWith("proj-1");
 });

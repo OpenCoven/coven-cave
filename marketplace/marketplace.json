@@ -2171,11 +2171,14 @@
         "path": "./plugins/slack"
       },
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "trust": "reference-local",
-      "roleAffinity": []
+      "roleAffinity": [],
+      "withdrawn": {
+        "reason": "Its publisher archived this server with a known data-leak flaw (CVE-2025-34072) that has no fixed release: a message the agent posts can leak private data through Slack link previews."
+      }
     },
     {
       "name": "postgres",
@@ -2186,11 +2189,15 @@
         "path": "./plugins/postgres"
       },
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "trust": "reference-local",
-      "roleAffinity": []
+      "roleAffinity": [],
+      "withdrawn": {
+        "reason": "Its publisher archived this server with a known flaw that has no fixed release: a crafted query can escape its read-only mode and change the database. Use DBHub instead.",
+        "replacement": "dbhub"
+      }
     },
     {
       "name": "sentry",

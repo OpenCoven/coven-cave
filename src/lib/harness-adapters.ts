@@ -172,6 +172,8 @@ const CURATED_ADAPTERS: CompatibilityAdapter[] = [
     versionArgs: ["--version"],
     installHint:
       "Install the Antigravity CLI from antigravity.google, run `agy` in a terminal to sign in, then verify with `agy models`. Cave launches it directly; in Cave it edits files only in granted folders and runs no shell commands.",
+    // Cave runs chat turns directly; the accepted registry entry (#6860)
+    // supplies the adapter manifest Coven uses for daemon surfaces.
     source: "bundled",
   },
   {
@@ -353,6 +355,11 @@ export function covenRunSupportsPermissionFlag(helpText: string): boolean {
 /** A separate contract; legacy unrestricted Full is never a substitute. */
 export function covenRunSupportsWriteScopeFlag(helpText: string): boolean {
   return typeof helpText === "string" && /(^|\s)--write-scope(?![\w-])/m.test(helpText);
+}
+
+/** Persistent multi-turn JSONL stdin streaming (`coven run --stream-json --stream-json-input`). */
+export function covenRunSupportsStreamJsonInputFlag(helpText: string): boolean {
+  return typeof helpText === "string" && /(^|\s)--stream-json-input(?![\w-])/m.test(helpText);
 }
 
 // Gated-forwarding probe for `coven run --add-dir <DIR>` (repeatable). Granted

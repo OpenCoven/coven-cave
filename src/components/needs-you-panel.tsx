@@ -143,7 +143,7 @@ export default function NeedsYouPanel({
       open={open}
       onOpenChange={setOpen}
       anchorRef={anchorRef}
-      placement="bottom-end"
+      placement="bottom-start"
       offset={8}
       // The header and footer stay put while the list scrolls under them —
       // the spec's sticky-chrome contract for this panel.

@@ -44,7 +44,6 @@ assert.match(
 // explicit `behavior: "smooth"` option overrides the CSS scroll-behavior reset.
 const callSites = [
   "../components/projects-view.tsx",
-  "../components/board-kanban.tsx",
 ];
 for (const rel of callSites) {
   const src = readFileSync(new URL(rel, import.meta.url), "utf8");

@@ -13,8 +13,10 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 import { isDirectRun } from "./direct-run.mjs";
+import { computeInputFingerprint, isPrebuildStepCurrent, markPrebuildStepCurrent } from "./prebuild-cache.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -154,8 +156,35 @@ export function generate() {
   };
 }
 
+function iconSubsetFingerprint() {
+  return computeInputFingerprint([
+    fileURLToPath(ICON_TSX_URL),
+    fileURLToPath(FAMILIAR_GLYPH_TS_URL),
+    fileURLToPath(import.meta.url),
+    require.resolve("@iconify-json/ph/package.json"),
+  ]);
+}
+
+function writeIfChanged(url, content) {
+  try {
+    if (readFileSync(url, "utf8") === content) return false;
+  } catch {
+    // Missing file — write below.
+  }
+  writeFileSync(url, content);
+  return true;
+}
+
 // CLI entry — write all generated collections (and hard-fail on unknown names).
 if (isDirectRun(import.meta.url)) {
+  const checkOnly = process.argv.includes("--check");
+  const force = process.argv.includes("--force");
+  const outputPaths = [SUBSET_URL, CARET_MASK_URL, GLYPH_URL, FAMILIAR_CORE_URL].map(fileURLToPath);
+  const fingerprint = !checkOnly ? iconSubsetFingerprint() : "";
+  if (!checkOnly && !force && isPrebuildStepCurrent("icon-subset", fingerprint, outputPaths)) {
+    console.log("✓ icon subsets already current");
+    process.exit(0);
+  }
   const {
     subset,
     missing,
@@ -170,13 +199,36 @@ if (isDirectRun(import.meta.url)) {
     console.error(`✗ ${allMissing.length} icon name(s) not found in Phosphor: ${allMissing.join(", ")}`);
     process.exit(1);
   }
-  writeFileSync(SUBSET_URL, serializeSubset(subset));
+  const subsetText = serializeSubset(subset);
+  const caretText = serializeCaretMask(subset);
+  const glyphsText = serializeSubset(glyphs);
+  const familiarCoreText = serializeSubset(familiarCore);
+  if (checkOnly) {
+    const checks = [
+      [SUBSET_URL, subsetText, "src/lib/ph-icons-subset.json"],
+      [CARET_MASK_URL, caretText, "public/icons/ph-caret-right.svg"],
+      [GLYPH_URL, glyphsText, "src/lib/ph-glyph-catalog.json"],
+      [FAMILIAR_CORE_URL, familiarCoreText, "src/lib/ph-familiar-core.json"],
+    ];
+    for (const [url, expected, label] of checks) {
+      let actual = "";
+      try { actual = readFileSync(url, "utf8"); } catch { /* missing */ }
+      if (actual !== expected) {
+        console.error(`✗ ${label} is stale; run node scripts/generate-icon-subset.mjs --force`);
+        process.exit(1);
+      }
+    }
+    console.log(`✓ icon subsets verified (${names.length} chrome, ${familiarCoreNames.length} startup, ${Object.keys(glyphs.icons).length} picker)`);
+    process.exit(0);
+  }
+  writeIfChanged(SUBSET_URL, subsetText);
   // CSS masks cannot mount the React Icon component.
-  writeFileSync(CARET_MASK_URL, serializeCaretMask(subset));
-  writeFileSync(GLYPH_URL, serializeSubset(glyphs));
-  writeFileSync(FAMILIAR_CORE_URL, serializeSubset(familiarCore));
-  const kb = (s) => (Buffer.byteLength(serializeSubset(s)) / 1024).toFixed(1);
-  console.log(`✓ ph-icons-subset.json:  ${names.length} chrome icons, ${kb(subset)} KB`);
-  console.log(`✓ ph-familiar-core.json: ${familiarCoreNames.length} startup glyphs, ${kb(familiarCore)} KB`);
-  console.log(`✓ ph-glyph-catalog.json: ${Object.keys(glyphs.icons).length} picker glyphs, ${kb(glyphs)} KB`);
+  writeIfChanged(CARET_MASK_URL, caretText);
+  writeIfChanged(GLYPH_URL, glyphsText);
+  writeIfChanged(FAMILIAR_CORE_URL, familiarCoreText);
+  markPrebuildStepCurrent("icon-subset", fingerprint);
+  const kb = (s) => (Buffer.byteLength(s) / 1024).toFixed(1);
+  console.log(`✓ ph-icons-subset.json:  ${names.length} chrome icons, ${kb(subsetText)} KB`);
+  console.log(`✓ ph-familiar-core.json: ${familiarCoreNames.length} startup glyphs, ${kb(familiarCoreText)} KB`);
+  console.log(`✓ ph-glyph-catalog.json: ${Object.keys(glyphs.icons).length} picker glyphs, ${kb(glyphsText)} KB`);
 }
