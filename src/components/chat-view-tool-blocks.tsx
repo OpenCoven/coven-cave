@@ -452,12 +452,13 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
     const stat = diffStat(inputDiff ?? "");
     const displayPath = targetPath ?? (action.target || tool.name);
     const several = action.paths.length + action.unnamedFiles > 1;
+    const fileList = action.paths.join(", ") + (action.unnamedFiles ? ` and ${action.unnamedFiles} more` : "");
     const base = several ? action.target : displayPath.split("/").pop() || displayPath;
     // Only a finished edit changed the file: until then, no counts and no undo.
     const proposed = tool.status !== "ok";
     return (
       <DisclosurePanel className="cave-tool-block cave-edit-card" data-default-collapsed="true" data-tool-category={visual.category} onOpenChange={mountBodyOnOpen}
-        actions={<EditCardActions targetFile={proposed || several ? null : targetFile} diff={inputDiff ?? ""} displayPath={several ? `${action.paths.join(", ")}${action.unnamedFiles ? ` and ${action.unnamedFiles} more` : ""}` : displayPath} />}
+        actions={<EditCardActions targetFile={proposed || several ? null : targetFile} diff={inputDiff ?? ""} displayPath={several ? fileList : displayPath} />}
         triggerProps={{ className: "cave-edit-card__summary" }} summary={<>
           <Icon name="ph:pencil-simple" width={16} className="cave-edit-card__icon" aria-hidden />
           <span className="cave-edit-card__body">

@@ -52,8 +52,13 @@ assert.match(
 );
 assert.match(
   source,
-  /<EditCardActions targetFile=\{proposed \|\| several \? null : targetFile\} diff=\{inputDiff \?\? ""\} displayPath=\{several \? action\.paths\.join\(", "\) : displayPath\} \/>/,
+  /<EditCardActions targetFile=\{proposed \|\| several \? null : targetFile\} diff=\{inputDiff \?\? ""\} displayPath=\{several \? fileList : displayPath\} \/>/,
   "edit-card actions render unconditionally (Review works without an absolute target path); an edit that never landed, or spans files, offers no Undo",
+);
+assert.match(
+  source,
+  /const several = action\.paths\.length \+ action\.unnamedFiles > 1;\s*const fileList = action\.paths\.join\(", "\) \+ \(action\.unnamedFiles \?/,
+  "an edit across files lists them, and counts the ones a shortened input can't name",
 );
 assert.match(
   source,
