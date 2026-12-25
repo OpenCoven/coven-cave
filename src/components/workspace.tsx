@@ -23,6 +23,7 @@ import {
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import type { ChatRouterHandle } from "@/components/chat-router";
 import type { ChatBrowseScope } from "@/lib/chat-browse-scope";
+import { savePinsMissingFrom } from "@/lib/chat-session-prefs";
 import {
   isWorkspaceMode,
   MODE_ALIASES,
@@ -45,22 +46,9 @@ import {
   readSplitPageParam,
   readSplitSideParam,
 } from "@/lib/workspace-url-state";
-import {
-  canMoveWorkspaceNavigation,
-  createWorkspaceNavigationHistory,
-  moveWorkspaceNavigation,
-  pushWorkspaceNavigation,
-  replaceWorkspaceNavigation,
-  restoreWorkspaceNavigation,
-  type WorkspaceNavigationHistory,
-} from "@/lib/workspace-navigation-history";
-import {
-  CHAT_SESSION_LEVEL,
-  canMoveSurfaceHistory,
-  moveSurfaceHistory,
-  subscribeSurfaceHistory,
-  surfaceHistoryGateOpen,
-} from "@/lib/surface-history";
+import { navigationHistory } from "@/lib/surface-history";
+import type { NavigationPlace } from "@/lib/navigation-history";
+import { replaceHistoryUrl } from "@/lib/history-url";
 import { useOverlayHistory, useTrackedSurfaceValue } from "@/lib/use-surface-history";
 import { PaletteTaskAssignment, type AssignmentDraft } from "@/components/palette-task-assignment";
 import type { PaletteIntent } from "@/components/command-palette";
@@ -296,6 +284,7 @@ import {
   enqueueBrowserNavigation,
   type BrowserNavigationRequest,
 } from "@/lib/browser-navigation-queue";
+import { parseSafeHttpUrl } from "@/lib/url-safety";
 import { isRenderablePreviewUrl } from "@/lib/preview-url";
 import {
   addSecondaryWorkspaceTile,
@@ -423,6 +412,16 @@ async function fetchFamiliarsRoster(): Promise<
     return { ok: true, familiars: (json.familiars ?? []) as Familiar[] };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "fetch failed" };
+  }
+}
+
+/** Run something with a flag up. Outside the component, which React compiles. */
+function withFlag(flag: { current: boolean }, run: () => void): void {
+  flag.current = true;
+  try {
+    run();
+  } finally {
+    flag.current = false;
   }
 }
 
@@ -755,6 +754,7 @@ export function Workspace() {
   } = useProjects({ familiarId: projectGateCandidateFamiliarId });
   const [familiarsError, setFamiliarsError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  useEffect(() => savePinsMissingFrom(sessions), [sessions]);
   // Refs for listeners — sessions repoll every 4s; listeners should not
   // resubscribe on every poll tick.
   const sessionsRef = useRef(sessions);
@@ -835,23 +835,12 @@ export function Workspace() {
     primaryPaneRequestRef.current = primaryPaneRequest;
   }, [primaryPaneRequest]);
   const modeRef = useRef<CaveMode>("chat");
+  // Set while history is putting a place back on screen, so that showing it is
+  // not mistaken for a move.
   const navigationRestoreRef = useRef(false);
-  const suppressInitialChatHistoryPushRef = useRef(false);
-  const initialNavigationHistory = createWorkspaceNavigationHistory<CaveMode>("chat");
-  const navigationHistoryRef = useRef(initialNavigationHistory);
-  const [navigationHistory, setNavigationHistory] = useState(initialNavigationHistory);
-  // Chat hashes retain browser-addressable URLs, but the workspace only asks
-  // the browser to traverse entries that it recorded. A direct `#chat-…`
-  // launch therefore never walks out into unrelated webview history.
-  const initialChatNavigationHistory = createWorkspaceNavigationHistory<string | null>(null);
-  const chatNavigationHistoryRef = useRef(initialChatNavigationHistory);
-  const [chatNavigationHistory, setChatNavigationHistory] = useState(initialChatNavigationHistory);
-  const publishChatNavigationHistory = useCallback((next: WorkspaceNavigationHistory<string | null>) => {
-    if (chatNavigationHistoryRef.current === next) return;
-    chatNavigationHistoryRef.current = next;
-    setChatNavigationHistory(next);
-  }, []);
-  const pendingChatNavigationDirectionRef = useRef<number | null>(null);
+  // The chat a request is about to open. The place then names it from the
+  // start, so opening a chat from another page is one step back, not two.
+  const openingChatRef = useRef<string | null>(null);
   const chatHashRestoredForCurrentModeRef = useRef(false);
   const commitMode = useCallback((next: CaveMode, historyDestination: CaveMode = next) => {
     primaryPaneRequestRef.current = null;
@@ -864,14 +853,12 @@ export function Workspace() {
     // intent in the history entry so Back/Forward can replay the selection,
     // rather than only restoring the containing surface.
     if (navigationRestoreRef.current) return;
-    if (next === "chat" && suppressInitialChatHistoryPushRef.current) {
-      suppressInitialChatHistoryPushRef.current = false;
-      return;
-    }
-    const updated = pushWorkspaceNavigation(navigationHistoryRef.current, historyDestination);
-    if (updated === navigationHistoryRef.current) return;
-    navigationHistoryRef.current = updated;
-    setNavigationHistory(updated);
+    const history = navigationHistory();
+    const from = history.current();
+    const item = historyDestination !== "chat"
+      ? null
+      : openingChatRef.current ?? (from.page === "chat" ? from.item : null);
+    history.visit(historyDestination, item);
   }, []);
   // Which tab the Grimoire surface shows. Lifted here so the Journal nav row can
   // route straight into Grimoire's Journal tab (see the setMode `journal` branch)
@@ -956,20 +943,11 @@ export function Workspace() {
     }
     commitMode(next);
   }, [commitMode, setGrimoireView]);
-  const navigateWorkspaceHistory = useCallback((direction: -1 | 1) => {
-    const current = navigationHistoryRef.current;
-    const updated = moveWorkspaceNavigation(current, direction);
-    if (updated === current) return;
-    navigationRestoreRef.current = true;
-    navigationHistoryRef.current = updated;
-    setNavigationHistory(updated);
-    setMode(updated.entries[updated.index]);
-    navigationRestoreRef.current = false;
-  }, [setMode]);
   const selectGrimoireViewTracked = useTrackedSurfaceValue<"docs" | "graph" | "journal">({
     id: "grimoire:view",
     value: grimoireView,
     onRestore: setGrimoireView,
+    active: mode === "grimoire",
   });
   const selectGrimoireView = useCallback((next: "docs" | "graph" | "journal") => {
     // Docs and Journal are navigation destinations, not merely transient
@@ -981,8 +959,7 @@ export function Workspace() {
     // inside the surface used to record nothing. Record on the view level
     // exactly when the mode funnel will not, or one click costs two Back
     // presses.
-    const history = navigationHistoryRef.current;
-    const entry = history.entries[history.index];
+    const entry = navigationHistory().current().page;
     const modeWillRecord =
       next === "journal" ? entry !== "journal" : next === "docs" ? entry !== "grimoire" : false;
     if (next === "journal") {
@@ -994,14 +971,6 @@ export function Workspace() {
     else selectGrimoireViewTracked(next);
     if (next === "docs") setMode("grimoire");
   }, [setMode, setGrimoireView, selectGrimoireViewTracked]);
-  // Surfaces register their own levels, so whether Back is available depends on
-  // state the Workspace does not hold. Subscribe rather than derive, and fall
-  // back to false on the server where no surface has mounted.
-  const surfaceCanGoBack = useSyncExternalStore(
-    subscribeSurfaceHistory,
-    () => canMoveSurfaceHistory(-1),
-    () => false,
-  );
   // The active coven run, for the status bar's pill. GroupChatView lives three
   // layers down inside ChatSurface; subscribing here keeps ChatSurface out of a
   // relay role it has no stake in. Empty on the server, where no coven mounts.
@@ -1010,69 +979,6 @@ export function Workspace() {
     covenRunPillSnapshot,
     covenRunPillServerSnapshot,
   );
-  const surfaceCanGoForward = useSyncExternalStore(
-    subscribeSurfaceHistory,
-    () => canMoveSurfaceHistory(1),
-    () => false,
-  );
-  const chatSessionLevelOpen = useSyncExternalStore(
-    subscribeSurfaceHistory,
-    () => surfaceHistoryGateOpen(CHAT_SESSION_LEVEL),
-    () => true,
-  );
-  const moveChatNavigation = useCallback((direction: -1 | 1) => {
-    // Chat's scope gates this: the session trail is only what the user sees
-    // in the chat list, not in Group.
-    if (!surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)) return false;
-    if (modeRef.current !== "chat" || !canMoveWorkspaceNavigation(chatNavigationHistoryRef.current, direction)) return false;
-    const current = chatNavigationHistoryRef.current;
-    const updated = moveWorkspaceNavigation(current, direction);
-    const offset = updated.index - current.index;
-    if (offset === 0) return false;
-    pendingChatNavigationDirectionRef.current = offset;
-    window.history.go(offset);
-    return true;
-  }, []);
-  // Back steps up exactly one level, deepest first: the chat session stack,
-  // then any in-surface level a surface registered (the Familiar page's
-  // sections, leaving Group in Chat), then the mode. Without the middle step,
-  // Back from a section left the whole surface instead of returning to the
-  // previous one.
-  const goBack = useCallback(() => {
-    // The chat stack is browser-backed for shareable hashes, but never lets a
-    // direct deep link (which has no app-owned predecessor) escape the app.
-    if (moveChatNavigation(-1)) return;
-    if (moveSurfaceHistory(-1)) return;
-    navigateWorkspaceHistory(-1);
-  }, [moveChatNavigation, navigateWorkspaceHistory]);
-  const goForward = useCallback(() => {
-    if (moveChatNavigation(1)) return;
-    if (moveSurfaceHistory(1)) return;
-    navigateWorkspaceHistory(1);
-  }, [moveChatNavigation, navigateWorkspaceHistory]);
-  useEffect(() => {
-    const onChatHistoryPush = () => {
-      publishChatNavigationHistory(pushWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash()));
-    };
-    const onChatHistoryReplace = () => {
-      publishChatNavigationHistory(replaceWorkspaceNavigation(chatNavigationHistoryRef.current, readChatHash()));
-    };
-    window.addEventListener("cave:chat-history-push", onChatHistoryPush);
-    window.addEventListener("cave:chat-history-replace", onChatHistoryReplace);
-    // A shared chat link has no app-owned predecessor. Seed it at its current
-    // hash instead of treating the browser entry before the link as Back.
-    const initialChatId = readChatHash();
-    if (initialChatId) {
-      suppressInitialChatHistoryPushRef.current = true;
-      navigationHistoryRef.current = createWorkspaceNavigationHistory<CaveMode>("chat");
-      setNavigationHistory(navigationHistoryRef.current);
-      publishChatNavigationHistory(createWorkspaceNavigationHistory(initialChatId));
-    }
-    return () => {
-      window.removeEventListener("cave:chat-history-push", onChatHistoryPush);
-      window.removeEventListener("cave:chat-history-replace", onChatHistoryReplace);
-    };
-  }, [publishChatNavigationHistory]);
   useEffect(() => {
     const onChatAttentionClear = (event: Event) => {
       const detail = attentionClearFromEvent(event);
@@ -1240,9 +1146,10 @@ export function Workspace() {
   useLayoutEffect(() => {
     activeChatSessionIdRef.current = activeChatSessionId;
   }, [activeChatSessionId]);
-  const openPreviewBeside = useCallback((url: string) => {
+  const openChatLinkBeside = useCallback((url: string) => {
     const previewUrl = url.trim();
-    if (!isRenderablePreviewUrl(previewUrl)) return;
+    const parsed = parseSafeHttpUrl(previewUrl);
+    if (!parsed || parsed.username || parsed.password) return;
     browserNavigationIdRef.current += 1;
     const request = { id: browserNavigationIdRef.current, url: previewUrl };
     setBrowserNavigationQueue((queue) => enqueueBrowserNavigation(queue, request));
@@ -1256,6 +1163,9 @@ export function Workspace() {
     }
     shellRef.current?.dismissNavMobile();
   }, [addSplitTarget]);
+  const openPreviewBeside = useCallback((url: string) => {
+    if (isRenderablePreviewUrl(url)) openChatLinkBeside(url);
+  }, [openChatLinkBeside]);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   // Who opened the setup dialog (#5982); decides whether closing it redirects.
   const onboardingOriginRef = useRef<SetupOpenOrigin>("surface");
@@ -1718,7 +1628,8 @@ export function Workspace() {
     const secondary = splitTarget
       ? normalizeWorkspacePaneRequest("workspace-secondary-link", splitTarget)
       : null;
-    if (primary && target && !executionOwnerLink) {
+    // Returning to a place wins over the address that first opened this page.
+    if (primary && target && !executionOwnerLink && !navigationHistory().isReturning()) {
       if (target === "groupchat" && secondary?.pageId === "chat" && secondary.variant === "default") {
         // Keep the Group variant in the primary pane when the other pane is
         // ordinary Chat, including when a legacy Home pane resolves to it.
@@ -1747,7 +1658,7 @@ export function Workspace() {
   // URLs): GrimoireView reads its hash on mount, so it only needs the mode
   // switch here (cave-aka2).
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || navigationHistory().isReturning()) return;
     if (/^#card-/.test(window.location.hash)) setMode("board");
     else if (window.location.hash.startsWith("#grimoire:")) setMode("grimoire");
   }, []);
@@ -2835,10 +2746,10 @@ export function Workspace() {
       ...(findQuery ? { findQuery } : {}),
       nonce: Date.now(),
     });
+    openingChatRef.current = sessionId;
     setMode("chat");
+    openingChatRef.current = null;
   }, [setMode]);
-
-
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3455,6 +3366,10 @@ export function Workspace() {
   // conversation endpoint before giving up; only a 404 clears the hash
   // (#5563). A newer navigation supersedes a lookup still in flight.
   const chatHashResolveSeqRef = useRef(0);
+  // Rooms none of the selected familiars can enter. Set once their roles load.
+  const roomClosedRef = useRef<(page: string) => boolean>(() => false);
+  // Chats known to be deleted, so Back and Forward pass over them.
+  const goneChatsRef = useRef(new Set<string>());
   const openChatHashTarget = useCallback((sid: string, onSettled?: () => void) => {
     const seq = ++chatHashResolveSeqRef.current;
     const listed = sessionsRef.current.find((session) => session.id === sid);
@@ -3467,14 +3382,77 @@ export function Workspace() {
       onSettled?.(); // even when superseded, so a takeover never sticks
       if (seq !== chatHashResolveSeqRef.current) return;
       if (readChatHash() !== sid) return; // the user navigated elsewhere meanwhile
-      if (resolution.kind === "open") {
-        openFamiliarSession(sid, resolution.familiarId);
+      const history = navigationHistory();
+      const returning = history.isReturning() && history.current().item === sid;
+      // A link to a chat without access opens it, to say so. Back passes over it.
+      if (resolution.kind === "open" || (resolution.kind === "denied" && !returning)) {
+        openFamiliarSession(sid, resolution.kind === "open" ? resolution.familiarId : null);
         return;
       }
       clearChatHash();
-      showFamiliarChatList();
+      if (resolution.kind === "missing") goneChatsRef.current.add(sid);
+      if (returning) history.missing();
+      else showFamiliarChatList();
     });
   }, [openFamiliarSession, showFamiliarChatList]);
+
+  // Put a place from history back on screen: the arrows, the browser's own
+  // Back, and a return from Settings or a reload all come through here.
+  const showPlace = useCallback((place: NavigationPlace) => {
+    withFlag(navigationRestoreRef, () => {
+      const sid = place.page === "chat" ? place.item : null;
+      pendingChatDeepLinkRef.current = null;
+      setChatDeepLinkPending(false);
+      if (sid) {
+        // The address first, so the chat router finds it already in place.
+        replaceHistoryUrl(`${window.location.pathname}${window.location.search}#chat-${encodeURIComponent(sid)}`);
+        chatHashRestoredForCurrentModeRef.current = true;
+        setMode("chat");
+        if (sessionsLoadedRef.current || sessionsRef.current.some((session) => session.id === sid)) {
+          openChatHashTarget(sid);
+        } else {
+          // "Opening chat…" stays up until the chat list arrives.
+          pendingChatDeepLinkRef.current = sid;
+          setChatDeepLinkPending(true);
+        }
+      } else if (place.page === "chat" && modeRef.current === "chat") {
+        clearChatHash();
+        showFamiliarChatList();
+      } else {
+        clearChatHash();
+        setMode(place.page as CaveMode);
+      }
+    });
+  }, [openChatHashTarget, setMode, showFamiliarChatList]);
+  // Join this window's history. A return from Settings or a reload goes back to
+  // its place; a link lands without adding a step.
+  const joinedHistoryRef = useRef(false);
+  useEffect(() => {
+    const history = navigationHistory();
+    const leave = history.setNavigator({
+      show: showPlace,
+      exists: (place) => {
+        if (place.item && (goneChatsRef.current.has(place.item) || locallyDeletedSessionIdsRef.current.has(place.item))) return false;
+        return !roomClosedRef.current(place.page);
+      },
+      // `/#chat-<id>` followed from inside the workspace. Other hashes belong
+      // to their own page: showing the chat list for `#card-<id>` would undo
+      // the switch to Tasks that came with it.
+      linked: () => {
+        const sid = readChatHash();
+        if (!sid || history.current().item === sid) return;
+        history.visit("chat", sid);
+        openChatHashTarget(sid);
+      },
+    });
+    if (!joinedHistoryRef.current) {
+      joinedHistoryRef.current = true;
+      const sid = readChatHash();
+      if (history.isReturning()) showPlace(history.current());
+      else if (sid) history.visit("chat", sid);
+    }
+    return leave;
+  }, [openChatHashTarget, showPlace]);
 
   // Mount-time deep-link restore: sessions load async (/api/sessions/list),
   // so hold the `#chat-<sessionId>` target until the first fetch settles,
@@ -3507,54 +3485,13 @@ export function Workspace() {
     openChatHashTarget(sid);
   }, [mode, sessionsLoaded, openChatHashTarget]);
 
-  // Browser Back/Forward between list ↔ chat (and chat ↔ chat). Only acts on
-  // chat hashes — board `#card-` keeps its own listener.
-  useEffect(() => {
-    const onPopState = () => {
-      const sid = readChatHash();
-      const expectedDirection = pendingChatNavigationDirectionRef.current;
-      pendingChatNavigationDirectionRef.current = null;
-      const chatEntry = sid ?? null;
-      publishChatNavigationHistory(restoreWorkspaceNavigation(chatNavigationHistoryRef.current, chatEntry, expectedDirection));
-      if (sid) {
-        if (!sessionsLoadedRef.current && !sessionsRef.current.some((s) => s.id === sid)) {
-          pendingChatDeepLinkRef.current = sid;
-          // Show the "Opening chat…" takeover while sessions settle, matching the
-          // mount-restore path; the deep-link resolver clears it on found/stale.
-          setChatDeepLinkPending(true);
-          return;
-        }
-        // Back/Forward to another familiar's chat misses the scoped list;
-        // openChatHashTarget resolves it instead of dropping the entry.
-        openChatHashTarget(sid);
-        return;
-      }
-      // Popped back out of a chat entry to the root (empty hash) → show the
-      // list. A *non-empty* hash belongs to another surface's deep link — the
-      // `#card-<id>` the task chip writes, or `#memory:` — and
-      // that surface owns its own mode switch. Bouncing to the chat list here
-      // would hijack such navigation: writing `#card-<id>` synchronously fires
-      // this handler while `mode` is still "chat" (the intent's setMode("board")
-      // hasn't committed yet), so an unconditional showFamiliarChatList() clobbers
-      // the board switch in the same render batch and strands the user on the
-      // chat list. Gating on the empty hash leaves cross-surface deep links to
-      // their owners while preserving genuine Back-to-list.
-      if (modeRef.current === "chat" && !window.location.hash) {
-        showFamiliarChatList();
-      }
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, [openChatHashTarget, publishChatNavigationHistory, showFamiliarChatList]);
-
   // Leaving the chat surface invalidates a chat hash — clear it in place
   // (replace, not push) so a reload restores the surface the user actually
   // sees. Skip while the mount-time deep link is still awaiting sessions.
   useEffect(() => {
     if (mode === "chat" || pendingChatDeepLinkRef.current) return;
     clearChatHash();
-    publishChatNavigationHistory(createWorkspaceNavigationHistory(null));
-  }, [mode, publishChatNavigationHistory]);
+  }, [mode]);
 
   const openToastTarget = useCallback((toast: Toast) => {
     setToasts((prev) => prev.filter((t) => t.id !== toast.id));
@@ -4052,6 +3989,9 @@ export function Workspace() {
       window.removeEventListener("hashchange", openPendingBrowserUrl);
     };
   }, [openUrlInAppBrowser]);
+  // Last of the effects that read how this page was opened: from here on, a
+  // change of page is a move.
+  useEffect(() => navigationHistory().settled(), []);
 
   // Page modes currently open as split tiles — the sidebar marks their rows
   // "open in split" so the active highlight stays honest after drag-to-split
@@ -4169,6 +4109,25 @@ export function Workspace() {
   // SidebarMinimal and the chat rail, so the sidebar's identity changed under
   // the user and the chat list existed only inside the Code room. The chat list
   // is now a permanent collapsible section inside SidebarMinimal (cave-fh9so).
+  const roomClosed = (page: string) => {
+    const room = page === "github" ? roleSurfaceMode(CODE_SURFACE_ID) : page;
+    const surfaceId = isRoleSurfaceMode(room) ? parseRoleSurfaceMode(room) : null;
+    return Boolean(surfaceId) && familiarsLoaded && roleSurfaceSession.rolesLoaded
+      && !roleSurfaceSession.surfaceFamiliarIds[surfaceId!]?.length;
+  };
+  useLayoutEffect(() => {
+    roomClosedRef.current = roomClosed;
+  });
+  // After a reload the roles arrive later than the room does. Only then: a
+  // change of familiar in an open room must not move the person elsewhere.
+  const rolesArrived = familiarsLoaded && roleSurfaceSession.rolesLoaded;
+  const rolesArrivedBeforeRef = useRef(false);
+  useEffect(() => {
+    if (!rolesArrived || rolesArrivedBeforeRef.current) return;
+    rolesArrivedBeforeRef.current = true;
+    if (roomClosedRef.current(modeRef.current)) navigationHistory().missing();
+  }, [rolesArrived]);
+
   const contextualNav = sidebar;
 
   // renderSurface maps a workspace mode to its surface element. Extracted so the
@@ -4262,14 +4221,7 @@ export function Workspace() {
         onSessionsChanged={loadSessions}
         onSessionsDeleted={handleSessionsDeleted}
         onOpenTask={(cardId) => onPaletteIntent({ kind: "focus-card", cardId })}
-        // Dismiss the mobile nav BEFORE handing off to the in-app browser. The
-        // retired chat sidebar wrapped this the same way; when its thread list
-        // moved into the surface the wrapper was dropped, which left a PR-badge
-        // tap on mobile opening the browser behind an still-open drawer.
-        onOpenUrl={(url) => {
-          shellRef.current?.dismissNavMobile();
-          openUrlInApp(url);
-        }}
+        onOpenUrl={openChatLinkBeside}
         onOpenPreview={openPreviewBeside}
         initialScope={variant === "group" ? "coven" : "conversation"}
         scopeHistoryId={instanceId ? `chat:scope:${instanceId}` : undefined}
@@ -4411,6 +4363,12 @@ export function Workspace() {
         active={browserVisible}
         navigationRequest={browserNavigationQueue[0] ?? null}
         onNavigationConsumed={acknowledgeBrowserNavigation}
+        onOpenDedicated={splitTargets.some((tile) => tile.instanceId === instanceId)
+          ? (url) => {
+              closeSplit();
+              openUrlInAppBrowser(url);
+            }
+          : undefined}
       />
     ) : mode === "canvas" ? (
       <div className="flex min-h-0 min-w-0 flex-1">
@@ -4673,6 +4631,7 @@ export function Workspace() {
     .map((request) => ({
       id: workspacePaneRequestKey(request),
       title: splitTargetTitle(request),
+      activationRequest: request.pageId === "browser" ? browserNavigationQueue[0]?.id : undefined,
       content: renderPaneRequest(request, () => closeSplitTile(workspacePaneRequestKey(request))),
     }))
     .filter((tile) => tile.content != null);
@@ -4726,20 +4685,6 @@ export function Workspace() {
         defaultOpenNavWidth={primaryStatusPageId === "surface:code" || primaryStatusPageId === "code" ? 220 : undefined}
         ref={shellRef}
         onOpenSearch={openPalette}
-        historyNavigation={{
-          // Mirror goBack/goForward exactly, gate included — a button enabled
-          // for a stack the traversal then refuses reads as a dead control.
-          canGoBack:
-            (chatSessionLevelOpen && canMoveWorkspaceNavigation(chatNavigationHistory, -1)) ||
-            surfaceCanGoBack ||
-            canMoveWorkspaceNavigation(navigationHistory, -1),
-          canGoForward:
-            (chatSessionLevelOpen && canMoveWorkspaceNavigation(chatNavigationHistory, 1)) ||
-            surfaceCanGoForward ||
-            canMoveWorkspaceNavigation(navigationHistory, 1),
-          goBack,
-          goForward,
-        }}
         mobileTabs={mobileTabs}
         // Drag-to-split: a sidebar page dropped into the main area opens beside
         // the current surface, resizable with desktop-style snapping.

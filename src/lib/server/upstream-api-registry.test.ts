@@ -86,6 +86,7 @@ const CALL_BOUNDARIES: Record<string, { args: string[]; reason: string }> = {
   "src/lib/github-item-fetch.ts": { args: ["url"], reason: "browser reads Cave GitHub item proxy" },
   "src/lib/use-github-pr.ts": { args: ["url"], reason: "browser reads Cave PR proxy" },
   "src/lib/session-changes-api.ts": { args: ['changesUrl(projectRoot, { checkpoints: "1" })', 'changesUrl(projectRoot, { branches: "1" })', 'changesUrl(projectRoot, { path: filePath })'], reason: "browser Cave project session-change routes" },
+  "src/lib/staged-changes-api.ts": { args: ["url"], reason: "browser Cave /api/changes staging and commit requests" },
   "src/lib/composer-add-menu-data.ts": { args: ["url"], reason: "browser composer menu resources from Cave" },
   "src/lib/executor-status.ts": { args: ["url"], reason: "Coven executor peer health protocol, separate from third-party providers" },
   "src/lib/grok-compatibility.ts": { args: ["url"], reason: "injected signed-schema transport; production wrapper is runtime-compatibility-registry" },

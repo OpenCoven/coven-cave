@@ -1,47 +1,90 @@
 /* Settings are a focused editor inside Familiar, with one scroll owner. */
 .familiar-tab__settings {
-  display: grid;
-  grid-template-columns: calc(10 * var(--space-4)) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
   min-height: 0;
   flex: 1;
   padding-bottom: 0;
 }
-.familiar-settings-nav { align-self: start; background: var(--bg-raised); padding: var(--space-2); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.familiar-settings-nav__label { padding: var(--space-1) var(--space-2); color: var(--text-muted); font-size: var(--text-xs); }
-.familiar-settings-nav__tabs [role="tab"] { width: 100%; justify-content: flex-start; text-align: start; border-radius: var(--radius-control); }
-.familiar-settings-nav__tabs [aria-selected="true"] { background: color-mix(in srgb, var(--accent-presence) 10%, var(--bg-raised)); font-weight: 600; }
-.familiar-settings-nav__wide [role="tab"] { min-height: var(--touch-target); }
-.familiar-settings-nav__compact { display: none; }
-.familiar-settings-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.familiar-settings-content__heading { flex: none; padding: 0 0 var(--space-4); border-bottom: 1px solid var(--border-hairline); }
-.familiar-settings-content__title { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
-.familiar-settings-content__scope { color: var(--text-secondary); border: 1px solid var(--border-hairline); padding: 0 var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); overflow-wrap: anywhere; max-width: 100%; }
-.familiar-settings-content__heading h3 { font-family: var(--font-serif); font-size: var(--text-xl); color: var(--text-primary); }
-.familiar-settings-content__heading p { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
-.familiar-settings-content .familiar-tab__settings-body { flex: 1; min-width: 0; min-height: 0; padding: var(--space-4) 0; overflow-y: auto; scrollbar-gutter: stable; }
+
+/* The crown rests in the pane's corner, behind every section, in the text
+   color. The page draws it once; the sections pass over it. */
+.familiar-tab__main { position: relative; }
+.familiar-tab__main > :not(.familiar-studio-crown-field) { position: relative; z-index: 1; }
+.familiar-studio-crown-field { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.familiar-studio-crown {
+  position: absolute; right: -5cqi; bottom: -4cqi; width: clamp(240px, 44cqi, 620px); height: auto;
+  color: var(--text-primary); opacity: 0.045; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top left, black 20%, transparent 92%);
+  mask-image: linear-gradient(to top left, black 20%, transparent 92%);
+}
+.familiar-studio-head, .familiar-tab__settings > .familiar-tab__settings-body { position: relative; z-index: 1; }
+
+/* Heading at the start, sections at the end, on one line. */
+.familiar-studio-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-6); min-width: 0; }
+.familiar-studio-head__title { min-width: 0; }
+.familiar-studio-head__title h3 { font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: 500; line-height: 1.15; color: var(--text-primary); }
+.familiar-studio-head__title p { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); text-wrap: pretty; overflow-wrap: anywhere; }
+.familiar-studio-bar[role="tablist"] {
+  flex: none; gap: 0; height: auto; padding: var(--space-1);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--bg-sunken) 70%, transparent);
+  box-shadow: var(--studio-shadow);
+}
+.familiar-studio-bar > [role="tab"] { height: auto; min-height: 30px; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-sm); }
+.familiar-studio-bar > [role="tab"]::after { display: none; }
+.familiar-studio-bar > [role="tab"] svg { width: 15px; height: 15px; flex: none; }
+.familiar-studio-bar > [role="tab"][aria-selected="true"] svg { color: var(--accent-presence); }
+@media (pointer: coarse) { .familiar-studio-bar > [role="tab"] { min-height: var(--touch-target); min-width: var(--touch-target); } }
+
+.familiar-tab__settings .familiar-tab__settings-body {
+  flex: 1; min-width: 0; min-height: 0; margin-right: calc(-1 * var(--space-1)); padding: 0 var(--space-1) var(--space-6) 0;
+  overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin;
+}
+
+/* One card for every section: a raised step, one hairline, a soft shadow. It
+   lets a little of the crown through, so the page reads as layers. */
+.familiar-studio-card, .familiar-studio-brain__card {
+  min-width: 0; padding: var(--space-5);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-panel);
+  background: var(--studio-card-ground);
+  box-shadow: var(--studio-shadow), inset 0 1px 0 color-mix(in oklch, var(--text-primary) 4%, transparent);
+}
+.familiar-studio-card__title { margin: 0; font-size: var(--text-md); font-weight: 600; color: var(--text-primary); }
+.familiar-studio-card__hint { margin: var(--space-1) 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+
+/* Two balanced columns once the pane has room for both. */
+.familiar-studio-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.familiar-studio-columns > * { min-width: 0; }
+@container (min-width: 860px) { .familiar-studio-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .familiar-settings-panel { min-width: 0; }
 .familiar-settings-panel[hidden], .familiar-settings-disclosure__body[hidden] { display: none; }
-.familiar-settings-panel .familiar-studio-identity { max-width: 72ch; }
-.familiar-settings-disclosure { margin-block-start: var(--space-2); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); background: var(--bg-raised); }
-.familiar-settings-disclosure .familiar-settings-disclosure__trigger { height: auto; white-space: normal; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: var(--touch-target); padding: var(--space-3); text-align: left; border-radius: var(--radius-control); }
-.familiar-settings-disclosure__trigger:hover { color: var(--text-primary); }
-.familiar-settings-disclosure__trigger > span { min-width: 0; }
+/* The optional editors are rows of one card, parted by a hairline. */
+.familiar-settings-disclosures { padding: var(--space-2); }
+.familiar-settings-disclosure + .familiar-settings-disclosure { border-top: 1px solid var(--border-hairline); }
+.familiar-settings-disclosure .familiar-settings-disclosure__trigger { height: auto; white-space: normal; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: var(--touch-target); padding: var(--space-3); text-align: left; border: 0; border-radius: var(--radius-card); background: transparent; }
+.familiar-settings-disclosure .familiar-settings-disclosure__trigger:hover { background: var(--bg-hover); color: var(--text-primary); }
+.familiar-settings-disclosure__trigger > span { min-width: 0; flex: 1; }
 .familiar-settings-disclosure__title { display: block; font-size: var(--text-base); font-weight: 500; color: var(--text-primary); }
-.familiar-settings-disclosure__description { display: block; margin-top: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
-.familiar-settings-disclosure__body { padding: var(--space-3); border-top: 1px solid var(--border-hairline); }
+.familiar-settings-disclosure__description { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+.familiar-settings-disclosure__body { padding: var(--space-2) var(--space-3) var(--space-4); }
 .familiar-settings-disclosure__body > .familiar-studio-look { padding: 0; }
-/* Pane queries also cover desktop splits; viewport size alone is insufficient. */
+/* Pane queries also cover desktop splits; viewport size alone is insufficient.
+   A narrow pane gives the bar its own row and names only the open section. */
 @container (max-width: 760px) {
-  .familiar-tab__settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--space-3); }
-  .familiar-settings-nav { padding: 0; border: 0; background: transparent; flex-direction: row; align-items: center; justify-content: space-between; }
-  .familiar-settings-nav__wide { display: none; }
-  .familiar-settings-nav__compact { position: relative; display: block; min-width: 0; }
-  /* 16px: a smaller select makes iOS zoom the page on focus. */
-  .familiar-settings-nav__compact select { appearance: none; min-height: var(--touch-target); max-width: 100%; padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--bg-raised); color: var(--text-primary); font-size: var(--text-lg); }
-  .familiar-settings-nav__compact > svg { position: absolute; top: 50%; right: var(--space-3); transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
-  .familiar-settings-content__heading { padding-bottom: var(--space-3); }
+  .familiar-tab__settings { gap: var(--space-4); }
+  .familiar-studio-head { flex-direction: column-reverse; align-items: stretch; }
+  .familiar-studio-bar[role="tablist"] { width: 100%; }
+  .familiar-studio-bar > [role="tab"] { flex: 1 1 0; min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; padding-inline: var(--space-2); }
+  .familiar-studio-bar > [role="tab"][aria-selected="true"] { flex: 2 0 auto; }
+  .familiar-studio-bar > [role="tab"] svg { width: 18px; height: 18px; }
+  .familiar-studio-card, .familiar-studio-brain__card { padding: var(--space-4); }
+  .familiar-settings-disclosures { padding: var(--space-1); }
+}
+@container (max-width: 480px) {
+  .familiar-studio-bar > [role="tab"]:not([aria-selected="true"]) .cv-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 .familiar-tab__section[data-section="settings"] { overflow: hidden; }
@@ -50,27 +93,33 @@
    inner editor. Keep the same mounted tree, with one outer scroll owner. */
 .familiar-tab__main[data-short-viewport="true"] { overflow-y: auto; overflow-x: hidden; }
 .familiar-tab__main[data-short-viewport="true"] .familiar-tab__section { flex: none; overflow: visible; }
-.familiar-tab__main[data-short-viewport="true"] .familiar-tab__settings { flex: none; grid-template-rows: auto; }
+.familiar-tab__main[data-short-viewport="true"] .familiar-tab__settings { flex: none; }
 .familiar-tab__main[data-short-viewport="true"] .familiar-tab__settings-body { flex: none; overflow: visible; }
 
-
-.familiar-settings-panel .familiar-studio-identity__label {
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
+/* Identity: the form, and beside it the editors opened on demand. */
+.familiar-studio-form { display: grid; gap: var(--space-4); }
+.familiar-studio-form__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-4); }
+.familiar-studio-field { display: grid; gap: var(--space-2); min-width: 0; align-content: start; }
+.familiar-studio-field__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 20px; }
+.familiar-studio-field__label { font-size: var(--text-sm); font-weight: 500; color: var(--text-secondary); }
+.familiar-studio-field__input {
+  width: 100%; min-width: 0; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-control);
+  background: var(--bg-base); color: var(--text-primary); font: inherit; font-size: var(--text-base); line-height: 1.5;
+  transition: border-color var(--duration-fast) var(--ease-standard);
 }
-.familiar-settings-panel .familiar-studio-identity__input { min-inline-size: 0; }
-
-@container (max-width: 480px) {
-  .familiar-settings-panel .familiar-studio-identity__control {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    justify-items: end;
-    gap: var(--space-1);
-  }
-  .familiar-settings-panel .familiar-studio-identity__input {
-    grid-column: 1 / -1;
-    inline-size: 100%;
-  }
+.familiar-studio-field__input:focus-visible { outline: var(--ring-width) solid var(--ring-focus); outline-offset: 1px; }
+.familiar-studio-field__input[data-dirty] { border-color: var(--accent-presence); }
+textarea.familiar-studio-field__input { resize: vertical; min-height: 5.5rem; }
+.familiar-studio-field__hint { margin: 0; font-size: var(--text-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+/* The package's own inputs sit among these: one size, one ground. */
+.familiar-tab__settings-body [data-slot="input"]:not(.ui-search-input-field) { background: var(--bg-base); font-size: var(--text-base); }
+@media (pointer: coarse) { .familiar-tab__settings-body [data-slot="input"]:not(.ui-search-input-field) { font-size: var(--text-lg); } }
+@media (pointer: coarse) { .familiar-studio-field__input { min-height: var(--touch-target); font-size: var(--text-lg); } }
+.familiar-studio-form__save {
+  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-card);
+  background: var(--bg-elevated); box-shadow: var(--studio-shadow);
 }
+.familiar-studio-form__save p { flex: 1 1 4.5rem; min-width: 0; line-height: 1.3; margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }

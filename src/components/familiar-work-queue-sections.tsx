@@ -738,7 +738,7 @@ export function WorkQueueCard({
             </button>
             <button
               type="button"
-              className="fwq-note-save"
+              className="fwq-note-save cave-action-primary"
               onClick={() => void submitNote()}
               disabled={!draft.trim() || busy}
             >

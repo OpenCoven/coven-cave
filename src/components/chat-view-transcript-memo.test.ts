@@ -40,7 +40,7 @@ assert.match(
 // call-time handlers fresh without defeating TranscriptRows memoization.
 assert.match(
   src,
-  /useLayoutEffect\(\(\) => \{\s*transcriptHandlersRef\.current = \{\s*siblingsFor,\s*switchBranch,\s*editTurnInComposer,\s*regenerateFor,\s*replyFor,\s*askAboutFor,\s*readerPromptFor,\s*rerunWithFor,\s*send,\s*approveAutoMission,\s*denyAutoMission,\s*sendApprovalAnswers,\s*approvalUnavailableReason,\s*\};/,
+  /useLayoutEffect\(\(\) => \{\s*transcriptHandlersRef\.current = \{\s*siblingsFor,\s*switchBranch,\s*editTurnInComposer,\s*regenerateFor,\s*continueStoppedReply,\s*replyFor,\s*askAboutFor,\s*readerPromptFor,\s*rerunWithFor,\s*send,\s*approveAutoMission,\s*denyAutoMission,\s*sendApprovalAnswers,\s*approvalUnavailableReason,\s*\};/,
   "the handlers ref must be reassigned every commit in useLayoutEffect so closures never go stale",
 );
 

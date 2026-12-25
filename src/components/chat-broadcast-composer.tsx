@@ -122,7 +122,7 @@ export function ChatBroadcastComposer({
           </button>
           <button
             type="button"
-            className="focus-ring chat-broadcast__send"
+            className="focus-ring chat-broadcast__send cave-action-primary"
             onClick={() => void send()}
             disabled={!trimmed || busy}
           >

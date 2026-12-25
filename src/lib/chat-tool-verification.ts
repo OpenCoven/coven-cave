@@ -65,7 +65,8 @@ function isSafeTestCommand(command: string): boolean {
 }
 
 export function verificationEvidenceFromTool(tool: ToolEvent): VerifiedResultEvidence | null {
-  if (tool.status === "requested" || tool.status === "unknown" || tool.status === "rejected") return null;
+  // Only a run that finished, or is running, says anything about the tests.
+  if (tool.status !== "running" && tool.status !== "ok" && tool.status !== "error") return null;
   if (!RUNNER_NAMES.has(tool.name.trim().toLowerCase()) || !tool.input) return null;
   let parsed: unknown;
   try {

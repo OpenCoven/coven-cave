@@ -28,6 +28,8 @@ try {
     sessionSacrificed: {},
     sessionKeep: {},
     sessionPinned: {},
+    sessionRestored: {},
+    sessionReflected: {},
     sessionArchiveExtendedUntil: {},
     sessionOwned: {},
     sessionFlow: {},
@@ -88,11 +90,12 @@ try {
 
   // Merged-PR auto-archive: archives + records the one-shot (session, PR) pair,
   // and summoning afterwards clears the archive but keeps the record.
-  const mergedAt = await config.archiveSessionsForMergedPrs([
+  const mergedArchives = await config.archiveSessionsForMergedPrs([
     { sessionId: "session-1", prKey: "OpenCoven/coven-cave#42" },
-  ]);
+  ], new Date(Date.now() + 30 * 86_400_000)); // past the grace its earlier restore gave it
   state = await config.loadState();
-  assert.equal(state.sessionArchived["session-1"], mergedAt);
+  assert.equal(state.sessionArchived["session-1"], mergedArchives.get("session-1"));
+  assert.equal(mergedArchives.size, 1);
   assert.deepEqual(state.mergedPrAutoArchived, { "session-1": "OpenCoven/coven-cave#42" });
   await config.summonSessionLocal("session-1");
   state = await config.loadState();
@@ -507,7 +510,9 @@ try {
   state = await config.loadState();
   assert.equal(state.sessionArchiveExtendedUntil["session-2"], until);
 
-  const swept = await config.autoArchiveSessionsLocal(["session-1", "session-2", "session-3"]);
+  // Past every extension set above; the write itself re-checks those holds.
+  const afterHolds = new Date(Date.parse(until) + 30 * 86_400_000);
+  const swept = await config.autoArchiveSessionsLocal(["session-1", "session-2", "session-3"], afterHolds);
   assert.deepEqual(
     [...swept.keys()].sort(),
     ["session-2", "session-3"],
@@ -515,7 +520,7 @@ try {
   );
   state = await config.loadState();
   assert.equal(state.sessionArchived["session-2"], swept.get("session-2"));
-  const rearchive = await config.autoArchiveSessionsLocal(["session-2"]);
+  const rearchive = await config.autoArchiveSessionsLocal(["session-2"], afterHolds);
   assert.equal(rearchive.size, 0, "already-archived sessions are not restamped");
   await config.summonSessionLocal("session-2");
   await config.summonSessionLocal("session-3");
@@ -844,6 +849,14 @@ try {
   const rawState = JSON.parse(raw);
   // Summon grace timestamps vary per run; the shape checks above cover them.
   delete rawState.sessionArchiveExtendedUntil;
+  assert.ok(Number.isFinite(Date.parse(rawState.sessionRestored["session-1"])), "a restore is remembered, to outlast Coven's own archive stamp");
+  assert.deepEqual(
+    Object.keys(rawState.sessionReflected),
+    ["reflect-policy-gated"],
+    "only the automatic reflection that landed too soon is remembered, not a refused, periodic or requested one",
+  );
+  delete rawState.sessionReflected;
+  delete rawState.sessionRestored;
   assert.ok(
     Object.values(rawState.sessionTitleRevision).every(
       (revision) => Number.isSafeInteger(revision) && revision > 0,

@@ -48,6 +48,7 @@ import { loadNativeSttBridge, nativeSttAvailability } from "@/lib/voice/native-s
 import { isLocalTtsVoiceName } from "@/lib/voice/local-tts";
 import { OPENAI_REALTIME_MODEL_IDS, openAiRealtimeModelDetail, VOICE_PROVIDER_CATALOG } from "@/lib/voice/provider-catalog";
 import { showSettingsSavedToast } from "@/lib/settings-save-feedback";
+import "@/styles/familiar-studio-brain.css";
 
 type Props = { familiar: ResolvedFamiliar };
 const LOCAL_VOICE_CATALOG_TIMEOUT_MS = 15_000;
@@ -841,7 +842,8 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
 
   return (
     <div className="familiar-studio-brain">
-      <div className="familiar-studio-brain__workspace">
+      {toast ? <p role="alert" className="familiar-studio-brain__toast">{toast}</p> : null}
+      <div className="familiar-studio-brain__workspace familiar-studio-columns">
         <div className="familiar-studio-brain__primary">
           <section className="familiar-studio-brain__card">
             <h3 className="familiar-studio-brain__card-title">Runtime & model</h3>
@@ -902,7 +904,7 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
               </label>
 
               <label className="familiar-studio-brain__row">
-                <span className="familiar-studio-brain__label">Model · {inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}</span>
+                <span className="familiar-studio-brain__label">Model</span>
                 <div className="familiar-studio-brain__control">
                   {runtimeModelInventory.loading ? (
                     <p className="familiar-studio-brain__hint" role="status">Loading model inventory…</p>
@@ -959,25 +961,55 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
                     />
                   ) : null}
                 </div>
+                {runtimeModelInventory.loading || runtimeModelInventory.provenance === "live" ? null : (
+                  <p className="familiar-studio-brain__hint">
+                    {runtimeModelInventory.provenance === "unavailable"
+                      ? "Couldn't load this runtime's models. Type one if you know its name."
+                      : inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}
+                  </p>
+                )}
               </label>
             </div>
           </section>
 
           <section className="familiar-studio-brain__card familiar-studio-brain__card--prompt">
-            <h3 className="familiar-studio-brain__card-title">System prompt / note</h3>
+            <h3 className="familiar-studio-brain__card-title">Instructions</h3>
             <label className="familiar-studio-brain__row">
-              <span className="sr-only">System prompt / note</span>
+              <span className="sr-only">Instructions</span>
               <div className="familiar-studio-brain__control">
                 <textarea
-                  rows={9}
+                  rows={6}
                   value={draftNote}
                   onChange={(e) => setDraftNote(e.target.value)}
                   onBlur={() => save({ note: draftNote.trim() || null })}
-                  placeholder="Plain text instructions to seed this familiar's behavior."
+                  placeholder={`e.g., Answer in short paragraphs, and say when you're unsure.`}
                   className="familiar-studio-brain__input familiar-studio-brain__input--note"
                 />
               </div>
             </label>
+            <p className="familiar-studio-brain__hint">
+              {familiar.display_name} reads this at the start of every chat. It saves when you leave the box.
+            </p>
+          </section>
+
+          <section className="familiar-studio-brain__card familiar-studio-brain__switch">
+            <div>
+              <h3 className="familiar-studio-brain__card-title">Auto self-report</h3>
+              <p className="familiar-studio-brain__hint">
+                Writes a self-report to memory when a chat closes or is archived.
+              </p>
+            </div>
+            <Switch
+              checked={draftAutoSelfReport}
+              aria-label="Auto self-report"
+              onCheckedChange={() => {
+                const next = !draftAutoSelfReport;
+                setDraftAutoSelfReport(next);
+                // `null` deletes the key from cave-config (the resolved
+                // default is false), keeping the file free of no-op entries.
+                void save({ autoSelfReport: next ? true : null });
+              }}
+            />
           </section>
 
           {fleetEnabled ? (
@@ -1070,10 +1102,19 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
           </section>
           ) : null}
 
-          {toast ? <p className="familiar-studio-brain__toast">{toast}</p> : null}
+          <FamiliarAsanaSection familiar={familiar} />
+            {/* cave-lsj8u: the X connection routes (/api/x/connection,
+              /api/x/oauth/start) exist only on tag
+              archive/cave-8i8q5-wip-2026-07-29, so this section 404s and shows a
+              permanent ErrorState. Gated on EITHER capability, since the
+              connection serves both: whichever half lands first re-exposes it.
+              Delete this condition when the routes land. */}
+          {familiar.xResearchEnabled || familiar.xPublishEnabled ? (
+            <FamiliarXSection familiar={familiar} />
+          ) : null}
         </div>
 
-        <aside className="familiar-studio-brain__sidecar" aria-label="Voice, image generation, reflection, and capabilities">
+        <aside className="familiar-studio-brain__sidecar" aria-label="Voice, image generation, and capabilities">
           <section className="familiar-studio-brain__card">
             <h3 className="familiar-studio-brain__card-title">Voice</h3>
             <label className="familiar-studio-brain__row">
@@ -1510,40 +1551,6 @@ export function FamiliarStudioBrainTab({ familiar }: Props) {
               </>
             )}
           </section>
-
-          <section className="familiar-studio-brain__card">
-            <h3 className="familiar-studio-brain__card-title">Reflection</h3>
-            <div className="familiar-studio-brain__row">
-              <span className="familiar-studio-brain__label">Auto self-report</span>
-              <div className="familiar-studio-brain__control">
-                <Switch
-                  checked={draftAutoSelfReport}
-                  aria-label="Auto self-report"
-                  onCheckedChange={() => {
-                    const next = !draftAutoSelfReport;
-                    setDraftAutoSelfReport(next);
-                    // `null` deletes the key from cave-config (the resolved
-                    // default is false), keeping the file free of no-op entries.
-                    void save({ autoSelfReport: next ? true : null });
-                  }}
-                />
-              </div>
-            </div>
-            <p className="familiar-studio-brain__hint">
-              Writes a self-report to memory when a chat closes or is archived.
-            </p>
-          </section>
-
-          <FamiliarAsanaSection familiar={familiar} />
-            {/* cave-lsj8u: the X connection routes (/api/x/connection,
-              /api/x/oauth/start) exist only on tag
-              archive/cave-8i8q5-wip-2026-07-29, so this section 404s and shows a
-              permanent ErrorState. Gated on EITHER capability, since the
-              connection serves both: whichever half lands first re-exposes it.
-              Delete this condition when the routes land. */}
-          {familiar.xResearchEnabled || familiar.xPublishEnabled ? (
-            <FamiliarXSection familiar={familiar} />
-          ) : null}
 
           {harnessId ? (
             <Disclosure

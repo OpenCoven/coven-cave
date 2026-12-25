@@ -30,6 +30,7 @@ function* walk(dir) {
 }
 
 const offendersWhite = [];
+const offendersStateInk = [];
 const offendersScope = [];
 
 for (const file of walk(SRC)) {
@@ -49,6 +50,14 @@ for (const file of walk(SRC)) {
     offendersWhite.push(rel);
   }
 
+  // A state fill flips between light and dark ink the same way, so white on it
+  // fails in one mode. Covers mixed fills and inline-style backgrounds too.
+  const stateFill = /bg-\[[^\]]*var\(--color-(?:danger|success|warning)\)[^\]]*\][^"'`\n]*(?<![\w-])text-white/;
+  const inlineStateFill = /background: [^\n]*"var\(--color-(?:danger|success|warning)\)"(?:(?!<\/button>)[\s\S])*?(?<![\w-])text-white/;
+  if (stateFill.test(src) || inlineStateFill.test(src)) {
+    offendersStateInk.push(rel);
+  }
+
   // 2. reveal-on-hover applied as a class needs a reveal-scope in the file.
   const applies = /(?:className|class)=[^>\n]*reveal-on-hover/.test(src);
   if (applies && !src.includes("reveal-scope")) {
@@ -60,6 +69,11 @@ assert.deepEqual(
   [...new Set(offendersWhite)].filter((f) => !ACCENT_WHITE_ALLOWLIST.has(f)),
   [],
   "hardcoded white foreground on an accent-presence fill — use --accent-presence-foreground (design language §2/§8)",
+);
+assert.deepEqual(
+  offendersStateInk,
+  [],
+  "hardcoded white foreground on a danger, success or warning fill — use that colour's -foreground token",
 );
 assert.deepEqual(
   offendersScope,

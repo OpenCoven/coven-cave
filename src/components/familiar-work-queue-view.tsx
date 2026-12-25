@@ -22,6 +22,7 @@ import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import {
   buildWorkQueue,
   hasVerificationEvidence,
+  queueReadAtMs,
   type ReadyIssue,
   type MergedPrRef,
   type WorkQueue,
@@ -110,9 +111,19 @@ type FetchedQueue = {
   prsOk: boolean;
   /** The PR bridge's error, kept for the degradation banner's tooltip. */
   prsError: string | null;
+  /** When the older of the lists shown was read from GitHub. */
+  readAtMs: number;
 };
 
-type QueueSource = { ok?: boolean; data?: ReadyIssue[]; open?: PullRequestSummary[]; merged?: MergedPrRef[]; error?: string };
+type QueueSource = {
+  ok?: boolean;
+  /** How old the server's cached list is. */
+  ageMs?: number;
+  data?: ReadyIssue[];
+  open?: PullRequestSummary[];
+  merged?: MergedPrRef[];
+  error?: string;
+};
 type QueueReadiness = {
   ok: boolean;
   code?: string;
@@ -125,9 +136,9 @@ type QueueReadiness = {
 // whole load: issues-only when the gh PR bridge is down, PRs-only when the
 // issues adapter is down. Only both failing rejects — then there is genuinely
 // nothing to show.
-async function fetchQueue(projectRoot: string, signal: AbortSignal): Promise<FetchedQueue> {
+async function fetchQueue(projectRoot: string, signal: AbortSignal, refresh: boolean): Promise<FetchedQueue> {
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-  const query = `projectRoot=${encodeURIComponent(projectRoot)}`;
+  const query = `projectRoot=${encodeURIComponent(projectRoot)}${refresh ? "&refresh=1" : ""}`;
   const readJson = async (url: string): Promise<QueueSource> => {
     const response = await fetch(url, { cache: "no-store", signal });
     return response.json() as Promise<QueueSource>;
@@ -141,12 +152,15 @@ async function fetchQueue(projectRoot: string, signal: AbortSignal): Promise<Fet
   ]);
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   const [issuesSettled, prsSettled] = data;
+  const answeredAtMs = Date.now();
+  let readAtMs = answeredAtMs;
 
   let readyIssues: ReadyIssue[] = [];
   let issuesOk = false;
   if (issuesSettled.status === "fulfilled" && issuesSettled.value.ok && Array.isArray(issuesSettled.value.data)) {
     readyIssues = issuesSettled.value.data;
     issuesOk = true;
+    readAtMs = Math.min(readAtMs, queueReadAtMs(issuesSettled.value, answeredAtMs));
   }
 
   let open: PullRequestSummary[] = [];
@@ -157,6 +171,7 @@ async function fetchQueue(projectRoot: string, signal: AbortSignal): Promise<Fet
     open = Array.isArray(prsSettled.value.open) ? prsSettled.value.open : [];
     merged = Array.isArray(prsSettled.value.merged) ? prsSettled.value.merged : [];
     prsOk = true;
+    readAtMs = Math.min(readAtMs, queueReadAtMs(prsSettled.value, answeredAtMs));
   } else {
     prsError =
       prsSettled.status === "rejected"
@@ -168,7 +183,7 @@ async function fetchQueue(projectRoot: string, signal: AbortSignal): Promise<Fet
 
   if (!issuesOk && !prsOk) throw new Error(prsError || "queue sources unavailable");
 
-  return { queue: buildWorkQueue(readyIssues, open, merged, { nowMs: Date.now() }), issuesOk, prsOk, prsError };
+  return { queue: buildWorkQueue(readyIssues, open, merged, { nowMs: Date.now() }), issuesOk, prsOk, prsError, readAtMs };
 }
 
 // Content equality for the poll: the queue is a plain, deterministically-built
@@ -188,8 +203,9 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
   const [error, setError] = useState<string | null>(null);
   const [issuesDegraded, setIssuesDegraded] = useState(false);
   const [prsDegraded, setPrsDegraded] = useState<string | null>(null);
-  // ISO timestamp of the last successful load — the header's truthfulness
-  // signal. If quiet polls fail, this readout ages instead of lying "fresh".
+  // ISO timestamp of the GitHub read on screen — the header's truthfulness
+  // signal. If quiet polls fail, this readout ages instead of lying "fresh",
+  // and a list from the server's cache keeps the age it already has.
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [familiarFilter, setFamiliarFilter] = useState<string | null>(null);
@@ -264,7 +280,9 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
     });
   }, []);
 
-  const load = useCallback(async () => {
+  // `refresh` is the Refresh button: read GitHub again. Everything else may be
+  // answered from the server's 60-second cache, which writes clear.
+  const load = useCallback(async ({ refresh = false }: { refresh?: boolean } = {}) => {
     const seq = ++loadSeq.current;
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -292,7 +310,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
         setError(nextReadiness.message);
         return;
       }
-      const { queue: next, issuesOk, prsOk, prsError } = await fetchQueue(nextReadiness.project.root, ctrl.signal);
+      const { queue: next, issuesOk, prsOk, prsError, readAtMs } = await fetchQueue(nextReadiness.project.root, ctrl.signal, refresh);
       if (seq !== loadSeq.current) return; // a newer load won
       if (!prsOk && hadPrDataRef.current) {
         // The bridge worked before and just failed — keep earlier data on
@@ -306,7 +324,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
       setPrsDegraded(prsOk ? null : prsError || "PR bridge unavailable");
       if (prsOk) hadPrDataRef.current = true;
       setError(null);
-      setLastUpdated(new Date().toISOString());
+      setLastUpdated(new Date(readAtMs).toISOString());
     } catch (err) {
       if (ctrl.signal.aborted || seq !== loadSeq.current) return;
       // Keep whatever data is on screen — the render picks between the
@@ -669,7 +687,7 @@ export function FamiliarWorkQueueView({ familiars = [], onOpenUrl, embedded = fa
           ) : null}
         </p>
         <IconButton icon="ph:arrow-clockwise" variant="secondary" className="fwq-refresh"
-          aria-label="Refresh queue" title="Refresh queue" onClick={() => void load()} />
+          aria-label="Refresh queue" title="Refresh queue" onClick={() => void load({ refresh: true })} />
       </header>
 
       {/* Triage toolbar (cave-u2p1): search · priority bands · sort. */}

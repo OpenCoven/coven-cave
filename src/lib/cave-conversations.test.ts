@@ -659,7 +659,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   // fails: bump the version in cave-conversations.ts, then update both pins.
   assert.deepEqual(
     { version: SUMMARY_INDEX_VERSION, digest: summaryDerivationSourceDigest() },
-    { version: 4, digest: "d401df2d0c83a8b1d5de9dfdd0087fa031f9388c3a862eced0da63f676f75ca5" },
+    { version: 5, digest: "0ffc3d834e927bc600e6e4163adcfa8f386f78688efa92438aad87a632917291" },
     "summary derivation changed: bump SUMMARY_INDEX_VERSION and update this pin",
   );
   const { existsSync, readFileSync } = await import("node:fs");
@@ -791,6 +791,8 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
     "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved",
     "the first message on the selected path, cleaned like a title",
   );
+  assert.equal(row("opening-long-7091")?.openingTitle, "Close issue #99", "with the short name it gives the chat (#7104)");
+  assert.equal("openingTitle" in row("opening-short-7091"), false);
   assert.equal("opening" in row("opening-short-7091"), false, "a message that fits a summary title adds nothing");
   assert.equal("opening" in row("opening-none-7091"), false, "no user message, no opening");
   for (const id of ["opening-long-7091", "opening-short-7091", "opening-none-7091"]) {

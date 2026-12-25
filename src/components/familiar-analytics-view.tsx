@@ -12,6 +12,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Icon } from "@/lib/icon";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useMissingPlace } from "@/lib/use-surface-history";
 import { FamiliarAnalyticsContent } from "@/components/familiar-analytics-content";
 // Surface CSS rides the component (not the global bundle) so it code-splits
 // out of the every-route root + home first load (cave-5rqi, per the CSS
@@ -71,6 +72,8 @@ export function FamiliarAnalyticsView({ familiarId }: { familiarId: string }) {
   usePausablePoll(() => void load({ quiet: true, silent: true }), 60_000);
 
   const model = useMemo(() => data ? buildFamiliarAnalyticsModel(data) : null, [data]);
+  // An empty roster means it could not be read, not that everyone left.
+  useMissingPlace(Boolean(data?.familiars.length) && model?.familiar === null);
 
   // The workbench is a fixed-height two-pane frame, so the first-load skeleton
   // has to claim the same frame — a centred spinner would collapse the layout

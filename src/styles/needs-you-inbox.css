@@ -165,14 +165,14 @@
  * changes, this must change with it. */
 .needs-you-row[data-lifecycle="awaiting"] {
   --row-tint: var(--status-awaiting);
-  border-color: color-mix(in oklch, var(--status-awaiting) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--status-awaiting) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--status-awaiting) 38%, var(--border-hairline));
+  background: color-mix(in oklab, var(--status-awaiting) 14%, var(--bg-raised));
 }
 
 .needs-you-row[data-lifecycle="blocked"] {
   --row-tint: var(--status-blocked);
-  border-color: color-mix(in oklch, var(--status-blocked) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--status-blocked) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--status-blocked) 38%, var(--border-hairline));
+  background: color-mix(in oklab, var(--status-blocked) 14%, var(--bg-raised));
 }
 
 .needs-you-row[data-lifecycle="failed"] {
@@ -333,12 +333,12 @@
  * the popover. */
 @media (prefers-reduced-transparency: reduce) {
   .needs-you-row__badge {
-    background: color-mix(in oklch, var(--row-tint) 14%, var(--bg-raised));
-    border-color: color-mix(in oklch, var(--row-tint) 38%, var(--bg-raised));
+    background: color-mix(in oklab, var(--row-tint) 14%, var(--bg-raised));
+    border-color: color-mix(in oklab, var(--row-tint) 38%, var(--bg-raised));
   }
 
   .needs-you-head__mark {
-    background: color-mix(in oklch, var(--status-awaiting) 14%, var(--bg-elevated));
+    background: color-mix(in oklab, var(--status-awaiting) 14%, var(--bg-elevated));
   }
 }
 

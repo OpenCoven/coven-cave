@@ -359,7 +359,7 @@ assert.match(
   /<VoiceCallButton[\s\S]*<ArchiveChatButton[\s\S]*aria-label="Find in conversation"[\s\S]*<SessionOverflowMenu/,
   "Direct session actions (voice, archive) render beside the find trigger and the kebab",
 );
-// #5953: one title row. The run stats and the Last run summary ride between
+// #5953: one title row. The run stats and the run summary ride between
 // the identity and the actions instead of stacking as two bands under it.
 assert.match(
   source,
@@ -393,17 +393,17 @@ assert.match(
   /\.cave-chat-header-avatar \{[^}]*height: calc\(var\(--space-6\) \+ var\(--space-5\)\);[^}]*border-radius: var\(--radius-control\);/,
   "the familiar fills two rows with control-radius corners",
 );
-// The runtime's unreported identity reads as ONE muted marker, not two
-// "not reported" phrases; the gaps are named on hover (#5953).
+// The runtime's unreported identity reads as ONE muted marker (#5953) that
+// names what is missing instead of a bare "unverified" (#7104).
 const metaLine = source.slice(source.indexOf("function MetaLine("), source.indexOf("\n}\n", source.indexOf("function MetaLine(")));
-assert.doesNotMatch(metaLine, /not reported/, "the header identity no longer spells out each gap");
+assert.doesNotMatch(metaLine, /not reported|>unverified</, "the marker's words come from one helper, never spelled out here");
 // #5954: the branch has one home, the status bar; the header identity no
 // longer repeats it.
 assert.doesNotMatch(metaLine, /cave-chat-meta-line__branch|useChangesSummary/, "the header identity carries no branch");
 assert.match(
   metaLine,
-  /className="cave-chat-meta-line__unverified" title=\{identityGaps\.join\(" · "\)\}>unverified</,
-  "missing identity collapses into one unverified marker with the gaps on hover",
+  /className="cave-chat-meta-line__unverified" title=\{identityGapSentence\(identityGaps\)\}>\{identityGapLabel\(identityGaps\)\}</,
+  "missing identity collapses into one marker that says which, with the full sentence on hover",
 );
 assert.doesNotMatch(
   source.slice(source.indexOf("function metaLineSegments("), source.indexOf("\n}\n", source.indexOf("function metaLineSegments("))),
@@ -465,12 +465,19 @@ assert.doesNotMatch(
   "The bespoke cluster hide rule is gone — its :not() chain outranked every reveal rule",
 );
 assert.doesNotMatch(sessionHeader, /reveal-on-hover/, "session controls never depend on pointer hover");
-// "No plan limits" is suppressed — the plan chip only shows a real limit.
-assert.match(
-  source,
-  /availability === "unconfigured"\) return null;/,
-  "UsagePlanChip suppresses the uninformative 'No plan limits' chip",
-);
+// "No plan limits" is never a chip. Without limits the chip states the
+// month's real usage, and with nothing used there is no chip (#6734 C1).
+{
+  const plan = readFileSync(new URL("../lib/chat-usage-plan.ts", import.meta.url), "utf8");
+  const chip = readFileSync(new URL("./chat-usage-chip.tsx", import.meta.url), "utf8");
+  const label = plan.match(/export function usagePlanChipLabel[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(
+    label,
+    /availability === "unconfigured"\) \{[\s\S]*?tok this month[\s\S]*?return null;\s*\}/,
+    "Without limits the chip shows only real usage, never 'No plan limits'",
+  );
+  assert.match(chip, /const label = usagePlanChipLabel\(usagePlan\);\s*if \(!usagePlan \|\| !label\) return null;/, "UsagePlanChip renders nothing when there is no label");
+}
 assert.match(
   source,
   /function responseModelLabel\(model: string\): string \{\s*return model;/,
@@ -657,9 +664,10 @@ assert.match(
 );
 assert.match(
   source,
-  /let sawDone = false;[\s\S]*?(?:\n    try \{[\s\S]*?\} catch \(err\) \{|\n    await runWithFinally\([\s\S]*?\}, \(err\) => \{)[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?lifecycle: "cancelled"/,
+  /let sawDone = false;[\s\S]*?(?:\n    try \{[\s\S]*?\} catch \(err\) \{|\n    await runWithFinally\([\s\S]*?\}, \(err\) => \{)[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?\? settleStoppedTurn\(t\)/,
   "A parsed done event must settle instead of being overwritten by a later AbortError, while a pre-done abort remains cancelled",
 );
+assert.match(source, /function settleStoppedTurn\(turn: Turn\): Turn \{\s*return \{[^}]*?lifecycle: "cancelled"/, "a stopped turn is cancelled, not failed");
 
 const earlyHttpFailureSection =
   source.match(/const message = await chatBridgeFailureMessage\(res\);[\s\S]*?\n        return;\n      \}/)?.[0] ?? "";

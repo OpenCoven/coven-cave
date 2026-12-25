@@ -98,6 +98,10 @@
   background: var(--accent-presence);
 }
 
+@media (pointer: coarse) {
+  .cal-projection-note > button { min-height: var(--touch-target); }
+}
+
 .cal-projection-note__link {
   border: 0;
   background: none;
@@ -402,7 +406,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: color-mix(in oklch, var(--color-warning) 88%, var(--text-muted));
+  color: color-mix(in oklab, var(--color-warning) 88%, var(--text-muted));
 }
 
 /* Spine: the connecting rail is a pseudo-element that runs the row's full
@@ -461,7 +465,7 @@
   width: 15px;
   height: 15px;
   color: var(--color-warning);
-  background: color-mix(in oklch, var(--color-warning) 16%, var(--bg-base));
+  background: color-mix(in oklab, var(--color-warning) 16%, var(--bg-base));
 }
 
 .cal-agenda-body {
@@ -526,7 +530,7 @@
   border-radius: 5px;
   border: 1px solid color-mix(in oklch, var(--color-warning) 35%, transparent);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  color: color-mix(in oklch, var(--color-warning) 90%, var(--text-secondary));
+  color: color-mix(in oklab, var(--color-warning) 90%, var(--text-secondary));
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.05em;

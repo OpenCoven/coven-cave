@@ -4,7 +4,6 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import dynamic from "next/dynamic";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
-import { Icon } from "@/lib/icon";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -14,13 +13,21 @@ import "@/styles/familiar-settings-navigation.css";
 export type { FamiliarSettingsTab } from "@/lib/chat-tab-events";
 
 const SETTINGS_TABS = [
-  { id: "identity", label: "Identity", icon: "ph:user-circle", description: "Name, role, and appearance." },
-  { id: "brain", label: "Brain", icon: "ph:brain", description: "Runtime, model, voice, and tools." },
-  { id: "memory", label: "Memory", icon: "ph:books", description: "Durable memory and daily notes." },
-  { id: "vault", label: "Vault", icon: "ph:key", description: "Credentials available to this familiar." },
-  { id: "chat", label: "Chat", icon: "ph:chat-circle-dots", description: "Conversation preferences across familiars." },
+  { id: "identity", label: "Identity", icon: "ph:user-circle" },
+  { id: "brain", label: "Brain", icon: "ph:brain" },
+  { id: "memory", label: "Memory", icon: "ph:books" },
+  { id: "vault", label: "Vault", icon: "ph:key" },
+  { id: "chat", label: "Chat", icon: "ph:chat-circle-dots" },
 ] as const;
 type VisibleTab = typeof SETTINGS_TABS[number]["id"];
+/** One line under each heading: what the section decides, and for whom. */
+const ABOUT: Record<VisibleTab, (name: string) => string> = {
+  identity: name => `${name}'s name, role, and look.`,
+  brain: name => `How ${name} thinks, speaks, and draws.`,
+  memory: name => `What ${name} remembers, day by day.`,
+  vault: name => `The keys and tokens ${name} can use.`,
+  chat: () => "How every familiar's chats are kept and named.",
+};
 
 function SettingsLoading() {
   return <div role="status" aria-label="Loading Studio"><SkeletonRows count={4} /></div>;
@@ -73,50 +80,39 @@ function FamiliarSettingsBody({ familiar, familiars, allFamiliars, initialTab, o
     if (initialTab === "projects") onOpenProjects?.();
     else if (initialTab) show(initialTab);
   }, [initialTab, onOpenProjects, show]);
-  const raw = useMemo(() => familiars.find(item => item.id === familiar.id), [familiars, familiar.id]);
+  const identity = useMemo(() => {
+    const raw = familiars.find(item => item.id === familiar.id);
+    const saved = { display_name: raw?.display_name, role: raw?.role, pronouns: raw?.pronouns, description: raw?.description };
+    return { saved, original: raw?.original ?? saved };
+  }, [familiars, familiar.id]);
 
   return (
     <section className="familiar-tab__settings" aria-label={`Studio for ${familiar.display_name}`}>
-      <div className="familiar-settings-nav">
-        <span className="familiar-settings-nav__label" aria-hidden>Studio sections</span>
-        <div className="familiar-settings-nav__wide">
-          <Tabs<FamiliarSettingsTab> orientation="vertical" size="sm" idPrefix={idPrefix}
-            ariaLabel="Studio sections" className="familiar-settings-nav__tabs" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
+      <header className="familiar-studio-head">
+        <div className="familiar-studio-head__title">
+          <h3>{current.label}</h3>
+          <p>{ABOUT[displayedTab](familiar.display_name)}</p>
         </div>
-        <label className="familiar-settings-nav__compact">
-          <span className="sr-only">Studio section</span>
-          <select className="focus-ring" value={displayedTab} onChange={event => select(event.target.value as VisibleTab)}>
-            {SETTINGS_TABS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-          <Icon name="ph:caret-down" width={16} aria-hidden />
-        </label>
-      </div>
-      <div className="familiar-settings-content">
-        <header className="familiar-settings-content__heading">
-          <div className="familiar-settings-content__title">
-            <h3>{current.label}</h3>
-            <span className="familiar-settings-content__scope">{displayedTab === "chat" ? "Entire workspace" : familiar.display_name}</span>
+        <Tabs<FamiliarSettingsTab> variant="segment" indicator="slide" size="sm" idPrefix={idPrefix}
+          ariaLabel="Studio sections" className="familiar-studio-bar" value={displayedTab} onChange={select} items={SETTINGS_TABS} />
+      </header>
+      <div ref={body} className="familiar-tab__settings-body familiar-studio__body" data-studio-section={displayedTab}
+        onScroll={event => { if (!scrollWithPanel && displayedTab === "identity") identityScroll.current = event.currentTarget.scrollTop; }}>
+        {SETTINGS_TABS.map(item => (
+          <div key={item.id} role="tabpanel" id={`${idPrefix}-panel-${item.id}`}
+            aria-label={item.label} hidden={displayedTab !== item.id} tabIndex={0} className="familiar-settings-panel focus-ring-inset">
+            {item.id === "identity" && (identityVisited || displayedTab === "identity") ? (
+                <FamiliarStudioIdentityTab familiar={familiar}
+                  focusContract={tab === "contract"}
+                  savedValues={identity.saved} originalValues={identity.original}
+                  allFamiliars={allFamiliars} onRosterChanged={onRosterChanged} />
+            ) : null}
+            {item.id === displayedTab && item.id === "brain" ? <FamiliarStudioBrainTab familiar={familiar} /> : null}
+            {item.id === displayedTab && item.id === "memory" ? <FamiliarStudioMemoryTab familiar={familiar} allFamiliars={familiars} /> : null}
+            {item.id === displayedTab && item.id === "vault" ? <VaultPanel familiarId={familiar.id} familiarName={familiar.display_name} /> : null}
+            {item.id === displayedTab && item.id === "chat" ? <ChatSettingsView /> : null}
           </div>
-          <p>{current.description}</p>
-        </header>
-        <div ref={body} className="familiar-tab__settings-body familiar-studio__body"
-          onScroll={event => { if (!scrollWithPanel && displayedTab === "identity") identityScroll.current = event.currentTarget.scrollTop; }}>
-          {SETTINGS_TABS.map(item => (
-            <div key={item.id} role="tabpanel" id={`${idPrefix}-panel-${item.id}`}
-              aria-label={item.label} hidden={displayedTab !== item.id} tabIndex={0} className="familiar-settings-panel focus-ring-inset">
-              {item.id === "identity" && (identityVisited || displayedTab === "identity") ? (
-                  <FamiliarStudioIdentityTab familiar={familiar}
-                    focusContract={tab === "contract"}
-                    rawDaemonValues={{ display_name: raw?.display_name, role: raw?.role, pronouns: raw?.pronouns, description: raw?.description }}
-                    allFamiliars={allFamiliars} onRosterChanged={onRosterChanged} />
-              ) : null}
-              {item.id === displayedTab && item.id === "brain" ? <FamiliarStudioBrainTab familiar={familiar} /> : null}
-              {item.id === displayedTab && item.id === "memory" ? <FamiliarStudioMemoryTab familiar={familiar} allFamiliars={familiars} /> : null}
-              {item.id === displayedTab && item.id === "vault" ? <VaultPanel familiarId={familiar.id} /> : null}
-              {item.id === displayedTab && item.id === "chat" ? <ChatSettingsView /> : null}
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
     </section>
   );

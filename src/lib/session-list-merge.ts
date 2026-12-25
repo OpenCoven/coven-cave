@@ -32,6 +32,8 @@ export type LocalConversationSummary = {
   title?: string;
   /** Longer opening line from the transcript (#7091); see longTitleFields. */
   opening?: string;
+  /** The short automatic name that opening gives the chat (#7104). */
+  openingTitle?: string;
   status?: string;
   exitCode?: number | null;
   createdAt?: string;
@@ -107,14 +109,30 @@ function attentionOperationLineageFields(
   return lineage.length > 0 ? { attentionOperationLineage: lineage } : {};
 }
 
-/** The longer line a list may show for a title cut short from the chat's
- *  opening message (#7091). Absent for any other title. */
+/** When the chat was archived, in Cave or by Coven. Cave cannot clear Coven's
+ *  own stamp, so a restore made since then sets it aside. */
+function archivedAtFor(state: CaveState, sessionId: string, daemonArchivedAt: string | null): string | null {
+  const local = state.sessionArchived[sessionId];
+  if (local) return local;
+  const restoredAt = Date.parse(state.sessionRestored?.[sessionId] ?? "");
+  return daemonArchivedAt && restoredAt > Date.parse(daemonArchivedAt) ? null : daemonArchivedAt;
+}
+
+/** The longer line a list may show for a title made from the chat's opening
+ *  message (#7091). Absent for any other title. A short name carries no sign of
+ *  its own that Cave made it, so title provenance decides (#7104); a person who
+ *  picks the very same words keeps them. */
 function longTitleFields(
   title: string,
-  opening: string | undefined,
-): { longTitle: string } | Record<string, never> {
-  const longTitle = expandedChatTitle(title, opening);
-  return longTitle ? { longTitle } : {};
+  conv: LocalConversationSummary | undefined,
+  state: CaveState,
+  sessionId: string,
+): Pick<SessionRow, "longTitle" | "longTitleFrom"> {
+  const automatic = state.sessionTitleAuto?.[sessionId] === title && !state.sessionTitleManual?.[sessionId];
+  const openingTitle = automatic ? conv?.openingTitle : undefined;
+  const longTitle = expandedChatTitle(title, conv?.opening, openingTitle);
+  if (!longTitle) return {};
+  return openingTitle === title ? { longTitle, longTitleFrom: title } : { longTitle };
 }
 
 function isDaemonAuthoritativeActiveStatus(status: string): boolean {
@@ -157,7 +175,7 @@ function localConversationToSession(
     ...(conv.model ? { model: conv.model } : {}),
     ...(conv.runtime ? { runtime: conv.runtime } : {}),
     title,
-    ...longTitleFields(title, conv.opening),
+    ...longTitleFields(title, conv, state, conv.sessionId),
     titleRevision: state.sessionTitleRevision?.[conv.sessionId] ?? 0,
     status,
     exit_code: conv.exitCode ?? (status === "failed" || status === "error" ? 1 : 0),
@@ -303,7 +321,7 @@ export function mergeSessionRows({
           familiarWorkspaceForCwd,
           now,
         );
-        const archived_at = state.sessionArchived[stateSessionId] ?? session.archived_at;
+        const archived_at = archivedAtFor(state, stateSessionId, session.archived_at);
         const attention =
           isArchivedStatus(session.status) || recovered.origin === "flow"
             ? NO_CHAT_ATTENTION
@@ -332,11 +350,10 @@ export function mergeSessionRows({
     }
     seen.add(stateSessionId);
     const titleOverride = state.sessionTitles[stateSessionId];
-    const archivedLocal = state.sessionArchived[stateSessionId] ?? null;
     const keep = Boolean(state.sessionKeep?.[stateSessionId]);
     const pinned = Boolean(state.sessionPinned?.[stateSessionId]);
     const extendedUntil = state.sessionArchiveExtendedUntil?.[stateSessionId] ?? null;
-    const archived_at = archivedLocal ?? session.archived_at;
+    const archived_at = archivedAtFor(state, stateSessionId, session.archived_at);
     const localUpdatedAt = local?.updatedAt ?? localUpdatedById.get(session.id);
     const familiarId = state.sessionFamiliar[stateSessionId] ?? local?.familiarId ?? null;
     const localIsNewer =
@@ -381,7 +398,7 @@ export function mergeSessionRows({
       // live "running" row stays untouched.
       ...(localIsNewer && !daemonStatusIsAuthoritative && local?.status ? { exit_code: local.exitCode ?? 0 } : {}),
       title,
-      ...longTitleFields(title, local?.opening),
+      ...longTitleFields(title, local, state, stateSessionId),
       titleRevision: state.sessionTitleRevision?.[stateSessionId] ?? 0,
       archived_at,
       attention,

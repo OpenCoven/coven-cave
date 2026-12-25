@@ -97,14 +97,14 @@
 
 /* The tint recipe (docs/coven-design-language.md §3). */
 .settings-local-models__badge[data-tools] {
-  border-color: color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 14%, transparent);
   color: var(--color-success);
 }
 
 /* LM Link (#6094): the model runs on another computer. */
 .settings-local-models__badge[data-link] {
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 14%, transparent);
   color: var(--color-warning);
 }

@@ -357,6 +357,11 @@ export function covenRunSupportsWriteScopeFlag(helpText: string): boolean {
   return typeof helpText === "string" && /(^|\s)--write-scope(?![\w-])/m.test(helpText);
 }
 
+/** Persistent multi-turn JSONL stdin streaming (`coven run --stream-json --stream-json-input`). */
+export function covenRunSupportsStreamJsonInputFlag(helpText: string): boolean {
+  return typeof helpText === "string" && /(^|\s)--stream-json-input(?![\w-])/m.test(helpText);
+}
+
 // Gated-forwarding probe for `coven run --add-dir <DIR>` (repeatable). Granted
 // project roots are only real grants if the spawned harness also trusts those
 // directories — the runtime-scope preamble alone leaves the harness denying

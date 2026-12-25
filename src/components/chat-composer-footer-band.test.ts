@@ -178,7 +178,7 @@ assert.doesNotMatch(
 // ── Each chip opens its own picker; the hub popover is gone ─────────────────
 // Project, runtime and model stay primary; git and tuning live in the disclosure.
 assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Choose harness, current selection[\s\S]*?aria-label=\{!context\.modelReported \? `Selected model: \$\{modelLabel\}[^`]+` : `Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
-assert.match(pill, /className="cave-context-controls__secondary" hidden=\{!optionsOpen\}[\s\S]*?aria-label=\{`Worktree:[\s\S]*?aria-label=\{`Branch:[\s\S]*?context\.controlChips\.map/, "secondary options retain independent pickers behind the disclosure");
+assert.match(pill, /className="cave-context-controls__secondary" hidden=\{!optionsOpen\}[\s\S]*?aria-label=\{`Worktree:[\s\S]*?aria-label=\{`Branch:[\s\S]*?ref=\{tuningRef\}[\s\S]*?aria-label=\{tuning\.name\}/, "secondary options retain independent pickers behind the disclosure");
 assert.match(pill, /const worktreeRef = useRef/, "worktree has its own independent ref anchor");
 assert.match(pill, /const branchRef = useRef/, "branch has its own independent ref anchor");
 assert.match(pill, /name="ph:tree-structure"/, "the worktree chip uses the tree-structure icon");
@@ -298,9 +298,17 @@ assert.ok(
   ruleBody(sessionChromeCss, ".cave-chat-context-row").includes(`padding-inline: max(var(--space-4), ${columnInset});`),
   "the stats strip lines up with the column",
 );
-assert.ok(
-  ruleBody(transcriptCss, ".cave-chat-linear .cave-new-response-content").includes(`margin-right: max(0px, ${columnInset});`),
-  "Latest sits at the column's right edge",
+// #6927 item 14: Latest centres on the column (the column is centred in the
+// scroller), so it clears the right-aligned Show/Hide controls on tool blocks.
+assert.match(
+  ruleBody(transcriptCss, ".cave-new-response-content"),
+  /margin-inline:\s*auto;/,
+  "Latest centres on the reading column",
+);
+assert.doesNotMatch(
+  transcriptCss,
+  /\.cave-new-response-content\s*\{[^}]*margin-(?:left|right)\s*:/,
+  "no rule pushes Latest back to one edge of the column",
 );
 assert.doesNotMatch(
   transcriptCss,

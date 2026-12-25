@@ -41,17 +41,24 @@ async function fixture() {
   return { gate, imported, rendered, view };
 }
 
+/** The mounted room, inside the wrapper that hides formats whose flag is off. */
+const room = (text: string) => ({
+  type: "div",
+  props: { className: "contents", "data-hidden-formats": "thread infographic" },
+  children: [{ type: "p", children: [text] }],
+});
+
 test("loads once under StrictMode, mounts with current context, and reuses a warm module", async () => {
   const { gate, imported, rendered, view } = await fixture();
   await act(async () => { renderer = create(createElement(StrictMode, null, view("first"))); });
   expect(renderer!.toJSON()).toMatchObject({ type: "span", children: ["Loading"] });
   await act(async () => { renderer!.update(createElement(StrictMode, null, view("second"))); });
   await act(async () => { gate.resolve(); await vi.dynamicImportSettled(); });
-  expect(renderer!.toJSON()).toMatchObject({ type: "p", children: ["second"] });
+  expect(renderer!.toJSON()).toMatchObject(room("second"));
   expect(imported).toHaveBeenCalledTimes(1);
   rendered.mockClear();
   await act(async () => { renderer!.unmount(); renderer = create(view("third")); });
-  expect(renderer!.toJSON()).toMatchObject({ type: "p", children: ["third"] });
+  expect(renderer!.toJSON()).toMatchObject(room("third"));
   expect(rendered).toHaveBeenCalledTimes(1);
   expect(imported).toHaveBeenCalledTimes(1);
 });
@@ -63,7 +70,7 @@ test("late load after unmount only warms the module and does not revive the old 
   await act(async () => { gate.resolve(); await vi.dynamicImportSettled(); });
   expect(renderer!.toJSON()).toBeNull();
   await act(async () => { renderer = create(view("current")); });
-  expect(renderer!.toJSON()).toMatchObject({ type: "p", children: ["current"] });
+  expect(renderer!.toJSON()).toMatchObject(room("current"));
 });
 
 test("load failures reach the room host's error boundary", async () => {

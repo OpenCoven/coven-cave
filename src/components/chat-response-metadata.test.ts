@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { formatRuntime, responseMetadataModel, runtimeIdentityGaps } from "../lib/chat-response-metadata.ts";
+import { formatRuntime, identityGapLabel, identityGapSentence, responseMetadataModel, runtimeIdentityGaps } from "../lib/chat-response-metadata.ts";
 
 const legacyMetadata = { familiarId: "fixture", harness: "claude", model: "selected-old-model", confirmedModel: "legacy-inferred-model", runtime: "local:/fixture" };
 assert.equal(responseMetadataModel(legacyMetadata), null, "legacy model intent never confirms the model that answered");
@@ -22,6 +22,13 @@ assert.deepEqual(
 );
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: null }), ["Model not reported"]);
 assert.deepEqual(runtimeIdentityGaps({ schemaVersion: 1, harness: "claude", version: "2.1.288", model: "claude-opus-5-5" }), []);
+// The marker names what is missing instead of "unverified" (#7104).
+assert.equal(identityGapLabel(["Runtime not recorded"]), "runtime not recorded");
+assert.equal(identityGapLabel(["Model not reported"]), "model not reported");
+assert.equal(identityGapLabel(["Runtime version not reported", "Model not reported"]), "version and model not reported");
+assert.equal(identityGapSentence(["Runtime not recorded"]), "Cave has no record of which runtime version or model wrote this.");
+assert.equal(identityGapSentence(["Runtime version not reported", "Model not reported"]), "The runtime didn’t report its version or model.");
+assert.equal(identityGapSentence(["Model not reported"]), "The runtime didn’t report its model.");
 
 const chatRoute = [
   await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
