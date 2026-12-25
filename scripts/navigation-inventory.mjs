@@ -153,6 +153,7 @@ export const CONTROLS = {
   "chat-run-rail": { overlay: { beside: 1 } },
   "chat-send-later": { overlay: { dialog: 1 } },
   "chat-session-header": { filter: { typed: 1 } },
+  "chat-speed-switch": { tabs: { field: 1 } },
   "chat-start-from-bands": { tabs: { narrow: 1 } },
   "chat-surface": { toggle: { "level:chat:scope": 2 } },
   "chat-threads-sheet": { overlay: { beside: 1 } },

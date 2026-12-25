@@ -104,7 +104,8 @@ import {
   productionCodexSchemaSources,
 } from "@/lib/codex-compatibility";
 import { codexLaunchCommand } from "@/lib/codex-bin";
-import { buildCodexExecArgs, prepareCodexChatRouting } from "./codex-routing";
+import { CODEX_STANDARD_SPEED,
+  buildCodexExecArgs, prepareCodexChatRouting } from "./codex-routing";
 import {
   isCodexFamilyHarness,
   isLocalCodexHarness,
@@ -324,6 +325,8 @@ import {
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
+  CODEX_SPEED_CONTROL_PARAMETER,
+  covenSpeedForLevel,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
   modelControlInputWithLegacy,
@@ -1543,8 +1546,8 @@ async function postAdmittedChat(
     binding.harness !== "agy" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsAddDir)) ?? false);
-  // The Speed control rides `coven run --speed`, which the daemon maps onto
-  // Claude's `--effort`. Gate it on the installed CLI advertising the flag,
+  // Where Claude Code lists no levels, Thinking rides `coven run --speed`, which
+  // the daemon maps onto Claude's `--effort`. Gate it on the CLI advertising it,
   // exactly like --permission and --add-dir; the SSH builder cannot forward
   // it, and no other harness launches through this argv with a verified
   // mapping. The model-state route offers the control on the same probe.
@@ -1571,7 +1574,7 @@ async function postAdmittedChat(
   const forwardableControlParameters = new Set<string>([
     ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
-    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
@@ -1813,7 +1816,15 @@ async function postAdmittedChat(
     }, { status: 400 });
   }
   body.modelControls = controlValidation.values;
-  const forwardSpeed = speedForwardingEnabled ? controlValidation.values.performance ?? null : null;
+  const forwardSpeed = speedForwardingEnabled && controlCapabilities.some(
+    (capability) => capability.parameter === COVEN_SPEED_CONTROL_PARAMETER,
+  ) ? covenSpeedForLevel(controlValidation.values.reasoning) : null;
+  // Standard is sent by name wherever the model has another speed. Left out,
+  // Codex uses its own default for the model, which can be a faster one, or
+  // keeps the last turn's speed in a warm worker (#7104).
+  const forwardCodexSpeed = controlCapabilities.some(
+    (capability) => capability.parameter === CODEX_SPEED_CONTROL_PARAMETER,
+  ) ? controlValidation.values.performance ?? CODEX_STANDARD_SPEED : null;
   const forwardReasoning =
     codexReasoningForwardingEnabled || copilotReasoningForwardingEnabled
       ? controlValidation.values.reasoning ?? null
@@ -2502,6 +2513,8 @@ async function postAdmittedChat(
         // Thinking pick (#5905): `-c model_reasoning_effort=…`, gated on the
         // probed `--config` capability for this launch shape.
         reasoningEffort: forwardReasoning,
+        // Speed pick (#7104), carried by the same `-c` flag.
+        serviceTier: forwardCodexSpeed,
         // Codex local mode: keep this turn on its server, fresh or resumed.
         localConfigArgs: localCodexConfigArgs,
       });
@@ -2515,8 +2528,8 @@ async function postAdmittedChat(
     // --permission-mode plan). Gated on the CLI advertising the flag.
     if (writeScopeFile) a.push("--write-scope", writeScopeFile.path);
     else if (forwardPermission) a.push("--permission", forwardPermission);
-    // The Speed control: `coven run --speed fast|balanced|thorough`, mapped by
-    // the daemon onto Claude's `--effort`. Only an explicit, validated pick is
+    // Claude's thinking level: `coven run --speed fast|balanced|thorough`,
+    // mapped by the daemon onto Claude's `--effort`. Only an explicit, validated pick is
     // forwarded; an unset control leaves the runtime's own default in place.
     if (forwardSpeed) a.push("--speed", forwardSpeed);
     // Trust each granted root at the harness level; repeatable flag.
@@ -5050,6 +5063,7 @@ async function postAdmittedChat(
                       cwd: spawnOptions.cwd,
                       model: codexDirectLaunchModel ?? null,
                       effort: forwardReasoning ?? null,
+                      serviceTier: forwardCodexSpeed,
                       readOnly: permissionMode === "read",
                       grantDirs,
                     };

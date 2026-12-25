@@ -28,6 +28,8 @@ import type { Familiar } from "@/lib/types";
 import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import type { CommandPermissionMode } from "@/lib/command-controls";
 import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
+import { parseChatSpeed, sendSpeedControls, type ChatSpeed } from "@/lib/chat-speed";
+import { useChatSpeed } from "@/lib/use-chat-speed";
 import { useFirstUse } from "@/components/first-use-provider";
 import { useProjects } from "@/lib/use-projects";
 
@@ -209,6 +211,13 @@ export type UseQuickChat = {
   modelCapabilities: readonly ModelControlCapability[];
   modelControls: ModelControlValues;
   modelControlsLoading: boolean;
+  /** The speeds this chat's model lists, and the one in use (null: Standard). */
+  speed: ChatSpeed | null | undefined;
+  speedValue: string | null;
+  setSpeed: (value: string | null) => void;
+  /** Said when a model without the chosen speed put the chat back to Standard. */
+  speedNotice: string | null;
+  dismissSpeedNotice: () => void;
   setModelControl: (family: ModelControlFamily, value: string) => void;
   cancel: () => void;
   /** Clear the conversation (keeps the familiar + control choices). */
@@ -338,6 +347,8 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
   const [modelControls, setModelControls] = useState<ModelControlValues>({});
   const [modelControlsLoading, setModelControlsLoading] = useState(false);
   const modelControlsRef = useRef<ModelControlValues>({});
+  const chatSpeed = useChatSpeed(selectedFamiliarId, sessionId);
+  const { report: reportChatSpeed, adopt: adoptChatSpeed, current: currentChatSpeed, clearDraft: clearDraftSpeed } = chatSpeed;
   const lastUserIntentRef = useRef<QuickChatSendIntent>({ modelOverride: null, modelControls: {} });
   // Picks made before a model switch, carried onto the new model's levels once
   // its capability report arrives (the nearest level when its exact one is gone).
@@ -352,8 +363,9 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     // model and forward controls that the new model cannot accept.
     modelControlsRef.current = {};
     setModelControls({});
+    reportChatSpeed(undefined);
     setModelOverrideState(id);
-  }, []);
+  }, [reportChatSpeed]);
 
   const setModelControl = useCallback((family: ModelControlFamily, value: string) => {
     const next = { ...modelControlsRef.current };
@@ -535,6 +547,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     setModelOverrideState(null);
     setModelCapabilities([]);
     setModelControls({});
+    clearDraftSpeed();
     selectedProjectRootRef.current = null;
     setSelectedProjectRoot(undefined);
     setDefaultDerived(false);
@@ -543,7 +556,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     setError(null);
     setSendState("idle");
     try { setPermissionMode(readChatComposerPrefs(window.localStorage).permissionMode); } catch { setPermissionMode("read"); }
-  }, [terminateActiveSend]);
+  }, [clearDraftSpeed, terminateActiveSend]);
 
   useEffect(() => {
     if (!enabled || rosterStartedRef.current) return;
@@ -692,6 +705,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
             ))
           : [];
         setModelCapabilities(controls);
+        reportChatSpeed(json ? parseChatSpeed(json) : undefined);
         setModelControlsLoading(false);
         const carried = carriedModelControlsRef.current;
         carriedModelControlsRef.current = null;
@@ -705,10 +719,11 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
         setModelCapabilities([]);
         modelControlsRef.current = {};
         setModelControls({});
+        reportChatSpeed(undefined);
         setModelControlsLoading(false);
       });
     return () => controller.abort();
-  }, [selectedFamiliarId, selectedFamiliar?.harness, selectedFamiliar?.model, modelOverride, sessionId]);
+  }, [selectedFamiliarId, selectedFamiliar?.harness, selectedFamiliar?.model, modelOverride, reportChatSpeed, sessionId]);
 
   const applySavedDefaultContext = useCallback(() => {
     const payload = firstUse.payload;
@@ -780,6 +795,10 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
         return "stopped";
       }
       setSelectedProjectRoot(selectedProjectRoot);
+      // The speed is the chat's own, so a retry or a queued message uses what
+      // it shows now (#7104). A message to another familiar starts at Standard.
+      const outgoingModelControls = sendSpeedControls(
+        intent.modelControls, currentChatSpeed(), selectedFamiliar?.harness);
       const assistantId = nextId("a");
       const startedAt = new Date().toISOString();
       const controller = new AbortController();
@@ -836,8 +855,8 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
                 modelOverrideScope: intent.modelOverride === "" ? "runtime-default" as const : "session" as const,
               }
             : {}),
-          ...(Object.keys(intent.modelControls).length
-            ? { modelControls: intent.modelControls }
+          ...(Object.keys(outgoingModelControls).length
+            ? { modelControls: outgoingModelControls }
             : {}),
           runId,
           signal: controller.signal,
@@ -849,6 +868,7 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
             if (!canPublish()) return;
             activeSend.sessionId = sid;
             sessionIdRef.current = sid;
+            adoptChatSpeed(sid);
             setSessionId(sid);
           },
           onText: (text) => updateAssistant({ text }),
@@ -947,6 +967,9 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
       projectLaunchMessage,
       projectLaunchReady,
       selectedProjectRoot,
+      selectedFamiliar?.harness,
+      adoptChatSpeed,
+      currentChatSpeed,
       settleAcceptedStop,
     ],
   );
@@ -1210,6 +1233,11 @@ export function useQuickChat(options?: UseQuickChatOptions): UseQuickChat {
     modelCapabilities,
     modelControls,
     modelControlsLoading,
+    speed: chatSpeed.speed,
+    speedValue: chatSpeed.value,
+    setSpeed: chatSpeed.choose,
+    speedNotice: chatSpeed.notice,
+    dismissSpeedNotice: chatSpeed.dismissNotice,
     setModelControl,
     cancel,
     newThread,

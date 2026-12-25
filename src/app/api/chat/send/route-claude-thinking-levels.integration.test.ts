@@ -118,12 +118,14 @@ assert.ok(!("promptFallback" in state.controls[0]), "the prompt fallback stays o
 
 // 2. A model one of the listed rows describes uses that row's levels; one with
 //    no level offers no Thinking control at all. An older family the menu
-//    folds away (Sonnet 4.6 beside Sonnet 5.5) keeps the previous controls:
-//    prompt guidance plus Speed, never a guessed native list.
+//    folds away (Sonnet 4.6 beside Sonnet 5.5) gets the three levels coven run
+//    can carry, called thinking and not speed (#7104), never a guessed list.
 const sonnet = await modelState("sage", "anthropic/claude-sonnet-5-5");
 assert.deepEqual(sonnet.controls[0].values.map((option) => option.value), ["low", "medium", "high", "xhigh", "max"]);
 const sonnet46 = await modelState("sage", "anthropic/claude-sonnet-4-6");
-assert.deepEqual(sonnet46.controls.map((control) => [control.family, control.delivery]), [["reasoning", "prompt-only"], ["performance", "runtime-cli"]]);
+assert.deepEqual(sonnet46.controls.map((control) => [control.family, control.delivery, control.parameter]), [["reasoning", "runtime-cli", "speed"]]);
+assert.deepEqual(sonnet46.controls[0].values, [{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]);
+assert.equal(sonnet46.speed, null, "Claude has no speed to offer here");
 const haiku = await modelState("sage", "anthropic/claude-haiku-4-5-20251001");
 assert.deepEqual(haiku.controls, [], "a model that takes no effort level shows no Thinking control");
 
@@ -148,6 +150,16 @@ const legacy = await send({ sessionId: max.done.sessionId, modelControls: { perf
 assert.equal(legacy.done?.isError, false, legacy.body);
 launched = await runs();
 assert.equal(launched.at(-1).effort, "high", "Thorough was Claude's high effort");
+
+//    Where coven run carries the level, both the level and the old word do.
+const older = { modelOverride: "anthropic/claude-sonnet-4-6", modelOverrideScope: "session" };
+for (const [modelControls, speed] of [[{ reasoning: "medium" }, "balanced"], [{ performance: "thorough" }, "thorough"]]) {
+  const relayed = await send({ ...older, modelControls });
+  assert.equal(relayed.done?.isError, false, relayed.body);
+  launched = await runs();
+  assert.equal(launched.at(-1).argv[launched.at(-1).argv.indexOf("--speed") + 1], speed);
+  assert.equal(launched.at(-1).effort, null, "one route carries the level, not both");
+}
 
 // 6. A level the model does not offer is refused before anything launches.
 const before = (await runs()).length;

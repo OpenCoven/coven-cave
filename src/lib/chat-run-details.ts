@@ -100,6 +100,16 @@ function runtimeAndModelGroups(metadata: ChatResponseMetadata): { runtime: RunDe
   return { runtime, model, stateFact };
 }
 
+/** The panel's word for a control. */
+function controlName(family: string): string {
+  return family === "performance" ? "speed" : family;
+}
+
+/** Its name and value: Codex's id for its Fast speed is "priority". */
+function controlText(family: string, value: string): string {
+  return `${controlName(family)} ${family === "performance" && value === "priority" ? "fast" : value}`;
+}
+
 /** Per-turn control outcome: requested, prompt guidance, applied, or rejected. */
 function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[]; rejected: string[] } {
   const requested = Object.entries(metadata.requestedControls ?? {});
@@ -108,17 +118,18 @@ function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[];
   const forwarded = new Set(Object.keys(metadata.forwardedControls ?? {}));
   const applied = new Set(Object.keys(metadata.appliedControls ?? {}));
   if (!requested.length && !rejected.size) return { lines: [], rejected: [] };
-  const lines: RunDetailLine[] = requested.map(([family, value]) => {
-    if (rejected.has(family)) return { label: "Rejected", value: `${family} ${value}` };
-    if (promptOnly.has(family)) return { label: "Prompt guidance", value: `${family} ${value}` };
-    if (applied.has(family)) return { label: "Applied", value: `${family} ${value}` };
-    if (forwarded.has(family)) return { label: "Forwarded — not confirmed", value: `${family} ${value}`, gap: family };
-    return { label: "Requested — not confirmed", value: `${family} ${value}`, gap: family };
+  const lines: RunDetailLine[] = requested.map(([family, picked]) => {
+    const value = controlText(family, picked);
+    if (rejected.has(family)) return { label: "Rejected", value };
+    if (promptOnly.has(family)) return { label: "Prompt guidance", value };
+    if (applied.has(family)) return { label: "Applied", value };
+    if (forwarded.has(family)) return { label: "Forwarded — not confirmed", value, gap: controlName(family) };
+    return { label: "Requested — not confirmed", value, gap: controlName(family) };
   });
   for (const family of rejected) {
-    if (!requested.some(([requestedFamily]) => requestedFamily === family)) lines.push({ label: "Rejected", value: family });
+    if (!requested.some(([requestedFamily]) => requestedFamily === family)) lines.push({ label: "Rejected", value: controlName(family) });
   }
-  return { lines, rejected: [...rejected] };
+  return { lines, rejected: [...rejected].map(controlName) };
 }
 
 /** Availability of Cave's selected display adapter for this turn. Only an

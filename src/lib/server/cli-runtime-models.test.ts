@@ -52,6 +52,17 @@ assert.deepEqual(normalizeCliRuntimeModels("claude", [
   { id: "anthropic/claude-haiku-4-5-20251001", label: "Haiku 4.5", efforts: [] },
 ]);
 
+// So do the speeds Codex lists (#7104). Standard is Cave's own entry, and a
+// model that lists no other speed carries none.
+assert.deepEqual(normalizeCliRuntimeModels("codex", [
+  { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra", defaultServiceTier: null,
+    serviceTiers: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }, { id: "default", name: "Standard", description: "" }, { id: "bad id", name: "Bad", description: "" }] },
+  { model: "gpt-6-luna", displayName: "GPT-6 Luna", serviceTiers: [] },
+]), [
+  { id: "openai/gpt-6.3-astra", label: "GPT-6.3 Astra", speeds: [{ id: "priority", name: "Fast", description: "2x speed, increased usage" }] },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna" },
+]);
+
 const methods: string[] = [];
 const signals: string[] = [];
 let spawns = 0;
