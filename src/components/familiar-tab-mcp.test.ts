@@ -49,6 +49,7 @@ test("an installed server whose command changed is shown first, with a way to co
   assert.match(src, /server\.launchChange\.known \? "New command" : "May have changed"/, "the row says whether Cave could compare the commands");
   assert.match(src, /\.sort\(\(a, b\) => Number\(Boolean\(b\.launchChange\)\) - Number\(Boolean\(a\.launchChange\)\)\)/, "changed servers lead the directory");
   assert.match(src, /This replaces the command you copied for \{draftChange\.from\}/, "the dialog says the copy replaces the old entry");
+  assert.ok(css.indexOf(".familiar-mcp__hint--change {") > css.indexOf(".familiar-mcp__hint {"), "the replacement notice's primary text follows the muted base it overrides");
   assert.match(route, /for \(const server of out\) if \(changed\[server\.id\]\) server\.launchChange = changed\[server\.id\]/, "the registry route marks changed servers");
 });
 

@@ -94,6 +94,37 @@ test("the connect window shows the config it will copy", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Copy config" })).toBeEnabled();
 });
 
+async function openChangedServers(page: Page) {
+  await openFamiliar(page, "MCP");
+  await page.route("**/api/mcp", (route) => route.fulfill({ json: { ok: true, withdrawn: [], servers: [
+    SERVERS[0],
+    { ...SERVERS[1], target: "npx -y --before=2026-12-17T00:00:00Z asana-mcp@1.0.0", launchChange: { plugin: "asana", from: "0.1.1", to: "0.1.2", known: true } },
+  ] } }));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openPrimaryDestination(page, "Familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "MCP" }).click();
+}
+
+test("a changed server says so and hands over its new command (#7149)", async ({ page }) => {
+  await openChangedServers(page);
+  // The changed server leads, ahead of its alphabetical place.
+  await expect(page.locator(".familiar-mcp__catalog-rows > li").first()).toContainText("New command");
+  await page.getByRole("button", { name: "Copy Asana again" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("This replaces the command you copied for 0.1.1");
+  await expect(dialog.getByLabel("Config preview")).toContainText("--before=2026-12-17T00:00:00Z");
+});
+
+test.describe("touch", () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  test("copying a changed command is a full-size touch target (#7149)", async ({ page }) => {
+    await openChangedServers(page);
+    const copy = page.getByRole("button", { name: "Copy Asana again" });
+    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test("repeated checks fold into one line and a refusal keeps its own", async ({ page }) => {
   await openFamiliar(page, "Projects");
   await page.getByRole("tablist", { name: "Project access panes" }).getByRole("tab", { name: "Activity" }).click();

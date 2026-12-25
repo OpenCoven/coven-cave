@@ -199,10 +199,6 @@
   white-space: nowrap;
 }
 
-.familiar-mcp__hint--change {
-  color: var(--text-primary);
-}
-
 .familiar-mcp__catalog-note {
   margin: 0;
   font-size: var(--text-sm);
@@ -242,7 +238,8 @@
 .familiar-mcp__server-connect { min-height: var(--space-8); }
 
 @media (pointer: coarse) {
-  .familiar-mcp__server-connect { min-height: var(--touch-target); }
+  .familiar-mcp__server-connect,
+  .familiar-mcp__launch-changes-actions .ui-btn { min-height: var(--touch-target); }
 }
 
 button.familiar-mcp__server-trigger {
@@ -368,4 +365,8 @@ button.familiar-mcp__server-trigger .ui-disclosure__action { background: transpa
   font-size: var(--text-xs);
   color: var(--text-muted);
   text-wrap: pretty;
+}
+
+.familiar-mcp__hint--change {
+  color: var(--text-primary);
 }
