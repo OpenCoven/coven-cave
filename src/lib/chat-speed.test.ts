@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { modelControlCapabilities, modelControlInputWithLegacy, validateModelControlValues } from "./model-control-capabilities.ts";
 import {
   chatSpeedFrom,
+  CLAUDE_FAST_COST_NOTE,
   cleanRuntimeSpeeds,
   markSpeedCostSeen,
   parseChatSpeed,
@@ -113,6 +114,44 @@ test("retrying an old message uses the speed the chat has now", () => {
   assert.deepEqual(sendSpeedControls({ reasoning: "high" }, "priority", "codex"), { reasoning: "high", performance: "priority" });
   assert.deepEqual(sendSpeedControls({ performance: "thorough" }, null, "claude"), { performance: "thorough" }, "Claude's old word still maps to its thinking level");
   assert.deepEqual(sendSpeedControls({ reasoning: "low", performance: "priority" }, null, "claude"), { reasoning: "low" }, "a Codex speed never follows the chat to Claude");
+});
+
+const FAST_MODE = { id: "fast-mode", name: "Fast" };
+const claudeModels = [
+  { id: "anthropic/claude-opus-5-5", label: "Opus 5.5", efforts: ["low", "high"], speeds: [FAST_MODE], runtimeDefault: true },
+  { id: "anthropic/claude-sonnet-5-6", label: "Sonnet 5.6", efforts: ["low", "high"] },
+  { id: "anthropic/claude-haiku-5-5", label: "Haiku 5.5", efforts: [], speeds: [FAST_MODE] },
+  { id: "anthropic/claude-older", label: "Older", speeds: [FAST_MODE] },
+];
+const claudeCapabilities = (model: string) => modelControlCapabilities("claude", model, { models: claudeModels });
+
+test("Claude offers Fast only on a model Claude lists it for, with what it costs", () => {
+  assert.deepEqual(chatSpeedFrom(claudeCapabilities("")), {
+    label: "Speed",
+    defaultValue: "standard",
+    values: [
+      { value: "standard", label: "Standard" },
+      { value: "fast-mode", label: "Fast", mayCostMore: true, cost: CLAUDE_FAST_COST_NOTE },
+    ],
+  });
+  assert.equal(chatSpeedFrom(claudeCapabilities("anthropic/claude-sonnet-5-6")), null);
+  assert.equal(chatSpeedFrom(claudeCapabilities("anthropic/unlisted")), null);
+  for (const model of ["anthropic/claude-haiku-5-5", "anthropic/claude-older"]) {
+    assert.equal(chatSpeedFrom(claudeCapabilities(model))?.values.length, 2, `${model}: fast mode doesn't depend on thinking levels`);
+  }
+  const fast = chatSpeedFrom(claudeCapabilities(""))!.values[1]!;
+  assert.equal(speedDetail(fast), `Replies at Fast speed. ${CLAUDE_FAST_COST_NOTE}`);
+  assert.match(CLAUDE_FAST_COST_NOTE, /usage credits/);
+  assert.match(CLAUDE_FAST_COST_NOTE, /conversation so far/);
+});
+
+test("the word fast in an older Claude chat stays a thinking level, and never buys fast mode", () => {
+  const capabilities = claudeCapabilities("");
+  const resolve = (values: object) => validateModelControlValues(capabilities, modelControlInputWithLegacy(capabilities, {}, values));
+  assert.deepEqual(resolve({ performance: "fast" }), { values: { reasoning: "low" }, rejected: [] });
+  assert.deepEqual(resolve({ performance: "fast-mode", reasoning: "high" }), { values: { performance: "fast-mode", reasoning: "high" }, rejected: [] });
+  assert.deepEqual(resolve({ performance: "priority" }), { values: {}, rejected: ["performance"] });
+  assert.deepEqual(sendSpeedControls({ performance: "fast-mode" }, null, "claude"), {}, "a retry doesn't spend after Fast is turned off");
 });
 
 function memoryStorage(entries: Record<string, string> = {}) {

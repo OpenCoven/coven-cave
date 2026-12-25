@@ -41,6 +41,8 @@ export type WarmWorkerPolicyInput = {
   fixedArgs: readonly string[];
   model: string | null;
   speed: string | null;
+  /** Fixed when the worker starts, and paid for, so it is part of the key. */
+  fastMode?: boolean;
   permission: string | null;
   runtimeAccessFingerprint: string;
   addDirs: readonly string[];
@@ -156,6 +158,7 @@ export function buildWarmWorkerPolicyKey(input: WarmWorkerPolicyInput): string {
     fixedArgs: [...input.fixedArgs],
     model: input.model,
     speed: input.speed,
+    fastMode: input.fastMode === true,
     permission: input.permission,
     runtimeAccessFingerprint: input.runtimeAccessFingerprint,
     addDirs: [...input.addDirs].sort(),

@@ -12,6 +12,7 @@ import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import { listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import {
   CLAUDE_EFFORT_CONTROL_PARAMETER,
+  CLAUDE_FAST_MODE_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -20,7 +21,7 @@ import {
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
 } from "@/lib/model-control-capabilities";
-import { covenRunSupportsPermission, covenRunSupportsSpeed, covenRunSupportsWriteScope } from "@/app/api/chat/send/chat-send-capabilities";
+import { covenRunSupportsFastMode, covenRunSupportsPermission, covenRunSupportsSpeed, covenRunSupportsWriteScope } from "@/app/api/chat/send/chat-send-capabilities";
 import { chatSpeedFrom, isSpeedControl } from "@/lib/chat-speed";
 import { chatBuildAccessFor } from "@/lib/chat-access-escape";
 import {
@@ -227,6 +228,10 @@ export async function GET(req: Request) {
     state.harness === "claude" &&
     localBinding &&
     (await covenRunSupportsSpeed().catch(() => false));
+  const fastModeForwardable =
+    state.harness === "claude" &&
+    localBinding &&
+    (await covenRunSupportsFastMode().catch(() => false));
   // Codex and Copilot carry Thinking on their direct transports (#5905). Ask
   // the same routing helpers the send route uses, with the native session
   // this chat would resume, so the chip is offered only when the launch can
@@ -261,6 +266,7 @@ export async function GET(req: Request) {
       // `coven run` launch (the send route sets it); SSH cannot carry it.
       ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
+      ...(fastModeForwardable ? [CLAUDE_FAST_MODE_CONTROL_PARAMETER] : []),
       // Codex takes its speed the same way as its thinking level: `-c`.
       ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),

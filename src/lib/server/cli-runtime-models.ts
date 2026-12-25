@@ -5,7 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import { codexLaunchCommand } from "../codex-bin.ts";
 import { harnessSpawnEnv, warmHarnessSpawnPath } from "../harness-spawn-env.ts";
 import { isSafeRuntimeModelId, type RuntimeModelOption } from "../runtime-models.ts";
-import { cleanRuntimeSpeeds } from "../runtime-speeds.ts";
+import { CLAUDE_FAST_SPEED, cleanRuntimeSpeeds } from "../runtime-speeds.ts";
 import { cleanThinkingLevels, isThinkingLevel } from "../thinking-levels.ts";
 
 type Runtime = "codex" | "claude";
@@ -68,7 +68,9 @@ export function normalizeCliRuntimeModels(runtime: Runtime, values: unknown[]): 
     const efforts = modelEfforts(runtime, model, listReportsEfforts);
     const defaultEffort = isThinkingLevel(model.defaultReasoningEffort) && efforts?.includes(model.defaultReasoningEffort)
       ? model.defaultReasoningEffort : undefined;
-    const speeds = runtime === "codex" ? cleanRuntimeSpeeds(model.serviceTiers) : undefined;
+    const speeds = runtime === "codex"
+      ? cleanRuntimeSpeeds(model.serviceTiers)
+      : model.supportsFastMode === true ? [{ ...CLAUDE_FAST_SPEED }] : undefined;
     if (runtime === "claude" ? model.value === "default" : model.isDefault === true) runtimeDefaultIds.add(id);
     // Claude's default row can resolve to the same ID as a named family row.
     if (!models.has(id) || (defaultRows.has(id) && model.value !== "default")) {

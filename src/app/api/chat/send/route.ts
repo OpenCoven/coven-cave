@@ -267,7 +267,7 @@ import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@
 import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import { parseCostUsd, parseStreamJsonUsage, type TurnUsage } from "@/lib/usage-format";
-import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
+import { claudeFastModeState, type ChatResponseMetadata, type ClaudeFastModeState } from "@/lib/chat-response-metadata";
 
 import { LegacyReasoningStreamProjection, projectLegacyAssistantText, projectLegacyToolOffsets } from "@/lib/server/legacy-reasoning-projection";
 import type { StreamEvent } from "@/lib/stream-events";
@@ -288,6 +288,7 @@ import {
   covenRunSupportsStreamJsonInput,
   covenRunSupportsWriteScope,
   covenRunSupportsReplyRetention,
+  covenRunSupportsFastMode,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
@@ -321,6 +322,7 @@ import { claudeOpus5Routability } from "@/lib/server/claude-models";
 import {
   appliedModelControls,
   CLAUDE_EFFORT_CONTROL_PARAMETER,
+  CLAUDE_FAST_MODE_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -1555,6 +1557,11 @@ async function postAdmittedChat(
     !sshRuntime &&
     binding.harness === "claude" &&
     ((await probeCovenCapability(covenRunSupportsSpeed)) ?? false);
+  // Claude's Fast speed, gated the same way on `coven run --fast-mode`.
+  const fastModeForwardingEnabled =
+    !sshRuntime &&
+    binding.harness === "claude" &&
+    ((await probeCovenCapability(covenRunSupportsFastMode)) ?? false);
   // The Thinking control for Codex and Copilot rides their direct transports
   // (`codex exec -c model_reasoning_effort=…`, `copilot --reasoning-effort`),
   // so it is forwardable exactly when that transport was selected above with
@@ -1574,6 +1581,7 @@ async function postAdmittedChat(
   const forwardableControlParameters = new Set<string>([
     ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
+    ...(fastModeForwardingEnabled ? [CLAUDE_FAST_MODE_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
@@ -1819,6 +1827,10 @@ async function postAdmittedChat(
   const forwardSpeed = speedForwardingEnabled && controlCapabilities.some(
     (capability) => capability.parameter === COVEN_SPEED_CONTROL_PARAMETER,
   ) ? covenSpeedForLevel(controlValidation.values.reasoning) : null;
+  // Only an explicit, validated pick turns fast mode on: it costs more.
+  const forwardFastMode = controlValidation.values.performance !== undefined && controlCapabilities.some(
+    (capability) => capability.parameter === CLAUDE_FAST_MODE_CONTROL_PARAMETER,
+  );
   // Standard is sent by name wherever the model has another speed. Left out,
   // Codex uses its own default for the model, which can be a faster one, or
   // keeps the last turn's speed in a warm worker (#7104).
@@ -2532,6 +2544,7 @@ async function postAdmittedChat(
     // mapped by the daemon onto Claude's `--effort`. Only an explicit, validated pick is
     // forwarded; an unset control leaves the runtime's own default in place.
     if (forwardSpeed) a.push("--speed", forwardSpeed);
+    if (forwardFastMode) a.push("--fast-mode");
     // Trust each granted root at the harness level; repeatable flag.
     if (!writeScopeFile) for (const dir of forwardAddDirs) a.push("--add-dir", dir);
     // Inject identity preamble. coven-cli renders this through the best
@@ -2929,6 +2942,8 @@ async function postAdmittedChat(
       // a tool dumping one huge value cannot retain unbounded route memory.
       const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 * 1024;
       let claudeWriteDenied = false;
+      // What Claude says about a turn that asked for Fast (#7104).
+      let fastModeState: ClaudeFastModeState | undefined;
       let claudeScopeRefused = false;
       let claudeScopeStderr = "";
       let result: {
@@ -4163,6 +4178,7 @@ async function postAdmittedChat(
               is_error?: boolean;
               total_cost_usd?: number;
               usage?: unknown;
+              fast_mode_state?: unknown;
               /** Coven's relayed harness failure reason on `result` frames. */
               error?: unknown;
               /** Claude Code's own result text; on an is_error result it is
@@ -4200,6 +4216,7 @@ async function postAdmittedChat(
               announceSession(ev.session_id);
             }
             if (ev.type === "result") {
+              if (forwardFastMode) fastModeState = claudeFastModeState(ev.fast_mode_state);
               // Claude reports a refused call as a plain error first, and names
               // it only here (#7104).
               if (binding.harness === "claude") {
@@ -5233,6 +5250,7 @@ async function postAdmittedChat(
                       fixedArgs: localPlan.fixedArgs,
                       model: forwardModel ?? null,
                       speed: forwardSpeed ?? null,
+                      fastMode: forwardFastMode,
                       permission: forwardPermission ?? null,
                       runtimeAccessFingerprint,
                       addDirs: forwardAddDirs,
@@ -6386,8 +6404,15 @@ async function postAdmittedChat(
         modelState.applicationState = application.state;
         modelState.reason = reason;
       }
-      if (!result.is_error && Object.keys(appliedModelControlValues).length > 0) {
-        responseMetadata.appliedControls = appliedModelControlValues;
+      if (fastModeState) responseMetadata.fastModeState = fastModeState;
+      // Claude can take the request and still reply at the usual speed, so Fast
+      // counts as applied only when Claude says it was on.
+      const { performance: appliedSpeed, ...otherAppliedControls } = appliedModelControlValues;
+      const confirmedControls = forwardFastMode && fastModeState !== "on"
+        ? otherAppliedControls
+        : appliedModelControlValues;
+      if (!result.is_error && Object.keys(confirmedControls).length > 0) {
+        responseMetadata.appliedControls = confirmedControls;
       }
       const routedTurnModel = copilotStream
         ? cleanModelId(desiredModel)

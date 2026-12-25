@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { NextResponse } from "next/server";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime } from "@/lib/runtime-models";
-import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
+import { claudeFastModeState, type ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import { normalizeRuntimeIdentity } from "@/lib/chat-runtime-identity";
 import { cleanModelControlValues } from "@/lib/model-control-capabilities";
 import {
@@ -270,6 +270,7 @@ function normalizeResponseMetadata(
     ...(normalizeControls(value.forwardedControls) ? { forwardedControls: normalizeControls(value.forwardedControls) } : {}),
     ...(normalizeControls(value.promptGuidanceControls) ? { promptGuidanceControls: normalizeControls(value.promptGuidanceControls) } : {}),
     ...(normalizeControls(value.appliedControls) ? { appliedControls: normalizeControls(value.appliedControls) } : {}),
+    ...(claudeFastModeState(value.fastModeState) ? { fastModeState: claudeFastModeState(value.fastModeState) } : {}),
     ...(rejectedControlFamilies?.length ? { rejectedControlFamilies } : {}),
     ...(openclawAgentId ? { openclawAgentId } : {}),
     ...(openclawAgentSource ? { openclawAgentSource } : {}),

@@ -6,6 +6,7 @@ import {
   runtimeModelInventoryRefreshState,
   runtimeModelInventoryScope,
 } from "../src/lib/runtime-models";
+import { CLAUDE_FAST_COST_NOTE } from "../src/lib/chat-speed";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // #7104 part 5: one panel holds the thinking slider and, under it, a separate
@@ -28,16 +29,21 @@ const SPEED = {
 };
 const COST = "Codex describes Fast as “2x speed, increased usage”. It can use more of your plan’s allowance or credits.";
 const RESET = "Speed is back to Standard. Fast isn’t available for this chat’s model right now.";
+const OPUS = { id: "anthropic/claude-opus-5-5", label: "Opus 5.5" };
+const CLAUDE_SPEED = {
+  label: "Speed", defaultValue: "standard",
+  values: [{ value: "standard", label: "Standard" }, { value: "fast-mode", label: "Fast", mayCostMore: true, cost: CLAUDE_FAST_COST_NOTE }],
+};
 const TURNS = [
   { id: "r1", parentId: null, role: "user", text: "Read the notes", createdAt: ISO },
   { id: "a1", parentId: "r1", role: "assistant", text: "Read.", createdAt: ISO, lifecycle: "complete", durationMs: 60_000 },
 ];
 type Send = { prompt?: string; sessionId?: string; modelControls?: Record<string, string> };
 
-async function openChat(page: Page, options: { chat?: string | null; thinking?: boolean } = {}) {
-  const { chat: opened = "one", thinking = true } = options;
+async function openChat(page: Page, options: { chat?: string | null; thinking?: boolean; harness?: "codex" | "claude" } = {}) {
+  const { chat: opened = "one", thinking = true, harness = "codex" } = options;
   const sends: Send[] = [];
-  let model = ASTRA.id;
+  let model = harness === "claude" ? OPUS.id : ASTRA.id;
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
   await page.addInitScript(() => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
@@ -64,29 +70,29 @@ async function openChat(page: Page, options: { chat?: string | null; thinking?: 
       if (route.request().method() === "PATCH") model = (route.request().postDataJSON() as { model: string }).model;
       payload = {
         ok: true,
-        state: { familiarId: "nova", harness: "codex", runtime: null, effectiveModel: model, source: "session", applicationState: "saved", reason: "e2e" },
+        state: { familiarId: "nova", harness, runtime: null, effectiveModel: model, source: "session", applicationState: "saved", reason: "e2e" },
         controls: thinking ? [THINKING] : [],
-        speed: model === ASTRA.id ? SPEED : null,
+        speed: model === ASTRA.id ? SPEED : model === OPUS.id ? CLAUDE_SPEED : null,
       };
     } else if (path.startsWith("/api/runtime-models/")) payload = {
-      ok: true, runtime: "codex", models: [ASTRA, PLAIN], provenance: "live", freshness: runtimeModelInventoryFreshness("live"),
+      ok: true, runtime: harness, models: harness === "claude" ? [OPUS] : [ASTRA, PLAIN], provenance: "live", freshness: runtimeModelInventoryFreshness("live"),
       refreshState: runtimeModelInventoryRefreshState("live"), availability: runtimeModelInventoryAvailability("live"),
-      defaultOwner: "runtime", allowCustom: false, scope: runtimeModelInventoryScope("codex", "nova"),
+      defaultOwner: "runtime", allowCustom: false, scope: runtimeModelInventoryScope(harness, "nova"),
     };
     else if (path === "/api/onboarding/bootstrap") payload = { ...bootstrap, ok: true, complete: true, needsSetup: false, status: "complete", stages: bootstrap.stages.map((stage) => ({ ...stage, status: "complete" })), boundaries: ONBOARDING_BOOTSTRAP_BOUNDARIES };
     else if (path === "/api/onboarding/status") payload = { ok: true, complete: true, steps: {}, tools: [] };
-    else if (path === "/api/familiars") payload = { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "codex", icon: "ph:sparkle-fill" }] };
+    else if (path === "/api/familiars") payload = { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness, icon: "ph:sparkle-fill" }] };
     else if (path === "/api/projects") payload = { ok: true, projects: [project] };
     else if (path === "/api/queue/project") payload = { ok: true, projectId: project.id, project };
     else if (path === "/api/daemon/connection") payload = { ok: true, running: true, connected: true, target: { mode: "local" } };
     else if (path === "/api/inbox") payload = { ok: true, items: [] };
     else if (path === "/api/board") payload = { ok: true, cards: [] };
     else if (path === "/api/memory") payload = { ok: true, entries: [] };
-    else if (path === "/api/sessions/list") payload = { ok: true, sessions: ["one", "two"].map((id) => ({ id, title: `Chat ${id}`, status: "completed", origin: "chat", project_root: project.root, harness: "codex", familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO })) };
+    else if (path === "/api/sessions/list") payload = { ok: true, sessions: ["one", "two"].map((id) => ({ id, title: `Chat ${id}`, status: "completed", origin: "chat", project_root: project.root, harness, familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO })) };
     else if (path.startsWith("/api/chat/conversation/")) payload = { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: "a1", createdAt: ISO, turns: TURNS } };
     await route.fulfill({ json: payload });
   });
-  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full", harness: "codex", seedWorkspaceScope: true });
+  await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full", harness, seedWorkspaceScope: true });
   const visit = async (id: string | null) => {
     // Leaving the page first makes each visit a fresh load of that chat.
     await page.goto("about:blank");
@@ -171,6 +177,37 @@ test("the cost comes before the first use, the choice rides each message, and it
   await expect(other.getByRole("radio", { name: "Standard", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   expect((await send(chat, sends, "At the usual speed")).modelControls ?? {}).toEqual({});
+});
+
+test("Claude's Fast says it uses credits before it is turned on, in light and dark", async ({ page }) => {
+  const { chat, sends, chip } = await openChat(page, { harness: "claude" });
+  const panel = await openPanel(page, chat, chip);
+  await panel.getByRole("radio", { name: "Fast", exact: true }).click();
+  const cost = panel.getByText(CLAUDE_FAST_COST_NOTE);
+  await expect(cost).toBeVisible();
+  await expect(panel.getByText(/Codex/)).toHaveCount(0);
+  const use = panel.getByRole("button", { name: "Use Fast" });
+  const background = () => panel.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const backgrounds = new Set<string>();
+  for (const mode of ["dark", "light"] as const) {
+    await page.evaluate((next) => {
+      document.documentElement.setAttribute("data-mode", next);
+      window.dispatchEvent(new CustomEvent("cave:theme-changed", { detail: { themeId: document.documentElement.dataset.theme, mode: next } }));
+    }, mode);
+    await expect.poll(async () => !backgrounds.has(await background()), { message: `the panel follows the ${mode} theme` }).toBe(true);
+    backgrounds.add(await background());
+    await use.scrollIntoViewIfNeeded();
+    const box = (await use.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height, "the answer stays on screen under the longer note").toBeLessThanOrEqual(height);
+    await page.screenshot({ path: test.info().outputPath(`claude-fast-${mode}.png`), animations: "disabled" });
+  }
+  await use.click();
+  await expect(cost, "the cost stays in view while it is on").toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chip).toContainText("Fast");
+  expect((await send(chat, sends, "Quickly")).modelControls).toEqual({ performance: "fast-mode" });
 });
 
 test("switching chats in the list switches speed with them", async ({ page }) => {
