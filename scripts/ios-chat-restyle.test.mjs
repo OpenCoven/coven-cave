@@ -129,8 +129,9 @@ assert.doesNotMatch(
 
 // ── Session details menu: owns its region and stays reachable at XXXL ────────
 assert.match(
-  chatView,
-  /messageScroll\s*(?:\/\/[^\n]*\n\s*)*\.accessibilityHidden\(showSessionDetails\)/,
+  // Comment lines may sit between the view and its modifier.
+  chatView.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n"),
+  /messageScroll\s*\.accessibilityHidden\(showSessionDetails\)/,
   "the transcript the session menu covers leaves VoiceOver and the audit while the menu is open",
 );
 assert.match(
