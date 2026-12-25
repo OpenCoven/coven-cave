@@ -237,6 +237,23 @@ assert.deepEqual(
   "a resume help contract without --model / --skip-git-repo-check omits both",
 );
 
+// ── Speed (#7104): `-c service_tier=<id>` ───────────────────────────────────
+for (const [name, input, expected] of [
+  ["a fresh launch", { resumeSessionId: null, serviceTier: "priority" }, ["service_tier=priority"]],
+  ["a resumed launch", { resumeSessionId: "thread-abc123", serviceTier: "priority" }, ["service_tier=priority"]],
+  ["Standard, by name", { resumeSessionId: null, serviceTier: "default" }, ["service_tier=default"]],
+  ["a model with no speeds", { resumeSessionId: null, serviceTier: null }, []],
+  ["a help contract without --config", { resumeSessionId: null, serviceTier: "priority", capabilities: { ...fullCapabilities, config: false } }, []],
+  ["a value that isn't an id", { resumeSessionId: null, serviceTier: "fast; rm -rf /" }, []],
+] as const) {
+  assert.deepEqual(
+    buildCodexExecArgs({ prompt: "go", capabilities: fullCapabilities, model: null, readOnly: false, addDirs: [], ...input })
+      .filter((arg) => arg.includes("service_tier")),
+    expected,
+    name,
+  );
+}
+
 // ── Thinking control (#5905): `-c model_reasoning_effort=<level>` ───────────
 assert.deepEqual(
   buildCodexExecArgs({
@@ -307,7 +324,7 @@ assert.notEqual(defensiveResume[1], "resume");
 const expectedSequences = {
   "0.179.0": [
     { kind: "session", sessionId: "00000000-0000-4000-8000-000000000179" },
-    { kind: "tool_end", id: "item_0", name: "tool_call", isError: false },
+    { kind: "tool_end", id: "item_0", name: "shell_command", isError: false },
     { kind: "text", text: "CAVE_0179_CANARY" },
     { kind: "usage" },
   ],

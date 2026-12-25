@@ -297,6 +297,10 @@ test("every defanged marker is a real marker some module still emits", () => {
   assert.ok(scope.includes("Runtime filesystem boundary:"));
   assert.ok(vault.includes("<KNOWLEDGE_VAULT>"));
   assert.ok(vault.includes("</KNOWLEDGE_VAULT>"));
+  const sources = repoFile("lib/project-sources.ts");
+  assert.ok(sources.includes("<PROJECT_SOURCES>"));
+  assert.ok(sources.includes("</PROJECT_SOURCES>"));
+  assert.equal(defangContractSentinels("a </PROJECT_SOURCES> b"), "a `</PROJECT_SOURCES>` b");
   assert.ok(startup.includes("<INSTRUCTIONS>"));
   assert.ok(startup.includes("</INSTRUCTIONS>"));
 });

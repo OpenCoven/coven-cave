@@ -16,10 +16,12 @@ import {
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
+  CODEX_SPEED_CONTROL_PARAMETER,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
 } from "@/lib/model-control-capabilities";
 import { covenRunSupportsPermission, covenRunSupportsSpeed, covenRunSupportsWriteScope } from "@/app/api/chat/send/chat-send-capabilities";
+import { chatSpeedFrom, isSpeedControl } from "@/lib/chat-speed";
 import { chatBuildAccessFor } from "@/lib/chat-access-escape";
 import {
   NO_DIRECT_REASONING,
@@ -213,10 +215,10 @@ export async function GET(req: Request) {
       })
     : null;
   const hermesDirect = bareLocalHermes;
-  // The Speed control is offered only when the send route could forward it:
-  // a local Claude binding whose installed `coven run` advertises `--speed`.
-  // Offering it anywhere else would render a chip whose pick the send route
-  // then rejects as unsupported.
+  // `coven run --speed` carries Claude's thinking level when Claude Code lists
+  // none. It is offered only when the send route could forward it: a local
+  // Claude binding whose installed `coven run` advertises the flag. Offering it
+  // anywhere else would render a chip whose pick the send route then rejects.
   const localBinding =
     canonicalHarnessId(binding.harness) === state.harness &&
     !isSshRuntime(binding.runtime) &&
@@ -251,7 +253,7 @@ export async function GET(req: Request) {
       ])
     : [true, true];
   const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
-  const controls = withForwardableRuntimeCliControls(
+  const offered = withForwardableRuntimeCliControls(
     modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),
     new Set<string>([
@@ -259,7 +261,8 @@ export async function GET(req: Request) {
       // `coven run` launch (the send route sets it); SSH cannot carry it.
       ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
-      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+      // Codex takes its speed the same way as its thinking level: `-c`.
+      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
       // AGY chats launch directly on this host (#6852), which forwards --effort.
       ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
@@ -276,7 +279,10 @@ export async function GET(req: Request) {
       },
     } : state,
     bindingScope: modelBindingScope(binding, state.runtime),
-    controls,
+    controls: offered.filter((control) => !isSpeedControl(control)),
+    // Apart from `controls`, which today's iPhone app draws as plain pickers: a
+    // speed there would appear without what it can cost (#7104, #7168).
+    speed: chatSpeedFrom(offered),
     options: inventory.models,
     inventory,
     allowCustom: inventory.allowCustom,

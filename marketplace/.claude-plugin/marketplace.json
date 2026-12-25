@@ -8,7 +8,7 @@
       "name": "github",
       "source": "./plugins/github",
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools"
@@ -944,7 +944,7 @@
       "name": "e2b",
       "source": "./plugins/e2b",
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools"
@@ -962,7 +962,7 @@
       "name": "browserbase",
       "source": "./plugins/browserbase",
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "category": "Browser & Web"

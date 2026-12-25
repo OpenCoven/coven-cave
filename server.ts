@@ -44,6 +44,7 @@ import {
   createRemoteJsonCompression,
   shouldCompressRemoteRequest,
 } from "./src/lib/server/remote-json-compression.ts";
+import { createDevServerMonitor } from "./src/lib/server/dev-server-monitor.ts";
 import { createDeviceAccessStore } from "./src/lib/server/device-access/store.ts";
 import { createDeviceAccessGateway } from "./src/lib/server/device-access/gateway.ts";
 import { deferDeviceAccessStore } from "./src/lib/server/device-access/deferred.ts";
@@ -944,6 +945,7 @@ server.on("upgrade", async (req, socket, head) => {
   }
 
   if (pathname !== "/api/pty-ws") {
+    if (pathname === "/_next/hmr") devServerMonitor?.noteLiveReload(String(query.id ?? ""), req.headers["user-agent"]);
     void nextUpgradeHandler(req, socket, head).catch((err) => {
       console.error(`Failed to handle websocket upgrade for ${req.url ?? "unknown url"}`, err);
       socket.destroy();
@@ -1193,3 +1195,8 @@ function startHeapMonitor(): void {
 }
 
 startHeapMonitor();
+
+// The heap monitor sees only JavaScript memory. A development server also holds
+// Turbopack's native memory, which once reached 142 GB unreported (#7233).
+const devServerMonitor = dev && HEAP_MONITOR_ENABLED ? createDevServerMonitor() : null;
+if (devServerMonitor) setInterval(() => void devServerMonitor.check(), HEAP_MONITOR_INTERVAL_MS).unref();

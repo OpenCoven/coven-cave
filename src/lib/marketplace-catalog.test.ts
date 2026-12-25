@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
+  launchChangeCopy,
   mergeCatalog,
   deriveRequiresSetup,
   deriveKind,
@@ -497,5 +498,20 @@ console.log("marketplace-catalog.test.ts: ok");
   for (const [id, server] of Object.entries(expected)) {
     for (const key of ["command", "args", "url"]) assert.deepEqual(exported[id][key], server[key], id + " " + key + " must match its released manifest");
   }
+  // Since payloads-v3, an npx or uvx launch also locks its dependencies to the
+  // date it was reviewed, not whatever is newest when it starts (#7147).
+  for (const [id, server] of Object.entries(exported)) {
+    const args = (server.args ?? []).join(" ");
+    if (server.command === "npx") assert.match(args, /^-y --before=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \S/, id + " must lock its npm dependencies");
+    if (server.command === "uvx") assert.match(args, /^--exclude-newer \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ --from \S/, id + " must lock its Python dependencies");
+  }
 }
 assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");
+
+// A copied command that is out of date says so plainly, and hedges only when
+// Cave could not compare the two commands (#7149).
+assert.deepEqual(launchChangeCopy({ from: "0.1.1", to: "0.1.2", known: true }), {
+  title: "Command changed in 0.1.2",
+  detail: "A command you copied for 0.1.1 still runs the old one. Copy it again from Familiar › MCP.",
+});
+assert.match(launchChangeCopy({ from: "0.1.0", to: "0.1.2", known: false }).detail, /may have changed since 0\.1\.0/);

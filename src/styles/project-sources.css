@@ -1,0 +1,176 @@
+/* Project → Sources tab: the project's shared familiar knowledge base.
+   Imported by its component so only the Projects page pays for it. */
+
+.project-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 880px;
+  container-type: inline-size;
+}
+
+/* Outweighs the shared panel's column, whichever sheet loads last. */
+.project-sources .project-sources__intro {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.project-sources__intro-text {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.project-sources__intro-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: var(--space-1);
+  color: var(--accent-presence);
+}
+
+.project-sources__writers {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-sources__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.project-sources__form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.project-sources__kind {
+  flex: 0 0 160px;
+}
+
+.project-sources__title-field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.project-sources__list {
+  margin: 0;
+  list-style: none;
+}
+
+.project-sources__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.project-sources__item:last-child {
+  border-bottom: 0;
+}
+
+.project-sources__item--editing {
+  display: block;
+  padding: var(--space-3);
+}
+
+.project-sources__item[data-off] .project-sources__content {
+  opacity: 0.6;
+}
+
+.project-sources__icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.project-sources__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.project-sources__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.project-sources__title {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-sources__badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.project-sources__url {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-sources__body {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.project-sources__meta {
+  font-size: var(--text-xs);
+}
+
+.project-sources__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+@container (max-width: 520px) {
+  .project-sources__item {
+    flex-wrap: wrap;
+  }
+
+  .project-sources__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .project-sources__kind {
+    flex-basis: 100%;
+  }
+}

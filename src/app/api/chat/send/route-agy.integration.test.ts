@@ -43,7 +43,7 @@ const args = process.argv.slice(2);
 const dir = ${JSON.stringify(fixtures)};
 const mode = process.env.AGY_TEST_MODE || "turn";
 const read = (name) => fs.readFileSync(path.join(dir, "1.5.27-" + name), "utf8");
-if (args[0] === "--version") { process.stdout.write("1.5.27\\n"); process.exit(0); }
+if (args[0] === "--version") { process.stdout.write(mode === "outdated" ? "1.5.2\\n" : "1.5.27\\n"); process.exit(0); }
 if (args[0] === "usage") {
   if (mode === "signed-out") { process.stderr.write(read("usage-signed-out.stderr.txt")); process.exit(1); }
   process.stdout.write(read("usage.json")); process.exit(0);
@@ -56,6 +56,8 @@ fs.appendFileSync(process.env.AGY_ARGV_LOG, JSON.stringify(args) + "\\n");
 const resumed = args.includes("--conversation");
 let stream = "turn-tools", exit = 0;
 if (mode === "bad-model") { stream = "bad-model"; exit = 1; process.stderr.write(read("bad-model.stderr.txt")); }
+else if (mode === "signed-out-turn") { stream = "signed-out"; exit = 1; process.stderr.write(read("signed-out.stderr.txt")); }
+else if (mode === "print-timeout") { stream = "print-timeout"; exit = 1; process.stderr.write(read("print-timeout.stderr.txt")); }
 else if (mode === "denied") stream = "accept-edits-command-denied";
 else if (mode === "explore-denied") stream = "deny-rule-write";
 else if (mode === "parallel-denied") stream = "parallel-tools-denied";
@@ -112,8 +114,45 @@ try {
   assert.equal(signedOut.status, 409);
   const signedOutBody = await signedOut.json();
   assert.equal(signedOutBody.code, "runtime_signed_out");
+  assert.equal(signedOutBody.harness, "agy", "the card signs in to the runtime that refused (#7104)");
   assert.match(signedOutBody.error, /Run `agy` in a terminal to sign in/);
   assert.equal((await argvCalls()).length, 0, "a signed-out preflight never starts a turn");
+
+  // Signed out after the check passed: the same sign-in card, not a bare
+  // process failure (#7104).
+  process.env.AGY_TEST_MODE = "signed-out-turn";
+  resetAgyPreflightCache();
+  const midTurn = await readSse(await send({ prompt: "hello" }));
+  assert.deepEqual(midTurn.events.filter((event) => event.kind === "error").map((event) => [event.code, event.harness]),
+    [["harness_auth_required", "agy"]], midTurn.body);
+
+  // Out of time says so, and is not titled as a crash (#7104).
+  process.env.AGY_TEST_MODE = "print-timeout";
+  resetAgyPreflightCache();
+  const timedOut = await readSse(await send({ prompt: "hello" }));
+  const timeoutErrors = timedOut.events.filter((event) => event.kind === "error");
+  assert.deepEqual(timeoutErrors.map((event) => [event.code, event.harness]), [["runtime_timed_out", "agy"]], timedOut.body);
+  assert.match(String(timeoutErrors[0]?.message), /ran out of time/);
+  // What it wrote before the limit survives a reload, and so does the reason.
+  const timedOutChat = await loadConversation(timedOut.events.findLast((event) => event.kind === "done")?.sessionId ?? "");
+  const cutShort = timedOutChat?.turns.at(-1);
+  assert.equal(cutShort?.role, "assistant");
+  assert.equal(cutShort?.isError, true);
+  assert.match(cutShort?.text ?? "", /^1\n2\n3/);
+  assert.match(cutShort?.progress?.find((step) => step.id === "harness-stopped")?.label ?? "", /ran out of time/);
+  await writeFile(argvLog, "");
+
+  // Too old: refused before any model turn, naming the runtime so Chat can
+  // offer its update (#7104).
+  process.env.AGY_TEST_MODE = "outdated";
+  resetAgyPreflightCache();
+  const outdated = await send({ prompt: "hello" });
+  assert.equal(outdated.status, 409);
+  const outdatedBody = await outdated.json();
+  assert.equal(outdatedBody.code, "runtime_outdated");
+  assert.equal(outdatedBody.harness, "agy");
+  assert.match(outdatedBody.error, /older than/);
+  assert.equal((await argvCalls()).length, 0, "an outdated preflight never starts a turn");
 
   // A first turn in Full access.
   process.env.AGY_TEST_MODE = "turn";

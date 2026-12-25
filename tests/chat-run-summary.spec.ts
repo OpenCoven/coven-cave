@@ -71,7 +71,7 @@ test("the line is the chat's totals and the popover separates the last run from 
   const regions = details.getByRole("region");
   await expect(regions).toHaveCount(2);
   await expect(regions.nth(0)).toHaveAccessibleName("Last run");
-  await expect(regions.nth(0)).toContainText("1 call · shell");
+  await expect(regions.nth(0)).toContainText("1 call · ran 1 command");
   await expect(regions.nth(1)).toHaveAccessibleName("This chat");
   for (const text of ["2 calls", "1 call", "1m 30s", "tools", "idle"]) await expect(regions.nth(1)).toContainText(text);
   await page.keyboard.press("Escape");

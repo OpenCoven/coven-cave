@@ -104,7 +104,8 @@ import {
   productionCodexSchemaSources,
 } from "@/lib/codex-compatibility";
 import { codexLaunchCommand } from "@/lib/codex-bin";
-import { buildCodexExecArgs, prepareCodexChatRouting } from "./codex-routing";
+import { CODEX_STANDARD_SPEED,
+  buildCodexExecArgs, prepareCodexChatRouting } from "./codex-routing";
 import {
   isCodexFamilyHarness,
   isLocalCodexHarness,
@@ -116,6 +117,7 @@ import { codexReasoningForwardable } from "@/lib/server/direct-transport-reasoni
 import {
   covenRelayedRunError,
   classifyRuntimeProcessFailure,
+  type RuntimeProcessFailureReason,
   evaluateCovenBackedRuntimeAvailability,
   evaluateRuntimeAvailability,
   localRuntimeLaunchError,
@@ -159,6 +161,8 @@ import { buildPromptWithCovenIdentityCanon } from "@/lib/coven-identity-canon";
 import { buildPromptWithDeliveryEvidenceContract } from "@/lib/delivery-evidence-contract";
 import { buildFamiliarContractContext, buildPromptWithFamiliarContract, familiarContractNotice } from "@/lib/server/familiar-contract-context";
 import { buildPromptWithKnowledgeVault, listCollections, readKnowledgeVaultForPrompt } from "@/lib/server/knowledge-vault";
+import { buildPromptWithProjectSources, canUseProjectSources } from "@/lib/project-sources";
+import { listProjectSources } from "@/lib/server/project-sources-store";
 import { parseAgentAttachments } from "@/lib/server/agent-attachments";
 import {
   tryRegisterChatRun,
@@ -211,6 +215,7 @@ import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
 import { claudeRefusedCallIds, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
+import { emptyReplyText } from "@/lib/empty-reply";
 import {
   type ChatTurn,
   createConversationStub,
@@ -244,7 +249,7 @@ import {
 import {
   buildPromptWithBoundaryReminder,
   createBoundarySentinel,
-  formatBoundaryNotice,
+  boundaryNotice,
   recordBoundaryViolations,
 } from "@/lib/chat-boundary-sentinel";
 import {
@@ -320,6 +325,8 @@ import {
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
   COVEN_SPEED_CONTROL_PARAMETER,
+  CODEX_SPEED_CONTROL_PARAMETER,
+  covenSpeedForLevel,
   modelControlCapabilities,
   withForwardableRuntimeCliControls,
   modelControlInputWithLegacy,
@@ -370,6 +377,13 @@ import {
   type SendBody,
 } from "./chat-send-helpers";
 import { openClawChatResponse } from "./openclaw-chat-response";
+
+/** Failures only a runtime that ran can report, unlike one that never started. */
+const STARTED_THEN_STOPPED: ReadonlySet<string> = new Set([
+  "harness_auth_required",
+  RUNTIME_AVAILABILITY_ERROR_CODES.timed_out,
+  RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+]);
 
 export async function POST(req: Request) {
   return postChat(req);
@@ -797,6 +811,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "OpenCode does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -1040,6 +1056,8 @@ async function postAdmittedChat(
         JSON.stringify({
           ok: false,
           code: preflight.state === "signed_out" ? "runtime_signed_out" : "runtime_outdated",
+          // The runtime, so Chat can offer its own update or sign-in (#7104).
+          harness: "agy",
           error: message,
         }),
         { status: 409, headers: { "content-type": "application/json" } },
@@ -1096,6 +1114,8 @@ async function postAdmittedChat(
     return new Response(
       JSON.stringify({
         ok: false,
+        // The code gives Chat its "Use Build and retry" (#7104).
+        code: "read_only_unavailable",
         error: "Hermes does not support Cave's Read-only mode yet. Switch Access to Full access to run it.",
       }),
       { status: 501, headers: { "content-type": "application/json" } },
@@ -1526,8 +1546,8 @@ async function postAdmittedChat(
     binding.harness !== "agy" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsAddDir)) ?? false);
-  // The Speed control rides `coven run --speed`, which the daemon maps onto
-  // Claude's `--effort`. Gate it on the installed CLI advertising the flag,
+  // Where Claude Code lists no levels, Thinking rides `coven run --speed`, which
+  // the daemon maps onto Claude's `--effort`. Gate it on the CLI advertising it,
   // exactly like --permission and --add-dir; the SSH builder cannot forward
   // it, and no other harness launches through this argv with a verified
   // mapping. The model-state route offers the control on the same probe.
@@ -1554,7 +1574,7 @@ async function postAdmittedChat(
   const forwardableControlParameters = new Set<string>([
     ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
-    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);
@@ -1796,7 +1816,15 @@ async function postAdmittedChat(
     }, { status: 400 });
   }
   body.modelControls = controlValidation.values;
-  const forwardSpeed = speedForwardingEnabled ? controlValidation.values.performance ?? null : null;
+  const forwardSpeed = speedForwardingEnabled && controlCapabilities.some(
+    (capability) => capability.parameter === COVEN_SPEED_CONTROL_PARAMETER,
+  ) ? covenSpeedForLevel(controlValidation.values.reasoning) : null;
+  // Standard is sent by name wherever the model has another speed. Left out,
+  // Codex uses its own default for the model, which can be a faster one, or
+  // keeps the last turn's speed in a warm worker (#7104).
+  const forwardCodexSpeed = controlCapabilities.some(
+    (capability) => capability.parameter === CODEX_SPEED_CONTROL_PARAMETER,
+  ) ? controlValidation.values.performance ?? CODEX_STANDARD_SPEED : null;
   const forwardReasoning =
     codexReasoningForwardingEnabled || copilotReasoningForwardingEnabled
       ? controlValidation.values.reasoning ?? null
@@ -2024,6 +2052,20 @@ async function postAdmittedChat(
   const knowledgeVaultCollectionsPromise = skipKnowledgeVault
     ? Promise.resolve([])
     : listCollections();
+  // Project sources — the project's shared familiar knowledge base. Only a
+  // familiar holding Full (write) access to this chat's project receives
+  // them; Read access or no grant gets nothing, matching the API route's
+  // "project-sources" surface. Skipped for `enhance` like the vault.
+  const projectSourcesProject = authorizedProjectId
+    ? projects.find((project) => project.id === authorizedProjectId)
+    : undefined;
+  const projectSourcesPromise =
+    skipKnowledgeVault || !projectSourcesProject || !canUseProjectSources(primaryProjectAccess)
+      ? Promise.resolve([])
+      : listProjectSources(projectSourcesProject.id).catch((error) => {
+          console.warn("[chat/send] could not read project sources:", error instanceof Error ? error.message : error);
+          return [];
+        });
   const familiarContract =
     body.sessionId || body.origin === "enhance"
       ? { block: null, loaded: [], clamped: [] }
@@ -2032,10 +2074,12 @@ async function postAdmittedChat(
     dailyMemoryContext,
     knowledgeVaultEntries,
     knowledgeVaultCollections,
+    projectSourcesForPrompt,
   ] = await Promise.all([
     dailyMemoryPromise,
     knowledgeVaultEntriesPromise,
     knowledgeVaultCollectionsPromise,
+    projectSourcesPromise,
   ]);
   // Operator profile — who the human is. New sessions only: resumed sessions
   // already carry the block in their transcript.
@@ -2057,24 +2101,31 @@ async function postAdmittedChat(
         // applied outermost and therefore still leads the assembled prompt.
         buildPromptWithFamiliarContract(
           buildTaskAwarePrompt(
-            buildPromptWithKnowledgeVault(
-              buildPromptWithFamiliarStartupContext(
-                appendMentionedFilesBlock(
-                  buildPromptWithResponseControls(
-                    buildPromptWithAttachments(promptText, attachments, {
-                      imagesSupported,
-                      filesSupported: imagesSupported,
-                      attachmentFilePaths,
-                    }),
-                    { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
-                    { origin: generationOrigin },
+            buildPromptWithProjectSources(
+              buildPromptWithKnowledgeVault(
+                buildPromptWithFamiliarStartupContext(
+                  appendMentionedFilesBlock(
+                    buildPromptWithResponseControls(
+                      buildPromptWithAttachments(promptText, attachments, {
+                        imagesSupported,
+                        filesSupported: imagesSupported,
+                        attachmentFilePaths,
+                      }),
+                      { modelControls: promptModelControls, connectors: turnConnectors, workflowBuilder },
+                      { origin: generationOrigin },
+                    ),
+                    mentionedFiles,
                   ),
-                  mentionedFiles,
+                  [operatorProfileContext, dailyMemoryContext],
                 ),
-                [operatorProfileContext, dailyMemoryContext],
+                knowledgeVaultEntries,
+                knowledgeVaultCollections,
               ),
-              knowledgeVaultEntries,
-              knowledgeVaultCollections,
+              {
+                projectName: projectSourcesProject?.name ?? "",
+                access: primaryProjectAccess,
+                sources: projectSourcesForPrompt,
+              },
             ),
             taskContext,
           ),
@@ -2462,6 +2513,8 @@ async function postAdmittedChat(
         // Thinking pick (#5905): `-c model_reasoning_effort=…`, gated on the
         // probed `--config` capability for this launch shape.
         reasoningEffort: forwardReasoning,
+        // Speed pick (#7104), carried by the same `-c` flag.
+        serviceTier: forwardCodexSpeed,
         // Codex local mode: keep this turn on its server, fresh or resumed.
         localConfigArgs: localCodexConfigArgs,
       });
@@ -2475,8 +2528,8 @@ async function postAdmittedChat(
     // --permission-mode plan). Gated on the CLI advertising the flag.
     if (writeScopeFile) a.push("--write-scope", writeScopeFile.path);
     else if (forwardPermission) a.push("--permission", forwardPermission);
-    // The Speed control: `coven run --speed fast|balanced|thorough`, mapped by
-    // the daemon onto Claude's `--effort`. Only an explicit, validated pick is
+    // Claude's thinking level: `coven run --speed fast|balanced|thorough`,
+    // mapped by the daemon onto Claude's `--effort`. Only an explicit, validated pick is
     // forwarded; an unset control leaves the runtime's own default in place.
     if (forwardSpeed) a.push("--speed", forwardSpeed);
     // Trust each granted root at the harness level; repeatable flag.
@@ -2676,6 +2729,11 @@ async function postAdmittedChat(
           id === "runtime-grants" ||
           id === "model-replaced" ||
           id === "runtime-write-denied" ||
+          // Why a run ended early, and what it used outside the chat's
+          // folders, still matter after a reload (#7104).
+          id === "harness-stopped" ||
+          id === "boundary-sentinel" ||
+          id === "boundary-private" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
         ) {
@@ -2884,7 +2942,7 @@ async function postAdmittedChat(
       // actually ran. Downstream it suppresses the empty-output diagnostic
       // (a never-launched CLI must not be diagnosed as "installed but not
       // authenticated") and skips persisting a fabricated assistant turn.
-      let launchFailure: { code: string; message: string } | null = null;
+      let launchFailure: { code: string; message: string; fix?: "update-coven" } | null = null;
       // A Coven-backed child can exit non-zero before it writes even one
       // stream frame. Defer classifying that condition until all buffered
       // stdout has passed through the more-specific adapter failure parser.
@@ -2894,10 +2952,10 @@ async function postAdmittedChat(
       // adapter has already supplied a successful structured result; that
       // completed assistant response remains authoritative for this attempt.
       let covenCompletedSuccessfulResult = false;
-      // Grok Build is launched directly. Its initial interactive sign-in
-      // failure can exit non-zero without emitting stdout or stderr, so retain
-      // the child outcome until buffered stream text has been fully decoded.
-      let grokProcessFailed = false;
+      // Grok Build is launched directly. It can exit non-zero without emitting
+      // stdout or stderr, so retain how it ended until buffered stream text
+      // has been fully decoded.
+      let grokProcessFailed: { exitCode: number | null; emittedDiagnostic: boolean; reason: RuntimeProcessFailureReason } | null = null;
       // Coven can send adapter startup failures through stdout, where Codex's
       // transcript filter intentionally suppresses pre-assistant noise. Keep
       // only the classified, fixed remediation so those failures cannot fall
@@ -3553,7 +3611,10 @@ async function postAdmittedChat(
                 costUsd: parseCostUsd(event.totalCostUsd),
               };
               // Provider error frames are untrusted structured payloads; keep
-              // their values out of transcript diagnostics.
+              // their values out of transcript diagnostics, and only the
+              // verdict on what failed (#7104).
+              recordRuntimeAuthKind(parseHarnessAuthFailure(event.message, binding.harness)?.kind);
+              recordUsageLimit(event.message);
               recordStdoutErrorTail("Grok Build returned a structured error", true);
               return;
             case "tool_request":
@@ -3821,6 +3882,7 @@ async function postAdmittedChat(
               typeof ev.output === "string" ? ev.output : formatToolInputValue(ev.output),
               ev.isError,
               ev.outcome,
+              ev.durationMs,
             );
             if (ended) push({ kind: "tool_use", ...ended });
           },
@@ -3878,6 +3940,7 @@ async function postAdmittedChat(
             // "model unavailable": the id was accepted, the plan is spent.
             const openCodeUsageLimit = parseHarnessUsageLimit(ev.message, binding.harness);
             recordUsageLimitKind(openCodeUsageLimit?.kind);
+            recordRuntimeAuthKind(parseHarnessAuthFailure(ev.message, binding.harness)?.kind);
             if (!openCodeUsageLimit) {
               openCodeModelRejected ||= modelRejectionInError(ev.message);
             }
@@ -4882,7 +4945,9 @@ async function postAdmittedChat(
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
                   launchFailure = { code: "scoped_write_unavailable",
-                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled) };
+                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled),
+                    // Too old to forward permissions: updating Coven clears it (#7104).
+                    ...(permissionForwardingEnabled ? {} : { fix: "update-coven" as const }) };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
                   push({ kind: "error", ...launchFailure, harness: binding.harness });
@@ -4998,6 +5063,7 @@ async function postAdmittedChat(
                       cwd: spawnOptions.cwd,
                       model: codexDirectLaunchModel ?? null,
                       effort: forwardReasoning ?? null,
+                      serviceTier: forwardCodexSpeed,
                       readOnly: permissionMode === "read",
                       grantDirs,
                     };
@@ -5499,7 +5565,7 @@ async function postAdmittedChat(
             for (const line of text.split(/\r?\n/)) {
               const trimmed = line.trim();
               if (!trimmed) continue;
-              if (["codex", "claude", "copilot"].includes(binding.harness)) {
+              if (["codex", "claude", "copilot", "grok", "hermes", "opencode"].includes(binding.harness)) {
                 recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
               }
               // Classified before the Claude disclosure rule below: a quota
@@ -5546,11 +5612,14 @@ async function postAdmittedChat(
               announceSession(pendingHermesSessionId);
             }
             if (hermesProcessFailed) {
-              const failure = runtimeProcessFailure("hermes");
+              // Hermes has no sign-in window, so its card names the command (#7104).
+              const failure = runtimeAuthKind === "login"
+                ? { code: "harness_auth_required", message: "Hermes needs sign-in. Run `hermes setup` in a terminal, then retry." }
+                : runtimeProcessFailure("hermes");
               result.is_error = true;
               launchFailure ??= failure;
               pushProgress("harness-start", "Hermes exited with an error", "error", failure.message, Date.now() - attemptStartedAt);
-              push({ kind: "error", code: failure.code, message: failure.message });
+              push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
             } else if (hermesStdout && !hermesAttemptFailed) {
               for (const chunk of hermesStdout) {
                 const decoded = stdoutDecoder.write(chunk);
@@ -5572,7 +5641,11 @@ async function postAdmittedChat(
               result = { ...result, is_error: true };
             }
             if (grokDirect && code !== 0 && !runHandle.stopRequested) {
-              grokProcessFailed = true;
+              grokProcessFailed = {
+                exitCode: code,
+                emittedDiagnostic: stderrTail.length > 0,
+                reason: classifyRuntimeProcessFailure(stderrTail.join("\n")),
+              };
             }
             if (agyDirect && code !== 0 && !runHandle.stopRequested) {
               agyProcessFailed = true;
@@ -5943,7 +6016,7 @@ async function postAdmittedChat(
       }
 
       if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
-          && ["codex", "claude", "copilot"].includes(binding.harness)
+          && ["codex", "claude", "copilot", "grok", "opencode"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
         for (const line of [...stderrTail, ...stdoutErrTail]) {
@@ -6069,20 +6142,26 @@ async function postAdmittedChat(
         agyFailure !== "conversation_not_found"
       ) {
         const failure = agyFailure
-          ? { code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed, message: agyFailureMessage(agyFailure) }
+          ? {
+              code: agyFailure === "signed_out" ? "harness_auth_required"
+                : agyFailure === "timeout" ? RUNTIME_AVAILABILITY_ERROR_CODES.timed_out
+                : RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+              message: agyFailureMessage(agyFailure),
+            }
           : runtimeProcessFailure("agy");
         launchFailure = failure;
         result.is_error = true;
         pushProgress("harness-start", "Antigravity CLI did not finish the turn", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        if (agyFailure === "timeout") pushProgress("harness-stopped", "Antigravity CLI ran out of time", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       if (!launchFailure && grokProcessFailed && !assistantText.trim()) {
-        const failure = runtimeProcessFailure("grok");
+        const failure = runtimeProcessFailure("grok", grokProcessFailed);
         launchFailure = failure;
         result.is_error = true;
-        pushProgress("harness-start", "Grok Build needs interactive sign-in", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        pushProgress("harness-start", "Grok Build did not finish the turn", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // The runtime refused a call: say what and why once, with the way on,
@@ -6127,16 +6206,10 @@ async function postAdmittedChat(
           // bubble. Synthesize a short explanation so they know what to do.
           const harness = binding.harness;
           const durMs = result.duration_ms;
-          const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
           const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
           // No adapter designates raw process diagnostics as display content.
           // They remain private inputs to existing recovery classification.
-          const diagnosticHint = tailSource.length
-            ? "Runtime diagnostic output was withheld to protect local data. "
-            : "";
-          const diagnostic = result.is_error
-            ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
-            : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          const diagnostic = emptyReplyText(harness, { errored: result.is_error === true, diagnosticWithheld: tailSource.length > 0 });
           pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
           assistantText = diagnostic;
           result.is_error = true;
@@ -6180,12 +6253,8 @@ async function postAdmittedChat(
         if (boundarySessionId) {
           recordBoundaryViolations(boundarySessionId, boundaryViolations);
         }
-        pushProgress(
-          "boundary-sentinel",
-          `Touched ${boundaryViolations.length === 1 ? "a path" : `${boundaryViolations.length} paths`} outside the granted roots`,
-          "error",
-          formatBoundaryNotice(boundaryViolations),
-        );
+        const notice = boundaryNotice(boundaryViolations, { home: homedir(), privateRoot: covenHome() });
+        pushProgress(notice.id, notice.label, "error", notice.detail);
       }
 
       // Agent-produced inline attachments: pull `coven:attachment` marker
@@ -6354,9 +6423,13 @@ async function postAdmittedChat(
       // child that did start and then failed is different: persist a
       // clearly marked failure when the conversation already has an id, so a
       // reload retains the safe exit diagnostics instead of looking complete.
+      // So is any runtime that started and then stopped: what it wrote is
+      // kept, or the reason is, so a reload shows neither a lost reply nor a
+      // message nothing answered (#7104).
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
           covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
+          || (result.is_error && (assistantText.trim() || STARTED_THEN_STOPPED.has(launchFailure.code)))
         ),
       );
       let persistedTurnId: string | undefined;

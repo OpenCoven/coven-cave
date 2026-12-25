@@ -1216,9 +1216,11 @@ export function parseCodexStreamEvent(value: unknown, schema: CodexEventSchema):
     && typeof item.tool === "string" && item.tool
     ? item.tool
     : null;
+  // Codex 0.179 names a generic call in `tool`: {"type":"tool_call","tool":"shell_command"}.
+  const calledTool = item.type === "tool_call" && typeof item.tool === "string" && item.tool ? item.tool : null;
   const name = typeof item.name === "string" && item.name
     ? item.name
-    : mcpName ?? collabName ?? (item.type === "command_execution" ? "Bash" : item.type);
+    : mcpName ?? collabName ?? calledTool ?? (item.type === "command_execution" ? "Bash" : item.type);
   const selectedInput = item.type === "file_change" && item.changes !== undefined
     ? { changes: item.changes }
     : item.type === "web_search" && (item.query !== undefined || item.action !== undefined)

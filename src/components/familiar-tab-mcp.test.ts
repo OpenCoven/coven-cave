@@ -41,6 +41,18 @@ test("searching for a withdrawn server explains its absence", () => {
   assert.match(route, /withdrawn: await withdrawnServers\(\)/, "the registry route supplies the reasons");
 });
 
+test("an installed server whose command changed is shown first, with a way to copy it again (#7149)", () => {
+  const route = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8");
+  assert.match(src, /const changedServers = catalog\?\.filter\(\(server\) => server\.launchChange\)/, "changed servers come from the registry route");
+  assert.match(src, /<strong>Copy these commands again\.<\/strong>/, "the notice says what to do");
+  assert.match(src, /onClick=\{\(\) => openConnect\(server\)\}\s*aria-label=\{`Copy \$\{serverTitle\(server\.id\)\} again`\}/, "each changed server opens its Copy config dialog");
+  assert.match(src, /server\.launchChange\.known \? "New command" : "May have changed"/, "the row says whether Cave could compare the commands");
+  assert.match(src, /\.sort\(\(a, b\) => Number\(Boolean\(b\.launchChange\)\) - Number\(Boolean\(a\.launchChange\)\)\)/, "changed servers lead the directory");
+  assert.match(src, /This replaces the command you copied for \{draftChange\.from\}/, "the dialog says the copy replaces the old entry");
+  assert.ok(css.indexOf(".familiar-mcp__hint--change {") > css.indexOf(".familiar-mcp__hint {"), "the replacement notice's primary text follows the muted base it overrides");
+  assert.match(route, /for \(const server of out\) if \(changed\[server\.id\]\) server\.launchChange = changed\[server\.id\]/, "the registry route marks changed servers");
+});
+
 test("modal primary action is honest: Copy config, not a dead Connect that pretends to persist", () => {
   assert.match(src, /buildMcpConfigSnippet\(draft\.name, draft\.command, draft\.env\), "config"/, "primary copies the built snippet");
   assert.match(src, />\s*Copy config\s*</, "primary label says what it does");

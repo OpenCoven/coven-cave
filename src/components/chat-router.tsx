@@ -13,6 +13,7 @@ import { ChatSplitHost, CHAT_SPLIT_PANE_ATTR, type ChatSplitTile } from "@/compo
 import { NewChatLaunch } from "@/components/new-chat-launch";
 import { FamiliarChatoutCodexSurface } from "@/components/familiar-chatout-codex";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
+import { navigationHistory } from "@/lib/surface-history";
 import { caveChatoutCodex } from "@/lib/feature-flags";
 import { useIsMobile } from "@/lib/use-viewport";
 import {
@@ -440,8 +441,8 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   // the popstate listener). History semantics: opening a chat *pushes* an
   // entry — browser Back returns to the list; switching chats and session
   // promotion are view changes through this same effect. Returning to the
-  // list *replaces* — the hash is cleared without growing the stack, so a
-  // direct deep-link entry isn't trapped behind a synthetic entry.
+  // list *replaces* the address, so a direct deep-link entry isn't trapped
+  // behind a synthetic one. It is still a move: the arrows return to the chat.
   const hashSyncedOnceRef = useRef(false);
   useEffect(() => {
     if (!syncUrlHash || typeof window === "undefined") return;
@@ -452,7 +453,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       const next = `#chat-${encodeURIComponent(view.sessionId)}`;
       if (hash !== next) {
         pushHistoryUrl(next);
-        window.dispatchEvent(new Event("cave:chat-history-push"));
+        navigationHistory().visit("chat", view.sessionId, { pushed: true });
       }
       return;
     }
@@ -461,7 +462,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     if (isFirstRun) return;
     if (hash.startsWith("#chat-")) {
       replaceHistoryUrl(window.location.pathname + window.location.search);
-      window.dispatchEvent(new Event("cave:chat-history-replace"));
+      navigationHistory().visit("chat");
     }
   }, [syncUrlHash, view]);
 

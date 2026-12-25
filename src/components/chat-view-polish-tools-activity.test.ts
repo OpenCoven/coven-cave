@@ -163,7 +163,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} outcome unknown` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
+  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} without a result` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
   "a repeated run's accessible name includes requested, rejected, cancelled, unknown, running, and error counts",
 );
 
@@ -186,7 +186,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*tool\.name[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
+  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*action\.verb[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<ToolOutput status=\{tool\.status\} output=\{output\} \/>[\s\S]*function ToolOutput[\s\S]*toolReadableFields\(output\) \? <ToolInputView input=\{output\} \/>[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
   "ToolBlock keeps payloads collapsed, renders readable input fields, and pretty-prints output",
 );
 assert.match(
@@ -258,7 +258,7 @@ assert.doesNotMatch(
 
 assert.match(
   turnRow,
-  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?segment\.node[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} \/>/,
+  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?segment\.node[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} renderingFallback=\{settlingFallback\(visible\)\} \/>/,
   "settled responses preserve an ordered rich sequence or one decorated prose block",
 );
 

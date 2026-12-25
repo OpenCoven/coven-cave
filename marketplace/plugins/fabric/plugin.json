@@ -1,6 +1,6 @@
 {
   "name": "fabric",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Microsoft Fabric REST/OpenAPI context for AI-assisted Fabric development, served locally.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@microsoft/fabric-mcp@1.9.0",
         "server",
         "start",

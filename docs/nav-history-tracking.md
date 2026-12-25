@@ -2,7 +2,8 @@
 
 **Status:** historical inventory, shipped in #4407. Superseded by
 [`nav-history-full-tracking.md`](nav-history-full-tracking.md), whose nine
-phases have shipped.
+phases have shipped, and then by [`navigation-history.md`](navigation-history.md)
+(#7204), which describes the history as it is now.
 
 **Since this was written:** Familiar became its own page (#6678) and Projects
 moved into it as a section (#6731). Chat no longer has a section strip: its

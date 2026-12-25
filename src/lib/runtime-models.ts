@@ -19,6 +19,7 @@ import {
 import { GENERATED_RUNTIME_MODEL_CATALOG } from "./runtime-model-catalog.gen.ts";
 import { REGISTRY_RUNTIMES } from "./runtime-registry.gen.ts";
 import { canonicalHarnessId } from "./harness-adapters.ts";
+import type { RuntimeSpeed } from "./runtime-speeds.ts";
 
 export type RuntimeModelOption = {
   id: string;
@@ -33,6 +34,9 @@ export type RuntimeModelOption = {
   efforts?: string[];
   /** The level the runtime applies to this model when none is sent. */
   defaultEffort?: string;
+  /** Other speeds this model can reply at, as Codex's own list reports them
+   * (#7104). Absent when it lists none. Standard is never in the list. */
+  speeds?: RuntimeSpeed[];
   /** The model the runtime runs when Cave sends no model. */
   runtimeDefault?: boolean;
 };

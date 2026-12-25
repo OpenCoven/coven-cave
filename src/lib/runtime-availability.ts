@@ -45,6 +45,8 @@ export const RUNTIME_AVAILABILITY_ERROR_CODES = {
   probe_failed: "runtime_probe_failed",
   unsupported_runtime: "runtime_unsupported",
   process_failed: "runtime_process_failed",
+  /** The runtime reached its own time limit (#7104). */
+  timed_out: "runtime_timed_out",
   /** Coven-backed launches distinguish an absent outer launcher from an
    * absent harness resolved by that launcher. */
   coven_missing: "runtime_coven_missing",
@@ -254,12 +256,6 @@ export function runtimeProcessFailure(
   code: typeof RUNTIME_AVAILABILITY_ERROR_CODES.process_failed;
   message: string;
 } {
-  if (runner === "grok") {
-    return {
-      code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
-      message: "Grok Build exited before returning a response. Complete its interactive sign-in by running `grok` in a terminal, then retry.",
-    };
-  }
   const label = runner === "hermes" ? "Hermes" : RUNNER_LABELS[runner];
   const reason = safeRuntimeProcessFailureReason(options.reason);
   const guidance = reason === "context_exhausted"

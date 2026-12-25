@@ -55,6 +55,9 @@ export type CodexAppServerTurnParams = {
   cwd: string;
   model: string | null;
   effort: string | null;
+  /** Codex keeps a tier for the thread's later turns, so pass one on every turn
+   * of a model that lists any (#7104). */
+  serviceTier?: string | null;
   readOnly: boolean;
   grantDirs: readonly string[];
 };
@@ -682,6 +685,7 @@ export class CodexAppServerWorker {
         sandboxPolicy,
         ...(params.model ? { model: params.model } : {}),
         ...(params.effort ? { effort: params.effort } : {}),
+        ...(params.serviceTier ? { serviceTier: params.serviceTier } : {}),
       }).then(
         (res) => {
           const rec = isRecord(res) ? res : {};

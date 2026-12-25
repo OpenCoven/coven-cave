@@ -101,7 +101,7 @@ function Counters({ model }: { model: RunRailModel }) {
     { key: "done", count: model.done, label: "done" },
     { key: "running", count: model.running, label: "running" },
     { key: "failed", count: model.failed, label: "failed", tone: "failed" },
-    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "unknown", tone: "unknown" as const }] : []),
+    ...(model.unknown > 0 ? [{ key: "unknown", count: model.unknown, label: "no result", tone: "unknown" as const }] : []),
   ];
   return (
     <div className="cave-runrail__counters">
@@ -298,8 +298,8 @@ export function ChatActivityMap({
                 model.now.heading === "Stopped at" ? " cave-runrail__now--error" : ""
               }${model.now.heading === "Doing now" ? " cave-runrail__now--live" : ""}`}
             >
-              {/* The command when the call carried one; otherwise the tool's own
-                  name, which is always known — never an empty box. */}
+              {/* The command when the call carried one; otherwise the action
+                  on its own, which is always known — never an empty box. */}
               {model.now.command ? <StepCommand key={model.now.id} name={model.now.name} command={model.now.command} kind={model.now.kind} /> : model.now.name}
             </div>
           </section>

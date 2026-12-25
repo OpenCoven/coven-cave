@@ -1,6 +1,6 @@
 {
   "name": "filesystem",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Scoped local file access through the MCP reference filesystem server.",
   "author": {
     "name": "OpenCoven"
@@ -42,6 +42,7 @@
       "command": "npx",
       "args": [
         "-y",
+        "--before=2026-12-17T00:00:00Z",
         "@modelcontextprotocol/server-filesystem@2.4.2",
         "${COVEN_MCP_FILESYSTEM_ROOT}"
       ],

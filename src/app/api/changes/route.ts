@@ -14,6 +14,7 @@ import { isCheckpointName, parseNumstatZ, parsePorcelainZ, planRevert, type Chan
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import { branchPrCache } from "@/lib/branch-pr-context";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import {
   canvasCommitRequiresDefaultBranch,
   exactBranchPushRef,
@@ -1563,6 +1564,9 @@ async function postAction(root: { repoRoot: TrustedRepoRoot }, body: PostBody): 
           return NextResponse.json({ ok: true, url: existing, branch, base, existed: true });
         }
         return NextResponse.json({ ok: false, error: `gh pr create failed: ${detail}` }, { status: 502 });
+      } finally {
+        // It can open in origin's parent, so every repository's list is dropped.
+        clearQueueLists({}, ["pull-requests"]);
       }
       } catch (err) {
         return NextResponse.json({ ok: false, error: stderrOf(err) }, { status: 500 });

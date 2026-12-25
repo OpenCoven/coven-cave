@@ -19,6 +19,11 @@ export type CaveProject = {
   workspaceFamiliarIds?: string[];
   /** Effective familiar access on familiar-scoped reads; absent on the operator registry view. */
   access?: ProjectAccessLevel;
+  /**
+   * Familiar-scoped reads only: the folder holds Cave's private state, so no
+   * familiar can be given Write here (#6451, #7104).
+   */
+  privateState?: true;
   /** Canonical GitHub repository link (https://github.com/owner/repo), when tied to one. */
   repoUrl?: string;
   /**

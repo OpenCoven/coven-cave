@@ -66,7 +66,7 @@ test("the rail names its timeline, previews the last command and labels the chat
 
   // Item 10: the heredoc previews its first line; the rest is one click away.
   const step = rail.locator(".cave-runrail__now");
-  await expect(step.locator(".cave-runrail__tool")).toHaveText("Bash");
+  await expect(step.locator(".cave-runrail__tool")).toHaveText("Run a command");
   await expect(step.locator(".cave-runrail__command")).toHaveText("cat <<'EOF' > notes.md");
   const disclose = step.getByRole("button", { name: "Show full command", exact: true });
   await expect(disclose).toHaveAttribute("aria-expanded", "false");
@@ -105,8 +105,8 @@ test("counters quiet their zeros and count unknown outcomes beside the rest", as
   await expect(counters.locator(".cave-runrail__counter")).toHaveCount(4);
   const unknown = counters.locator(".cave-runrail__counter--unknown");
   await expect(unknown).toContainText("1");
-  await expect(unknown).toContainText(/unknown/i);
-  await expect(rail.getByText(/outcome unknown/)).toHaveCount(0);
+  await expect(unknown).toContainText("no result");
+  await expect(rail.getByText(/without a result|no result reported/)).toHaveCount(0);
   // Zero counts stay in place but recede.
   for (const label of ["running", "failed"]) {
     await expect(counters.locator(".cave-runrail__counter").filter({ hasText: label })).toHaveClass(/cave-runrail__counter--zero/);
