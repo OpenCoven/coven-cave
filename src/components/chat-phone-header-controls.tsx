@@ -16,6 +16,9 @@ import { Icon } from "@/lib/icon";
 export type ChatPhoneHeaderControlsValue = {
   threads: { open: boolean; onOpen: () => void } | null;
   codeRail: { open: boolean; changeCount: number; onToggle: () => void } | null;
+  /** Group chat. From 1024px the section strip folds away and this button
+   *  joins the header row below it (the chat list's, or the conversation's). */
+  group?: { active: boolean; onToggle: (trigger?: HTMLElement | null) => void } | null;
 };
 
 export const ChatPhoneHeaderControlsContext = createContext<ChatPhoneHeaderControlsValue | null>(null);
@@ -35,6 +38,27 @@ export function ChatPhoneThreadsToggle() {
       onClick={threads.onOpen}
     >
       <Icon name="ph:sidebar-simple" width={16} aria-hidden />
+    </button>
+  );
+}
+
+const GROUP_CHAT_LABEL = "Group chat — broadcast one prompt to a coven of familiars";
+
+/** The Group chat button for a desktop header row. Hidden below 1024px by
+ *  CSS, where the section strip keeps its own copy. */
+export function ChatGroupChatButton() {
+  const group = useContext(ChatPhoneHeaderControlsContext)?.group;
+  if (!group) return null;
+  return (
+    <button
+      type="button"
+      className={`chat-scope-group-btn chat-header-group-btn focus-ring${group.active ? " is-active" : ""}`}
+      aria-label={GROUP_CHAT_LABEL}
+      aria-pressed={group.active}
+      title={GROUP_CHAT_LABEL}
+      onClick={(event) => group.onToggle(event.currentTarget)}
+    >
+      <Icon name="ph:users-three" width={16} aria-hidden />
     </button>
   );
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// Source contracts for the per-project settings sheet (Chat → Projects rows):
+// Source contracts for the per-project settings sheet (Familiar → Projects rows):
 // it ties a project to a GitHub repository through the shared repo-link
 // normalizer, persisting only the canonical https link via the caller's
 // updateRepoUrl (PUT /api/projects/[id]). The normalizer itself is
@@ -24,18 +24,20 @@ test("input normalizes before save and rejects non-GitHub links client-side", ()
     "validation goes through the shared normalizer — the same one the API enforces",
   );
   assert.match(modal, /const normalizedRepo = trimmedRepo \? normalizeGitHubRepoUrl\(trimmedRepo\) : null;/, "normalizes the draft");
+  assert.match(modal, /const repoError = validateRepoDraft\(repoDraft\);/, "the shared validator judges the draft");
   assert.match(
     modal,
-    /if \(trimmedRepo && !normalizedRepo\) \{[\s\S]{0,200}doesn’t look like a GitHub repository/,
-    "invalid input errors locally instead of round-tripping a doomed PUT",
+    /if \(repoError\) \{\s*repoRef\.current\?\.focus\(\);\s*return;/,
+    "invalid input errors locally, at its field, instead of round-tripping a doomed PUT",
   );
   assert.match(
     modal,
-    /await onSaveRepoUrl\(project\.id, trimmedRepo \? normalizedRepo : null\)/,
+    /await onSaveRepoUrl\(project\.id, normalizedRepo\)/,
     "saves the canonical link — an emptied field unlinks with null",
   );
   assert.match(modal, /placeholder="owner\/repo or https:\/\/github\.com\/owner\/repo"/, "placeholder teaches both spellings");
-  assert.match(modal, /if \(e\.key === "Enter"\)/, "Enter submits from the field");
+  assert.match(modal, /<form id=\{SAVE_FORM_ID\}[^>]*onSubmit=/, "Enter submits from either field");
+  assert.match(modal, /type="submit"\s*form=\{SAVE_FORM_ID\}/, "the footer button submits the same form");
 });
 
 test("the linked repository is visible and opens safely", () => {
@@ -45,8 +47,8 @@ test("the linked repository is visible and opens safely", () => {
 });
 
 test("edit state re-seeds per project and failures announce themselves", () => {
-  assert.match(modal, /useEffect\(\(\) => \{[\s\S]{0,160}setRepoDraft\(projectRepoUrl\);/, "reopening a different project reseeds the field");
-  assert.match(modal, /Couldn’t save the repository link\./, "server failures surface in the sheet");
+  assert.match(modal, /useEffect\(\(\) => \{[\s\S]{0,160}setRepoDraft\(projectRepoUrl\);[\s\S]{0,700}\}, \[projectId\]\);/, "a different project reseeds the fields; a save that renames this one must not");
+  assert.match(modal, /Couldn’t save the repository link\. Is the desktop reachable\?/, "server failures surface in the sheet");
   assert.match(modal, /role="alert"/, "errors are announced");
   assert.match(modal, /loading=\{saving\}/, "the save button reflects the in-flight PUT");
 });
@@ -54,8 +56,8 @@ test("edit state re-seeds per project and failures announce themselves", () => {
 test("registry management: rename and remove (with confirm) when handlers are given", () => {
   // Rename field — only shown when onRename is wired.
   assert.match(modal, /onRename\?: \(id: string, name: string\) => Promise<boolean>;/, "optional rename handler");
-  assert.match(modal, /if \(onRename && trimmedName !== project\.name\) \{[\s\S]{0,120}await onRename\(project\.id, trimmedName\)/, "save renames only when the name changed");
-  assert.match(modal, /if \(onRename && !trimmedName\) \{[\s\S]{0,80}Give the project a name/, "blocks an empty rename");
+  assert.match(modal, /if \(onRename && nameChanged\) \{[\s\S]{0,120}await onRename\(project\.id, trimmedName\)/, "save renames only when the name changed");
+  assert.match(modal, /const nameError = onRename \? validateProjectName\(nameDraft\) : null;/, "blocks an empty rename");
   // Remove — danger action behind a two-step confirm.
   assert.match(modal, /onDelete\?: \(id: string\) => Promise<boolean>;/, "optional delete handler");
   assert.match(modal, /if \(!confirmingDelete\) \{[\s\S]{0,80}setConfirmingDelete\(true\)/, "first click arms the confirm");

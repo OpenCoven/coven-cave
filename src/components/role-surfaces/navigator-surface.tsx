@@ -86,6 +86,9 @@ import {
   type ChartStateFilter,
   type ChartStep,
 } from "./chart-room-model";
+// The room sheet links first: this sheet overrides its .role-surface-room and
+// .role-surface-columns rules at equal specificity (#6775).
+import "@/styles/globals/surface-role-rooms.css";
 import "@/styles/globals/surface-chart-room.css";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 

@@ -28,6 +28,8 @@ import { buildWorkflowRunPrompt } from "@/lib/workflow-run-prompt";
 import { recordRun } from "@/lib/workflow-runs";
 import { loadLocalWorkflowList } from "@/lib/workflow-source";
 import { workflowRunBlockReason, type WorkflowSummary } from "@/lib/workflows";
+import { AGY_SURFACE_UNAVAILABLE, agySurfaceUnavailableMessage, isAgyHarness } from "@/lib/agy-surfaces";
+import { readCovenAgySupport } from "@/lib/server/coven-agy-support";
 import { runWorkflowEngineAfterCopilotGate } from "./copilot-engine-gate";
 
 export const dynamic = "force-dynamic";
@@ -256,6 +258,17 @@ async function runViaSession(body: RunBody) {
       { ok: false, error: `harness '${binding.harness}' can't run as an agent session` },
       { status: 409 },
     );
+  }
+  // #6856: a workflow session runs on the daemon. It runs AGY only when the
+  // installed Coven has the runtime; refuse before anything starts otherwise.
+  if (isAgyHarness(binding.harness)) {
+    const support = await readCovenAgySupport();
+    if (support !== "ready") {
+      return NextResponse.json(
+        { ok: false, code: AGY_SURFACE_UNAVAILABLE, error: agySurfaceUnavailableMessage("workflows", support) },
+        { status: 409 },
+      );
+    }
   }
 
   // Codex local mode (#6049): check the server and model before the daemon

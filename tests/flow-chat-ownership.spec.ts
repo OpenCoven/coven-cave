@@ -56,9 +56,11 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   } }));
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".shell-frame")).toBeVisible({ timeout: 30_000 });
-  // Chats is already selected, so bounce off Group chat to reach the list.
-  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
-  await page.locator('.chat-scope-tabs [role="tab"]').filter({ hasText: /chats/i }).first().click();
+  // The Group button is a toggle: leaving Group lands on the chat list.
+  const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  await group.click();
   await expect(page.locator(".chat-session-card")).toHaveCount(1);
   await expect(page.locator(".chat-session-card")).toContainText("Flow: a human discussion");
   await page.getByRole("button", { name: "Session view options" }).click();

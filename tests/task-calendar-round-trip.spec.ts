@@ -199,20 +199,11 @@ for (const [zone, width] of [
           ["sage", 0],
           ["nova", 1],
         ] as const) {
-          await page
-            .getByRole("button", { name: /^Switch familiar/ })
-            .filter({ visible: true })
-            .click();
-          await page
-            .getByRole("option", { name: new RegExp(familiar) })
-            .click();
-          await expect(
-            page
-              .getByRole("button", {
-                name: new RegExp("Switch familiar — current: " + familiar),
-              })
-              .filter({ visible: true }),
-          ).toBeVisible();
+          const choice = page
+            .getByRole("navigation", { name: "Familiars", exact: true })
+            .getByRole("button", { name: new RegExp(`^${familiar}$`, "i") });
+          await choice.click();
+          await expect(choice).toHaveAttribute("aria-pressed", "true");
           await expect(marker).toHaveCount(count);
         }
         await page.route("**/api/board", (route) =>

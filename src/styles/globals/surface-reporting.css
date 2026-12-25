@@ -58,6 +58,9 @@
   transition: color 0.14s ease;
 }
 .dr-back:hover { color: var(--text-primary); }
+@media (hover: none) and (pointer: coarse) {
+  .dr-back { min-height: var(--touch-target); }
+}
 .dr-topbar__crumbs { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .dr-crumb-sep { color: var(--text-muted); font-size: 12px; }
 .dr-crumb-current { font-size: 13px; color: var(--text-primary); font-weight: 560; }
@@ -133,7 +136,7 @@
   gap: var(--space-2);
   margin-bottom: 14px;
   padding: 11px 13px;
-  border: 1px solid color-mix(in oklch, var(--color-warning) 35%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 35%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
   color: var(--text-secondary);
@@ -276,12 +279,12 @@
 .growth-triage__chip--stalled {
   color: var(--color-danger);
   background: color-mix(in oklch, var(--color-danger) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-danger) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 34%, var(--border-hairline));
 }
 .growth-triage__chip--quiet {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
 }
 .growth-triage__chip--steady {
   color: var(--color-info);
@@ -291,7 +294,7 @@
 .growth-triage__chip--active {
   color: var(--color-success);
   background: color-mix(in oklch, var(--color-success) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-success) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 34%, var(--border-hairline));
 }
 .growth-layout {
   display: flex;
@@ -477,12 +480,12 @@
 .growth-delta--up {
   color: var(--color-success);
   background: color-mix(in oklch, var(--color-success) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-success) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-success) 34%, var(--border-hairline));
 }
 .growth-delta--down {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 34%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--border-hairline));
 }
 .growth-delta--flat { color: var(--text-muted); }
 .growth-section {
@@ -519,6 +522,12 @@
   text-decoration: none;
 }
 .growth-section__link:hover { color: var(--text-primary); }
+/* The 14-day activity chart is the shared bar chart. The next step in its
+   empty state is a link, underlined so it reads as one. */
+.growth-activity-chart .cave-chart-state__hint a {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
 .growth-track-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

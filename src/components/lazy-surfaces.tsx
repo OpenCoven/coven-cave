@@ -73,6 +73,8 @@ const loadFamiliarsView = () =>
 const loadGrimoireView = () => import("@/components/grimoire-view").then((m) => m.GrimoireView);
 const loadInboxEscalationsView = () =>
   import("@/components/inbox-escalations-view").then((m) => m.InboxEscalationsView);
+const loadWorkflowBuilderStudio = () =>
+  import("@/components/workflow-builder/workflow-builder-studio").then((m) => m.WorkflowBuilderStudio);
 const loadDashboardSurface = () =>
   import("@/components/dashboard/dashboard-surface").then((m) => m.DashboardSurface);
 const loadSettingsShell = () =>
@@ -146,6 +148,12 @@ export const GrimoireView = dynamic(
 
 export const InboxEscalationsView = dynamic(
   timed("schedules", loadInboxEscalationsView),
+  { ssr: false, loading: SurfaceFallback },
+);
+
+// Workflow builder studio (#6821): opt-in, opened from Routines or ⌘K.
+export const WorkflowBuilderStudio = dynamic(
+  timed("workflow-builder", loadWorkflowBuilderStudio),
   { ssr: false, loading: SurfaceFallback },
 );
 
@@ -246,6 +254,13 @@ export const ChatCanvasView = dynamic(
 export const ChatFamiliarView = dynamic(
   timed("chat-familiar", () =>
     import("@/components/chat-familiar-view").then((m) => m.ChatFamiliarView),
+  ),
+  { ssr: false, loading: SurfaceFallback },
+);
+
+export const ProjectsPage = dynamic(
+  timed("projects-page", () =>
+    import("@/components/projects/projects-page").then((m) => m.ProjectsPage),
   ),
   { ssr: false, loading: SurfaceFallback },
 );

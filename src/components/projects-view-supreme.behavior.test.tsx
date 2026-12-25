@@ -4,6 +4,7 @@ import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { effectiveProjectAccess } from "@/lib/project-permissions";
+import { ProjectSetupModal } from "./project-setup-modal";
 import { ProjectsView } from "./projects-view";
 
 const observed = vi.hoisted(() => ({
@@ -48,11 +49,13 @@ vi.mock("@/components/ui/button", () => ({
   Button: ({ children, ...props }: { children: unknown }) => <button {...props}>{children}</button>,
 }));
 vi.mock("@/components/ui/empty-state", () => ({ EmptyState: () => <div /> }));
-vi.mock("@/components/ui/error-state", () => ({ ErrorState: () => <div /> }));
+vi.mock("@/components/ui/error-state", () => ({ ErrorState: ({ headline, actions }) => <div>{headline}{actions}</div> }));
 vi.mock("@/components/ui/skeleton", () => ({ SkeletonRows: () => <div /> }));
 vi.mock("@/components/ui/select", () => ({
   StandardSelect: (props: Record<string, unknown>) => <select {...props} />,
 }));
+vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, footerActions }) => <div>{children}{footerActions}</div> }));
+vi.mock("@/components/ui/popover", () => ({ Popover: () => null, PopoverBody: () => null }));
 vi.mock("@/components/project-settings-modal", () => ({
   ProjectSettingsModal: () => null,
 }));
@@ -144,7 +147,60 @@ test("a supreme familiar with no grant reads as the server enforces it, and can 
     pill.props.onClick();
     await settle();
   });
-  expect(posts).toEqual([{ targetFamiliarId: "nova", projectId: "alpha", access: "read" }]);
+  expect(posts).toEqual([{ expectedAccess: null, targetFamiliarId: "nova", projectId: "alpha", access: "read" }]);
   expect(accessPill(renderer!, "Alpha").props["aria-label"]).toContain("Read");
   expect(effectiveProjectAccess({ projectGrants: grants, accessGroups: [] }, "nova", "alpha").level).toBe("read");
+});
+
+
+test("failed and malformed reads suppress the matrix until a valid retry", async () => {
+  grants = [{ familiarId: "nova", projectId: "alpha", access: "read" }];
+  vi.mocked(fetch).mockResolvedValueOnce(response({}, 503)).mockResolvedValueOnce(response({}));
+  let renderer: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(<ProjectsView familiars={[{ id: "nova" }]} activeFamiliarId="nova" />);
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect(textContent(renderer!.toJSON())).toContain("Couldn’t load project access");
+    expect(textContent(renderer!.toJSON())).not.toContain("No access");
+    expect(renderer!.root.findAllByType("button").some(button =>
+      String(button.props["aria-label"]).startsWith("Alpha:"))).toBe(false);
+    const retry = renderer!.root.findAllByType("button").find(button => textContent(button) === "Try again");
+    await act(async () => { retry!.props.onClick(); });
+  }
+  expect(accessPill(renderer!, "Alpha").props["aria-label"]).toContain("Read");
+});
+
+
+test("retrying the setup form with No access removes the earlier direct Write", async () => {
+  const group = { id: "crew", name: "Crew", memberFamiliarIds: ["nova"], projectGrants: [] };
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (url.startsWith("/api/changes")) return response({});
+    if (url === "/api/access-groups/crew") return response({ error: "Group unavailable" }, 503);
+    expect(url).toBe("/api/project-grants");
+    if (init?.method === "POST") grants = [{ familiarId: "nova", projectId: "alpha", access: "write" }];
+    if (init?.method === "DELETE") grants = [];
+    return response({ grants, accessGroups: [group] });
+  }));
+  const createProject = vi.fn().mockResolvedValue(projectsState.projects[0]);
+  const onCreated = vi.fn();
+  let renderer: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(<ProjectSetupModal root="/work/alpha" familiar={{ id: "nova", name: "Nova" }}
+      createProject={createProject} onClose={vi.fn()} onCreated={onCreated} />);
+  });
+  const select = label => renderer!.root.findAllByType("select").find(node => node.props.label === label);
+  const submit = () => renderer!.root.findAllByType("button").find(node => textContent(node) === "Create project").props.onClick();
+  await act(async () => { select("Crew group access").props.onChange("write"); });
+  await act(async () => { submit(); });
+  expect(grants[0]?.access).toBe("write");
+  expect(onCreated).not.toHaveBeenCalled();
+  await act(async () => {
+    select("Nova's access").props.onChange("none");
+    select("Crew group access").props.onChange("none");
+  });
+  await act(async () => { submit(); });
+  expect(createProject).toHaveBeenCalledTimes(1);
+  expect(onCreated).toHaveBeenCalledWith("alpha");
+  expect(grants).toEqual([]);
 });

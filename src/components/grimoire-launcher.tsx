@@ -195,7 +195,7 @@ export function GrimoireLauncher({
               ) : (
                 <div className="gl-empty">
                   <p>No memories yet.</p>
-                  <button type="button" className="gl-primary-action focus-ring" onClick={() => onNewStitch()}>
+                  <button type="button" className="gl-primary-action cave-action-primary focus-ring" onClick={() => onNewStitch()}>
                     <Icon name="ph:plus" width={12} aria-hidden />
                     New stitch
                   </button>
@@ -211,7 +211,7 @@ export function GrimoireLauncher({
                 <p className="gl-stage__index">02</p>
                 <h3 id="memories-recall">Recall</h3>
                 <p>
-                  Search stitches and {scopeLabel ? `${scopeLabel}'s familiar memory` : "familiar memory"}.
+                  Search stitches and {scopeLabel ? `familiar memory for ${scopeLabel}` : "familiar memory"}.
                 </p>
               </div>
             </div>
@@ -259,7 +259,7 @@ export function GrimoireLauncher({
                 <h3 id="memories-weave">Weave</h3>
                 <p>Capture a source or start a durable entry.</p>
               </div>
-              <button type="button" className="gl-primary-action focus-ring" onClick={() => onNewStitch()}>
+              <button type="button" className="gl-primary-action cave-action-primary focus-ring" onClick={() => onNewStitch()}>
                 <Icon name="ph:plus" width={12} aria-hidden />
                 New stitch
               </button>

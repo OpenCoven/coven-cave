@@ -60,7 +60,9 @@
 .board-token-input::-webkit-search-decoration { appearance:none; }
 .board-token-chip-remove:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:var(--ring-offset); }
 @media (max-width: 767px), (pointer: coarse) {
-  .board-token-input { font-size:var(--text-lg); }
+  /* The field is 44px, but only the input takes a tap: it fills the field
+     instead of sitting 28px tall inside it (#6779). */
+  .board-token-input { font-size:var(--text-lg); height:var(--touch-target); }
   .board-token-field { min-height:var(--touch-target); }
   .board-token-chip-remove { min-width:var(--touch-target); min-height:var(--touch-target); }
   .board-token-kbd { display:none; }
@@ -102,6 +104,15 @@
 .board-group-toggle-btn:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:-1px; z-index:1; position:relative; }
 .board-group-toggle-btn--active { background:var(--bg-elevated); color:var(--text-primary); }
 .board-group-toggle-btn--solo { border:1px solid var(--border-hairline); border-radius:6px; }
+/* Project picker: names the choice, and is its icon alone on phones. */
+.board-project-trigger { height:var(--board-control-h,34px); max-width:11rem; gap:var(--space-2); font-weight:500; }
+@media (pointer: coarse) { .board-project-trigger { height:44px; } }
+@media (max-width: 640px) {
+  .board-project-trigger__label { display:none; }
+  .board-project-trigger { min-width:44px; justify-content:center; }
+}
+.board-project-trigger__label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
 .board-view-toggle { display:inline-flex; border:1px solid var(--border-hairline); border-radius:6px; overflow:hidden; }
 .board-view-toggle-btn { display:flex; align-items:center; justify-content:center; width:36px; height:var(--board-control-h,34px); background:transparent; color:var(--text-secondary); border:none; cursor:pointer; transition:background .12s,color .12s; }
 .board-view-toggle-btn+.board-view-toggle-btn { border-left:1px solid var(--border-hairline); }
@@ -109,9 +120,6 @@
 .board-view-toggle-btn:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:-1px; z-index:1; position:relative; }
 .board-view-toggle-btn--active { background:var(--bg-elevated); color:var(--accent-presence); }
 
-.board-new-card-btn { display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 15px; border-radius:6px; border:0; background:var(--primary); color:var(--primary-foreground); font-size:13px; font-weight:600; cursor:pointer; transition:filter .12s,transform .1s; white-space:nowrap; }
-.board-new-card-btn:hover { filter:brightness(1.08); }
-.board-new-card-btn:focus-visible { outline:var(--ring-width) solid var(--ring-focus); outline-offset:2px; }
 
 @container board (max-width: 767px) {
   .board-header {
@@ -258,14 +266,6 @@
 .board-table--grid thead th:hover .board-table-col-resize::after,
 .board-table-col-resize:hover::after { opacity:1; }
 
-.board-swimlane { flex-shrink:0; border-bottom:1px solid var(--border-hairline); }
-.board-swimlane-header { display:flex; align-items:center; gap:8px; padding:8px 16px 6px; font-size:11px; font-weight:600; color:var(--text-secondary); letter-spacing:.05em; text-transform:uppercase; user-select:none; }
-.board-swimlane-toggle { display:inline-flex; align-items:center; gap:8px; background:none; border:none; padding:0; margin:0; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
-.board-swimlane-toggle:hover { color:var(--text-primary); }
-.board-swimlane-badge { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:16px; padding:0 5px; border-radius:var(--radius-control); background:var(--bg-raised); border:1px solid var(--border-hairline); color:var(--text-muted); font-size:10px; font-weight:500; }
-.board-swimlane-rail { overflow-x:auto; overflow-y:hidden; scroll-behavior:smooth; cursor:grab; touch-action:pan-x pan-y; }
-.board-swimlane-rail.board-kanban-rail-wrap--grabbing { cursor:grabbing; scroll-behavior:auto; user-select:none; }
-.board-swimlane-rail.board-kanban-rail-wrap--grabbing * { cursor:grabbing !important; }
 
 .board-header [data-surface-focus-toggle],
 .board-header [aria-label^="Filter tasks"] {
@@ -299,12 +299,15 @@
   }
 }
 
-.board-header .ui-icon-btn--primary {
-  background-color: color-mix(in oklch, var(--accent-presence) 20%, transparent);
+/* New task keeps its own flat tint, which fades on hover, inside the shared
+   quiet-primary edge (issue 7116). Doubled class so it wins over the shared
+   rule's weight wherever the sheets land in the cascade. */
+.board-header .ui-icon-btn.ui-icon-btn--primary {
+  background: color-mix(in oklch, var(--accent-presence) 20%, transparent);
   color: var(--text-primary);
 }
-.board-header .ui-icon-btn--primary:hover {
-  background-color: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+.board-header .ui-icon-btn.ui-icon-btn--primary:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
   color: var(--text-primary);
 }
 .board-header .ui-surface-toolbar__visible-actions .ui-icon-btn,

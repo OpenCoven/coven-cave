@@ -579,7 +579,7 @@ describe("FamiliarAnalyticsView", () => {
       /escalateBlockers\([\s\S]{0,180}?model\.healRequests,[\s\S]{0,40}?windowReports/,
       "self-report blocker requests retain their real source thread",
     );
-    assert.match(stageSource, /request\{healRequests\.length === 1 \? "" : "s"\}/, "the self-heal stat pluralizes its count");
+    assert.match(stageSource, /`open request\$\{healRequests\.length === 1 \? "" : "s"\}`/, "the self-heal stat pluralizes its count");
     assert.doesNotMatch(source, /ResponseConfidenceSection/, "response confidence analytics retired (cave-7ku5)");
     assert.match(source, /<ThreadSignalsSection[\s\S]*reports=\{windowReports\}/);
     assert.doesNotMatch(source, /EvalLoopPanel/);
@@ -589,8 +589,12 @@ describe("FamiliarAnalyticsView", () => {
   it("renders a trust ring in the dock and a scannable stat band on the stage", () => {
     // The trust ring (radial progress) is the dock's headline read.
     assert.match(dockSource, /<TrustRing confidence=\{confidence\}/, "the dock renders the trust ring");
-    assert.match(dockSource, /className="fa-ring__value"/, "ring draws a progress arc");
-    assert.match(dockSource, /strokeDasharray/, "ring arc length tracks the score");
+    // The arc is a radial chart, loaded on demand; the dock keeps the empty track for the unmeasured state.
+    const ringBody = readFileSync(new URL("./familiar-trust-ring.recharts.tsx", import.meta.url), "utf8");
+    assert.match(dockSource, /dynamic\(\(\) => import\("\.\/familiar-trust-ring\.recharts"\)/, "ring arc loads with the chart system");
+    assert.match(ringBody, /<RadialBar dataKey="score"/, "ring draws a progress arc");
+    assert.match(ringBody, /<PolarAngleAxis type="number" domain=\{\[0, 100\]\}/, "ring arc length tracks the score out of 100");
+    assert.match(dockSource, /score === null\s*\? <RingTrack \/>/, "an unmeasured familiar gets the empty ring and no chart");
 
     // The stat band replaces the KPI row: activity / contract / self-heal flip
     // cards, plus the signals entry and the pulse.
@@ -636,8 +640,10 @@ describe("FamiliarAnalyticsView", () => {
     // All ten mock sessions land on 2026-06-25 — the newest pulse day.
     assert.equal(model.sessionPulse[13].count, 10);
     assert.equal(model.sessionPulse[13].key, "2026-06-25");
-    assert.match(stageSource, /<PulseBars/, "the stat band renders the pulse bars");
-    assert.match(stageSource, /const pulse = model\.sessionPulse/, "pulse is wired to the model");
+    // The stat band charts the pulse for the page's window, from the same
+    // day series as the activity lattice, so the two cannot disagree.
+    assert.match(stageSource, /<PulseChart series=\{pulse\}/, "the stat band renders the pulse chart");
+    assert.match(stageSource, /pulseSeriesForWindow\(model\.activityLattice, windowDays\)/, "pulse is wired to the model and the window");
   });
 
   it("surfaces execution telemetry and preserves thumbs feedback in runtime performance", async () => {
@@ -650,8 +656,8 @@ describe("FamiliarAnalyticsView", () => {
     assert.equal(model.modelFeedback.total, 3, "the rollup rides the model");
     assert.equal(model.modelFeedback.models[0].key, "claude-sonnet-4");
     assert.equal(model.modelFeedback.runtimes[0].up, 2);
-    assert.match(contentSource, /<b>Runtime performance<\/b>/, "the footer carries a Runtime performance deep dive");
-    assert.match(contentSource, /openOverlay\("model"\)/, "the deep dive opens the full-stage view");
+    assert.match(contentSource, /\{ id: "runtime", label: "Runtime" \}/, "Runtime is a tab of the page");
+    assert.match(contentSource, /tab === "runtime" \? \(\s*<RuntimePerformanceSection/, "the tab shows the whole section, with nothing over it");
     assert.match(source, /<RuntimePerformanceSection/, "the panel is wired to execution telemetry");
     assert.match(source, /Telemetry coverage/, "missing-field coverage is explicit");
     assert.match(source, /Recent execution evidence/, "recent attempts remain drillable");
@@ -661,13 +667,12 @@ describe("FamiliarAnalyticsView", () => {
   });
 
   it("makes every stat tile a drill-through into the evidence behind it", () => {
-    // The band's tiles no longer scroll the page — the workbench has no page
-    // scroll — so each one opens the surface that proves its number.
-    assert.match(stageSource, /onOpenSignals\}/, "the Signals tile opens the thread-signals overlay");
+    // Each tile opens the surface that proves its number.
+    assert.match(stageSource, /onOpenSignals\}/, "the Signals tile opens the Signals tab");
+    assert.match(contentSource, /onOpenSignals=\{\(\) => selectTab\("signals"\)\}/, "through the tab's own history step");
     assert.match(stageSource, /onTogglePulse\}/, "the pulse tile expands the activity detail");
     assert.match(contentSource, /id="fa-confidence"/, "the confidence panel keeps its stable anchor");
     assert.match(contentSource, /id="fa-sessions"/, "the sessions panel keeps its stable anchor");
-    assert.match(contentSource, /<div className="fa-panel-slot" id=\{id\}>/, "panels carry the ids the drills target");
     assert.match(dockSource, /href="\/dashboard\/familiars\/growth"/, "the dock breadcrumb still reaches the roster");
   });
 
@@ -711,18 +716,28 @@ describe("FamiliarAnalyticsView", () => {
     assert.match(faCss, /\.fa-dock--rail > \* \{ flex: none; \}/, "rail marks never stretch, whatever tier they land in");
   });
 
-  it("orders the stage scope → stats → open queue → evidence panels", () => {
+  it("orders the overview scope → stats → evidence panels", () => {
     const stage = contentSource.slice(
       contentSource.indexOf('<div className="fa-stage">'),
-      contentSource.indexOf("{pulseOpen ?"),
+      contentSource.indexOf('{tab === "signals" ?'),
     );
     const scope = stage.indexOf("<ScopeBar");
     const stats = stage.indexOf("<StatBand");
     const heal = stage.indexOf("<SelfHealStrip");
     const panels = stage.indexOf('className="fa-stage-grid"');
     assert.ok(scope >= 0 && scope < stats, "the lens/window scope leads — it governs everything under it");
-    assert.ok(stats < heal, "the headline stats read before the queue they summarize");
-    assert.ok(heal >= 0 && heal < panels, "the actionable self-heal queue precedes the evidence panels");
+    assert.ok(stats < panels, "the headline stats read before the evidence they summarize");
+    assert.ok(heal > panels, "open requests are the evidence card's third tab, not a section of their own");
+    assert.match(
+      contentSource,
+      /allHealRequests\.length > 0\s*\? \[\{ id: "requests" as const/,
+      "with nothing open there is no Requests tab",
+    );
+    assert.match(
+      contentSource,
+      /evidence === "requests" && allHealRequests\.length === 0 \? "reports" : evidence/,
+      "closing the last request falls back to the reports instead of an empty panel",
+    );
     // The contract lives in the dock now (the claim), not the stage (the proof).
     assert.match(dockSource, /aria-label="Contract compliance"/, "the contract check rides the identity dock");
     assert.match(contentSource, /<ContractPanel/, "expanding it opens the anchored detail panel");
@@ -774,7 +789,7 @@ describe("FamiliarAnalyticsView", () => {
     );
     assert.match(
       source,
-      /announce\([\s\S]*?result\.ok \? `Requested a Chat panel thread to repair \$\{familiarName\}'s contract\.` : result\.error/,
+      /announce\([\s\S]*?result\.ok \? `Requested a thread in Chat to repair \$\{familiarName\}'s contract\.` : result\.error/,
       "the request or handoff failure is truthfully announced to assistive tech",
     );
   });
@@ -805,7 +820,7 @@ describe("FamiliarAnalyticsView", () => {
 
     // Truthful freshness stamp + visible refresh progress.
     assert.match(source, /setUpdatedAt\(new Date\(\)\.toISOString\(\)\)/, "updatedAt is stamped by the load that actually landed");
-    assert.match(contentSource, /Updated <RelativeTime iso=\{updatedAt\} \/>/, "the footer renders the freshness stamp");
+    assert.match(contentSource, /Updated <RelativeTime iso=\{updatedAt\} \/>/, "the tab row renders the freshness stamp");
     assert.match(dockSource, /refreshing \? " is-refreshing" : ""/, "the refresh button carries a refreshing state class");
     assert.match(faCss, /\.fa-icon-btn\.is-refreshing svg \{ animation: fa-spin/, "refresh spins while a quiet reload is in flight");
 
@@ -814,17 +829,13 @@ describe("FamiliarAnalyticsView", () => {
     assert.match(contentSource, /everything else is from the last good read/, "the band says what is still trustworthy");
     assert.match(contentSource, /setErrorDismissed\(true\)/, "the band is dismissible");
 
-    // Deep dives cover the stage, never the dock — the identity stays put.
-    assert.match(contentSource, /covers the stage — the dock stays put/, "the overlay states its own scope");
-    assert.match(faCss, /\.fa-overlay \{[^}]*position: absolute/, "the overlay is scoped to the stage, not the viewport");
-    assert.match(contentSource, /useFocusTrap\(true, ref, \{ onEscape: onClose \}\)/, "stage overlays trap focus and close on Esc");
-    // Two live focus traps would fight over the tab ring, so opening the top
-    // layer retires the anchored panels underneath it first.
-    assert.match(
-      contentSource,
-      /const openOverlay = useCallback\(\(next: Exclude<Overlay, null>\) => \{\s*setContractOpen\(false\);\s*setPulseOpen\(false\);/,
-      "opening a stage overlay retires the contract panel and the pulse",
-    );
+    // The activity detail is a column beside the stage: half the screen, over nothing.
+    const panel = faCss.match(/\.fa-pulse-panel \{[^}]*\}/)![0];
+    assert.match(panel, /width: 50vw/, "the activity detail opens to half the screen");
+    assert.doesNotMatch(panel, /position: (absolute|fixed)/, "it takes a column instead of covering the stage");
+    assert.match(panel, /overflow-y: auto/, "it scrolls on its own, so nothing is cut off at the bottom");
+    assert.match(contentSource, /id: "familiar-analytics:activity"/, "Back closes it");
+    assert.match(contentSource, /querySelector<HTMLElement>\("\[data-activity-toggle\]"\)\?\.focus\(\)/, "closing it returns focus to what opened it");
     assert.match(
       contentSource,
       /const openAction = useCallback\(\(request: SelfHealRequest\) => \{\s*setChatLaunchError\(null\);\s*setBoardOpen\(false\);\s*setActionModal\(buildActionModal\(request\)\);/,
@@ -842,23 +853,24 @@ describe("FamiliarAnalyticsView", () => {
     );
 
     // A face turned away is hidden to the eye by backface-visibility, but that
-    // alone leaves its buttons in the tab order.
+    // alone leaves it in the reading order.
     assert.match(
       faCss,
-      /\.fa-panel-pivot:not\(\.is-flipped\) > \.fa-panel--back,\s*\.fa-panel-pivot\.is-flipped > \.fa-panel:not\(\.fa-panel--back\) \{ visibility: hidden; \}/,
-      "the away-facing panel leaves the tab order, not just the screen",
+      /\.fa-stat__pivot:not\(\.is-flipped\) > \.fa-stat__face--back,\s*\.fa-stat__pivot\.is-flipped > \.fa-stat__face:not\(\.fa-stat__face--back\) \{ visibility: hidden; \}/,
+      "the away-facing side leaves the reading order, not just the screen",
     );
     assert.match(
       faCss,
-      /\.fa-panel \{ transition: visibility 0s linear var\(--duration-slow\); \}/,
+      /\.fa-stat__face \{ transition: visibility 0s linear var\(--duration-slow\); \}/,
       "the retirement waits for the flip so the face never vanishes mid-turn",
     );
+    assert.match(faCss, /\.fa-stat__face \{\s*grid-area: 1 \/ 1;/, "both faces share one cell, so neither is cut to the other's height");
 
     // All decorative motion holds still under prefers-reduced-motion.
     assert.match(
       faCss,
-      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.fa-panel-pivot \{ transition: none/,
-      "panel flips are instant under reduced motion",
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.fa-stat__pivot \{ transition: none; \}\s*\.fa-pulse-panel \{ animation: none; \}/,
+      "tile flips and the activity detail are instant under reduced motion",
     );
     assert.match(
       faCss,
@@ -923,8 +935,7 @@ describe("session tracking + tracing (recent sessions, pulse drill, trace overla
 
   it("renders a Recent sessions section with open-thread and trace actions", () => {
     assert.match(contentSource, /id="fa-sessions"/, "the panel carries its drill anchor");
-    assert.match(contentSource, /<RecentSessionsBody/, "the panel front renders the sessions list");
-    assert.match(contentSource, /<SessionLog sessions=\{windowSessions\}/, "its other face is the full session log");
+    assert.match(contentSource, /<RecentSessionsBody/, "the Sessions tab renders the list");
     assert.match(
       source,
       /href=\{`\/#chat-\$\{encodeURIComponent\(session\.id\)\}`\}/,
@@ -940,13 +951,18 @@ describe("session tracking + tracing (recent sessions, pulse drill, trace overla
     assert.match(contentSource, /onSelectDay=\{handleSelectDay\}/, "the stat band's pulse takes the day-select handler");
     assert.match(contentSource, /selectedDayKey=\{selectedDay\?\.key \?\? null\}/, "selection state rides back into the bars");
     assert.match(contentSource, /sessionDayKey\(session\.updated_at\) === selectedDay\.key/, "the list filters by the pulse's own day bucketing");
-    // The panel is always on screen in the workbench, so a day filter has
-    // nothing to scroll to — it must instead un-flip the panel showing the log.
-    assert.match(contentSource, /setSessionsFlipped\(false\)/, "selecting a day turns the sessions panel to the filtered list");
+    // The sessions share a card with the reports, so a day filter brings their tab forward.
+    assert.match(contentSource, /setSelectedDay\(\(prev\) => [^;]+;[\s\S]{0,160}showEvidence\("sessions"\)/, "selecting a day shows the Sessions tab");
     assert.match(contentSource, /className="fa-day-chip focus-ring"/, "an active day filter shows a clearable chip");
-    // The interactive bars are real buttons with pressed state (not color alone).
+    // The chart takes a pointer or Enter on the day the arrow keys are on. The
+    // real buttons with pressed state (not color alone) are the fortnight in
+    // the activity detail, which the pulse tile opens.
+    const pulseBody = readFileSync(new URL("./familiar-pulse-chart.recharts.tsx", import.meta.url), "utf8");
+    assert.match(pulseBody, /event\.key !== "Enter" && event\.key !== " "/, "a day on the chart is picked from the keyboard");
+    assert.match(pulseBody, /if \(onSelect && point\?\.day\) onSelect\(point\)/, "only a day is offered as a filter, never a week");
+    const latticeSource = readFileSync(new URL("./familiar-activity-lattice.tsx", import.meta.url), "utf8");
+    assert.match(latticeSource, /aria-pressed=\{day\.key === selectedDayKey\}/, "selected day is exposed to AT");
     const pulseBars = readFileSync(new URL("./ui/pulse-bars.tsx", import.meta.url), "utf8");
-    assert.match(pulseBars, /aria-pressed=\{selected\}/, "selected day is exposed to AT");
     assert.match(pulseBars, /onSelectDay\?: \(day: PulseDay\) => void/, "interactivity is opt-in — existing decorative uses are untouched");
   });
 

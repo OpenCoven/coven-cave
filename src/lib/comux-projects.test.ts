@@ -1,6 +1,12 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
-import { deriveComuxProjects, projectTint, projectMonogram } from "./comux-projects.ts";
+import {
+  PROJECT_TILE_SINGLE_LETTER_MAX_PX,
+  deriveComuxProjects,
+  projectMonogram,
+  projectTileMonogram,
+  projectTint,
+} from "./comux-projects.ts";
 import type { SessionRow } from "./types.ts";
 
 function session(
@@ -145,6 +151,22 @@ assert.deepEqual(deriveComuxProjects([], "/workspace/fallback"), [
     assert.ok(m.length >= 1 && m.length <= 2, `monogram length 1–2 for ${n}`);
     assert.equal(m, m.toUpperCase(), `monogram uppercase for ${n}`);
   }
+}
+
+// ── projectTileMonogram: one letter where two would not be legible (#6781) ──
+{
+  // The 16px and 20px tiles draw one letter at the 10px label floor; two
+  // letters at 37.5% of the tile rendered at 6px and 7.5px. The tint and the
+  // name beside the tile tell coven-cave from coven-github there.
+  assert.equal(projectTileMonogram("coven-cave", 16), "C");
+  assert.equal(projectTileMonogram("coven-github", 16), "C");
+  assert.equal(projectTileMonogram("nova", 20), "N");
+  assert.equal(projectTileMonogram("!!!", 16), "•");
+  // Larger tiles keep the two-letter monogram that tells CC from CG.
+  assert.equal(projectTileMonogram("coven-cave", 28), "CC");
+  assert.equal(projectTileMonogram("coven-github", 28), "CG");
+  assert.equal(projectTileMonogram("coven-github", 44), "CG");
+  assert.equal(PROJECT_TILE_SINGLE_LETTER_MAX_PX, 20);
 }
 
 console.log("comux-projects.test.ts: dedup + disambiguation + tint + monogram ok");

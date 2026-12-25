@@ -48,10 +48,13 @@ export type NodeArchive = {
 /** Recovery metadata only: native Linux packages must be installed before
  * Cave can render, so onboarding never attempts to invoke a package manager. */
 export const LINUX_DESKTOP_RECOVERY_PACKAGES = {
-  debian: ["libgtk-3-0", "libwebkit2gtk-4.1-0", "libfuse2"],
-  fedora: ["gtk3", "webkit2gtk4.1", "fuse-libs"],
-  arch: ["gtk3", "webkit2gtk-4.1", "fuse2"],
+  debian: ["libgtk-3-0", "libwebkit2gtk-4.1-0"],
+  fedora: ["gtk3", "webkit2gtk4.1"],
+  arch: ["gtk3", "webkit2gtk-4.1"],
 } as const;
+
+const LINUX_DESKTOP_RECOVERY =
+  "Launch Cave in a graphical session with GTK 3 and WebKitGTK 4.1. If the AppImage cannot load libfuse.so.2, install the FUSE 2 compatibility library or extract the AppImage.";
 
 export type NpmPackage = {
   packageName: string;
@@ -163,10 +166,10 @@ export const PREREQUISITES: readonly PrerequisiteDefinition[] = [
     capabilities: ["desktop"],
     platforms: ["linux"],
     probe: "native",
-    install: { kind: "native", manualRecovery: "Install the documented GTK/WebKit/FUSE runtime package for this distribution, then relaunch CovenCave." },
+    install: { kind: "native", manualRecovery: LINUX_DESKTOP_RECOVERY },
     requiresPrivilege: true,
     restart: "app",
-    manualRecovery: "Install the documented GTK/WebKit/FUSE runtime package for this distribution, then relaunch CovenCave.",
+    manualRecovery: LINUX_DESKTOP_RECOVERY,
   },
   {
     id: "mobile-remote-daemon",

@@ -73,6 +73,9 @@ import { Segmented } from "./x-comms/segmented";
 import { SlotPicker } from "./x-comms/slot-picker";
 import type { XComposerActions, XGenerateState } from "./x-comms/types";
 
+// The room sheet links first: this sheet overrides its .role-surface-columns
+// and .role-surface-drawer-toggle rules at equal specificity (#6775).
+import "@/styles/globals/surface-role-rooms.css";
 import "@/styles/globals/surface-x-comms.css";
 
 const FamiliarXSection = dynamic(
@@ -150,7 +153,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
   const [drafts, setDrafts] = useState<XDraft[]>(() => seedDrafts(Date.now()));
   const [selectedId, setSelectedId] = useState<string | null>("x1");
 
-  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
   const [view, setView] = useState<"compose" | "preview">("compose");
   const [queueWidth, setQueueWidth] = useState(280);
   const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<XGroupLabel, boolean>>>({});
@@ -802,7 +804,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
   return (
     <div
       className="x-comms"
-      data-density={density}
       data-queue-open={compactQueueOpen}
       data-rail={railCollapsed ? "collapsed" : "expanded"}
       // The queue is drag-resizable, so its width is the one layout value that
@@ -882,12 +883,6 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                 </span>
               </span>
               <span className="x-comms-header-tools">
-                <Segmented
-                  ariaLabel="Density"
-                  value={density}
-                  options={["comfortable", "compact"] as const}
-                  onChange={setDensity}
-                />
                 <span className="x-comms-account">
                   <button
                     type="button"
@@ -897,7 +892,7 @@ export function XCommsSurface({ context }: { context: RoleSurfaceContext }) {
                     style={
                       {
                         "--x-account-border": quotaWarn
-                          ? "color-mix(in oklch, var(--x-accent) 45%, var(--border))"
+                          ? "color-mix(in oklab, var(--x-accent) 45%, var(--border))"
                           : "var(--border)",
                       } as React.CSSProperties
                     }

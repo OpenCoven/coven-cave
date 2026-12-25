@@ -52,7 +52,7 @@ function committed(result: CovenAutomationCommandResult): number {
 /** Base-profile conversion only. Unknown flat fields are refused, not hidden
  * in extensions. The authority reference records provenance and grants no
  * execution rights; activation remains a separate reviewed command. */
-function draftFromRoutine(routine: CovenantAutomationDraft): CovenAutomationDraftInput {
+export function draftFromRoutine(routine: CovenantAutomationDraft): CovenAutomationDraftInput {
   const allowed = new Set(["schemaVersion", "id", "name", "status", "rrule", "timezone", "misfire", "overlap", "timeoutMinutes",
     "runtime", "familiarId", "cwd", "outputTarget", "prompt", "model", "tags", "retry"]);
   if (Object.keys(routine).some(key => !allowed.has(key)) || routine.misfire && routine.misfire !== "latest"

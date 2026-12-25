@@ -305,6 +305,21 @@ try {
   assert.equal(execRun.includes("--sandbox"), false, "full access never widens or narrows the sandbox implicitly");
   assert.equal(execRun[execRun.length - 2], "--", "the prompt is positional behind the option terminator");
   assert.match(execRun[execRun.length - 1], /codex direct fixture prompt/, "the user prompt reaches the positional");
+  // #6824: Full access leaves Codex's sandbox alone, and the boundary says so,
+  // so the familiar stops after one refusal and names the setting.
+  const { CODEX_SANDBOX_BOUNDARY } = await import("@/lib/chat-refusal");
+  assert.ok(execRun[execRun.length - 1].includes(`- ${CODEX_SANDBOX_BOUNDARY}`), "the Codex boundary names its own sandbox");
+  // The fixture's declined command is that sandbox. The card names it, with
+  // the project, and never the command (#6356).
+  const sandboxErrors = events.filter((event) => event.kind === "error");
+  assert.equal(sandboxErrors.length, 1, JSON.stringify(sandboxErrors));
+  assert.equal(sandboxErrors[0].code, "action_refused");
+  assert.deepEqual(sandboxErrors[0].refusal, {
+    runtime: "Codex", ended: false,
+    actions: [{ operation: "command", reason: "runtime-sandbox", projectId: project.id, projectName: "Codex direct fixture" }],
+  });
+  assert.match(sandboxErrors[0].message, /^Codex’s own sandbox refused a command in Codex direct fixture\. Full access doesn’t widen/);
+  assert.doesNotMatch(JSON.stringify(sandboxErrors[0]), /denied command/);
   assert.ok(
     !(await loggedCalls(covenLog)).some((args) => args[0] === "run" && args[1] === "codex"),
     "a verified direct turn never starts `coven run codex`",

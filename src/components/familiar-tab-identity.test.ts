@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 // Pins the honesty rules of the profile tab: only real Familiar fields render
 // as facts (the design mock's "Summoned"/lifetime-session numbers have no
 // backing field and must stay out), the Identity contract card renders the
-// real adherence scan rather than a hardcoded file list, roles expand
-// accessibly, and the profile drill-through from the old hero survives.
+// real adherence scan rather than a hardcoded file list, roles remain
+// readable, and the profile drill-through from the old hero survives.
 
 const src = readFileSync(new URL("./familiar-tab-identity.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/familiar-tab-identity.css", import.meta.url), "utf8");
@@ -73,12 +73,10 @@ test("voice card: bound marker is neutral, unset state gets a Studio brain CTA",
   assert.doesNotMatch(voicePill, /accent-presence|true voice/, "bound marker stays a neutral chip, accent reserved for presence");
 });
 
-test("role rows expose an expandable button with a skill count and keyboard focus", () => {
-  assert.match(src, /aria-expanded=\{open\}/, "role rows announce their expanded state");
-  assert.match(src, /className="familiar-tab__row-toggle focus-ring"/, "row toggles carry the shared focus ring");
-  assert.match(src, /<button data-disclosure-trigger="verb"/, "role rows use the shared Show and Hide button");
-  assert.match(src, /\{role\.skills\.length\} skill\{role\.skills\.length === 1 \? "" : "s"\}/, "meta counts the role's real skill grants");
-  assert.match(src, /role\.skills\.map\(\(sid\)/, "expanded rows list the role's real skill ids as chips");
+test("roles disclose their descriptions and granted skills from a named button", () => {
+  assert.match(src, /DisclosurePanel summary=\{role.name\} preview=/);
+  assert.match(src, /role\.skills\.map\(id => <li key=\{id\}/);
+  assert.match(src, /role\.description && <p/);
 });
 
 test("roles header pill is success-tinted and count-honest; empty state routes to roles", () => {
@@ -90,7 +88,7 @@ test("roles header pill is success-tinted and count-honest; empty state routes t
   );
   assert.match(
     src,
-    /label="Open roles →" onClick=\{\(\) => navigateFamiliarSurface\("roles"\)\}/,
+    /label="Open roles" onClick=\{\(\) => navigateFamiliarSurface\("roles"\)\}/,
     "empty roles CTA rides the shared navigate event",
   );
 });
@@ -121,18 +119,18 @@ test("identity contract card scans for real: fetches the contract route, renders
   );
   assert.match(
     src,
-    /contract\.report\.violations\.length\} violation/,
+    /contract\.report\.violations\.length\} to fix/,
     "non-compliance pill counts the report's real violations",
   );
   // Violations spanning files carry file: "cross-file"; they count in the
   // pill, so they must also be locatable in the file list (PR #3655 follow-up).
   assert.match(src, /v\.file === "cross-file"/, "cross-file violations are collected");
-  assert.match(src, /cross-file[\s\S]{0,400}?\{crossFile\[0\]\.message\}/, "cross-file row surfaces the first message as its blurb");
+  assert.match(src, /Across files[\s\S]{0,400}?\{crossFile\[0\]\.message\}/, "cross-file row surfaces the first message as its blurb");
 });
 
 test("identity CSS is component-owned: BEM prefix, tokens only, container-query collapse", () => {
   assert.match(src, /import "@\/styles\/familiar-tab-identity\.css"/, "CSS ships with the component, not globals");
-  assert.match(css, /@container \(min-width: 840px\) \{[\s\S]{0,200}?minmax\(0, 1\.2fr\) minmax\(0, 1fr\)/, "1.2fr/1fr grid at the shared 840px breakpoint");
+  assert.match(css, /@container \(min-width: 640px\) \{[\s\S]{0,200}?repeat\(2, minmax\(0, 1fr\)\)/, "runtime and voice share two columns when the pane fits");
   const classDefs = css.match(/^\.[a-z-]+[a-z_-]*/gm) ?? [];
   for (const def of classDefs) {
     assert.ok(def.startsWith(".familiar-identity__"), `new selectors stay under the familiar-identity__ prefix (got ${def})`);

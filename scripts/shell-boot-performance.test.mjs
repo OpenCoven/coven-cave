@@ -16,6 +16,8 @@ import {
 import { PERFORMANCE_BUDGETS } from "../src/lib/performance-budgets.ts";
 import { classifyDaemonStatusPoll } from "../src/lib/daemon-status-classification.ts";
 import { verifyShellControl } from "./verify-shell-control.mjs";
+import { readFileSync } from "node:fs";
+import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey } from "../src/lib/use-composer-draft.ts";
 
 function samples(mode = "warm", interactiveMs = 1_000) {
   return Array.from({ length: 100 }, (_, index) => ({
@@ -226,4 +228,23 @@ test("a build with local dotenv files is refused without reading or modifying th
       rmSync(file);
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("every trial clears the drafts the booted composer can restore (#6795)", () => {
+  const namespaces = SHELL_BOOT_PERFORMANCE_PROFILE.composerDraftNamespaces;
+  const chatView = readFileSync(new URL("../src/components/chat-view.tsx", import.meta.url), "utf8");
+  const chatNamespace = chatView.match(/export const DEFAULT_CHAT_COMPOSER_DRAFT_KEY = "([^"]+)"/)?.[1];
+  assert.ok(chatNamespace, "the Chat composer declares its draft namespace");
+  assert.ok(namespaces.includes(chatNamespace), "the profile clears the Chat composer's namespace");
+  assert.ok(namespaces.includes(LEGACY_HOME_DRAFT_KEY), "the profile clears the retired Home key the composer still recovers from");
+
+  // The key the shell's composer saves under is scoped; the spec clears by
+  // namespace prefix, so a scoped key must sit under the namespace.
+  const scoped = chatComposerDraftKey(chatNamespace, { familiarId: "cody", sessionId: null, project: "", host: "" });
+  assert.ok(scoped.startsWith(`${chatNamespace}:`), scoped);
+
+  const spec = readFileSync(new URL("../tests/shell-boot-performance.spec.ts", import.meta.url), "utf8");
+  assert.match(spec, /key === namespace \|\| key\.startsWith\(`\$\{namespace\}:`\)/, "the spec clears by namespace prefix");
+  assert.match(spec, /\}, \[\.\.\.profile\.composerDraftNamespaces\]\);/, "the spec takes its namespaces from the profile");
+  assert.doesNotMatch(spec, /localStorage\.removeItem\(draftKey\)/, "no single exact key stands in for the composer's drafts");
 });

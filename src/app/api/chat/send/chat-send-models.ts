@@ -15,6 +15,7 @@ import { buildNextPathsDirective } from "@/lib/next-paths";
 import { buildCovenMarkersDirective } from "@/lib/coven-marker-directive";
 import { buildCitationsDirective } from "@/lib/citations-directive";
 import { buildConnectorsDirective, type TurnConnector } from "@/lib/connectors";
+import { buildWorkflowBuilderDirective, type WorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import type { ModelControlValues } from "@/lib/model-control-capabilities";
 import { isProjectlessGenerationOrigin } from "@/lib/chat-origins";
 import type { SessionOrigin } from "@/lib/types";
@@ -72,6 +73,8 @@ type ResponseControlRequest = {
 type PromptResponseControls = ResponseControlRequest & {
   /** Connectors the user turned on for this chat, with real availability. */
   connectors?: readonly TurnConnector[];
+  /** The workflow builder's draft, when this chat is attached to it (#6821). */
+  workflowBuilder?: WorkflowBuilderContext | null;
 };
 
 
@@ -81,11 +84,11 @@ export function resolveSendModelMetadata(args: {
   binding: FamiliarBinding;
   existingConversation: ConversationFile | null;
   modelForwardingEnabled: boolean;
+  /** The runtime's listed default, to stand in for an unusable saved model. */
+  runtimeDefaultModel?: string | null;
 }): {
   desiredModel: string;
   modelState: ChatModelState;
-  invalidSavedModel: boolean;
-  suppressedSavedModel: boolean;
 } {
   const requestedModel = cleanModelId(args.body.modelOverride);
   const nextMessageRuntimeDefault =
@@ -107,23 +110,11 @@ export function resolveSendModelMetadata(args: {
     nextMessageModel: args.body.modelOverrideScope === "next-message"
       ? nextMessageRuntimeDefault ? "" : requestedModel
       : null,
+    runtimeDefaultModel: args.modelForwardingEnabled ? args.runtimeDefaultModel : null,
     application: { supported: args.modelForwardingEnabled },
   });
   const desiredModel = modelState.effectiveModel === "unknown" ? args.binding.model : modelState.effectiveModel;
-  const rawSavedModel = args.body.modelOverrideScope === "next-message" || args.body.modelOverrideScope === "runtime-default"
-    ? undefined
-    : args.body.modelOverrideScope === "session"
-      ? args.body.modelOverride
-      : args.existingConversation?.modelIntent?.model ?? args.config.familiars[args.body.familiarId]?.model;
-  const invalidSavedModel = rawSavedModel !== undefined && rawSavedModel !== null && rawSavedModel !== ""
-    && cleanModelId(rawSavedModel) === null;
-  const savedModel = cleanModelId(rawSavedModel);
-  const suppressedSavedModel = Boolean(
-    savedModel &&
-    modelState.source !== "session" &&
-    modelState.source !== "familiar-default",
-  );
-  return { desiredModel, modelState, invalidSavedModel, suppressedSavedModel };
+  return { desiredModel, modelState };
 }
 
 /**
@@ -151,11 +142,7 @@ export function savedModelSelectionRejection(args: {
   modelState: ChatModelState;
   harness: string;
   modelForwardingEnabled: boolean;
-  invalidSavedModel?: boolean;
-  suppressedSavedModel?: boolean;
-}): "invalid" | "unsupported" | "provider-mismatch" | "forwarding" | null {
-  if (args.invalidSavedModel) return "invalid";
-  if (args.suppressedSavedModel) return "unsupported";
+}): "unsupported" | "provider-mismatch" | "forwarding" | null {
   const desiredModel = cleanModelId(args.desiredModel);
   // A model from a provider the runtime cannot route fails after launch, not
   // before, whichever scope selected it. Checked ahead of the saved-source
@@ -209,7 +196,6 @@ export function savedModelSelectionRequiresForwarding(args: {
   modelState: ChatModelState;
   harness?: string;
   modelForwardingEnabled: boolean;
-  invalidSavedModel?: boolean;
 }): boolean {
   return savedModelSelectionRejection({
     ...args,
@@ -344,9 +330,12 @@ export function buildPromptWithResponseControls(
     return [...guidance, prompt].join("\n");
   }
   const connectorsBlock = buildConnectorsDirective(body.connectors ?? []);
+  // Only a chat attached to the workflow builder learns the flow-ops marker.
+  const workflowBuilderBlock = body.workflowBuilder ? buildWorkflowBuilderDirective(body.workflowBuilder) : "";
   return [
     ...guidance,
     ...(connectorsBlock ? [connectorsBlock, ""] : []),
+    ...(workflowBuilderBlock ? [workflowBuilderBlock, ""] : []),
     buildNextPathsDirective(),
     "",
     buildCovenMarkersDirective(),

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   accessCounts,
+  accessLock,
   accessStateMeta,
   classifyProjectSection,
   filterProjectsByQuery,
@@ -124,6 +125,36 @@ describe("nextAccessState", () => {
     assert.equal(nextAccessState("write", true), "none", "an existing Write grant can still be removed");
     assert.equal(accessStateMeta("read", true).action, "remove access");
     assert.equal(accessStateMeta("read").action, "grant full access");
+  });
+});
+
+describe("accessLock", () => {
+  const row = { state: "read" as const, direct: "read" as const, groupNames: [] as string[] };
+
+  it("says nothing while a click can still raise or remove the level", () => {
+    assert.equal(accessLock(row), null);
+    assert.equal(accessLock({ ...row, state: "write", direct: "write" }), null);
+    assert.equal(accessLock({ ...row, state: "none", direct: null, writeBlocked: true }), null, "Read can still be granted");
+    assert.equal(accessLock({ ...row, direct: null, groupNames: ["Coders"] }), null, "a direct Full grant can still be added");
+  });
+
+  it("marks Read as the limit on a folder holding Cave's private state", () => {
+    const lock = accessLock({ ...row, writeBlocked: true });
+    assert.equal(lock?.kind, "limit");
+    assert.match(lock?.note ?? "", /Read is the most it allows/);
+  });
+
+  it("marks a level held only through a group, and names the group", () => {
+    const full = accessLock({ state: "write", direct: null, groupNames: ["Coders"] });
+    assert.equal(full?.kind, "group");
+    assert.equal(full?.note, "Set by Coders. Edit the group to change it.");
+    const limited = accessLock({ state: "read", direct: null, groupNames: ["Coders", "Ops"], writeBlocked: true });
+    assert.equal(limited?.kind, "group");
+    assert.match(limited?.note ?? "", /Read only\. Set by Coders, Ops\./);
+  });
+
+  it("leaves a direct grant removable when a group also holds the level", () => {
+    assert.equal(accessLock({ state: "write", direct: "write", groupNames: ["Coders"] }), null);
   });
 });
 

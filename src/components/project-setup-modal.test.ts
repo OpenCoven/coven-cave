@@ -20,18 +20,11 @@ assert.match(src, /useState<AccessChoice>\("write"\)/, "familiar access defaults
 assert.match(src, /groupLevels\[group\.id\] \?\? "none"/, "groups default to no access");
 assert.doesNotMatch(src, /supremeFamiliarId/, "the supreme familiar is not grant-skipped (#6473)");
 assert.doesNotMatch(src, /has access to every project/, "and is offered the same access select");
-assert.match(src, /if \(familiar\.id && familiarAccess !== "none"\) \{/, "any familiar with a chosen level is granted it");
 
 // ── Submit sequence ─────────────────────────────────────────────────────────
 assert.match(src, /emitMutation: false/, "creation suppresses its own emit (single fan-out)");
 assert.match(src, /"\/api\/project-grants"/, "familiar grant goes to the grants route");
-assert.match(src, /targetFamiliarId: familiar\.id/, "grant sends targetFamiliarId (never familiarId)");
-assert.match(src, /`\/api\/access-groups\/\$\{group\.id\}`/, "group grants PATCH each group");
-assert.match(
-  src,
-  /\.filter\(\(grant\) => grant\.projectId !== project\.id\)/,
-  "group patch replaces any same-project grant instead of duplicating",
-);
+assert.match(src, /await applySetupGrants\(project\.id/, "completion waits for verified setup grants");
 assert.match(src, /emitProjectRegistryMutation\(\)/, "registry listeners get refreshed");
 assert.match(src, /setCreatedProject\(project\)/, "retry after partial failure skips re-creation");
 

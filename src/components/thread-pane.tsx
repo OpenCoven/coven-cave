@@ -12,32 +12,30 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { StatusPill } from "@/components/weave-rail";
 import { StrandInspector } from "@/components/strand-inspector";
-import { channelLabel, paneModel, pillForTension } from "@/lib/weave-rail";
+import { channelLabel, paneModel, pillForTension, threadVerdict } from "@/lib/weave-rail";
 import type { AuditEntryView, ThreadView, WeaveDetail } from "@/lib/threads-read";
 import type { SurfaceState } from "@/lib/weave-rail";
 
 function ChannelChips({ thread }: { thread: ThreadView }) {
   if (thread.holdsUnder.length === 0) {
     return (
-      <span className="wv-chips__none">covers no channels — every mutation fails closed</span>
+      <span className="wv-chips__none">covers no channels — every write fails closed</span>
     );
   }
+  // Each channel's requirement is visible text, not a hover-only title
+  // (#6749): the chips only render once the thread is open, so it is shown
+  // to everyone who asked for the detail.
   return (
     <>
       {thread.holdsUnder.map((channel) => {
         const required = thread.requiredStrands[channel] ?? [];
         return (
-          <span
-            key={channel}
-            title={
-              required.length > 0
-                ? `Holding under ${channelLabel(channel)} requires: ${required.join(", ")}`
-                : `${channelLabel(channel)} has no structural strand floor`
-            }
-            className="wv-chip"
-          >
+          <span key={channel} className="wv-chip">
             <Icon name="ph:waveform" aria-hidden />
             {channelLabel(channel)}
+            <span className="wv-chip__needs">
+              {required.length > 0 ? `needs ${required.join(", ")}` : "no required checks"}
+            </span>
           </span>
         );
       })}
@@ -45,33 +43,9 @@ function ChannelChips({ thread }: { thread: ThreadView }) {
   );
 }
 
-/** The consequence of this thread's tension, stated where the pill is. */
-function threadVerdict(thread: ThreadView): { tone: string; icon: "ph:warning" | "ph:x-circle" | "ph:shield-slash"; text: string } | null {
-  const tension = thread.tension;
-  if (tension.state === "frayed") {
-    return {
-      tone: "wv-verdict--frayed",
-      icon: "ph:warning",
-      text: `Frayed at ${tension.strand ?? "a missing required strand"} on ${
-        tension.channel ? channelLabel(tension.channel) : "an unrecognized channel"
-      } (${tension.reason.kind}) — repairable; inspect the strand below for the current-vs-expected diff. Writes to this surface degrade to proposals until a predicate passes.`,
-    };
-  }
-  if (tension.state === "snapped") {
-    return {
-      tone: "wv-verdict--snapped",
-      icon: "ph:x-circle",
-      text: `Snapped (${tension.reason.kind}) — ${thread.surface} is read-only until a fresh authority ceremony.`,
-    };
-  }
-  if (tension.state === "unknown") {
-    return {
-      tone: "wv-verdict--blocked",
-      icon: "ph:shield-slash",
-      text: "Cannot verify this thread — rendered blocked. No write through it will be treated as authorized.",
-    };
-  }
-  return null;
+/** The DOM id of a thread's row, so the map can scroll to and focus it. */
+export function threadElementId(threadId: string): string {
+  return `wv-thread-${threadId}`;
 }
 
 export function ThreadPane({
@@ -83,6 +57,8 @@ export function ThreadPane({
   onToggleThread,
   onTraceThread,
   onOpenProposal,
+  highlightThreadId = null,
+  onHighlightThread,
 }: {
   weave: WeaveDetail;
   openThreadId: string | null;
@@ -94,6 +70,9 @@ export function ThreadPane({
   onToggleThread: (id: string) => void;
   onTraceThread: (thread: ThreadView) => void;
   onOpenProposal: (threadId: string) => void;
+  /** Hovered or focused on the map, the map list, or here (#6747). */
+  highlightThreadId?: string | null;
+  onHighlightThread?: (threadId: string | null) => void;
 }) {
   const model = paneModel(weave);
   return (
@@ -108,9 +87,18 @@ export function ThreadPane({
         {model.threads.map((thread) => {
           const open = thread.id === openThreadId;
           const verdict = threadVerdict(thread);
+          // A holding thread's verdict is detail, not news: shown once opened.
+          const showVerdict = verdict.tone !== "holds" || open;
           const staged = stagedThreadIds.has(thread.id);
           return (
-            <li key={thread.id} className={`wv-thread${open ? " wv-thread--open" : ""}`}>
+            <li
+              key={thread.id}
+              id={threadElementId(thread.id)}
+              className={`wv-thread${open ? " wv-thread--open" : ""}`}
+              data-highlight={highlightThreadId === thread.id ? "true" : undefined}
+              onMouseEnter={() => onHighlightThread?.(thread.id)}
+              onMouseLeave={() => onHighlightThread?.(null)}
+            >
               <button data-disclosure-trigger="verb"
                 type="button"
                 className="wv-thread__btn focus-ring-inset"
@@ -127,7 +115,7 @@ export function ThreadPane({
                     <span className="wv-thread__writer">{thread.writer}</span>
                   </span>
                   <span className="wv-thread__count">
-                    {thread.strandCount} strand{thread.strandCount === 1 ? "" : "s"} of commitment
+                    {thread.strandCount} strand{thread.strandCount === 1 ? "" : "s"}
                   </span>
                   <StatusPill pill={pillForTension(thread.tension)} />
                 </span>
@@ -136,10 +124,18 @@ export function ThreadPane({
                     <ChannelChips thread={thread} />
                   </span>
                 ) : null}
-                {verdict ? (
-                  <span className={`wv-verdict ${verdict.tone}`}>
+                {showVerdict ? (
+                  // The consequence, then what to do: two lines, never one
+                  // sentence that mixes why with what next (#6749). The pill's
+                  // meaning is here too, so opening a thread explains it.
+                  <span className={`wv-verdict wv-verdict--${verdict.tone}`}>
                     <Icon name={verdict.icon} aria-hidden />
-                    <span>{verdict.text}</span>
+                    <span className="wv-verdict__text">
+                      <span>{verdict.consequence}</span>
+                      {verdict.next ? (
+                        <span className="wv-verdict__next">Next step: {verdict.next}</span>
+                      ) : null}
+                    </span>
                   </span>
                 ) : null}
               </button>

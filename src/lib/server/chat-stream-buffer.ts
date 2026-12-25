@@ -28,9 +28,14 @@ export type RunStreamHooks = {
   detach: () => void;
 };
 
+type InternalBufferedStreamEvent = BufferedStreamEvent & {
+  bytes: number;
+};
+
 type RunBuffer = {
   keys: string[];
-  events: BufferedStreamEvent[];
+  events: InternalBufferedStreamEvent[];
+  eventsHead: number;
   bytes: number;
   nextSeq: number;
   done: boolean;
@@ -50,6 +55,20 @@ const RING_MAX_BYTES = 512 * 1024;
 const FINISHED_RETENTION_MS = 2 * 60_000;
 
 const buffers = new Map<string, RunBuffer>();
+
+// Cache the single most-recently serialized StreamEvent so chatSse() can reuse
+// the JSON produced by runBuffer.record() without double JSON.stringify().
+let lastRecordedEvent: { event: StreamEvent; json: string } | null = null;
+
+/** Consume cached JSON for an event just recorded by `openRunBuffer().record()`. */
+export function consumeRecordedEventJson(event: StreamEvent): string | null {
+  if (lastRecordedEvent && lastRecordedEvent.event === event) {
+    const json = lastRecordedEvent.json;
+    lastRecordedEvent = null;
+    return json;
+  }
+  return null;
+}
 
 export type RunBufferHandle = {
   /** Records the event and returns its seq — the SSE `id:` the original
@@ -72,6 +91,7 @@ export function openRunBuffer(
   const buffer: RunBuffer = {
     keys: [],
     events: [],
+    eventsHead: 0,
     bytes: 0,
     nextSeq: 1,
     done: false,
@@ -94,15 +114,24 @@ export function openRunBuffer(
   return {
     record: (event: StreamEvent) => {
       if (buffer.done) return buffer.nextSeq - 1;
-      const entry: BufferedStreamEvent = {
+      const json = JSON.stringify(event);
+      lastRecordedEvent = { event, json };
+      const bytes = Buffer.byteLength(json, "utf8");
+      const entry: InternalBufferedStreamEvent = {
         seq: buffer.nextSeq++,
-        json: JSON.stringify(event),
+        json,
+        bytes,
       };
       buffer.events.push(entry);
-      buffer.bytes += Buffer.byteLength(entry.json, "utf8");
-      while (buffer.bytes > RING_MAX_BYTES && buffer.events.length > 1) {
-        const dropped = buffer.events.shift();
-        if (dropped) buffer.bytes -= Buffer.byteLength(dropped.json, "utf8");
+      buffer.bytes += bytes;
+      while (buffer.bytes > RING_MAX_BYTES && buffer.events.length - buffer.eventsHead > 1) {
+        const dropped = buffer.events[buffer.eventsHead];
+        buffer.eventsHead += 1;
+        buffer.bytes -= dropped.bytes;
+      }
+      if (buffer.eventsHead >= 256 && buffer.eventsHead * 2 >= buffer.events.length) {
+        buffer.events = buffer.events.slice(buffer.eventsHead);
+        buffer.eventsHead = 0;
       }
       for (const listener of buffer.tailListeners) listener(entry);
       return entry.seq;
@@ -152,9 +181,13 @@ export function subscribeRunStream(
   const buffer = buffers.get(key);
   if (!buffer) return null;
 
-  const oldestRetained = buffer.events[0]?.seq ?? buffer.nextSeq;
+  const oldestRetained = buffer.events[buffer.eventsHead]?.seq ?? buffer.nextSeq;
   const gapBeforeSeq = cursor + 1 < oldestRetained && buffer.nextSeq > 1 ? oldestRetained - 1 : null;
-  const replay = buffer.events.filter((entry) => entry.seq > cursor);
+  const replay: BufferedStreamEvent[] = [];
+  for (let i = buffer.eventsHead; i < buffer.events.length; i += 1) {
+    const entry = buffer.events[i];
+    if (entry.seq > cursor) replay.push({ seq: entry.seq, json: entry.json });
+  }
 
   if (buffer.done) {
     return { replay, gapBeforeSeq, done: true, unsubscribe: () => {} };
@@ -221,13 +254,13 @@ export function hasRunBuffer(key: string): boolean {
 export function getRunBufferStatus(key: string): RunBufferStatus | null {
   const buffer = buffers.get(key);
   if (!buffer) return null;
-  const oldestRetainedSeq = buffer.events[0]?.seq ?? null;
+  const oldestRetainedSeq = buffer.events[buffer.eventsHead]?.seq ?? null;
   const latestSeq = buffer.nextSeq - 1;
   return {
     done: buffer.done,
     oldestRetainedSeq,
     latestSeq,
-    retainedEventCount: buffer.events.length,
+    retainedEventCount: buffer.events.length - buffer.eventsHead,
     retainedBytes: buffer.bytes,
     hasEvictedEvents: oldestRetainedSeq !== null && oldestRetainedSeq > 1,
     liveTails: buffer.liveTails,

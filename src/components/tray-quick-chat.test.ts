@@ -79,7 +79,7 @@ assert.match(
   /\.tray-quick-chat__pane\[hidden\] \{\s*\n\s*display: none;/,
   "the pane's display:flex must not defeat the hidden attribute",
 );
-const threadCss = readFileSync(new URL("../styles/globals/surface-chat-overlays.css", import.meta.url), "utf8");
+const threadCss = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
 const threadLayout = threadCss.match(/\.quick-chat-thread \{([^}]*)\}/)?.[1] ?? "";
 assert.match(threadLayout, /flex: 1;\s*min-height: 0;/, "the thread fills the available tray height");
 assert.doesNotMatch(threadLayout, /max-height:/, "the thread has no viewport height cap");
@@ -136,7 +136,7 @@ assert.match(
   /"macOSPrivateApi": true/,
   "transparent webviews on macOS require the private API flag",
 );
-assert.match(cargo, /window-vibrancy = "0\.6"/, "the vibrancy crate is pinned");
+assert.match(cargo, /window-vibrancy = "0\.8"/, "the vibrancy crate is pinned");
 assert.match(
   cargo,
   /\[target\.'cfg\(target_os = "macos"\)'\.dependencies\]\s*\nwindow-vibrancy/,
@@ -157,9 +157,10 @@ assert.match(
 );
 assert.match(
   component,
-  // Window widened from 900 for the labelled chips (#6421): each chip now
+  // Window widened from 900 for the labelled chips (#6421) and the Speed chip
+  // (#7104): each chip now
   // carries a key span ("Model") and a separately truncating value span.
-  /selectedFamiliar \? \([\s\S]{0,700}?quick-chat-meta-chips[\s\S]{0,1400}?\) : \(\s*\n\s*<p className="min-w-0 truncate text-xs text-\[var\(--fg-muted\)\]">\s*\n\s*@id switches familiars · \{platformizeHint\("⌘N new chat", keys\)\}/,
+  /selectedFamiliar \? \([\s\S]{0,700}?quick-chat-meta-chips[\s\S]{0,1800}?\) : \(\s*\n\s*<p className="min-w-0 truncate text-xs text-\[var\(--fg-muted\)\]">\s*\n\s*@id switches familiars · \{platformizeHint\("⌘N new chat", keys\)\}/,
   "once a familiar is chosen, the composer hint area shows negotiated capabilities (e.g. Thinking) plus Model as quiet meta chips; the @id switch hint remains for the unpicked state",
 );
 // #6421: each chip names what it shows ("Model Auto", "Thinking High"), so an
@@ -172,7 +173,12 @@ assert.match(
 assert.match(
   component,
   /<span className="quick-chat-meta-chip__key">\{controlChipLabel\(capability\)\}<\/span>/,
-  "capability chips show their own key (Thinking, Speed) beside the value",
+  "capability chips show their own key (Thinking) beside the value",
+);
+assert.match(
+  component,
+  /\{speedLabel \? \([\s\S]*?<span className="quick-chat-meta-chip__key">Speed<\/span>\s*\n\s*<span className="quick-chat-meta-chip__value">\{speedLabel\}<\/span>/,
+  "the speed chip shows a visible Speed key beside its value (#7104)",
 );
 // #6421: before the first reply there is no chat to open, so the hand-off
 // button waits for a session instead of sitting permanently disabled.
@@ -215,7 +221,7 @@ assert.match(
 );
 assert.match(
   component,
-  /aria-label=\{`\$\{modelCapabilities\s*\n\s*\.map\(\(capability\) => `\$\{controlChipLabel\(capability\)\} \$\{controlValueLabel\(capability, modelControls\)\}`\)\s*\n\s*\.concat\(`Model \$\{modelLabel\}`\)\s*\n\s*\.join\(", "\)\}`\}/,
+  /aria-label=\{`\$\{modelCapabilities\s*\n\s*\.map\(\(capability\) => `\$\{controlChipLabel\(capability\)\} \$\{controlValueLabel\(capability, modelControls\)\}`\)\s*\n\s*\.concat\(speedLabel \? `Speed \$\{speedLabel\}` : \[\], `Model \$\{modelLabel\}`\)\s*\n\s*\.join\(", "\)\}`\}/,
   "the chips group carries one full accessible reading built from whichever capabilities the selected runtime/model actually negotiates, plus Model",
 );
 assert.match(component, /<QuickChatComposer/, "tray renders the shared composer");

@@ -262,11 +262,8 @@
   background: var(--bg-base);
   color: var(--text-secondary);
   font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   line-height: 1;
   white-space: nowrap;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 }
 
 .ui-lifecycle-badge[data-lifecycle="running"] {
@@ -278,7 +275,7 @@
 }
 .ui-lifecycle-badge[data-lifecycle="failed"] {
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 30%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger-soft) 30%, var(--border-hairline));
 }
 .ui-lifecycle-badge[data-lifecycle="cancelled"] {
   color: var(--text-muted);
@@ -290,17 +287,10 @@
 }
 
 .ui-lifecycle-badge[data-needs-human="true"] {
+  gap: var(--space-1);
   color: var(--color-danger-soft);
-  border-color: color-mix(in oklch, var(--color-danger-soft) 40%, var(--border-hairline));
-}
-
-.ui-lifecycle-needs-human {
-  padding: 0 var(--space-1);
-  border-radius: 3px;
-  background: color-mix(in oklch, var(--color-danger-soft) 18%, transparent);
-  color: var(--color-danger-soft);
-  font-size: 9px;
-  letter-spacing: var(--tracking-eyebrow);
+  background: color-mix(in oklab, var(--color-danger) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
 }
 
 /* Light-mode: --color-danger-soft (L≈0.70) fails AA contrast on near-white.
@@ -308,7 +298,6 @@
    borders may keep the soft variant since they don't carry text. */
 :root[data-mode="light"] .ui-lifecycle-badge[data-lifecycle="failed"],
 :root[data-mode="light"] .ui-lifecycle-badge[data-needs-human="true"],
-:root[data-mode="light"] .ui-lifecycle-needs-human,
 :root[data-mode="light"] .ui-btn--danger-ghost,
 :root[data-mode="light"] .ui-popover-item--danger,
 :root[data-mode="light"] .cave-project-picker__error {
@@ -515,6 +504,45 @@
   cursor: default;
   pointer-events: none;
 }
+/* ---- Quiet primary (issue 7116) -----------------------------------
+   The New chat recipe for every primary action: a top-lit accent tint, one
+   accent-tinted hairline, primary ink and a soft lift, never a solid block
+   of accent. Mixed where it is used, so a subtree's own accent carries. */
+.ui-btn--primary,
+[data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]),
+.ui-icon-btn--primary,
+.vault-btn--primary,
+.cave-action-primary {
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 16%, transparent), color-mix(in oklch, var(--accent-presence) 8%, transparent));
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 7%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 16%, transparent);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    translate var(--duration-fast) var(--ease-standard);
+}
+:is(.ui-btn--primary, [data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]), .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in oklch, var(--accent-presence) 52%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 25%, transparent), color-mix(in oklch, var(--accent-presence) 14%, transparent));
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 9%, transparent),
+    0 6px 18px -10px color-mix(in oklch, var(--accent-presence) 65%, transparent);
+}
+:is(.ui-btn--primary, [data-slot="button"]:is([data-variant="primary"], [data-variant="presence"]), .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: inset 0 1px 2px color-mix(in oklch, var(--shadow-color) 22%, transparent);
+}
+/* The glyph carries the accent; the words stay in primary ink. */
+:is(.ui-btn--primary, [data-slot="button"][data-variant="primary"], .ui-icon-btn--primary, .cave-action-primary) svg {
+  color: var(--accent-presence);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui-btn--primary, [data-slot="button"][data-variant="primary"], .ui-icon-btn--primary, .vault-btn--primary, .cave-action-primary):active:not(:disabled) { translate: none; }
+}
 .ui-btn--xs { height: 22px; padding: 0 var(--space-2); font-size: var(--text-xs); gap: 4px; }
 .ui-btn--sm { height: 26px; padding: 0 10px; font-size: var(--text-xs); }
 .ui-btn--lg { height: 38px; padding: 0 var(--space-4); font-size: var(--text-md); }
@@ -525,11 +553,13 @@
    through Button/ghost, whose unlayered transparent background beats the
    Tailwind accent utilities the rows pass in — so the selected segment showed
    no selection (cave-q42g). Unlayered + !important wins the state back;
-   parity with the shared Segmented control (Corner radius). */
+   parity with the shared Segmented control (Corner radius). Since issue 7116 it
+   is the Theme toggle's tint, not a solid fill. */
 .settings-segment[aria-pressed="true"],
 .settings-segment[aria-pressed="true"]:hover {
-  background: var(--accent-presence) !important;
-  color: var(--accent-presence-foreground) !important;
+  background: color-mix(in oklch, var(--accent-presence) 20%, var(--bg-raised)) !important;
+  border-color: color-mix(in oklch, var(--accent-presence) 44%, var(--border-strong)) !important;
+  color: var(--text-primary) !important;
 }
 
 .mode-toggle__option[aria-pressed="true"] {
@@ -630,14 +660,6 @@
 }
 .ui-icon-btn--secondary:hover {
   background: var(--bg-elevated);
-}
-.ui-icon-btn--primary {
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
-}
-.ui-icon-btn--primary:hover {
-  background: var(--accent-presence-hover);
-  color: var(--accent-presence-foreground);
 }
 .ui-icon-btn:focus-visible {
   outline: var(--ring-width) solid var(--ring-focus);
@@ -807,168 +829,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton { animation: none; opacity: 0.65; }
-}
-
-/* ---- Agentic recommendation card ---------------------------- */
-.agentic-recommendation-card {
-  container-type: inline-size;
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-card);
-  background: var(--bg-raised);
-  color: var(--text-secondary);
-}
-
-.agentic-recommendation-card--loading {
-  min-height: var(--space-10);
-}
-
-.agentic-recommendation-card__header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-}
-
-.agentic-recommendation-card__rank,
-.agentic-recommendation-card__label {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.agentic-recommendation-card__title {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-md);
-  line-height: var(--leading-tight);
-}
-
-.agentic-recommendation-card__goal {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  line-height: var(--leading-relaxed);
-}
-
-.agentic-recommendation-card__goal span {
-  color: var(--text-muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-.agentic-recommendation-card__why,
-.agentic-recommendation-card__checks {
-  border-top: 1px solid var(--border-hairline);
-  padding-top: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  line-height: var(--leading-relaxed);
-}
-
-.agentic-recommendation-card__why p,
-.agentic-recommendation-card__why ul,
-.agentic-recommendation-card__checks ul {
-  margin: var(--space-2) 0 0;
-}
-
-.agentic-recommendation-card__why ul,
-.agentic-recommendation-card__checks ul {
-  display: grid;
-  gap: var(--space-1);
-  padding-left: var(--space-4);
-}
-
-.agentic-recommendation-card__evidence {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.agentic-recommendation-card__pills,
-.agentic-recommendation-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.agentic-recommendation-card__pills {
-  min-width: 0;
-}
-
-.agentic-recommendation-card__evidence-pill {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.agentic-recommendation-card__evidence-pill > .ui-pill {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.agentic-recommendation-card__evidence-label,
-.agentic-recommendation-card__evidence-pill > .ui-pill > span:last-child {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agentic-recommendation-card__evidence-pill.ui-pill {
-  cursor: default;
-}
-
-.agentic-recommendation-card__verification {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: var(--bg-subtle);
-  font-size: var(--text-sm);
-  line-height: var(--leading-relaxed);
-}
-
-.agentic-recommendation-card__verification p {
-  margin: 0;
-}
-
-.agentic-recommendation-card__verification[data-status="verified"] > :first-child,
-.agentic-recommendation-card__checks li[data-state="passed"] {
-  color: var(--color-success);
-}
-
-.agentic-recommendation-card__verification[data-status="proposal"] > :first-child,
-.agentic-recommendation-card__checks li[data-state="pending"] {
-  color: var(--color-warning);
-}
-
-.agentic-recommendation-card__verification[data-status="blocked"] > :first-child,
-.agentic-recommendation-card__checks li[data-state="failed"],
-.agentic-recommendation-card__blocked {
-  color: var(--color-danger);
-}
-
-.agentic-recommendation-card__actions {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-hairline);
-}
-
-@container (max-width: 420px) {
-  .agentic-recommendation-card__header {
-    grid-template-columns: 1fr;
-    gap: var(--space-1);
-  }
 }
 
 /* ---- ViewHeader --------------------------------------------- */
@@ -1551,7 +1411,7 @@ html[data-backdrop-on] .glass-overlay {
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tile, var(--accent-presence)) 65%, var(--text-primary));
+  color: color-mix(in oklab, var(--tile, var(--accent-presence)) 50%, var(--text-primary));
   background: color-mix(in oklch, var(--tile, var(--accent-presence)) 14%, transparent);
   border: 1px solid color-mix(in oklch, var(--tile, var(--accent-presence)) 24%, transparent);
 }
@@ -1566,6 +1426,11 @@ html[data-backdrop-on] .glass-overlay {
   line-height: 1;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+}
+/* The 16px and 20px tiles draw one letter (projectTileMonogram). It sits at
+   the 10px label floor rather than 37.5% of the tile, which was 6px (#6781). */
+.project-avatar__monogram--initial {
+  font-size: var(--text-2xs);
 }
 
 /* ---- ThinkingIndicator ------------------------------------- */

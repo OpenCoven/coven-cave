@@ -209,6 +209,38 @@ For local integration work, `COVEN_MARKETPLACE_PLUGINS_DIR` can point to that
 checkout’s `marketplace/plugins` directory. This explicit override bypasses
 downloads; normal installs always use the pinned release.
 
+## Pinned and withdrawn tool servers
+
+Every tool server in the catalog launches an exact version, and since
+`payloads-v3` its dependencies are locked too. An `npx` launch passes
+`--before=2026-12-17T00:00:00Z` and a `uvx` launch passes
+`--exclude-newer 2026-12-17T00:00:00Z`, so each resolves the dependencies that
+existed when it was reviewed, not the newest ones each time it starts. A `dnx`
+or `docker` launch was already fixed: the NuGet server’s packages carry every
+library they load, and an image is pinned by digest. A `uvx` server still
+resolves for the Python it runs on, so two machines can differ
+(OpenCoven/marketplace#9).
+
+The marketplace repository refuses a launch with no pin or no cutoff, and
+Cave’s tests check that its MCP export matches the released manifests. Each
+server with a known advisory has a recorded decision, a reason and a date to
+look again in the marketplace’s `marketplace/advisory-decisions.json`. Its
+weekly Lock watch opens an issue when a locked tree gains an advisory or a
+newer clean release appears.
+
+Cave never writes a tool server into a runtime’s config. Installing one records
+the choice, and a person copies its launch command from the Familiar **MCP &
+plugins** tab. A command copied earlier is therefore unaffected by a Cave
+update. It keeps running as it was copied until the person copies it again:
+unpinned if copied before `payloads-v2`, and with unlocked dependencies if
+copied before `payloads-v3`.
+
+A withdrawn entry carries `withdrawn.reason` in `marketplace.json` and
+`policy.installation: "NOT_AVAILABLE"`. `POST /api/marketplace/install` refuses
+it with that reason, its card and detail show it, and a search in the server
+directory names it. People who already installed it can still remove it, on
+desktop and iPhone.
+
 ## Local Install State
 
 Cave records local marketplace installs in `~/.coven/cave/config.json` under `marketplace.installed`. This records which package the user chose so Cave can layer configuration, export application, and harness setup on top. It never stores raw secrets — see Configuration & Validation below.

@@ -23,6 +23,11 @@ export const SHELL_BOOT_PERFORMANCE_PROFILE = Object.freeze({
   route: "/",
   composerName: "Message",
   keystroke: "k",
+  // Every trial must start with an empty composer, and the composer saves its
+  // draft. These are the storage namespaces it saves under: the Chat composer's
+  // (its keys are `<namespace>:scoped:[...]`) and the retired Home composer's.
+  // scripts/shell-boot-performance.test.mjs holds them to the app's constants.
+  composerDraftNamespaces: Object.freeze(["cave:chat-composer-draft:v1", "cave:home-composer-draft:v1"]),
   // Positive control: six stalled trials per mode move the nearest-rank p95
   // (sorted sample 95 of 100) past the ceiling while 94 clean trials remain.
   controlTrials: 6,

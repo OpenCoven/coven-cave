@@ -345,6 +345,30 @@ final class ChatScrollStateTests: XCTestCase {
     }
 
     @MainActor
+    func testFollowingKeepsLatestVisibleWhenHistoricalWebViewsGrowBySeveralScreens() async {
+        let view = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        view.contentInsetAdjustmentBehavior = .never
+        view.contentSize = CGSize(width: 390, height: 3_000)
+        view.contentOffset.y = 2_400
+        let coordinator = ChatScrollAnchorCoordinator()
+        defer { withExtendedLifetime(coordinator) {} }
+        coordinator.scrollView = view
+        var readingHistory = false
+        coordinator.note("latest", row(2_000, 3_000), preserving: { readingHistory })
+        await settleAnchorLayout()
+
+        view.contentSize.height = 9_000
+        await settleAnchorLayout()
+        XCTAssertEqual(view.contentOffset.y, 8_400, accuracy: 0.5)
+
+        // A gesture can release follow before a pending correction runs.
+        view.contentSize.height = 11_000
+        readingHistory = true
+        await settleAnchorLayout()
+        XCTAssertEqual(view.contentOffset.y, 8_400, accuracy: 0.5)
+    }
+
+    @MainActor
     func testFollowingLatestCancelsAnUnappliedAnchorCorrection() async {
         let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         scrollView.contentInsetAdjustmentBehavior = .never

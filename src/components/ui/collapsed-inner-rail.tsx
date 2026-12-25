@@ -4,14 +4,19 @@ import { Icon } from "@/lib/icon";
 import "@/styles/inner-rail-controls.css";
 
 type Props = {
-  label: string;
+  /** What pressing it does ("Expand chat list"): its name and its tooltip. */
   action: string;
   controls?: string;
   ref?: Ref<HTMLButtonElement>;
   onOpen: () => void;
 };
 
-export function CollapsedInnerRail({ label, action, controls, ref, onOpen }: Props) {
+/**
+ * A collapsed inner rail: a full-height column that reopens it. Its face is a
+ * single icon with the action as its tooltip (#6846); the column stays the hit
+ * area, so it is as easy to press as the old sideways wordmark was to read.
+ */
+export function CollapsedInnerRail({ action, controls, ref, onOpen }: Props) {
   return (
     <Button
       ref={ref}
@@ -25,7 +30,6 @@ export function CollapsedInnerRail({ label, action, controls, ref, onOpen }: Pro
       onClick={onOpen}
     >
       <Icon name="ph:sidebar-simple" width={15} className="chat-inner-rail__spine-icon" aria-hidden />
-      <span className="chat-inner-rail__spine-label" aria-hidden>{label}</span>
     </Button>
   );
 }

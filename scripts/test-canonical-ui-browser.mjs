@@ -11,14 +11,14 @@ const playwright = createRequire(import.meta.url).resolve("@playwright/test/cli"
 const desktopAndPhone = ["desktop", "iphone-13"];
 const groups = [
   {
-    projects: desktopAndPhone,
-    files: ["tests/right-chat-panel.spec.ts"],
-    grep: "@canonical-chat-rail",
+    projects: [...desktopAndPhone, "tablet"],
+    files: ["tests/main-chat-handoff.spec.ts"],
+    grep: "@canonical-chat-handoff",
   },
   {
     projects: ["desktop"],
-    files: ["tests/right-chat-panel.spec.ts"],
-    grep: "fix-thread bridge retains the requested actor",
+    files: ["tests/main-chat-handoff.spec.ts", "tests/workflow-builder-studio.spec.ts"],
+    grep: "Open in new window restores|primed main Chat requests|Thread Signal Fix in Build|reopening a workflow restores|superseded source lookup",
   },
   {
     projects: ["desktop", "shared-overlay-iphone"],

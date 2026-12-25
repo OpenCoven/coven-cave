@@ -4,7 +4,7 @@
 // post-merge-cleanup derivation. Clock injected for determinism.
 import assert from "node:assert/strict";
 
-const { buildWorkQueue, isActionableLane, laneTitle, hasVerificationEvidence } = await import(
+const { buildWorkQueue, isActionableLane, laneTitle, hasVerificationEvidence, queueReadAtMs } = await import(
   "./work-queue.ts"
 );
 
@@ -361,6 +361,12 @@ assert.equal(
     ["#1", "#2", "#3"],
     "an unranked issue waits behind Backlog",
   );
+}
+
+// ── A cached answer is as old as its GitHub read, not as its response ───────
+assert.equal(queueReadAtMs({ ageMs: 45_000 }, NOW), NOW - 45_000);
+for (const ageMs of [undefined, null, 0, -5, Number.NaN, "45000"]) {
+  assert.equal(queueReadAtMs({ ageMs }, NOW), NOW, `no usable age (${String(ageMs)}) counts as read now`);
 }
 
 console.log("work-queue.test.ts: ok");

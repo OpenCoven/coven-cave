@@ -48,3 +48,23 @@ tools, summary generation, resolved model reporting, or the Cave route. The
 separate live Cave canary still selects its unsupported-version fallback and
 receives no tool events. After canonical admission, rerun the route canary and
 compare live events, replay, and history before claiming 0.160.0 support.
+
+## 0.179.0 bootstrap admission
+
+`0.179.0-tool-lifecycle.jsonl` records a sanitized local-loopback capture from
+installed `codex-cli 0.179.0` on 2026-12-21 using:
+
+```sh
+codex exec --json --sandbox read-only --ephemeral --skip-git-repo-check --color never -c 'openai_base_url="http://127.0.0.1:<port>/v1"' 'Read marker.txt'
+```
+
+The capture ran against a zero-spend local loopback Responses SSE server in an
+isolated temporary `HOME`/`CODEX_HOME`, with thread ID sanitized to
+`00000000-0000-4000-8000-000000000179`. Both `discoverCodexRuntime` (all 12
+CLI capability flags true) and `codex app-server --stdio` JSON-RPC v2
+(`initialize`, `thread/start`, `turn/start`, live `item/agentMessage/delta`,
+`thread/tokenUsage/updated`, `turn/completed`, plus `generate-json-schema`
+`ThreadItem` variants including `collabAgentToolCall`) were verified against
+`codex-cli 0.179.0`. `CODEX_BOOTSTRAP_SCHEMAS` admits `>=0.179.0 <0.180.0`
+(`codex-jsonl-0.179-v1`) while keeping unadmitted minors (`0.160.x`, `0.164.x`,
+`0.178.x`, `>=0.180.0`, and prereleases) fail-closed.

@@ -215,7 +215,9 @@ test("carousel leads with the coven aggregate and pages through top familiars", 
   await page.getByRole("button", { name: "Next familiar chart" }).click();
   await expect(page.locator(".bd-carousel-name")).toContainText("Sage");
   await expect(dots.nth(1)).toHaveAttribute("aria-current", "true");
-  await expect(page.locator(".bd-spark-line")).toHaveCount(5);
+  // One chart is drawn at a time: the slide in view, described for assistive technology.
+  await expect(page.locator(".bd-carousel").getByRole("img", { name: /^Sessions per day for Sage, / })).toBeVisible();
+  await expect(page.locator(".bd-carousel .recharts-area-curve")).toHaveCount(1);
 
   // Dots jump directly.
   await page.getByRole("button", { name: "Show Nova" }).click();
@@ -312,4 +314,73 @@ test("unavailable attention sources never claim all clear and recover on the nex
   await page.clock.fastForward(30_000);
   await expect(board.getByText("all clear", { exact: true })).toBeVisible();
   await expect(board.getByRole("status")).toHaveCount(0);
+});
+
+test.describe("dashboard at phone width", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("reads as one column with no sideways scrolling and touch-size controls (#6777)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await gotoDashboard(page, {
+      cards: [
+        card("c1", "Review the chart palette on every theme", "review", "sage"),
+        card("c2", "Move calendar styles out of the root sheet", "running", "nova"),
+        card("c3", "Ship the release notes", "done", "sage", 1),
+      ],
+    });
+    const viewport = page.viewportSize()!;
+
+    // Nothing scrolls sideways: not the page, and not the dashboard's own scroller.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.locator(".bento-dash").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    // Every cell is inside the viewport, and the panels follow one another
+    // down the page in the desktop reading order.
+    const cells = await page.locator(".bd-cell").evaluateAll((els) => els.map((el) => {
+      const box = el.getBoundingClientRect();
+      return { name: el.className, left: box.left, right: box.right };
+    }));
+    expect(cells.length).toBeGreaterThanOrEqual(12);
+    for (const cell of cells) {
+      expect(cell.left, `${cell.name} starts on screen`).toBeGreaterThanOrEqual(0);
+      expect(cell.right, `${cell.name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+    }
+    const order = [".bd-stats", ".bd-human", ".bd-feed", ".bd-heat", ".bd-board", ".bd-fam", ".bd-carousel", ".bd-matrix", ".bd-github", ".bd-footer"];
+    const tops = await Promise.all(order.map((selector) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().top)));
+    expect(tops, "panels stack in reading order").toEqual([...tops].sort((a, b) => a - b));
+    expect(new Set(tops).size, "no two panels share a row").toBe(order.length);
+
+    // A familiar's name has room beside its mark.
+    const name = page.locator(".bd-fam-name").first();
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth), "the first familiar's name is shown in full").toBeLessThanOrEqual(0);
+
+    // Links and controls take the 44px touch target.
+    const tall = {
+      "the back link": page.locator(".dr-back"),
+      "a feed row": page.locator(".bd-feed-row").first(),
+      "a GitHub row": page.locator(".bd-github-row").first(),
+      "the matrix link": page.locator(".bd-matrix > .bd-label"),
+    };
+    for (const [label, control] of Object.entries(tall)) {
+      await control.scrollIntoViewIfNeeded();
+      expect((await control.boundingBox())!.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    const square = {
+      "the next-chart button": page.getByRole("button", { name: "Next familiar chart" }),
+      "a carousel dot": page.locator(".bd-carousel-dots button").nth(1),
+      "a collaborator link": page.locator(".bd-footer-avatars a").first(),
+    };
+    for (const [label, control] of Object.entries(square)) {
+      await control.scrollIntoViewIfNeeded();
+      const box = (await control.boundingBox())!;
+      expect(box.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `${label} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+
+    // The dots still page the chart.
+    const dot = page.locator(".bd-carousel-dots button").nth(1);
+    await dot.tap();
+    await expect(dot).toHaveAttribute("aria-current", "true");
+  });
 });

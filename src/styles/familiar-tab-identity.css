@@ -10,41 +10,49 @@
 .familiar-identity__stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
+  padding-bottom: var(--space-6);
 }
 
-/* About | (Runtime + Voice): 1.2fr/1fr on a wide pane, stacked below. */
 .familiar-identity__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: stretch;
+  gap: var(--space-4);
 }
 
-@container (min-width: 840px) {
+@container (min-width: 640px) {
   .familiar-identity__grid {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.familiar-identity__col {
-  display: flex;
-  flex-direction: column;
+.familiar-identity__title {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
 }
 
-.familiar-identity__about {
-  display: flex;
-  flex-direction: column;
+.familiar-identity__stack .familiar-tab__card-head {
+  flex-wrap: wrap;
+  min-height: var(--space-12);
+}
+
+.familiar-identity__about .familiar-tab__card-head {
+  justify-content: space-between;
+}
+
+.familiar-identity__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .familiar-identity__desc {
   margin: 0;
   padding: 0 var(--space-4) var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   line-height: 1.55;
+  max-width: 96ch;
   color: var(--text-secondary);
   text-wrap: pretty;
 }
@@ -60,23 +68,38 @@
   margin: 0;
 }
 
-/* The facts grid sits at the bottom of the About card so short descriptions
-   don't leave the card ragged next to the runtime column. */
-.familiar-identity__facts {
-  margin-top: auto;
+/* Small facts sit side by side, parted by a hairline. The section class keeps
+   these ahead of the shared column whichever sheet loads first. */
+.familiar-identity__about .familiar-identity__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 14rem));
+  gap: 0;
+  margin: 0 var(--space-4);
+  padding: var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--border-hairline);
 }
 
-.familiar-identity__foot {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--space-4) var(--space-3);
+.familiar-identity__about .familiar-identity__facts > li {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.familiar-identity__about .familiar-identity__facts > li + li {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border-hairline);
+}
+
+.familiar-identity__facts .familiar-tab__fact-label {
+  width: auto;
+  font-size: var(--text-xs);
 }
 
 /* Quiet CTA / drill-through: muted until hover, accent = invitation to act. */
 .familiar-identity__cta {
-  border: none;
-  background: transparent;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   font: inherit;
   font-size: var(--text-sm);
@@ -89,56 +112,75 @@
   color: var(--accent-presence);
 }
 
-/* Neutral "bound" marker on the Voice card — same quiet chip as __count. */
-.familiar-identity__voice-pill {
-  font-size: var(--text-2xs);
-}
-
 /* Roles header pill — success tint recipe (solid text / 14% fill / 38% border). */
 .familiar-identity__pill--active {
   display: inline-flex;
   align-items: center;
-  height: 18px;
+  min-height: 22px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 14%, transparent);
   font-size: var(--text-2xs);
   color: var(--color-success);
   white-space: nowrap;
 }
 
+.familiar-identity__roles,
+.familiar-identity__chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.familiar-identity__roles { padding: 0 var(--space-2) var(--space-2); }
+
 .familiar-identity__role {
+  overflow-wrap: anywhere;
+}
+
+/* A role is a row of its card, not another box inside it. */
+.familiar-identity__role .ui-disclosure__header > button.ui-disclosure__trigger {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--text-base);
+}
+.familiar-identity__role .ui-disclosure__header > button.ui-disclosure__trigger:hover { background: var(--bg-hover); }
+.familiar-identity__role .ui-disclosure__action { background: transparent; color: var(--text-secondary); }
+.familiar-identity__role .ui-disclosure__body {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+}
+
+.familiar-identity__role + .familiar-identity__role {
   border-top: 1px solid var(--border-hairline);
 }
 
-.familiar-identity__role:first-child {
-  border-top: none;
+.familiar-identity__role-description {
+  margin: 0;
 }
 
-.familiar-identity__caret {
-  display: inline-flex;
-  flex: none;
-  color: var(--text-muted);
-  transition: transform var(--duration-fast) var(--ease-standard);
+.familiar-identity__role-description {
+  max-inline-size: 70ch;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
-.familiar-identity__caret[data-open="true"] {
-  transform: rotate(90deg);
-}
-
-/* Expanded role: the granted skill ids as quiet mono chips. */
 .familiar-identity__chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding: 0 var(--space-2) var(--space-3) var(--space-6);
 }
 
 .familiar-identity__chip {
-  white-space: nowrap;
+  max-inline-size: 100%;
   font-size: var(--text-2xs);
   color: var(--text-secondary);
+  background: var(--bg-base);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-2);
@@ -148,10 +190,10 @@
 .familiar-identity__contract-pill {
   display: inline-flex;
   align-items: center;
-  height: 18px;
+  min-height: 22px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in oklch, var(--color-success) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-success) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-success) 14%, transparent);
   font-size: var(--text-2xs);
   color: var(--color-success);
@@ -159,23 +201,37 @@
 }
 
 .familiar-identity__contract-pill--fail {
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 14%, transparent);
   color: var(--color-warning);
 }
 
 .familiar-identity__files {
-  display: flex;
-  flex-direction: column;
-  padding: 0 var(--space-4) var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  list-style: none;
 }
 
 .familiar-identity__file {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--border-hairline);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklch, var(--bg-base) 55%, transparent);
+}
+
+.familiar-identity__file > :not(.familiar-identity__file-mark) { grid-column: 2; }
+.familiar-identity__file-mark { grid-row: 1; margin-top: 2px; color: var(--color-success); }
+.familiar-identity__file[data-ok="false"] .familiar-identity__file-mark { color: var(--color-warning); }
+
+@container (min-width: 640px) {
+  .familiar-identity__files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .familiar-identity__file--wide { grid-column: 1 / -1; }
 }
 
 .familiar-identity__file-name {
@@ -199,10 +255,23 @@
 
 .familiar-identity__file-tag--missing {
   color: var(--color-warning);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
 }
 
 .familiar-identity__file-blurb {
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+
+.familiar-identity__file-name,
+.familiar-identity__desc--empty {
+  flex-wrap: wrap;
+}
+
+.familiar-identity__about .familiar-identity__facts:empty { display: none; }
+.familiar-identity__stack .familiar-tab__empty {
+  border: 0;
+  background: var(--bg-base);
+  padding: var(--space-2) var(--space-3);
 }

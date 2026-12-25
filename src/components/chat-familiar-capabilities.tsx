@@ -27,6 +27,7 @@ import type { Familiar } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
+import { DisclosurePanel } from "@/components/ui/disclosure";
 import { PageTabs } from "@/components/ui/tabs";
 import { useSurfaceHistory } from "@/lib/use-surface-history";
 import { Button } from "@/components/ui/button";
@@ -49,11 +50,13 @@ import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
 import { listVoiceProviders } from "@/lib/voice/registry";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { relativeTime } from "@/lib/relative-time";
 import { FamiliarSkillsSection } from "@/components/familiar-tab-skills";
 import { FamiliarIdentitySection } from "@/components/familiar-tab-identity";
 import { FamiliarMcpSection } from "@/components/familiar-tab-mcp";
 import { FamiliarSettingsSection } from "@/components/familiar-tab-settings";
+import { CovenMark } from "@/components/coven-mark";
 import "@/styles/familiar-tab.css";
 import { whenStartupSettled } from "@/lib/startup-gate";
 import { sharedJsonFetch } from "@/lib/shared-json-fetch";
@@ -93,18 +96,21 @@ function FamiliarIdentityHero({
   daemonRunning,
   onStartChat,
   settingsOpen = false,
+  showDescription = true,
 }: {
   familiar: Familiar;
   harnesses: AdapterReport[];
   daemonRunning?: boolean;
   onStartChat?: (familiarId: string) => void;
   settingsOpen?: boolean;
+  /** Identity's About card carries the description, so the hero steps back. */
+  showDescription?: boolean;
 }) {
   const heroList = useMemo(() => [familiar], [familiar]);
   const resolved = useResolvedFamiliars(heroList, { includeArchived: true })[0];
 
   const activeSessions = familiar.active_sessions ?? 0;
-  const roleLine = [resolved?.role || familiar.role, familiar.pronouns].filter(Boolean).join(" · ");
+  const roleLine = resolved?.role || familiar.role;
   // "offline · last seen 2h ago" — the honest half of presence: reachability
   // comes from the daemon, recency from the familiar's own activity record.
   const lastSeen = daemonRunning ? "" : relativeTime(familiar.last_seen);
@@ -120,7 +126,7 @@ function FamiliarIdentityHero({
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <h2 className="familiar-tab__name">{resolved?.display_name ?? familiar.display_name}</h2>
           {roleLine ? (
-            <span className="truncate font-mono text-[length:var(--text-2xs)] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            <span className="familiar-tab__role">
               {roleLine}
             </span>
           ) : null}
@@ -145,14 +151,14 @@ function FamiliarIdentityHero({
             </span>
           ) : null}
         </div>
-        {familiar.description ? (
-          <p className="mt-1 max-w-[64ch] text-[length:var(--text-sm)] leading-relaxed text-[var(--text-secondary)]">
+        {showDescription && familiar.description ? (
+          <p className="familiar-tab__lede" title={familiar.description}>
             {familiar.description}
           </p>
         ) : null}
         {!settingsOpen ? <FamiliarBindingControls familiar={familiar} harnesses={harnesses} /> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="familiar-tab__actions flex shrink-0 items-center gap-2">
         {!settingsOpen ? <Button
           variant="secondary"
           size="sm"
@@ -214,14 +220,17 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
   const runtimeModelInventory = useRuntimeModelInventory(effectiveHarness, familiar.id);
   const runtimeModelOptions = runtimeModelInventory.models;
   const modelValue = familiar.model ?? "";
+  // Local Codex backends have no default model, so, as in the composer chip,
+  // only their real models are offered.
+  const harnessHasNoDefault = localCodexBackendInfo(effectiveHarness) !== null;
   const modelOptions: StandardSelectOption<string>[] = [
-    {
+    ...(harnessHasNoDefault ? [] : [{
       value: "",
       label: familiar.model === "" || runtimeModelInventory.defaultOwner === "runtime"
-        ? "Runtime default"
+        ? "Harness default"
         : "Cave default",
       detail: inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading),
-    },
+    }]),
     ...runtimeModelOptions.map((m) => ({ value: m.id, label: m.label ?? m.id, detail: m.id })),
   ];
   if (modelValue && !modelOptions.some((o) => o.value === modelValue)) {
@@ -250,24 +259,34 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
 
   return <>
         <div className="familiar-tab__props">
-          <StandardSelect
-            label="Runtime"
-            value={runtimeValue}
-            onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
-            options={runtimeOptions}
-          />
-          <StandardSelect
-            label={`Model · ${inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}`}
-            value={modelValue}
-            onChange={(v) => void bind({ model: v })}
-            options={modelOptions}
-          />
-          <StandardSelect
-            label="Voice"
-            value={voiceValue}
-            onChange={(v) => void bind({ voiceProvider: v })}
-            options={voiceOptions}
-          />
+          <div className="familiar-tab__prop">
+            <span className="familiar-tab__prop-label" aria-hidden="true">Runtime</span>
+            <StandardSelect
+              label="Harness"
+              value={runtimeValue}
+              onChange={(v) => void bind({ harness: v, model: modelForRuntimeSwitch(v) })}
+              options={runtimeOptions}
+            />
+          </div>
+          <div className="familiar-tab__prop">
+            <span className="familiar-tab__prop-label" aria-hidden="true">Model</span>
+            <StandardSelect
+              label={`Model · ${inventoryProvenanceLabel(runtimeModelInventory.provenance, runtimeModelInventory.loading)}`}
+              value={modelValue}
+              onChange={(v) => void bind({ model: v })}
+              options={modelOptions}
+              placeholder={harnessHasNoDefault ? "Choose model" : undefined}
+            />
+          </div>
+          <div className="familiar-tab__prop">
+            <span className="familiar-tab__prop-label" aria-hidden="true">Voice</span>
+            <StandardSelect
+              label="Voice"
+              value={voiceValue}
+              onChange={(v) => void bind({ voiceProvider: v })}
+              options={voiceOptions}
+            />
+          </div>
         </div>
         {saveError ? (
           <p role="status" className="mt-1 text-[length:var(--text-2xs)] text-[var(--color-warning)]">
@@ -280,6 +299,7 @@ function FamiliarBindingControls({ familiar, harnesses }: { familiar: Familiar; 
 // ── Capability panel ─────────────────────────────────────────────────────────
 
 type CapabilitySnapshot = {
+  rolesAvailable: boolean;
   roles: RoleEntry[];
   localSkills: LocalSkillEntry[];
   harnessCapabilities: HarnessCapabilityManifest[];
@@ -291,6 +311,7 @@ type CapabilitySnapshot = {
 /** One shared capability loader serves both the overview and detail states. */
 function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
   const [snapshot, setSnapshot] = useState<CapabilitySnapshot>({
+    rolesAvailable: false,
     roles: [],
     localSkills: [],
     harnessCapabilities: [],
@@ -329,6 +350,7 @@ function useCapabilitySnapshot(harnessId?: string): CapabilitySnapshot {
       if (!capsRes.ok) errors.push(capsRes.error ?? "capabilities unavailable");
       if (!harnessesRes.ok) errors.push(harnessesRes.error ?? "harnesses unavailable");
       setSnapshot({
+        rolesAvailable: rolesRes.ok,
         roles: rolesRes.ok ? rolesRes.roles ?? [] : [],
         localSkills: skillsRes.ok ? skillsRes.skills ?? [] : [],
         harnessCapabilities: capsRes.ok ? capsRes.harness_capabilities ?? [] : [],
@@ -546,6 +568,20 @@ function FamiliarCapabilityPanel({
   const viewport = useVisualViewport();
   const shortViewport = section === "settings" && viewport.height > 0 && viewport.height < 480;
 
+  // The keyboard scrolls the page to the field being typed in. Closing it goes
+  // back to where the page was. Declared first, so it reads the place in time.
+  const placeBeforeKeyboard = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (shortViewport) {
+      placeBeforeKeyboard.current = panel.scrollTop;
+    } else if (placeBeforeKeyboard.current !== null) {
+      panel.scrollTop = placeBeforeKeyboard.current;
+      placeBeforeKeyboard.current = null;
+    }
+  }, [shortViewport]);
+
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel || !shortViewport) return;
@@ -561,6 +597,10 @@ function FamiliarCapabilityPanel({
     observer?.observe(panel.parentElement ?? panel);
     return () => { observer?.disconnect(); panel.style.removeProperty("max-height"); };
   }, [shortViewport, viewport.height, viewport.offsetTop]);
+
+  // On a phone the whole page scrolls, so a link halfway down one section would
+  // open the next one halfway down too.
+  useLayoutEffect(() => { panelRef.current?.scrollTo?.(0, 0); }, [section]);
 
   useEffect(() => {
     const openSkills = () => { if (consumeSkillsTabPending()) setSection("skills"); };
@@ -639,6 +679,7 @@ function FamiliarCapabilityPanel({
   return (
     <div ref={panelRef} className="familiar-tab__main" data-short-viewport={shortViewport ? "true" : undefined}
       onFocusCapture={event => { if (shortViewport) revealPanelFocus(panelRef.current, event.target, viewport); }}>
+      <div className="familiar-studio-crown-field"><CovenMark className="familiar-studio-crown" /></div>
       <div ref={sectionTabsRef} className="familiar-tab__tabs">
         <PageTabs<FamiliarSectionId>
           items={[
@@ -646,7 +687,7 @@ function FamiliarCapabilityPanel({
             { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
             { id: "mcp", label: "MCP" },
             { id: "projects", label: "Projects" },
-            { id: "settings", label: "Settings" },
+            { id: "settings", label: "Studio" },
           ]}
           value={section}
           onChange={selectSection}
@@ -655,7 +696,7 @@ function FamiliarCapabilityPanel({
         />
       </div>
 
-      {/* Settings and Projects are wide editors of their own: the hero keeps
+      {/* Studio and Projects are wide editors of their own: the hero keeps
           the name and drops the binding controls to leave them the room. */}
       <FamiliarIdentityHero
         familiar={familiar}
@@ -663,20 +704,15 @@ function FamiliarCapabilityPanel({
         daemonRunning={daemonRunning}
         onStartChat={onStartChat}
         settingsOpen={section === "settings" || section === "projects"}
+        showDescription={section !== "identity"}
       />
 
-      {snapshot.errors.length > 0 ? (
-        <div
-          role="alert"
-          className="flex items-start gap-1.5 rounded border border-[color-mix(in_oklch,var(--color-warning)_30%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-2 py-1.5"
-        >
-          <Icon name="ph:warning-circle" width={12} className="mt-px shrink-0 text-[var(--color-warning)]" aria-hidden />
-          <div className="min-w-0">
-            {snapshot.errors.map((e, i) => (
-              <p key={i} className="text-[length:var(--text-2xs)] text-[var(--color-warning)]">{e}</p>
-            ))}
-          </div>
-        </div>
+      {sectionNeedsSnapshot && snapshot.errors.length > 0 ? (
+        <DisclosurePanel summary="Some familiar data is unavailable" preview={`${snapshot.errors.length} ${snapshot.errors.length === 1 ? "notice" : "notices"}`}>
+          <ul className="familiar-capability-notices">
+            {Array.from(new Set(snapshot.errors)).map(message => <li key={message}>{message}</li>)}
+          </ul>
+        </DisclosurePanel>
       ) : null}
 
       <div className="familiar-tab__section" data-section={section} role="tabpanel" id={`${sectionTabPrefix}-panel-${section}`} aria-labelledby={`${sectionTabPrefix}-tab-${section}`}>
@@ -686,7 +722,7 @@ function FamiliarCapabilityPanel({
           </div>
         ) : (
           <>
-            {section === "identity" ? <FamiliarIdentitySection data={data} /> : null}
+            {section === "identity" ? <FamiliarIdentitySection data={data} rolesAvailable={snapshot.rolesAvailable} /> : null}
             {section === "skills" ? <FamiliarSkillsSection data={data} /> : null}
             {section === "mcp" ? <FamiliarMcpSection data={data} /> : null}
           </>
@@ -887,7 +923,7 @@ export function ChatFamiliarCapabilities({
           <span className="sr-only">{state.message}</span>
         </div>
         {onRetryFamiliars ? (
-          <button type="button" onClick={onRetryFamiliars} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+          <button type="button" onClick={onRetryFamiliars} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
             <Icon name="ph:arrow-clockwise" width={13} aria-hidden /> Retry
           </button>
         ) : null}
@@ -908,7 +944,7 @@ export function ChatFamiliarCapabilities({
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           {onCreateFamiliar ? (
-            <button type="button" onClick={onCreateFamiliar} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+            <button type="button" onClick={onCreateFamiliar} className="focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
               <Icon name="ph:magic-wand-fill" width={13} aria-hidden /> Summon familiar
             </button>
           ) : null}
@@ -933,7 +969,7 @@ export function ChatFamiliarCapabilities({
             The saved scope references {state.selectedIds.length === 1 ? "a familiar that is" : "familiars that are"} no longer in the active roster.
           </p>
         </div>
-        <button type="button" onClick={() => onFamiliarScopeChange(null, { preserveSurface: true })} className="focus-ring inline-flex min-h-9 items-center rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-xs)] font-medium text-[var(--accent-presence-foreground)]">
+        <button type="button" onClick={() => onFamiliarScopeChange(null, { preserveSurface: true })} className="focus-ring inline-flex min-h-9 items-center rounded-md cave-action-primary px-3 text-[length:var(--text-xs)] font-medium">
           View all familiars
         </button>
       </section>

@@ -12,7 +12,7 @@ assert.doesNotMatch(
 
 assert.match(
   shell,
-  /<div className="shell-body flex flex-1 min-h-0">[\s\S]{0,900}?\b(?:horizontalGroup|<Group)\b/,
+  /<div className="shell-body flex flex-1 min-h-0"[^>]*>[\s\S]{0,900}?\b(?:horizontalGroup|<Group)\b/,
   "the first shell render must include the real panel group",
 );
 

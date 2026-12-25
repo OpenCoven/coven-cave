@@ -71,15 +71,18 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
     window.localStorage.setItem("cave:workspace:project-scope:v1", "null");
     window.localStorage.setItem("cave:chat:project-selected", JSON.stringify("root:/other"));
   });
+  // A milestone toast can land over the toolbar; these cases are about the list.
+  await page.route("**/api/milestones**", (r) => r.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
   await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [FAMILIAR] } }));
   await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: seededSessions } }));
   await page.goto("/?mode=chat");
   await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
-  // The surface lands on the new-chat launcher with Chats already selected,
-  // so clicking that tab fires no onChange. Bounce off Group chat to make the
-  // router hand back the list.
-  await page.locator(".chat-scope-tabs .chat-scope-group-btn").click();
-  await page.locator('.chat-scope-tabs [role="tab"]', { hasText: /chats/i }).first().click();
+  // The surface lands on the new-chat launcher. The Group button is a toggle,
+  // and leaving Group makes the router hand back the list.
+  const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
+  await group.click();
+  await expect(group).toHaveAttribute("aria-pressed", "true");
+  await group.click();
   await expect(rows(page).first()).toBeVisible({ timeout: 30_000 });
 }
 
@@ -126,6 +129,18 @@ test.describe("sessions list", () => {
     await openThread.focus();
     await openThread.press("Enter");
     await expect(openThread).toHaveAttribute("aria-current", "page");
+  });
+
+  test("the list's title is the page's one h1, and an open thread hands it back to the shell (#6781)", async ({ page }) => {
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chats");
+    await expect(h1).toBeVisible();
+    await rows(page).first().click();
+    await expect(page).toHaveURL(/#chat-s-run$/);
+    await expect(page.locator(".chat-sessions-title")).toHaveCount(0);
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chat");
   });
 
   test("status chips filter the list and count what the search found", async ({ page }) => {
@@ -320,6 +335,40 @@ test.describe("sessions list", () => {
     expect(requestCount).toBe(1);
   });
 
+  test("a project group is one card that collapses from its header and stays collapsed (#6902)", async ({ page }) => {
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    const main = page.locator(".chat-surface");
+    const repoHeader = main.locator(".chat-list-group-toggle").filter({ hasText: /^repo/ });
+    const repoGroup = main.locator(".chat-list-project-group").filter({
+      has: page.locator(".chat-list-group-toggle", { hasText: /^repo/ }),
+    });
+    await expect(repoHeader).toHaveAttribute("aria-expanded", "true");
+    await expect(repoGroup.locator(".chat-session-card")).toHaveCount(3);
+    // One card per group, and each chat a block of its own on it.
+    const groupBg = await repoGroup.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const rowBg = await repoGroup.locator(".chat-session-card").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(groupBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(rowBg).not.toBe(groupBg);
+
+    await repoHeader.click();
+    await expect(repoHeader).toHaveAttribute("aria-expanded", "false");
+    await expect(repoGroup.locator(".chat-session-card")).toHaveCount(0);
+    await expect(repoHeader).toContainText("3");
+    await expect(rows(page)).toHaveCount(SEEDS.length - 3);
+
+    await page.reload();
+    await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
+    const group = page.locator(".chat-surface .chat-scope-group-btn:visible");
+    await group.click();
+    await group.click();
+    const header = page.locator(".chat-surface .chat-list-group-toggle").filter({ hasText: /^repo/ });
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await header.focus();
+    await page.keyboard.press("Enter");
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await expect(rows(page)).toHaveCount(SEEDS.length);
+  });
+
   test("the list never presents an order it has not named", async ({ page }) => {
     // Default: recency, which is the order that earns activity bands.
     await expect(page.locator(".chat-sessions-sort")).toContainText("Recent activity");
@@ -336,6 +385,85 @@ test.describe("sessions list", () => {
   });
 });
 
+
+test.describe("sessions list at phone width", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    // Toasts land over the top of a phone screen. Keep them out so a tap
+    // reaches the toolbar rather than a notice that happened to arrive.
+    await page.route("**/api/inbox**", (route) => route.fulfill({ json: { ok: true, items: [] } }));
+    await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [], keys: [] } }));
+    await openSessionsList(page);
+  });
+
+  test("every toolbar control is on screen and large enough to tap (#6776)", async ({ page }) => {
+    const toolbar = page.locator(".chat-sessions-toolbar");
+    const controls = {
+      "the filter field": toolbar.getByRole("searchbox", { name: "Filter sessions" }),
+      "global search": toolbar.getByRole("button", { name: "Search all chats globally" }),
+      "view options": toolbar.getByRole("button", { name: "Session view options" }),
+      "Select": toolbar.getByRole("button", { name: "Select multiple chats" }),
+      "Sort": toolbar.locator(".chat-sessions-sort"),
+      "the All filter": chip(page, "All"),
+    };
+    const viewport = page.viewportSize()!;
+    for (const [name, control] of Object.entries(controls)) {
+      await expect(control, name).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.x, `${name} starts on screen`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    // The bar wraps instead of running past the edge.
+    expect(await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // The filter field has room for its placeholder.
+    expect((await controls["the filter field"].boundingBox())!.width).toBeGreaterThanOrEqual(200);
+
+    // Grouping toggles sit above the bar and take the same touch height.
+    for (const label of ["Flat", "Project", "Date"]) {
+      const toggle = page.locator(".chat-list-group-tabs").getByRole("button", { name: label, exact: true });
+      expect((await toggle.boundingBox())!.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+
+    // The header row above the list: the familiar and project filter, and Group.
+    const header = {
+      "the chat filter": page.locator(".chat-browse-filter__inline .chat-browse-filter__trigger"),
+      "Group chat": page.locator(".chat-scope-group-btn").locator("visible=true").first(),
+    };
+    for (const [name, control] of Object.entries(header)) {
+      await expect(control, name).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${name} ends on screen`).toBeLessThanOrEqual(viewport.width);
+    }
+    expect((await header["Group chat"].boundingBox())!.width, "Group chat is wide enough to tap").toBeGreaterThanOrEqual(44);
+
+    // Sort is reachable: a tap opens its menu.
+    await controls.Sort.tap();
+    await expect(page.getByRole("menu", { name: "Sort sessions" })).toBeVisible();
+  });
+
+  test("the list's title is the page's one h1 on a phone (#6781)", async ({ page }) => {
+    const h1 = page.getByRole("heading", { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText("Chats");
+  });
+
+  test("status filters stay on one row that scrolls sideways", async ({ page }) => {
+    const status = page.locator(".chat-sessions-status");
+    const chips = status.locator(".chat-status-chip");
+    const tops = await chips.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, "all chips share one row").toBe(1);
+    const last = chips.last();
+    await last.scrollIntoViewIfNeeded();
+    const box = (await last.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await chip(page, "Completed").tap();
+    await expect(rows(page)).toHaveCount(2);
+  });
+});
 
 test("200 sessions skip off-screen rendering while retaining focus, search and grouping", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop Sessions acceptance");

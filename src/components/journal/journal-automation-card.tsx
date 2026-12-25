@@ -369,7 +369,7 @@ export function JournalAutomationCard({
   return (
     <section className="journal-auto" aria-labelledby="journal-auto-heading">
       <div className="journal-auto__head">
-        <h4 id="journal-auto-heading" className="journal-entry__sec journal-entry__sec-heading">Automation</h4>
+        <h4 id="journal-auto-heading" className="journal-entry__sec journal-entry__sec-heading">Daily schedule</h4>
         {state.kind === "ready" ? (
           <span className="journal-auto__status" data-state={routine ? routine.status.toLowerCase() : "off"}>
             {routine ? (enabled ? "Active" : "Paused") : "Off"}
@@ -379,36 +379,18 @@ export function JournalAutomationCard({
 
       {state.kind === "loading" ? (
         <p className="journal-auto__line">Loading daily reflection schedule…</p>
-      ) : state.kind === "unavailable" ? (
-        <div className="journal-auto__degraded" role="status">
-          <p className="journal-auto__line">
-            <Icon name="ph:warning" width={12} aria-hidden />
-            The Coven daemon&apos;s Automations service isn&apos;t reachable, so {familiarName}&apos;s daily
-            reflection can&apos;t be scheduled or run from here. Start or update the daemon, then retry.
+      ) : state.kind === "unavailable" || state.kind === "error" ? (
+        <div className="journal-auto__degraded">
+          <p className="journal-auto__line" role={state.kind === "error" ? "alert" : "status"}>
+            <Icon name="ph:warning-circle" width={16} aria-hidden />
+            {state.kind === "unavailable"
+              ? "Scheduling is unavailable. Start or update the Coven daemon, then retry."
+              : "Couldn’t load the daily reflection schedule."}
           </p>
-          <Disclosure className="journal-details" summary="Details" preview="Error message">
-            <DisclosureSection>
-              <code>{state.error}</code>
-            </DisclosureSection>
+          <Button size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { void load(); }}>Retry</Button>
+          <Disclosure className="journal-details" summary="Technical details">
+            <DisclosureSection><code>{state.error}</code></DisclosureSection>
           </Disclosure>
-          <Button size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => { void load(); }}>
-            Retry
-          </Button>
-        </div>
-      ) : state.kind === "error" ? (
-        <div className="journal-auto__degraded" role="alert">
-          <p className="journal-auto__line">
-            <Icon name="ph:warning" width={12} aria-hidden />
-            Couldn&apos;t load the daily reflection schedule.
-          </p>
-          <Disclosure className="journal-details" summary="Details" preview="Error message">
-            <DisclosureSection>
-              <code>{state.error}</code>
-            </DisclosureSection>
-          </Disclosure>
-          <Button size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => { void load(); }}>
-            Retry
-          </Button>
         </div>
       ) : (
         <>

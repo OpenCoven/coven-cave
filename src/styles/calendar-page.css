@@ -110,6 +110,12 @@
 .calendar-date-actions { display:flex; align-items:center; }
 .calendar-toolbar [role=tablist] { margin-inline:auto; }
 .calendar-read-status { padding:var(--space-2) var(--space-4); font-size:var(--text-sm); }
+/* Touch sizing for the two controls the shared toolbar rules do not reach:
+   the agenda toggle and the Retry buttons in a status line (#6779). */
+@media (hover: none) and (pointer: coarse) {
+  .calendar-toolbar-start > .ui-icon-btn { min-width:var(--touch-target); min-height:var(--touch-target); }
+  .calendar-read-status .ui-btn { min-height:var(--touch-target); }
+}
 .calendar-page[data-compact=true] .calendar-planner { position:absolute; z-index:30; inset:0 auto 0 0; width:min(var(--calendar-rail-width,15.3rem),85%); box-shadow:var(--shadow-md); }
 @container (max-width: 34rem) {
   .calendar-page .calendar-toolbar { padding-inline:var(--space-1); gap:0; }
@@ -154,3 +160,7 @@
 .calendar-page[data-compact=true] .calendar-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; height: auto; }
 .calendar-page[data-compact=true] .calendar-toolbar [role=tablist] { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 .calendar-page[data-compact=true] .calendar-toolbar-end { grid-area: 1 / 2; }
+/* A short label ("Day") made a 37px-wide tab; the height was already 44px. */
+@media (hover: none) and (pointer: coarse) {
+  .calendar-toolbar [role=tab] { min-width: var(--touch-target); justify-content: center; }
+}

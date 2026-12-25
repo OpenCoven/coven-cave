@@ -86,7 +86,7 @@ assert.match(
 );
 assert.match(
   view,
-  /\{scopedMemoryInWindow\} of \{scopeLabel\}&rsquo;s \{scopedMemoryTotal\} memory files are in\s*\n\s*the scanned window/,
+  /\{scopedMemoryInWindow\} of the \{scopedMemoryTotal\} memory files for \{scopeLabel\} are in\s*\n\s*the scanned window/,
   "the scoped notice reconciles against the rail's number instead of quoting only coven-wide totals",
 );
 
@@ -134,7 +134,7 @@ assert.match(
 );
 assert.match(
   view,
-  /\{scopedShortfall \? \([\s\S]{0,400}?memory files are in[\s\S]{0,350}?\) : \([\s\S]{0,200}?Scanned the \{meta\.memory\.scanned\}/,
+  /\{scopedShortfall \? \([\s\S]{0,400}?memory files for \{scopeLabel\} are in[\s\S]{0,350}?\) : \([\s\S]{0,200}?Scanned the \{meta\.memory\.scanned\}/,
   "both truncation sentences live inside that one --text-sm paragraph",
 );
 assert.match(

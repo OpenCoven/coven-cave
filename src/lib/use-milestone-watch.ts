@@ -9,6 +9,7 @@ import {
   type MilestoneAward,
   type TierAscension,
 } from "@/lib/milestone-defs";
+import { readMemoryFileCounts } from "@/lib/memory-file-views";
 import { dueMissionAwards, missionSignals } from "@/lib/mission-defs";
 import type { Familiar, SessionRow } from "@/lib/types";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -43,7 +44,9 @@ export function useMilestoneWatch(enabled = true) {
       const [familiarsRes, sessionsRes, memoryRes] = await Promise.all([
         fetchUncachedJsonOrNull<{ ok?: boolean; familiars?: Familiar[] }>("/api/familiars"),
         fetchUncachedJsonOrNull<{ ok?: boolean; sessions?: SessionRow[] }>("/api/sessions/list"),
-        fetchUncachedJsonOrNull<{ ok?: boolean; entries?: { familiarId?: string }[] }>("/api/memory"),
+        // Counts only: the full inventory is megabytes on a used workspace and
+        // this runs on every boot (#6774).
+        fetchUncachedJsonOrNull<unknown>("/api/memory?view=counts"),
       ]);
       const familiars = familiarsRes?.ok ? (familiarsRes.familiars ?? []) : [];
       const sessions = sessionsRes?.ok ? (sessionsRes.sessions ?? []) : [];
@@ -62,11 +65,7 @@ export function useMilestoneWatch(enabled = true) {
       // "unknown" and suppressed tier milestones entirely. Zero is the honest
       // floor and preserves the hook's rule — a milestone pays out late, never
       // early.
-      const memoryCounts = new Map<string, number>();
-      for (const entry of memoryRes?.ok ? (memoryRes.entries ?? []) : []) {
-        if (!entry.familiarId) continue;
-        memoryCounts.set(entry.familiarId, (memoryCounts.get(entry.familiarId) ?? 0) + 1);
-      }
+      const memoryCounts = readMemoryFileCounts(memoryRes);
       const live = sessions.filter((s) => !s.archived_at);
       const bySessions = new Map<string, number>();
       for (const s of live) {

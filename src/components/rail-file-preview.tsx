@@ -2,12 +2,28 @@
 
 import "@/styles/cave-chat.css";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MarkdownBlock, SyntaxBlock } from "@/components/message-bubble";
-import { CodeEditor } from "@/components/code-editor";
 import { useAnnouncer } from "@/components/ui/live-region";
+
+const loadCodeEditor = () => import("@/components/code-editor").then((m) => m.CodeEditor);
+const preloadCodeEditor = () => {
+  void loadCodeEditor();
+};
+
+const CodeEditor = dynamic(loadCodeEditor, {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-2.5 p-4" aria-label="Loading editor" aria-busy="true">
+      {["92%", "85%", "97%", "70%"].map((w, i) => (
+        <Skeleton key={i} variant="text" width={w} />
+      ))}
+    </div>
+  ),
+});
 import { copyText } from "@/lib/clipboard";
 import { codeOutline } from "@/lib/code-outline";
 import { FILE_CHANGED_ON_DISK, fileEditDrafts, isDraftDirty } from "@/lib/file-edit-drafts";
@@ -17,6 +33,9 @@ import { isCodeDeskKeyOrigin } from "@/lib/code-shortcuts";
 import { openExternalUrl } from "@/lib/open-external";
 import { HiddenUnicodeText } from "@/components/ui/hidden-unicode-text";
 import { describeHiddenUnicode } from "@/lib/hidden-unicode";
+import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { FileDiffBody } from "@/components/session-changes-rows";
+import type { DiffState } from "@/lib/session-changes-api";
 
 // ─── API response shape (mirrors src/app/api/project-file/route.ts) ───────────
 
@@ -30,6 +49,14 @@ type Loaded =
   | { kind: "image"; dataUrl: string; mimeType: string; size: number };
 
 type ChangedFile = { path: string; status: string; insertions?: number; deletions?: number };
+
+/** What the viewer shows of a changed file (#6912). */
+export type RailFileViewMode = "diff" | "source";
+
+const VIEW_MODE_OPTIONS: { value: RailFileViewMode; label: string }[] = [
+  { value: "diff", label: "Diff" },
+  { value: "source", label: "Source" },
+];
 
 /** A save that hasn't answered by now lets go (#5756): with Save and Cancel
  *  both off while it runs, a hung request held the editor until a reload. */
@@ -108,6 +135,7 @@ export function RailFilePreview({
   rangeLabel,
   initialLine,
   changeVersion = null,
+  diff = null,
 }: {
   path: string | null;
   projectRoot: string | null;
@@ -130,6 +158,16 @@ export function RailFilePreview({
    *  is read again in place, so the viewer never shows (or edits from) text
    *  the agent has since rewritten (#5745). */
   changeVersion?: string | null;
+  /** A changed file's diff, shown in place of its source until Source is
+   *  chosen (#6912). The desk passes it for files in its changes list; a
+   *  file without changes has none, and no Diff / Source toggle. */
+  diff?: {
+    mode: RailFileViewMode;
+    onModeChange: (mode: RailFileViewMode) => void;
+    state: DiffState | undefined;
+    /** The repo-relative path the diff block is named for. */
+    label: string;
+  } | null;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -326,12 +364,15 @@ export function RailFilePreview({
   // nowhere. Only Edit asks; a draft resumed by switching tabs leaves focus
   // on the tab.
   const [focusEditorFor, setFocusEditorFor] = useState<string | null>(null);
+  // Editing is of the source, so a save or Cancel comes back to it (#6912).
+  const showSource = diff?.onModeChange;
   const startEditing = useCallback(() => {
     if (!path || !file || file.kind !== "text") return;
     fileEditDrafts.begin(path, file.content, file.version ?? null);
     setFocusEditorFor(path);
     setJustSaved(false);
-  }, [file, path]);
+    showSource?.("source");
+  }, [file, path, showSource]);
   const clearEditorFocus = useCallback(() => setFocusEditorFor(null), []);
 
   // Cancel discards the edit; it is the only control that does.
@@ -573,6 +614,9 @@ export function RailFilePreview({
 
   const name = fileName(path);
   const workbench = variant === "workbench";
+  // The editor outranks the diff: an edit is of the source.
+  const showDiff = diff?.mode === "diff" && !editing;
+  const diffHasText = Boolean(diff?.state && !diff.state.loading && !diff.state.error && diff.state.diff);
   const absoluteDir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   // The desk prints the directory relative to the work root (#5718): the
   // absolute `.worktrees/<branch>/…` prefix is the same for every file in the
@@ -636,7 +680,7 @@ export function RailFilePreview({
             ) : null}
           </>
         ) : null}
-        {(file?.kind === "text" || editing) && (
+        {(file?.kind === "text" || editing || diff) && (
           <div className="workspace-rail__preview-actions">
             {editing ? (
               <>
@@ -664,6 +708,17 @@ export function RailFilePreview({
               </>
             ) : (
               <>
+                {/* The diff first (#6912), the source a press away. A file
+                    without changes has no diff, so no toggle. */}
+                {diff ? (
+                  <SegmentedControl
+                    aria-label="Show the file as"
+                    density="compact"
+                    value={diff.mode}
+                    onValueChange={diff.onModeChange}
+                    options={VIEW_MODE_OPTIONS}
+                  />
+                ) : null}
                 {justSaved && (
                   <span className="workspace-rail__preview-saved">
                     <Icon name="ph:check" width={11} aria-hidden />
@@ -683,20 +738,26 @@ export function RailFilePreview({
                     ref={editButtonRef}
                     type="button"
                     className="focus-ring workspace-rail__preview-action"
+                    onMouseEnter={preloadCodeEditor}
+                    onFocus={preloadCodeEditor}
                     onClick={startEditing}
                   >
                     <Icon name="ph:pencil-simple" width={11} aria-hidden />
                     Edit
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="focus-ring workspace-rail__preview-action"
-                  onClick={copyPreview}
-                >
-                  <Icon name="ph:copy" width={11} aria-hidden />
-                  {copied ? "Copied" : "Copy"}
-                </button>
+                {/* Only with text to copy: the toggle alone can keep this
+                    group up while the file loads, or for a deleted file. */}
+                {file?.kind === "text" ? (
+                  <button
+                    type="button"
+                    className="focus-ring workspace-rail__preview-action"
+                    onClick={copyPreview}
+                  >
+                    <Icon name="ph:copy" width={11} aria-hidden />
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                ) : null}
               </>
             )}
           </div>
@@ -766,7 +827,11 @@ export function RailFilePreview({
               type="button"
               className="focus-ring workspace-rail__outline-chip"
               aria-current={activeLine === symbol.line ? "true" : undefined}
-              onClick={() => setActiveLine(symbol.line)}
+              onClick={() => {
+                setActiveLine(symbol.line);
+                // A symbol is a line of the source (#6912).
+                if (diff?.mode === "diff") diff.onModeChange("source");
+              }}
             >
               <span className="workspace-rail__outline-kind">{symbol.kind}</span>
               <span className="workspace-rail__outline-name">{symbol.name}</span>
@@ -780,9 +845,14 @@ export function RailFilePreview({
           // Reading a highlighted code file: let the pane own the height so the
           // block fills it and scrolls internally, instead of keeping the chat
           // transcript's 520px clamp + "Show more" footer (see cave-chat.css).
-          !loading && !error && !editing && file?.kind === "text" && !isMarkdownPath(path)
-            ? " workspace-rail__preview-body--code"
-            : ""
+          // A diff that has text reads the same way (#6912).
+          showDiff
+            ? diffHasText
+              ? " workspace-rail__preview-body--code"
+              : ""
+            : !loading && !error && !editing && file?.kind === "text" && !isMarkdownPath(path)
+              ? " workspace-rail__preview-body--code"
+              : ""
         }`}
       >
         {editing ? (
@@ -800,6 +870,8 @@ export function RailFilePreview({
               onReady={clearEditorFocus}
             />
           </div>
+        ) : showDiff && diff ? (
+          <FileDiffBody diffState={diff.state} label={diff.label} fill />
         ) : loading ? (
           <div className="workspace-rail__preview-skeleton" aria-busy="true" aria-label="Loading file">
             {["94%", "82%", "97%", "70%", "88%", "60%"].map((w, i) => (

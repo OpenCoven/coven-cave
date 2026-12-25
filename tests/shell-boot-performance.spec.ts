@@ -6,7 +6,6 @@ import {
   ONBOARDING_BOOTSTRAP_BOUNDARIES,
   type OnboardingBootstrapState,
 } from "../src/lib/onboarding-bootstrap";
-import { LEGACY_HOME_DRAFT_KEY } from "../src/lib/use-composer-draft";
 import {
   daemonConnectionPayload, evaluateShellBootPerformance, shellBootControlStallMs, shellBootLimitMs,
   SHELL_BOOT_PERFORMANCE_PROFILE as profile,
@@ -76,7 +75,7 @@ async function routeShell(context: BrowserContext, baseURL: string, mode: ShellB
   await context.addCookies([
     { name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" },
   ]);
-  await context.addInitScript((draftKey) => {
+  await context.addInitScript((draftNamespaces) => {
     localStorage.setItem("cave:onboarding:dismissed", "1");
     localStorage.setItem("cave:active-familiar", "cody");
     localStorage.setItem("cave:shell:nav-open", "1");
@@ -84,9 +83,14 @@ async function routeShell(context: BrowserContext, baseURL: string, mode: ShellB
     // previous trial's keystroke that got flushed before its page closed would
     // otherwise be restored here and the next keystroke would read "kk". Every
     // trial boots the shell with an empty composer, which is what the budget
-    // describes.
-    localStorage.removeItem(draftKey);
-  }, LEGACY_HOME_DRAFT_KEY);
+    // describes. The Chat composer scopes its key by familiar, project and
+    // host, so drafts are cleared by namespace, not by one exact key (#6795).
+    for (const key of Object.keys(localStorage)) {
+      if (draftNamespaces.some((namespace) => key === namespace || key.startsWith(`${namespace}:`))) {
+        localStorage.removeItem(key);
+      }
+    }
+  }, [...profile.composerDraftNamespaces]);
   await context.routeWebSocket(() => true, (socket) => socket.close());
   const blockExternal = (route: Route) => {
     counters().externalBlocked += 1;

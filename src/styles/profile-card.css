@@ -346,6 +346,18 @@
 }
 .pfc-panel-spark {
   margin-top: auto;
+  /* The card is dark in every theme, so the sparkline's hover marks take the
+     card's own surface and border, not the app's. */
+  --spark-surface: var(--pfc-card);
+  --spark-rule: var(--pfc-border);
+}
+/* At 44px tall this sparkline reads as a plot, so it takes a plot's marks:
+   a 2px line over a 10% wash. */
+.pfc-panel-spark .spark-line {
+  stroke-width: 2px;
+}
+.pfc-panel-spark .spark-area {
+  opacity: 0.1;
 }
 .pfc-panel-right {
   display: flex;

@@ -527,3 +527,13 @@
   font-size: var(--text-2xs);
   color: var(--text-muted);
 }
+
+/* Keep recovery beside the explanation and diagnostics on their own row. */
+.journal-auto__degraded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.journal-auto__degraded .journal-details { grid-column: 1 / -1; min-width: 0; }
+.journal-auto__degraded code { white-space: pre-wrap; overflow-wrap: anywhere; }

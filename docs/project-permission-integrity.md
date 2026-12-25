@@ -11,7 +11,7 @@ valid authority boundary and must not be silently treated as access.
 
 `GET /api/project-grants` includes a read-only `integrity` report with counts
 for stale direct grants, group grants, proposals, and their orphan project IDs.
-The Chat → Projects screen presents a repair action only when that report is
+The Familiar → Projects screen presents a repair action only when that report is
 non-empty.
 
 Repair requires an explicit local human confirmation. `POST /api/project-grants`
@@ -36,7 +36,9 @@ The shared typed/voice/Board launch gate checks the familiar’s grant first, th
 
 Confirmation uses `PUT /api/projects/[id]` with `{ "confirmRoot": true }` on its own. It rejects familiar-relayed approval fields and mobile ingress, including a paired phone allowed to mutate ordinary grants. On macOS it invokes the bundled LocalAuthentication helper for a fresh Touch ID-only ceremony naming the project and resolved directory. No password or Apple Watch fallback, approval boolean, reusable token, environment override, or localhost request can replace that ceremony. Confirmation applies the same boundary as registration: if the folder now resolves to the home folder itself or the top of a drive, it is refused with `403 PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE` before any prompt, and that check repeats under the registry lock. A concurrent folder or registry change invalidates the approval before the pin is saved under the registry lock. Root edits (`PATCH`, or the existing `PUT` contract with `root`) require the same authentication so they cannot bypass confirmation by re-pinning.
 
-The helper is built by `pnpm build`, and `scripts/sidecar-bundle.sh` copies it to `resources/server/native/confirm-project-folder` in the packaged app. It does not compile code at runtime. Declined or timed-out authentication returns `403 project_folder_authentication_required`, which asks the person to retry. When no prompt can appear (not macOS, no bundled helper, or no usable Touch ID), the request returns `409 project_folder_authentication_unavailable` and says so, instead of asking for a retry. Both fail closed. Native confirmation on Windows and Linux is not implemented; those platforms, and Macs without Touch ID, cannot confirm legacy records or edit roots until an equivalent native authenticator is supplied. A project removed and added again is pinned at registration. Existing pinned registrations remain launchable there when their directory and grant checks pass.
+Project settings check the folder before offering to confirm it. `GET /api/projects/[id]` compares the registered path with its saved realpath by the launch gate's rule and answers `same`, `moved`, `missing` or `unconfirmed` (#7130). It is local-only and read-only: it never prompts, pins a folder or clears a task's folder blocker. A confirm button appears only for a folder that moved or was never confirmed, and it makes the same `PUT` as before.
+
+The helper is built by `pnpm build`, and by `pnpm dev` when Xcode's command line tools are installed. Without them the development server starts anyway and reports Touch ID as unavailable. For releases, `scripts/sidecar-bundle.sh` copies it to `resources/server/native/confirm-project-folder` in the packaged app. It does not compile code at runtime. Declined or timed-out authentication returns `403 project_folder_authentication_required`, which asks the person to retry. When no prompt can appear (not macOS, no bundled helper, or no usable Touch ID), the request returns `409 project_folder_authentication_unavailable` and says so, instead of asking for a retry. Both fail closed. Native confirmation on Windows and Linux is not implemented; those platforms, and Macs without Touch ID, cannot confirm legacy records or edit roots until an equivalent native authenticator is supplied. A project removed and added again is pinned at registration. Existing pinned registrations remain launchable there when their directory and grant checks pass.
 
 Projects from before pinning remain unconfirmed until a person completes this action. No startup migration or first-use adoption writes a pin. Chat offers **Open projects**, voice returns the same launch codes, and iOS reopens project selection. Human visual acceptance, actual authentication, and packaged-app qualification are recorded separately from automated tests.
 ## Folders that hold Cave's private state
@@ -78,9 +80,12 @@ it change its own grants or read another turn's credentials.
   Its `overlap` names the project and folder, and says whether the access comes
   from the familiar's own grant, access groups, its workspace or the chat's
   folder. Chat shows that message and offers **Open projects**, which opens
-  the Access pane for the chat's familiar with the project in view. Projects
-  replaces the chat, so the refused message goes back in the composer;
-  attachments aren't carried.
+  Familiar → Projects on the Access pane for the chat's familiar with the
+  project in view. The Familiar page replaces the chat. Returning to Chat, or
+  pressing Back, reopens the same chat with **Retry**, which resends the
+  refused message with its attachments and controls; the message text is also
+  back in the composer. Opening another chat or changing familiar discards
+  that Retry.
 - Other harnesses aren't checked when a turn starts. An existing Write grant
   can still reach Codex and the others through `--add-dir`, so narrow it in
   Projects.

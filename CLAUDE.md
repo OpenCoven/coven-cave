@@ -53,8 +53,10 @@ The documented policy is:
   Sign when possible; do not treat an unsigned commit as a blocker.
 - Branches do **not** need to be up to date with `main` (`strict: false`).
   Rebase your own branch only for a real conflict or needed base changes.
-- `CodeQL` can run through GitHub default setup but is advisory, not the
-  documented required context. A neutral conclusion is not a failure.
+- `CodeQL` runs from `.github/workflows/codeql.yml` on each push to `main`
+  and weekly, all five languages, and not on pull requests (#6808). It is
+  advisory, not the documented required context. A neutral conclusion is not
+  a failure.
 - Force-pushes and deletion of `main` are blocked. Ruleset `19123333` is
   disabled; classic branch protection is the active enforcement layer.
 
@@ -148,6 +150,12 @@ Playwright's CI path is daemon-less (`COVEN_CAVE_E2E=1`). Dismiss onboarding
 with `cave:onboarding:dismissed=1` and use scoped API mocks instead of expecting
 a live daemon.
 
+A pull request runs only the Playwright specs it changes, in one job, and no
+browser job when it changes none (#6822). A green `Frontend build` on a
+source-only change is not browser evidence: run the covering specs locally or
+add the `ci:full` label. The full matrix runs at release candidate, nightly
+and on release.
+
 With `CI` set, Playwright runs `pnpm build` and serves its standalone output,
 including static/public assets, in the same isolated fixture environment.
 This avoids Turbopack dev-cache restore panics during browser tests (#6114).
@@ -165,8 +173,11 @@ Missing events, approval gates and stale snapshots produce a named maintainer
 action. See [PR CI recovery](docs/cross-environment.md#pr-ci-recovery).
 
 Use `pnpm main:health` to identify the oldest known failing commit after the
-last green commit. Cancelled runs and unavailable associations are not proof
-of blame or health. Recovery never repairs or bypasses branch protection.
+last green commit. `ci.yml` runs on pull requests only; the `Nightly
+validation` workflow judges the tip of `main` once a day, so the break lies
+between the last green and the oldest failing validated commit (#6806).
+Cancelled runs and unavailable associations are not proof of blame or health.
+Recovery never repairs or bypasses branch protection.
 Repeated cancelled runs can reflect concurrent pushes rather than a CI defect.
 
 ### Base movement versus stale evidence
@@ -208,6 +219,12 @@ Restart the dev server when `[heap-monitor]` reports pressure. A larger
 a fix. The monitor warns at 85% and captures one snapshot per episode at 95%.
 Read large captures with `scripts/analyze-heapsnapshot.mjs`, not a browser
 that cannot load them.
+
+`[heap-monitor]` sees only JavaScript memory. Turbopack's native memory can grow
+far past it while `ps` still looks normal, because the system swaps it out.
+`[dev-monitor]` warns when a dev server's total passes 12 GB, and names a page
+that keeps reopening its live-reload connection (issue #7233). To check by hand
+on macOS, run `footprint -p <pid>`; restarting the server frees the memory.
 
 Use a production build for sustained verification. Keep heap policy in
 `scripts/heap-limits.mjs` and its Rust counterpart, not another per-launch copy.

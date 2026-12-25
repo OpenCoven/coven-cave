@@ -3,7 +3,8 @@ import { websocketUrl } from "./websocket-url.ts";
 type DataHandler = (bytes: Uint8Array) => void;
 type ExitHandler = (code: number) => void;
 type CloseHandler = (code: number, reason: string) => void;
-type ReplayResetHandler = () => void;
+/** `newShell`: the server no longer has the shell this client was on. */
+type ReplayResetHandler = (newShell: boolean) => void;
 
 // Fail a connect that never reaches OPEN. On iOS a WKWebView WebSocket opened
 // right after the app resumes can hang in CONNECTING forever — no open, no
@@ -184,7 +185,8 @@ export class PtyWsBridge {
           if (!Number.isSafeInteger(cursor) || cursor < 0) return;
           this.replayCursor = cursor;
           if (buf[9] === 1) {
-            for (const cb of this.replayResetHandlers) cb();
+            // Only a stream that never started sits at zero.
+            for (const cb of this.replayResetHandlers) cb(cursor === 0);
           }
         }
       });

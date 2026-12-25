@@ -2,6 +2,7 @@ import { COVEN_IDENTITY_CANON_HEADER } from "./coven-identity-canon.ts";
 import { relativeTime } from "./daily-report.ts";
 import { stripInlineMarkdown } from "./plain-text-preview.ts";
 import { redact } from "./redact.ts";
+import { namesNothing, SHORT_TITLE_MAX_WORDS, shortTitleFromText } from "./chat-short-title.ts";
 import { REDACTED_SECRET, redactSecretText, scanAuthorizationCredential } from "./secret-redaction.ts";
 
 type SessionLike = {
@@ -168,8 +169,19 @@ export function chatTitleFromPrompt(prompt: string | null | undefined): string |
 
 // --- Auto-naming: short summary titles -------------------------------------
 
+/** A generated name is three or four words (#7104); see chat-short-title.ts. */
 export const MAX_SUMMARY_TITLE_LENGTH = 40;
-export const MAX_SUMMARY_TITLE_WORDS = 7;
+export const MAX_SUMMARY_TITLE_WORDS = SHORT_TITLE_MAX_WORDS;
+
+/** Caps for the longer opening line a list may show when the summary title
+ *  above was cut short (see chatOpeningTitle). Roughly two lines of a row. */
+export const MAX_OPENING_TITLE_LENGTH = 120;
+export const MAX_OPENING_TITLE_WORDS = 24;
+const OPENING_SOURCE_CHARS = 1_000;
+
+type TitleLimits = { maxLength: number; maxWords: number };
+/** Limits generated names had before #7104. Only used to recognise one. */
+const LEGACY_SUMMARY_TITLE_LIMITS: TitleLimits = { maxLength: 40, maxWords: 7 };
 
 // Question/request lead-ins that frame a topic without being part of it.
 // Stripped once from the front of an already filler-cleaned prompt so
@@ -675,11 +687,11 @@ function cleanGeneratedTitleText(text: string): string {
 }
 
 /**
- * Offline summary formatter: strip edge emoji, boilerplate and request framing,
- * then cap at seven words / 40 UTF-16 units on whole grapheme/word boundaries.
+ * Offline line formatter: strip edge emoji, boilerplate and request framing,
+ * then cap at the given words / UTF-16 units on whole grapheme/word boundaries.
  * Explicit prompt subjects bypass this policy, but not source safety.
  */
-function formatGeneratedTitle(text: string): string | null {
+function formatGeneratedTitle(text: string, limits: TitleLimits): string | null {
   let s = cleanGeneratedTitleText(text);
   // Cleanup loop: trailing punctuation → edge emoji → leading separators exposed by
   // emoji removal → trailing punctuation again, so "🎉: Fix parser." → "Fix parser"
@@ -714,24 +726,76 @@ function formatGeneratedTitle(text: string): string | null {
   // Cap at the word limit and make the omission visible. The ellipsis remains
   // attached to the final retained word, so it does not increase word count.
   const words = s.split(/\s+/);
-  if (words.length > MAX_SUMMARY_TITLE_WORDS) {
+  if (words.length > limits.maxWords) {
     s = appendTruncationEllipsis(
       words
-        .slice(0, MAX_SUMMARY_TITLE_WORDS)
+        .slice(0, limits.maxWords)
         .join(" "),
     );
   }
   // Clamp at character limit; null when no word boundary exists (prevents
   // mid-word fragments from single over-length tokens).
-  const clamped = clampAtWordBoundary(s, MAX_SUMMARY_TITLE_LENGTH);
+  const clamped = clampAtWordBoundary(s, limits.maxLength);
   if (clamped === null) return null;
   // Remove an unmatched leading opening delimiter when truncation left its
   // closer outside the retained stem (e.g. '"Implement...' → 'Implement...').
   return stripUnmatchedLeadingDelimiter(clamped);
 }
 
+const NO_LIMITS: TitleLimits = { maxLength: Infinity, maxWords: Infinity };
+const SHORT_TITLE_SOURCE_LINES = 12;
+/** Up to here a prompt is its own best name, whatever the reply is headed. */
+const SHORT_PROMPT_LENGTH = 40;
+
+/** The source's lines, each cleaned on its own. A line counts only when the
+ *  cleaned whole contains it, so reading line by line can never show text that
+ *  the whole-message secret and hidden-block passes removed. */
+function safeTitleLines(source: string, whole: string): string[] {
+  const visible = normalizeGeneratedTitleSource(source) ?? "";
+  const prose = visible.replace(/```[^`]*(?:```|$)/g, "\n");
+  const lines: string[] = [];
+  for (const raw of prose.split("\n")) {
+    if (!raw.trim()) continue;
+    const line = cleanGeneratedTitleText(raw);
+    if (line && whole.includes(line)) lines.push(line);
+    if (lines.length === SHORT_TITLE_SOURCE_LINES) break;
+  }
+  return lines;
+}
+
+/** A three- or four-word name (chat-short-title.ts) for already-safe text. Text
+ *  that short to begin with keeps its own words. */
+function shortGeneratedTitle(source: string): string | null {
+  const plain = formatGeneratedTitle(source, NO_LIMITS);
+  if (!plain) return null;
+  const whole = cleanGeneratedTitleText(source);
+  if (namesNothing(whole)) return null;
+  const asksWhy = /^(?:why|is it)\b/i.test(whole);
+  const fits = plain.length <= MAX_SUMMARY_TITLE_LENGTH &&
+    plain.split(/\s+/).length <= MAX_SUMMARY_TITLE_WORDS;
+  if (fits && !asksWhy && !/https?:\/\//i.test(plain)) return plain;
+  const lines = safeTitleLines(source, whole);
+  let name = shortTitleFromText(lines.length ? lines : [whole]);
+  while (name && name.length > MAX_SUMMARY_TITLE_LENGTH) {
+    const cut = name.lastIndexOf(" ");
+    name = cut > 0 ? name.slice(0, cut) : null;
+  }
+  return name?.normalize("NFC") ?? null;
+}
+
+/** Headings that name the reply's shape rather than the chat's subject. */
+const GENERIC_HEADINGS = new Set([
+  "tldr", "tl;dr", "summary", "overview", "answer", "short answer", "plan", "result", "results", "finding", "findings",
+  "what i found", "what changed", "changes", "done", "next step", "next steps", "step", "steps", "introduction",
+  "background", "analysis", "update", "status", "conclusion", "recommendation", "recommendations",
+]);
+
+function isGenericHeading(heading: string): boolean {
+  return heading.toLowerCase().split(":").every((part) => !part.trim() || GENERIC_HEADINGS.has(part.trim()));
+}
+
 /** First markdown heading (h1–h3) in the opening lines of an assistant reply,
- *  normalized through formatGeneratedTitle. Assistant headings are often a
+ *  normalized through shortGeneratedTitle. Assistant headings are often a
  *  genuine summary of a long ask ("# Retry policy options"). Null when the
  *  reply doesn't open with a usable heading. */
 export function titleFromAssistantReply(assistantText: string | null | undefined): string | null {
@@ -745,18 +809,17 @@ export function titleFromAssistantReply(assistantText: string | null | undefined
   for (const line of lines) {
     const match = /^#{1,3}\s+(.+)$/.exec(line);
     if (!match) continue;
-    const formatted = formatGeneratedTitle(match[1]);
-    if (formatted) return formatted;
+    const formatted = shortGeneratedTitle(match[1]);
+    if (formatted && !isGenericHeading(formatted)) return formatted;
   }
   return null;
 }
 
-/** Short summary title for a chat thread, derived from its first exchange.
- *  Pure heuristic (no model call): the filler-cleaned user prompt when it fits
- *  the summary length, formatted through formatGeneratedTitle (strips question
- *  lead-ins, trailing punct, etc.); otherwise an assistant heading; otherwise
- *  the formatted cleaned prompt clamped at a word boundary. Null when nothing
- *  meaningful can be derived — callers keep their current title. */
+/** Short name for a chat thread, derived from one exchange. Pure text rules,
+ *  no model call: a short prompt names itself; a longer one is named by the
+ *  reply's opening heading when it has a usable one, else by the prompt's own
+ *  request. Null when nothing meaningful can be derived — callers keep their
+ *  current title. */
 export function chatSummaryTitle(input: {
   userText?: string | null;
   assistantText?: string | null;
@@ -766,24 +829,78 @@ export function chatSummaryTitle(input: {
   // launcher knows what it launched, the reply only knows what it answered.
   const subject = promptSubjectLine(input.userText);
   if (subject) return subject;
-  const normalized = normalizeGeneratedTitleSource(input.userText);
-  const prepared = normalized
-    ? cleanGeneratedTitleText(normalized)
-    : null;
+  const source = typeof input.userText === "string" ? input.userText : "";
+  const prepared = cleanGeneratedTitleText(source);
   const cleaned = prepared ? cleanPromptForTitle(prepared) : null;
-  // Short prompts: apply shared formatter and return directly when they fit.
-  if (cleaned && cleaned.length <= MAX_SUMMARY_TITLE_LENGTH) {
-    const formatted = formatGeneratedTitle(cleaned);
-    if (formatted) return formatted;
-  }
+  const fromPrompt = cleaned ? shortGeneratedTitle(source) : null;
+  if (fromPrompt && cleaned && cleaned.length <= SHORT_PROMPT_LENGTH) return fromPrompt;
   // Long prompts (or short prompts that collapsed to nothing): prefer an
-  // assistant heading — often a more informative summary than a truncated ask.
-  const fromReply = titleFromAssistantReply(input.assistantText);
-  if (fromReply) return fromReply;
-  // Final fallback: format the full cleaned prompt (question lead-ins stripped,
-  // capped at word/char limits).
+  // assistant heading — often a more informative summary than the ask.
+  return titleFromAssistantReply(input.assistantText) ?? fromPrompt;
+}
+
+/** The automatic name this message got before #7104 (seven words, often cut
+ *  with "…"). Saved names are never rewritten to the new form; this only lets
+ *  a refresh recognise one that was saved without provenance as automatic. */
+export function legacyChatSummaryTitle(userText: string | null | undefined): string | null {
+  const prepared = typeof userText === "string" ? cleanGeneratedTitleText(userText) : "";
+  return prepared ? formatGeneratedTitle(cleanPromptForTitle(prepared), LEGACY_SUMMARY_TITLE_LIMITS) : null;
+}
+
+/** A longer line from a chat's opening message, for lists that have room for
+ *  more than the summary title. Same cleaning as chatSummaryTitle's prompt path
+ *  (preambles, secrets, filler, question lead-ins), with the longer caps, so a
+ *  summary title cut from the same message is a prefix of this line. Null when
+ *  nothing meaningful can be derived. */
+export function chatOpeningTitle(userText: string | null | undefined): string | null {
+  // Every chat list scan that misses the summary index runs this, and a first
+  // message can be a 400 KB paste. The line keeps 120 characters, so the
+  // start of the message decides it: on one real profile, a 1,000-character
+  // window changed 3 of 6,300 lines (all pasted JSON) and cut the cold cost
+  // from 7.0 s to 1.8 s. A line the window got wrong cannot surface, because
+  // expandedChatTitle shows it only when the saved title is its prefix.
+  const head = typeof userText === "string" ? userText.slice(0, OPENING_SOURCE_CHARS) : userText;
+  const normalized = normalizeGeneratedTitleSource(head);
+  const prepared = normalized ? cleanGeneratedTitleText(normalized) : null;
+  const cleaned = prepared ? cleanPromptForTitle(prepared) : null;
   if (!cleaned) return null;
-  return formatGeneratedTitle(cleaned);
+  return formatGeneratedTitle(cleaned, {
+    maxLength: MAX_OPENING_TITLE_LENGTH,
+    maxWords: MAX_OPENING_TITLE_WORDS,
+  });
+}
+
+function comparableTitle(text: string): string {
+  return text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** The opening line to show in place of a shorter title, or null to keep the
+ *  title. Two kinds of title are replaced, and a name the user chose or one
+ *  taken from the reply is never one of them:
+ *   - `openingTitle`, the short name made from this same opening. The caller
+ *     passes it only when it knows the saved title is automatic.
+ *   - a name saved before #7104 that ends in "…" and whose words begin the
+ *     opening line (ignoring case and spacing, ending on a word boundary). */
+export function expandedChatTitle(
+  title: string | null | undefined,
+  opening: string | null | undefined,
+  openingTitle?: string | null,
+): string | null {
+  if (!title || !opening) return null;
+  if (openingTitle && title.trim() === openingTitle) {
+    return opening.split(/\s+/).length > title.trim().split(/\s+/).length ? opening : null;
+  }
+  const trimmed = title.trim();
+  if (!trimmed.endsWith("\u2026")) return null;
+  const stem = comparableTitle(trimmed.slice(0, -1));
+  if (stem.length < 2) return null;
+  const line = comparableTitle(opening);
+  if (!line.startsWith(stem)) return null;
+  const rest = line.slice(stem.length).replace(/\u2026$/, "");
+  // Ends mid-word in the opening, or nothing more to show.
+  if (!rest || /^[\p{L}\p{N}]/u.test(rest)) return null;
+  if (!/[\p{L}\p{N}]/u.test(rest)) return null;
+  return opening;
 }
 
 // Matches the current header ("Coven identity canon:") and legacy variants

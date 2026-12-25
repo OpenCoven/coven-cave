@@ -1,9 +1,9 @@
 import { writeFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { advanceFirstUse, createFirstUseState, createQuickStartState, type FirstUseState } from "../src/lib/first-use";
 import { NO_CHAT_ATTENTION } from "../src/lib/chat-attention";
 import type { SessionRow } from "../src/lib/types";
-import { openChatFilter } from "./fixtures/chat-filter";
+import { columnFamiliar, familiarColumnShown, openChatFilter } from "./fixtures/chat-filter";
 import { chatComposerDraftKey } from "../src/lib/use-composer-draft";
 
 test.use({ serviceWorkers: "block" });
@@ -110,6 +110,138 @@ test("short onboarding resumes and opens an editable real-chat draft without aut
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, permissionMode: "read" });
+});
+
+// Issue 7160: the starter cards are the shared ghost button, which fixes its
+// height and forbids wrapping. Each card must grow to hold its own icon,
+// title and description instead of spilling them over the band below.
+test("each first-chat starter card holds its own icon, title and description", async ({ page }, testInfo) => {
+  const done = advanceFirstUse(
+    advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" }),
+    { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" },
+  );
+  expect(done.step).toBe("complete");
+  await fixture(page, done);
+  await page.addInitScript(() => localStorage.setItem("cave:active-familiar", "nova"));
+  await page.goto("/?mode=chat");
+  // A phone opens Chat on its list; the empty chat is one tap away.
+  if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole("button", { name: "New session", exact: true }).click();
+  const starters = page.getByRole("region", { name: "Choose a starting point" });
+  const cards = starters.getByRole("button");
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) {
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const spilled = [...element.children].filter((child) => {
+        const part = child.getBoundingClientRect();
+        return part.bottom > box.bottom + 1 || part.top < box.top - 1 || part.right > box.right + 1;
+      });
+      return { height: box.height, content: element.scrollHeight, spilled: spilled.length };
+    });
+    expect(fit.content, "the card is as tall as what it holds").toBeLessThanOrEqual(Math.ceil(fit.height) + 1);
+    expect(fit.spilled, "no part of the card sits outside it").toBe(0);
+  }
+  for (const mode of ["dark", "light"]) {
+    await page.evaluate((next) => { document.documentElement.dataset.mode = next; }, mode);
+    await starters.screenshot({ animations: "disabled", path: testInfo.outputPath(`first-chat-starters-${mode}.png`) });
+  }
+});
+
+// Issue 7163: on phones the message box's Tools row sits across the box's top
+// edge. A notice above the box has to end before that row begins, and its
+// button has to take the tap.
+async function expectNoticeClear(page: Page, state: string) {
+  const layout = await page.getByTestId("chat-main").evaluate((chat) => {
+    const rect = (element: Element) => { const { top, bottom, left, right } = element.getBoundingClientRect(); return { top, bottom, left, right }; };
+    const notice = chat.querySelector('[aria-label="Chat access"]')!;
+    const panel = chat.querySelector(".cave-composer-panel")!;
+    const row = [...panel.querySelectorAll(".cave-composer-edge-actions button")].filter((button) => button.getClientRects().length > 0);
+    return { notice: rect(notice), panel: rect(panel), row: row.map(rect) };
+  });
+  const top = Math.min(layout.panel.top, ...layout.row.map((button) => button.top));
+  expect(top - layout.notice.bottom, `${state}: the message box and its Tools row start below the notice`).toBeGreaterThanOrEqual(4);
+}
+
+async function checkNoticeAtEveryWidth(page: Page, place: string, testInfo: TestInfo) {
+  const chat = page.getByTestId("chat-main");
+  const input = chat.getByRole("textbox", { name: "Message", exact: true });
+  const grant = chat.getByRole("button", { name: "Give write access…", exact: true });
+  const phone = (page.viewportSize()?.width ?? 1280) < 600;
+  for (const width of phone ? [320, 390, 430] : [1280]) {
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    for (const [state, draft] of [["empty", ""], ["focused", ""], ["long draft", "A long draft line that wraps on a phone.\n".repeat(10)]] as const) {
+      await input.fill(draft);
+      if (state === "empty") await input.blur(); else await input.focus();
+      await expect(grant).toBeVisible();
+      await expect(chat.locator(".cave-composer-edge-actions button").first()).toBeVisible({ visible: phone });
+      await expectNoticeClear(page, `${place}, ${width}px, ${state}`);
+      // Every part of the button takes the press, not only its uncovered half.
+      const covered = await grant.evaluate((button) => {
+        button.scrollIntoView({ block: "center" });
+        const box = button.getBoundingClientRect();
+        return [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2].filter((y) =>
+          [box.left + 6, (box.left + box.right) / 2, box.right - 6].some((x) => !button.contains(document.elementFromPoint(x, y)))).length;
+      });
+      expect(covered, `${place}, ${width}px, ${state}: nothing covers Give write access`).toBe(0);
+      for (const mode of ["dark", "light"]) {
+        await page.evaluate((next) => { document.documentElement.dataset.mode = next; }, mode);
+        await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`notice-${place}-${width}-${state.replace(" ", "-")}-${mode}.png`) });
+      }
+    }
+    await input.fill("");
+    await grant.click();
+    const confirm = chat.getByRole("button", { name: "Cancel", exact: true });
+    await expect(confirm).toBeVisible();
+    await expectNoticeClear(page, `${place}, ${width}px, confirming`);
+    await confirm.click();
+    await expect(grant).toBeVisible();
+  }
+}
+
+test("the read-only notice stays clear of the message box on a new chat", async ({ page }, testInfo) => {
+  test.slow();
+  const done = advanceFirstUse(
+    advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" }),
+    { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" },
+  );
+  await fixture(page, done);
+  await page.addInitScript(() => localStorage.setItem("cave:active-familiar", "nova"));
+  await page.goto("/?mode=chat");
+  if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole("button", { name: "New session", exact: true }).click();
+  await checkNoticeAtEveryWidth(page, "new-chat", testInfo);
+});
+
+test("the read-only notice stays clear of the message box in an open chat", async ({ page }, testInfo) => {
+  test.slow();
+  const state: FirstUseState = { version: 1, revision: 8, step: "complete", outcome: "plan", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, practice: { approvalHeld: true, stopped: true, retried: true, verified: true }, completedAt: "2026-11-11T12:00:00.000Z" };
+  await fixture(page, state);
+  const at = "2026-11-11T00:00:00.000Z";
+  const session = { id: "notice-thread", title: "Notice thread", familiarId: "nova", project_root: PROJECT.root, harness: "codex", status: "completed", hasLocalConversation: true, created_at: at, updated_at: at };
+  const turns = [{ id: "u-1", parentId: null, role: "user", text: "What is here?", createdAt: at }, { id: "a-1", parentId: "u-1", role: "assistant", text: "A small practice project.", createdAt: at }];
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [session] } }));
+  await page.route("**/api/chat/conversation/notice-thread**", (route) => route.fulfill({ json: { ok: true, conversation: { sessionId: session.id, familiarId: "nova", harness: "codex", title: session.title, activeLeafId: "a-1", turns, createdAt: at, updatedAt: at }, context: null } }));
+  await page.addInitScript(() => {
+    localStorage.setItem("cave:active-familiar", "nova");
+    localStorage.setItem("cave:chat-composer-controls:v1", JSON.stringify({ permissionMode: "read" }));
+  });
+  await page.goto("/?mode=chat#chat-notice-thread");
+  await expect(page.getByText("A small practice project.")).toBeVisible({ timeout: 30_000 });
+  await checkNoticeAtEveryWidth(page, "open-chat", testInfo);
+  if ((page.viewportSize()?.width ?? 1280) >= 600) return;
+  // With the keyboard up, the action strip comes between the notice and the
+  // box. A desktop browser can't raise the keyboard, so set what it sets.
+  const chat = page.locator(".cave-chat-linear");
+  await chat.evaluate((section) => section.setAttribute("data-keyboard-open", "true"));
+  const strip = chat.locator(".cave-mobile-action-strip");
+  await expect(strip).toBeVisible();
+  await expectNoticeClear(page, "open-chat, keyboard up");
+  const [notice, chips, tools] = await Promise.all([
+    chat.locator('[aria-label="Chat access"]').boundingBox(),
+    strip.locator("button").first().boundingBox(),
+    chat.locator(".cave-composer-tools-tab").first().boundingBox(),
+  ]);
+  expect(chips!.y, "the action strip starts below the notice").toBeGreaterThanOrEqual(notice!.y + notice!.height);
+  expect(tools!.y, "the Tools row starts below the action strip").toBeGreaterThanOrEqual(chips!.y + chips!.height);
 });
 
 test("Close keeps setup available and Hide turns off automatic setup on this browser", async ({ page }) => {
@@ -247,6 +379,47 @@ test("empty workspace setup hands off to Summon and waits for an explicit roster
   expect(posts).toBe(1);
 });
 
+// AGY is summonable on this host (#6855) and, like Grok, never offered for a
+// remote machine: Cave launches it directly, with no SSH launcher.
+test("a familiar is summoned onto the Antigravity CLI on this host, and AGY is not offered over SSH", { tag: "@canonical-checkbox" }, async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/harnesses**", (route) => route.fulfill({ json: { ok: true, harnesses: [
+    { id: "codex", label: "Codex", installed: true, chatSupported: true },
+    { id: "agy", label: "Antigravity CLI", installed: true, chatSupported: true, version: "1.5.27", availability: { state: "ready" } },
+  ] } }));
+  let created = false;
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/familiars**", route => {
+    if (route.request().method() === "POST") {
+      posts.push(route.request().postDataJSON().familiar);
+      created = true;
+      return route.fulfill({ json: { ok: true, id: "nova" } });
+    }
+    return route.fulfill({ json: { ok: true, familiars: created ? FAMILIARS : [] } });
+  });
+  await page.goto("/");
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("button", { name: "Summon a familiar" }).click();
+  const circle = page.getByRole("dialog", { name: "Summoning circle" });
+  await circle.getByRole("radio", { name: /A remote machine/ }).click();
+  await expect(circle.getByRole("radio", { name: /Codex/i })).toBeVisible();
+  await expect(circle.getByRole("radio", { name: /Antigravity CLI/ })).toHaveCount(0);
+  // A chosen vessel collapses into a summary; Change reopens the choice.
+  await circle.getByRole("button", { name: "Change vessel" }).click();
+  await circle.getByRole("radio", { name: /This Cave host/ }).click();
+  await circle.getByRole("radio", { name: /Antigravity CLI/ }).click();
+  const next = circle.getByRole("button", { name: "Continue" });
+  await next.click();
+  await circle.getByPlaceholder("e.g. Wren").fill("Nova");
+  await circle.getByPlaceholder("A short description of this familiar’s focus.").fill("Plan projects.");
+  await next.click();
+  await next.click();
+  await circle.getByRole("button", { name: "Summon", exact: true }).click();
+  await circle.getByRole("button", { name: "Done" }).click();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toMatchObject({ id: "nova", displayName: "Nova", harness: "agy" });
+});
+
 test("short setup retains the first failed request for Retry and Stop reaches cancellation", async ({ page }) => {
   const selected = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
   const state = advanceFirstUse(selected, { kind: "finish-setup", defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" }, permissionMode: "read" });
@@ -365,10 +538,14 @@ test("the reviewed familiar is restored into the global Chat filter", async ({ p
   await fixture(page, state);
   await page.goto("/?mode=chat");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cave:workspace:familiar-filter:v1"))).toBe(JSON.stringify(["nova"]));
-  const filter = await openChatFilter(page);
-  await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
-  await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
-  await filter.close();
+  if (familiarColumnShown(page)) {
+    await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  } else {
+    const filter = await openChatFilter(page);
+    await expect(filter.controls.getByRole("button", { name: /^Switch project:/ })).toHaveCount(0);
+    await expect(filter.controls.getByRole("button", { name: "Switch familiar — current: Nova", exact: true })).toBeVisible();
+    await filter.close();
+  }
 });
 
 test("revoked defaults require repair and preserve their stable identities", async ({ page }) => {
@@ -427,6 +604,31 @@ test("an unavailable runtime has a repair action and cannot finish default confi
   await expect(guide.getByRole("button", { name: "Open setup", exact: true })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
   expect(f.getState().completedAt).toBeNull();
+});
+
+test("an unavailable Antigravity CLI assistant is sent to its Settings page, not generic setup (#6857)", async ({ page }) => {
+  let state = advanceFirstUse(createQuickStartState(), { kind: "choose-assistant", familiarId: "nova" });
+  state = { ...state, defaults: { projectId: PROJECT.id, familiarIds: ["nova"], actingFamiliarId: "nova" } };
+  const f = await fixture(page, state);
+  // Registered after the fixture, so it answers first: the assistant runs on AGY, which isn't ready.
+  await page.route("**/api/onboarding/journey?runtimeFamiliarId=*", (route) => route.fulfill({ json: { ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "local", state: "unavailable" } } }));
+  await page.route("**/api/runtimes/agy", (route) => route.fulfill({ json: { ok: true, status: {
+    installed: true, source: "homebrew", version: "1.5.27", minimumVersion: "1.5.22", belowFloor: false, signIn: "signed-out",
+    canInstall: false, canUpdate: true, manualCommand: "brew upgrade --cask antigravity-cli", guidance: "Installed with Homebrew, which keeps it up to date.",
+  } } }));
+  await page.goto("/?mode=home");
+  await page.getByRole("button", { name: "Continue setup", exact: true }).click();
+  const guide = page.getByRole("dialog", { name: "Get started with Cave" });
+  await guide.getByRole("radio", { name: /^Read Explore files/ }).check();
+  await expect(guide.getByRole("alert").filter({ hasText: "The Antigravity CLI isn’t ready for this assistant. Install it, update it or sign in from Settings." })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Open setup", exact: true })).toHaveCount(0);
+  await expect(guide.getByRole("button", { name: "Continue with Read", exact: true })).toBeDisabled();
+  expect(f.getState().completedAt).toBeNull();
+  await guide.getByRole("button", { name: "Open Antigravity CLI settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings#agy$/);
+  const settings = page.getByRole("group", { name: "Install and sign-in", exact: true });
+  await expect(settings.getByRole("status").filter({ hasText: "Version 1.5.27 · signed out" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Sign in to Antigravity CLI" })).toBeVisible();
 });
 
 test("Tasks opens the introduction before a task launch can mutate or execute", async ({ page }) => {
@@ -604,12 +806,12 @@ test(`${destination} keeps an unavailable explicit launch for review and explici
   const request = { familiarId: "nova", projectRoot: "/synthetic/deleted", initialPrompt: "Retain this exact brief", destination };
   await page.addInitScript((request) => sessionStorage.setItem("cave:pending-agents-new-chat", JSON.stringify(request)), request);
   await page.goto("/?mode=home");
-  const repair = page.getByRole("region", { name: "Pending chat needs review", exact: true });
+  const repair = page.getByRole("region", { name: "Chat waiting to start", exact: true });
   await expect(repair).toContainText("no longer available");
   await expect(repair).toContainText(request.initialPrompt);
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("cave:pending-agents-new-chat") ?? "null"))).toMatchObject(request);
   expect(f.sends).toEqual([]);
-  await repair.getByRole("button", { name: "Use saved default context for this brief", exact: true }).click();
+  await repair.getByRole("button", { name: /^Use Nova in / }).click();
   await expect.poll(() => f.sends.length).toBe(1);
   expect(f.sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECT.root, prompt: request.initialPrompt });
 });
@@ -634,7 +836,8 @@ test("Enhance prompt and Enhance tasks open the introduction without calling a m
   expect(f.sends).toEqual([]);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await page.goto("/?mode=board");
-    await page.getByRole("button", { name: /Enhance every open task/ }).click();
+    // Desktop names it in the Tasks toolbar; narrower windows keep the top bar's button.
+    await page.getByRole("button", { name: /^Enhance (tasks|every open task)/ }).filter({ visible: true }).first().click();
     await expect(guide).toBeVisible();
   }
   expect(enrichRequests).toBe(0);
@@ -852,6 +1055,11 @@ test("a completed bound chat keeps its transcript space and opens guidance from 
   await guidanceMenu.click();
   await expect(page.getByRole("menuitem", { name: "Working with familiars", exact: true })).toBeVisible();
   await page.screenshot({ animations: "disabled", path: `artifacts/issue-6458/approval-guidance-menu-${test.info().project.name}.png` });
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    // Delete is the menu's last item, after guidance and any coven list (#6927).
+    const items = page.locator('[role="menu"][aria-label="Chat options"] :is([role="menuitem"], [role="menuitemcheckbox"])');
+    await expect(items.last()).toHaveText(/^Delete chat…$/);
+  }
   await page.getByRole("menuitem", { name: "Working with familiars", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Get started with Cave" });
   await expect(guide).toBeVisible();

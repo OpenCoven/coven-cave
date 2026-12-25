@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("./chat-list.tsx", import.meta.url), "utf8");
-const styles = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const styles = [
+  readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFileSync(new URL("../styles/chat-list.css", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(
   source,

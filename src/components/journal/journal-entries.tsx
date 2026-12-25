@@ -538,7 +538,7 @@ export function JournalEntries({
     <div className="journal-list">
       <aside className="journal-list__rail" aria-label="Journal entries" data-collapsed={railCollapsed ? "true" : undefined}>
         {railCollapsed ? (
-          <CollapsedInnerRail ref={railToggleRef} label="Entries" action="Expand journal entries" controls={railContentId} onOpen={toggleRail} />
+          <CollapsedInnerRail ref={railToggleRef} action="Expand journal entries" controls={railContentId} onOpen={toggleRail} />
         ) : (
           <CovenButton
             ref={railToggleRef}

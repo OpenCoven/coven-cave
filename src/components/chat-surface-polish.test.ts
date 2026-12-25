@@ -22,11 +22,10 @@ test("chat-router zero-roster empty state leads with the Summoning Circle", () =
 // The right companion rail (which took suppressEmpty={mode === "chat"}) was
 // removed in favour of drag-to-split, so there is no rail to wire here anymore.
 
-test("chat-surface tab strip uses the shared Vercel-style Tabs component", () => {
+test("chat-surface has no section tablist once Chats is its only section (#6731)", () => {
   const src = read("./chat-surface.tsx");
-  // Tab visuals + ARIA now come from the shared component.
-  assert.match(src, /import \{ PageTabs \} from "@\/components\/ui\/tabs"/, "imports shared Tabs");
-  assert.match(src, /<PageTabs<FamiliarsScope>/, "renders shared Tabs for the scope strip");
+  assert.doesNotMatch(src, /@\/components\/ui\/tabs/, "the shared Tabs import is gone with the strip");
+  assert.doesNotMatch(src, /role="tablist"|role="tab"/, "and no hand-rolled tabs replace it");
 });
 
 test("shared Tabs component renders ARIA roles and the rounded 2px underline", () => {

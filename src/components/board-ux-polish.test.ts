@@ -174,21 +174,13 @@ assert.match(
   /e\.key === "Enter" && !e\.shiftKey[\s\S]*?requestSubmit\(\)/,
   "Enter submits the quick-add composer (Shift+Enter for a newline)",
 );
-assert.match(
-  kanban,
-  /groupBy === "familiar"[\s\S]*?familiarId: key === "__unassigned__" \? null : key/,
-  "quick-add inherits the swimlane's familiar so the card lands in the right lane",
-);
 assert.match(view, /onQuickAdd=\{quickAdd\}/, "BoardView wires the quick-add create path");
-assert.match(
-  view,
-  /familiarId: lane\.projectId \? null : \(lane\.familiarId !== undefined \? lane\.familiarId : \(activeFamiliarId \?\? null\)\)/,
-  "quick-add leaves project-lane tasks unassigned until their authorized familiar is selected",
-);
+assert.match(view, /familiarId: activeFamiliarId \?\? null,\s*sessionId: null,\s*projectId,/, "quick-add uses the active familiar, and the project when only one is showing");
+assert.match(kanban, /setComposerText\(\(text\) => text \|\| title\)/, "a refused quick-add gives the typed title back");
 
 // ── WIP limits per column (#3) ──
 assert.match(kanban, /wipLimits\?:\s*WipLimits/, "BoardKanban accepts WIP limits");
-assert.match(kanban, /const wipEnabled = groupBy === "status" && !!onSetWipLimit/, "WIP UI is scoped to status grouping where the count is the status total");
+assert.match(kanban, /const wipEnabled = !!onSetWipLimit/, "every column count is its status total, so WIP limits always apply");
 assert.match(kanban, /board-kanban-column--wip-over/, "an over-limit column gets a warning treatment");
 assert.match(kanban, /\{limit != null \? `\$\{count\}\/\$\{limit\}` : count\}/, "the badge shows count/limit when a limit is set");
 assert.match(styles, /\.board-kanban-column-count--over\s*\{[^}]*--color-danger/, "over-limit count badge turns danger");
@@ -292,8 +284,7 @@ assert.match(gantt, /data-card-id=\{row\.cardId\}/, "gantt rows carry data-card-
 // selection-aware, and a later selection must expand its own collapsed group
 // without un-sticking manual collapses.
 assert.match(table, /selectedGroupKey === "done" \? new Set<string>\(\) : new Set\(\["done"\]\)/, "the default 'done' collapse yields when the selection lives there (lazy init — no flash, nothing to race the view-switch scroll)");
-assert.match(table, /sel \? cardGroupKey\(sel, groupBy\) : null/, "the selection's group is derived through the same cardGroupKey the grouper uses");
-assert.match(table, /const key = cardGroupKey\(c, by\);/, "groupCards shares cardGroupKey — the two can never disagree on a card's group");
+assert.match(table, /sel \? sel\.status : null/, "the selection's group is its status, the key the grouper uses");
 assert.match(table, /\}, \[selectedGroupKey\]\);/, "the expand effect keys on the selection's group only — a manual collapse sticks until the selection moves");
 // ── cave-iote remainder: the view-switch scroll no-ops when the selection's
 // node doesn't exist in the freshly mounted view — reveal it, then retry once.
@@ -328,6 +319,18 @@ assert.match(
   view,
   /return patchCard\(id, patch\);\s*\n\s*\};\s*\n\s*const create/,
   "moveCardToStatus returns the patch promise so bulkMove's busy state waits for the batch",
+);
+
+// ───────── Touch sizing on the phone board (#6779) ─────────
+assert.match(
+  styles,
+  /\.board-card-stack__row-footer > \.ui-btn\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+  "Start and Open on a phone card take the touch target",
+);
+assert.match(
+  styles,
+  /@media \(max-width: 767px\), \(pointer: coarse\) \{[^@]*\.board-token-input\s*\{[^}]*height:\s*var\(--touch-target\)/,
+  "on touch the search input fills its 44px field, so a tap anywhere in the field lands on it",
 );
 
 console.log("board-ux-polish.test.ts: ok");

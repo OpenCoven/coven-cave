@@ -65,7 +65,7 @@ test("skill rows carry provenance: role grants first, then familiar, then global
   const data = derive();
   assert.deepEqual(
     data.skillRows.map((row) => `${row.sourceKind}:${row.id}`),
-    ["role:library", "role:pdf", "familiar:coven-sage", "global:library", "global:summarize"],
+    ["role:library", "role:pdf", "familiar:coven-sage", "global:library", "global:summarize", "global:manifest-only"],
   );
   // A role grant resolved against the local scan inherits its metadata…
   const granted = data.skillRows.find((row) => row.sourceKind === "role" && row.id === "library");
@@ -87,6 +87,9 @@ test("skillCount is the unique id set across rows AND the harness manifest", () 
   const data = derive();
   // library, pdf, coven-sage, summarize + manifest-only (manifest) = 5 unique.
   assert.equal(data.skillCount, 5);
+  // Every counted skill has a row, so the tab's badge and the page agree.
+  assert.equal(new Set(data.skillRows.map((row) => row.id)).size, data.skillCount);
+  assert.equal(data.skillRows.find((row) => row.id === "manifest-only").source, "runtime");
 });
 
 test("plugins split by kind against this familiar's harness manifest only", () => {

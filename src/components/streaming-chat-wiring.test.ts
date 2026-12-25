@@ -49,8 +49,20 @@ assert.match(
 );
 assert.match(
   main,
-  /visibleText: pending \? presentedProjection\.visible : visible/,
+  /visibleText: pending \? streamingVisibleText : visible/,
   "the shared model uses buffered visible prose live and exact visible prose settled",
+);
+// Live prose is the buffered projection, minus workflow-builder flow-ops
+// blocks, which render as cards beside it (#6821).
+assert.match(
+  main,
+  /const streamingVisibleText = streamingFlowOpsActive && streamingFlowOps\s*\? streamingFlowOps\.pieces[\s\S]{0,120}\s*: presentedProjection\.visible;/,
+  "live prose falls back to the buffered projection unchanged when no flow-ops block is present",
+);
+assert.match(
+  main,
+  /const streamingFlowOps = pending \? sliceFlowOpsBlocks\(presentedProjection\.visible\) : null;/,
+  "flow-ops blocks are sliced from the same buffered projection",
 );
 assert.match(
   main,
@@ -79,7 +91,7 @@ assert.match(
 );
 assert.match(
   main,
-  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?text=\{segment\.text\}[\s\S]*?<div key=\{segment\.key\} className="my-2">\{segment\.node\}<\/div>[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} \/>/,
+  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?text=\{segment\.text\}[\s\S]*?<div key=\{segment\.key\} className="my-2">\{segment\.node\}<\/div>[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} renderingFallback=\{settlingFallback\(visible\)\} \/>/,
   "settled rich turns preserve ordered cards while plain responses keep one decorated Markdown block",
 );
 const supplementary = main.match(
@@ -132,7 +144,10 @@ assert.match(
   /const retryResponse = turn\.error \? onRegenerate : undefined;[\s\S]*onRetryResponse=\{retryFromSkillRun\}[\s\S]*onRetry=\{retryFromSkillRun \? undefined : retryResponse\}/,
   "only failed turns expose Retry, with one action next to a failed skill when applicable",
 );
-assert.match(main, /canContinue=\{false\}/, "Main Chat does not claim unsupported continuation");
+// Continue sends a new message, and only for the chat's last reply once the
+// person has stopped it (#7104). chat-stopped-reply.test.ts holds the gate.
+assert.match(main, /canContinue=\{Boolean\(onContinue\)\}\s*onContinue=\{onContinue\}/, "Main Chat offers Continue only where the gate allows it");
+assert.match(main, /onContinue=\{canContinueStoppedReply\(allTurns, t, \{ busy, readOnly, saved \}\) \?/, "the gate decides which turn carries Continue");
 assert.match(
   main,
   /streamingModel\.committedText[\s\S]*copyText\(projectUiBlocksToReadable\(streamingModel\.committedText, \{ streaming: pending \}\)\)/,

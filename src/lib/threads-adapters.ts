@@ -37,9 +37,10 @@ import {
   type ThreadsEnvelope,
   type ThreadView,
   type WeaveListEntry,
+  type WeaveAuditView,
   type WeaveDetail,
 } from "./threads-read.ts";
-import { normalizeProposalTerminal, type ProposalTerminalReceipt } from "./proposal-terminal.ts";
+import { normalizeProposalTerminal, PROPOSAL_TERMINAL_EVENTS, type ProposalTerminalReceipt } from "./proposal-terminal.ts";
 import { normalizeProposal } from "./proposal-normalize.ts";
 
 export interface ThreadsReadAdapter {
@@ -49,6 +50,10 @@ export interface ThreadsReadAdapter {
   thread(id: string): Promise<ThreadsEnvelope<ThreadView>>;
   strands(threadId: string): Promise<ThreadsEnvelope<StrandView[]>>;
   audit(threadId: string, before?: number): Promise<ThreadsEnvelope<AuditEntryView[]>>;
+  /** First pages of several threads' audit, read together (#6750). */
+  auditMany(threadIds: string[]): Promise<Record<string, ThreadsEnvelope<AuditEntryView[]>>>;
+  /** Every thread of one weave, one request from the client (#6750). */
+  weaveAudit(weaveId: string): Promise<ThreadsEnvelope<WeaveAuditView>>;
   proposals(): Promise<ThreadsEnvelope<ProposalView[]>>;
   proposalOutcomes(): Promise<ThreadsEnvelope<ProposalTerminalReceipt[]>>;
   approve(proposalId: string, expectedRevision?: string, note?: string): Promise<ThreadsEnvelope<unknown>>;
@@ -56,6 +61,24 @@ export interface ThreadsReadAdapter {
 }
 
 const AUDIT_PAGE_SIZE = 200;
+
+/**
+ * A weave's audit in one envelope (#6750). The weave read decides which
+ * threads exist; if it is blocked, the audit is blocked with it rather than
+ * returning an empty batch that would read as "no lineage anywhere". The
+ * outer meta is the weave's; each thread's envelope keeps the audit store's.
+ */
+async function readWeaveAudit(
+  adapter: Pick<ThreadsReadAdapter, "weave" | "auditMany">,
+  weaveId: string,
+): Promise<ThreadsEnvelope<WeaveAuditView>> {
+  const weave = await adapter.weave(weaveId);
+  if (weave.blocked || !weave.data) {
+    return { data: null, meta: weave.meta, blocked: true, why: weave.why ?? "unparseable" };
+  }
+  const threads = await adapter.auditMany(weave.data.threads.map((thread) => thread.id));
+  return okEnvelope({ threads }, weave.meta);
+}
 
 function normalizeWeaveList(entries: RawWeaveEntry[], familiar?: string): WeaveListEntry[] {
   const normalized: WeaveListEntry[] = [];
@@ -381,6 +404,15 @@ export class FixturesThreadsAdapter implements ThreadsReadAdapter {
     return okEnvelope(page, this.meta(cursor, true));
   }
 
+  async auditMany(threadIds: string[]): Promise<Record<string, ThreadsEnvelope<AuditEntryView[]>>> {
+    const envelopes = await Promise.all(threadIds.map((id) => this.audit(id)));
+    return Object.fromEntries(threadIds.map((id, i) => [id, envelopes[i]!]));
+  }
+
+  async weaveAudit(weaveId: string): Promise<ThreadsEnvelope<WeaveAuditView>> {
+    return readWeaveAudit(this, weaveId);
+  }
+
   async proposalOutcomes(): Promise<ThreadsEnvelope<ProposalTerminalReceipt[]>> {
     return blockedEnvelope("no-fixture", this.meta("terminal:fixtures-unavailable", false));
   }
@@ -590,6 +622,49 @@ export class DaemonThreadsAdapter implements ThreadsReadAdapter {
     }
   }
 
+  /**
+   * Several threads' first audit pages over one read-only connection (#6750),
+   * instead of one open per thread. Each thread still gets its own envelope;
+   * a store that can't be read blocks every one of them, by name.
+   */
+  async auditMany(threadIds: string[]): Promise<Record<string, ThreadsEnvelope<AuditEntryView[]>>> {
+    const blockAll = (cursor: string) =>
+      Object.fromEntries(
+        threadIds.map((id) => [id, blockedEnvelope<AuditEntryView[]>("no-audit-store", this.meta(cursor, false))]),
+      );
+    const dbPath = path.join(/* turbopackIgnore: true */ this.home, "coven.sqlite3");
+    if (!existsSync(/* turbopackIgnore: true */ dbPath)) return blockAll("ward_audit:absent");
+    try {
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const cursorRow = db.prepare("SELECT COALESCE(MAX(id), 0) AS max_id FROM ward_audit").get() as
+          | { max_id: number | bigint }
+          | undefined;
+        const cursor = `ward_audit:${Number(cursorRow?.max_id ?? 0)}`;
+        const stmt = db.prepare("SELECT * FROM ward_audit WHERE thread_id = ? ORDER BY id DESC LIMIT ?");
+        const result: Record<string, ThreadsEnvelope<AuditEntryView[]>> = {};
+        for (const threadId of threadIds) {
+          const rows: AuditEntryView[] = [];
+          for (const raw of stmt.all(threadId, AUDIT_PAGE_SIZE) as Record<string, unknown>[]) {
+            const row = normalizeAuditRow(raw);
+            if (row) rows.push(row);
+          }
+          result[threadId] = okEnvelope(rows, this.meta(cursor, true));
+        }
+        return result;
+      } finally {
+        db.close();
+      }
+    } catch {
+      return blockAll("ward_audit:unreadable");
+    }
+  }
+
+  async weaveAudit(weaveId: string): Promise<ThreadsEnvelope<WeaveAuditView>> {
+    return readWeaveAudit(this, weaveId);
+  }
+
   private async proposalSummaries(): Promise<{ source: ProposalSummarySource; cursor: string }> {
     const byId = new Map<string, unknown>();
     let total = 0;
@@ -637,14 +712,17 @@ export class DaemonThreadsAdapter implements ThreadsReadAdapter {
       const db = new DatabaseSync(dbPath, { readOnly: true });
       try {
         // Check uniqueness across the whole audit, not just the display page.
+        // The detail cap covers an owner rationale of 4096 control-character
+        // bytes, each escaped to six JSON characters, plus the attestation.
+        const terminalEvents = PROPOSAL_TERMINAL_EVENTS.map((event) => `'${event}'`).join(", ");
         const rows = db.prepare(`WITH recent AS MATERIALIZED (
-          SELECT id, proposal_id, event_type, substr(detail, 1, 16384) AS detail, decided_at
-          FROM ward_audit WHERE event_type IN ('proposal_approved', 'proposal_rejected', 'proposal_vetoed')
+          SELECT id, proposal_id, event_type, substr(detail, 1, 32768) AS detail, approver, decided_at
+          FROM ward_audit WHERE event_type IN (${terminalEvents})
           ORDER BY id DESC LIMIT 50
         ), counts AS MATERIALIZED (
           SELECT proposal_id, COUNT(*) AS terminal_count FROM ward_audit
           WHERE proposal_id IN (SELECT proposal_id FROM recent)
-            AND event_type IN ('proposal_approved', 'proposal_rejected', 'proposal_vetoed')
+            AND event_type IN (${terminalEvents})
           GROUP BY proposal_id
         ) SELECT recent.*, counts.terminal_count FROM recent
           LEFT JOIN counts USING (proposal_id) ORDER BY recent.id DESC`).all();

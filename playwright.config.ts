@@ -32,16 +32,19 @@ const streamPerformance = process.env.CAVE_STREAM_PERFORMANCE === "1";
 const shellPerformance = process.env.CAVE_SHELL_PERFORMANCE === "1";
 const doctorPerformance = process.env.CAVE_DOCTOR_PERFORMANCE === "1";
 const soakPerformance = process.env.CAVE_SOAK_PERFORMANCE === "1";
-const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance;
+const journeyPerformance = process.env.CAVE_JOURNEY_PERFORMANCE === "1";
+const browserPerformance = streamPerformance || shellPerformance || doctorPerformance || soakPerformance || journeyPerformance;
 const performanceStateRoot = streamPerformance
   ? process.env.CAVE_STREAM_STATE_ROOT
   : shellPerformance
     ? process.env.CAVE_SHELL_STATE_ROOT
     : doctorPerformance
       ? process.env.CAVE_DOCTOR_STATE_ROOT
-      : process.env.CAVE_SOAK_STATE_ROOT;
+      : journeyPerformance
+        ? process.env.CAVE_JOURNEY_STATE_ROOT
+        : process.env.CAVE_SOAK_STATE_ROOT;
 if (browserPerformance && (!performanceStateRoot || !isAbsolute(performanceStateRoot) || !existsSync(performanceStateRoot))) {
-  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor or pnpm performance:soak for isolated state");
+  throw new Error("Run the browser performance gates with pnpm performance:stream, pnpm performance:shell, pnpm performance:doctor, pnpm performance:soak or pnpm performance:journeys for isolated state");
 }
 // The soak lane's duration is its only input (#6347). The launcher validates
 // it; a direct spec invocation is refused here rather than after the build.
@@ -52,11 +55,16 @@ if (soakPerformance && (!Number.isInteger(soakMinutes)
 }
 const fixtureTmpRoot = browserPerformance ? performanceStateRoot! : tmpdir();
 const productionE2E = !!process.env.CI || browserPerformance;
+// Multi-shard CI workflows build `.next/standalone` once and pass
+// `CAVE_E2E_SKIP_BUILD=1` to shards that already extracted that artifact.
+const reusePrebuiltE2E = productionE2E && process.env.CAVE_E2E_SKIP_BUILD === "1";
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const E2E_RUN_ID = randomUUID();
 const E2E_PROJECTS_PATH = join(fixtureTmpRoot, `cave-e2e-projects-${E2E_RUN_ID}.json`);
 const E2E_QUEUE_PROJECT_PATH = join(fixtureTmpRoot, `cave-e2e-queue-project-${E2E_RUN_ID}.json`);
 const E2E_PROJECT_PERMISSIONS_PATH = join(fixtureTmpRoot, `cave-e2e-project-permissions-${E2E_RUN_ID}.json`);
+const fixtureUserHome = browserPerformance ? join(fixtureTmpRoot, "home") : join(fixtureTmpRoot, `cave-e2e-home-${E2E_RUN_ID}`);
+if (!browserPerformance) mkdirSync(join(fixtureUserHome, ".coven"), { recursive: true });
 const E2E_COVEN_HOME = join(fixtureTmpRoot, `cave-e2e-coven-${E2E_RUN_ID}`);
 const E2E_CAVE_HOME = join(fixtureTmpRoot, `cave-e2e-cave-${E2E_RUN_ID}`);
 const E2E_COVEN_SOCKET = join(fixtureTmpRoot, `cave-e2e-socket-${E2E_RUN_ID}.sock`);
@@ -66,6 +74,11 @@ const E2E_AGENTIC_RECOMMENDATIONS =
   process.env.NEXT_PUBLIC_CAVE_AGENTIC_RECOMMENDATIONS ?? "false";
 
 const PERSISTED_SCREEN_SCALE_TEST = /persisted screen magnification scales the app without window scroll$/;
+// Every `*-charts` spec runs on the phone projects as well (#6738): a chart
+// moved onto the chart base has to be shown readable at phone width on the
+// surface that draws it. Kept apart from MOBILE_SURFACE_SPECS, so a new chart
+// spec needs no edit to that list.
+const CHART_SURFACE_SPECS = /[a-z-]+-charts\.spec\.ts/;
 // #6521: composer pre-fill rows must pass in WebKit too (the macOS app runs
 // in WKWebView, whose undo grouping differs from Chromium's).
 const COMPOSER_PREFILL_TESTS = /pre-fill into|undo no longer restores the earlier draft/;
@@ -86,14 +99,29 @@ const MOBILE_FOUNDATIONS_SPEC = /mobile\/foundations\.spec\.ts/;
 // must work in the phone composer as well as on desktop.
 // project-folder-confirm joins too (#6560): Chat's Confirm folder action must
 // stay reachable in the wrapped error strip at phone width.
+// chat-error-card joins too (#7062): the failure card must line up with the
+// phone composer and keep full-size touch targets.
 // chart-gallery joins too (#6733): every chart variant has to fit a 390px
 // viewport without sideways scrolling, and the phone projects are the only
 // ones that measure it.
 // familiar-runtime-charts joins too (#6735): the runtime performance charts
 // draw model names and figures in SVG, which does not wrap or clip itself, so
-// they are measured at phone width as well.
+// they are measured at phone width as well. familiar-stat-band-charts joins
+// for the same page's pulse chart and trust ring, which sit in the narrowest
+// tiles the page has.
+// projects-page joins too (#6811): the Projects page folds its columns by
+// its own width, which only a phone-width run can measure.
+// chat-archive-restore joins too (#7104): finding and restoring an archived
+// chat has to work with a finger as well as a mouse.
+// chat-model-replaced joins too (#7192): the notice sits right above the phone
+// message box, and its buttons have to stay reachable there.
+// interface-polish joins too (#7195): the squeezed header, clipped titles and
+// small targets it guards only exist at phone width.
+// chat-terminal, chat-files and chat-commit join too (#7104): the terminal must
+// leave the phone message box usable, and a file's change and a commit's
+// confirmation have to be readable and reachable there.
 const MOBILE_SURFACE_SPECS =
-  /(?:mobile\/.*|chart-gallery|familiar-runtime-charts|canvas-viewport|right-chat-panel|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh)\.spec\.ts/;
+  /(?:mobile\/.*|projects-page|project-settings|chat-local-preview|composer-markdown-live|familiar-studio-layout|quiet-primary-buttons|new-chat-page|chart-gallery|familiar-runtime-charts|familiar-stat-band-charts|canvas-viewport|main-chat-handoff|inbox-toast-chrome-clearance|composer-environment-popover|history-state-restore|nav-history-order|chat-access-escape|chat-first-workspace|first-use-journey|private-state-access|chat-stops|chat-error-card|chat-model-replaced|marketplace-logos|marketplace-knowledge-pack|project-folder-confirm|signal-sweep-recovery|canonical-ui-consumer|marketplace-skill-builder|canonical-role-controls|weaves-controls|canonical-switch|canonical-file-picker|board-github-identity|x-publish-recovery|familiar-heal-cards|report-refresh|new-chat-launch|familiar-attachments|chat-archive-restore|interface-polish|familiar-tabs|chat-terminal|chat-files|chat-commit|chat-labels|chat-speed|chat-tool-clarity)\.spec\.ts/;
 // Not a `.spec.ts`, so no ordinary project's testMatch picks it up.
 const WARMUP_SETUP = /warmup\.setup\.ts/;
 
@@ -142,6 +170,18 @@ writeFileSync(E2E_QUEUE_PROJECT_PATH, JSON.stringify({ version: 1, projectId: "e
 // Seed real durable progress rather than adding a production test bypass.
 mkdirSync(E2E_CAVE_HOME, { recursive: true });
 const firstFamiliarGate = process.env.CAVE_FIRST_FAMILIAR_E2E === "1";
+// The pull-request suite runs desktop Chromium, the targeted WebKit/iPhone
+// projects and only the chart specs on Pixel 5 and iPhone 13, so a chart PR
+// still proves phone-width readability (#6738). The full phone projects run
+// nightly, at release candidate and with the ci:full label (#6804), and when
+// a pull request runs just the specs it changed (#6822). Unset keeps every
+// project whole.
+const phoneProjectsSetting = process.env.CAVE_E2E_PHONE_PROJECTS ?? "true";
+if (phoneProjectsSetting !== "true" && phoneProjectsSetting !== "false") {
+  throw new Error(`CAVE_E2E_PHONE_PROJECTS must be "true" or "false", got ${JSON.stringify(phoneProjectsSetting)}`);
+}
+const FULL_PHONE_PROJECTS = new Set(["pixel-5", "iphone-13"]);
+const narrowPhoneProjects = phoneProjectsSetting === "false";
 if (!firstFamiliarGate) writeFileSync(join(E2E_CAVE_HOME, "first-use.json"), JSON.stringify({
   version: 1, revision: 8, step: "complete", outcome: "plan",
   defaults: { projectId: "e2e-project", familiarIds: ["nova"], actingFamiliarId: "nova" },
@@ -158,8 +198,10 @@ export default defineConfig({
   // the 6 s ceiling plus the route's termination grace (about 12 minutes); the
   // stream gate's two patterns fit its original 20 minutes; the soak lane runs
   // for its requested minutes after the build (#6347).
+  // The journey gate runs twelve journey-viewport pairs of ten trials each.
   globalTimeout: soakPerformance
     ? (soakMinutes + 35) * 60_000
+    : journeyPerformance ? 90 * 60_000
     : shellPerformance || doctorPerformance ? 35 * 60_000 : streamPerformance ? 20 * 60_000 : undefined,
   forbidOnly: !!process.env.CI,
   // Retry once everywhere: the dev server compiles routes on first hit, so under
@@ -195,7 +237,7 @@ export default defineConfig({
       authorization: `Bearer ${E2E_MOBILE_ACCESS_FIXTURE}`,
     },
   },
-  projects: [
+  projects: ([
     // Canonical preferences are process-wide rather than browser-origin state.
     // Run the one mutating persistence case in an explicit chain, restore its
     // prior value, then release the normal fully-parallel projects. This keeps
@@ -334,35 +376,35 @@ export default defineConfig({
     {
       name: "pixel-5",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["Pixel 5"] },
     },
     {
       name: "iphone-13",
       dependencies: ["preferences-iphone-13"],
-      testMatch: MOBILE_SURFACE_SPECS,
+      testMatch: [MOBILE_SURFACE_SPECS, CHART_SURFACE_SPECS],
       grepInvert: PERSISTED_SCREEN_SCALE_TEST,
       use: { ...devices["iPhone 13"] },
     },
     {
-      // Tablet-width project for the right Chat drawer's non-full-bleed case
-      // (cave-4snk9): pixel-5 (393px) and iphone-13 (390px) are the only
-      // mobile projects and both are full-bleed (≤480px), so no project
-      // exercised the right-chat backdrop at a width where the pointer path
-      // exists. iPad Mini is 768×1024 — the drawer is capped at 480px and
-      // the backdrop is genuinely reachable along the left edge. Scoped to
-      // right-chat-panel.spec.ts only: the rest of tests/mobile/ was written
-      // for phone widths and must keep running on the phone projects alone.
+      // Keep a tablet-width check for upgrades from the former Chat drawer.
       name: "tablet",
       dependencies: ["preferences-iphone-13"],
-      testMatch: /right-chat-panel\.spec\.ts/,
+      testMatch: /main-chat-handoff\.spec\.ts/,
+      grep: /@canonical-chat-handoff/,
       use: { ...devices["iPad Mini"] },
     },
-  ],
+  ]).map((project) =>
+    narrowPhoneProjects && FULL_PHONE_PROJECTS.has(project.name)
+      ? { ...project, testMatch: CHART_SURFACE_SPECS }
+      : project,
+  ),
   webServer: {
     command: productionE2E
-      ? `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`
+      ? reusePrebuiltE2E
+        ? `node scripts/start-playwright-production.mjs ${PORT}`
+        : `pnpm build && node scripts/start-playwright-production.mjs ${PORT}`
       : `pnpm exec next dev -H 127.0.0.1 -p ${PORT}`,
     url: BASE_URL,
     stdout: productionE2E ? "pipe" : "ignore",
@@ -376,9 +418,9 @@ export default defineConfig({
     // to an arbitrary server that may be using the developer's real ~/.coven.
     reuseExistingServer: false,
     env: {
+      HOME: fixtureUserHome,
+      USERPROFILE: fixtureUserHome,
       ...(browserPerformance ? {
-        HOME: join(fixtureTmpRoot, "home"),
-        USERPROFILE: join(fixtureTmpRoot, "home"),
         XDG_CONFIG_HOME: join(fixtureTmpRoot, "config"),
         XDG_CACHE_HOME: join(fixtureTmpRoot, "cache"),
         XDG_DATA_HOME: join(fixtureTmpRoot, "data"),

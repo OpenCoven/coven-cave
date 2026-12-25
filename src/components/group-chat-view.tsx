@@ -27,6 +27,7 @@ import {
 import { Icon } from "@/lib/icon";
 import { extractNextPaths } from "@/lib/next-paths";
 import { createAttentionSafeTextAccumulator } from "@/lib/chat-attention-stream";
+import { createChunkCoalescer } from "@/lib/chunk-coalescer";
 import { createCanonicalResponseBuffer } from "@/lib/canonical-response-buffer";
 import { Button } from "@/components/ui/button";
 import { DisclosurePanel } from "@/components/ui/disclosure";
@@ -188,6 +189,115 @@ function CovenMentionPills({
 
 const EMPTY_FAMILIAR_IDS: readonly string[] = [];
 
+async function safeListSharedGroups(
+  signal: AbortSignal,
+): Promise<{ ok: true; rooms: Awaited<ReturnType<typeof listSharedGroups>> } | { ok: false; error: unknown }> {
+  try {
+    return { ok: true, rooms: await listSharedGroups(signal) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+async function safeSaveSharedGroup(
+  group: CovenGroup,
+  revision: number | null,
+): Promise<{ ok: true; revision: number } | { ok: false; error: unknown }> {
+  try {
+    const result = await saveSharedGroup(group, revision);
+    return { ok: true, revision: result.revision };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+function removeStoredGroupTranscript(id: string): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(`cave:group-chat:transcript:${id}`);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function patchFamiliarHarnessRequest(
+  familiarId: string,
+  runtime: string,
+): Promise<{ ok: true } | { ok: false; status?: number }> {
+  try {
+    const res = await fetch("/api/config", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        familiars: {
+          [familiarId]: {
+            harness: runtime,
+            model: modelForRuntimeSwitch(runtime),
+          },
+        },
+      }),
+    });
+    return res.ok ? { ok: true } : { ok: false, status: res.status };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function streamGroupReplyRequest(params: {
+  body: Record<string, unknown>;
+  signal: AbortSignal;
+  onEvent: (ev: ReturnType<typeof parseSseBuffer>["events"][number]) => Promise<void>;
+}): Promise<{ ok: true } | { ok: false; kind: "http"; message: string } | { ok: false; kind: "exception"; aborted: boolean; readingReply: boolean; message: string }> {
+  let readingReply = false;
+  try {
+    const res = await fetch("/api/chat/send", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(params.body),
+      signal: params.signal,
+    });
+    if (!res.ok || !res.body) {
+      const failure = !res.ok ? await res.json().catch(() => null) : null;
+      const message = typeof failure?.error === "string" ? failure.error : `Request failed (${res.status}).`;
+      return { ok: false, kind: "http", message };
+    }
+    readingReply = true;
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const { events, rest } = parseSseBuffer(buffer);
+      buffer = rest;
+      for (const ev of events) {
+        await params.onEvent(ev);
+      }
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      kind: "exception",
+      aborted: (err as Error)?.name === "AbortError",
+      readingReply,
+      message: (err as Error)?.message ?? "send failed",
+    };
+  }
+}
+
+async function safeLoadSharedGroup(
+  id: string,
+  signal: AbortSignal,
+): Promise<{ ok: true; room: Awaited<ReturnType<typeof loadSharedGroup>> } | { ok: false; error: unknown }> {
+  try {
+    return { ok: true, room: await loadSharedGroup(id, signal) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted, onOpenUrl, onDebugSession }: Props) {
   const profileSnapshot = useUserProfile();
   const operatorDisplayName = userDisplayName(profileSnapshot?.profile);
@@ -241,6 +351,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   const pauseReleaseRef = useRef<(() => void) | null>(null);
   const stopAllRef = useRef(false);
   const activeRunsRef = useRef(new Map<string, ActiveGroupReplyRun>());
+  const stopScopeRunsRef = useRef<((scopeId: number, opts?: { quiet: boolean }) => Promise<unknown>) | null>(null);
   const runScopeRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // Intent-based follow (cave-o8si): scrolling up releases the stick, and only
@@ -259,7 +370,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   // Picker-confirmed token spans stay complete while the user continues
   // ordinary prose. This is autocomplete state only; visible text remains
   // authoritative.
-  const draftTargetsByRoom = useRef(new Map<string, MentionableFamiliar[]>());
+  const [draftTargetsByRoom, setDraftTargetsByRoom] = useState<Record<string, MentionableFamiliar[]>>({});
   const completedMentionsRef = useRef<MentionCompletion[]>([]);
   const sharedGroupIds = useRef(new Set<string>());
   const sharedRevisions = useRef(new Map<string, number>());
@@ -267,16 +378,13 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
   const sharedSupport = useRef<"unknown" | "available" | "local-only">("unknown");
   const [sharedRoomError, setSharedRoomError] = useState<string | null>(null);
   const groupsRef = useRef<CovenGroup[]>(groups);
-  groupsRef.current = groups;
   // Live mirror of the transcript so retry can read the answered user turn
   // without re-creating its callback on every streaming token.
   const transcriptRef = useRef<GroupTurn[]>(transcript);
-  transcriptRef.current = transcript;
   // Per-coven composer drafts: text typed for one coven must not silently
   // become a pending message to another on switch. Stashed by the swap
   // effect (in-memory only — a draft is not precious enough to persist).
   const draftRef = useRef(draft);
-  draftRef.current = draft;
   const draftsByGroupRef = useRef(new Map<string, string>());
   const completedMentionsByGroupRef = useRef(
     new Map<string, MentionCompletion[]>(),
@@ -333,11 +441,17 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
           ? "No project is accessible to every familiar in this coven."
           : "Choose a project every familiar in this coven can access.";
   const activeGroupRef = useRef<CovenGroup | null>(activeGroup);
-  activeGroupRef.current = activeGroup;
   const currentFamiliarsRef = useRef(byId);
-  currentFamiliarsRef.current = byId;
   const currentProjectRef = useRef(selectedGroupProject);
-  currentProjectRef.current = projectLaunchReady ? selectedGroupProject : null;
+  const launchableGroupProject = projectLaunchReady ? selectedGroupProject : null;
+  useEffect(() => {
+    groupsRef.current = groups;
+    transcriptRef.current = transcript;
+    draftRef.current = draft;
+    activeGroupRef.current = activeGroup;
+    currentFamiliarsRef.current = byId;
+    currentProjectRef.current = launchableGroupProject;
+  });
 
   // --- load persisted groups once -----------------------------------------
   useEffect(() => {
@@ -355,7 +469,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
 
   useEffect(() => {
     const controller = new AbortController();
-    let timer: number;
+    const timerState: { id: number | undefined } = { id: undefined };
     // A reader whose access was removed clears the room and stops its own
     // streams for it (#6700). Moving the run scope on makes every late stream
     // event a no-op, so nothing can put the cleared transcript back.
@@ -372,69 +486,120 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       }
       setTranscript([]);
     }
-    async function refresh() {
-      try {
-        const rooms = await listSharedGroups(controller.signal);
-        if (controller.signal.aborted) return;
-        sharedSupport.current = "available";
-        for (const entry of rooms) {
-          sharedGroupIds.current.add(entry.group.id);
-          if (!sharedWrites.current.has(entry.group.id) &&
-              (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) {
-            sharedRevisions.current.set(entry.group.id, entry.revision);
-          }
-        }
-        rememberSharedGroups(sharedGroupIds.current);
-        setGroups(previous => {
-          const next = previous.filter(group =>
-            !sharedGroupIds.current.has(group.id) || sharedWrites.current.has(group.id) ||
-            rooms.some(entry => entry.group.id === group.id && (sharedRevisions.current.get(group.id) ?? 0) > entry.revision));
-          for (const entry of rooms) {
-            if (!sharedWrites.current.has(entry.group.id) &&
-                (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) next.push(entry.group);
-          }
-          return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
-        });
-        if (!activeId) {
-          if (rooms[0]) setActiveId(current => current ?? rooms[0].group.id);
-          return;
-        }
-        if (!sharedGroupIds.current.has(activeId) || sharedWrites.current.has(activeId)) return;
-        if (!rooms.some(entry => entry.group.id === activeId)) {
-          dropDeniedRoom(activeId);
-          setSharedRoomError("Chat access changed. Choose another room or check project access.");
-          return;
-        }
-        const room = await loadSharedGroup(activeId, controller.signal);
-        if (controller.signal.aborted || transcriptOwnerRef.current !== activeId ||
-            (sharedRevisions.current.get(activeId) ?? 0) > room.revision) return;
-        setSharedRoomError(null);
-        if (abortRef.current) return;
-        setTranscript(previous => JSON.stringify(previous) === JSON.stringify(room.transcript) ? previous : room.transcript);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        if (error instanceof SharedGroupError && error.status === 403 && (!activeId || !sharedGroupIds.current.has(activeId))) {
-          sharedSupport.current = "local-only";
-        }
-        if (activeId && sharedGroupIds.current.has(activeId)) {
-          const denied = error instanceof SharedGroupError && (error.status === 403 || error.status === 404);
-          if (denied) dropDeniedRoom(activeId);
-          else setTranscript([]);
-          setSharedRoomError(denied
-            ? "Chat access changed. Choose another room or check project access."
-            : "The room could not load. It will retry automatically.");
-        }
-      } finally {
-        if (!controller.signal.aborted && sharedSupport.current !== "local-only") {
-          timer = window.setTimeout(refresh, activeId ? 1_500 : 4_000);
+    const delayMs = activeId ? 1_500 : 4_000;
+    const handleSharedError = (error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof SharedGroupError && error.status === 403 && (!activeId || !sharedGroupIds.current.has(activeId))) {
+        sharedSupport.current = "local-only";
+      }
+      if (activeId && sharedGroupIds.current.has(activeId)) {
+        const denied = error instanceof SharedGroupError && (error.status === 403 || error.status === 404);
+        if (denied) dropDeniedRoom(activeId);
+        else setTranscript([]);
+        setSharedRoomError(denied
+          ? "Chat access changed. Choose another room or check project access."
+          : "The room could not load. It will retry automatically.");
+      }
+    };
+    let lastLoadedRoomRev: number | null = null;
+    const refreshOnce = async (): Promise<void> => {
+      const listResult = await safeListSharedGroups(controller.signal);
+      if (!listResult.ok) {
+        handleSharedError(listResult.error);
+        return;
+      }
+      const { rooms } = listResult;
+      if (controller.signal.aborted) return;
+      sharedSupport.current = "available";
+      for (const entry of rooms) {
+        sharedGroupIds.current.add(entry.group.id);
+        if (!sharedWrites.current.has(entry.group.id) &&
+            (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) {
+          sharedRevisions.current.set(entry.group.id, entry.revision);
         }
       }
+      rememberSharedGroups(sharedGroupIds.current);
+      setGroups(previous => {
+        const next = previous.filter(group =>
+          !sharedGroupIds.current.has(group.id) || sharedWrites.current.has(group.id) ||
+          rooms.some(entry => entry.group.id === group.id && (sharedRevisions.current.get(group.id) ?? 0) > entry.revision));
+        for (const entry of rooms) {
+          if (!sharedWrites.current.has(entry.group.id) &&
+              (sharedRevisions.current.get(entry.group.id) ?? 0) <= entry.revision) next.push(entry.group);
+        }
+        return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+      });
+      if (!activeId) {
+        if (rooms[0]) setActiveId(current => current ?? rooms[0].group.id);
+        return;
+      }
+      if (!sharedGroupIds.current.has(activeId) || sharedWrites.current.has(activeId)) return;
+      const activeEntry = rooms.find(entry => entry.group.id === activeId);
+      if (!activeEntry) {
+        dropDeniedRoom(activeId);
+        setSharedRoomError("Chat access changed. Choose another room or check project access.");
+        return;
+      }
+      // Skip fetching and JSON.stringify-diffing the full room transcript when
+      // the list revision confirms this room has not changed since our last load.
+      if (lastLoadedRoomRev !== null && activeEntry.revision === lastLoadedRoomRev) return;
+      const roomResult = await safeLoadSharedGroup(activeId, controller.signal);
+      if (!roomResult.ok) {
+        handleSharedError(roomResult.error);
+        return;
+      }
+      const { room } = roomResult;
+      if (controller.signal.aborted || transcriptOwnerRef.current !== activeId ||
+          (sharedRevisions.current.get(activeId) ?? 0) > room.revision) return;
+      lastLoadedRoomRev = room.revision;
+      setSharedRoomError(null);
+      if (abortRef.current) return;
+      setTranscript(previous => JSON.stringify(previous) === JSON.stringify(room.transcript) ? previous : room.transcript);
+    };
+    const isLocalOnly = () => sharedSupport.current === "local-only";
+    let wakeVisibility: (() => void) | null = null;
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden && wakeVisibility) {
+        const wake = wakeVisibility;
+        wakeVisibility = null;
+        wake();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
     }
+    const waitWhileHiddenOrDelay = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (typeof document !== "undefined" && document.hidden) {
+          wakeVisibility = resolve;
+          return;
+        }
+        timerState.id = window.setTimeout(resolve, delayMs);
+      });
+    const runLoop = async (): Promise<void> => {
+      while (!controller.signal.aborted && !isLocalOnly()) {
+        if (typeof document !== "undefined" && document.hidden) {
+          await waitWhileHiddenOrDelay();
+          continue;
+        }
+        await refreshOnce();
+        if (controller.signal.aborted || isLocalOnly()) break;
+        await waitWhileHiddenOrDelay();
+      }
+    };
     setSharedRoomError(null);
-    void refresh();
+    void runLoop();
     return () => {
       controller.abort();
-      window.clearTimeout(timer);
+      window.clearTimeout(timerState.id);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+      if (wakeVisibility) {
+        const wake = wakeVisibility;
+        wakeVisibility = null;
+        wake();
+      }
     };
   }, [activeId]);
 
@@ -460,7 +625,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     setPausePending(false);
     setFocusId(null);
     setQueuedDraft(null);
-    void stopScopeRuns(retiringScopeId, { quiet: false });
+    void stopScopeRunsRef.current?.(retiringScopeId, { quiet: false });
     // Persist the outgoing coven's tail before swapping — the pending record
     // carries ITS group id, so this can never write under the new coven's key.
     flushPendingSave();
@@ -523,7 +688,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     flushPendingSave();
     const retiringScopeId = runScopeRef.current;
     runScopeRef.current += 1;
-    void stopScopeRuns(retiringScopeId, { quiet: true });
+    void stopScopeRunsRef.current?.(retiringScopeId, { quiet: true });
   }, [flushPendingSave]);
 
   // --- autoscroll to newest, but only when the reader is already at the bottom
@@ -576,19 +741,19 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     if (!sharedGroupIds.current.has(group.id) && loadTranscript(group.id).length) return Promise.resolve();
     const previous = sharedWrites.current.get(group.id) ?? Promise.resolve();
     const writing = previous.catch(() => {}).then(async () => {
-      try {
-        const result = await saveSharedGroup(group, sharedRevisions.current.get(group.id) ?? null);
+      const result = await safeSaveSharedGroup(group, sharedRevisions.current.get(group.id) ?? null);
+      if (result.ok) {
         sharedRevisions.current.set(group.id, result.revision);
         sharedGroupIds.current.add(group.id);
         rememberSharedGroups(sharedGroupIds.current);
         saveGroups(groupsRef.current.filter(item => !sharedGroupIds.current.has(item.id)));
-      } catch (error) {
-        if (error instanceof SharedGroupError && error.status === 403 && !sharedGroupIds.current.has(group.id)) {
-          sharedSupport.current = "local-only";
-          return;
-        }
-        throw error;
+        return;
       }
+      if (result.error instanceof SharedGroupError && result.error.status === 403 && !sharedGroupIds.current.has(group.id)) {
+        sharedSupport.current = "local-only";
+        return;
+      }
+      throw result.error;
     });
     sharedWrites.current.set(group.id, writing);
     const release = () => {
@@ -723,18 +888,17 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       }
       draftsByGroupRef.current.delete(id);
       completedMentionsByGroupRef.current.delete(id);
-      draftTargetsByRoom.current.delete(id);
+      setDraftTargetsByRoom((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       if (draftOwnerRef.current === id) {
         draftOwnerRef.current = null;
         completedMentionsRef.current = [];
       }
-      if (typeof localStorage !== "undefined") {
-        try {
-          localStorage.removeItem(`cave:group-chat:transcript:${id}`);
-        } catch {
-          /* ignore */
-        }
-      }
+      removeStoredGroupTranscript(id);
       if (activeId === id) setActiveId(next[0]?.id ?? null);
     },
     [announce, persistGroups, activeId],
@@ -881,6 +1045,9 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       },
     });
   }
+  useEffect(() => {
+    stopScopeRunsRef.current = stopScopeRuns;
+  });
 
   /**
    * Stop exactly one familiar's turn (design proposal §8, "Stop <name>").
@@ -938,26 +1105,23 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
     return stopAllRef.current ? "stop" : "run";
   }, []);
 
-  const handleStopScope = useCallback(
-    (scope: CovenStopScope, currentReplyId: string | null) => {
-      if (scope === "pause") {
-        pauseRequestedRef.current = true;
-        setPausePending(true);
-        announce("Pausing after the current reply.");
-        return;
-      }
-      if (scope === "current") {
-        if (currentReplyId) void stopReplyRun(currentReplyId);
-        return;
-      }
-      stopAllRef.current = true;
-      // Release first: a held gate must wake up to see the stop rather than
-      // stranding the run in a pause nothing can now resolve.
-      releasePause();
-      void stopScopeRuns(runScopeRef.current);
-    },
-    [announce, releasePause, stopScopeRuns],
-  );
+  const handleStopScope = (scope: CovenStopScope, currentReplyId: string | null) => {
+    if (scope === "pause") {
+      pauseRequestedRef.current = true;
+      setPausePending(true);
+      announce("Pausing after the current reply.");
+      return;
+    }
+    if (scope === "current") {
+      if (currentReplyId) void stopReplyRun(currentReplyId);
+      return;
+    }
+    stopAllRef.current = true;
+    // Release first: a held gate must wake up to see the stop rather than
+    // stranding the run in a pause nothing can now resolve.
+    releasePause();
+    void stopScopeRuns(runScopeRef.current);
+  };
 
   // --- mode-aware group send ----------------------------------------------
   const streamOne = useCallback(
@@ -973,7 +1137,6 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       // reply state without waiting for React to render. Apply every update to both.
       let settled = reply;
       const replyRunId = reply.runId ?? newGroupReplyRunId();
-      let readingReply = false;
       const responseText = createCanonicalResponseBuffer(reply.text);
       const attentionText = createAttentionSafeTextAccumulator();
       const apply = (fn: (r: GroupReply) => GroupReply) => {
@@ -1000,89 +1163,86 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         );
         return settled;
       }
-      try {
-        apply(current => ({ ...current, runId: replyRunId }));
-        const res = await fetch("/api/chat/send", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            familiarId: reply.familiarId,
-            prompt,
-            sessionId: reply.sessionId,
-            projectRoot: project.root,
-            ...(project.access === "read" ? { permissionMode: "read" } : {}),
-            runId: replyRunId,
-            ...(sharedGroupIds.current.has(group.id) ? { groupRoomId: group.id } : {}),
-          }),
-          signal: AbortSignal.any([signal, replyController.signal]),
-        });
-        if (!res.ok || !res.body) {
-          const failure = !res.ok ? await res.json().catch(() => null) : null;
-          const message = typeof failure?.error === "string" ? failure.error : `Request failed (${res.status}).`;
-          apply((r) => applyGroupEvent(r, { kind: "error", message }));
-          return settled;
-        }
-        readingReply = true;
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const { events, rest } = parseSseBuffer(buffer);
-          buffer = rest;
-          for (const ev of events) {
-            if (ev.kind === "session") {
-              updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
-              if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
-            }
-            if (ev.kind === "done" && ev.sessionId) {
-              updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
-              if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
-            }
-            if (ev.kind === "done" && activeRun.stopRequested) {
-              const outcome = await readGroupStopOutcome(reply.familiarId, activeRun.sessionId, ev.persistedTurnId, signal);
-              apply(r => {
-                const terminal = applyGroupEvent(r, ev);
-                if (outcome === "finished") return terminal;
-                return { ...terminal, status: "error", outcome,
-                  error: outcome === "unknown" ? "Could not verify the outcome of the stop request." : undefined };
-              });
-            } else if (ev.kind === "assistant_chunk") {
-              const canonicalText = responseText.append(ev.text);
-              apply((r) => applyGroupEvent(r, {
-                kind: "assistant_replace", text: attentionText.replace(canonicalText),
-              }));
-            } else if (ev.kind === "assistant_replace") {
-              const canonicalText = responseText.replace(ev.text);
-              apply((r) => applyGroupEvent(r, {
-                kind: "assistant_replace", text: attentionText.replace(canonicalText),
-              }));
-            } else {
-              apply((r) => applyGroupEvent(r, ev));
-            }
+      apply(current => ({ ...current, runId: replyRunId }));
+      // Coalesce high-frequency SSE assistant_chunk commits at 40ms (matching
+      // ChatView) so broadcast mode with 3–5 concurrent familiars stays at
+      // <=25 React commits/sec per stream instead of 100–300 commits/sec.
+      let pendingAssistantText: string | null = null;
+      const chunkCoalescer = createChunkCoalescer({
+        flushMs: 40,
+        apply: () => {
+          if (pendingAssistantText === null) return;
+          const nextText = pendingAssistantText;
+          pendingAssistantText = null;
+          apply((r) => applyGroupEvent(r, { kind: "assistant_replace", text: nextText }));
+        },
+      });
+      const streamResult = await streamGroupReplyRequest({
+        body: {
+          familiarId: reply.familiarId,
+          prompt,
+          sessionId: reply.sessionId,
+          projectRoot: project.root,
+          ...(project.access === "read" ? { permissionMode: "read" } : {}),
+          runId: replyRunId,
+          ...(sharedGroupIds.current.has(group.id) ? { groupRoomId: group.id } : {}),
+        },
+        signal: AbortSignal.any([signal, replyController.signal]),
+        onEvent: async (ev) => {
+          if (ev.kind !== "assistant_chunk") {
+            chunkCoalescer.flush();
           }
-        }
+          if (ev.kind === "session") {
+            updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
+            if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
+          }
+          if (ev.kind === "done" && ev.sessionId) {
+            updateActiveGroupReplyRunSession(activeRunsRef.current, replyRunId, ev.sessionId);
+            if (scopeId === runScopeRef.current) recordSession(group.id, reply.familiarId, ev.sessionId);
+          }
+          if (ev.kind === "done" && activeRun.stopRequested) {
+            const outcome = await readGroupStopOutcome(reply.familiarId, activeRun.sessionId, ev.persistedTurnId, signal);
+            apply(r => {
+              const terminal = applyGroupEvent(r, ev);
+              if (outcome === "finished") return terminal;
+              return { ...terminal, status: "error", outcome,
+                error: outcome === "unknown" ? "Could not verify the outcome of the stop request." : undefined };
+            });
+          } else if (ev.kind === "assistant_chunk") {
+            const canonicalText = responseText.append(ev.text);
+            pendingAssistantText = attentionText.replace(canonicalText);
+            chunkCoalescer.push("1");
+          } else if (ev.kind === "assistant_replace") {
+            const canonicalText = responseText.replace(ev.text);
+            pendingAssistantText = null;
+            apply((r) => applyGroupEvent(r, {
+              kind: "assistant_replace", text: attentionText.replace(canonicalText),
+            }));
+          } else {
+            apply((r) => applyGroupEvent(r, ev));
+          }
+        },
+      });
+      chunkCoalescer.flush();
+      if (streamResult.ok) {
         apply((r) => replaceGroupReplyText(r, attentionText.terminal()));
         apply(closeGroupReplyStream);
-      } catch (err) {
-        const aborted = (err as Error)?.name === "AbortError";
+      } else if (streamResult.kind === "http") {
+        apply((r) => applyGroupEvent(r, { kind: "error", message: streamResult.message }));
+      } else {
         apply((r) => replaceGroupReplyText(r, attentionText.terminal()));
         apply((r) =>
-          aborted || readingReply ? closeGroupReplyStream(r)
-              : applyGroupEvent(r, { kind: "error", message: (err as Error)?.message ?? "send failed" }),
+          streamResult.aborted || streamResult.readingReply ? closeGroupReplyStream(r)
+              : applyGroupEvent(r, { kind: "error", message: streamResult.message }),
         );
-      } finally {
-        unregisterActiveGroupReplyRun(activeRunsRef.current, replyRunId);
       }
+      unregisterActiveGroupReplyRun(activeRunsRef.current, replyRunId);
       return settled;
     },
     [updateReply, recordSession],
   );
 
-  const broadcast = useCallback(
-    async (rawText: string, explicitTargetFamiliarIds?: string[], queued = false) => {
+  const broadcast = async (rawText: string, explicitTargetFamiliarIds?: string[], queued = false) => {
       const group = activeGroupRef.current;
       const text = rawText.trim();
       if (!group || group.familiarIds.length === 0 || !text || busy || abortRef.current) return;
@@ -1168,7 +1328,12 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       setShowJump(false);
       setTranscript((prev) => [...prev, userTurn, ...replies]);
       if (!queued) {
-        draftTargetsByRoom.current.delete(group.id);
+        setDraftTargetsByRoom((prev) => {
+          if (!(group.id in prev)) return prev;
+          const next = { ...prev };
+          delete next[group.id];
+          return next;
+        });
         draftRef.current = "";
         setDraft("");
         setMention(null);
@@ -1379,21 +1544,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       if (summary && scopeId === runScopeRef.current) {
         announce(`${summary.title}. ${summary.meta}`, counts.unknown || counts.failed ? "assertive" : "polite");
       }
-    },
-    [
-      busy,
-      streamOne,
-      byId,
-      announce,
-      operatorDisplayName,
-      projectLaunchMessage,
-      projectLaunchReady,
-      prepareGroupTurn,
-      selectedGroupProject,
-      turnGate,
-      updateReply,
-    ],
-  );
+    };
 
   /**
    * Enter during a run **queues** — the safe default. Interrupting is only ever
@@ -1407,7 +1558,7 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       .filter((f): f is ResolvedFamiliar => Boolean(f))
       .map((f) => ({ id: f.id, name: f.display_name }));
   }, [activeGroup, byId]);
-  const addressed = draftMentionRecipients(draft, mentionable, draftTargetsByRoom.current.get(activeId ?? "") ?? []);
+  const addressed = draftMentionRecipients(draft, mentionable, draftTargetsByRoom[activeId ?? ""] ?? []);
   const unavailable = addressed.filter(member => !mentionable.some(current => current.id === member.id));
   const available = addressed.filter(member => mentionable.some(current => current.id === member.id));
   const send = (confirmRemaining = false) => {
@@ -1434,7 +1585,12 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
       }
       setQueuedDraft({ text, groupId: group.id, mode: group.responseMode, projectRoot: selectedGroupProject.root,
         recipientIds: recipients.targetIds, targeted: recipients.targeted });
-      draftTargetsByRoom.current.delete(group.id);
+      setDraftTargetsByRoom((prev) => {
+        if (!(group.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[group.id];
+        return next;
+      });
       draftRef.current = "";
       setDraft("");
       setMention(null);
@@ -1463,16 +1619,12 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
 
   // Composer sends and suggestion chips share the stream path, but a suggestion
   // is an explicitly targeted follow-up to the familiar that authored it.
-  const sendSuggestion = useCallback(
-    (suggestion: string, familiarId: string, displayName: string) =>
-      broadcast(mentionSuggestionAuthor(suggestion, displayName), [familiarId]),
-    [broadcast],
-  );
+  const sendSuggestion = (suggestion: string, familiarId: string, displayName: string) =>
+    broadcast(mentionSuggestionAuthor(suggestion, displayName), [familiarId]);
 
   // Re-run a single familiar's reply after a failure (or a cancel), reusing the
   // original user turn's text + targeting so the roundtable context is identical.
-  const retryReply = useCallback(
-    async (reply: GroupReply) => {
+  const retryReply = async (reply: GroupReply) => {
       const group = activeGroupRef.current;
       if (!group || busy || abortRef.current) return;
       if (!projectLaunchReady || !selectedGroupProject) {
@@ -1571,57 +1723,30 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         settled.outcome === "unknown" ? `Outcome unknown for ${name}.` : settled.status === "error" ? `${name} failed again.` : `${name} replied.`,
         settled.status === "error" ? "assertive" : "polite",
       );
-    },
-    [
-      busy,
-      byId,
-      updateReply,
-      streamOne,
-      announce,
-      operatorDisplayName,
-      projectLaunchMessage,
-      projectLaunchReady,
-      selectedGroupProject,
-    ],
-  );
+    };
 
   // Recovery for a harness/runtime failure on one reply: before a session is
   // pinned, rebind that familiar via /api/config, then re-run just their reply.
-  const applyHarnessToReply = useCallback(
-    async (reply: GroupReply, runtime: string) => {
-      if (busy) return;
-      if (reply.sessionId || activeGroupRef.current?.sessions[reply.familiarId]) {
-        announce(
-          "This reply is pinned to its original runtime. Start a new coven turn to use another runtime.",
-          "assertive",
-        );
-        return;
-      }
-      try {
-        const res = await fetch("/api/config", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            familiars: {
-              [reply.familiarId]: {
-                harness: runtime,
-                model: modelForRuntimeSwitch(runtime),
-              },
-            },
-          }),
-        });
-        if (!res.ok) {
-          announce(`Could not switch harness (${res.status}).`, "assertive");
-          return;
-        }
-        window.dispatchEvent(new Event("cave:familiars-refresh"));
-        await retryReply(reply);
-      } catch {
-        announce("Could not switch harness.", "assertive");
-      }
-    },
-    [busy, retryReply, announce],
-  );
+  const applyHarnessToReply = async (reply: GroupReply, runtime: string) => {
+    if (busy) return;
+    if (reply.sessionId || activeGroupRef.current?.sessions[reply.familiarId]) {
+      announce(
+        "This reply is pinned to its original runtime. Start a new coven turn to use another runtime.",
+        "assertive",
+      );
+      return;
+    }
+    const result = await patchFamiliarHarnessRequest(reply.familiarId, runtime);
+    if (!result.ok) {
+      announce(
+        result.status !== undefined ? `Could not switch harness (${result.status}).` : "Could not switch harness.",
+        "assertive",
+      );
+      return;
+    }
+    window.dispatchEvent(new Event("cave:familiars-refresh"));
+    await retryReply(reply);
+  };
 
   // --- @mention autocomplete ----------------------------------------------
   const mentionMatches = useMemo(
@@ -1666,7 +1791,12 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
         completion,
       ].sort((a, b) => a.start - b.start);
       draftRef.current = text;
-      if (activeId) draftTargetsByRoom.current.set(activeId, draftMentionRecipients(text, [f, ...mentionable], draftTargetsByRoom.current.get(activeId) ?? []));
+      if (activeId) {
+        setDraftTargetsByRoom((prev) => ({
+          ...prev,
+          [activeId]: draftMentionRecipients(text, [f, ...mentionable], prev[activeId] ?? []),
+        }));
+      }
       pendingCaretRef.current = caret;
       setDraft(text);
       setMention(null);
@@ -2427,7 +2557,10 @@ export function GroupChatView({ familiars, selectedFamiliarId, onSessionStarted,
                             nextDraft,
                             completedMentionsRef.current,
                           );
-                          draftTargetsByRoom.current.set(activeGroup.id, draftMentionRecipients(nextDraft, mentionable, draftTargetsByRoom.current.get(activeGroup.id) ?? []));
+                          setDraftTargetsByRoom((prev) => ({
+                            ...prev,
+                            [activeGroup.id]: draftMentionRecipients(nextDraft, mentionable, prev[activeGroup.id] ?? []),
+                          }));
                           draftRef.current = nextDraft;
                           setDraft(nextDraft);
                           syncMention();

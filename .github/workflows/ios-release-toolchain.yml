@@ -1,5 +1,8 @@
 name: iOS release toolchain
 
+# package.json and the lockfile are deliberately absent: a web dependency change
+# ran these two macOS compiles on every such pull request. ci.yml's iOS build
+# still runs on dependency changes, and this compile runs daily on main (#6807).
 on:
   pull_request:
     paths:
@@ -7,16 +10,51 @@ on:
       - 'scripts/ios-xcodegen.sh'
       - 'scripts/build-ios-markdown.mjs'
       - 'scripts/ios-build-ci.test.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
       - '.github/workflows/ios-release-toolchain.yml'
       - '.github/workflows/release.yml'
+  schedule:
+    - cron: "41 8 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ios-release-toolchain-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  gate:
+    name: Check whether iOS toolchain compile is needed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: gate
+        name: Evaluate toolchain schedule gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node scripts/ci-schedule-gate.mjs \
+            --event "$EVENT_NAME" \
+            --mode schedule-only \
+            --workflow-file ios-release-toolchain.yml \
+            --watch-regex '^(?:apps/ios/|packages/ios-markdown/|scripts/(?:ios-xcodegen\.sh|build-ios-markdown\.mjs|ios-build-ci\.test\.mjs|ci-schedule-gate\.mjs)|\.github/workflows/(?:ios-release-toolchain|release)\.yml$|package\.json$|pnpm-lock\.yaml$)' \
+            --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   compile:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Unsigned iOS compile (Xcode ${{ matrix.version }})
     strategy:
       fail-fast: false
@@ -37,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify selected compiler and device SDK
         run: |
@@ -48,10 +86,7 @@ jobs:
           sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "Selected iPhoneOS SDK: $sdk_version"
           test "$sdk_version" = "$EXPECTED_SDK"
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24
+      - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: brew install xcodegen
       - run: bash scripts/ios-xcodegen.sh

@@ -228,11 +228,13 @@ gh pr view <#> --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup
 
 - `Frontend build`
 
-`PR checks` now reports in parallel during the CI migration. It does not replace
-the required `Frontend build` context. See
+`PR checks` runs the shared lint, typecheck and unit suites once and feeds
+`Frontend build` (#6803). It does not replace the required `Frontend build`
+context. See
 [cross-environment validation](../../../docs/cross-environment.md) for the rollout.
 
-CodeQL can run through GitHub default setup but is advisory, not required.
+CodeQL runs from `.github/workflows/codeql.yml` on `main` and weekly, not on
+pull requests (#6808), and is advisory, not required.
 A neutral conclusion is not a failure. Confirm current protection in
 `CLAUDE.md` and the GitHub API; a proposed replacement context does not remove
 the required `Frontend build` check.
@@ -243,9 +245,11 @@ each listed context to be complete and successful. A pass tied to an earlier
 SHA, or a pending, cancelled, stale, missing, or failed context, is incomplete;
 do not merge until the exact current head has the required pass.
 
-The path-aware `Frontend build` job runs Playwright daemon-less
-(`COVEN_CAVE_E2E=1`) when user-facing paths change, so e2e specs must dismiss
+CI runs Playwright daemon-less (`COVEN_CAVE_E2E=1`), so e2e specs must dismiss
 onboarding and mock APIs via `page.route(...)` rather than expect a live daemon.
+A pull request runs only the specs it changes, and no browser job when it
+changes none (#6822). For a source-only change, run the specs that cover it
+locally before pushing, or add the `ci:full` label.
 
 Then read the review threads. Conversation resolution is **no longer** a merge
 gate, which makes reading them a discipline rather than a requirement — and the

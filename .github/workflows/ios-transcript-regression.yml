@@ -8,9 +8,12 @@ on:
       - scripts/build-ios-markdown.mjs
       - scripts/ios-native-command.py
       - scripts/ios-native-command.test.mjs
-      - package.json
-      - pnpm-lock.yaml
       - .github/workflows/ios-transcript-regression.yml
+  # package.json and the lockfile are deliberately absent: a web dependency
+  # change started this 40-minute macOS lane on unrelated pull requests
+  # (#6771). It runs for native changes and daily on main (#6807).
+  schedule:
+    - cron: "11 9 * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +24,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    name: Check whether iOS transcript regression is needed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: gate
+        name: Evaluate transcript regression gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node scripts/ci-schedule-gate.mjs \
+            --event "$EVENT_NAME" \
+            --mode ios-transcript \
+            --workflow-file ios-transcript-regression.yml \
+            --watch-regex '^(?:apps/ios/|packages/ios-markdown/|scripts/(?:build-ios-markdown\.mjs|ios-native-command(?:\.py|\.test\.mjs)|ci-schedule-gate\.mjs)|\.github/workflows/ios-transcript-regression\.yml$)' \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   transcript:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: macos-latest
     # Run 45962989867 reached the third accessibility audit after 70 minutes.
     # Leave room for the full strict matrix and independent failure collection.

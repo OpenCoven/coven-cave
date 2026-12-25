@@ -855,6 +855,7 @@ async function mdToHtml(
 
 type MarkdownContentProps = {
   text: string;
+  renderingFallback?: ReactNode;
   pending?: boolean;
   showCaret?: boolean;
   onOpenUrl?: (url: string) => void;
@@ -931,6 +932,7 @@ export function AssistantMarkdownRenderProvider({
 
 function MarkdownContent({
   text,
+  renderingFallback,
   pending,
   showCaret = true,
   onOpenUrl,
@@ -1024,6 +1026,21 @@ function MarkdownContent({
       return () => { cancelled = true; };
     }
 
+    // Prose/list blocks without fenced code need no unhighlighted placeholder
+    // stage: run a single pass that caches directly.
+    const hasCodeFence = text.includes("```") || text.includes("~~~");
+    if (!hasCodeFence) {
+      const stamp = renderGate.issue();
+      mdToHtml(text, { decorateResponse })
+        .then((renderedHtml) => {
+          if (cancelled) return;
+          if (!renderGate.apply(stamp)) return;
+          setHtml(renderedHtml);
+        })
+        .catch((err) => { console.error("[MarkdownContent] mdToHtml failed", err); });
+      return () => { cancelled = true; };
+    }
+
     const plainStamp = renderGate.issue();
     mdToHtml(text, { highlightCode: false, decorateResponse })
       .then((plainHtml) => {
@@ -1047,6 +1064,7 @@ function MarkdownContent({
   }
 
   if (!html) {
+    if (renderingFallback !== undefined) return renderingFallback;
     if (!decorateResponse) {
       return (
         <span className={`whitespace-pre-wrap break-words text-[length:var(--text-md)] leading-relaxed${className ? ` ${className}` : ""}`}>
@@ -1109,6 +1127,7 @@ function MarkdownContent({
 
 export function ProgressiveMarkdownBlock({
   text,
+  renderingFallback,
   pending,
   onOpenUrl,
   citations,
@@ -1122,7 +1141,7 @@ export function ProgressiveMarkdownBlock({
     ? renderCitationReferences(text, assistantContext.parsedCitations)
     : text;
   return (
-    <MarkdownContent text={renderedText} pending={pending}
+    <MarkdownContent text={renderedText} pending={pending} renderingFallback={renderingFallback}
       onOpenUrl={onOpenUrl ?? assistantContext?.onOpenUrl}
       citations={citations ?? assistantContext?.citations}
       decorateResponse={decorateResponse ?? assistantContext?.decorateResponse}
@@ -1435,6 +1454,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
       </div>
       {/* Always in the DOM (CHAT-D6-04) — visibility is CSS-gated so the
           actions are reachable by keyboard (Tab), screen readers, and touch. */}
+      {pending && content ? <div className="cave-bubble-actions cave-bubble-actions--pending" aria-hidden="true" /> : null}
       {!pending && (content || isError) ? (
         <div className="cave-bubble-actions" role="group" aria-label="Response actions">
           {content && !hideCopyAction ? <CopyBubble text={content} response /> : null}

@@ -8,25 +8,29 @@ import "@/styles/composer-context-controls.css";
 // labelled pickers, values and focus-return anchors on every composer.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@opencoven/ui/components/ui/button";
+import { speedPickFor, type ChatSpeed } from "@/lib/chat-speed";
 import { Icon } from "@/lib/icon";
 import { chatProjectName, NO_PROJECT_ID } from "@/lib/chat-projects";
 import { ProjectAvatar } from "@/components/project-avatar";
 import { ProjectPickerPopover, useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import {
-  ComposerModelControlPopover,
   ComposerModelPopover,
   ComposerRuntimePopover,
-  ControlChipIcon,
-  composerControlChips,
-  controlChipLabel,
+  ComposerTuningPopover,
+  selectedModelMissingFromInventory,
   controlDeliveryNote,
   controlValueLabel,
   runtimeModelLabel,
+  thinkingControl,
 } from "@/components/composer-runtime-chip";
+import { chatSpeedLabel } from "@/components/chat-speed-switch";
+import { ThinkingMeter } from "@/components/thinking-level-control";
 import { GitBranchMenuPopover, useBranchPr } from "@/components/composer-git-chip";
 import { ComposerEnvironmentPopover } from "@/components/composer-environment-popover";
+import { localCodexBackendInfo } from "@/lib/local-codex";
 import { RuntimeLogo, runtimeDisplayName } from "@/components/runtime-logo";
 import { useChangesSummary } from "@/lib/use-changes-summary";
 import { sortProjectsAlphabetically, type CaveProject } from "@/lib/cave-projects-types";
@@ -51,9 +55,11 @@ export type ComposerContextView =
   // The branch chip's Environment popover chains into the branch list on the
   // same anchor (#5958) — a sibling view, never a nested popover.
   | "branch-list"
-  | `control:${ModelControlFamily}`;
+  | "tuning";
 
 import type { RuntimeModelInventoryResult } from "@/lib/use-runtime-model-options";
+
+const ChatCommitSheet = dynamic(() => import("@/components/chat-commit-sheet").then((module) => module.ChatCommitSheet), { ssr: false });
 
 export type ComposerContextProps = {
   projects: CaveProject[];
@@ -63,6 +69,10 @@ export type ComposerContextProps = {
   showProject?: boolean;
   allowNoProject?: boolean;
   projectOpenRequest?: number;
+  /** A new object opens the Model menu from another control in the chat. The
+   *  menu sits by that control when the model chip is folded away. With
+   *  `menu: "runtime"` it opens the runtime menu, which leads into it. */
+  modelMenuRequest?: { from: HTMLElement; menu?: "runtime" } | null;
   onRequestProjectActor?: () => void;
   familiarId?: string | null;
   /** From the caller's useProjects(); either creator enables the "Add project…" row. */
@@ -89,13 +99,16 @@ export type ComposerContextProps = {
   promotableModel?: string | null;
   onPromoteModelToDefault?: () => void;
   /** Selected-model controls reported by /api/chat/model-state (#5896). The
-   *  reasoning and performance families earn their own chips (Thinking ·
-   *  Speed), rendered only while the active runtime/model reports them, with
-   *  the reported values as the menu. Callers without capability resolution
-   *  (Home) omit these and render no control chips. */
+   *  thinking control and the model's speeds share one chip, shown only while
+   *  the active runtime/model reports either. Callers without capability
+   *  resolution (Home) omit these and render no chip. */
   modelCapabilities?: readonly ModelControlCapability[];
   modelControls?: ModelControlValues;
   onModelControlChange?: (family: ModelControlFamily, value: string | null) => void;
+  /** The speeds the chat's model lists, and the one in use (null: Standard). */
+  speed?: ChatSpeed | null;
+  speedValue?: string | null;
+  onSpeedChange?: (value: string | null) => void;
   /** Chat disables model switching while streaming (runtime-chip parity). */
   modelDisabled?: boolean;
   /** Enables the branch chip for repo-rooted chats (undefined/non-repo
@@ -148,9 +161,9 @@ export function useComposerContextActions(config: ComposerContextProps) {
 
   const runtimeName = runtimeDisplayName(config.runtime);
   const reportedModel = runtimeModelLabel(config.modelValue, config.modelOptions);
-  const modelLabel = reportedModel ?? "Runtime default";
-  const controlChips = useMemo(
-    () => composerControlChips(config.modelCapabilities ?? []),
+  const modelLabel = reportedModel ?? (localCodexBackendInfo(config.runtime) ? "Choose model" : "Harness default");
+  const thinking = useMemo(
+    () => thinkingControl(config.modelCapabilities ?? []),
     [config.modelCapabilities],
   );
 
@@ -180,7 +193,7 @@ export function useComposerContextActions(config: ComposerContextProps) {
     runtimeName,
     modelLabel,
     modelReported: Boolean(reportedModel),
-    controlChips,
+    thinking,
     root,
     loaded,
     notARepo,
@@ -313,31 +326,52 @@ export function ComposerContextChips(props: ComposerContextProps) {
   const projectRef = useRef<HTMLButtonElement | null>(null);
   const worktreeRef = useRef<HTMLButtonElement | null>(null);
   const branchRef = useRef<HTMLButtonElement | null>(null);
+  // Null until first asked for, so a chat loads the sheet only when it commits.
+  const [commitOpen, setCommitOpen] = useState<boolean | null>(null);
   const runtimeRef = useRef<HTMLButtonElement | null>(null);
   const modelRef = useRef<HTMLButtonElement | null>(null);
-  // One stable anchor per control family: the chips are data-driven, so their
-  // refs cannot be declared up front like the fixed chips above.
-  const controlAnchors = useRef(new Map<ModelControlFamily, RefObject<HTMLButtonElement | null>>());
-  const controlAnchorRef = (family: ModelControlFamily) => {
-    let ref = controlAnchors.current.get(family);
-    if (!ref) {
-      ref = { current: null };
-      controlAnchors.current.set(family, ref);
-    }
-    return ref;
-  };
+  const modelMenuFromRef = useRef<HTMLElement | null>(null);
+  const [modelMenuRequested, setModelMenuRequested] = useState(false);
+  const tuningRef = useRef<HTMLButtonElement | null>(null);
   const context = useComposerContextActions(props);
+  const { thinking } = context;
+  const speed = props.speed ?? null;
+  const thinkingValue = thinking ? props.modelControls?.[thinking.family] : undefined;
+  const speedLabel = chatSpeedLabel(speed, props.speedValue);
+  const fasterLabel = speedPickFor(speed, props.speedValue)?.label ?? null;
+  const tuning = thinking
+    ? {
+        text: ["Thinking", controlValueLabel(thinking, thinkingValue), ...(fasterLabel ? [fasterLabel] : [])].join(" · "),
+        name: `Thinking: ${controlValueLabel(thinking, thinkingValue)}${speedLabel ? `, Speed: ${speedLabel}` : ""} — change thinking${speed ? " and speed" : ""}`,
+        title: `Thinking: ${controlValueLabel(thinking, thinkingValue)} · ${controlDeliveryNote(thinking)}${speedLabel ? ` · Speed: ${speedLabel}` : ""}`,
+      }
+    : speed
+      ? { text: `Speed · ${speedLabel}`, name: `Speed: ${speedLabel} — change speed`, title: `Speed: ${speedLabel}` }
+      : null;
   useLayoutEffect(() => {
     if (props.projectOpenRequest) {
       projectRef.current?.focus();
       setMenu("project");
     }
   }, [props.projectOpenRequest]);
+  useLayoutEffect(() => {
+    const from = props.modelMenuRequest?.from;
+    if (!from) return;
+    const runtimeMenu = props.modelMenuRequest?.menu === "runtime";
+    const chip = runtimeMenu ? runtimeRef.current : modelRef.current;
+    if (chip?.getClientRects().length) chip.focus();
+    modelMenuFromRef.current = chip?.getClientRects().length ? chip : from;
+    setModelMenuRequested(true);
+    setMenu(runtimeMenu ? "runtime" : "model");
+  }, [props.modelMenuRequest]);
   const projectLabel = context.selectedProjectLabel;
   const projectAccess = context.selectedProject?.access
     ? projectAccessLabel(context.selectedProject.access)
     : null;
   const modelLabel = context.modelLabel ?? context.runtimeName;
+  const savedModelMissing = selectedModelMissingFromInventory(props.modelValue, props.modelOptions, props.modelInventory);
+  const modelWarning = savedModelMissing ? `${modelLabel} is still selected for the next message but is no longer listed by this harness.` : undefined;
+  const modelWarningId = useId();
 
   return (
     <div
@@ -345,8 +379,9 @@ export function ComposerContextChips(props: ComposerContextProps) {
       role="group"
       aria-label={props.ariaLabel ?? "Chat context"}
       onKeyDown={(event) => {
-        // Picker portals own their first Escape. A second Escape folds the row.
-        if (event.key === "Escape" && optionsOpen && !menu && !event.defaultPrevented) {
+        // Picker portals and the commit sheet own their first Escape. A second
+        // Escape folds the row.
+        if (event.key === "Escape" && optionsOpen && !menu && !commitOpen && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
           setOptionsOpen(false);
@@ -401,8 +436,8 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "runtime"}
-        aria-label={`Runtime: ${context.runtimeName} — change runtime`}
-        title={`Runtime: ${context.runtimeName}`}
+        aria-label={`Choose harness, current selection ${context.runtimeName}`}
+        title={`Choose harness, current selection ${context.runtimeName}`}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "runtime" ? null : "runtime")); }}
       >
         <span className="cave-context-chip__lead cave-runtime-chip__logo" aria-hidden>
@@ -420,17 +455,19 @@ export function ComposerContextChips(props: ComposerContextProps) {
         disabled={props.disabled || context.config.modelDisabled}
         aria-haspopup="menu"
         aria-expanded={menu === "model"}
-        aria-label={!context.modelReported ? "Selected model: Runtime default (not reported yet) — change model" : `Selected model: ${modelLabel} — change model`}
-        title={!context.modelReported ? "The runtime has not reported a model yet" : `Selected for the next message: ${modelLabel}`}
+        aria-label={!context.modelReported ? `Selected model: ${modelLabel} (not reported yet) — change model` : `Selected model: ${modelLabel} — change model`}
+        aria-describedby={modelWarning ? modelWarningId : undefined}
+        title={modelWarning ?? (!context.modelReported ? "The harness has not reported a model yet" : `Selected for the next message: ${modelLabel}`)}
         onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
       >
         <span className="cave-context-chip__lead" aria-hidden>
-          <Icon name="ph:cube" width={13} aria-hidden />
+          <Icon name={savedModelMissing ? "ph:warning-circle" : "ph:cube"} width={13} aria-hidden />
         </span>
         <span className="cave-context-chip__text">{modelLabel}</span>
         <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
       </Button>
-      {(context.hasGit || context.controlChips.length > 0) ? (
+      {modelWarning ? <span id={modelWarningId} className="sr-only">{modelWarning}</span> : null}
+      {(context.hasGit || tuning) ? (
         <Button
           variant="ghost"
           density="compact"
@@ -496,37 +533,32 @@ export function ComposerContextChips(props: ComposerContextProps) {
           <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
         </Button>
       ) : null}
-      {/* Thinking · Speed: one chip per control the runtime reports for the
-          selected model (#5896). They come and go with the capability report,
-          so a model without a Speed flag simply shows no Speed chip. */}
-      {context.controlChips.map((capability) => {
-        const view = `control:${capability.family}` as const;
-        const label = controlChipLabel(capability);
-        const valueLabel = controlValueLabel(capability, props.modelControls?.[capability.family]);
-        return (
-          <Button
-            variant="ghost"
-            density="compact"
-            key={capability.family}
-            ref={controlAnchorRef(capability.family)}
-            type="button"
-            className="cave-context-chip cave-context-chip--control text-muted-foreground"
-            data-control={capability.family}
-            disabled={props.disabled || context.config.modelDisabled}
-            aria-haspopup="menu"
-            aria-expanded={menu === view}
-            aria-label={`${label}: ${valueLabel} — change ${label.toLowerCase()}`}
-            title={`${label}: ${valueLabel} · ${controlDeliveryNote(capability)}`}
-            onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === view ? null : view)); }}
-          >
-            <span className="cave-context-chip__lead" aria-hidden>
-              <ControlChipIcon capability={capability} />
-            </span>
-            <span className="cave-context-chip__text">{label} · {valueLabel}</span>
-            <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-          </Button>
-        );
-      })}
+      {/* Thinking and speed share a chip (#7104). It comes and goes with the
+          capability report, and names the speed only when it isn't Standard. */}
+      {tuning ? (
+        <Button
+          variant="ghost"
+          density="compact"
+          ref={tuningRef}
+          type="button"
+          className="cave-context-chip cave-context-chip--control text-muted-foreground"
+          data-control={thinking ? "reasoning" : "performance"}
+          disabled={props.disabled || context.config.modelDisabled}
+          aria-haspopup="dialog"
+          aria-expanded={menu === "tuning"}
+          aria-label={tuning.name}
+          title={tuning.title}
+          onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "tuning" ? null : "tuning")); }}
+        >
+          <span className="cave-context-chip__lead" aria-hidden>
+            {thinking && !fasterLabel
+              ? <ThinkingMeter capability={thinking} value={thinkingValue} />
+              : <Icon name="ph:lightning-fill" width={13} aria-hidden />}
+          </span>
+          <span className="cave-context-chip__text">{tuning.text}</span>
+          <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
+        </Button>
+      ) : null}
 
       </div>
 
@@ -551,8 +583,11 @@ export function ComposerContextChips(props: ComposerContextProps) {
       ) : null}
       <ComposerRuntimePopover
         open={menu === "runtime"}
-        onOpenChange={(open) => setMenu(open ? "runtime" : null)}
-        anchorRef={runtimeRef}
+        onOpenChange={(open) => {
+          setMenu(open ? "runtime" : null);
+          if (!open) setModelMenuRequested(false);
+        }}
+        anchorRef={modelMenuRequested ? modelMenuFromRef : runtimeRef}
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         executionRuntime={context.config.executionRuntime}
@@ -563,12 +598,17 @@ export function ComposerContextChips(props: ComposerContextProps) {
           // The switch completes with a model pick (cave-bfwk): open the
           // Model chip's menu so the new runtime's inventory is one step away.
           setMenu("model");
+          // Opened from a card while the chips are folded away: stay by it.
+          if (modelMenuFromRef.current?.isConnected && !modelRef.current?.getClientRects().length) setModelMenuRequested(true);
         }}
       />
       <ComposerModelPopover
         open={menu === "model"}
-        onOpenChange={(open) => setMenu(open ? "model" : null)}
-        anchorRef={modelRef}
+        onOpenChange={(open) => {
+          setMenu(open ? "model" : null);
+          if (!open) setModelMenuRequested(false);
+        }}
+        anchorRef={modelMenuRequested ? modelMenuFromRef : modelRef}
         placement={context.config.popoverPlacement}
         runtime={context.config.runtime}
         modelValue={context.config.modelValue}
@@ -578,21 +618,20 @@ export function ComposerContextChips(props: ComposerContextProps) {
         promotableModel={context.config.promotableModel ?? null}
         onPromoteModelToDefault={context.config.onPromoteModelToDefault}
       />
-      {context.controlChips.map((capability) => {
-        const view = `control:${capability.family}` as const;
-        return (
-          <ComposerModelControlPopover
-            key={capability.family}
-            open={menu === view}
-            onOpenChange={(open) => setMenu(open ? view : null)}
-            anchorRef={controlAnchorRef(capability.family)}
-            placement={context.config.popoverPlacement}
-            capability={capability}
-            value={props.modelControls?.[capability.family]}
-            onChange={(value) => props.onModelControlChange?.(capability.family, value)}
-          />
-        );
-      })}
+      {tuning ? (
+        <ComposerTuningPopover
+          open={menu === "tuning"}
+          onOpenChange={(open) => setMenu(open ? "tuning" : null)}
+          anchorRef={tuningRef}
+          placement={context.config.popoverPlacement}
+          thinking={thinking}
+          thinkingValue={thinkingValue}
+          onThinkingChange={(value) => props.onModelControlChange?.("reasoning", value)}
+          speed={speed}
+          speedValue={props.speedValue}
+          onSpeedChange={props.onSpeedChange}
+        />
+      ) : null}
       {context.hasGit && context.worktree ? (
         <GitBranchMenuPopover
           open={menu === "worktree"}
@@ -627,6 +666,7 @@ export function ComposerContextChips(props: ComposerContextProps) {
           // (runtime → model parity): the row closes this popover, then the
           // list's open state wins the batch.
           onOpenBranchMenu={() => setMenu("branch-list")}
+          onOpenCommit={() => setCommitOpen(true)}
           {...branchPopoverExtras(context)}
         />
       ) : null}
@@ -639,6 +679,19 @@ export function ComposerContextChips(props: ComposerContextProps) {
           projectRoot={context.root}
           onSwitched={context.reload}
           {...branchPopoverExtras(context)}
+        />
+      ) : null}
+      {commitOpen !== null && context.root ? (
+        <ChatCommitSheet
+          key={context.root}
+          open={commitOpen}
+          onClose={() => {
+            setCommitOpen(false);
+            context.reload();
+          }}
+          projectRoot={context.root}
+          familiarId={context.config.familiarId ?? null}
+          returnFocusTo={branchRef}
         />
       ) : null}
       {context.addFlow.addError ? (

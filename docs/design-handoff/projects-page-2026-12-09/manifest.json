@@ -1,0 +1,134 @@
+{
+  "archive": "Coven Cave projects page (2).zip",
+  "sha256": "771e7aae04488e640f933ed16451ac07351daf89d02a12cd48f1964657316a51",
+  "issue": 6811,
+  "sourceAuthorization": "Val supplied this archive on 2026-12-09 and asked for it to be implemented as a new, designated Projects page.",
+  "entries": [
+    {
+      "path": "design_handoff_projects_page/Projects Prototype.dc.html",
+      "bytes": 100097,
+      "sha256": "17a00b1a85a1004e36ccf8e875b0529160e4e76288195819ffe341dbe20b952b",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/README.md",
+      "bytes": 24933,
+      "sha256": "b7cbde2971d982dcb69baddf84a210167bdaa429d4a5a25c19e9f44b1ff2453f",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/_ds_bundle.css",
+      "bytes": 609502,
+      "sha256": "8f070979069fee237ea35379c689d4b4d5d65edc5da09896f8c7cd5d21e89317",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/_ds_bundle.js",
+      "bytes": 480247,
+      "sha256": "9899c2779c461dacac2c1c2efc96924ba31ed27108c8edfccf6b9ce00f310675",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/styles.css",
+      "bytes": 28,
+      "sha256": "13d37eb3b23b3fcc9acf030fbefce7351632b973e5b51fb94058104fe8b23802",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/CaveNav.dc.html",
+      "bytes": 4869,
+      "sha256": "1e65d2373293d803454dded77429a19004d9279cb8ceceb729ec7d73a0ef6a7a",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/Projects.dc.html",
+      "bytes": 66053,
+      "sha256": "fa261bedf268c234517ce8426fefc25ed31954dd3adc966d426a8ab61ac9acdd",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/_ds_bundle.css",
+      "bytes": 609502,
+      "sha256": "8f070979069fee237ea35379c689d4b4d5d65edc5da09896f8c7cd5d21e89317",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/_ds_bundle.js",
+      "bytes": 480247,
+      "sha256": "9899c2779c461dacac2c1c2efc96924ba31ed27108c8edfccf6b9ce00f310675",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/_ds/opencoven-530c9c44-8b06-4dfc-9215-ed70af0a743a/styles.css",
+      "bytes": 28,
+      "sha256": "13d37eb3b23b3fcc9acf030fbefce7351632b973e5b51fb94058104fe8b23802",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/explorations/support.js",
+      "bytes": 69150,
+      "sha256": "8fe7df74405f3c55f49b7249c74ea1397e65d07dea2b1bd3b4a489bec2e28cbe",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/01-index-rows.png",
+      "bytes": 24413,
+      "sha256": "278bb1a3cbf56ba11749deb177339911be844394901633d88baea5fd84dca7e2",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/02-index-grid.png",
+      "bytes": 24944,
+      "sha256": "5a7e65a0d6effa2f31126951f5d43899ba4cef2e7e7d3fbe3c80cff8e8292d88",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/03-index-access-matrix.png",
+      "bytes": 30562,
+      "sha256": "bea9a30b176cd351f860bff459b40bedfd3acd0aa4544c21cd81e4e344f9551d",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/04-project-overview.png",
+      "bytes": 27542,
+      "sha256": "2ba753e9175c76700f78cc981d3d2cfd60b71da2eb537b74a6ac33b210f55ef3",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/05-project-chats.png",
+      "bytes": 26827,
+      "sha256": "5ed3e0d2dbf79b0d3772546c432afc6e1f4b71692c3cea7a08aaf5e770aeba8b",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/06-project-tasks.png",
+      "bytes": 31598,
+      "sha256": "582285238152d8a669cf32021b9261b9ec3318866dbbaf8d0a46abad8fbe3b23",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/07-project-access.png",
+      "bytes": 29943,
+      "sha256": "c9939b88f9e2f76e1058b65043027419803c21493f026542d2981cecbaf2b2ef",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/08-project-settings.png",
+      "bytes": 27050,
+      "sha256": "eeebbcb3d7d830479255c50bbff8d3555c93622206f8d5b8996731cf5f2db1fd",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/screenshots/09-new-project-validation.png",
+      "bytes": 20386,
+      "sha256": "3f814ece386b54f8092c5db98682a390c30f4ea8b9a667eae97fda53aeb42671",
+      "retained": null
+    },
+    {
+      "path": "design_handoff_projects_page/support.js",
+      "bytes": 69150,
+      "sha256": "8fe7df74405f3c55f49b7249c74ea1397e65d07dea2b1bd3b4a489bec2e28cbe",
+      "retained": null
+    }
+  ]
+}

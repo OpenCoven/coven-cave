@@ -18,6 +18,11 @@ export default defineConfig({
       "**/src-tauri/target/**",
     ],
   },
+  // Component tests discard stylesheet output (Vitest's default `test.css`),
+  // so they do not need the build's PostCSS pipeline. An inline config also
+  // keeps Vite from loading postcss.config.mjs: its [plugin, options] pairs
+  // are the form Turbopack needs, and Vite's loader rejects them (#6773).
+  css: { postcss: { plugins: [] } },
   resolve: {
     alias: {
       ...researchAliases,

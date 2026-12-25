@@ -17,6 +17,10 @@ export type WorkspaceNavItem = {
 export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   { id: "chat", label: "Chat", iconName: "ph:chats", kbd: "⌘1", description: "Talk with your familiars — 1:1 or a Group tab for a whole coven", group: "work" },
   { id: "familiar", label: "Familiar", iconName: "ph:sparkle", description: "Identity, skills, connections, and settings for your familiar", group: "work" },
+  // Quiet keeps Projects off the phone tab bar, which is already full; the
+  // registry lists it as a daily page, so the desktop sidebar and the phone
+  // drawer show it beside Familiar (#6811).
+  { id: "projects", label: "Projects", iconName: "ph:folders-bold", description: "Every project, who can work in it, and what is happening there", group: "work", quiet: true },
   { id: "board", label: "Tasks", iconName: "ph:kanban", kbd: "⌘2", description: "Track tasks across projects", group: "work" },
   { id: "calendar", label: "Calendar", iconName: "ph:calendar-blank", description: "View reminders, deadlines, and scheduled runs", group: "work" },
   { id: "inbox", label: "Routines", iconName: "ph:calendar-check", kbd: "⌘3", description: "Manage reminders and scheduled jobs", group: "work" },

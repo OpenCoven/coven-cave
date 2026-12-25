@@ -328,6 +328,38 @@ try {
     assert.equal((await cardById(task.id)).sessionId, null, "nothing is reserved for a refused folder");
     assert.equal(daemon.requests.length, 0, "a refused folder never reaches the daemon");
   });
+
+  await test("an AGY task takes native Chat straight away, and an SSH AGY familiar is refused (#6856)", async () => {
+    const { saveConfig } = await import("@/lib/cave-config");
+    await saveConfig({
+      familiars: {
+        vega: { harness: "agy", display_name: "Vega" },
+        rigel: { harness: "agy", display_name: "Rigel", runtime: { kind: "ssh", host: "fixture-host", cwd: "/remote/project", command: "coven" } },
+      },
+    });
+    await grantProjectToFamiliar({ familiarId: "vega", projectId: project.id, source: "human", access: "write" });
+    await grantProjectToFamiliar({ familiarId: "rigel", projectId: project.id, source: "human", access: "write" });
+    // A daemon that would accept any session: AGY must not ask it.
+    daemon.requests = [];
+    daemon.handle = (_req, res) => { res.end(JSON.stringify({ id: "d-agy", status: "running" })); };
+    await daemon.start();
+
+    const task = await board.createCard({ title: "AGY task", familiarId: "vega", projectId: project.id });
+    const { status, json } = await start(task.id);
+    assert.equal(status, 200, JSON.stringify(json));
+    assert.equal(json.bridge, "native-chat");
+    assert.match(json.initialPrompt, /AGY task/);
+    assert.equal((await cardById(task.id)).nativeSessionId, json.sessionId);
+    assert.equal(daemon.posts().length, 0, "no daemon session is created for AGY");
+
+    const remote = await board.createCard({ title: "Remote AGY task", familiarId: "rigel", projectId: project.id });
+    const refused = await start(remote.id);
+    assert.equal(refused.status, 409, JSON.stringify(refused.json));
+    assert.equal(refused.json.error, "The Antigravity CLI runs on this Cave host. Select a local runtime for this familiar.");
+    assert.equal((await cardById(remote.id)).sessionId, null, "the card is not reserved");
+    assert.equal(daemon.requests.length, 0, "nothing reaches the daemon");
+    await daemon.stop();
+  });
 } finally {
   await daemon.stop().catch(() => {});
   nativeMock.deregister();

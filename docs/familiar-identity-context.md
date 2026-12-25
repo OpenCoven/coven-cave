@@ -39,8 +39,11 @@ Both surfaces now share one builder, so the two cannot drift apart again.
 | `SOUL.md` | yes | yes |
 | `IDENTITY.md` | yes | yes |
 | `skills/*/SKILL.md` entrypoint index | yes | yes |
+| Active roles (familiar, `all`, or `global`) | yes | yes |
 | `MEMORY.md` | **no** | yes (`includeMemory: true`) |
 | `ward.toml` | never | never |
+
+The shared builder appends each active role’s name, ID, description, skills, workflows and ROLE.md body with the frontmatter removed. The role section has a separate budget of 6,000 characters, including its heading and separators, with at most 1,500 characters per role. The identity notice lists included role files in `loaded` and records shortened or budget-excluded roles in `clamped`. Role text passes through the same sentinel defanging as identity prose and grants no runtime capabilities. A workspace `roles` folder that links into `$COVEN_HOME/roles` is followed; a ROLE.md whose real path is outside both that store and the workspace's own `roles` folder is skipped.
 
 - **New sessions only.** Resumed conversations already carry the block in their
   transcript; re-sending kilobytes of prose every turn would invert the very
