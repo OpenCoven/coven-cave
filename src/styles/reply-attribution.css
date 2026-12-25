@@ -1,0 +1,32 @@
+.cave-reply-source,
+.cave-reply-source__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cave-reply-source {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.cave-reply-source > :is(section, form) {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+}
+
+.cave-reply-source :is(pre, label) {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}

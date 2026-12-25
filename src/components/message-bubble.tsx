@@ -1024,6 +1024,21 @@ function MarkdownContent({
       return () => { cancelled = true; };
     }
 
+    // Prose/list blocks without fenced code need no unhighlighted placeholder
+    // stage: run a single pass that caches directly.
+    const hasCodeFence = text.includes("```") || text.includes("~~~");
+    if (!hasCodeFence) {
+      const stamp = renderGate.issue();
+      mdToHtml(text, { decorateResponse })
+        .then((renderedHtml) => {
+          if (cancelled) return;
+          if (!renderGate.apply(stamp)) return;
+          setHtml(renderedHtml);
+        })
+        .catch((err) => { console.error("[MarkdownContent] mdToHtml failed", err); });
+      return () => { cancelled = true; };
+    }
+
     const plainStamp = renderGate.issue();
     mdToHtml(text, { highlightCode: false, decorateResponse })
       .then((plainHtml) => {

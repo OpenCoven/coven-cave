@@ -1,3 +1,4 @@
+import { formatDate, type DateTimePrefs } from "./datetime-format.ts";
 import { fileMemoryMatches } from "./memory-search-policy.ts";
 import {
   classifyProtection,
@@ -168,4 +169,89 @@ export function groupMemoryRows(
     groups.get(key)!.rows.push(row);
   }
   return [...groups.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** A calendar day on the memory timeline (#7095). */
+export type MemoryTimelineDay = {
+  /** Local date (`2026-12-17`), or `undated` for a row without a valid time. */
+  key: string;
+  label: string;
+  rows: MemoryRow[];
+};
+
+/** A timeline only reads in date order, and grouping by type or source is a
+ *  different arrangement the user chose; those keep the plain list. */
+export function memoryUsesTimeline(sortMode: SortMode, groupMode: GroupBy): boolean {
+  return (sortMode === "recent" || sortMode === "oldest") && (groupMode === "none" || groupMode === "date");
+}
+
+const DAY_MS = 86_400_000;
+
+function localDayStart(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+function localDayKey(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Today, Yesterday, a weekday within the last week, then the full date —
+ *  the same names chat recency uses, in the user's date order. */
+function timelineDayLabel(date: Date, prefs: DateTimePrefs, now: Date): string {
+  const ageDays = Math.round((localDayStart(now) - localDayStart(date)) / DAY_MS);
+  if (ageDays === 0) return "Today";
+  if (ageDays === 1) return "Yesterday";
+  if (ageDays > 1 && ageDays < 7) return date.toLocaleDateString([], { weekday: "long" });
+  return formatDate(date, prefs, { weekday: true, year: date.getFullYear() !== now.getFullYear() });
+}
+
+/**
+ * Rows by local calendar day, keeping the rows' own order (newest or oldest
+ * first) and naming each day once. Rows without a valid time share one
+ * "Undated" day where the order puts them.
+ */
+export function memoryTimelineDays(
+  rows: readonly MemoryRow[],
+  prefs: DateTimePrefs,
+  now = Date.now(),
+): MemoryTimelineDay[] {
+  const today = new Date(now);
+  const days: MemoryTimelineDay[] = [];
+  const byKey = new Map<string, MemoryTimelineDay>();
+  for (const row of rows) {
+    const time = Date.parse(row.sortTime);
+    const date = Number.isNaN(time) ? null : new Date(time);
+    const key = date ? localDayKey(date) : "undated";
+    let day = byKey.get(key);
+    if (!day) {
+      day = { key, label: date ? timelineDayLabel(date, prefs, today) : "Undated", rows: [] };
+      byKey.set(key, day);
+      days.push(day);
+    }
+    day.rows.push(row);
+  }
+  return days;
+}
+
+/**
+ * A row's name on the timeline. A dated file repeats the heading it sits under,
+ * so it reads as what it is: its own words, or "Daily note". Edited on another
+ * day, it says which day it is for.
+ */
+export function memoryTimelineTitle(
+  row: Pick<MemoryRow, "title" | "sortTime">,
+  prefs: DateTimePrefs,
+  now = Date.now(),
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[-_ ]+(.+?))?\.(?:md|markdown|txt)$/i.exec(row.title);
+  if (!match) return row.title;
+  const [, year, month, day, rest = ""] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return row.title;
+  const words = /[a-z]/i.test(rest) ? rest.replace(/[-_]+/g, " ").trim() : "";
+  const name = words ? words[0].toUpperCase() + words.slice(1) : "Daily note";
+  const edited = Date.parse(row.sortTime);
+  if (!Number.isNaN(edited) && localDayKey(new Date(edited)) === localDayKey(date)) return name;
+  return `${name} · ${timelineDayLabel(date, prefs, new Date(now))}`;
 }

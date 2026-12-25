@@ -238,7 +238,7 @@
 
 .notification-bell__section--needs .notification-bell__section-title {
   color: var(--color-warning);
-  background: color-mix(in oklch, var(--color-warning) 6%, var(--bg-elevated));
+  background: color-mix(in oklab, var(--color-warning) 6%, var(--bg-elevated));
 }
 
 .notification-bell__section-count {

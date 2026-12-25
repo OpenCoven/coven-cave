@@ -97,6 +97,8 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 .board-card-stack__row::before {
   content: "";
@@ -236,7 +238,7 @@
   font-size: var(--text-2xs);
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 32%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 32%, var(--border-hairline));
   white-space: nowrap;
 }
 

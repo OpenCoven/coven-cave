@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@opencoven/ui/components/search-field";
 import { IconButton } from "@/components/ui/icon-button";
 import { requestGlobalSearch } from "@/lib/global-search-request";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
 import { Popover, PopoverBody, PopoverItem, PopoverSeparator } from "@/components/ui/popover";
@@ -216,6 +217,40 @@ type ContentSearchHit = {
 
 const NO_ARCHIVED_ROWS: SessionRow[] = [];
 
+async function deleteConversationRequest(sessionId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({ ok: false }));
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.error ?? "delete failed" };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "delete failed" };
+  }
+}
+
+async function patchSessionArchiveRequest(
+  sessionId: string,
+  patch: Record<string, unknown>,
+  fallbackError: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const json = await res.json().catch(() => ({ ok: false }));
+    if (!res.ok || !json.ok) {
+      return { ok: false, error: json.error ?? fallbackError };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : fallbackError };
+  }
+}
+
 export function ChatList({ familiar, familiars = [], sessions, browseScope, selection, onSelectionChange, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
   // Keeps the "Xm ago" labels current without a data refresh — and, since the
   // activity bands are computed from the same clock, keeps a session that ages
@@ -271,6 +306,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // shows the previous familiar's archive while the new one loads.
   const [archived, setArchived] = useState<{ familiarId: string | null; rows: SessionRow[] }>({ familiarId: null, rows: [] });
   const archivedRows = archived.familiarId === (familiar?.id ?? null) ? archived.rows : NO_ARCHIVED_ROWS;
+  const [archivedState, setArchivedState] = useState<"loading" | "ready" | "error">("loading");
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [archiveNonce, setArchiveNonce] = useState(0);
   // Bulk-select: pick several chats and delete/archive them in one pass. Resets
@@ -343,7 +379,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
 
   // ── Data: filter ──────────────────────────────────────────────────────────
 
-  const mine = useMemo(() => {
+  const available = useMemo(() => {
     // Hide chats whose bulk delete is pending in the undo window (still on the
     // server; restored if the user hits Undo).
     const hidden = new Set((deletePending?.item ?? []).map((s) => s.id));
@@ -355,6 +391,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     });
     return scopeChatBrowseSessions(visible, projects, projectOverrides, browseScope);
   }, [sessions, showArchived, archivedRows, familiar?.id, deletePending, projects, projectOverrides, browseScope]);
+  // The archive is its own view: mixed into the live list, a chat filed away
+  // months ago sat below everything newer and was no easier to find (#7104).
+  const mine = useMemo(
+    () => showArchived ? available.filter((session) => session.archived_at) : available,
+    [available, showArchived],
+  );
 
   // The siderail never shows archived chats: even while the list's "Show
   // archived" toggle is on, rail groups build from an archive-free view.
@@ -463,20 +505,28 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   useEffect(() => {
     if (!showArchived) {
       setArchived({ familiarId: null, rows: [] });
+      setArchivedState("loading");
       return;
     }
     let cancelled = false;
+    setArchivedState((state) => (state === "ready" ? state : "loading"));
+    const familiarId = familiar?.id ?? null;
+    const scope = familiarId ? `&familiarId=${encodeURIComponent(familiarId)}` : "";
     (async () => {
       try {
         // Scope archived rows to the active familiar's projects, same as the
         // live list — keeps forbidden-project sessions out of the archive view.
-        const scope = familiar?.id ? `&familiarId=${encodeURIComponent(familiar.id)}` : "";
         const res = await fetch(`/api/sessions/list?includeArchived=1${scope}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
         const json = await res.json().catch(() => ({ ok: false }));
-        if (cancelled || !json.ok || !Array.isArray(json.sessions)) return;
-        setArchived({ familiarId: familiar?.id ?? null, rows: (json.sessions as SessionRow[]).filter((s) => s.archived_at) });
+        if (cancelled) return;
+        setArchivedState("error");
+        if (!json.ok) return;
+        if (!Array.isArray(json.sessions)) return;
+        setArchivedState("ready");
+        setArchived({ familiarId, rows: (json.sessions as SessionRow[]).filter((s) => s.archived_at) });
       } catch {
-        // keep whatever archived rows we already have
+        // Keep whatever archived rows we already have; with none, say so.
+        if (!cancelled) setArchivedState("error");
       }
     })();
     return () => { cancelled = true; };
@@ -495,6 +545,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     setContentHits([]);
     setContentLoading(true);
     const timer = window.setTimeout(async () => {
+      let nextHits: ContentSearchHit[] = [];
       try {
         const res = await fetch(`/api/chat/search?q=${encodeURIComponent(q)}`, {
           cache: "no-store",
@@ -502,7 +553,10 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         });
         const json = await res.json().catch(() => ({ ok: false }));
         if (controller.signal.aborted) return;
-        setContentHits(json.ok && Array.isArray(json.hits) ? json.hits : []);
+        if (json.ok) {
+          if (Array.isArray(json.hits)) nextHits = json.hits;
+        }
+        setContentHits(nextHits);
         setContentLoading(false);
       } catch {
         // aborted retype or network hiccup — a newer effect owns the state
@@ -667,8 +721,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const showContentSection =
     search.trim().length >= 2 && (contentLoading || contentMatches.length > 0);
 
-  const fallbackOrderIds = useMemo(() => mine.map((s) => s.id), [mine]);
-  const liveSessionIds = useMemo(() => new Set(mine.map((s) => s.id)), [mine]);
+  const fallbackOrderIds = useMemo(() => available.map((s) => s.id), [available]);
+  const liveSessionIds = useMemo(() => new Set(available.map((s) => s.id)), [available]);
   const displayTitles = useMemo(() => {
     const titles = new Map<string, string>();
     for (const group of displayGroups) {
@@ -715,21 +769,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     e.stopPropagation();
     setDeletingId(sessionId);
     setError(null);
-    try {
-      const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
-      const json = await res.json().catch(() => ({ ok: false }));
-      if (!res.ok || !json.ok) {
-        setError(json.error ?? "delete failed");
-        return;
-      }
+    const result = await deleteConversationRequest(sessionId);
+    if (!result.ok) {
+      setError(result.error);
+    } else {
       setConfirmDeleteId(null);
       setActiveId((current) => (current === sessionId ? null : current));
       onSessionsDeleted([sessionId]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "delete failed");
-    } finally {
-      setDeletingId(null);
     }
+    setDeletingId(null);
   };
 
   // ── Pin (Cave-local) + archive (sessions PATCH) ──────────────────────────
@@ -747,26 +795,16 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     ): Promise<boolean> => {
       setArchivingId(sessionId);
       setError(null);
-      try {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        const json = await res.json().catch(() => ({ ok: false }));
-        if (!res.ok || !json.ok) {
-          setError(json.error ?? fallbackError);
-          return false;
-        }
-        setArchiveNonce((n) => n + 1);
-        onSessionsChanged?.();
-        return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : fallbackError);
-        return false;
-      } finally {
+      const result = await patchSessionArchiveRequest(sessionId, patch, fallbackError);
+      if (!result.ok) {
+        setError(result.error);
         setArchivingId(null);
+        return false;
       }
+      setArchiveNonce((n) => n + 1);
+      onSessionsChanged?.();
+      setArchivingId(null);
+      return true;
     },
     [onSessionsChanged],
   );
@@ -1012,7 +1050,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   );
                 })}
               </span>
-              {hasAppliedFilters && !(visibleRows === 0 && !showContentSection) && (
+              {hasAppliedFilters && !(hasAny && visibleRows === 0 && !showContentSection) && (
                 <Button
                   variant="ghost"
                   size="xs"
@@ -1179,6 +1217,15 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         </div>
       )}
 
+      {showArchived && hasAny ? (
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-1.5 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+          <span>{`Archived chats (${mine.length})`}</span>
+          <Button variant="ghost" size="xs" leadingIcon="ph:arrow-left" onClick={() => setShowArchived(false)}>
+            Back to chats
+          </Button>
+        </div>
+      ) : null}
+
       {/* ── List ── */}
       <div className="chat-list-scroll min-h-0 flex-1 overflow-y-auto">
         {(!sessionsLoaded || (browseScope && !browseScope.ready && browseScope.loading)) && !hasAny ? (
@@ -1193,6 +1240,33 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 </span>
               </div>
             ))}
+          </div>
+        ) : showArchived && !hasAny ? (
+          <div className="px-4 py-4">
+            {archivedState === "loading" ? (
+              <div role="status" aria-label="Loading archived chats"><SkeletonRows count={4} /></div>
+            ) : (
+            <EmptyState
+              compact
+              icon={archivedState === "error" ? "ph:warning-circle" : "ph:archive"}
+              headline={archivedState === "error" ? "Couldn't load archived chats" : browseScope && browseScope.selection !== "all" ? "No archived chats in this project" : "No archived chats"}
+              subtitle={archivedState === "error"
+                ? "Nothing was lost. Try again."
+                : "Chats you archive, and finished ones Cave files away, are kept here."}
+              actions={
+                <>
+                  {archivedState === "error" ? (
+                    <Button variant="primary" size="sm" leadingIcon="ph:arrow-clockwise" onClick={() => { setArchivedState("loading"); setArchiveNonce((n) => n + 1); }}>
+                      Retry
+                    </Button>
+                  ) : null}
+                  <Button variant="secondary" size="sm" leadingIcon="ph:arrow-left" onClick={() => setShowArchived(false)}>
+                    Back to chats
+                  </Button>
+                </>
+              }
+            />
+            )}
           </div>
         ) : sessionsError && !hasAny ? (
           /* The session list FAILED to load — existing chats may be intact but
@@ -1269,6 +1343,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             <p className="text-sm text-[var(--text-muted)]">
               {search.trim() ? `No sessions match “${search}”` : "No sessions match the current filters"}
             </p>
+            {search.trim() && !showArchived ? (
+              <Button variant="secondary" size="xs" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
+                Search archived chats
+              </Button>
+            ) : null}
             <Button variant="ghost" size="xs" onClick={clearSessionFilters}>
               Clear filters
             </Button>
@@ -1776,6 +1855,16 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                               onClick={(e) => e.stopPropagation()}
                               onKeyDown={(e) => e.stopPropagation()}
                             >
+                              {s.archived_at ? (
+                                <IconButton
+                                  icon="ph:arrow-counter-clockwise"
+                                  aria-label={`Unarchive chat ${rowName}`}
+                                  title="Unarchive chat"
+                                  disabled={archivingId !== null}
+                                  onClick={(e) => void setSessionArchived(e, s.id, false)}
+                                  className="border border-[var(--border-hairline)]"
+                                />
+                              ) : null}
                               <OverflowMenu
                                 ariaLabel={`Actions for chat ${rowName}`}
                                 disabled={archivingId !== null}
@@ -1846,7 +1935,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                                 disabled={archivingId !== null}
                                 title={s.archived_at ? "Unarchive chat" : "Archive chat"}
                                 aria-label={`${s.archived_at ? "Unarchive" : "Archive"} chat ${rowName}`}
-                                className="focus-ring touch-always-visible inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] text-[var(--text-muted)] opacity-0 transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+                                className={[
+                                  "focus-ring touch-always-visible inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-secondary)] focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40",
+                                  // On an archived chat the way back is always in view.
+                                  s.archived_at ? "text-[var(--text-secondary)] opacity-100" : "text-[var(--text-muted)] opacity-0",
+                                ].join(" ")}
                               >
                                 <Icon name={s.archived_at ? "ph:arrow-counter-clockwise" : "ph:archive"} width={12} aria-hidden />
                               </button>

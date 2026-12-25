@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
-const chat = read("./chat-view.tsx");
+const chat = [read("./chat-view.tsx"), read("./chat-view-error-strip.tsx")].join("\n");
 const sessionHeader = read("./chat-session-header.tsx");
 const emptyState = read("./chat-empty-state.tsx");
 
@@ -86,7 +86,7 @@ assert.match(
 );
 assert.match(
   chat,
-  /\{onConfirmFolder \? \([\s\S]{0,400}onClick=\{onConfirmFolder\}[\s\S]{0,100}disabled=\{confirmingFolder \|\| busy\}[\s\S]{0,700}"Confirm folder"/,
+  /\{onConfirmFolder \? \(\s*<Button [^>]*loading=\{confirmingFolder\} disabled=\{busy\} onClick=\{onConfirmFolder\}>[\s\S]{0,120}"Confirm folder"/,
   "the strip's Confirm folder disables while the prompt is open or a send is running",
 );
 // The Touch ID prompt can stay open while the person keeps working: the
@@ -114,7 +114,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chat,
-  /disabled=\{attachmentsReading \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/,
+  /disabled=\{attachmentsReading \|\| mentionsPending \|\| !projectLaunchReady \|\| \(!input\.trim\(\) && attachments\.length === 0\)\}/,
   "the typed send control should be disabled without a launchable project",
 );
 assert.match(

@@ -82,7 +82,7 @@ function ImageLightbox({
   // reader (70), and .rr-kroverlay / the daily-report PR modal (80). At z-50 an
   // image expanded inside the reader rendered BEHIND the reader's scrim
   // (cave-yin71). Kept below the full-surface layers that should still cover a
-  // lightbox — inspector-pane (100) and directory-picker-modal (200).
+  // lightbox — inspector-pane (100) and directory-picker-modal (360).
   return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center bg-[var(--backdrop-scrim)] backdrop-blur-sm"
@@ -233,7 +233,10 @@ export function ImageCarousel({ images, label }: Props) {
                         <Icon name="ph:image-bold" width={24} />
                       </span>
                     }
-                    className="block h-full w-full object-cover"
+                    // Out of flow on purpose: an in-flow percentage height here
+                    // makes WebKit re-lay out every flex box above it, taking
+                    // each layout of the chat from about 1ms to 300ms.
+                    className="absolute inset-0 block h-full w-full object-cover"
                   />
                 </button>
               ))}

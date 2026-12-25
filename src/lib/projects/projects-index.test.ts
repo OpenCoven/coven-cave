@@ -13,6 +13,8 @@ import {
   indexSummaryParts,
   displayProjectRoot,
   indexFilterCounts,
+  shortProjectRoot,
+  visibleIndexFilters,
   indexSections,
   indexSummary,
   moveRowFocus,
@@ -70,6 +72,27 @@ test("the home folder reads ~ on every platform, and other paths are unchanged",
   assert.equal(displayProjectRoot("/Users/val"), "~");
   assert.equal(displayProjectRoot("/workspace/coven-cave"), "/workspace/coven-cave");
   assert.equal(displayProjectRoot("/Users"), "/Users");
+});
+
+// ── A short root and filters that separate something (issue 7164) ─────────
+
+test("a short root keeps the head and the last two folders", () => {
+  assert.equal(shortProjectRoot("/Users/val/code/cave"), "~/code/cave");
+  assert.equal(shortProjectRoot("/Users/val/Documents/GitHub/OpenCoven/coven-cave/"), "~/…/OpenCoven/coven-cave");
+  assert.equal(shortProjectRoot("/private/tmp/a/b/scratchpad/demo-garden"), "/…/scratchpad/demo-garden");
+  assert.equal(shortProjectRoot("D:\\work\\a\\b\\c\\d"), "D:/…/c/d");
+  assert.equal(shortProjectRoot("/workspace/coven-cave"), "/workspace/coven-cave");
+  assert.equal(shortProjectRoot("/"), "/");
+  assert.equal(rows()[0].shortRoot, "~/code/cave");
+});
+
+test("filters show only the states that separate projects, and never hide the one you are on", () => {
+  const c = (all, active, needs, quiet) => ({ all, active, needs, quiet });
+  assert.deepEqual(visibleIndexFilters(c(5, 1, 1, 4), "all"), ["all", "active", "needs", "quiet"]);
+  assert.deepEqual(visibleIndexFilters(c(5, 0, 0, 5), "all"), ["all"], "every project in one state separates nothing");
+  assert.deepEqual(visibleIndexFilters(c(1, 1, 1, 0), "all"), ["all"], "one project separates nothing");
+  assert.deepEqual(visibleIndexFilters(c(5, 0, 0, 5), "needs"), ["all", "needs"], "the chosen tab stays when it empties");
+  assert.deepEqual(visibleIndexFilters(c(0, 0, 0, 0), "all"), ["all"]);
 });
 
 test("monograms take the first letters of the first two words", () => {

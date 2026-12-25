@@ -16,7 +16,7 @@ all from one native app.
 
 [**Install**](#install) · [**Features**](#what-it-does) · [**Architecture**](#architecture) · [**Development**](#development) · [**FAQ**](#faq)
 
-<img src="screenshots/home.png" alt="Coven Cave home surface" width="820">
+<img src="screenshots/home.png" alt="Starting a new chat by choosing a familiar" width="820">
 
 </div>
 
@@ -128,6 +128,31 @@ MSI, use the newest earlier release that lists one, and verify the download
 against that release's `SHA256SUMS`.
 Windows on ARM and Linux on ARM do not currently have published desktop
 artifacts.
+
+#### Start the Linux AppImage
+
+Use a graphical desktop with GTK 3 and WebKitGTK 4.1. In the download directory, replace the example filename with the asset you downloaded. Compare the printed SHA-256 hash with the matching entry in the release’s `SHA256SUMS` before continuing.
+
+```sh
+app="$PWD/CovenCave_0.5.27_amd64.AppImage"
+sha256sum "$app"
+```
+
+If the checksum matches, run Cave as your regular user.
+
+```sh
+chmod u+x "$app"
+"$app"
+```
+
+If the launcher cannot load `libfuse.so.2`, use your distribution’s FUSE 2 compatibility library (for example, `libfuse2t64` on Ubuntu 26.10). Keep FUSE 3 installed. Having `fusermount3` alone does not supply this library.
+
+If you cannot mount the AppImage, run the verified download from the same terminal without FUSE. Extract into a fresh directory and keep its contents together.
+
+```sh
+mkdir -m 700 cave-extracted && cd cave-extracted &&
+  "$app" --appimage-extract && ./squashfs-root/AppRun
+```
 
 ### iOS
 

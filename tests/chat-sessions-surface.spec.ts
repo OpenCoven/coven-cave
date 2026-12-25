@@ -369,38 +369,6 @@ test.describe("sessions list", () => {
     await expect(rows(page)).toHaveCount(SEEDS.length);
   });
 
-  test("the Chats rail folds a project under every section it appears in (#6902)", async ({ page }) => {
-    const expand = page.getByRole("button", { name: "Expand chat list", exact: true });
-    if (await expand.isVisible()) await expand.click();
-    const rail = page.locator(".workspace-sidebar:visible").first();
-    const repoToggles = () => rail.locator(".cnav__project-toggle").filter({
-      has: page.locator(".cnav__project-name", { hasText: /^repo$/ }),
-    });
-    await expect(repoToggles().first()).toBeVisible();
-    const before = await rail.locator(".cnav__thread").count();
-    expect(before).toBeGreaterThan(0);
-    // Each chat sits on its group's card as a block of its own.
-    const card = rail.locator(".cnav__project-group").first();
-    const cardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const threadBg = await card.locator(".cnav__thread").first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(threadBg).not.toBe(cardBg);
-
-    await repoToggles().first().focus();
-    await page.keyboard.press("Space");
-    for (const toggle of await repoToggles().all()) {
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    }
-    await expect(rail.locator(".cnav__project-group[data-collapsed='true'] .cnav__thread")).toHaveCount(0);
-    await expect(rail.locator(".cnav__thread")).not.toHaveCount(before);
-
-    await page.reload();
-    await expect(page.locator(".chat-surface")).toBeVisible({ timeout: 30_000 });
-    if (await expand.isVisible()) await expand.click();
-    await expect(repoToggles().first()).toHaveAttribute("aria-expanded", "false");
-    await repoToggles().first().click();
-    await expect(rail.locator(".cnav__thread")).toHaveCount(before);
-  });
-
   test("the list never presents an order it has not named", async ({ page }) => {
     // Default: recency, which is the order that earns activity bands.
     await expect(page.locator(".chat-sessions-sort")).toContainText("Recent activity");

@@ -48,14 +48,12 @@ jobs:
           # recreate the "bot PR triggers no CI" problem the PAT exists to fix.
           persist-credentials: false
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
 
-      - run: pnpm install --frozen-lockfile
-
+      # scripts/sync-runtimes.mjs uses only Node built-ins; skip pnpm install on
+      # no-op weekly syncs and install only when the registry actually changed.
       - name: Sync from coven-runtimes
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,6 +68,12 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - if: steps.diff.outputs.changed == 'true'
+        uses: ./.github/actions/setup-cave-node
+
+      - if: steps.diff.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile
 
       - name: Run targeted tests
         if: steps.diff.outputs.changed == 'true'

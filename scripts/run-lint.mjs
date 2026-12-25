@@ -1,5 +1,5 @@
 // Run the independent lint checks (design codemod drift, defined-token scan,
-// test-clock consistency, and the ESLint source pass) concurrently, printing
+// test-clock consistency, security conventions, and the ESLint source pass) concurrently, printing
 // each step's output deterministically in declared order.
 //
 // Usage: node scripts/run-lint.mjs [-- <source-lint-command...>]
@@ -15,6 +15,11 @@ const trailing = sepIndex >= 0 ? process.argv.slice(sepIndex + 1) : ["pnpm", "li
 const [sourceCmd, ...sourceArgs] = trailing.length > 0 ? trailing : ["pnpm", "lint:source"];
 
 const tasks = [
+  {
+    name: "check:security-policy",
+    cmd: process.execPath,
+    args: ["scripts/check-security-policy.mjs"],
+  },
   {
     name: "codemod:design:check",
     cmd: process.execPath,

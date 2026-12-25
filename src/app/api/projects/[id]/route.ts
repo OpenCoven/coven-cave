@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { authenticateProjectFolder } from "@/lib/server/native-folder-authentication";
+import { checkProjectFolder } from "@/lib/server/project-folder-check";
 import { confirmProjectFolderWithHuman } from "@/lib/server/project-folder-confirmation";
 import { NextResponse } from "next/server";
 
@@ -12,6 +13,7 @@ import {
   revokeAllGrantsForProject,
 } from "@/lib/project-permissions";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
+import { removeAllProjectSources } from "@/lib/server/project-sources-store";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
   PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE,
@@ -29,6 +31,17 @@ async function resolveFolderBlockers(projectId: string, evidence: string): Promi
   } catch (error) {
     console.warn(`[projects] could not resolve folder blockers for ${projectId}:`, error instanceof Error ? error.message : error);
   }
+}
+
+/** Whether this project's folder is still the confirmed one (#7130). It reads
+ *  only, so settings can look before offering to confirm. */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectNonLocalRequest(req);
+  if (denied) return denied;
+  const { id } = await params;
+  const project = (await loadProjects()).find((entry) => entry.id === id);
+  if (!project) return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
+  return NextResponse.json({ ok: true, folder: checkProjectFolder(project) });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -203,6 +216,13 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   // residue existed — so a repeat delete is idempotent and residue is cleanable.
   const deleted = await deleteProject(id);
   const cleaned = await revokeAllGrantsForProject(id);
+  // A removed project's shared sources go with it, so a later project that
+  // reuses nothing of it can never inherit them. Best-effort.
+  if (deleted) {
+    await removeAllProjectSources(id).catch((error) => {
+      console.warn(`[projects] could not remove sources for ${id}:`, error instanceof Error ? error.message : error);
+    });
+  }
   // A removed project can never be confirmed, so its tasks stop waiting on it.
   if (deleted) await resolveFolderBlockers(id, `The project was removed at ${new Date().toISOString()}`);
   if (

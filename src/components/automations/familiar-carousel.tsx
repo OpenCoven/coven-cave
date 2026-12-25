@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@opencoven/ui/components/ui/button";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { Popover, PopoverBody, PopoverItem, usePopoverInitialFocus } from "@/components/ui/popover";
@@ -8,6 +8,7 @@ import { Icon } from "@/lib/icon";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import { selectAll, toggleFamiliarSelection } from "@/lib/familiar-multiselect";
 import { useKeySymbols } from "@/lib/platform-keys";
+import { useScrollStripEdges } from "@/lib/use-scroll-strip-edges";
 
 type Props = {
   familiars: ResolvedFamiliar[];
@@ -26,8 +27,6 @@ export function FamiliarCarousel({ familiars, selected, onChange, countById, tot
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const combineRef = useRef<HTMLButtonElement | null>(null);
   const [combineOpen, setCombineOpen] = useState(false);
-  const [atStart, setAtStart] = useState(true);
-  const [atEnd, setAtEnd] = useState(false);
   // The popover is portaled to the end of <body>, so without this a keyboard
   // user who opens Combine keeps focus on the trigger and has to tab through
   // the whole page to reach the options they just asked for.
@@ -35,30 +34,9 @@ export function FamiliarCarousel({ familiars, selected, onChange, countById, tot
 
   // Which edge fades and arrows are live is a measurement, not a guess: a strip
   // that already fits shows neither, and both update as the row scrolls or the
-  // pane resizes under an opening detail rail.
-  //
-  // "At the start" is NOT scrollLeft === 0. The strip carries the list gutter as
-  // inline padding and its cards snap to `start`, so the browser settles the
-  // resting position at scrollLeft === padding-left — leaving a back-arrow
-  // painted over the first card with nothing behind it to scroll to. Measure the
-  // threshold off the real padding instead of assuming zero.
-  const measure = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const restingLeft = Number.parseFloat(getComputedStyle(el).paddingLeft) || 0;
-    setAtStart(el.scrollLeft <= restingLeft + 1);
-    setAtEnd(max <= 1 || el.scrollLeft >= max - 1);
-  }, []);
-
-  useEffect(() => {
-    measure();
-    const el = scrollRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure, familiars.length]);
+  // pane resizes under an opening detail rail. The hook measures the resting
+  // position off the strip's real padding (see useScrollStripEdges).
+  const { atStart, atEnd, measure } = useScrollStripEdges(scrollRef, [familiars.length]);
 
   const scrollBy = (direction: -1 | 1) => {
     // Smooth scrolling is enhancement, not meaning — honour the same preference

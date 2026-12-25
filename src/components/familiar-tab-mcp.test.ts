@@ -27,11 +27,18 @@ test("well-known servers render registry facts only — no invented descriptions
   assert.doesNotMatch(src, /Knowledge-graph memory shared across sessions/, "no fake memory blurb");
   assert.doesNotMatch(src, /\bdesc\b\s*:/, "no desc field synthesized for catalog entries");
   assert.match(src, /fetch\("\/api\/mcp"\)/, "catalog comes from the marketplace registry route");
-  assert.match(src, /familiar-mcp__server-transport">\{server\.transport\}/, "transport from registry data");
+  assert.match(src, /familiar-mcp__server-transport">\{transportLabel\(server\.transport\)\}/, "transport from registry data, in words");
   assert.match(src, /<SearchInput[\s\S]*?aria-label="Search well-known servers"/, "catalog has a named search field");
-  assert.match(src, /\[server\.id, server\.transport\]\.some/, "search covers identity and transport");
+  assert.match(src, /\[server\.id, server\.transport, serverTitle\(server\.id\)\]\.some/, "search covers identity, transport and the shown name");
   assert.match(src, /<Disclosure[\s\S]*?<code className="familiar-mcp__server-target">\{server\.target\}/, "the full raw target is in the disclosure");
   assert.match(src, /<section aria-label="Installed capabilities">/, "installed capabilities have a separate group");
+});
+
+test("searching for a withdrawn server explains its absence", () => {
+  assert.match(src, /const withdrawnMatches = query\s*\?/, "withdrawn servers appear only in search results");
+  assert.match(src, /\{server\.displayName\} was withdrawn\.<\/strong> \{server\.reason\}/, "the result carries the Marketplace's reason");
+  const route = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8");
+  assert.match(route, /withdrawn: await withdrawnServers\(\)/, "the registry route supplies the reasons");
 });
 
 test("modal primary action is honest: Copy config, not a dead Connect that pretends to persist", () => {
@@ -65,7 +72,7 @@ test("copy feedback: single timer, check + success flip, role=status band", () =
   assert.doesNotMatch(src, /writeText\(value\)\.catch\(\(\) => \{\}\)/, "no swallowed failure with an unconditional Copied");
   const timerClears = src.match(/window\.clearTimeout\(copyTimer\.current\)/g) ?? [];
   assert.ok(timerClears.length >= 2, "one timer ref, cleared on re-copy and on unmount");
-  assert.match(src, /copied\?\.field === "name" \? "ph:check" : "ph:copy"/, "icon flips to a check");
+  assert.match(src, /leadingIcon=\{copiedConfig \? "ph:check" : "ph:copy"\}/, "icon flips to a check");
   assert.match(src, /role="status"/, "Copied confirmation is a live status region");
 });
 

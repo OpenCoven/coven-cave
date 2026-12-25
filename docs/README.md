@@ -23,6 +23,7 @@ A document in `docs/` proper should be one somebody keeps current.
 
 ### Working in this repo
 
+- [String handling and validation workflows](workflows/security-conventions.md) covers local, staged and PR checks for new code.
 - [`workflows/github-work-tracking.md`](workflows/github-work-tracking.md): GitHub Issues and the Cave Project, ownership, Git-only hooks, worktrees, and handoff
 - [`multi-session-coordination.md`](multi-session-coordination.md) — how concurrent agent sessions produce overlapping or orphaned work, and the hooks that catch it
 - [`workflows/release-train.md`](workflows/release-train.md) — the ordered release runbook behind `pnpm release:train`: cut, validate, publish, roll out, then README screenshots, docs review and the handoff record
@@ -46,6 +47,7 @@ A document in `docs/` proper should be one somebody keeps current.
 - [`runtime-startup-supervision.md`](runtime-startup-supervision.md) — how Cave supervises the daemon and its own startup workers: the readiness contract, the projected lifecycle states, the one mutation owner, where the fault matrix and diagnostics live, and the startup-worker coordinator with its switches; pinned to the code by `scripts/runtime-startup-supervision-doc.test.mjs` (#6334)
 - [`model-catalog-pipeline.md`](model-catalog-pipeline.md) — the declarative source, generator, and validation workflow for harness model catalogs and context metadata
 - [`first-run-setup-diagnostics.md`](first-run-setup-diagnostics.md) — server-classified failure codes for the first-run bootstrap
+- [`navigation-history.md`](navigation-history.md): what Back and Forward do, and how to add a page, tab or overlay to them
 - [`settings-persistence.md`](settings-persistence.md) — why the desktop shell cannot use origin-keyed browser storage as its authoritative store
 - [`windows-startup-diagnostics.md`](windows-startup-diagnostics.md) — per-port relaunch, native failure reporting and retained private startup evidence
 - [`windows-window-placement.md`](windows-window-placement.md) — fitted and persisted main-window geometry, Quick Chat placement, title-bar/tray appearance, recovery and outstanding Windows acceptance
@@ -91,7 +93,7 @@ For a new Group Chat on desktop, choose a project all members can access. Other 
 - [`agy.md`](agy.md) — the Antigravity CLI as a familiar runtime: install, update and sign-in from Settings, access, models and quota, where it runs, and every limit that remains
 - [`auto-mission-mode.md`](auto-mission-mode.md) — `/auto`, its status blocks, and the closing questionnaire
 - [`orchestration-ready-tasks.md`](orchestration-ready-tasks.md) — the shared task contract every familiar and orchestrator reads and writes
-- [`psyche-oversight-boundary.md`](psyche-oversight-boundary.md) — what Cave may do with Psyche orchestration state before and after a producer is pinned (#6703): no producer is pinned today, the Cave records that overlap Psyche's, the five session-creation sites, and what each later slice needs first; pinned by `psyche-oversight-boundary-contract.test.mjs`
+- [`psyche-oversight-boundary.md`](psyche-oversight-boundary.md) — what Cave may do with the pinned read-only Psyche observation profile (#6703): the inert reader and opaque Board association, the Cave records that overlap Psyche's, the five session-creation sites, and the separate gates for a live transport and approval interaction; pinned by `psyche-oversight-boundary-contract.test.mjs`
 - [`role-surfaces.md`](role-surfaces.md) — role-aware rooms, and why the Cave is not role-hardcoded
 - [GitHub OAuth](github-oauth.md) — connect a GitHub account to the Coding Desk with device sign-in
 - [`chat-github-integration.md`](chat-github-integration.md) — the shipped GitHub integration and its turn-marker protocol
@@ -107,6 +109,7 @@ For a new Group Chat on desktop, choose a project all members can access. Other 
 
 - [`knowledge-vault.md`](knowledge-vault.md) — curated reference knowledge injected into every harness, and how it differs from memory
 - [`knowledge-packs.md`](knowledge-packs.md) — marketplace-distributed starter kits for a linked knowledge base
+- [`project-sources.md`](project-sources.md) — a per-project knowledge base shared only with familiars that have Full access to the project
 - [`covenwiki-render.md`](covenwiki-render.md) — reading generated CovenWiki manifests at `/wikis`: the read-only store, slug rules, the three API reads, and what the reader refuses
 - [`prompt-packs.md`](prompt-packs.md) — where prompt templates come from and how they merge
 - [`marketplace.md`](marketplace.md) — the checked-in publisher catalog, and why the in-app view is deliberately narrower
@@ -159,7 +162,7 @@ Point-in-time records. Read for intent, not for current behavior.
 - [`ios-native-rebuild.md`](ios-native-rebuild.md) — the multi-phase rebuild plan; its tokenless tailnet-trust model was replaced by pair-once mobile access tokens (#3310)
 - [`ios-connection-cloud-plan.md`](ios-connection-cloud-plan.md) — draft planning anchor for onboarding, constant connection, and cloud persistence
 - [`nav-history-tracking.md`](nav-history-tracking.md) — the read-only inventory (PR #4407), superseded by the next entry
-- [`nav-history-full-tracking.md`](nav-history-full-tracking.md) — the successor prompt covering every navigable level
+- [`nav-history-full-tracking.md`](nav-history-full-tracking.md) — the successor prompt covering every navigable level, superseded by the current guide under **Living**
 - [`projects-view-native-redesign.md`](projects-view-native-redesign.md) — the native redesign proposal; its phases merged on 2026-06-24 (#1696–#1734) and the surface was later rebuilt (#2513, #3604, #3689)
 - [`research-desk-app-redesign-plan.md`](research-desk-app-redesign-plan.md) — implementation plan from a Claude Design handoff
 - [`mobile-readiness.md`](mobile-readiness.md) — manual dogfood checklist for the `feat/mobile-readiness` rollout, which merged as #334 on 2026-06-09
@@ -199,9 +202,9 @@ Point-in-time records. Read for intent, not for current behavior.
 - [`plans/`](plans), [`audits/`](audits), [`contracts/`](contracts) — small point-in-time sets predating the `superpowers/` store; their documents are listed under **Historical** above, except `audits/home-route-js-budget.md`, a living budget under **Platform and runtime**
 - [`roadmaps/`](roadmaps), [`performance/`](performance) — program records kept current; listed under **Program** above, except `performance/daemon-lifecycle.md`, which is under **Living**
 - [`chart-room/`](chart-room) — the Chart Room data contract (**Living**) and the handoff-receipt proposal (**Program**)
-- [`design/`](design) — runtime-activity design notes and their [`evidence/`](design/evidence) for the chat-observability work (#5761, #5767)
+- [`design/`](design) — runtime-activity design notes for the chat-observability work (#5761, #5767)
 - [`client-v1-conformance-results/`](client-v1-conformance-results), [`release-acceptance-results/`](release-acceptance-results) — machine-written run records; see [client-v1 conformance](workflows/client-v1-conformance.md) and [release acceptance](workflows/release-acceptance.md)
-- [`design-handoff/`](design-handoff), [`diagrams/`](diagrams), [`screenshots/`](screenshots), [`familiar-chatout-codex/`](familiar-chatout-codex) — supporting material
+- [`design-handoff/`](design-handoff), [`diagrams/`](diagrams), [`screenshots/`](screenshots) — supporting material
 
 ## Keeping this honest
 

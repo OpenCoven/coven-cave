@@ -3,10 +3,10 @@ name: CodeQL
 # Advanced setup in place of CodeQL default setup (#6808). Default setup
 # scanned all five languages on every pull-request push and every push to
 # main, about 54 runs a day of five jobs each, against a shared pool of about
-# 20 runners. This workflow scans all five languages on each push to main and
-# weekly, and runs nothing on pull requests (Val, 9 Dec 2026): a finding
-# surfaces on main after merge, not on the pull request. Advisory, not a
-# required check.
+# 20 runners. This workflow scans only the languages touched by each push to
+# main (and all five languages weekly, or whenever the diff cannot be proven),
+# and runs nothing on pull requests (Val, 9 Dec 2026): a finding surfaces on
+# main after merge, not on the pull request. Advisory, not a required check.
 #
 # GitHub refuses this workflow's uploads while default setup is still enabled:
 # Val switches it off in Settings → Code security → Code scanning.
@@ -30,8 +30,30 @@ permissions:
   contents: read
 
 jobs:
+  select:
+    name: Select CodeQL languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      languages: ${{ steps.select.outputs.languages }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: select
+        name: Select changed CodeQL languages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: node scripts/codeql-languages.mjs --event "$EVENT_NAME" --before "$BEFORE_SHA" --after "$AFTER_SHA" >> "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze (${{ matrix.language }})
+    needs: select
+    if: needs.select.outputs.languages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -41,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, actions, rust, c-cpp, python]
+        language: ${{ fromJSON(needs.select.outputs.languages) }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

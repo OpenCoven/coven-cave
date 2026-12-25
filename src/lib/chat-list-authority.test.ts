@@ -67,6 +67,14 @@ test("only a 404 treats a deep-link target as missing", async () => {
   );
 });
 
+test("a chat that is gone for good is missing; one without access says so", async () => {
+  const answer = (status) => async () => { throw Object.assign(new Error("no"), { status }); };
+  assert.deepEqual(await resolveChatDeepLink("gone", [], answer(410)), { kind: "missing" });
+  assert.deepEqual(await resolveChatDeepLink("closed", [], answer(403)), { kind: "denied" });
+  // Signed out says nothing about this chat.
+  assert.deepEqual(await resolveChatDeepLink("s7", [], answer(401)), { kind: "open", familiarId: null });
+});
+
 test("a conversation without a readable familiar still opens", async () => {
   assert.deepEqual(
     await resolveChatDeepLink("s5", [], async () => ({ ok: true, conversation: null })),

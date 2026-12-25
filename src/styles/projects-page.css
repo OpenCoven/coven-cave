@@ -18,7 +18,7 @@
   /* The project page's reading width, centred in the floor (#6837). */
   --cave-projects-read: 1480px;
   --cave-projects-inline: max(var(--cave-projects-gutter), calc((100% - var(--cave-projects-read)) / 2));
-  --cave-projects-rows: minmax(0, 1fr) 104px 132px 110px 118px 86px 28px;
+  --cave-projects-rows: minmax(0, 1fr) 104px 132px 118px 86px 28px;
 }
 
 @container cave-projects (max-width: 1000px) {
@@ -156,6 +156,12 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+/* With no toolbar under it (the welcome, a load), the header keeps its own room
+   above the line (issue 7164). */
+.cave-projects__head[data-bare] {
+  padding-bottom: var(--space-5);
+}
+
 .cave-projects__head-row {
   display: flex;
   align-items: flex-end;
@@ -189,12 +195,33 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  /* Stays at the right edge when the filters are hidden (issue 7164). */
+  margin-left: auto;
   padding-bottom: var(--space-2);
 }
 
 .cave-projects__search {
   width: 220px;
   max-width: 100%;
+}
+
+/* One View menu holds Rows, Grid and the Access matrix (issue 7164). */
+.cave-projects__view {
+  display: inline-flex;
+  flex: none;
+}
+
+.cave-projects__view-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.cave-projects__view-value svg {
+  flex: none;
+  color: var(--text-muted);
 }
 
 .cave-projects__body {
@@ -387,11 +414,6 @@
 .cave-projects__taskbar-seg[data-lifecycle="review"] { background: var(--color-warning); }
 .cave-projects__taskbar-seg[data-lifecycle="failed"] { background: var(--color-danger); }
 
-.cave-projects__spark {
-  display: block;
-  min-width: 0;
-}
-
 .cave-projects__last {
   font-size: var(--text-sm);
   color: var(--text-secondary);
@@ -401,35 +423,6 @@
 .cave-projects__cell-pin {
   display: flex;
   justify-content: flex-end;
-}
-
-.cave-projects__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) var(--cave-projects-gutter);
-  border-top: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-}
-
-.cave-projects__keys kbd {
-  display: inline-block;
-  min-width: 16px;
-  margin: 0 var(--space-1) 0 0;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-1);
-  background: var(--bg-raised);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  text-align: center;
-}
-
-.cave-projects__count {
-  font-family: var(--font-mono);
-  white-space: nowrap;
 }
 
 /* ── Shared bits ─────────────────────────────────────────────────────────── */
@@ -690,6 +683,11 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* The status keeps the right edge whether or not a count sits before it (issue 7164). */
+.cave-projects__card-foot .cave-projects__status {
+  margin-left: auto;
 }
 
 .cave-projects__card-meta {
@@ -1082,27 +1080,6 @@
   }
 }
 
-/* Access is its own mode; the layout switch dims while it is on. */
-.cave-projects__layout {
-  display: inline-flex;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.cave-projects__layout[data-dimmed] {
-  opacity: 0.55;
-}
-
-.cave-projects__layout[data-dimmed]:hover,
-.cave-projects__layout[data-dimmed]:focus-within {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cave-projects__layout {
-    transition: none;
-  }
-}
-
 /* ── Project page ────────────────────────────────────────────────────────── */
 
 .cave-projects__detail {
@@ -1119,6 +1096,16 @@
   padding: var(--space-5) var(--cave-projects-inline) 0;
   border-bottom: 1px solid var(--border-hairline);
 }
+
+/* Five tabs and their counts outgrow a phone. The row scrolls inside itself:
+   otherwise choosing the last tab drags the whole page sideways. */
+.cave-projects__detail-head [role="tablist"] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cave-projects__detail-head [role="tablist"] > [role="tab"] { flex: none; }
 
 .cave-projects__crumbs {
   display: flex;
@@ -1427,7 +1414,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 28%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 28%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(in oklch, var(--color-warning) 7%, transparent);
 }
@@ -1480,7 +1467,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 36px;
-  border-top: 1px solid color-mix(in oklch, var(--color-warning) 16%, var(--border-hairline));
+  border-top: 1px solid color-mix(in oklab, var(--color-warning) 16%, var(--border-hairline));
 }
 
 .cave-projects__waiting-row .cave-projects__link-title {
@@ -1912,27 +1899,6 @@
   max-width: 620px;
 }
 
-.cave-projects__folder {
-  flex-direction: row;
-  align-items: flex-start;
-}
-
-.cave-projects__folder-icon {
-  display: inline-flex;
-  flex: none;
-  margin-top: var(--space-1);
-  color: var(--color-warning);
-}
-
-.cave-projects__folder-icon[data-confirmed] {
-  color: var(--color-success);
-}
-
-.cave-projects__folder .cave-projects__root {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .cave-projects__form,
 .cave-projects__dialog {
   display: flex;
@@ -1957,24 +1923,39 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Removal is a plain word until it's chosen; then the choice gets the box. */
+.cave-projects__danger[data-armed] {
   padding: var(--space-4);
   border: 1px solid var(--danger-border);
   border-radius: var(--radius-card);
   background: var(--danger-bg);
 }
 
-.cave-projects__danger .cave-projects__section-label {
-  color: var(--danger-text);
-  font-size: var(--text-base);
+.cave-projects__danger[data-armed] .cave-projects__banner-text { flex: 1 1 14rem; }
+
+/* A folder that needs a person brings its own box, so the panel steps back. */
+.cave-projects__panel:has(> .cave-folder:is([data-state="unconfirmed"], [data-state="moved"], [data-state="missing"])) {
+  padding: 0;
+  border: 0;
+  background: none;
 }
+
+.cave-projects__quiet-remove {
+  margin-inline-start: -10px;
+  color: var(--text-muted);
+}
+
+.cave-projects__quiet-remove:is(:hover, :focus-visible) { color: var(--danger-text); }
 
 .cave-projects__danger-actions {
   display: flex;
   gap: var(--space-2);
 }
 
-/* One row at every width, so Choose folder… always sits beside the field at
-   its height rather than wrapping under it at a smaller one. */
+/* Choose folder… sits beside the field at its height. On a phone the folder
+   field keeps the full width and Choose folder sits under it (issue 7164). */
 .cave-projects__dialog-folder {
   display: flex;
   align-items: stretch;
@@ -1996,6 +1977,21 @@
   min-width: 0;
 }
 
+@media (max-width: 599px) {
+  .cave-projects__dialog-folder {
+    flex-direction: column;
+  }
+
+  .cave-projects__dialog-folder > :first-child {
+    flex: none;
+  }
+
+  .cave-projects__dialog-folder > button {
+    width: 100%;
+    min-height: var(--touch-target);
+  }
+}
+
 .cave-projects__dialog-access {
   display: flex;
   flex-direction: column;
@@ -2006,6 +2002,18 @@
 .cave-projects__dialog-label {
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+.cave-projects__dialog-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cave-projects__dialog-who {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */
@@ -2064,6 +2072,23 @@
 }
 
 @container cave-projects (max-width: 760px) {
+  /* The search takes the row's width with View beside it (issue 7164). */
+  .cave-projects__toolbar-end {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .cave-projects__search {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* View matches the search beside it, a full touch target (issue 7164). */
+  .cave-projects__view .standard-select-trigger {
+    min-height: var(--touch-target);
+  }
+
   /* Set on the rows, not the page: a container query cannot restyle its own container. */
   .cave-projects__row {
     --cave-projects-rows: minmax(0, 1fr) auto 28px;
@@ -2071,7 +2096,6 @@
   }
 
   .cave-projects__col-wide,
-  .cave-projects__keys,
   .cave-projects__chat-git,
   .cave-projects__task-id {
     display: none;
@@ -2151,5 +2175,33 @@
   .cave-projects__waiting-row .cave-projects__secondary,
   .cave-projects__task-familiar {
     margin-left: auto;
+  }
+}
+
+/* ── Touch ───────────────────────────────────────────────────────────────── */
+
+@media (pointer: coarse) {
+  .cave-projects__head-row > button,
+  .cave-projects__toolbar [role="tab"] {
+    min-height: var(--touch-target);
+  }
+
+  /* The pin and the summary's link keep their size and take a larger hit area,
+     so the row and the sentence do not grow around them. */
+  .cave-projects__inline-action,
+  .cave-projects__pin {
+    position: relative;
+  }
+
+  .cave-projects__inline-action::after,
+  .cave-projects__pin::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    content: "";
+    transform: translate(-50%, -50%);
   }
 }

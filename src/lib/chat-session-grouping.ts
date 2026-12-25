@@ -25,10 +25,6 @@ export function normalizeChatGroupBy(value: unknown): ChatSessionGroupBy {
 /** localStorage key for the project groups collapsed in "Group by project". */
 export const CHAT_COLLAPSED_PROJECTS_KEY = "cave:chat:list:collapsed-projects";
 
-/** localStorage key for the Chats rail's collapsed project groups, keyed by
- *  project: a collapsed project folds under every section it appears in. */
-export const CHAT_RAIL_COLLAPSED_PROJECTS_KEY = "cave:chat:rail:collapsed-projects";
-
 /** Most group keys kept, so a long history of retired projects stays bounded. */
 export const CHAT_COLLAPSED_PROJECTS_MAX = 200;
 

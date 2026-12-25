@@ -72,3 +72,17 @@ test("clearing staging invalidates outstanding reads without resurrecting old at
   expect(staging.attachments).toEqual([]);
   expect(staging.isReading).toBe(false);
 });
+test("an unsent message's files come back beside newer ones, within the limits, and lost ones are named", async () => {
+  await act(async () => staging.addFiles([file("newer.txt")]));
+  let lost;
+  await act(async () => { lost = staging.restoreAttachments([
+    { name: "facts.txt", type: "text/plain", text: "two facts" },
+    { name: "empty.txt", type: "text/plain", text: "" },
+    { name: "gone.png", type: "image/png" },
+    { name: "kept.png", type: "image/png", storedId: "id.png" },
+    ...Array.from({ length: 8 }, (_, i) => ({ name: `more-${i}.txt`, type: "text/plain", text: "x" })),
+  ]); });
+  expect(lost).toEqual(["gone.png", "more-7.txt"]);
+  expect(staging.attachments.slice(0, 4).map(f => f.name)).toEqual(["newer.txt", "facts.txt", "empty.txt", "kept.png"]);
+  expect(new Set(staging.attachments.map(f => f.id)).size).toBe(staging.attachments.length);
+});
