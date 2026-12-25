@@ -340,6 +340,8 @@ export const SUITES = {
     "src/lib/cave-projects.test.ts",
     "src/lib/queue-project-readiness.test.ts",
     "src/lib/server/github-issue-queue.test.ts",
+    "src/lib/server/github-queue-cache.test.ts",
+    "src/lib/server/queue-pull-requests.test.ts",
     "src/lib/cave-home-project-store-reconciliation.test.ts",
     "src/lib/cave-inbox-create.test.ts",
     "src/lib/inbox-scheduler.test.ts",
@@ -2185,6 +2187,7 @@ export const SUITES = {
     "src/app/api/github/diff/route.test.ts",
     "src/app/api/github/dispatch/route.test.ts",
     "src/app/api/github/merge/route.test.ts",
+    "src/app/api/github/queue-lists-invalidation.test.ts",
     "src/app/api/github/comments/route.test.ts",
     "src/app/api/github/rerun/route.test.ts",
     "src/app/api/github/review/route.test.ts",
@@ -2693,6 +2696,7 @@ const ALIAS_LOADER = new Set([
   // These runtime route tests resolve "@/lib/github-token".
   "src/app/api/github/diff/route.test.ts",
   "src/app/api/github/merge/route.test.ts",
+  "src/app/api/github/queue-lists-invalidation.test.ts",
   "src/app/api/github/comments/route.test.ts",
   "src/app/api/github/review/route.test.ts",
   // imports the store, which resolves "@/lib/coven-paths" and "@/lib/server/…".
@@ -2782,6 +2786,7 @@ const ALIAS_LOADER = new Set([
   "src/lib/inbox-scheduler.test.ts",
   "src/lib/queue-project-readiness.test.ts",
   "src/lib/server/github-issue-queue.test.ts",
+  "src/lib/server/queue-pull-requests.test.ts",
   "src/lib/server/backup-manifest.test.ts",
   "src/app/api/queue/readiness/route.test.ts",
   "src/app/api/chat/stream/route.test.ts",

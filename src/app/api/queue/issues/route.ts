@@ -11,16 +11,18 @@ import {
   createIssue,
   issueNumberFromId,
   readIssue,
-  readIssueQueue,
+  readSharedIssueQueue,
   setIssuePriority,
   type GhResult,
 } from "@/lib/server/github-issue-queue";
-import { takeQueueIssueSnapshot } from "@/lib/queue-project-readiness";
+import { QUEUE_REFRESH_MAX_AGE_MS } from "@/lib/server/github-queue-cache";
 
 /**
  * The Queue and Work surfaces' GitHub Issues adapter (#5566).
- *   GET  ?mode=ready|blocked|show&projectRoot=…[&id=#123]
+ *   GET  ?mode=ready|blocked|show&projectRoot=…[&id=#123][&refresh=1]
  *   POST {action: create|claim|priority|comment|close, projectRoot, …}
+ * `ready` and `blocked` come from one list cached for 60 seconds, and `ageMs`
+ * says how old it is. `refresh=1` is the user asking for a new read.
  * `blocked` also returns `blockers`: each open blocker named, so the gates
  * rail can say what clears a gate rather than print bare ids.
  */
@@ -98,14 +100,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: "unsupported mode" }, { status: 400 });
   }
 
-  // Readiness has just read this queue; reuse it for the list that follows.
-  const cached = mode === "ready" ? takeQueueIssueSnapshot(root.repoRoot) : null;
-  const queue = cached ? { ok: true as const, snapshot: cached } : await readIssueQueue(root.repoRoot);
+  const maxAgeMs = url.searchParams.get("refresh") === "1" ? QUEUE_REFRESH_MAX_AGE_MS : undefined;
+  const { value: queue, readAtMs } = await readSharedIssueQueue(root.repoRoot, { maxAgeMs });
   if (!queue.ok) return ghFailure(queue);
   return NextResponse.json({
     ok: true,
     mode,
     projectRoot: root.repoRoot,
+    ageMs: Math.max(0, Date.now() - readAtMs),
     repository: queue.snapshot.repository,
     data: mode === "ready" ? queue.snapshot.ready : queue.snapshot.blocked,
     ...(mode === "blocked" ? { blockers: queue.snapshot.blockers } : {}),

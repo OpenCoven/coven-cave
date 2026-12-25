@@ -4,12 +4,14 @@ import { test } from "node:test";
 const {
   claimIssue,
   closeIssue,
+  commentOnIssue,
   createIssue,
   issueItemFromGraph,
   issueNumberFromId,
   priorityFromLabels,
   readIssue,
   readIssueQueue,
+  readSharedIssueQueue,
   setIssuePriority,
 } = await import("./github-issue-queue.ts");
 
@@ -114,7 +116,7 @@ test("an issue maps to the queue's item shape with derived status and open block
 });
 
 test("the queue splits open issues into ready and blocked and names each blocker once", async () => {
-  const blocker = { number: 1, state: "OPEN", title: "Land the API", url: "u1", repository: { nameWithOwner: "OpenCoven/example" }, labels: labels("P0") };
+  const blocker = { number: 1, state: "OPEN", title: "Land the API", url: "u1", repository: { nameWithOwner: "OpenCoven/example" } };
   const pages = [
     { hasNextPage: true, endCursor: "c1", nodes: [node(1, { labels: labels("P0") }), node(2, { blockedBy: { nodes: [blocker] } })] },
     { hasNextPage: false, endCursor: null, nodes: [node(3, { blockedBy: { nodes: [blocker] } })] },
@@ -135,6 +137,122 @@ test("the queue splits open issues into ready and blocked and names each blocker
   assert.equal(gh.calls.filter(graphql).length, 2, "follows the cursor across pages");
   const query = gh.calls.find(graphql)!;
   assert.ok(query.includes("owner=OpenCoven") && query.includes("name=example"), "queries the remote's repository");
+});
+
+/** A `gh` whose queue is one page holding `nodes`. */
+function queueGh(nodes: () => unknown[]) {
+  return fakeGh([
+    [repoView, () => "OpenCoven/example"],
+    [graphql, (args) =>
+      args.some((arg) => arg.startsWith("number="))
+        ? { data: { repository: { issue: node(4) } } }
+        : { data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: nodes() } } } }],
+    [(args) => args[0] === "issue" && args[1] === "create", () => "https://github.com/OpenCoven/example/issues/9"],
+    [(args) => args[0] === "issue", () => ""],
+  ]);
+}
+
+test("neither query asks for a blocker's labels", async () => {
+  const gh = queueGh(() => []);
+  const r = root();
+  await readIssueQueue(r, gh.run);
+  await readIssue(r, 4, gh.run);
+  const queries = gh.calls.filter(graphql).map((args) => args.find((arg) => arg.startsWith("query="))!);
+  assert.equal(queries.length, 2);
+  for (const query of queries) {
+    const at = query.indexOf("blockedBy");
+    assert.ok(at > 0, "blockers are still read");
+    assert.match(query.slice(0, at), /labels\(/, "the issue's own labels are still read");
+    assert.doesNotMatch(query.slice(at), /labels/, "labels inside blockedBy cost 20 points a page");
+  }
+});
+
+test("a blocker's priority comes from the open issues read, and is null when it is not among them", async () => {
+  const ref = (number: number, repository = "OpenCoven/example") => ({
+    number, state: "OPEN", title: `Blocker ${number}`, url: `u${number}`, repository: { nameWithOwner: repository },
+  });
+  const gh = queueGh(() => [
+    // The blocked issue comes before its blocker, as it can across pages.
+    node(2, { blockedBy: { nodes: [ref(1), ref(3), ref(1, "OpenCoven/other"), ref(404)] } }),
+    node(1, { labels: labels("P1") }),
+    node(3),
+  ]);
+  const result = await readIssueQueue(root(), gh.run);
+  assert.ok(result.ok);
+  assert.deepEqual(result.snapshot.blockers.map(({ id, priority }) => [id, priority]), [
+    ["#1", 1],
+    ["#3", null],
+    // The same number in another repository must not borrow #1's priority.
+    ["OpenCoven/other#1", null],
+    ["#404", null],
+  ]);
+});
+
+test("parallel queue reads share one request, and a later read reuses it", async () => {
+  const gh = queueGh(() => [node(1)]);
+  const r = root();
+  const [a, b] = await Promise.all([readSharedIssueQueue(r, { run: gh.run }), readSharedIssueQueue(r, { run: gh.run })]);
+  const c = await readSharedIssueQueue(r, { run: gh.run });
+  assert.equal(gh.calls.filter(graphql).length, 1);
+  for (const read of [a, b, c]) assert.ok(read.value.ok && read.value.snapshot.ready.length === 1);
+});
+
+test("a failed queue read is not cached", async () => {
+  const r = root();
+  const failed = await readSharedIssueQueue(r, {
+    run: async () => ({ ok: false, status: 502, error: "API rate limit exceeded", stdout: "", stderr: "" }),
+  });
+  assert.equal(failed.value.ok, false);
+  assert.ok((await readSharedIssueQueue(r, { run: queueGh(() => []).run })).value.ok);
+});
+
+test("every issue write clears the cached queue", async () => {
+  type Gh = ReturnType<typeof queueGh>;
+  const writes: Array<[string, (r: string, gh: Gh) => Promise<unknown>]> = [
+    ["create", (r, gh) => createIssue(r, { title: "x", body: "", labels: [] }, gh.run)],
+    ["claim", (r, gh) => claimIssue(r, 1, "nova", [], gh.run)],
+    ["priority", (r, gh) => setIssuePriority(r, 1, 0, [], gh.run)],
+    ["comment", (r, gh) => commentOnIssue(r, 1, "note", gh.run)],
+    ["close", (r, gh) => closeIssue(r, 1, "done", gh.run)],
+    // It timed out, so it may have landed.
+    ["unconfirmed close", (r) => closeIssue(r, 1, "done", async () => ({ ok: false, status: 502, error: "timed out", stdout: "", stderr: "" }))],
+  ];
+  for (const [name, write] of writes) {
+    const gh = queueGh(() => [node(1)]);
+    const r = root();
+    await readSharedIssueQueue(r, { run: gh.run });
+    await write(r, gh);
+    await readSharedIssueQueue(r, { run: gh.run });
+    assert.equal(gh.calls.filter(graphql).length, 2, `${name} must be followed by a fresh read`);
+  }
+});
+
+test("a queue read in flight when an issue closes does not bring the issue back", async () => {
+  let nodes = [node(1), node(2)];
+  const gh = queueGh(() => nodes);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let reachedGitHub!: () => void;
+  const reading = new Promise<void>((resolve) => { reachedGitHub = resolve; });
+  const r = root();
+  const before = readSharedIssueQueue(r, {
+    run: async (repoRoot, args) => {
+      const answer = await gh.run(repoRoot, args);
+      if (graphql(args)) {
+        reachedGitHub();
+        await held;
+      }
+      return answer;
+    },
+  });
+  await reading;
+  await closeIssue(r, 1, "done", gh.run);
+  nodes = [node(2)];
+  release();
+  await before;
+  const after = await readSharedIssueQueue(r, { run: gh.run });
+  assert.ok(after.value.ok);
+  assert.deepEqual(after.value.snapshot.ready.map((item) => item.id), ["#2"]);
 });
 
 test("a missing gh or repository surfaces as a failed read, not an empty queue", async () => {
