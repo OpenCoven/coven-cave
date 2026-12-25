@@ -132,6 +132,7 @@ import {
 } from "@/lib/chat-refusal";
 import {
   accessRefusalActions,
+  buildReachNote,
   refusalAccessFix,
   parseAccessBlockerFix,
   COVEN_UPDATE_SETTINGS_HREF,
@@ -3454,6 +3455,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (change.sessionId !== undefined && change.sessionId !== currentSessionRef.current) return;
     transcriptResetRevisionRef.current += 1;
     refetchOnSettleRef.current = null;
+    // Nothing live is left to keep, so Retry must load the saved chat (#7104).
+    liveSessionIdRef.current = null;
     turnsRef.current = [];
     setTurns([]);
     setActiveLeafId("");
@@ -5675,25 +5678,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       controller.signal.throwIfAborted();
       if ((res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) && !accessLevelRefusal) {
         invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
-        // A new chat: say what was refused, and give the person's own words
-        // back to the message box, as a draft they choose to send again.
-        // Retry and attachments stay dropped with the refused request (#7104).
-        if (liveGeneration.sessionId === null && currentSessionRef.current === null) {
-          if (refusalCode === "project_access_denied" && typeof refusalBody?.error === "string" && refusalBody.error.trim()) {
-            setError(refusalBody.error.trim());
-          }
-          const words = ownWords(request);
-          if (words) {
-            const typed = currentDraftKeyRef.current === scopedDraftKey ? inputRef.current?.value : undefined;
-            const draft = mergeDraft(words, typed || readComposerDraft(scopedDraftKey));
-            setInput(draft);
-            writeComposerDraft(scopedDraftKey, draft);
-          }
-          if (outgoingAttachments.length || outgoingMentions.length) {
-            setRestoreNotice(words
-              ? "Your message is back in the message box, but its files weren’t kept. Add them again before you send."
-              : "The files with your message weren’t kept. Add them again before you send.");
-          }
+        // A new chat says what was refused; a saved one shows its own notice.
+        if (liveGeneration.sessionId === null && currentSessionRef.current === null
+          && refusalCode === "project_access_denied" && typeof refusalBody?.error === "string" && refusalBody.error.trim()) {
+          setError(refusalBody.error.trim());
+        }
+        // Give the person's own words back to this chat's message box, as a
+        // draft they choose to send again. Retry and attachments stay dropped
+        // with the refused request (#7104).
+        const words = ownWords(request);
+        const showing = currentDraftKeyRef.current === scopedDraftKey;
+        if (words) {
+          const draft = mergeDraft(words, (showing && inputRef.current?.value) || readComposerDraft(scopedDraftKey));
+          if (showing) setInput(draft);
+          writeComposerDraft(scopedDraftKey, draft);
+        }
+        if (showing && (outgoingAttachments.length || outgoingMentions.length)) {
+          setRestoreNotice(words
+            ? "Your message is back in the message box, but its files weren’t kept. Add them again before you send."
+            : "The files with your message weren’t kept. Add them again before you send.");
         }
         // Keep the existing project repair action, without retaining the
         // rejected prompt as a retryable send or repainting its transcript.
@@ -5799,7 +5802,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           });
           if (refusalCode === "project_write_access_required") {
             const projectName = requestProject?.name;
-            surfacedMessage = projectName
+            surfacedMessage = requestProject?.privateState
+              // Write can't be given there, so it isn't offered (#7104).
+              ? `${requestProject.name} holds Cave’s private state, so it stays read only for ${familiar.display_name} and this Build turn didn't run. Retry in Explore, or pick another project.`
+              : projectName
               ? `${projectName} is read only for ${familiar.display_name}, so this Build turn didn't run. Give write access, or retry in Explore.`
               : `This project is read only for ${familiar.display_name}, so this Build turn didn't run. Retry in Explore, or give write access in Projects.`;
           }
@@ -6317,6 +6323,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // A folder holding Cave's private state can't be given Write (#6451), so
   // Chat never offers that grant (#7104).
   const grantableProject = accessProject && !accessProject.privateState ? accessProject : null;
+  const buildReach = buildReachNote({ harness: modelHarness, remote: composerHostValue !== LOCAL_HOST_ID });
   // A chat refused for its own folder runs elsewhere: not in that folder, nor
   // in another one holding Cave's private state, refused the same way (#7104).
   const pickableProjects = privateStateChatFolder
@@ -6871,7 +6878,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
       return;
     }
-    if (!planning && attachments.length === 0 && intentFromSlash(text)) return;
+    if (!planning && attachments.length === 0 && intentFromSlash(text)) {
+      // "Your message is back… then send it" is done with once it was sent.
+      clearDraftNotices();
+      return;
+    }
     if (attachmentsReading || mentionsPending) return;
     if (!projectLaunchReady) {
       setError(projectLaunchMessage);
@@ -8271,6 +8282,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               projectName={accessProject?.name ?? null}
               projectAccess={accessProject?.access ?? null}
               projectPrivateState={accessProject?.privateState === true}
+              buildReachNote={buildReach}
               buildAccess={buildAccess}
               planReady={latestPlanReady}
               busy={busy || accessActionBusy}
@@ -9203,7 +9215,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               <ChatHistoryNotice
                 variant="error"
                 title="Chat access changed"
-                body="Check your sign-in and project access, then retry."
+                body={input.trim()
+                  ? "Check your sign-in and project access, then retry. Your message is saved and will be in the message box."
+                  : "Check your sign-in and project access, then retry."}
                 onRetry={retryHistory}
                 onBack={onBack ? () => onBack(sessionId) : undefined}
               />
@@ -9426,6 +9440,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 : buildAccess,
               exploreUnavailable: accessRefusal.ruledOut.includes("read"),
               projectAccess: accessProject?.access ?? null,
+              projectPrivateState: accessProject?.privateState === true,
               canGrant: Boolean(grantableProject && lastFailedSend),
               fix: accessRefusal.fix,
             })).filter((action) => action === "open-project-access" || action === "continue-without"
@@ -9446,6 +9461,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onUpdateCoven: openCovenUpdate,
             exploring: effectivePermissionMode === "read",
             buildProjectName: accessProject?.name ?? null,
+            buildReachNote: buildReach,
             onChooseRuntime: (from: HTMLElement) => setModelMenuRequest({ from, menu: "runtime" }),
             onOpenSetup: openSetup,
             onRetryExplore: () => retryWithAccess("read"),

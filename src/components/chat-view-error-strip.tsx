@@ -144,6 +144,7 @@ export function ChatErrorStrip({
     /** The chat is in Explore, and the project Build would change (#7104). */
     exploring?: boolean;
     buildProjectName?: string | null;
+    buildReachNote?: string | null;
     /** Neither mode runs here: the runtime menu, or Setup (#7104). */
     onChooseRuntime?: (from: HTMLElement) => void;
     onOpenSetup?: () => void;
@@ -385,6 +386,7 @@ export function ChatErrorStrip({
           grantAccess={accessFix.grantAccess}
           exploring={accessFix.exploring}
           buildProjectName={accessFix.buildProjectName}
+          buildReachNote={accessFix.buildReachNote}
           onChooseRuntime={accessFix.onChooseRuntime}
           onOpenSetup={accessFix.onOpenSetup}
           onContinueWithout={accessFix.onContinueWithout}

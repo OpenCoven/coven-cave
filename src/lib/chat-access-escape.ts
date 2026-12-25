@@ -20,6 +20,7 @@
  */
 import type { CommandPermissionMode } from "./command-controls.ts";
 import { refusalFixes, type TurnRefusal } from "./chat-refusal.ts";
+import { canonicalHarnessId, runtimeDisplayLabel } from "./harness-adapters.ts";
 
 /** A way on the server names for a blocker (#7104). */
 export type AccessBlockerFix = "update-coven";
@@ -28,6 +29,25 @@ export type AccessBlockerFix = "update-coven";
 export type ChatBuildAccess =
   | { available: true }
   | { available: false; code: string; message: string; fix?: AccessBlockerFix };
+
+/** Runtimes whose Build turns are kept to the folders the familiar can change:
+ * Claude Code's write scope, the Antigravity CLI's and Copilot's folder lists. */
+const HELD_TO_GRANTS = new Set(["claude", "agy", "copilot"]);
+
+/**
+ * What a Build confirmation adds when Cave can't hold the runtime to the
+ * familiar's projects (#7104). Null when it can, or the runtime is unknown.
+ */
+export function buildReachNote(input: { harness: string | null | undefined; remote: boolean }): string | null {
+  if (!input.harness) return null;
+  const id = canonicalHarnessId(input.harness);
+  const name = runtimeDisplayLabel(id);
+  if (id === "grok" && !input.remote) {
+    return `Cave can’t hold ${name} to that: in Build it runs without a sandbox or permission checks, so it can change any file you can.`;
+  }
+  if (input.remote) return `Cave can’t hold ${name} to that on another computer: its settings there decide what else it can change.`;
+  return HELD_TO_GRANTS.has(id) ? null : `Cave can’t hold ${name} to that: ${name}’s own settings decide what else it can change.`;
+}
 
 /** Settings → About, where Cave checks for and installs Coven updates. */
 export const COVEN_UPDATE_SETTINGS_HREF = "/settings#about";
@@ -199,6 +219,8 @@ export function accessRefusalActions(input: {
   fix?: AccessBlockerFix | null;
   /** Explore was refused on this runtime too, so it is no way on (#7104). */
   exploreUnavailable?: boolean;
+  /** The project holds Cave's private state, so its access can't be raised (#7104). */
+  projectPrivateState?: boolean;
 }): AccessFixAction[] {
   const buildRunnable = input.buildAccess?.available !== false;
   const explore = input.exploreUnavailable ? [] : ["retry-explore" as const];
@@ -216,6 +238,8 @@ export function accessRefusalActions(input: {
       // Build is an escalation the person chooses; offer it only when it can run.
       if (!buildRunnable) return neither;
       if (input.projectAccess !== "read") return ["retry-build"];
+      // Write can't be given there, so only another runtime gets past this.
+      if (input.projectPrivateState) return ["choose-runtime", "open-project-access"];
       // Read only here, so Build alone is refused too: the grant retries with
       // Build (#7104).
       return [...(input.canGrant ? ["grant-write-retry" as const] : []), "open-project-access"];

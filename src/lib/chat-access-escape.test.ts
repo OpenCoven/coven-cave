@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildReachNote,
   accessRefusalActions,
   chatBuildAccessFor,
   claudeBuildUnavailableMessage,
@@ -232,4 +233,25 @@ test("a refusal rules out a mode only when the runtime, not the project, is the 
   assert.equal(modeRuledOutBy("runtime_write_scope_unavailable"), "full");
   assert.equal(modeRuledOutBy("scoped_write_unavailable"), "full");
   for (const code of ["project_write_access_required", "write_permission_denied", "action_refused"] as const) assert.equal(modeRuledOutBy(code), null, code);
+});
+
+// Confirming Build must not promise a limit Cave can't keep (#7179 review).
+test("Build says when Cave can't hold the runtime to the familiar's projects", () => {
+  for (const harness of ["claude", "agy", "copilot"]) assert.equal(buildReachNote({ harness, remote: false }), null, harness);
+  assert.equal(buildReachNote({ harness: "grok", remote: false }),
+    "Cave can’t hold Grok Build to that: in Build it runs without a sandbox or permission checks, so it can change any file you can.");
+  for (const [harness, name] of [["codex", "Codex"], ["hermes", "Hermes"], ["opencode", "OpenCode"], ["openclaw", "OpenClaw"]] as const) {
+    assert.equal(buildReachNote({ harness, remote: false }),
+      `Cave can’t hold ${name} to that: ${name}’s own settings decide what else it can change.`, harness);
+  }
+  // Claude's write limit is applied on this computer only.
+  assert.equal(buildReachNote({ harness: "claude", remote: true }),
+    "Cave can’t hold Claude Code to that on another computer: its settings there decide what else it can change.");
+  assert.equal(buildReachNote({ harness: null, remote: false }), null);
+});
+
+test("a project holding Cave's private state offers another runtime first (#7179 review)", () => {
+  const input = { code: "read_only_unavailable", requested: "read", buildAccess: { available: true }, projectAccess: "read", canGrant: false } as const;
+  assert.deepEqual(accessRefusalActions({ ...input, projectPrivateState: true }), ["choose-runtime", "open-project-access"]);
+  assert.deepEqual(accessRefusalActions(input), ["open-project-access"]);
 });

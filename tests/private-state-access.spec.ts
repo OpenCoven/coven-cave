@@ -733,3 +733,28 @@ test("A long private-state refusal remains fully readable", async ({ page }, tes
   await page.screenshot({ path: screenshot });
   await testInfo.attach("readable-private-state-refusal", { path: screenshot, contentType: "image/png" });
 });
+
+// #7179 review: a sent command left "Check it, then send it" up, which invites
+// a second send.
+test("a restored command clears its notice once it is sent (#7104)", async ({ page }) => {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { extraProjects: [NOTES], send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ kind: "done", sessionId: SESSION_ID })}\n\n` });
+  } });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toBeVisible({ timeout: 45_000 });
+  await input.fill("/diagram the login flow");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("combobox", { name: "Pick a project to run this chat in" }).selectOption("notes");
+  await expect(input).toHaveValue("/diagram the login flow");
+  const notice = chat.getByText("Your message is back in the message box.", { exact: false });
+  await expect(notice).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  await expect(notice).toHaveCount(0);
+});

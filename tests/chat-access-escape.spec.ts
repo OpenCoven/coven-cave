@@ -431,6 +431,8 @@ test("Explore the runtime cannot enforce, in a folder holding Cave's private sta
   await send(chat, "Look at the helper.");
   const card = chat.locator(".cave-chat-error-strip");
   await expect(card.getByRole("button", { name: "Review project access" })).toBeVisible();
+  // Its access can't be raised, so a runtime that can enforce Explore is the way on.
+  await expect(card.getByRole("button", { name: "Choose a runtime" })).toBeVisible();
   await expect(card.getByRole("button", { name: /write access/ })).toHaveCount(0);
   expect(grantWrites).toEqual([]);
 });
@@ -791,4 +793,62 @@ test("Codex's own sandbox names the setting, opens its guide, and offers no gran
   );
   expect(sends).toHaveLength(1);
   expect(grantWrites).toEqual([]);
+});
+
+// #7179 review: Grok's Build runs with no sandbox and no permission checks, so
+// the confirmation can't stop at "projects where Nova has write access".
+test("confirming Build says when the runtime isn't held to the familiar's projects (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, { access: "read", harness: "grok", send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  await bar.getByRole("button", { name: "Switch to Build" }).click();
+  const confirm = bar.getByRole("group", { name: "Confirm Build" });
+  await expect(confirm).toContainText("Cave can’t hold Grok Build to that: in Build it runs without a sandbox or permission checks, so it can change any file you can.");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(bar).toContainText("Explore · read only");
+  expect(sends).toHaveLength(0);
+});
+
+// #7179 review: access revoked while a saved chat is open. The history goes,
+// Retry and files stay dropped, and the person's own words come back.
+for (const status of [401, 403]) test(`a saved chat refused with ${status} gives the words back (#7104)`, async ({ page }) => {
+  let deny!: () => void;
+  const held = new Promise<void>((resolve) => { deny = resolve; });
+  const { chat, sends } = await setup(page, { send: async (route) => {
+    await held;
+    await route.fulfill({ status, json: { ok: false, error: "Forbidden" } });
+  } });
+  const input = chat.locator(".cave-composer-input");
+  await chat.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await send(chat, "Check the facts");
+  await expect.poll(() => sends.length).toBe(1);
+  await input.fill("and the dates");
+  deny();
+  await expect(chat.getByText("Chat access changed", { exact: true })).toBeVisible();
+  // The message box waits until the chat can be opened again, and says so.
+  await expect(chat.getByText("Your message is saved and will be in the message box.", { exact: false })).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect(chat.getByText("Ready for a message.")).toHaveCount(0);
+  await chat.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(chat.getByText("Ready for a message.")).toBeVisible();
+  await expect(input).toHaveValue("Check the facts\n\nand the dates");
+  await expect(chat.getByText("Your message is back in the message box, but its files weren’t kept. Add them again before you send.")).toBeVisible();
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toHaveCount(0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(input).toHaveValue("Check the facts\n\nand the dates");
+  // Only the person's own Send sends it again.
+  expect(sends).toHaveLength(1);
+});
+
+test("a Build turn refused on a project holding Cave's private state never suggests write access (#7104)", async ({ page }) => {
+  const { chat, sends } = await setup(page, {
+    projectAccess: "read", projectPrivateState: true,
+    send: (route) => route.fulfill({ status: 403, json: { ok: false, code: "project_write_access_required", error: "Write access is required." } }),
+  });
+  await send(chat, "Rename the helper.");
+  const card = chat.locator(".cave-chat-error-card");
+  await expect(card.getByText("Coven Cave holds Cave’s private state, so it stays read only for Nova and this Build turn didn't run. Retry in Explore, or pick another project.")).toBeVisible();
+  await expect(card.getByText("Give write access", { exact: false })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  expect(sends).toHaveLength(1);
 });

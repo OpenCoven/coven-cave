@@ -35,9 +35,10 @@ function confirmKeys(busy: boolean, onCancel: () => void) {
 }
 
 /** Before a chat switches to Build: the lasting permission, and whether it sends. */
-function BuildConfirm({ familiarName, projectName, then, busy, onConfirm, onCancel }: {
+function BuildConfirm({ familiarName, projectName, reachNote, then, busy, onConfirm, onCancel }: {
   familiarName: string;
   projectName: string | null;
+  reachNote: string | null;
   then: keyof typeof BUILD_CONFIRM_THEN;
   busy: boolean;
   onConfirm: () => void;
@@ -46,7 +47,7 @@ function BuildConfirm({ familiarName, projectName, then, busy, onConfirm, onCanc
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm Build" onKeyDown={confirmKeys(busy, onCancel)}>
       <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-        {`${familiarName} will be able to change files in ${projectName ?? "this chat’s project"}, and in any other project where ${familiarName} has write access. This chat stays in Build until you change it. ${BUILD_CONFIRM_THEN[then].replace("{name}", familiarName)}`}
+        {`${familiarName} will be able to change files in ${projectName ?? "this chat’s project"}, and in any other project where ${familiarName} has write access.${reachNote ? ` ${reachNote}` : ""} This chat stays in Build until you change it. ${BUILD_CONFIRM_THEN[then].replace("{name}", familiarName)}`}
       </span>
       <Button size="sm" variant="primary" leadingIcon="ph:check-bold" disabled={busy} onClick={onConfirm} autoFocus>
         {then === "switch" ? "Confirm Build" : "Confirm Build and send"}
@@ -67,12 +68,13 @@ type GrantConfirmProps = {
   switchesToBuild: boolean;
   /** Confirming sends the refused message again (#7104). */
   retries: boolean;
+  reachNote: string | null;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-function GrantConfirm({ familiarName, projectName, access = "write", switchesToBuild, retries, busy, onConfirm, onCancel }: GrantConfirmProps) {
+function GrantConfirm({ familiarName, projectName, access = "write", switchesToBuild, retries, reachNote, busy, onConfirm, onCancel }: GrantConfirmProps) {
   return (
     <div
       className="flex flex-wrap items-center gap-2"
@@ -82,6 +84,7 @@ function GrantConfirm({ familiarName, projectName, access = "write", switchesToB
     >
       <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
         {familiarName} will be able to {access === "read" ? "read" : "change"} files in {projectName} until you change it in Projects. You can undo this.
+        {access === "write" && reachNote ? ` ${reachNote}` : null}
         {switchesToBuild ? " This chat also switches to Build." : null}
         {retries ? " Confirming also sends your message again." : null}
       </span>
@@ -101,6 +104,7 @@ export function ChatAccessBar({
   projectName,
   projectAccess,
   projectPrivateState = false,
+  buildReachNote = null,
   buildAccess,
   planReady,
   busy,
@@ -119,6 +123,8 @@ export function ChatAccessBar({
   projectAccess: "read" | "write" | null;
   /** The project's folder holds Cave's private state: no grant is offered (#6451, #7104). */
   projectPrivateState?: boolean;
+  /** Said before Build when Cave can't hold the runtime to its projects (#7104). */
+  buildReachNote?: string | null;
   buildAccess: ChatBuildAccess | null;
   planReady: boolean;
   /** A turn or an access change is running: Build actions wait. */
@@ -242,6 +248,7 @@ export function ChatAccessBar({
             <BuildConfirm
               familiarName={familiarName}
               projectName={projectName}
+              reachNote={buildReachNote}
               then={confirming}
               busy={busy}
               onConfirm={() => {
@@ -263,6 +270,7 @@ export function ChatAccessBar({
               projectName={projectName}
               switchesToBuild={explore}
               retries={false}
+              reachNote={buildReachNote}
               busy={accessBusy}
               onConfirm={() => {
                 setConfirming(null);
@@ -293,6 +301,7 @@ export function AccessFixActions({
   grantAccess = "write",
   exploring = false,
   buildProjectName = null,
+  buildReachNote = null,
   onChooseRuntime,
   onOpenSetup,
   onContinueWithout,
@@ -308,6 +317,8 @@ export function AccessFixActions({
   exploring?: boolean;
   /** The chat's own project, which Build would change. */
   buildProjectName?: string | null;
+  /** Said before Build when Cave can't hold the runtime to its projects (#7104). */
+  buildReachNote?: string | null;
   /** Open the chat's runtime menu, by the pressed button when its chip is folded away (#7104). */
   onChooseRuntime?: (from: HTMLElement) => void;
   onOpenSetup?: () => void;
@@ -405,6 +416,7 @@ export function AccessFixActions({
           <BuildConfirm
             familiarName={familiarName}
             projectName={buildProjectName}
+            reachNote={buildReachNote}
             then="retry"
             busy={busy}
             onConfirm={() => {
@@ -426,6 +438,7 @@ export function AccessFixActions({
             access={grantAccess}
             switchesToBuild={exploring && grantAccess === "write"}
             retries
+            reachNote={buildReachNote}
             busy={busy}
             onConfirm={() => {
               setConfirming(null);
