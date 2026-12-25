@@ -134,7 +134,7 @@ artifacts.
 Use a graphical desktop with GTK 3 and WebKitGTK 4.1. In the download directory, replace the example filename with the asset you downloaded. Compare the printed SHA-256 hash with the matching entry in the release’s `SHA256SUMS` before continuing.
 
 ```sh
-app="$PWD/CovenCave_0.5.26_amd64.AppImage"
+app="$PWD/CovenCave_0.5.27_amd64.AppImage"
 sha256sum "$app"
 ```
 
