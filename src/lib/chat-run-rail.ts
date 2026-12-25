@@ -1,3 +1,4 @@
+import { describeToolCall, plainCommand } from "./tool-action.ts";
 import { toolStatusCounts, toolStatusLabel, type ToolStatus } from "./chat-tool-state.ts";
 // Pure model for the chat run rail — the right-hand instrument column from
 // `Coven Cave - Chat Session.html` (cave-w716g).
@@ -100,9 +101,9 @@ export function runRailCommand(input: string | undefined): string | null {
         const record = parsed as Record<string, unknown>;
         // The keys a shell/read/edit call actually uses, in the order a reader
         // would want them. `path` last: a command beats a bare filename.
-        for (const key of ["command", "cmd", "script", "query", "pattern", "path", "file_path"]) {
+        for (const key of ["command", "cmd", "CommandLine", "script", "query", "pattern", "path", "file_path", "filePath", "target_file", "Path", "AbsolutePath", "TargetFile"]) {
           const value = record[key];
-          if (typeof value === "string" && value.trim()) return value.trim();
+          if (typeof value === "string" && value.trim()) return plainCommand(value);
         }
       }
       return null;
@@ -188,7 +189,7 @@ export function runRailModel(
     now = {
       id: liveCall.id,
       heading: "Doing now",
-      name: liveCall.name,
+      name: describeToolCall(liveCall.name, liveCall.input).label,
       kind: toolCategory(liveCall.name) === "shell" ? "command" : "step",
       command: runRailCommand(liveCall.input),
       ...(liveCall.durationMs !== undefined ? { durationMs: liveCall.durationMs } : {}),
@@ -199,7 +200,7 @@ export function runRailModel(
       id: lastCall.id,
       kind: toolCategory(lastCall.name) === "shell" ? "command" : "step",
       heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? "Outcome unknown" : "Last step",
-      name: lastCall.name,
+      name: describeToolCall(lastCall.name, lastCall.input).label,
       command: runRailCommand(lastCall.input),
       ...(lastCall.durationMs !== undefined ? { durationMs: lastCall.durationMs } : {}),
     };

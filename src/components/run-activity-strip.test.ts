@@ -18,7 +18,7 @@ assert.doesNotMatch(src, /Dismiss last run summary|dismissedId/, "the run summar
 // #6927 D7: the settled line is the whole chat's; the status is the last run's.
 assert.match(src, /const totals = chatRunTotals\(turns\)/, "totals come from every turn");
 assert.match(src, /\{!live && totals \? <span className="cave-run-activity__totals">\{totals\.line\}<\/span> : null\}/, "a live run keeps its running headline instead");
-assert.match(src, /toolArgSummary\(runningTool\.name, runningTool\.input\)/, "headline shows the running tool's arg summary");
+assert.match(src, /headline = describeToolCall\(runningTool\.name, runningTool\.input\)\.title/, "headline says what the running call does and to what, in plain words");
 
 // Reads live turn data directly (not via segmentTurn) so it works for legacy
 // non-segmented turns too.

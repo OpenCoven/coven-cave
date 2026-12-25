@@ -438,6 +438,7 @@ import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
 import { ProjectSetupModal } from "@/components/project-setup-modal";
+import { describeToolCall } from "@/lib/tool-action";
 import { toolArgDetail, toolArgSummary } from "@/lib/tool-arg-summary";
 import { ChatReasoningDisclosure } from "./chat-reasoning-disclosure";
 import { ChatTurnTimeline } from "./chat-turn-timeline";
@@ -11148,8 +11149,7 @@ function RunActivityStrip({
 
   let headline: string;
   if (live && runningTool) {
-    const arg = toolArgSummary(runningTool.name, runningTool.input);
-    headline = arg ? `${runningTool.name} · ${arg}` : runningTool.name;
+    headline = describeToolCall(runningTool.name, runningTool.input).title;
   } else if (live) {
     headline = step?.label ?? "Working…";
   } else {

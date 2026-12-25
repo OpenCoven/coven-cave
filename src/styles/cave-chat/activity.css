@@ -223,12 +223,12 @@
 }
 /* Each call is a row too. An opened call's input and output keep their own
    frame: that is content, not a container. */
-.streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger {
+.cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger {
   border-color: transparent;
   background: transparent;
 }
 @media (hover: hover) {
-  .streaming-turn-activity .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+  .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger:hover {
     background: var(--bg-hover);
   }
 }
@@ -529,6 +529,13 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-block__summary {
   min-height: calc(var(--space-6) + var(--space-1));
 }
+/* The row shares its header with the open-file button, so it stays inside the
+   card instead of bleeding into the padding. */
+.cave-tool-block > .ui-disclosure__header > .cave-tool-block__summary {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
 
 .cave-tool-run {
   --tool-accent: var(--text-muted);
@@ -575,7 +582,32 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   background: color-mix(in oklch, var(--tool-accent) 12%, transparent);
   color: var(--tool-accent);
 }
-.cave-tool-name { color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary)); }
+.cave-tool-name { flex: none; color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary)); }
+/* What the call acted on: one line, giving way before the action or status. */
+.cave-tool-target {
+  flex: 1 1 8ch;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-tool-open {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--space-6);
+  min-height: var(--space-6);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+}
+.cave-tool-open:hover { background: color-mix(in oklch, var(--foreground) 5%, transparent); color: var(--text-primary); }
+@media (max-width: 767px), (pointer: coarse) {
+  .cave-tool-open { min-width: var(--touch-target); min-height: var(--touch-target); }
+  .cave-tool-raw-toggle { min-height: var(--touch-target); }
+}
 
 /* Shared status chip row for work-line and repeated-run summaries. */
 .cave-work-line__status,

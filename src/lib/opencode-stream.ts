@@ -6,7 +6,7 @@ export type OpenCodeRunEvent =
   | { kind: "tool_start"; sessionId?: string; id: string; name: string; input: unknown; executionObserved?: false }
   | { kind: "tool_progress"; sessionId?: string; id: string; output: unknown }
   | { kind: "tool_end"; sessionId?: string; id: string; output: unknown; isError: boolean; outcome?: "rejected" | "cancelled" }
-  | { kind: "tool"; sessionId?: string; id: string; name: string; input: unknown; output: unknown; isError: boolean; outcome?: "rejected" | "cancelled" }
+  | { kind: "tool"; sessionId?: string; id: string; name: string; input: unknown; output: unknown; isError: boolean; outcome?: "rejected" | "cancelled"; durationMs?: number }
   /** Terminal `step_finish` token usage and cost. Raw `tokens`/`cost` values
    *  are passed through; the chat route validates them with
    *  parseStreamJsonUsage / parseCostUsd. */
@@ -160,6 +160,14 @@ function hasToolErrorPayload(value: unknown): boolean {
     && (typeof value !== "string" || value.trim().length > 0);
 }
 
+/** OpenCode reports a call once it is over, with its own start and end times. */
+function toolStateDuration(state: Record<string, unknown> | null | undefined): { durationMs?: number } {
+  const time = state?.time as { start?: unknown; end?: unknown } | undefined;
+  if (typeof time?.start !== "number" || typeof time.end !== "number") return {};
+  const durationMs = time.end - time.start;
+  return Number.isFinite(durationMs) && durationMs >= 0 ? { durationMs } : {};
+}
+
 /** Decode OpenCode's `run --format json` envelope without trusting its fields. */
 export function parseOpenCodeRunEvent(value: unknown, schema?: OpenCodeEventSchema): OpenCodeRunEvent {
   const event = record(value);
@@ -292,6 +300,7 @@ export function parseOpenCodeRunEvent(value: unknown, schema?: OpenCodeEventSche
       input: valueAt(state, shapeAliases(schema, "input", ["input"])) ?? valueAt(toolPart, shapeAliases(schema, "input", ["input"])) ?? {},
       output: valueAt(state, output) ?? valueAt(state, error) ?? valueAt(toolPart, output) ?? valueAt(toolPart, error) ?? "",
       isError: toolStateIsError(state, toolPart, schema),
+      ...toolStateDuration(state),
       ...toolStateOutcome(state, toolPart, schema),
     };
   }

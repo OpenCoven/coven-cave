@@ -191,6 +191,8 @@ export const SUITES = {
     "src/lib/chat-result-markers.test.ts",
     "src/lib/chat-tool-verification.test.ts",
     "src/lib/tool-status-truth.test.ts",
+    "src/lib/tool-block-parity.test.ts",
+    "src/lib/tool-action.test.ts",
     "src/lib/streaming-markdown-blocks.test.ts",
     "src/lib/streaming-turn-view-model.test.ts",
     "src/lib/use-stick-to-bottom.test.ts",
@@ -2473,6 +2475,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+    "src/lib/tool-block-parity.test.ts",
   "src/app/api/projects/[id]/sources/route.integration.test.ts",
   "src/lib/agy-bin.test.ts",
   "src/lib/server/agy-models.test.ts",

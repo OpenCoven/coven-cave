@@ -307,7 +307,7 @@ assert.notEqual(defensiveResume[1], "resume");
 const expectedSequences = {
   "0.179.0": [
     { kind: "session", sessionId: "00000000-0000-4000-8000-000000000179" },
-    { kind: "tool_end", id: "item_0", name: "tool_call", isError: false },
+    { kind: "tool_end", id: "item_0", name: "shell_command", isError: false },
     { kind: "text", text: "CAVE_0179_CANARY" },
     { kind: "usage" },
   ],
