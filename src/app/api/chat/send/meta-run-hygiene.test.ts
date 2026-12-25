@@ -149,7 +149,7 @@ if (process.env.META_RUN_NO_PERMISSION) {
       const before = (await calls()).length;
       const response = await request("enhance", { familiarId, permissionMode: "full", projectRoot: undefined });
       assert.equal(response.status, 501, await response.clone().text());
-      assert.deepEqual(await response.json(), { ok: false, error: `${familiarId === "hermes" ? "Hermes" : "OpenCode"} does not support Cave's Read-only mode yet. Switch Access to Full access to run it.` });
+      assert.deepEqual(await response.json(), { ok: false, code: "read_only_unavailable", error: `${familiarId === "hermes" ? "Hermes" : "OpenCode"} does not support Cave's Read-only mode yet. Switch Access to Full access to run it.` });
       assert.equal((await calls()).length, before);
     });
   }

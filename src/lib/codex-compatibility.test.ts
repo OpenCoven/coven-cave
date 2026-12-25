@@ -38,6 +38,28 @@ assert.equal(selected.schema.id, "codex-jsonl-v1");
 const legacy = resolveCodexSchema({ version: "0.144.2", capabilities: { jsonEvents: true, resume: false } });
 assert.ok(legacy.ok, "older supported Codex clients retain a compatible schema");
 assert.ok(resolveCodexSchema({ version: "0.145.1000", capabilities: { jsonEvents: true, resume: true } }).ok, "every patch within the supported 0.145 minor line selects its schema");
+const current0179 = resolveCodexSchema({ version: "0.179.0", capabilities: { jsonEvents: true, resume: true } });
+assert.ok(current0179.ok, "the qualified Codex 0.179.0 bootstrap schema selects cleanly");
+if (!current0179.ok) throw new Error("unreachable");
+assert.equal(current0179.schema.id, "codex-jsonl-0.179-v1");
+assert.equal(codexSchemaSupportsReasoning(current0179.schema), true, "the qualified 0.179 bootstrap schema supports reasoning summaries");
+assert.ok(resolveCodexSchema({ version: "0.179.12", capabilities: { jsonEvents: true, resume: true } }).ok, "every patch within the qualified 0.179 minor line selects its schema");
+for (const unadmitted of ["0.178.9", "0.180.0", "0.179.0-beta.1"]) {
+  assert.equal(resolveCodexSchema({ version: unadmitted, capabilities: { jsonEvents: true, resume: true } }).ok, false, `${unadmitted} remains fail-closed outside 0.179.x`);
+}
+const recorded179 = await readFile(new URL("./fixtures/codex/0.179.0-tool-lifecycle.jsonl", import.meta.url), "utf8");
+const decoder179 = new CodexJsonlDecoder({ trustThreadPreamble: true });
+const events179 = [];
+for (let offset = 0; offset < recorded179.length; offset += 11) {
+  const decoded = decoder179.push(recorded179.slice(offset, offset + 11), current0179.schema);
+  assert.equal(decoded.passthrough, "", "0.179 native JSONL never becomes plain assistant text");
+  events179.push(...decoded.events);
+}
+assert.equal(events179.some((event) => event.kind === "unknown"), false, "0.179 fixture has zero unknown shapes");
+assert.ok(events179.some((event) => event.kind === "session" && event.sessionId === "00000000-0000-4000-8000-000000000179"));
+assert.ok(events179.some((event) => event.kind === "tool_end" && event.id === "item_0"));
+assert.ok(events179.some((event) => event.kind === "text" && event.text === "CAVE_0179_CANARY"));
+assert.ok(events179.some((event) => event.kind === "usage"));
 assert.equal(resolveCodexSchema({ version: "9.0.0", capabilities: { jsonEvents: true, resume: true } }).ok, false, "unknown future versions fail closed into plain-chat fallback");
 assert.equal(resolveCodexSchema({ version: "0.145.0", capabilities: { jsonEvents: false, resume: true } }).ok, false, "required capability mismatch never selects a parser");
 assert.equal(resolveCodexSchema({ version: "0.145.0-beta.1", capabilities: { jsonEvents: true, resume: true } }).ok, false, "prerelease clients fail closed until a prerelease schema is conformance-tested");

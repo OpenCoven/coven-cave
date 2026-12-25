@@ -3,6 +3,10 @@ import { setup } from "./chat-context-fixture";
 import { columnFamiliar, familiarColumn } from "./fixtures/chat-filter";
 import { SHELL_NAV_MIN_PX, SHELL_NAV_MAX_PX } from "../src/components/shell-layout";
 
+// Where macOS draws the traffic lights, measured from a real overlay window:
+// 9 to 23px from the top edge, ending 69px from the left one.
+const LIGHTS = { right: 69, bottom: 23 };
+
 async function expectExpandedRail(nav: Locator) {
   await expect.poll(async () => {
     const width = Math.round((await nav.boundingBox())?.width ?? 0);
@@ -39,8 +43,9 @@ test("reference rail keeps named navigation and accessible compact navigation at
   // below the native strip, clear of the traffic lights.
   const expectColumnClearOfTrafficLights = async () => {
     const first = page.locator(".shell-familiar-column").getByRole("button", { name: "All familiars" });
-    const strip = await page.locator(".shell-window-titlebar").boundingBox();
-    expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
+    // Room for the button's ring too, without the old empty band.
+    await expect.poll(async () => (await first.boundingBox())!.y).toBeGreaterThanOrEqual(LIGHTS.bottom + 4);
+    expect((await first.boundingBox())!.y).toBeLessThanOrEqual(LIGHTS.bottom + 16);
   };
   await expectColumnClearOfTrafficLights();
   await page.screenshot({ path: test.info().outputPath("reference-rail-dark.png") });
@@ -61,7 +66,13 @@ test("reference rail keeps named navigation and accessible compact navigation at
     await page.setViewportSize({ width: 1024, height: 768 });
     await expectExpandedRail(nav);
     const body = await page.locator(".shell-body").boundingBox();
-    expect(body!.y).toBeGreaterThanOrEqual(48);
+    // No title row: content starts at the window's inset. The familiar column
+    // is under the traffic lights, so the sidebar beside it starts at the top
+    // and only has to stay clear of them sideways.
+    expect(body!.y).toBeLessThanOrEqual(16);
+    const toggle = (await page.locator(".shell-nav .shell-top-toggle--nav").boundingBox())!;
+    expect(toggle.y).toBeLessThanOrEqual(body!.y + 16);
+    expect(toggle.x).toBeGreaterThan(LIGHTS.right);
     expect(body!.y + body!.height).toBeLessThanOrEqual(768);
     const familiar = columnFamiliar(page, "Cody");
     const box = await familiar.boundingBox();
@@ -105,7 +116,43 @@ test("reference rail keeps named navigation and accessible compact navigation at
   await expect(primary.locator(".sidebar-folder-label").filter({ hasText: /^Chat$/ })).toHaveCSS("position", "static");
 });
 
-test("a long familiar name keeps its full accessible name in the column and the native title bar never overflows", async ({ page }) => {
+test("the avatars and the sidebar both start at the top when there are no traffic lights", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const root = page.locator("html");
+  await root.evaluate((node) => {
+    node.dataset.tauriTitlebar = "";
+    node.dataset.trafficLights = "visible";
+  });
+  await expectExpandedRail(page.locator(".shell-nav-panel"));
+  // By class: once pressed, the menu at the column's foot says "All familiars" too.
+  const all = page.locator(".familiar-column__btn--all");
+  const middle = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const toggle = page.locator(".shell-nav .shell-top-toggle--nav");
+  // The column glides between the two places, so read it once it has settled.
+  await expect.poll(() => page.locator(".shell-familiar-column").evaluate((node) => node.getAnimations().length)).toBe(0);
+  await expect.poll(async () => (await all.boundingBox())!.y).toBeGreaterThan(LIGHTS.bottom);
+  const windowed = await middle(all);
+
+  await root.evaluate((node) => { node.dataset.windowFullscreen = ""; });
+  await expect.poll(() => middle(all)).toBeLessThan(windowed - 12);
+  // One line across the top: the first avatar button and the sidebar's row.
+  await expect.poll(async () => Math.abs((await middle(all)) - (await middle(toggle)))).toBeLessThanOrEqual(1);
+  expect((await all.boundingBox())!.y).toBeLessThanOrEqual(16);
+  await page.screenshot({ path: test.info().outputPath("full-screen-top.png") });
+  // The drag strip's corner must not sit over the button.
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+
+  await root.evaluate((node) => { delete node.dataset.windowFullscreen; });
+  await expect.poll(() => middle(all)).toBeCloseTo(windowed, 0);
+  await page.screenshot({ path: test.info().outputPath("windowed-top.png") });
+});
+
+test("a long familiar name keeps its full accessible name in the column and the sidebar top row never overflows", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
@@ -133,7 +180,8 @@ test("a long familiar name keeps its full accessible name in the column and the 
   expect(column!.x + column!.width).toBeLessThanOrEqual(body!.x);
   // Read both widths in one frame: the bar settles as fonts and avatars load,
   // so a width captured earlier goes stale.
-  await expect.poll(() => page.locator(".shell-top").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator(".shell-top")).toBeHidden();
+  await expect.poll(() => page.locator(".shell-nav-head").first().evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: test.info().outputPath("reference-long-context.png") });
 });
 

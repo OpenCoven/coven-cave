@@ -19,7 +19,11 @@ import { projectLegacyAssistantText } from "../../../../lib/server/legacy-reason
 import { splitReasoning } from "../../../../lib/chat-reasoning.ts";
 import { extractChatAttentionMarker, extractIncompleteChatAttentionMarker } from "../../../../lib/chat-attention-marker.ts";
 
-const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+const route = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 const chatView = await readFile(
   new URL("../../../../components/chat-view.tsx", import.meta.url),
   "utf8",

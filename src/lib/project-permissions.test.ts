@@ -165,6 +165,7 @@ try {
 
   assert.equal(requiredAccessLevel("file-write"), "write", "file-write demands write");
   assert.equal(requiredAccessLevel("shell"), "write", "shell demands write");
+  assert.equal(requiredAccessLevel("project-sources"), "write", "project sources are for Full access only");
   for (const surface of ["chat", "session-launch", "file-browse", "file-read", "project-api", "mobile", "project-picker"]) {
     assert.equal(requiredAccessLevel(surface), "read", `${surface} demands only read`);
   }

@@ -6,7 +6,12 @@ const source = readFileSync(
   new URL("./familiar-studio-brain-tab.tsx", import.meta.url),
   "utf8",
 );
-const css = readFileSync(new URL("../styles/globals/shell-responsive.css", import.meta.url), "utf8");
+// #7112: Brain's styles load with the tab, not with every route.
+const css = readFileSync(new URL("../styles/familiar-studio-brain.css", import.meta.url), "utf8");
+const globalCss = readFileSync(new URL("../styles/globals/shell-responsive.css", import.meta.url), "utf8");
+const studioCss = readFileSync(new URL("../styles/familiar-settings-navigation.css", import.meta.url), "utf8");
+assert.match(source, /import "@\/styles\/familiar-studio-brain\.css";/);
+assert.doesNotMatch(globalCss, /\.familiar-studio-brain/, "no Brain rule rides the global sheet");
 
 assert.match(
   source,
@@ -181,16 +186,16 @@ assert.match(
   /Runtime & model/,
   "Brain tab should group runtime and model controls under a single section",
 );
+// #7112: two equal columns once the pane has room, one below that, both
+// from Studio's shared column rule rather than a second grid of Brain's own.
+assert.match(source, /className="familiar-studio-brain__workspace familiar-studio-columns"/);
 assert.match(
-  css,
-  /\.familiar-studio-brain__workspace\s*\{[\s\S]{0,220}grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(260px,\s*320px\)/,
-  "Brain workspace CSS should use a full-width primary column plus a bounded sidecar",
+  studioCss,
+  /@container \(min-width: 860px\) \{ \.familiar-studio-columns \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/,
 );
-assert.match(
-  css,
-  /@media \(max-width: 860px\)[\s\S]*\.familiar-studio-brain__workspace\s*\{[\s\S]{0,120}grid-template-columns:\s*1fr/,
-  "Brain workspace should collapse to one column on narrow surfaces",
-);
+assert.match(studioCss, /\.familiar-studio-columns \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
+assert.match(source, /<p role="alert" className="familiar-studio-brain__toast">/, "a failed save is announced");
+assert.match(css, /\.familiar-studio-brain__toast \{\s*position: sticky; top: 0;/, "and pinned where it can be seen");
 
 // ── Reflection: autoSelfReport toggle (2026-07-06) ───────────────────────────
 // The config field was wired end-to-end (GET /api/familiars → chat-view's

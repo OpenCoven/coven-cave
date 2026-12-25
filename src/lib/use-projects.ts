@@ -70,7 +70,7 @@ export type ProjectsState = {
   deleteProject: (id: string) => Promise<boolean>;
 };
 
-export type ConfirmProjectRootResult = { ok: true } | { ok: false; error: string };
+export type ConfirmProjectRootResult = { ok: true } | { ok: false; error: string; code?: string };
 
 export type UseProjectsOptions = {
   enabled?: boolean;
@@ -332,9 +332,13 @@ export function useProjects({ enabled = true, familiarId = null }: UseProjectsOp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirmRoot: true }),
       });
-      const data = (await res.json()) as { ok?: boolean; project?: CaveProject; error?: unknown };
+      const data = (await res.json()) as { ok?: boolean; project?: CaveProject; error?: unknown; code?: unknown };
       if (!data.ok || !data.project) {
-        return { ok: false, error: typeof data.error === "string" ? data.error : `request failed (${res.status})` };
+        return {
+          ok: false,
+          error: typeof data.error === "string" ? data.error : `request failed (${res.status})`,
+          ...(typeof data.code === "string" ? { code: data.code } : {}),
+        };
       }
       const confirmed = data.project;
       // Merge rather than replace: a familiar-scoped row carries its access level.

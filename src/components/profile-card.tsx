@@ -21,6 +21,7 @@ import { formatHeatTip } from "@/lib/heat-tip";
 import { humanHandle, sessionsLabel, weekOfLabel } from "@/lib/profile-card";
 import { relativeTime } from "@/lib/relative-time";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
+import { useMissingPlace } from "@/lib/use-surface-history";
 import { useUserProfile } from "@/lib/user-profile";
 import { userDisplayName } from "@/lib/user-profile-shared";
 import type { Familiar } from "@/lib/types";
@@ -99,6 +100,8 @@ export function ProfileCardView({ kind, familiarId }: { kind: ProfileKind; famil
   usePausablePoll(() => void load("refresh"), 60_000);
 
   const vm = useMemo(() => (data ? buildProfileCardViewModel(data) : null), [data]);
+  // An empty roster means it could not be read, not that everyone left.
+  useMissingPlace(!error && vm?.kind === "familiar" && !vm.familiar && Boolean(data?.familiars.length));
 
   if (loading && !vm) {
     return (

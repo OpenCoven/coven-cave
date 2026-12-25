@@ -23,21 +23,16 @@ export function FamiliarStudioMemoryTab({
   return (
     <>
       <div className="familiar-studio-memory">
-        <div className="familiar-studio-memory__toolbar">
-          <p>Browse durable memory and add a dated note for {familiar.display_name}.</p>
-          <Button
-            variant="secondary"
-            size="sm"
-            leadingIcon="ph:plus"
-            onClick={() => setNoteOpen(true)}
-          >
-            Add note
-          </Button>
-        </div>
         <FamiliarsMemoryView
           familiars={allFamiliars}
           activeFamiliar={familiar}
           lockToFamiliar
+          embedded
+          actions={(
+            <Button variant="secondary" size="sm" leadingIcon="ph:plus" onClick={() => setNoteOpen(true)}>
+              Add note
+            </Button>
+          )}
         />
       </div>
 

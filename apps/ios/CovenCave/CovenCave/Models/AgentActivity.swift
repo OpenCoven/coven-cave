@@ -156,6 +156,14 @@ enum ActivityFold {
                 || (step.status == .cancelRequested && parsedStatus.isActive && parsedStatus != .cancelRequested)
                 || (step.status == .running && parsedStatus == .approvalRequested)
                 || ((step.status == .running || step.status == .approvalRequested) && parsedStatus == .requested)
+            // A runtime can report a refused call as an error and name the
+            // refusal afterwards (#7104). Only that correction is accepted.
+            if step.status == .error, parsedStatus == .rejected {
+                step.status = .rejected
+                step.errorOutput = nil
+                step.activity = activity?.validated(callId: step.id, status: parsedStatus.rawValue)
+                changed = true
+            }
             if !knownOutcome && !staleStart && step.status != parsedStatus {
                 step.status = parsedStatus
                 changed = true

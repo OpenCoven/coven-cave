@@ -6,7 +6,7 @@ const source = [
   await readFile(new URL("./calendar-view.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./calendar-view-primitives.tsx", import.meta.url), "utf8"),
 ].join("\n");
-const calendarCss = await readFile(new URL("../styles/globals/calendar-agenda.css", import.meta.url), "utf8");
+const calendarCss = await readFile(new URL("../styles/calendar.css", import.meta.url), "utf8");
 
 // ───────── Task 1: AM/PM hour labels ─────────
 assert.match(

@@ -17,6 +17,8 @@ import { listCopilotModelInventory, listCopilotModels } from "./copilot-models.t
 import { listGrokModels } from "./grok-models.ts";
 import { listAgyModelInventory } from "./agy-models.ts";
 import { cleanAgyEfforts } from "../agy-models.ts";
+import { cleanThinkingLevels, isThinkingLevel } from "../thinking-levels.ts";
+import { cleanRuntimeSpeeds } from "../runtime-speeds.ts";
 import {
   listHermesModelInventory,
   listHermesModels,
@@ -55,6 +57,8 @@ async function readLocalAllowRemote(): Promise<boolean> {
   return localModelsAllowRemote(process.env, await readLocalModelSettings()).value;
 }
 
+const EFFORT_REPORTING_RUNTIMES = new Set(["claude", "codex", "copilot"]);
+
 function sanitizeModels(
   runtime: string,
   options: readonly RuntimeModelOption[],
@@ -67,13 +71,22 @@ function sanitizeModels(
       ? option.label.trim()
       : id;
     const configuredModelId = cleanModelId(option.configuredModelId);
-    // Efforts are kept only for AGY, whose families carry them (#6851).
-    const efforts = runtime === "agy" ? cleanAgyEfforts(option.efforts) : undefined;
+    // Reasoning levels travel only for runtimes whose discovery reports
+    // them: AGY per family (#6851), Claude Code, Codex and Copilot per model.
+    const efforts = runtime === "agy"
+      ? cleanAgyEfforts(option.efforts)
+      : EFFORT_REPORTING_RUNTIMES.has(runtime) ? cleanThinkingLevels(option.efforts) : undefined;
+    const defaultEffort = efforts && isThinkingLevel(option.defaultEffort) && efforts.includes(option.defaultEffort)
+      ? option.defaultEffort : undefined;
+    const speeds = runtime === "codex" ? cleanRuntimeSpeeds(option.speeds) : undefined;
     models.set(id, {
       id,
       label,
       ...(configuredModelId && configuredModelId !== id ? { configuredModelId } : {}),
       ...(efforts ? { efforts } : {}),
+      ...(defaultEffort ? { defaultEffort } : {}),
+      ...(speeds?.length ? { speeds } : {}),
+      ...(option.runtimeDefault === true && EFFORT_REPORTING_RUNTIMES.has(runtime) ? { runtimeDefault: true } : {}),
     });
   }
   // A local server lists exactly the models someone downloaded, so an older
@@ -125,6 +138,44 @@ function fallbackInventory(
     refreshState: runtimeModelInventoryRefreshState(provenance),
     availability: runtimeModelInventoryAvailability(provenance),
   }, provenance);
+}
+
+// The newest list each runtime reported, per familiar, for the send route: a
+// turn validates its Thinking level against the same per-model levels the
+// composer offered without running discovery again. Process memory only.
+const lastReportedModels = new Map<string, RuntimeModelOption[]>();
+const MAX_REPORTED_LISTS = 64;
+
+function reportedKey(runtime: string, familiarId?: string | null): string {
+  return `${runtime}\u0000${familiarId ?? ""}`;
+}
+
+/** The last list discovery reported for this runtime and familiar, however
+ * old; undefined before the first successful discovery. */
+export function lastReportedRuntimeModels(
+  runtime: string,
+  familiarId?: string | null,
+): RuntimeModelOption[] | undefined {
+  return lastReportedModels.get(reportedKey(canonicalHarnessId(runtime), familiarId))
+    ?.map((model) => ({ ...model, ...(model.efforts ? { efforts: [...model.efforts] } : {}) }));
+}
+
+/** The model this runtime lists as its current default, or null when it lists
+ * none. Uses the last list when there is one, so a send rarely waits. */
+export async function listedRuntimeDefaultModel(runtime: string, familiarId?: string | null): Promise<string | null> {
+  const models = lastReportedRuntimeModels(runtime, familiarId)
+    ?? (await listRuntimeModelInventory(runtime, familiarId).catch(() => null))?.models
+    ?? [];
+  return models.find((model) => model.runtimeDefault)?.id ?? null;
+}
+
+function rememberReportedModels(runtime: string, familiarId: string | null | undefined, models: RuntimeModelOption[]): void {
+  const key = reportedKey(runtime, familiarId);
+  lastReportedModels.delete(key);
+  lastReportedModels.set(key, models);
+  while (lastReportedModels.size > MAX_REPORTED_LISTS) {
+    lastReportedModels.delete(lastReportedModels.keys().next().value!);
+  }
 }
 
 /** One capability-aware inventory for browser, iOS, and other API clients. */
@@ -226,6 +277,7 @@ export async function listRuntimeModelInventory(
     if (result && result.models.length > 0) {
       const models = sanitizeModels(canonicalRuntime, result.models);
       if (models.length === 0) return degraded;
+      if (EFFORT_REPORTING_RUNTIMES.has(canonicalRuntime)) rememberReportedModels(canonicalRuntime, familiarId, models);
       return withProvenance(degraded, result.provenance, models);
     }
   } catch {

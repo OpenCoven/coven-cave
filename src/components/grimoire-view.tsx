@@ -1966,7 +1966,7 @@ export function GrimoireView({
           <StitchProvenance pins={entry.pins} onOpenMemory={(path) => openDoc({ kind: "memory", path })} />
         ) : null}
         {flags.length > 0 ? (
-          <div className="shrink-0 border-y border-[color-mix(in_oklch,var(--color-warning)_34%,var(--border-hairline))] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
+          <div className="shrink-0 border-y border-[color-mix(in_oklab,var(--color-warning)_34%,var(--border-hairline))] bg-[color-mix(in_oklch,var(--color-warning)_10%,transparent)] px-3 py-2 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
             <div className="mb-1 flex items-center gap-1 font-medium text-[var(--color-warning)]">
               <Icon name="ph:warning-circle" width={12} aria-hidden />
               Continuity flags — resolve by editing the <code className="font-mono">flags:</code> list in frontmatter

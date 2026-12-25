@@ -413,6 +413,11 @@ test("the Latest pill stays clear of the composer however tall the draft grows",
   const pill = page.locator(".cave-new-response-content");
   const dock = page.locator(".cave-chat-linear .cave-composer-dock");
   await expect(pill).toBeVisible();
+  // #6927 item 14: the pill centres over the composer instead of hugging the
+  // right edge, where tool blocks keep their Show/Hide controls.
+  const pillCentre = await box(pill).then((rect) => rect.x + rect.width / 2);
+  const dockCentre = await box(dock).then((rect) => rect.x + rect.width / 2);
+  expect(Math.abs(pillCentre - dockCentre), "pill centres over the composer").toBeLessThanOrEqual(2);
   for (const draft of ["one line draft", "line\n".repeat(8)]) {
     await textarea.fill(draft);
     await expect(async () => {
@@ -445,10 +450,14 @@ test("phone composer options expand and return focus without losing the draft", 
   const thinking = main.getByRole("button", { name: /change thinking/ });
   await expect(thinking).toBeInViewport();
   await thinking.click();
-  const menu = page.getByRole("menu", { name: "Thinking", exact: true });
-  await expect(menu).toBeVisible();
+  // Thinking opens as a slider in its own panel, above the composer options.
+  const panel = page.getByRole("dialog", { name: "Thinking", exact: true });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeFocused();
+  // Escape closes the panel alone: the options stay open behind it.
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(thinking).toBeVisible();
   await expect(thinking).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(thinking).toBeHidden();

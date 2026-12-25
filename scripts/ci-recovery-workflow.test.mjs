@@ -45,6 +45,7 @@ assert.deepEqual(
     "frontend-bundle",
     "frontend-e2e",
     "frontend-e2e-agentic",
+    "frontend-e2e-build",
     "frontend-validation",
     "ios",
     "paths",
@@ -60,7 +61,7 @@ assert.equal(prChecks.name, "PR checks");
 assert.equal(frontendBuild.name, "Frontend build");
 const buildNodeSetup = frontendBuild.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
 assert.equal(buildNodeSetup.with["node-version"], 24);
-assert.equal(buildNodeSetup.with.cache, undefined, "the install-free gate must not save a missing pnpm store");
+assert.equal(buildNodeSetup.with.cache, undefined, "the gate must not cache an unused pnpm store");
 assert.ok(!frontendBuild.steps.some((step) => step.uses?.startsWith("pnpm/action-setup@")));
 assert.deepEqual(ciWorkflow.permissions, {
   actions: "read",
@@ -151,6 +152,17 @@ assert.deepEqual(sharedNodeSetup.runs.steps, [
   { uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1" },
   { uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", with: { "node-version": 24, cache: "pnpm" } },
 ]);
+const apiSteps = ciWorkflow.jobs["api-tests"].steps;
+const apiInstallIndex = apiSteps.findIndex((step) => step.run === "pnpm install --frozen-lockfile");
+assert.ok(apiInstallIndex >= 2, "API tests install dependencies after setting up the toolchain");
+assert.deepEqual(
+  apiSteps.slice(apiInstallIndex - 2, apiInstallIndex),
+  [
+    { uses: "pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1" },
+    { uses: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020", with: { "node-version": 24 } },
+  ],
+  "API tests use the pinned toolchain without a local action or shared cache",
+);
 assert.deepEqual(windowsConformance.steps.filter((step) => step.run?.startsWith("pnpm ")).map((step) => step.run),
   ["pnpm install --frozen-lockfile"]);
 assert.equal(
@@ -179,6 +191,7 @@ for (const output of ["phones", "e2e_shards", "e2e_shard_total", "e2e_mode", "e2
 assert.deepEqual(
   defaultE2e.env,
   {
+    CAVE_E2E_SKIP_BUILD: "1",
     PLAYWRIGHT_SHARD: "${{ matrix.shard }}",
     PLAYWRIGHT_SHARD_TOTAL: "${{ needs.paths.outputs.e2e_shard_total }}",
     CAVE_E2E_PHONE_PROJECTS: "${{ needs.paths.outputs.phones }}",
@@ -291,7 +304,7 @@ assert.equal(
 );
 const expectedSubordinateJobGuards = {
   paths: "github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha",
-  "api-tests": "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "api-tests": "needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "pr-checks":
     "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   ios:
@@ -299,7 +312,9 @@ const expectedSubordinateJobGuards = {
   "frontend-validation":
     "needs.paths.outputs.validation_lanes != '[]' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-bundle":
-    "needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+    "needs.paths.outputs.frontend_bundle == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
+  "frontend-e2e-build":
+    "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e":
     "needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)",
   "frontend-e2e-agentic":
@@ -389,10 +404,12 @@ const aggregateEnvironment = {
   ...process.env,
   PATHS_RESULT: "success",
   FRONTEND_ENABLED: "true",
+  API_ENABLED: "true",
   API_RESULT: "success",
   PR_CHECKS_RESULT: "success",
   VALIDATION_LANES: '[{"name":"protocol conformance","command":"test:conformance"}]',
   FRONTEND_VALIDATION_RESULT: "success",
+  FRONTEND_BUNDLE_ENABLED: "true",
   FRONTEND_BUNDLE_RESULT: "success",
   WINDOWS_ENABLED: "true",
   WINDOWS_CONFORMANCE_RESULT: "success",
@@ -425,10 +442,12 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
   env: {
     ...aggregateEnvironment,
     FRONTEND_ENABLED: "false",
+    API_ENABLED: "false",
     API_RESULT: "skipped",
     PR_CHECKS_RESULT: "skipped",
     VALIDATION_LANES: "[]",
     FRONTEND_VALIDATION_RESULT: "skipped",
+    FRONTEND_BUNDLE_ENABLED: "false",
     FRONTEND_BUNDLE_RESULT: "skipped",
     WINDOWS_ENABLED: "false",
     WINDOWS_CONFORMANCE_RESULT: "skipped",
@@ -440,6 +459,23 @@ assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
     IOS_RESULT: "skipped",
   },
 }).status, 0, "genuinely unselected lanes do not block documentation-only changes");
+// Unselected frontend sub-lanes (API tests / bundle build) pass when explicitly
+// false, while missing/empty sub-lane flags fail closed.
+assert.equal(spawnSync("bash", ["-c", prerequisite.run], {
+  env: {
+    ...aggregateEnvironment,
+    API_ENABLED: "false",
+    API_RESULT: "skipped",
+    FRONTEND_BUNDLE_ENABLED: "false",
+    FRONTEND_BUNDLE_RESULT: "skipped",
+  },
+}).status, 0, "unselected frontend sub-lanes do not block a frontend PR");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
+  env: { ...aggregateEnvironment, API_ENABLED: "", API_RESULT: "skipped" },
+}).status, 0, "missing API_ENABLED fails closed when frontend is enabled");
+assert.notEqual(spawnSync("bash", ["-c", prerequisite.run], {
+  env: { ...aggregateEnvironment, FRONTEND_BUNDLE_ENABLED: "", FRONTEND_BUNDLE_RESULT: "skipped" },
+}).status, 0, "missing FRONTEND_BUNDLE_ENABLED fails closed when frontend is enabled");
 // A frontend change that selects none of the slice lanes passes without them,
 // and a lost selector output fails closed rather than skipping the matrix.
 assert.equal(spawnSync("bash", ["-c", prerequisite.run], {

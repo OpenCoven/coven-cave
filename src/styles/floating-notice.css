@@ -33,7 +33,7 @@
      competes with them. Depth comes from the tint and the shadow instead. */
   background: linear-gradient(
     180deg,
-    color-mix(in oklch, var(--floating-notice-accent) 6%, var(--bg-raised)),
+    color-mix(in oklab, var(--floating-notice-accent) 6%, var(--bg-raised)),
     var(--bg-raised) 60%
   );
   box-shadow:
@@ -128,12 +128,15 @@
   background: color-mix(in oklch, var(--bg-base) 50%, transparent);
   color: var(--text-secondary);
 }
-.floating-notice__facts code {
+.floating-notice__facts code,
+.floating-notice__fact-text {
   overflow: hidden;
   font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A familiar's face in a chip, at the chip's icon size. */
+.floating-notice__facts li > :first-child:not(svg) { flex: none; }
 .floating-notice__quote {
   display: -webkit-box;
   -webkit-box-orient: vertical;

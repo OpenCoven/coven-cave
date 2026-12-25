@@ -298,7 +298,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function renderPickerOption[\s\S]*?role="option"[\s\S]*?aria-selected=\{active\}[\s\S]*?ref=\{active \? activeRef : null\}/,
+  /function (?:renderPickerOption|ChatPickerOption)[\s\S]*?role="option"[\s\S]*?aria-selected=\{active\}[\s\S]*?ref=\{active \? (?:activeRef|optionRef) : null\}/,
   "Only the active slash command row should receive the scroll target ref",
 );
 
@@ -359,7 +359,7 @@ assert.match(
   /<VoiceCallButton[\s\S]*<ArchiveChatButton[\s\S]*aria-label="Find in conversation"[\s\S]*<SessionOverflowMenu/,
   "Direct session actions (voice, archive) render beside the find trigger and the kebab",
 );
-// #5953: one title row. The run stats and the Last run summary ride between
+// #5953: one title row. The run stats and the run summary ride between
 // the identity and the actions instead of stacking as two bands under it.
 assert.match(
   source,
@@ -393,17 +393,17 @@ assert.match(
   /\.cave-chat-header-avatar \{[^}]*height: calc\(var\(--space-6\) \+ var\(--space-5\)\);[^}]*border-radius: var\(--radius-control\);/,
   "the familiar fills two rows with control-radius corners",
 );
-// The runtime's unreported identity reads as ONE muted marker, not two
-// "not reported" phrases; the gaps are named on hover (#5953).
+// The runtime's unreported identity reads as ONE muted marker (#5953) that
+// names what is missing instead of a bare "unverified" (#7104).
 const metaLine = source.slice(source.indexOf("function MetaLine("), source.indexOf("\n}\n", source.indexOf("function MetaLine(")));
-assert.doesNotMatch(metaLine, /not reported/, "the header identity no longer spells out each gap");
+assert.doesNotMatch(metaLine, /not reported|>unverified</, "the marker's words come from one helper, never spelled out here");
 // #5954: the branch has one home, the status bar; the header identity no
 // longer repeats it.
 assert.doesNotMatch(metaLine, /cave-chat-meta-line__branch|useChangesSummary/, "the header identity carries no branch");
 assert.match(
   metaLine,
-  /className="cave-chat-meta-line__unverified" title=\{identityGaps\.join\(" · "\)\}>unverified</,
-  "missing identity collapses into one unverified marker with the gaps on hover",
+  /className="cave-chat-meta-line__unverified" title=\{identityGapSentence\(identityGaps\)\}>\{identityGapLabel\(identityGaps\)\}</,
+  "missing identity collapses into one marker that says which, with the full sentence on hover",
 );
 assert.doesNotMatch(
   source.slice(source.indexOf("function metaLineSegments("), source.indexOf("\n}\n", source.indexOf("function metaLineSegments("))),
@@ -465,12 +465,19 @@ assert.doesNotMatch(
   "The bespoke cluster hide rule is gone — its :not() chain outranked every reveal rule",
 );
 assert.doesNotMatch(sessionHeader, /reveal-on-hover/, "session controls never depend on pointer hover");
-// "No plan limits" is suppressed — the plan chip only shows a real limit.
-assert.match(
-  source,
-  /availability === "unconfigured"\) return null;/,
-  "UsagePlanChip suppresses the uninformative 'No plan limits' chip",
-);
+// "No plan limits" is never a chip. Without limits the chip states the
+// month's real usage, and with nothing used there is no chip (#6734 C1).
+{
+  const plan = readFileSync(new URL("../lib/chat-usage-plan.ts", import.meta.url), "utf8");
+  const chip = readFileSync(new URL("./chat-usage-chip.tsx", import.meta.url), "utf8");
+  const label = plan.match(/export function usagePlanChipLabel[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(
+    label,
+    /availability === "unconfigured"\) \{[\s\S]*?tok this month[\s\S]*?return null;\s*\}/,
+    "Without limits the chip shows only real usage, never 'No plan limits'",
+  );
+  assert.match(chip, /const label = usagePlanChipLabel\(usagePlan\);\s*if \(!usagePlan \|\| !label\) return null;/, "UsagePlanChip renders nothing when there is no label");
+}
 assert.match(
   source,
   /function responseModelLabel\(model: string\): string \{\s*return model;/,
@@ -505,39 +512,51 @@ assert.match(
 );
 assert.match(
   source,
-  /consumeChatSse\(res\.body, applyStreamEvent\)[\s\S]*\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}/,
+  /(?:consumeChatSse\(res\.body, applyStreamEvent\)[\s\S]*\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}|consumeSseCatchingNonAbort\(\s*res\.body,\s*applyStreamEvent[\s\S]*fetchRecoverySseCatchingNonAbort\()/,
   "A chat stream that ends without done reattaches through the buffered stream endpoint",
+);
+assert.match(
+  source,
+  /\/api\/chat\/stream\?runId=\$\{encodeURIComponent\(runId\)\}&cursor=\$\{cursor\}/,
+  "Recovery reattach helper targets the buffered stream endpoint with runId and cursor",
 );
 
 const initialStreamSection =
   source.match(/let initialStreamError = "Initial stream ended before completion";[\s\S]*?let recoveryError: string \| null = null;/)?.[0] ?? "";
+const consumeHelperSection =
+  source.match(/async function consumeSseCatchingNonAbort[\s\S]*?\n\}/)?.[0] ?? "";
 assert.match(
-  initialStreamSection,
-  /if \(controller\.signal\.aborted\) throw error;/,
-  "An aborted initial consumeChatSse read must rethrow the original error",
+  `${consumeHelperSection}\n${initialStreamSection}`,
+  /if \((?:controller\.)?signal\.aborted\) (?:throw error;|return \{ ok: false, aborted: true, error \};)/,
+  "An aborted initial consumeChatSse read must propagate the original error",
 );
 assert.match(
-  initialStreamSection,
-  /initialStreamError = conciseStreamError\(error, "Initial stream failed"\);/,
+  `${consumeHelperSection}\n${initialStreamSection}`,
+  /conciseStreamError\(error, (?:"Initial stream failed"|fallbackError)\)[\s\S]*?initialStreamError = (?:conciseStreamError\(error, "Initial stream failed"\)|initialOutcome\.message);/,
   "A non-aborted initial consumeChatSse failure should store the concise initialStreamError",
 );
 
 const recoverySection =
   source.match(/let recoveryError: string \| null = null;[\s\S]*?if \(sawDone\) \{/)?.[0] ?? "";
+const recoveryHelperSection =
+  source.match(/async function fetchRecoverySseCatchingNonAbort[\s\S]*?\n\}/)?.[0] ?? "";
 assert.equal(
   (recoverySection.match(/publishStreamHealth\(\{\s*type: "resume"/g) ?? []).length,
   1,
   "Resume health should publish exactly once",
 );
 const resumeDispatchIndex = recoverySection.indexOf('type: "resume"');
-const recoveryFetchIndex = recoverySection.indexOf("/api/chat/stream?runId=");
+const recoveryFetchIndex =
+  recoverySection.indexOf("/api/chat/stream?runId=") !== -1
+    ? recoverySection.indexOf("/api/chat/stream?runId=")
+    : recoverySection.indexOf("fetchRecoverySseCatchingNonAbort(");
 assert.ok(
   resumeDispatchIndex !== -1 && recoveryFetchIndex !== -1 && resumeDispatchIndex < recoveryFetchIndex,
   "Resume dispatch must appear before the recovery fetch",
 );
 assert.match(
-  recoverySection,
-  /recoveryError = recovery\.ok\s*\?\s*"Recovery stream unavailable \(missing response body\)"\s*:\s*`Recovery stream unavailable \(HTTP \$\{recovery\.status\}\)`;/,
+  `${recoveryHelperSection}\n${recoverySection}`,
+  /recoveryError(?:\s*=|:)\s*recovery\.ok\s*\?\s*"Recovery stream unavailable \(missing response body\)"\s*:\s*`Recovery stream unavailable \(HTTP \$\{recovery\.status\}\)`,?/,
   "Recovery errors should preserve the exact concise wording for missing bodies and non-OK responses",
 );
 
@@ -576,7 +595,7 @@ assert.match(
 );
 
 const sendStreamHealthSection =
-  source.match(/const runId = crypto\.randomUUID\(\);[\s\S]*?\n    \} finally \{/)?.[0] ?? "";
+  source.match(/const runId = crypto\.randomUUID\(\);[\s\S]*?(?:\n    \} finally \{|\n    \}\),\s*\n\s*\(\) => \{)/)?.[0] ?? "";
 assert.equal(
   (sendStreamHealthSection.match(/applyStreamHealthAction\(\{\s*type: "connect"/g) ?? []).length,
   1,
@@ -620,7 +639,7 @@ assert.match(
 );
 assert.match(
   source,
-  /sawDone = sawDone \|\| initial\.sawDone;[\s\S]*?sawDone = sawDone \|\| resumed\.sawDone;/,
+  /sawDone = sawDone \|\| initial(?:Outcome)?\.sawDone;[\s\S]*?sawDone = sawDone \|\| (?:resumed|recoveryOutcome)\.sawDone;/,
   "Reader results cannot downgrade a done event already observed by the callback",
 );
 assert.match(
@@ -645,9 +664,10 @@ assert.match(
 );
 assert.match(
   source,
-  /let sawDone = false;[\s\S]*?\n    try \{[\s\S]*?\} catch \(err\) \{[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?lifecycle: "cancelled"/,
+  /let sawDone = false;[\s\S]*?(?:\n    try \{[\s\S]*?\} catch \(err\) \{|\n    await runWithFinally\([\s\S]*?\}, \(err\) => \{)[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?\? settleStoppedTurn\(t\)/,
   "A parsed done event must settle instead of being overwritten by a later AbortError, while a pre-done abort remains cancelled",
 );
+assert.match(source, /function settleStoppedTurn\(turn: Turn\): Turn \{\s*return \{[^}]*?lifecycle: "cancelled"/, "a stopped turn is cancelled, not failed");
 
 const earlyHttpFailureSection =
   source.match(/const message = await chatBridgeFailureMessage\(res\);[\s\S]*?\n        return;\n      \}/)?.[0] ?? "";
@@ -657,7 +677,7 @@ assert.match(
   "Dynamic HTTP response text is bounded before stream health stores it",
 );
 const outerSendCatch =
-  source.match(/\} catch \(err\) \{\n      if \(accessGuard\.revoked\(\)\) return;\n      \/\/ Apply any buffered streamed text FIRST[\s\S]*?\n    \} finally \{/)?.[0] ?? "";
+  source.match(/(?:\} catch \(err\) \{|\}, \(err\) => \{)\n      if \(accessGuard\.revoked\(\)\) return;\n      \/\/ Apply any buffered streamed text FIRST[\s\S]*?(?:\n    \} finally \{|\n    \}\),\s*\n\s*\(\) => \{)/)?.[0] ?? "";
 assert.match(
   outerSendCatch,
   /const message = conciseStreamError\(err, "send failed"\);[\s\S]*?error: message/,
@@ -1095,7 +1115,7 @@ assert.match(
 // #6018: a reply's author line (name · status · time, hover meta, badge, ⓘ
 // peek) wraps its meta onto a second line instead of running past a narrow
 // pane — a split pane or the right Chat panel at its default 320px.
-const chatOverlaysCss = readFileSync(new URL("../styles/globals/surface-chat-overlays.css", import.meta.url), "utf8");
+const chatOverlaysCss = readFileSync(new URL("../styles/cave-chat/auxiliary-surfaces.css", import.meta.url), "utf8");
 assert.match(
   chatOverlaysCss,
   /\.streaming-turn-current__row--author \{\s*flex-wrap: wrap;\s*row-gap: 0;\s*\}/,

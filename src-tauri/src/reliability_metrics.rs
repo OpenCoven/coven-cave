@@ -606,26 +606,31 @@ fn validate_frontend_operation(operation: ReliabilityOperation) -> Result<(), St
 }
 
 #[tauri::command]
-pub(super) fn record_daemon_reliability_measurement(
+pub(super) async fn record_daemon_reliability_measurement(
     state: tauri::State<'_, Arc<ReliabilityRecorder>>,
     input: FrontendReliabilityInput,
 ) -> Result<(), String> {
     validate_frontend_operation(input.operation)?;
-    state.record(
-        ReliabilityMeasurementInput {
-            operation: input.operation,
-            outcome: input.outcome,
-            failure_class: input.failure_class,
-            readiness: input.readiness,
-            duration_ms: input.duration_ms,
-            attempts: input.attempts,
-            backoff_ms: input.backoff_ms,
-            timeout_ms: input.timeout_ms,
-            crash_count: input.crash_count,
-            restart_count: input.restart_count,
-        },
-        ReliabilitySource::Frontend,
-    );
+    let recorder = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        recorder.record(
+            ReliabilityMeasurementInput {
+                operation: input.operation,
+                outcome: input.outcome,
+                failure_class: input.failure_class,
+                readiness: input.readiness,
+                duration_ms: input.duration_ms,
+                attempts: input.attempts,
+                backoff_ms: input.backoff_ms,
+                timeout_ms: input.timeout_ms,
+                crash_count: input.crash_count,
+                restart_count: input.restart_count,
+            },
+            ReliabilitySource::Frontend,
+        );
+    })
+    .await
+    .map_err(|_| "reliability recorder task failed".to_string())?;
     Ok(())
 }
 

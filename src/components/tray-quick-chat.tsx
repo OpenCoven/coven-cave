@@ -1,8 +1,11 @@
 "use client";
 
+import "@/styles/quick-chat.css";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import "@/styles/quick-chat-glass.css";
 import "@/styles/first-use-guide.css";
+import { chatSpeedLabel } from "@/components/chat-speed-switch";
 import { Button } from "@/components/ui/button";
 import { useFirstUse } from "@/components/first-use-provider";
 import { StandardSelect } from "@/components/ui/select";
@@ -53,10 +56,9 @@ type TabReport = {
 
 // Short chip labels for the compact status row — "Reasoning"/"Reasoning
 // guidance" reads fine as a dropdown label but is too long for a one-line
-// hint; the tray only ever shows "Thinking"/"Speed" once a family is present.
+// hint; the tray only ever shows "Thinking" once the family is present.
 const CONTROL_CHIP_LABELS: Partial<Record<ModelControlFamily, string>> = {
   reasoning: "Thinking",
-  performance: "Speed",
 };
 
 function controlChipLabel(capability: ModelControlCapability): string {
@@ -286,6 +288,11 @@ function QuickChatTabPane({
     modelCapabilities,
     modelControls,
     modelControlsLoading,
+    speed,
+    speedValue,
+    setSpeed,
+    speedNotice,
+    dismissSpeedNotice,
     setModelControl,
     cancel: cancelQuickChat,
     newThread,
@@ -339,6 +346,7 @@ function QuickChatTabPane({
   }, []);
   const needsIntroduction = firstUse.payload?.state.step !== "complete";
   const needsRepair = firstUse.error || firstUse.payload?.resolution.kind === "repair";
+  const speedLabel = chatSpeedLabel(speed, speedValue);
   const modelLabel = modelOverride === "" ? "Harness default" : modelOverride ?? "Auto";
   const inputId = `quick-chat-draft-${tabId}`;
   // A message (text or staged files, not a local /command) is waiting on the
@@ -406,6 +414,11 @@ function QuickChatTabPane({
         modelControls={modelControls}
         modelControlsLoading={modelControlsLoading}
         onModelControlChange={setModelControl}
+        speed={speed}
+        speedValue={speedValue}
+        onSpeedChange={setSpeed}
+        speedNotice={speedNotice}
+        onDismissSpeedNotice={dismissSpeedNotice}
         leading={
           <div className="flex min-w-0 items-center gap-1.5">
             <QuickChatControlsRow
@@ -439,8 +452,8 @@ function QuickChatTabPane({
               />
             ) : null}
             {selectedFamiliar ? (
-              // Quiet meta chips: one per negotiated capability (Thinking,
-              // Speed — whichever the selected runtime/model actually offers)
+              // Quiet meta chips: one per negotiated capability and a Speed
+              // chip (whichever the selected runtime/model actually offers),
               // plus Model, which is always shown. The group carries one full
               // accessible reading; individual chips stay aria-hidden with
               // sighted tooltips.
@@ -449,7 +462,7 @@ function QuickChatTabPane({
                 role="group"
                 aria-label={`${modelCapabilities
                   .map((capability) => `${controlChipLabel(capability)} ${controlValueLabel(capability, modelControls)}`)
-                  .concat(`Model ${modelLabel}`)
+                  .concat(speedLabel ? `Speed ${speedLabel}` : [], `Model ${modelLabel}`)
                   .join(", ")}`}
               >
                 {modelCapabilities.map((capability) => (
@@ -463,6 +476,12 @@ function QuickChatTabPane({
                     <span className="quick-chat-meta-chip__value">{controlValueLabel(capability, modelControls)}</span>
                   </span>
                 ))}
+                {speedLabel ? (
+                  <span aria-hidden className="quick-chat-meta-chip" title="Speed">
+                    <span className="quick-chat-meta-chip__key">Speed</span>
+                    <span className="quick-chat-meta-chip__value">{speedLabel}</span>
+                  </span>
+                ) : null}
                 <span aria-hidden className="quick-chat-meta-chip" title="Model">
                   <span className="quick-chat-meta-chip__key">Model</span>
                   <span className="quick-chat-meta-chip__value">{modelLabel}</span>

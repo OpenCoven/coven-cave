@@ -33,8 +33,18 @@ const EMPTY: ChatDebugSnapshot = Object.freeze({
 });
 
 let state: ChatDebugSnapshot = EMPTY;
+let surfaceState: ChatDebugSnapshot = EMPTY;
 let publisher: symbol | null = null;
 const listeners = new Set<() => void>();
+
+function sameSurfaceContext(a: ChatDebugSnapshot, b: ChatDebugSnapshot): boolean {
+  return (
+    a.sessionId === b.sessionId &&
+    (a.session?.project_root ?? null) === (b.session?.project_root ?? null) &&
+    (a.session?.status ?? null) === (b.session?.status ?? null) &&
+    (a.familiar?.id ?? null) === (b.familiar?.id ?? null)
+  );
+}
 
 function notify() {
   for (const fn of listeners) fn();
@@ -43,6 +53,12 @@ function notify() {
 export function publishChatDebugState(token: symbol, next: ChatDebugSnapshot): void {
   publisher = token;
   state = next;
+  // Subscribers (ChatSurface code rail, SessionChangesPanel) only read session
+  // identity, project root, running status, and familiar — never `turns`.
+  // Skipping notification when only `turns` changed avoids re-rendering the
+  // entire chat surface on every 40ms streaming chunk flush.
+  if (sameSurfaceContext(surfaceState, next)) return;
+  surfaceState = next;
   notify();
 }
 
@@ -52,25 +68,27 @@ export function publishChatDebugState(token: symbol, next: ChatDebugSnapshot): v
 export function clearChatDebugState(token: symbol): void {
   if (publisher !== token) return;
   publisher = null;
-  if (state === EMPTY) return;
+  if (state === EMPTY && surfaceState === EMPTY) return;
   state = EMPTY;
+  if (surfaceState === EMPTY) return;
+  surfaceState = EMPTY;
   notify();
 }
 
-function subscribe(fn: () => void): () => void {
+export function subscribeChatDebugSurface(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
 function getSnapshot() {
-  return state;
+  return surfaceState;
 }
 function getServerSnapshot() {
   return EMPTY;
 }
 
 export function useChatDebugSnapshot(): ChatDebugSnapshot {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribeChatDebugSurface, getSnapshot, getServerSnapshot);
 }
 
 /** Non-hook read for tests and imperative callers. */

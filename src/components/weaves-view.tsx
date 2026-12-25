@@ -17,6 +17,8 @@ import { Popover, PopoverBody } from "@/components/ui/popover";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { pushHistoryUrl, replaceHistoryUrl } from "@/lib/history-url";
+import { routePage } from "@/lib/navigation-history";
+import { navigationHistory } from "@/lib/surface-history";
 import { Icon } from "@/lib/icon";
 import { ThreadPane, threadElementId } from "@/components/thread-pane";
 import {
@@ -510,8 +512,10 @@ export function WeavesView() {
       written.current !== null &&
       (written.current.selection !== key.selection || written.current.thread !== key.thread);
     written.current = key;
-    if (moved) pushHistoryUrl(url);
-    else replaceHistoryUrl(url);
+    if (moved) {
+      pushHistoryUrl(url);
+      navigationHistory().visit(routePage(window.location.pathname), `${key.selection} ${key.thread}`, { pushed: true });
+    } else replaceHistoryUrl(url);
   }, [query, urlState, urlReady]);
 
   const openProposal = useCallback(
