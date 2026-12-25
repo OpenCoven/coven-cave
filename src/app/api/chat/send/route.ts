@@ -116,6 +116,7 @@ import { codexReasoningForwardable } from "@/lib/server/direct-transport-reasoni
 import {
   covenRelayedRunError,
   classifyRuntimeProcessFailure,
+  type RuntimeProcessFailureReason,
   evaluateCovenBackedRuntimeAvailability,
   evaluateRuntimeAvailability,
   localRuntimeLaunchError,
@@ -246,7 +247,7 @@ import {
 import {
   buildPromptWithBoundaryReminder,
   createBoundarySentinel,
-  formatBoundaryNotice,
+  boundaryNotice,
   recordBoundaryViolations,
 } from "@/lib/chat-boundary-sentinel";
 import {
@@ -372,6 +373,13 @@ import {
   type SendBody,
 } from "./chat-send-helpers";
 import { openClawChatResponse } from "./openclaw-chat-response";
+
+/** Failures only a runtime that ran can report, unlike one that never started. */
+const STARTED_THEN_STOPPED: ReadonlySet<string> = new Set([
+  "harness_auth_required",
+  RUNTIME_AVAILABILITY_ERROR_CODES.timed_out,
+  RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+]);
 
 export async function POST(req: Request) {
   return postChat(req);
@@ -2707,6 +2715,11 @@ async function postAdmittedChat(
           id === "runtime-grants" ||
           id === "model-replaced" ||
           id === "runtime-write-denied" ||
+          // Why a run ended early, and what it used outside the chat's
+          // folders, still matter after a reload (#7104).
+          id === "harness-stopped" ||
+          id === "boundary-sentinel" ||
+          id === "boundary-private" ||
           id === "runtime-write-scope" ||
           id === "runtime-write-scope-read-only"
         ) {
@@ -2925,10 +2938,10 @@ async function postAdmittedChat(
       // adapter has already supplied a successful structured result; that
       // completed assistant response remains authoritative for this attempt.
       let covenCompletedSuccessfulResult = false;
-      // Grok Build is launched directly. Its initial interactive sign-in
-      // failure can exit non-zero without emitting stdout or stderr, so retain
-      // the child outcome until buffered stream text has been fully decoded.
-      let grokProcessFailed = false;
+      // Grok Build is launched directly. It can exit non-zero without emitting
+      // stdout or stderr, so retain how it ended until buffered stream text
+      // has been fully decoded.
+      let grokProcessFailed: { exitCode: number | null; emittedDiagnostic: boolean; reason: RuntimeProcessFailureReason } | null = null;
       // Coven can send adapter startup failures through stdout, where Codex's
       // transcript filter intentionally suppresses pre-assistant noise. Keep
       // only the classified, fixed remediation so those failures cannot fall
@@ -3584,7 +3597,10 @@ async function postAdmittedChat(
                 costUsd: parseCostUsd(event.totalCostUsd),
               };
               // Provider error frames are untrusted structured payloads; keep
-              // their values out of transcript diagnostics.
+              // their values out of transcript diagnostics, and only the
+              // verdict on what failed (#7104).
+              recordRuntimeAuthKind(parseHarnessAuthFailure(event.message, binding.harness)?.kind);
+              recordUsageLimit(event.message);
               recordStdoutErrorTail("Grok Build returned a structured error", true);
               return;
             case "tool_request":
@@ -3910,6 +3926,7 @@ async function postAdmittedChat(
             // "model unavailable": the id was accepted, the plan is spent.
             const openCodeUsageLimit = parseHarnessUsageLimit(ev.message, binding.harness);
             recordUsageLimitKind(openCodeUsageLimit?.kind);
+            recordRuntimeAuthKind(parseHarnessAuthFailure(ev.message, binding.harness)?.kind);
             if (!openCodeUsageLimit) {
               openCodeModelRejected ||= modelRejectionInError(ev.message);
             }
@@ -5533,7 +5550,7 @@ async function postAdmittedChat(
             for (const line of text.split(/\r?\n/)) {
               const trimmed = line.trim();
               if (!trimmed) continue;
-              if (["codex", "claude", "copilot"].includes(binding.harness)) {
+              if (["codex", "claude", "copilot", "grok", "hermes", "opencode"].includes(binding.harness)) {
                 recordRuntimeAuthKind(parseHarnessAuthFailure(trimmed, binding.harness)?.kind);
               }
               // Classified before the Claude disclosure rule below: a quota
@@ -5580,11 +5597,14 @@ async function postAdmittedChat(
               announceSession(pendingHermesSessionId);
             }
             if (hermesProcessFailed) {
-              const failure = runtimeProcessFailure("hermes");
+              // Hermes has no sign-in window, so its card names the command (#7104).
+              const failure = runtimeAuthKind === "login"
+                ? { code: "harness_auth_required", message: "Hermes needs sign-in. Run `hermes setup` in a terminal, then retry." }
+                : runtimeProcessFailure("hermes");
               result.is_error = true;
               launchFailure ??= failure;
               pushProgress("harness-start", "Hermes exited with an error", "error", failure.message, Date.now() - attemptStartedAt);
-              push({ kind: "error", code: failure.code, message: failure.message });
+              push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
             } else if (hermesStdout && !hermesAttemptFailed) {
               for (const chunk of hermesStdout) {
                 const decoded = stdoutDecoder.write(chunk);
@@ -5606,7 +5626,11 @@ async function postAdmittedChat(
               result = { ...result, is_error: true };
             }
             if (grokDirect && code !== 0 && !runHandle.stopRequested) {
-              grokProcessFailed = true;
+              grokProcessFailed = {
+                exitCode: code,
+                emittedDiagnostic: stderrTail.length > 0,
+                reason: classifyRuntimeProcessFailure(stderrTail.join("\n")),
+              };
             }
             if (agyDirect && code !== 0 && !runHandle.stopRequested) {
               agyProcessFailed = true;
@@ -5977,7 +6001,7 @@ async function postAdmittedChat(
       }
 
       if (!launchFailure && !sshRuntime && !runHandle.stopRequested && result.is_error && (claudeSignInNotice || !assistantText.trim())
-          && ["codex", "claude", "copilot"].includes(binding.harness)
+          && ["codex", "claude", "copilot", "grok", "opencode"].includes(binding.harness)
           && (runtimeAuthKind
             || [...stderrTail, ...stdoutErrTail].some((line) => parseHarnessAuthFailure(line, binding.harness)))) {
         for (const line of [...stderrTail, ...stdoutErrTail]) {
@@ -6103,20 +6127,26 @@ async function postAdmittedChat(
         agyFailure !== "conversation_not_found"
       ) {
         const failure = agyFailure
-          ? { code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed, message: agyFailureMessage(agyFailure) }
+          ? {
+              code: agyFailure === "signed_out" ? "harness_auth_required"
+                : agyFailure === "timeout" ? RUNTIME_AVAILABILITY_ERROR_CODES.timed_out
+                : RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
+              message: agyFailureMessage(agyFailure),
+            }
           : runtimeProcessFailure("agy");
         launchFailure = failure;
         result.is_error = true;
         pushProgress("harness-start", "Antigravity CLI did not finish the turn", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        if (agyFailure === "timeout") pushProgress("harness-stopped", "Antigravity CLI ran out of time", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       if (!launchFailure && grokProcessFailed && !assistantText.trim()) {
-        const failure = runtimeProcessFailure("grok");
+        const failure = runtimeProcessFailure("grok", grokProcessFailed);
         launchFailure = failure;
         result.is_error = true;
-        pushProgress("harness-start", "Grok Build needs interactive sign-in", "error", failure.message);
-        push({ kind: "error", code: failure.code, message: failure.message });
+        pushProgress("harness-start", "Grok Build did not finish the turn", "error", failure.message);
+        push({ kind: "error", code: failure.code, message: failure.message, harness: binding.harness });
       }
 
       // The runtime refused a call: say what and why once, with the way on,
@@ -6214,12 +6244,8 @@ async function postAdmittedChat(
         if (boundarySessionId) {
           recordBoundaryViolations(boundarySessionId, boundaryViolations);
         }
-        pushProgress(
-          "boundary-sentinel",
-          `Touched ${boundaryViolations.length === 1 ? "a path" : `${boundaryViolations.length} paths`} outside the granted roots`,
-          "error",
-          formatBoundaryNotice(boundaryViolations),
-        );
+        const notice = boundaryNotice(boundaryViolations, { home: homedir(), privateRoot: covenHome() });
+        pushProgress(notice.id, notice.label, "error", notice.detail);
       }
 
       // Agent-produced inline attachments: pull `coven:attachment` marker
@@ -6388,9 +6414,13 @@ async function postAdmittedChat(
       // child that did start and then failed is different: persist a
       // clearly marked failure when the conversation already has an id, so a
       // reload retains the safe exit diagnostics instead of looking complete.
+      // So is any runtime that started and then stopped: what it wrote is
+      // kept, or the reason is, so a reload shows neither a lost reply nor a
+      // message nothing answered (#7104).
       const persistCovenProcessFailure = Boolean(
         finalSessionId && launchFailure && (
           covenBackedProcessFailed || claudeSignInNotice || (result.is_error && runtimeProcessReason !== "unknown")
+          || (result.is_error && (assistantText.trim() || STARTED_THEN_STOPPED.has(launchFailure.code)))
         ),
       );
       let persistedTurnId: string | undefined;

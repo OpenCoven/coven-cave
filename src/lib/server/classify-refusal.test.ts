@@ -169,6 +169,18 @@ test("Codex's refused file change or command is its own sandbox in Full access",
   assert.equal(codexReportedRefusal({ name: "WebSearch", input: { query: "q" }, isError: true }, { fullAccess: true }), null);
 });
 
+// `codex exec` calls the same step `file_change`; the warm server's is `Edit`.
+test("a refused file change counts under either name Codex gives it (#7104)", () => {
+  const input = { changes: [{ path: "/w/repo/a.ts", kind: "update" }] };
+  for (const name of ["Edit", "file_change"]) {
+    assert.deepEqual(codexReportedRefusal({ name, input, isError: true }, { fullAccess: true }),
+      { operation: "change", path: "/w/repo/a.ts", bySandbox: true }, name);
+    assert.deepEqual(codexReportedRefusal({ name, input, isError: true }, { fullAccess: false }),
+      { operation: "change", path: "/w/repo/a.ts" }, name);
+    assert.equal(codexReportedRefusal({ name, input, isError: false }, { fullAccess: true }), null, `${name} that worked`);
+  }
+});
+
 test("in Explore a refused Codex write is Explore, not the sandbox", () => {
   const change = { name: "Edit", input: { changes: [{ path: "/w/repo/a.ts", kind: "add" }] }, isError: true };
   assert.deepEqual(codexReportedRefusal(change, { fullAccess: false }), { operation: "change", path: "/w/repo/a.ts" });

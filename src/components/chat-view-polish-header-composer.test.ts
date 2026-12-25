@@ -664,9 +664,10 @@ assert.match(
 );
 assert.match(
   source,
-  /let sawDone = false;[\s\S]*?(?:\n    try \{[\s\S]*?\} catch \(err\) \{|\n    await runWithFinally\([\s\S]*?\}, \(err\) => \{)[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?lifecycle: "cancelled"/,
+  /let sawDone = false;[\s\S]*?(?:\n    try \{[\s\S]*?\} catch \(err\) \{|\n    await runWithFinally\([\s\S]*?\}, \(err\) => \{)[\s\S]*?if \(\(err as Error\)\?\.name === "AbortError" && sawDone\) \{[\s\S]*?type: "settle"[\s\S]*?\} else if \(\(err as Error\)\?\.name === "AbortError"\) \{[\s\S]*?type: "stop"[\s\S]*?\? settleStoppedTurn\(t\)/,
   "A parsed done event must settle instead of being overwritten by a later AbortError, while a pre-done abort remains cancelled",
 );
+assert.match(source, /function settleStoppedTurn\(turn: Turn\): Turn \{\s*return \{[^}]*?lifecycle: "cancelled"/, "a stopped turn is cancelled, not failed");
 
 const earlyHttpFailureSection =
   source.match(/const message = await chatBridgeFailureMessage\(res\);[\s\S]*?\n        return;\n      \}/)?.[0] ?? "";

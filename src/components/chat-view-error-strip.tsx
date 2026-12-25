@@ -18,7 +18,7 @@ import type { AccessFixAction } from "@/lib/chat-access-escape";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
-import { parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
+import { opensSignInWindow, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { Icon } from "@/lib/icon";
 import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import type { RuntimeModelOption } from "@/lib/runtime-models";
@@ -101,6 +101,7 @@ export function ChatErrorStrip({
   onOpenDebug,
   onOpenSetup,
   onUpdateRuntime,
+  onChooseRuntime,
   authFamiliarId,
   onDismiss,
   addProjectLabel,
@@ -197,6 +198,8 @@ export function ChatErrorStrip({
   onOpenSetup?: () => void;
   /** Open where Cave updates an outdated runtime (#7104). */
   onUpdateRuntime?: (href: string) => void;
+  /** Open the runtime menu below the message box (#7104). */
+  onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
   /** The runtime the failing send used — lets the auth-failure fix row name
    *  it and offer its exact login command (cave-f6ol). */
@@ -419,6 +422,8 @@ export function ChatErrorStrip({
         <AuthFixRow
           failure={authFailure}
           canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
+          onRemote={code === "harness_auth_remote_required"}
+          onChooseRuntime={onChooseRuntime}
           authFamiliarId={authFamiliarId}
           buttonClassName={btn}
         />
@@ -652,11 +657,17 @@ export function UsageLimitFixRow({
 export function AuthFixRow({
   failure,
   canConnect,
+  onRemote = false,
+  onChooseRuntime,
   authFamiliarId,
   buttonClassName,
 }: {
   failure: HarnessAuthFailure;
   canConnect: boolean;
+  /** The runtime runs on another computer, so signing in here can't help. */
+  onRemote?: boolean;
+  /** The way on when Cave knows no sign-in command for the runtime (#7104). */
+  onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
   buttonClassName: string;
 }) {
@@ -669,14 +680,14 @@ export function AuthFixRow({
       <span className="min-w-0">
         {failure.kind === "configuration" ? (
           <>{runtime} needs its API key or credentials repaired in this familiar&apos;s Vault. Retry after saving.</>
-        ) : <>{runtime} isn&apos;t signed in.</>}
+        ) : <>{runtime} isn&apos;t signed in{onRemote ? " on this chat’s remote computer" : ""}.</>}
         {failure.kind === "login" && failure.loginCommand ? (
           <>
             {" "}Run{" "}
             <code className="rounded bg-[var(--bg-base)]/40 px-1 py-0.5 font-mono text-[length:var(--text-2xs)]">
               {failure.loginCommand}
             </code>{" "}
-            to sign in, then retry.
+            {onRemote ? "there" : "to sign in"}, then retry.
           </>
         ) : failure.kind === "login" ? (
           " Sign in from a terminal, then retry."
@@ -687,7 +698,7 @@ export function AuthFixRow({
       ) : null}
       {failure.loginCommand ? (
         <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot", "agy"].includes(failure.harness ?? "") ? (
+          {canConnect && opensSignInWindow(failure) ? (
             <button type="button" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
@@ -704,6 +715,11 @@ export function AuthFixRow({
           </button>
           {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
         </>
+      ) : failure.kind === "login" && onChooseRuntime ? (
+        <button type="button" onClick={(event) => onChooseRuntime(event.currentTarget)} className={buttonClassName}>
+          <Icon name="ph:arrows-left-right" width={11} aria-hidden />
+          Choose another runtime
+        </button>
       ) : null}
     </div>
   );

@@ -37,7 +37,7 @@ import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
-import { forwardRef, Fragment, memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, forwardRef, Fragment, memo, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { FeedbackContext } from "@/lib/message-feedback";
@@ -217,6 +217,7 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
+import { CONTINUE_STOPPED_REPLY, STOPPED_STEP_ID, STOPPED_STEP_LABEL, canContinueStoppedReply, stoppedReplyText } from "@/lib/chat-stopped-reply";
 import { authRecoveryHarness, runtimeSignIn, savedSignInNotice, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -1055,6 +1056,22 @@ function settleRunningProgress(
   return progress.map((item) => (item.status === "running" ? { ...item, status } : item));
 }
 
+/** The person pressed Stop: keep what arrived, and call nothing an error (#7104). */
+function settleStoppedTurn(turn: Turn): Turn {
+  return {
+    ...turn,
+    pending: false,
+    tools: settleToolObservations(turn.tools),
+    lifecycle: "cancelled",
+    text: stoppedReplyText(turn.text, true),
+    progress: upsertProgressEvent(settleRunningProgress(turn.progress, "done"), {
+      id: STOPPED_STEP_ID,
+      label: STOPPED_STEP_LABEL,
+      status: "notice",
+    }),
+  };
+}
+
 /** Settle one still-"running" step once later evidence proves it finished.
  *  The server only settles "harness-start" when the process EXITS, so
  *  "Starting <harness>" would otherwise spin as the live activity headline for
@@ -1098,7 +1115,7 @@ function lifecycleLabel(lifecycle: ChatTurnLifecycle): string {
     case "tooling":
       return "Using tools";
     case "cancelled":
-      return "Cancelled";
+      return "Stopped";
     case "failed":
       return "Failed";
     case "complete":
@@ -5945,21 +5962,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           updateLiveTurns((prev) =>
             prev.map((t) =>
               t.id === assistantId
-                ? {
-                    ...t,
-                    pending: false,
-                    tools: settleToolObservations(t.tools),
-                    lifecycle: "cancelled",
-                    text: t.text || "(cancelled)",
-                    progress: settleRunningProgress(
-                      upsertProgressEvent(t.progress, {
-                        id: "cancelled",
-                        label: "Cancelled by user",
-                        status: "error",
-                      }),
-                      "error",
-                    ),
-                  }
+                ? settleStoppedTurn(t)
                 : t,
             ),
             assistantId,
@@ -6059,21 +6062,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         updateLiveTurns((prev) =>
           prev.map((t) =>
             t.id === assistantId
-              ? {
-                  ...t,
-                  pending: false,
-                  tools: settleToolObservations(t.tools),
-                  lifecycle: "cancelled",
-                  text: t.text || "(cancelled)",
-                  progress: settleRunningProgress(
-                    upsertProgressEvent(t.progress, {
-                      id: "cancelled",
-                      label: "Cancelled by user",
-                      status: "error",
-                    }),
-                    "error",
-                  ),
-                }
+              ? settleStoppedTurn(t)
               : t,
           ),
           assistantId,
@@ -6400,6 +6389,18 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setError(null);
     setLastFailedSend(null);
     void sendRaw(continueWithoutPrompt(refusal), [], [], undefined, currentSendControls());
+    keepFocusInChat();
+  }
+
+  // Go on from a reply the person stopped: one new message per press. The
+  // draft and its files stay in the message box (#7104).
+  const continuingRef = useRef(false);
+  function continueStoppedReply(turnId: string) {
+    if (busy || abortRef.current || continuingRef.current || turnsRef.current.at(-1)?.id !== turnId) return;
+    continuingRef.current = true;
+    updateFollowing(true);
+    void sendRaw(CONTINUE_STOPPED_REPLY, [], [], undefined, currentSendControls())
+      .finally(() => { continuingRef.current = false; });
     keepFocusInChat();
   }
 
@@ -7047,6 +7048,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       switchBranch,
       editTurnInComposer,
       regenerateFor,
+      continueStoppedReply,
       replyFor,
       askAboutFor,
       readerPromptFor,
@@ -8984,12 +8986,14 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                     costUsd={lastSettledAssistantTurn?.costUsd}
                   />
                 ) : null}
-                <RunActivityStrip
-                  activeTurn={activePendingTurn}
-                  lastTurn={lastSettledAssistantTurn}
-                  turns={turns}
-                  identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
-                />
+                <ProgressFamiliarContext.Provider value={familiar.id}>
+                  <RunActivityStrip
+                    activeTurn={activePendingTurn}
+                    lastTurn={lastSettledAssistantTurn}
+                    turns={turns}
+                    identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
+                  />
+                </ProgressFamiliarContext.Provider>
               </div>
             </MetaLine>
             <div className="cave-chat-session-actions">
@@ -9121,6 +9125,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         </FloatingNotice>
       ) : null}
       <ToolProjectRootContext.Provider value={session?.project_root ?? projectRoot ?? null}>
+      <ProgressFamiliarContext.Provider value={familiar.id}>
       <FileLinkResolverContext.Provider value={fileLinkResolver}>
       <CodeReadingContext.Provider value={codeReading}>
       {/* Row, so a `split` inspector docks BESIDE the transcript and narrows it
@@ -9296,6 +9301,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             familiar={familiar}
             busy={busy}
             readOnly={offlineReadOnly}
+            saved={sessionId !== null}
             foundTurnId={foundTurnId}
             feedbackContext={feedbackContext}
             expandedAvatarTurnId={expandedAvatarTurnId}
@@ -9401,6 +9407,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       </div>
       </CodeReadingContext.Provider>
       </FileLinkResolverContext.Provider>
+      </ProgressFamiliarContext.Provider>
       </ToolProjectRootContext.Provider>
 
       {reflectError ? (
@@ -9497,6 +9504,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onOpenDebug={openDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={openSetup}
+          onChooseRuntime={(from) => setModelMenuRequest({ from, menu: "runtime" })}
           // Settings holds a runtime's update (#7104).
           onUpdateRuntime={leaveChatForSettings}
           authFamiliarId={familiar.id}
@@ -9979,6 +9987,7 @@ type TranscriptHandlers = {
   switchBranch: (turnId: string, dir: -1 | 1) => Promise<void>;
   editTurnInComposer: (turn: Turn) => void;
   regenerateFor: (turn: Turn) => (() => void) | undefined;
+  continueStoppedReply: (turnId: string) => void;
   replyFor: (turn: Turn) => (() => void) | undefined;
   askAboutFor: (turn: Turn) => ((quote: string) => void) | undefined;
   readerPromptFor: (turn: Turn) => { text: string; createdAt?: string } | undefined;
@@ -10019,6 +10028,7 @@ const TranscriptRows = memo(function TranscriptRows({
   familiar,
   busy,
   readOnly,
+  saved,
   foundTurnId,
   feedbackContext,
   expandedAvatarTurnId,
@@ -10043,6 +10053,8 @@ const TranscriptRows = memo(function TranscriptRows({
   familiar: Familiar;
   busy: boolean;
   readOnly: boolean;
+  /** The chat has a saved session to go on from. */
+  saved: boolean;
   foundTurnId: string | null;
   feedbackContext: FeedbackContext;
   expandedAvatarTurnId: string | null;
@@ -10107,6 +10119,7 @@ const TranscriptRows = memo(function TranscriptRows({
         found={foundTurnId === t.id}
         onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlersRef.current.editTurnInComposer(t) : undefined}
         onRegenerate={!readOnly && canRegenerateTurn(allTurns, busy, t) ? () => handlersRef.current.regenerateFor(t)?.() : undefined}
+        onContinue={canContinueStoppedReply(allTurns, t, { busy, readOnly, saved }) ? () => handlersRef.current.continueStoppedReply(t.id) : undefined}
         onReply={replyable ? () => handlersRef.current.replyFor(t)?.() : undefined}
         onAskAbout={replyable ? (quote) => handlersRef.current.askAboutFor(t)?.(quote) : undefined}
         readerPrompt={readerPromptForTurn(allTurns, t)}
@@ -10236,6 +10249,7 @@ function TurnRowImpl({
   foldFaded = false,
   onEdit,
   onRegenerate,
+  onContinue,
   onReply,
   onAskAbout,
   readerPrompt,
@@ -10273,6 +10287,8 @@ function TurnRowImpl({
   onEdit?: () => void;
   /** CHAT-D6-02: present only on settled assistant turns with a preceding user turn. */
   onRegenerate?: () => void;
+  /** Go on from the reply the person stopped: the chat's last turn only (#7104). */
+  onContinue?: () => void;
   /** Reply to Chat: present on settled, non-empty turns of either role —
    *  stages this turn as the composer's quoted reply target. */
   onReply?: () => void;
@@ -10912,7 +10928,8 @@ function TurnRowImpl({
                       startedAt={turn.createdAt}
                       durationMs={turn.durationMs}
                       onStop={pending ? () => handlersRef.current.cancelSend?.() : undefined}
-                      canContinue={false}
+                      canContinue={Boolean(onContinue)}
+                      onContinue={onContinue}
                       onRetry={retryFromSkillRun ? undefined : retryResponse}
                       onCopyCompleted={
                         streamingModel.committedText
@@ -11017,6 +11034,9 @@ function ProgressGroup({ progress, pending }: {
   );
 }
 
+/** Whose Projects a step's own action opens (#7104). */
+const ProgressFamiliarContext = createContext<string | null>(null);
+
 function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolean }) {
   const statusIcon = event.status === "error" ? "ph:warning-circle"
     : event.status === "notice" ? "ph:info"
@@ -11040,6 +11060,9 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
     </>
   );
   const rowClass = `cave-progress-row cave-progress-row--${event.status}`;
+  // A path outside the chat's folders can be allowed in Projects, one press away.
+  const familiarId = useContext(ProgressFamiliarContext);
+  const opensProjects = event.id === "boundary-sentinel" && familiarId !== null;
   return (
     <li className="cave-progress-step" data-running={pending && event.status === "running" || undefined}>
       {detail ? (
@@ -11047,6 +11070,12 @@ function ProgressRow({ event, pending }: { event: ProgressEvent; pending: boolea
           <div className="cave-progress-detail">{detail}</div>
         </DisclosurePanel>
       ) : <div className={rowClass}>{row}</div>}
+      {opensProjects ? (
+        <Button size="sm" variant="secondary" leadingIcon="ph:folders-bold" className="cave-progress-action"
+          onClick={() => openFamiliarProjects({ familiarId })}>
+          Open Projects
+        </Button>
+      ) : null}
     </li>
   );
 }
@@ -11075,6 +11104,7 @@ function areTurnRowPropsEqual(prev: TurnRowProps, next: TurnRowProps): boolean {
     prev.handlersRef === next.handlersRef &&
     Boolean(prev.onEdit) === Boolean(next.onEdit) &&
     Boolean(prev.onRegenerate) === Boolean(next.onRegenerate) &&
+    Boolean(prev.onContinue) === Boolean(next.onContinue) &&
     Boolean(prev.onReply) === Boolean(next.onReply) &&
     Boolean(prev.onRequest) === Boolean(next.onRequest) &&
     prev.approvalDisabledReason === next.approvalDisabledReason &&
@@ -11142,7 +11172,9 @@ function RunActivityStrip({
   const running = tools.length ? toolCounts.running : progress.filter((p) => p.status === "running").length;
   const issues = toolCounts.error + progress.filter((p) => p.status === "error").length;
   const { requested, unknown, rejected, cancelled } = toolCounts;
-  const notices = progress.filter((p) => p.status === "notice").length;
+  const stopped = !live && turn?.lifecycle === "cancelled";
+  // The person's own Stop is the headline, not one more notice to look into.
+  const notices = progress.filter((p) => p.status === "notice" && p.id !== STOPPED_STEP_ID).length;
   // Settled, the line is the whole chat's (D7). A live run counts its own calls,
   // whatever their outcome. Progress steps are not calls; the popover lists them.
   const calls = callCounts(tools.map((t) => t.status)).calls;
@@ -11153,11 +11185,11 @@ function RunActivityStrip({
   } else if (live) {
     headline = step?.label ?? "Working…";
   } else {
-    headline = issues ? "Last run needs attention" : "Last run";
+    headline = issues ? "Last run needs attention" : stopped ? "You stopped the last run" : "Last run";
   }
 
-  const showHeadline = live || issues > 0 || !totals;
-  const tint = live ? "is-live" : issues ? "is-issue" : notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
+  const showHeadline = live || issues > 0 || stopped || !totals;
+  const tint = live ? "is-live" : issues ? "is-issue" : stopped || notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
   return (
     <div className={`cave-run-activity ${tint}`}>
       <button
@@ -11173,7 +11205,7 @@ function RunActivityStrip({
         title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : !live && totals ? totals.title : headline}
       >
         <Icon
-          name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
+          name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : stopped || notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
           width={13}
           className="cave-run-activity__icon"
           aria-hidden
