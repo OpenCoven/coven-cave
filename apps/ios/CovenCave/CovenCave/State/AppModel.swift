@@ -632,6 +632,11 @@ final class AppModel {
     /// observes this, pushes the thread, and clears it back to nil.
     var threadToOpen: ChatThread?
 
+    /// The conversation Chats is showing, for the drawer's highlight. Chats
+    /// owns the selection. Only the drawer reads this: a parent view that did
+    /// would redraw while a conversation is being pushed and cancel the push.
+    var visibleThreadId: String?
+
     /// A task the central resolver asked Tasks to open. `TasksView` observes
     /// this, pushes the card, and clears it (mirrors `threadToOpen`).
     var cardToOpen: BoardCard?
@@ -2687,12 +2692,27 @@ final class AppModel {
     )
 
     private func configureEmptyChatPreview() {
+        let longIdentity = ProcessInfo.processInfo.arguments.contains("--ui-preview-long-chat-identity")
         connection = ChatSendPreview.isRequested ? CaveConnection(host: ChatSendPreview.origin) : nil
         // The send fixture owns a scratch thread store that is never read
         // back, so its delivery checkpoint may persist without hydration.
         if ChatSendPreview.isRequested { threadsHydrated = true }
         familiars = [
-            Self.previewCodeFamiliar,
+            Familiar(
+                id: "nyx",
+                displayName: longIdentity ? "Nyx, research and engineering companion for the observatory" : "Nyx",
+                role: "Code familiar",
+                description: "Keeps implementation work moving.",
+                pronouns: nil,
+                color: nil,
+                status: "active",
+                harness: "codex",
+                model: "gpt-5.6",
+                icon: "moon.stars.fill",
+                avatarUrl: nil,
+                activeSessions: 1,
+                memoryFreshness: "Fresh"
+            ),
         ]
         familiarsLoaded = true
 
@@ -2769,11 +2789,16 @@ final class AppModel {
         threads = [
             ChatThread(
                 id: "ui-preview-empty-chat",
-                title: "Chat with Nyx on Jul 26",
+                title: longIdentity ? "Planning the observatory migration and reviewing the complete research archive" : "Chat with Nyx on Jul 26",
                 familiarIds: ["nyx"],
                 projectRoot: previewProject.root
             ),
         ]
+        if longIdentity {
+            // A real pending-model choice, owned by the same thread state the
+            // composer presents. No model inventory or capability is invented.
+            threads.first?.pendingModelOverride = "preview-lab/observatory-research-model-with-an-extended-context-window"
+        }
         previewChatProjects = [previewProject]
         projects = [previewProject]
         projectsLoaded = true
