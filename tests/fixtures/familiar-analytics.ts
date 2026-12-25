@@ -6,6 +6,7 @@ import {
 } from "../../src/lib/familiar-execution-analytics";
 import type { FamiliarOutcome } from "../../src/lib/familiar-outcomes";
 import { runtimeAttemptSeries } from "../../src/lib/server/client-v1/testing/familiar-analytics-fixture";
+import { snapshotFromReport } from "../../src/lib/signal-trends";
 import type { ThreadSelfReport } from "../../src/lib/thread-self-report";
 
 /**
@@ -182,7 +183,9 @@ export async function installFamiliarAnalyticsRoutes(page: Page, routes: Familia
       return;
     }
     if (pathname === "/api/familiars/nova/self-reports/snapshots") {
-      await route.fulfill({ json: { ok: true, snapshots: [], total: 0 } });
+      // The server keeps one metric snapshot per report, so the fixture does too.
+      const snapshots = (routes.reports ?? []).map(snapshotFromReport);
+      await route.fulfill({ json: { ok: true, snapshots, total: snapshots.length } });
       return;
     }
     if (pathname === "/api/familiars/nova/self-reports") {
