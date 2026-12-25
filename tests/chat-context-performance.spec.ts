@@ -328,6 +328,10 @@ test("first send can choose an authorized project after the familiar workspace i
     expect(sends[0]).toMatchObject({ sessionId: null, projectRoot: "/context/cody" });
 
     await picker.selectOption("alpha");
+    // Picking a project restores the message for review; only Send sends (#7104).
+    await expect(composer).toHaveValue("Keep my first message");
+    expect(sends).toHaveLength(1);
+    await chat.getByRole("button", { name: "Send message" }).click();
     await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();
     expect(sends).toHaveLength(2);
     expect(sends[1]).toMatchObject({ sessionId: null, prompt: sends[0].prompt, projectRoot: "/context/alpha" });

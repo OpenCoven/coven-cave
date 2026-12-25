@@ -24,6 +24,8 @@ const SECONDARY_MAIN_WINDOW_PERMISSIONS: &[&str] = &[
     "allow-shell-reveal-path",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    #[cfg(target_os = "macos")]
+    "core:window:allow-is-fullscreen",
     #[cfg(target_os = "windows")]
     "core:window:allow-set-theme",
 ];

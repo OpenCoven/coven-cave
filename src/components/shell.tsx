@@ -26,7 +26,7 @@ import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
 import { CaveHomeMigrationBannerTrigger } from "@/components/cave-home-migration-banner";
 import { SetupProgressBannerTrigger } from "@/components/onboarding-setup-banner";
-import { DesktopHistoryNav, type WorkspaceHistoryNavigation } from "@/components/desktop-history-nav";
+import { DesktopHistoryNav } from "@/components/desktop-history-nav";
 import { useIsMobile } from "@/lib/use-viewport";
 import { useMacTrafficLightsForNavState } from "@/lib/use-mac-traffic-lights";
 import { MobileDrawer, type MobileDrawerSlot } from "@/components/mobile-drawer";
@@ -321,7 +321,6 @@ function ShellInner({
   defaultOpenNavWidth = NAV_OPEN_PX,
   listPolicy = "collapsible",
   panelShortcutOverrides,
-  historyNavigation,
   onOpenSearch,
   familiarColumn,
 }: {
@@ -346,7 +345,6 @@ function ShellInner({
   defaultOpenNavWidth?: number;
   listPolicy?: ShellListPolicy;
   panelShortcutOverrides?: Partial<PanelShortcutBindings>;
-  historyNavigation?: WorkspaceHistoryNavigation;
   /** Opens search from the sidebar's top row. Omitted where a page has no
    *  palette, which leaves the button out. */
   onOpenSearch?: () => void;
@@ -391,6 +389,19 @@ function ShellInner({
     navMotionTimerRef.current = window.setTimeout(() => {
       navMotionTimerRef.current = null;
       setNavMotion(null);
+      // The rail folds while the group resizes. Its rounded offsetWidth can
+      // hide a fractional shortfall even when the panel reports the minimum.
+      const panel = navRef.current;
+      if (direction !== "open" || !panel || panel.isCollapsed()) return;
+      const { asPercentage, inPixels } = panel.getSize();
+      if (inPixels !== SHELL_NAV_MIN_PX) return;
+      const width = navAsideRef.current?.parentElement?.getBoundingClientRect().width;
+      if (width && width < SHELL_NAV_MIN_PX) {
+        // react-resizable-panels stores thousandths of a percent. Round up
+        // so a pixel request cannot round back to the same undersized share.
+        const minimum = Math.ceil(asPercentage * SHELL_NAV_MIN_PX * 1000 / width) / 1000;
+        panel.resize(`${minimum}%`);
+      }
     }, NAV_MOTION_MS);
   };
   useEffect(() => () => {
@@ -1150,7 +1161,7 @@ function ShellInner({
       {expanded || !navOpen ? (
         <>
           {navToggle}
-          <DesktopHistoryNav navigation={historyNavigation} />
+          <DesktopHistoryNav />
         </>
       ) : null}
       {expanded ? (

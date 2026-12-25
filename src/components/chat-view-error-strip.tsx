@@ -1,16 +1,24 @@
 "use client";
 
+import "@/styles/chat-error-card.css";
+
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AccessFixActions } from "@/components/chat-access-bar";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { HarnessFixActions } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@opencoven/ui";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
+import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
+import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
-import { parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
+import { opensSignInWindow, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { Icon } from "@/lib/icon";
 import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import type { RuntimeModelOption } from "@/lib/runtime-models";
@@ -32,7 +40,10 @@ export function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
   if (!step.detail) return null;
   if (step.id === "runtime-process") {
     const match = /^Exit code (\d+); (runtime diagnostic output was withheld to protect local data|the runtime did not emit an error message)\.$/.exec(step.detail);
-    return match ? `Exit code ${match[1]}. ${match[2]}.` : null;
+    if (!match) return null;
+    return match[2].startsWith("runtime diagnostic")
+      ? `It closed with exit code ${match[1]} and reported a problem. Cave keeps that text private.`
+      : `It closed with exit code ${match[1]} and gave no reason.`;
   }
   if (step.id !== "runtime-launch-diagnostics") return null;
   try {
@@ -69,11 +80,11 @@ export function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
   }
 }
 
-/** Inline error/debug strip between the transcript and the composer. Shows the
- *  latest chat error message + code plus metadata-only failure diagnostics.
+/** The failure card between the transcript and the composer (#7062): what went
+ *  wrong in plain words, one action that can fix it, and Details on request.
  *  Tool input/output and step detail can contain project content, paths, or
  *  credentials, so they are deliberately never rendered or copied here.
- *  Auto-expands on every new error (keyed on `errorSeq`). */
+ *  Details close again on every new error (keyed on `errorSeq`). */
 export function ChatErrorStrip({
   message,
   code,
@@ -81,9 +92,16 @@ export function ChatErrorStrip({
   failingTurn,
   canRetry,
   busy,
+  retryPending,
+  failedHarness,
+  currentHarness,
+  modelFix,
+  draftWaiting,
   onRetry,
   onOpenDebug,
   onOpenSetup,
+  onUpdateRuntime,
+  onChooseRuntime,
   authFamiliarId,
   onDismiss,
   addProjectLabel,
@@ -95,6 +113,7 @@ export function ChatErrorStrip({
   onUseHarness,
   harnessId,
   pickProjectOptions,
+  pickProjectEmptyLabel,
   onPickProject,
   onRegisterProject,
   onStopEarlierRun,
@@ -119,12 +138,43 @@ export function ChatErrorStrip({
     onRetryExplore: () => void;
     onRetryBuild: () => void;
     onOpenProjectAccess: () => void;
+    /** The level the grant gives (#7104). */
+    grantAccess?: "read" | "write";
+    /** The refusal's own words: what was refused, where, and why (#7104). */
+    copy?: { title: string; body: string } | null;
+    /** The chat is in Explore, and the project Build would change (#7104). */
+    exploring?: boolean;
+    buildProjectName?: string | null;
+    buildReachNote?: string | null;
+    /** Neither mode runs here: the runtime menu, or Setup (#7104). */
+    onChooseRuntime?: (from: HTMLElement) => void;
+    onOpenSetup?: () => void;
+    onContinueWithout?: () => void;
+    onOpenSandboxGuide?: () => void;
+    /** Open Settings → About to update Coven (#7104). */
+    onUpdateCoven?: () => void;
   };
   code?: string;
   errorSeq: number;
   failingTurn: ErrorStripTurn | null;
   canRetry: boolean;
   busy: boolean;
+  /** Retry was pressed while the failed reply was still being saved. */
+  retryPending: boolean;
+  /** The runtime that failed, and the one the next send will use. */
+  failedHarness?: string | null;
+  currentHarness?: string | null;
+  /** The runtime refused the model: choices that fit each other, in place of
+   *  a Retry that would be refused again. */
+  modelFix?: ModelRefusalFix & {
+    state: "idle" | "saving" | "failed";
+    /** Named when moving also changes this familiar's new chats. */
+    changesFamiliar: string | null;
+    onMove: () => void;
+    onStay: () => void;
+  };
+  /** The message box holds other text, which resending leaves alone. */
+  draftWaiting?: boolean;
   onRetry: () => void;
   onOpenDebug: () => void;
   onDismiss: () => void;
@@ -146,14 +196,21 @@ export function ChatErrorStrip({
   /** Open the Setup wizard overlay (soft, not a route change) when the coven
    *  CLI is unresolvable — the composer message is preserved for retry (#2618). */
   onOpenSetup?: () => void;
+  /** Open where Cave updates an outdated runtime (#7104). */
+  onUpdateRuntime?: (href: string) => void;
+  /** Open the runtime menu below the message box (#7104). */
+  onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
   /** The runtime the failing send used — lets the auth-failure fix row name
    *  it and offer its exact login command (cave-f6ol). */
   harnessId?: string | null;
   /** When set, this failure was a 400 project_root_required: the chat has no
    *  root anywhere. Render an inline registered-project picker; choosing one
-   *  adopts it for the chat and retries the failed send there (cave-yjnr). */
+   *  adopts it for the chat and restores the failed message for review; it
+   *  never sends (cave-yjnr, #7104). */
   pickProjectOptions?: { id: string; name: string }[];
+  /** Words for an empty picker when other projects were left out (#7104). */
+  pickProjectEmptyLabel?: string;
   onPickProject?: (projectId: string) => void;
   /** Zero registered projects: the inline resolve is registering a folder —
    *  opens the shared add-project flow (native picker + web fallback). */
@@ -181,12 +238,26 @@ export function ChatErrorStrip({
   // that instead of claiming detail is withheld. It applies only while the
   // message still names the refusal; every other step keeps the fallback.
   const refusalShown = Boolean(localRefusal && message.includes(localRefusal));
-  const hasDetail = Boolean(code) || erroredTools.length > 0 || erroredSteps.length > 0;
-  const [open, setOpen] = useState(true);
-  // Re-expand whenever a *new* error fires so the latest detail is front-and-centre.
+  const titleId = useId();
+  const detailsId = useId();
+  const [open, setOpen] = useState(false);
+  // The card says enough on its own; a new error starts closed again.
   useEffect(() => {
-    setOpen(true);
+    setOpen(false);
   }, [errorSeq]);
+  const described = useMemo(
+    () => describeChatError({ message, code, harness: failedHarness, canRetry }),
+    [message, code, failedHarness, canRetry],
+  );
+  // A refusal record says exactly what and where, so its words lead and the
+  // generic tips, which point elsewhere, step aside (#7104).
+  const refusalWords = accessFix?.copy ?? null;
+  const shown = refusalWords ? { ...described, title: refusalWords.title, body: refusalWords.body, tips: [] } : described;
+  const currentRuntime = currentHarness ? runtimeDisplayLabel(currentHarness) : null;
+  const runtimeChanged = Boolean(failedHarness && currentHarness && canonicalHarnessId(currentHarness) !== canonicalHarnessId(failedHarness));
+  // Every line here is fixed copy or a validated launch record.
+  const safeSteps = erroredSteps.flatMap((p) => safeRuntimeProcessDetail(p) ?? []);
+  const hiddenFailures = erroredTools.length + erroredSteps.length - safeSteps.length - (refusalShown ? 1 : 0);
 
   // Keep the unredacted failure context in-memory solely for established
   // recovery classification (adapter switch and sign-in remediation). It must
@@ -212,11 +283,11 @@ export function ChatErrorStrip({
   // or error detail can cross this boundary.
   const detailText = useMemo(() => {
     const lines: string[] = ["Chat request did not complete."];
-    if (code && /^[a-z0-9_]{1,80}$/i.test(code)) lines.push(`code: ${code}`);
+    if (shown.code && /^[a-z0-9_]{1,80}$/i.test(shown.code)) lines.push(`code: ${shown.code}`);
     if (erroredTools.length) lines.push(`failed tools: ${erroredTools.length}`);
     if (erroredSteps.length) lines.push(`failed steps: ${erroredSteps.length}`);
     return lines.join("\n");
-  }, [code, erroredTools.length, erroredSteps.length]);
+  }, [shown.code, erroredTools.length, erroredSteps.length]);
 
   // Harness/runtime failures get an inline fix row (switch adapter / copy the
   // quoted `coven adapter …` commands) instead of ending at the message.
@@ -247,100 +318,66 @@ export function ChatErrorStrip({
     [message, code],
   );
 
-  const btn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--color-warning)] transition-colors hover:bg-[var(--bg-raised)] disabled:opacity-40";
-  // The one primary action a fix row may carry (same accent as "Add project").
-  const primaryBtn =
-    "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40";
-  const pre =
-    "max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-r border-l-2 border-[color-mix(in_oklch,var(--color-warning)_45%,transparent)] bg-[var(--bg-base)]/45 px-2.5 py-1.5 font-mono text-[length:var(--text-xs)] leading-relaxed text-[var(--text-secondary)]";
-  // Small mono kicker naming which tool/step produced the quoted reason below.
-  const kicker =
-    "mb-1 font-mono text-[length:var(--text-2xs)] font-medium tracking-wide text-[color-mix(in_oklch,var(--color-warning)_72%,var(--text-secondary))]";
+  // Shared fix rows take button classes, so they match the card's own buttons.
+  // The shared Button owns the look (#6618); its class names alone are only
+  // markers, so build the same classes it renders: small is its compact
+  // density, merged as it merges them, so its outline replaces the base's
+  // transparent border (#7104).
+  const btn = cn(buttonVariants({ variant: "outline", density: "compact", class: "ui-btn ui-btn--secondary ui-btn--sm" }));
+  // The one primary action a failure may carry.
+  const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
+  const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
+  const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
+  const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
+  // An outdated runtime Cave can update: its update is the way on (#7104).
+  const outdatedRuntime = code === "runtime_outdated" ? (failedHarness ?? harnessId ?? null) : null;
+  const updateHref = onUpdateRuntime ? runtimeUpdateHref(outdatedRuntime) : null;
+  const stayLabel = modelFix?.stay ? runtimeDisplayLabel(modelFix.stay.runtime) : null;
+  const tips = modelFix ? [
+    ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
+    ...(modelFix.stay ? [`Stay on ${stayLabel} keeps this chat where it is and uses ${modelFix.stay.model || `${stayLabel}’s default model`}.`] : []),
+  ] : shown.tips;
+  const readyLine = draftWaiting
+    ? "Your last message is ready to send again. What you’re typing now stays here."
+    : "Your message is ready to send again.";
+  // Retry leads only when nothing else here can fix the cause first.
+  const hasFix = Boolean(
+    accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
+    || harnessFailure || authFailure || runtimeMissing || onPickProject || usageLimit
+    || ((code === "harness_empty_response" || setupCanHelp(shown.code)) && onOpenSetup) || updateHref,
+  );
 
   return (
-    <div
-      role="alert"
-      className="cave-chat-error-strip shrink-0 border-t border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_14%,transparent)] text-[var(--color-warning)]"
-    >
-      <div className="mx-auto w-full max-w-[var(--cave-chat-measure)]">
-      {/* The row wraps so the code badge and buttons never squeeze the
-          reason to zero width in a phone composer (#6445). */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-2 text-xs">
-        <Icon name="ph:warning-fill" width={13} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 basis-56 break-words font-medium">{message}</span>
-        {code && code !== "runtime_signed_out" && code !== "harness_auth_required" && code !== "harness_auth_configuration_required" && !usageLimit ? (
-          <span className="shrink-0 rounded border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/35 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)]">
-            {code}
-          </span>
-        ) : null}
-        {/* Six buttons are wider than a phone: they wrap, so Dismiss stays reachable. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {hasDetail ? (
-            <button data-disclosure-trigger="" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-
-              {open ? "Hide" : "Details"}
-            </button>
+    <section className="cave-chat-error-strip" aria-labelledby={titleId}>
+      <div className="cave-chat-error-card">
+      <div className="cave-chat-error-card__head">
+        <span className="cave-chat-error-card__mark" aria-hidden>
+          <Icon name="ph:warning-circle-fill" width={20} height={20} aria-hidden />
+        </span>
+        {/* Only the words are live: buttons that change state stay quiet. */}
+        <div role="alert">
+          <p id={titleId} className="cave-chat-error-card__title">{shown.title}</p>
+          <p>{shown.body}</p>
+          {showRetry ? (
+            <p className="cave-chat-error-card__note">
+              {readyLine}
+              {runtimeChanged ? ` This chat now uses ${currentRuntime}, so Retry will use that.` : null}
+            </p>
           ) : null}
-          <button type="button" onClick={() => copy(detailText)} className={btn}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
-            {copied ? "Copied" : "Copy"}
-          </button>
-          <button type="button" onClick={onOpenDebug} className={btn}>
-            <Icon name="ph:bug-bold" width={11} aria-hidden />
-            Debug
-          </button>
-          {onAddProject ? (
-            <button
-              type="button"
-              onClick={onAddProject}
-              disabled={addingProject}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)] disabled:opacity-40"
-            >
-              <Icon name={addingProject ? "ph:arrows-clockwise" : "ph:folders-bold"} width={11} className={addingProject ? "animate-spin" : undefined} aria-hidden />
-              {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
-            </button>
+          {modelFix ? (
+            <p className="cave-chat-error-card__note">
+              {modelFix.state === "failed" ? `The switch to ${moveLabel} wasn’t saved, so nothing was sent. Try again.`
+                : modelFix.move ? `${modelFix.stay ? `${moveLabel} can run it.` : `The message box is already set to ${moveLabel}.`} ${readyLine}`
+                  : readyLine}
+            </p>
           ) : null}
-          {onConfirmFolder ? (
-            <button
-              type="button"
-              onClick={onConfirmFolder}
-              disabled={confirmingFolder || busy}
-              className={primaryBtn}
-            >
-              <Icon name={confirmingFolder ? "ph:arrows-clockwise" : "ph:seal-check"} width={11} className={confirmingFolder ? "animate-spin" : undefined} aria-hidden />
-              {confirmingFolder ? "Confirming…" : "Confirm folder"}
-            </button>
-          ) : null}
-          {onOpenProjects ? (
-            <button
-              type="button"
-              onClick={onOpenProjects}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent-presence)]/50 bg-[color-mix(in_oklch,var(--accent-presence)_16%,transparent)] px-2 py-1 text-[length:var(--text-xs)] font-semibold text-[var(--accent-presence)] transition-colors hover:bg-[color-mix(in_oklch,var(--accent-presence)_24%,transparent)]"
-            >
-              <Icon name="ph:folders-bold" width={11} aria-hidden />
-              Open projects
-            </button>
-          ) : null}
-          {onStopEarlierRun ? (
-            <button type="button" onClick={onStopEarlierRun} className={btn}>
-              <Icon name="ph:stop-fill" width={11} aria-hidden />
-              Stop earlier turn
-            </button>
-          ) : null}
-          {canRetry && !usageLimit && !(accessFix?.replacesRetry && accessFix.actions.length) ? (
-            <button type="button" onClick={onRetry} disabled={busy} className={btn}>
-              <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-              Retry
-            </button>
-          ) : null}
-          <button type="button" onClick={onDismiss} aria-label="Dismiss error" className={btn}>
-            <Icon name="ph:x-bold" width={11} aria-hidden />
-          </button>
         </div>
+        <IconButton icon="ph:x-bold" size="sm" aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />
       </div>
+      <div className="cave-chat-error-card__fix" hidden={!(accessFix?.actions.length || usageLimit || harnessFailure || authFailure || runtimeMissing)}>
       {accessFix?.actions.length ? (
         <AccessFixActions
+          key={errorSeq}
           actions={accessFix.actions}
           familiarName={accessFix.familiarName}
           projectName={accessFix.projectName}
@@ -349,14 +386,16 @@ export function ChatErrorStrip({
           onRetryExplore={accessFix.onRetryExplore}
           onRetryBuild={accessFix.onRetryBuild}
           onOpenProjectAccess={accessFix.onOpenProjectAccess}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
+          grantAccess={accessFix.grantAccess}
+          exploring={accessFix.exploring}
+          buildProjectName={accessFix.buildProjectName}
+          buildReachNote={accessFix.buildReachNote}
+          onChooseRuntime={accessFix.onChooseRuntime}
+          onOpenSetup={accessFix.onOpenSetup}
+          onContinueWithout={accessFix.onContinueWithout}
+          onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
+          onUpdateCoven={accessFix.onUpdateCoven}
         />
-      ) : null}
-      {code === "harness_empty_response" && onOpenSetup ? (
-        <div className="px-5 pb-2">
-          <button type="button" className={primaryBtn} onClick={onOpenSetup}>Open Setup</button>
-        </div>
       ) : null}
       {usageLimit && onRetryWithModel ? (
         <UsageLimitFixRow
@@ -377,34 +416,27 @@ export function ChatErrorStrip({
           busy={busy}
           onUseHarness={onUseHarness}
           buttonClassName={btn}
-          className="px-5 pb-2"
         />
       ) : null}
       {!harnessFailure && authFailure ? (
         <AuthFixRow
           failure={authFailure}
           canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
+          onRemote={code === "harness_auth_remote_required"}
+          onChooseRuntime={onChooseRuntime}
           authFamiliarId={authFamiliarId}
           buttonClassName={btn}
         />
       ) : null}
       {!harnessFailure && !authFailure && runtimeMissing ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-          <span className="min-w-0">
-            This runtime isn&apos;t resolvable from the app&apos;s environment. Open Setup to install or repair
-            it, then retry — your message is kept.
-          </span>
-          <button type="button" onClick={onOpenSetup} className={btn}>
-            <Icon name="ph:wrench" width={11} aria-hidden />
-            Open Setup
-          </button>
-        </div>
+        <p>Open Setup to install or repair it, then retry.</p>
       ) : null}
+      </div>
       {!harnessFailure && !authFailure && !runtimeMissing && onPickProject && pickProjectOptions ? (
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
+        <div className="cave-chat-error-card__actions">
           {pickProjectOptions.length ? (
             <>
-              <span className="min-w-0">Run this chat in one of your projects:</span>
+              <span className="min-w-0">Run this chat in:</span>
               <select
                 className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
                 defaultValue=""
@@ -427,54 +459,107 @@ export function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                No projects are available to this familiar. Register a folder or request access to a project.
+                {pickProjectEmptyLabel ?? "This familiar has no projects yet. Add a folder to give it one."}
               </span>
               {onRegisterProject ? (
-                <button type="button" onClick={onRegisterProject} className={btn}>
+                <button type="button" onClick={onRegisterProject} className={primaryBtn}>
                   <Icon name="ph:folders-bold" width={11} aria-hidden />
-                  Register a folder…
+                  Add a folder…
                 </button>
               ) : null}
             </>
           )}
         </div>
       ) : null}
-      {hasDetail && open ? (
-        <div className="border-t border-[color-mix(in_oklch,var(--color-warning)_22%,transparent)] px-5 pb-2.5 pt-2">
-          <div className="mb-1.5 text-[length:var(--text-2xs)] font-semibold uppercase tracking-wide text-[color-mix(in_oklch,var(--color-warning)_70%,var(--text-secondary))]">
-            Why it failed
+      <div className="cave-chat-error-card__actions">
+        {onAddProject ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:folders-bold" loading={addingProject} onClick={onAddProject}>
+            {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
+          </Button>
+        ) : null}
+        {onConfirmFolder ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:seal-check" loading={confirmingFolder} disabled={busy} onClick={onConfirmFolder}>
+            {confirmingFolder ? "Confirming…" : "Confirm folder"}
+          </Button>
+        ) : null}
+        {onOpenProjects ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:folders-bold" onClick={onOpenProjects}>Open projects</Button>
+        ) : null}
+        {onStopEarlierRun ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:stop-fill" onClick={onStopEarlierRun}>Stop earlier turn</Button>
+        ) : null}
+        {/* Every start failure Setup can repair, not only a missing runtime (#7104). */}
+        {/* The code the card read, so a refusal relayed as plain HTTP still offers Setup (#7104). */}
+        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || setupCanHelp(shown.code) || code === "harness_empty_response") ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:wrench" onClick={onOpenSetup}>Open Setup</Button>
+        ) : null}
+        {updateHref && outdatedRuntime && onUpdateRuntime ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:download-simple" onClick={() => onUpdateRuntime(updateHref)}>
+            Update {runtimeDisplayLabel(outdatedRuntime) ?? "the runtime"}
+          </Button>
+        ) : null}
+        {modelFix?.move ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:arrow-clockwise" aria-busy={modelFix.state === "saving" || undefined} onClick={modelFix.onMove}>
+            {modelFix.state === "saving" ? `Moving to ${moveLabel}…` : `Send with ${moveLabel}`}
+          </Button>
+        ) : null}
+        {modelFix?.stay ? (
+          <Button size="sm" variant={modelFix.move ? "secondary" : "primary"} disabled={modelFix.state === "saving"} onClick={modelFix.onStay}>
+            Stay on {stayLabel}
+          </Button>
+        ) : null}
+        {showRetry ? (
+          // Never greyed out while the failed reply is being saved: pressing it
+          // then waits for that, so the press isn't refused or lost.
+          // Not `loading`, which disables the button and drops its focus.
+          <Button size="sm" variant={hasFix ? "secondary" : "primary"} leadingIcon="ph:arrow-clockwise" aria-busy={retryPending || undefined} onClick={onRetry}>
+            {retryPending ? "Retrying…" : "Retry"}
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant="ghost"
+          data-disclosure-trigger=""
+          aria-expanded={open}
+          aria-controls={detailsId}
+          trailingIcon={open ? "ph:caret-up" : "ph:caret-down"}
+          onClick={() => setOpen((o) => !o)}
+        >
+          Details
+        </Button>
+      </div>
+      {open ? (
+        <div id={detailsId} className="cave-chat-error-card__details">
+          <div>
+            <p className="cave-chat-error-card__label">What happened</p>
+            <ul>
+              {refusalShown ? <li>Nothing ran. The reason is shown above.</li> : null}
+              {safeSteps.map((line) => <li key={line}>{line}</li>)}
+              {hiddenFailures > 0 ? (
+                <li>
+                  {hiddenFailures === 1 ? "One step failed." : `${hiddenFailures} steps failed.`} Cave hides what failed steps read and wrote because it can contain project files or keys.
+                </li>
+              ) : null}
+              {!refusalShown && safeSteps.length === 0 && hiddenFailures <= 0 ? <li>Cave has no more detail for this failure.</li> : null}
+              {shown.code ? <li>Code: <code>{shown.code}</code></li> : null}
+            </ul>
           </div>
-          <div className="max-h-48 space-y-2.5 overflow-auto">
-            {erroredTools.map((t) => (
-              <div key={t.id}>
-                <div className={kicker}>
-                  tool failure
-                  {t.durationMs != null ? ` · ${fmtDuration(t.durationMs)}` : ""}
-                </div>
-                <pre className={pre}>A tool failed. Its input and output are withheld to protect project data.</pre>
-              </div>
-            ))}
-            {erroredSteps.map((p) => refusalShown && p.id === "connect" ? (
-              <div key={p.id}>
-                <div className={kicker}>request refused</div>
-                <pre className={pre}>Nothing ran. The reason is shown above.</pre>
-              </div>
-            ) : (
-              <div key={p.id}>
-                <div className={kicker}>step failure</div>
-                <pre className={pre}>{safeRuntimeProcessDetail(p) ?? "A runtime step failed. Its detail is withheld to protect project data."}</pre>
-              </div>
-            ))}
-            {erroredTools.length === 0 && erroredSteps.length === 0 ? (
-              <div className="text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-                No tool output captured for this turn. Open Debug for the full session events.
-              </div>
-            ) : null}
+          {tips.length ? (
+            <div>
+              <p className="cave-chat-error-card__label">What you can try</p>
+              <ul>{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" leadingIcon="ph:list-bullets" onClick={onOpenDebug}>View activity</Button>
+            <Button size="sm" variant="ghost" leadingIcon={copied ? "ph:check-bold" : "ph:copy"} onClick={() => copy(detailText)}>
+              {copied ? "Copied" : "Copy details"}
+            </Button>
           </div>
         </div>
       ) : null}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -572,11 +657,17 @@ export function UsageLimitFixRow({
 export function AuthFixRow({
   failure,
   canConnect,
+  onRemote = false,
+  onChooseRuntime,
   authFamiliarId,
   buttonClassName,
 }: {
   failure: HarnessAuthFailure;
   canConnect: boolean;
+  /** The runtime runs on another computer, so signing in here can't help. */
+  onRemote?: boolean;
+  /** The way on when Cave knows no sign-in command for the runtime (#7104). */
+  onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
   buttonClassName: string;
 }) {
@@ -589,14 +680,14 @@ export function AuthFixRow({
       <span className="min-w-0">
         {failure.kind === "configuration" ? (
           <>{runtime} needs its API key or credentials repaired in this familiar&apos;s Vault. Retry after saving.</>
-        ) : <>{runtime} isn&apos;t signed in.</>}
+        ) : <>{runtime} isn&apos;t signed in{onRemote ? " on this chat’s remote computer" : ""}.</>}
         {failure.kind === "login" && failure.loginCommand ? (
           <>
             {" "}Run{" "}
             <code className="rounded bg-[var(--bg-base)]/40 px-1 py-0.5 font-mono text-[length:var(--text-2xs)]">
               {failure.loginCommand}
             </code>{" "}
-            to sign in, then retry.
+            {onRemote ? "there" : "to sign in"}, then retry.
           </>
         ) : failure.kind === "login" ? (
           " Sign in from a terminal, then retry."
@@ -607,7 +698,7 @@ export function AuthFixRow({
       ) : null}
       {failure.loginCommand ? (
         <>
-          {canConnect && failure.kind === "login" && ["codex", "claude", "copilot", "agy"].includes(failure.harness ?? "") ? (
+          {canConnect && opensSignInWindow(failure) ? (
             <button type="button" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
@@ -624,6 +715,11 @@ export function AuthFixRow({
           </button>
           {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
         </>
+      ) : failure.kind === "login" && onChooseRuntime ? (
+        <button type="button" onClick={(event) => onChooseRuntime(event.currentTarget)} className={buttonClassName}>
+          <Icon name="ph:arrows-left-right" width={11} aria-hidden />
+          Choose another runtime
+        </button>
       ) : null}
     </div>
   );

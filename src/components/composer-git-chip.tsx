@@ -344,7 +344,7 @@ export function GitBranchMenuPopover({
             />
             <button
               type="submit"
-              className="cave-composer-git-chip__worktree-create focus-ring"
+              className="cave-composer-git-chip__worktree-create cave-action-primary focus-ring"
               disabled={menuBusy || !newBranch.trim()}
             >
               {menuBusy ? "Creating…" : "Create"}

@@ -11,8 +11,10 @@ html[data-backdrop-on] .cave-chat-linear [data-empty-workspace] > .cave-chat-thr
   [data-empty-workspace] { background-image: none; }
 }
 
-@media (prefers-reduced-transparency: no-preference) {
-  html[data-backdrop-on] [data-empty-workspace] {
-    background: transparent;
-  }
+/* Clear by default, solid on request. Asking for "no-preference" instead left
+   the page solid in WebKit, the desktop app's engine, which does not know the
+   query and so matched neither side. */
+html[data-backdrop-on] [data-empty-workspace] { background: transparent; }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-backdrop-on] [data-empty-workspace] { background: var(--bg-base); }
 }

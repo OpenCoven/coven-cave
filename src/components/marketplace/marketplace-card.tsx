@@ -42,6 +42,7 @@ function addHelp(kind: MarketplacePlugin["kind"]) {
 function setupEffortLabel(plugin: MarketplacePlugin) {
   if (plugin.unlisted) return { icon: "ph:check-circle" as const, label: "Installed" };
   if (plugin.draft) return { icon: "ph:pencil-simple" as const, label: "Draft" };
+  if (plugin.withdrawn) return { icon: "ph:warning" as const, label: "Withdrawn" };
   if (!plugin.available) return { icon: "ph:warning" as const, label: "Unavailable" };
   if (plugin.requiresSetup && !plugin.configured) {
     const fields = plugin.requiredConfig.length;
@@ -165,7 +166,11 @@ export const MarketplaceCard = memo(function MarketplaceCard({
           </Button>
         )}
       </div>
-      <p className="line-clamp-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
+      {plugin.withdrawn ? (
+        <p className="text-[length:var(--text-sm)] text-[var(--text-primary)]">{plugin.withdrawn.reason}</p>
+      ) : (
+        <p className="line-clamp-2 text-[length:var(--text-sm)] text-[var(--text-muted)]">{plugin.description}</p>
+      )}
       <div
         className="marketplace-card__decision"
         aria-label={`Decision notes: ${setup.label}; ${capability.full}; ${roleFit.full}`}

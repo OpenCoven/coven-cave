@@ -132,7 +132,11 @@ export function MarketplaceViewSurface({
     value: selected,
     select: selectEntry,
     show: setSelected,
-  } = useSurfaceHistory<string | null>({ id: "marketplace:item", initial: null });
+  } = useSurfaceHistory<string | null>({
+    id: "marketplace:item",
+    initial: null,
+    exists: (id) => id === null || plugins.length === 0 || plugins.some((plugin) => plugin.id === id),
+  });
   const [creatingCraft, setCreatingCraft] = useState(false);
   // Editing an existing draft reopens the create drawer pre-seeded (F5).
   const [craftSeed, setCraftSeed] = useState<CraftDrawerSeed | null>(null);
@@ -745,8 +749,8 @@ export function MarketplaceViewSurface({
                     <span className="text-[length:var(--text-xs)] tabular-nums opacity-70">{inventoryComplete ? typeCount(t.id) : ""}</span>
                   </button>
                 ))}
-                <StandardSelect label="Install status" value={status} onChange={value => setStatus(value as MarketplaceStatusFilter)} options={STATUS_FILTERS.map(item => ({ value: item.id, label: item.label }))} />
-                {categories.length > 1 && <StandardSelect label="Category" value={category} onChange={selectCategory} options={categories.map(value => ({ value, label: value }))} />}
+                <StandardSelect label="Install status" value={status} onChange={value => setStatus(value as MarketplaceStatusFilter)} options={STATUS_FILTERS.map(item => ({ value: item.id, label: item.id === "all" ? "Any status" : item.label }))} />
+                {categories.length > 1 && <StandardSelect label="Category" value={category} onChange={selectCategory} options={categories.map(value => ({ value, label: value === "All" ? "All categories" : value }))} />}
               </div>}
 
               {/* Yours toolbar — result context and card layout. */}

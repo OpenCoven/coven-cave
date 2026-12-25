@@ -571,14 +571,14 @@
  * values keeps the two from drifting apart again. */
 .cnav__thread[data-attention="awaiting-human"],
 .cnav__thread[data-attention="overdue-human"] {
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--color-warning) 14%, transparent);
 }
 /* Blocked is the stronger waiting state — stopped on a gate only this person
    can open. Same recipe, one token further toward red without being red.
    Follows the rule above so it wins at equal specificity. */
 .cnav__thread[data-attention-kind="blocked"] {
-  border-color: color-mix(in oklch, var(--status-blocked) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--status-blocked) 38%, var(--border-hairline));
   background: color-mix(in oklch, var(--status-blocked) 14%, transparent);
 }
 .cnav__thread[data-attention="left-hanging"] .cnav__thread-main,
@@ -621,19 +621,19 @@
   color: var(--text-primary);
 }
 .cnav__thread.is-active[data-attention="left-hanging"] {
-  --cnav-active-background: color-mix(in oklch, var(--color-warning) 7%, var(--bg-raised));
-  background: color-mix(in oklch, var(--color-warning) 7%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklab, var(--color-warning) 7%, var(--bg-raised));
+  background: color-mix(in oklab, var(--color-warning) 7%, var(--bg-raised));
 }
 .cnav__thread.is-active[data-attention="awaiting-human"],
 .cnav__thread.is-active[data-attention="overdue-human"] {
-  --cnav-active-background: color-mix(in oklch, var(--color-warning) 14%, var(--bg-raised));
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--color-warning) 14%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklab, var(--color-warning) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--bg-raised));
 }
 .cnav__thread.is-active[data-attention-kind="blocked"] {
-  --cnav-active-background: color-mix(in oklch, var(--status-blocked) 14%, var(--bg-raised));
-  border-color: color-mix(in oklch, var(--status-blocked) 38%, var(--border-hairline));
-  background: color-mix(in oklch, var(--status-blocked) 14%, var(--bg-raised));
+  --cnav-active-background: color-mix(in oklab, var(--status-blocked) 14%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--status-blocked) 38%, var(--border-hairline));
+  background: color-mix(in oklab, var(--status-blocked) 14%, var(--bg-raised));
 }
 .cnav__thread.is-active::after {
   content: "";

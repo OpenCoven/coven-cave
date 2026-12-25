@@ -147,4 +147,9 @@
   .inbox-toast-stack {
     max-width: none;
   }
+  /* The card lies over the page's own heading and controls here, so it is
+     solid: glass let their text show through the notification. */
+  .inbox-toast-stack > .glass-overlay.glass-overlay {
+    background: var(--bg-elevated);
+  }
 }

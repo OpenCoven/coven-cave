@@ -15,10 +15,11 @@ import {
   toPersistedTools,
 } from "../../../../lib/chat-tool-events.ts";
 
-const chatRoute = await readFile(
-  new URL("./route.ts", import.meta.url),
-  "utf8",
-);
+const chatRoute = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 const modelHelpers = await readFile(
   new URL("./chat-send-models.ts", import.meta.url),
   "utf8",
@@ -172,8 +173,18 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /withForwardableRuntimeCliControls\(\s*\n\s*modelControlCapabilities\(binding\.harness, desiredModel, \{ models: agyInventoryModels \}\)[\s\S]*?forwardableControlParameters,\s*\n\s*\);/,
+  /withForwardableRuntimeCliControls\(\s*\n\s*modelControlCapabilities\(binding\.harness, desiredModel, \{ models: agyInventoryModels \?\? effortInventoryModels \}\)[\s\S]*?forwardableControlParameters,\s*\n\s*\);/,
   "the send route drops the Speed control when it cannot forward it, so a pick is rejected rather than silently ignored",
+);
+assert.match(
+  chatRoute,
+  /const effortInventoryModels = effortReportingHarness\s*\n\s*\? lastReportedRuntimeModels\(binding\.harness, body\.familiarId\)/,
+  "the send route validates Thinking against the per-model levels the composer was offered",
+);
+assert.match(
+  chatRoute,
+  /if \(forwardClaudeEffort && claudeEffortForwardingEnabled && localRuntimePlan\) \{\s*\n\s*localRuntimePlan\.env\[CLAUDE_EFFORT_CONTROL_PARAMETER\] = forwardClaudeEffort;/,
+  "Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local coven run launch, only for an explicit pick",
 );
 assert.match(
   modelStateRoute,
@@ -455,7 +466,7 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /savedModelSelectionRejection\(\{[\s\S]*?desiredModel,[\s\S]*?modelState,[\s\S]*?harness: binding\.harness,[\s\S]*?modelForwardingEnabled,[\s\S]*?invalidSavedModel,[\s\S]*?\}\)/,
+  /savedModelSelectionRejection\(\{[\s\S]*?desiredModel,[\s\S]*?modelState,[\s\S]*?harness: binding\.harness,[\s\S]*?modelForwardingEnabled,\s*\}\)/,
   "Saved model selections must fail closed when the runtime cannot accept or forward them",
 );
 assert.match(

@@ -1,7 +1,9 @@
 /* The first conversation uses the production transcript and composer. */
 .cave-chat-linear[data-first-use=true] .home-dash__board { padding: var(--space-6); }
 .first-chat-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.first-chat-starter { display: grid; grid-template-columns: 1fr var(--space-4); gap: var(--space-2); min-width: 0; text-align: left; border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: var(--space-5); background: var(--bg-raised); color: var(--text-secondary); cursor: pointer; transition: transform var(--duration-base) var(--ease-standard); }
+/* Issue 7160: the cards are the shared ghost button, which fixes its height and
+   forbids wrapping. Hand the height back to the card's content and let it wrap. */
+.first-chat-starter { display: grid; grid-template-columns: 1fr var(--space-4); align-items: start; gap: var(--space-2); height: auto; min-width: 0; white-space: normal; text-align: left; border: 1px solid var(--border-hairline); border-radius: var(--radius-card); padding: var(--space-5); background: var(--bg-raised); color: var(--text-secondary); cursor: pointer; transition: transform var(--duration-base) var(--ease-standard); }
 .first-chat-starter:hover { border-color: var(--border-strong); background: var(--bg-elevated); transform: translateY(calc(-1 * var(--space-1))); }
 .first-chat-starter strong { color: var(--text-primary); font-size: var(--text-base); }
 .first-chat-starter > svg:first-child, .first-chat-starter strong, .first-chat-starter span { grid-column: 1; }

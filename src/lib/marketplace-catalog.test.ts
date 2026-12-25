@@ -22,6 +22,7 @@ import {
   sanitizeMarketplacePlugins,
   isCraftInstallationVerified,
   selectOwnedMarketplacePlugins,
+  marketplaceInstallRefusal,
 } from "./marketplace-catalog.ts";
 
 const marketplacePlugins = [
@@ -135,6 +136,24 @@ assert.equal(pluginBadgeState({ available: false, installed: false, requiresSetu
 assert.equal(pluginBadgeState({ available: true, installed: true, requiresSetup: true, configured: true }), "added");
 assert.equal(pluginBadgeState({ available: true, installed: false, requiresSetup: true }), "needs-setup");
 assert.equal(pluginBadgeState({ available: true, installed: false, requiresSetup: false }), "add");
+
+// A withdrawn entry says why, can't be added, and never strands someone who has it.
+{
+  const reason = "Its publisher archived it.";
+  const entry = { name: "old", displayName: "Old", policy: { installation: "NOT_AVAILABLE", authentication: "NONE" }, withdrawn: { reason, replacement: "fetch" } };
+  const manifest = { old: { version: "0.1.1", userConfig: { token: { required: true, sensitive: true, env: "OLD_TOKEN" } } } };
+  const [fresh] = mergeCatalog([entry], manifest, {});
+  assert.deepEqual(fresh.withdrawn, { reason, replacement: "fetch" });
+  assert.equal(fresh.available, false);
+  assert.equal(pluginBadgeState(fresh), "unavailable");
+  const [owned] = mergeCatalog([entry], manifest, { old: { version: "0.1.0", source: "catalog", installedAt: "2026-07-01T00:00:00.000Z" } });
+  assert.equal(pluginBadgeState(owned), "added", "an installed withdrawn entry stays removable and isn't sent to setup");
+  assert.equal(owned.updateAvailable, false, "a withdrawn entry has no version to update to");
+  assert.deepEqual(marketplaceInstallRefusal(entry), { code: "withdrawn", error: "Old was withdrawn from the Marketplace. " + reason });
+  assert.equal(marketplaceInstallRefusal({ ...entry, withdrawn: undefined })?.code, "not_available", "the policy alone refuses an install");
+  assert.equal(marketplaceInstallRefusal({ ...entry, policy: undefined })?.code, "withdrawn", "the marker alone refuses an install");
+  assert.equal(marketplaceInstallRefusal(marketplacePlugins[0]), null, "available entries install");
+}
 
 // filterPlugins
 assert.deepEqual(filterPlugins(merged, { query: "repos" }).map((p) => p.id), ["github"]);
@@ -462,3 +481,21 @@ console.log("marketplace-catalog.test.ts: ok");
     }
   }
 }
+
+// People copy launch commands from the MCP export, which payloads.json doesn't
+// hash. Tie it to the manifests, which it does: every offered server launches
+// exactly as released, and a withdrawn one is absent.
+{
+  const root = new URL("../../marketplace/", import.meta.url);
+  const exported = JSON.parse(readFileSync(new URL("exports/mcp/mcp.json", root), "utf8")).mcpServers;
+  const expected = {};
+  for (const plugin of productionMarketplace.plugins) {
+    assert.equal(Boolean(plugin.withdrawn), plugin.policy.installation !== "AVAILABLE", plugin.name + " must explain why it can't be added");
+    if (!plugin.withdrawn) Object.assign(expected, productionManifests[plugin.name].mcpServers);
+  }
+  assert.deepEqual(Object.keys(exported).sort(), Object.keys(expected).sort());
+  for (const [id, server] of Object.entries(expected)) {
+    for (const key of ["command", "args", "url"]) assert.deepEqual(exported[id][key], server[key], id + " " + key + " must match its released manifest");
+  }
+}
+assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");

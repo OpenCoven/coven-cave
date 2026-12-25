@@ -9,7 +9,7 @@ import { createSmartTaskFromChat } from "@/lib/chat-task-autofill";
 import { publishBoardChanged } from "@/lib/board-cache-events";
 import type { Card } from "@/lib/cave-board-types";
 import { TaskLinkPicker } from "@/components/task-link-picker";
-import { openExternalUrl } from "@/lib/open-external";
+import { useChatLink } from "./chat-link-context";
 import { Icon, type IconName } from "@/lib/icon";
 
 export function repoName(p?: string | null): string {
@@ -187,6 +187,7 @@ export function ComposerLinkedWorkActions({
   embedded = false,
   itemSemantic,
 }: ComposerLinkedWorkActionsProps) {
+  const openChatLink = useChatLink();
   const {
     task,
     tasks,
@@ -313,7 +314,7 @@ export function ComposerLinkedWorkActions({
             title={`Open ${githubLabel(item.kind)} on GitHub: ${item.title}`}
             onSelect={() => {
               onCloseMenu?.();
-              openExternalUrl(item.url);
+              openChatLink(item.url);
             }}
           >
             <span className="flex min-w-0 items-center gap-2">
@@ -385,6 +386,7 @@ export function LinkedContextRow({
    *  familiar work is the moment the card can flip without leaving chat. */
   sessionSettled?: boolean;
 }) {
+  const openChatLink = useChatLink();
   const {
     task,
     tasks,
@@ -503,7 +505,7 @@ export function LinkedContextRow({
             className="cave-chat-linked-chip cave-chat-linked-chip--github inline-flex min-w-0 items-center border border-[var(--border-hairline)] bg-[var(--bg-raised)]/30 text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             onClick={(event) => {
               event.preventDefault();
-              openExternalUrl(item.url);
+              openChatLink(item.url);
             }}
           >
             <Icon name={githubIcon(item.kind)} width={12} className="shrink-0 text-[var(--text-muted)]" />

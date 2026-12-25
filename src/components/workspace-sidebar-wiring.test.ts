@@ -159,7 +159,7 @@ assert.match(workspace, /onNewChat=\{startWorkspaceChat\}/, "the sidebar delegat
 // Home is a destination row now, so its mobile dismissal rides the shared
 // onModeChange handler rather than a bespoke onNavigate callback.
 assert.match(workspace, /onModeChange=\{\(m\) => \{[\s\S]*?dismissNavMobile\(\);/, "sidebar destination taps dismiss the mobile nav drawer");
-assert.match(workspace, /onOpenUrl=\{\(url\) => \{[\s\S]*?dismissNavMobile\(\);[\s\S]*?openUrlInApp\(url\);[\s\S]*?\}\}/, "sidebar PR links dismiss the mobile nav drawer before opening");
+assert.match(workspace, /onOpenUrl=\{openChatLinkBeside\}/, "sidebar PR links dismiss the mobile nav drawer before opening");
 assert.match(workspace, /onOpenSettings=\{\(\) => \{[\s\S]*?dismissNavMobile\(\);[\s\S]*?nextRouter\.push\("\/settings"\);[\s\S]*?\}\}/, "chat sidebar settings dismisses the mobile nav drawer");
 assert.doesNotMatch(workspace, /hideThreadRail/, "ChatSurface shows its docked thread rail — suppressing it left the chat page with no list");
 assert.doesNotMatch(workspace, /const exitChatMode = useCallback/, "workspace should not keep an unused chat-exit helper");

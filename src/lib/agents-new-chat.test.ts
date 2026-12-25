@@ -214,3 +214,29 @@ describe("consumePendingAgentsNewChat", () => {
   });
 
 });
+
+describe("announceAgentsNewChatResult", () => {
+  it("settles only requests that carry a requestId", async () => {
+    const { announceAgentsNewChatResult, AGENTS_NEW_CHAT_RESULT_EVENT } = await import("./agents-new-chat.ts");
+    const seen: unknown[] = [];
+    const target = new EventTarget();
+    const previous = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      dispatchEvent: (event: Event) => {
+        seen.push({ type: event.type, detail: (event as CustomEvent).detail });
+        return target.dispatchEvent(event);
+      },
+    };
+    try {
+      announceAgentsNewChatResult({}, { ok: true });
+      announceAgentsNewChatResult({ requestId: "r1" }, { ok: true });
+      announceAgentsNewChatResult({ requestId: "r2" }, { ok: false, error: "No access." });
+    } finally {
+      (globalThis as { window?: unknown }).window = previous;
+    }
+    assert.deepEqual(seen, [
+      { type: AGENTS_NEW_CHAT_RESULT_EVENT, detail: { requestId: "r1", ok: true } },
+      { type: AGENTS_NEW_CHAT_RESULT_EVENT, detail: { requestId: "r2", ok: false, error: "No access." } },
+    ]);
+  });
+});

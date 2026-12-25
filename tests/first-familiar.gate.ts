@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test("a failed roster read only offers recovery and an empty roster opens the canonical circle", async ({ page }) => {
-  let roster: "failed" | "empty" | "healthy" = "failed";
+  let roster: "failed" | "offline" | "unauthorized" | "empty" | "healthy" = "failed";
   const writes: string[] = [];
   await page.route("**/api/familiars", route => {
     if (route.request().method() !== "GET") writes.push(route.request().method());
     if (roster === "failed") return route.fulfill({ status: 503, json: { ok: false } });
+    if (roster === "offline") return route.fulfill({ status: 503, json: { ok: false, reason: "local_daemon_offline" } });
+    if (roster === "unauthorized") return route.fulfill({ status: 403, json: { ok: false, reason: "unauthorized" } });
     return route.fulfill({ json: { ok: true, familiars: roster === "empty" ? [] : [{ id: "nova", display_name: "Nova" }] } });
   });
   await page.goto("/settings");
@@ -13,8 +15,19 @@ test("a failed roster read only offers recovery and an empty roster opens the ca
   const summon = gate.getByRole("button", { name: "Summon a familiar" });
   await expect(gate.getByRole("alert")).toBeVisible();
   await expect(summon).toHaveCount(0);
+  const retry = gate.getByRole("button", { name: "Retry" });
+  await expect(gate.getByRole("alert")).toContainText("Check your connection");
+  roster = "offline";
+  await retry.click();
+  await expect(gate.getByRole("alert")).toContainText("coven daemon start");
+  await expect(retry).toBeFocused();
+  roster = "unauthorized";
+  await retry.press("Enter");
+  await expect(gate.getByRole("alert")).toContainText("Reconnect to the hub");
+  await expect(gate.getByRole("alert")).not.toContainText("coven daemon start");
+  await expect(summon).toHaveCount(0);
   roster = "empty";
-  await gate.getByRole("button", { name: "Retry" }).click();
+  await retry.click();
   await summon.click();
   const circle = page.getByRole("dialog", { name: "Summoning circle" });
   await expect(circle).toBeVisible();

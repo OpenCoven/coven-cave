@@ -50,15 +50,12 @@ test("filled action buttons pair the fill with its semantic foreground", async (
   // adapts per mode. The Tasks redesign makes New task a --primary CTA (Coven
   // design language: accent is presence, not the CTA colour) — --primary-
   // foreground is its designed contrast pair, so the AA guarantee is preserved.
-  const board = await readFile(new URL("../styles/board.css", import.meta.url), "utf8");
-  assert.match(
-    board,
-    /\.board-new-card-btn\s*\{[^}]*background:var\(--primary\)[^}]*color:var\(--primary-foreground\)/,
-  );
-  assert.doesNotMatch(
-    board,
-    /\.board-new-card-btn\s*\{[^}]*color:var\(--text-primary\)/,
-  );
+  // The board's filled New task button is gone (nothing has rendered
+  // .board-new-card-btn since #4979), and since #7116 no primary is a solid
+  // fill at all: primaries are a light tint under --text-primary, which
+  // quiet-primary-buttons.test.ts holds for every button rule.
+  const board = await readFile(new URL("../styles/board/chrome-table.css", import.meta.url), "utf8");
+  assert.doesNotMatch(board, /\.board-new-card-btn/);
 
 });
 

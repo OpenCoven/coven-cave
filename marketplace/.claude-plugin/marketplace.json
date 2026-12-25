@@ -890,7 +890,7 @@
       "name": "slack",
       "source": "./plugins/slack",
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity"
@@ -899,7 +899,7 @@
       "name": "postgres",
       "source": "./plugins/postgres",
       "policy": {
-        "installation": "AVAILABLE",
+        "installation": "NOT_AVAILABLE",
         "authentication": "ON_INSTALL"
       },
       "category": "Databases"

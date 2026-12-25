@@ -686,6 +686,8 @@ test.describe("Research Studio media honesty and playback", () => {
         guest: ELEVENLABS_GUEST_VOICE_ID,
       },
       style: "debate",
+      // Podcasts start on the Conversational delivery, not the flat baseline.
+      voiceSettings: { stability: 0.35, similarityBoost: 0.75, style: 0.35, speed: 1, useSpeakerBoost: true },
     });
     let review = page.getByRole("dialog", {
       name: "Review before rendering",

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { columnFamiliar } from "./fixtures/chat-filter";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
 // #6451: a folder that holds Cave's private state can't get Write. Projects
@@ -36,6 +37,10 @@ async function setup(page: Page, options: {
   pane?: "groups" | "activity";
   /** Supreme asked for Write on the private-state folder before the rule. */
   requests?: boolean;
+  /** A second familiar, so the selection can differ from the chat's. */
+  includeSage?: boolean;
+  /** More registered projects, for Chat's project choices only. */
+  extraProjects?: typeof PROJECTS;
 } = {}) {
   const grants: Grant[] = [{ familiarId: "nova", projectId: "home", access: "write" }];
   const groups: Group[] = [{
@@ -67,14 +72,18 @@ async function setup(page: Page, options: {
   });
   await page.route("**/api/familiars**", (route) => route.fulfill({ json: {
     ok: true,
-    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" }],
+    familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", harness: "claude", icon: "ph:sparkle-fill" },
+      ...(options.includeSage ? [{ id: "sage", display_name: "Sage", role: "Researcher", status: "active", harness: "claude", icon: "ph:book-fill" }] : [])],
   } }));
   await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: {
     ok: true,
     sessions: [{ id: SESSION_ID, title: "Private state chat", status: "idle", project_root: "/workspace/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/workspace/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }, { id: "other-chat", title: "Other chat", status: "idle", project_root: "/workspace/coven-cave", harness: "claude", familiarId: "nova", model: null, runtime: "local:/workspace/coven-cave", exit_code: null, archived_at: null, created_at: ISO, updated_at: ISO }],
   } }));
+  // A familiar's list marks folders holding Cave's private state, as the server does (#7104).
   await page.route("**/api/projects**", (route) => route.fulfill({ json: {
-    ok: true, projects: PROJECTS.map((project) => ({ ...project, access: "write" })),
+    ok: true, projects: [...PROJECTS, ...(options.extraProjects ?? [])].map((project) => ({
+      ...project, access: "write", ...(PRIVATE_STATE.includes(project.id) ? { privateState: true } : {}),
+    })),
   } }));
   await page.route("**/api/project-grants**", async (route) => {
     const request = route.request();
@@ -169,7 +178,9 @@ test("Projects flags an existing Write grant on Cave's private state and never o
   const statePill = card(page, "Cave state").locator(".projects-access-pill");
   await expect(statePill).toHaveText(/No access/);
   await statePill.click();
-  await expect(statePill).toHaveText(/^Read$/);
+  await expect(statePill).toHaveText(/^Read only$/);
+  await expect(statePill.locator(".projects-access-lock")).toBeVisible();
+  await expect(card(page, "Cave state").locator(".projects-access-lock-note")).toHaveText("Cave’s private folder: Read is the most it allows.");
   await expect(statePill).toHaveAttribute("aria-label", /Click to remove access\./);
   await statePill.click();
   await expect(statePill).toHaveText(/No access/);
@@ -204,7 +215,7 @@ test("A bulk change and the tree view say why a private-state folder stays below
   const notice = page.locator(".projects-access-notice");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText(/Cave state can’t get Full, because (it holds|they hold) Cave’s private state\./);
-  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read$/);
+  await expect(card(page, "Cave state").locator(".projects-access-pill")).toHaveText(/^Read only$/);
   expect(writes.filter((write) => PRIVATE_STATE.includes(String(write.body?.projectId))).map((write) => write.body?.access)).toEqual(["read"]);
   // Asked again there is nothing left to change, and the reason still shows.
   await setAllFull.click();
@@ -281,7 +292,7 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await chat.getByRole("button", { name: "Send message" }).click();
 
   // The server's own sentence, without a status prefix the person can't use.
-  const strip = chat.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   await expect(strip).not.toContainText("request failed");
   // The whole sentence is readable: it wraps instead of being cut off, so
@@ -320,6 +331,165 @@ test("Chat names the folder and grant behind a refused Full access turn, and ope
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
   await expect(page.locator(".chat-surface")).toBeVisible();
   await expect(familiarSections(page)).toHaveCount(0);
+});
+
+// The chat's own folder overlaps Cave's private state: no grant to narrow, so
+// the way on is running the chat somewhere else (#7104).
+const CHAT_FOLDER_MESSAGE =
+  "This chat’s folder (/workspace/coven-cave) contains Cave’s private state, so Cave won’t start a Full access turn. Start the chat in another project, then retry. Read only turns still work.";
+
+test("A chat whose own folder overlaps Cave's private state offers another project to run in (#7104)", async ({ page }, testInfo) => {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { extraProjects: [{ id: "notes", name: "Notes", root: "/workspace/notes", createdAt: ISO, updatedAt: ISO }], send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: [
+      { kind: "session", sessionId: SESSION_ID },
+      { kind: "assistant_chunk", text: "Ran in Notes." },
+      { kind: "done", sessionId: SESSION_ID },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") });
+  } });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("tidy the readme");
+  await chat.getByRole("button", { name: "Send message" }).click();
+
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: CHAT_FOLDER_MESSAGE });
+  await expect(strip).toBeVisible();
+  // Retry would run in the same folder and be refused again.
+  await expect(strip.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
+  const picker = strip.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  // The refused folder is not offered again, nor another folder holding
+  // Cave's private state: a Full access turn there is refused the same way.
+  await expect(picker.locator("option", { hasText: "Coven Cave" })).toHaveCount(0);
+  await expect(picker.locator("option", { hasText: "Coven home" })).toHaveCount(0);
+  await expect(picker.locator("option", { hasText: "Cave state" })).toHaveCount(0);
+  await picker.selectOption("notes");
+  // Choosing a project sends nothing: the message comes back to be checked.
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toHaveValue("tidy the readme");
+  await expect(strip).toHaveCount(0);
+  await expect(chat.getByText("Your message is back in the message box. Check it, then send it to run in Notes.")).toBeVisible();
+  // A tap must not open the phone keyboard; with a keyboard, typing goes on.
+  if (testInfo.project.use.isMobile) await expect(input).not.toBeFocused();
+  else await expect(input).toBeFocused();
+  await page.waitForTimeout(600);
+  expect(sends).toHaveLength(1);
+  // Send, pressed twice, runs it once, in the chosen project.
+  await chat.getByRole("button", { name: "Send message" }).dblclick();
+  await expect(chat.getByText("Ran in Notes.")).toBeVisible();
+  expect(sends).toHaveLength(2);
+  expect(sends[1].prompt).toBe("tidy the readme");
+  expect(sends[1].projectRoot).toBe("/workspace/notes");
+});
+
+const NOTES = { id: "notes", name: "Notes", root: "/workspace/notes", createdAt: ISO, updatedAt: ISO };
+const BLOG = { id: "blog", name: "Blog", root: "/workspace/blog", createdAt: ISO, updatedAt: ISO };
+
+/** A turn refused for its folder, carrying a file and two @ references. */
+async function refusedWithFiles(page: Page, options: { holdNotes?: Promise<void>; notesFiles?: string[] | null } = {}) {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { extraProjects: [NOTES, BLOG], send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ kind: "done", sessionId: SESSION_ID })}\n\n` });
+  } });
+  await page.route("**/api/project/files**", async (route) => {
+    const root = new URL(route.request().url()).searchParams.get("root");
+    if (root === NOTES.root) {
+      await options.holdNotes;
+      if (options.notesFiles === null) return route.fulfill({ status: 500, json: { ok: false } });
+      return route.fulfill({ json: { ok: true, repo: true, files: options.notesFiles ?? ["README.md"] } });
+    }
+    return route.fulfill({ json: { ok: true, repo: true, files: root === BLOG.root ? ["index.md"] : ["README.md", "docs/plan.md"] } });
+  });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toBeVisible({ timeout: 45_000 });
+  await input.click();
+  for (const [query, file] of [["@READ", "README.md"], ["@plan", "docs/plan.md"]]) {
+    await input.pressSequentially(query);
+    await expect(chat.getByRole("listbox", { name: "Workspace files" }).getByRole("option", { name: file }).first()).toBeVisible();
+    await input.press("Tab");
+    await expect.poll(() => input.inputValue()).toContain(`@${file} `);
+    // Inserting a file places the caret a frame later; type after that.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await input.pressSequentially("compare these");
+  await chat.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0].mentionedFiles).toEqual(["README.md", "docs/plan.md"]);
+  const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  await expect(picker).toBeVisible();
+  return { chat, input, picker, sends };
+}
+
+test("a restored message keeps its files, and drops @ references the new project doesn't have (#7104)", async ({ page }) => {
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue("@README.md @docs/plan.md compare these");
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
+  await expect(chat.getByText("docs/plan.md isn’t in Notes, so it will be sent as plain text.", { exact: false })).toBeVisible();
+  expect(sends).toHaveLength(1);
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1]).toMatchObject({ projectRoot: NOTES.root, mentionedFiles: ["README.md"], mentionedFilesRoot: NOTES.root });
+  expect((sends[1].attachments as Array<{ name: string }>).map((file) => file.name)).toEqual(["facts.txt"]);
+});
+
+test("Send waits while @ references are checked in the new project (#7104)", async ({ page }) => {
+  let release!: () => void;
+  const { chat, input, picker, sends } = await refusedWithFiles(page, { holdNotes: new Promise<void>((resolve) => { release = resolve; }) });
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(/compare these$/);
+  const send = chat.getByRole("button", { name: "Send message" });
+  await expect(send).toBeDisabled();
+  await input.press("ControlOrMeta+Enter");
+  await input.press("Enter");
+  expect(sends).toHaveLength(1);
+  release();
+  await expect(send).toBeEnabled();
+});
+
+test("@ references that can't be checked are sent as plain text, and the person is told (#7104)", async ({ page }) => {
+  const { chat, picker, sends } = await refusedWithFiles(page, { notesFiles: null });
+  await picker.selectOption("notes");
+  await expect(chat.getByText("Couldn’t check README.md and docs/plan.md in Notes", { exact: false })).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].mentionedFiles).toBeUndefined();
+});
+
+test("changing the project again checks the restored references again (#7104)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the project chip is folded into the phone's menu");
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(/compare these$/);
+  await chat.getByRole("button", { name: /^Project:/ }).click();
+  await page.getByRole("option", { name: /Blog/ }).or(page.getByRole("menuitem", { name: /Blog/ })).or(page.getByRole("menuitemradio", { name: /Blog/ })).first().click();
+  await expect(chat.getByText("README.md isn’t in Blog", { exact: false })).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].projectRoot).toBe(BLOG.root);
+  expect(sends[1].mentionedFiles).toBeUndefined();
+});
+
+test("a restored message goes above what was typed since (#7104)", async ({ page }) => {
+  const { chat, input, picker, sends } = await refusedWithFiles(page);
+  // The new words repeat the old ones without being the same message.
+  const newer = "then @README.md @docs/plan.md compare these again";
+  await input.fill(newer);
+  await picker.selectOption("notes");
+  await expect(input).toHaveValue(`@README.md @docs/plan.md compare these\n\n${newer}`);
+  await expect(chat.getByText("It’s above what you were typing.", { exact: false })).toBeVisible();
+  expect(sends).toHaveLength(1);
 });
 
 test("Back from Projects returns to the refused chat with its Retry", async ({ page }) => {
@@ -402,6 +572,26 @@ test("A refused first send keeps Retry when returning from Projects, but a new c
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", { detail: { familiarId: "nova", projectRoot: "/workspace/coven-cave" } })));
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Remove first.txt", exact: true })).toHaveCount(0);
+});
+
+test("Retry survives when the familiar selection catches up with the refused chat (#7057)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The familiar column is the desktop selection.");
+  await setup(page, { includeSage: true });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
+  await chat.locator(".cave-composer-input").fill("keep my retry");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("button", { name: "Open projects" }).click();
+  await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
+  await columnFamiliar(page, "Sage").click();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "chat" } })));
+  // The refused chat reopens, so its familiar is selected again.
+  await expect(columnFamiliar(page, "Nova")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(chat.locator(".cave-composer-input")).toHaveValue("keep my retry");
 });
 
 test("Opening another chat discards the Projects retry before returning to the original", async ({ page }) => {
@@ -505,7 +695,7 @@ test("Open projects preserves an unsent edit and retry data in main Chat", async
   await expect(panel.getByRole("button", { name: "Remove side.txt", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Send message" }).click();
 
-  const strip = panel.getByRole("alert").filter({ hasText: OVERLAP_MESSAGE });
+  const strip = panel.locator(".cave-chat-error-strip").filter({ hasText: OVERLAP_MESSAGE });
   await expect(strip).toBeVisible();
   expect(sends[0]).toMatchObject({ familiarId: "nova", projectRoot: PROJECTS[2].root, permissionMode: "full" });
   await panel.getByRole("textbox", { name: "Message" }).fill("newer draft while fixing access");
@@ -542,4 +732,29 @@ test("A long private-state refusal remains fully readable", async ({ page }, tes
   const screenshot = testInfo.outputPath("readable-private-state-refusal.png");
   await page.screenshot({ path: screenshot });
   await testInfo.attach("readable-private-state-refusal", { path: screenshot, contentType: "image/png" });
+});
+
+// #7179 review: a sent command left "Check it, then send it" up, which invites
+// a second send.
+test("a restored command clears its notice once it is sent (#7104)", async ({ page }) => {
+  const sends: Record<string, unknown>[] = [];
+  await setup(page, { extraProjects: [NOTES], send: (route) => {
+    sends.push(route.request().postDataJSON());
+    if (sends.length === 1) return route.fulfill({ status: 409, json: { ok: false, code: "scoped_write_unavailable", reason: "cave_private_state_overlap",
+      overlap: { source: "chat-folder", root: "/workspace/coven-cave", message: CHAT_FOLDER_MESSAGE }, error: CHAT_FOLDER_MESSAGE } });
+    return route.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ kind: "done", sessionId: SESSION_ID })}\n\n` });
+  } });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  const input = chat.locator(".cave-composer-input");
+  await expect(input).toBeVisible({ timeout: 45_000 });
+  await input.fill("/diagram the login flow");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await chat.getByRole("combobox", { name: "Pick a project to run this chat in" }).selectOption("notes");
+  await expect(input).toHaveValue("/diagram the login flow");
+  const notice = chat.getByText("Your message is back in the message box.", { exact: false });
+  await expect(notice).toBeVisible();
+  await chat.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  await expect(notice).toHaveCount(0);
 });

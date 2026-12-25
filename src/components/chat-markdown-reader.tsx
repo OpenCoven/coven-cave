@@ -39,8 +39,16 @@ export type ChatMarkdownReaderProps = {
   noun: string;
   /** Capitalized subject used in copy/download announcements. */
   subject: string;
-  /** Document body. Null while `loading`, or when `error` is set. */
+  /** Document body. Null while `loading`, or when `error` is set. Copy and
+   *  download always use this exact text. */
   markdown: string | null;
+  /** What to render when it differs from `markdown`, e.g. a handoff whose
+   *  leading facts are shown in `lead` instead. Defaults to `markdown`. */
+  displayMarkdown?: string | null;
+  /** A body of its own in place of the document, e.g. a source file. */
+  content?: ReactNode;
+  /** Structured content above the document (key facts, readiness). */
+  lead?: ReactNode;
   loading?: boolean;
   error?: string | null;
   /** Extra meta shown ahead of the derived "N sections · M min read". */
@@ -67,6 +75,9 @@ export function ChatMarkdownReader({
   noun,
   subject,
   markdown,
+  displayMarkdown,
+  content,
+  lead,
   loading = false,
   error = null,
   metaPrefix = null,
@@ -78,19 +89,25 @@ export function ChatMarkdownReader({
 }: ChatMarkdownReaderProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const copiedTimerRef = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const documentRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<HTMLDivElement | null>(null);
   const headingsRef = useRef<HTMLElement[]>([]);
   const titleId = useId();
-  const parsedDocument = useMemo(() => parseMdDocument(markdown ?? ""), [markdown]);
+  const shown = displayMarkdown ?? markdown;
+  const parsedDocument = useMemo(() => parseMdDocument(shown ?? ""), [shown]);
   const outline = useMemo(() => readerOutline(parsedDocument.body), [parsedDocument.body]);
   // Keep source comments and formatting intact; exports still use `markdown`.
-  const metadata = parsedDocument.hasFrontmatter && markdown
-    ? markdown.slice(0, markdown.length - parsedDocument.body.length).trimEnd()
+  const metadata = parsedDocument.hasFrontmatter && shown
+    ? shown.slice(0, shown.length - parsedDocument.body.length).trimEnd()
     : null;
 
   const close = useCallback(() => onClose(), [onClose]);
+  useEffect(() => () => {
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+  }, []);
   useFocusTrap(true, dialogRef, { onEscape: close });
 
   useEffect(() => {
@@ -152,9 +169,12 @@ export function ChatMarkdownReader({
 
   const copy = async () => {
     if (!markdown) return;
-    const copied = await copyText(markdown);
+    const ok = await copyText(markdown);
+    setCopied(ok ? "copied" : "failed");
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => setCopied("idle"), 2000);
     setAnnouncement(
-      copied
+      ok
         ? `${subject} copied as Markdown.`
         : `${subject} could not be copied.`,
     );
@@ -220,18 +240,20 @@ export function ChatMarkdownReader({
               <CaveAction
                 type="button"
                 variant="ghost" size="sm" className="focus-ring"
+                data-state={copied}
                 onClick={() => void copy()}
               >
-                <Icon name="ph:copy" width={14} aria-hidden />
-                Copy
+                <Icon name={copied === "copied" ? "ph:check" : "ph:copy"} width={14} aria-hidden />
+                {copied === "copied" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy"}
               </CaveAction>
               <CaveAction
                 type="button"
                 variant="ghost" size="sm" className="focus-ring"
                 onClick={download}
+                title={`Download ${readerExportFilename(title, fallbackFilename)}`}
               >
                 <Icon name="ph:download-simple" width={14} aria-hidden />
-                Markdown
+                Download .md
               </CaveAction>
             </>
           ) : null}
@@ -245,7 +267,7 @@ export function ChatMarkdownReader({
           </button>
         </header>
 
-        <div className="chat-spec-reader__body">
+        {content ? <div className="chat-spec-reader__content">{content}</div> : <div className="chat-spec-reader__body">
           {markdown && outline.length > 0 ? (
             <nav className="chat-spec-reader__contents" aria-label="Contents">
               <span className="chat-spec-reader__eyebrow">Contents</span>
@@ -283,6 +305,7 @@ export function ChatMarkdownReader({
                 />
               ) : markdown ? (
                 <>
+                  {lead}
                   {metadata ? (
                     <Disclosure className="chat-spec-reader__metadata" summary="Document details" preview={disclosureCount(metadata.trimEnd().split("\n").length, "line")}>
                       <DisclosureSection>
@@ -301,7 +324,7 @@ export function ChatMarkdownReader({
               ) : null}
             </article>
           </div>
-        </div>
+        </div>}
         <span className="sr-only" aria-live="polite">
           {loading ? `Loading ${noun}…` : announcement}
         </span>

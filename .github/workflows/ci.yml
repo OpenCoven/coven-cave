@@ -46,11 +46,11 @@ permissions:
   actions: read
 
 jobs:
-  # App and API checks run concurrently whenever frontend validation is selected.
+  # App and API checks run concurrently whenever API-relevant frontend paths change.
   api-tests:
     name: Frontend API tests
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.api_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -84,7 +84,10 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: ./.github/actions/setup-cave-node
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:api
 
@@ -112,6 +115,8 @@ jobs:
 
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # Compare the synthetic PR merge to its actual first parent in lint.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}
           persist-credentials: false
 
@@ -132,6 +137,8 @@ jobs:
       - uses: ./.github/actions/setup-cave-node
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+        env:
+          CAVE_POLICY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
       - run: pnpm typecheck
       - run: pnpm check:tests-wired
       # Each suite must report its own result even when an earlier step failed:
@@ -145,7 +152,7 @@ jobs:
         run: pnpm test:app
       - id: mobile-suite
         name: Mobile tests
-        if: success() || failure()
+        if: (success() || failure()) && needs.paths.outputs.mobile_tests == 'true'
         run: pnpm test:mobile
 
       - name: Summarize PR check duration
@@ -172,6 +179,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       frontend: ${{ steps.paths.outputs.frontend }}
+      api_tests: ${{ steps.paths.outputs.api_tests }}
+      mobile_tests: ${{ steps.paths.outputs.mobile_tests }}
+      frontend_bundle: ${{ steps.paths.outputs.frontend_bundle }}
       rust: ${{ steps.paths.outputs.rust }}
       e2e: ${{ steps.paths.outputs.e2e }}
       ios: ${{ steps.paths.outputs.ios }}
@@ -523,7 +533,7 @@ jobs:
   frontend-bundle:
     name: Frontend bundle
     needs: paths
-    if: needs.paths.outputs.frontend == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
+    if: needs.paths.outputs.frontend_bundle == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -564,6 +574,11 @@ jobs:
     if: needs.paths.outputs.e2e == 'true' && (github.event_name != 'workflow_dispatch' || github.sha == inputs.expected_sha)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # The shards take the bundle's name from here. "Rerun failed jobs" carries
+    # this output forward with the finished build, so they still find it; a name
+    # made from the shard's own attempt would not exist (#7159).
+    outputs:
+      bundle: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
     env:
       COVEN_CAVE_E2E: "1"
       NEXT_PUBLIC_CAVE_ROOMS: "all"
@@ -654,7 +669,7 @@ jobs:
       - name: Download shared E2E bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: ci-e2e-bundle-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.frontend-e2e-build.outputs.bundle }}
           path: ${{ runner.temp }}
       - name: Unpack shared E2E bundle
         run: tar -xzf "$RUNNER_TEMP/ci-e2e-bundle.tar.gz"
@@ -801,10 +816,12 @@ jobs:
         env:
           PATHS_RESULT: ${{ needs.paths.result }}
           FRONTEND_ENABLED: ${{ needs.paths.outputs.frontend }}
+          API_ENABLED: ${{ needs.paths.outputs.api_tests }}
           API_RESULT: ${{ needs.api-tests.result }}
           PR_CHECKS_RESULT: ${{ needs.pr-checks.result }}
           VALIDATION_LANES: ${{ needs.paths.outputs.validation_lanes }}
           FRONTEND_VALIDATION_RESULT: ${{ needs.frontend-validation.result }}
+          FRONTEND_BUNDLE_ENABLED: ${{ needs.paths.outputs.frontend_bundle }}
           FRONTEND_BUNDLE_RESULT: ${{ needs.frontend-bundle.result }}
           WINDOWS_ENABLED: ${{ needs.paths.outputs.windows }}
           WINDOWS_CONFORMANCE_RESULT: ${{ needs.windows-conformance.result }}
@@ -818,8 +835,15 @@ jobs:
           set -euo pipefail
           test "$PATHS_RESULT" = "success"
           if [ "$FRONTEND_ENABLED" = "true" ]; then
-            test "$API_RESULT" = "success"
             test "$PR_CHECKS_RESULT" = "success"
+            # Missing or malformed sub-lane outputs fail closed.
+            test "$API_ENABLED" = "true" -o "$API_ENABLED" = "false"
+            test "$FRONTEND_BUNDLE_ENABLED" = "true" -o "$FRONTEND_BUNDLE_ENABLED" = "false"
+          fi
+          if [ "$API_ENABLED" = "true" ]; then
+            test "$API_RESULT" = "success"
+          fi
+          if [ "$FRONTEND_BUNDLE_ENABLED" = "true" ]; then
             test "$FRONTEND_BUNDLE_RESULT" = "success"
           fi
           # Any value but an empty lane list requires the matrix to succeed,
@@ -862,12 +886,9 @@ jobs:
           }
           node scripts/check-merge-tree-freshness.mjs --pr "$PR_NUMBER" --head "$HEAD_SHA"
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: pnpm
 
       - name: Refuse carried-forward upstream evidence
         env:
@@ -946,7 +967,7 @@ jobs:
       - name: Report skipped suites
         if: needs.paths.outputs.full != 'true'
         run: |
-          echo "frontend=${{ needs.paths.outputs.frontend }}"
+          echo "frontend=${{ needs.paths.outputs.frontend }} (api_tests=${{ needs.paths.outputs.api_tests }}, mobile_tests=${{ needs.paths.outputs.mobile_tests }}, frontend_bundle=${{ needs.paths.outputs.frontend_bundle }})"
           echo "rust=${{ needs.paths.outputs.rust }}"
           echo "e2e=${{ needs.paths.outputs.e2e }} (browser mode: ${{ needs.paths.outputs.e2e_mode }})"
           echo "ios=${{ needs.paths.outputs.ios }} (${{ needs.ios.result }})"

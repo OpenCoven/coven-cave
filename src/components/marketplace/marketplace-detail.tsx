@@ -84,7 +84,13 @@ function detailDecisionItems(plugin: MarketplacePlugin) {
   const requiredFields = plugin.requiredConfig.length;
   const capabilities = plugin.capabilities.length > 0 ? plugin.capabilities : plugin.keywords;
   const roles = [...new Set(plugin.roleAffinity.flatMap((entry) => entry.roles).filter(Boolean))];
-  const setup = !plugin.available
+  const setup = plugin.withdrawn
+    ? {
+      icon: "ph:warning" as const,
+      value: "Withdrawn",
+      detail: "The Marketplace no longer offers this listing.",
+    }
+    : !plugin.available
     ? {
       icon: "ph:warning" as const,
       value: "Unavailable",
@@ -508,6 +514,17 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           </p>
         ) : null}
 
+        {plugin.withdrawn ? (
+          <Section title="Withdrawn">
+            <p className="text-[length:var(--text-sm)] text-[var(--text-primary)]">{plugin.withdrawn.reason}</p>
+            {plugin.installed ? (
+              <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
+                Removing it here clears Cave’s record only. If you copied its command into a runtime’s MCP config, delete that entry too.
+              </p>
+            ) : null}
+          </Section>
+        ) : null}
+
         <div className="marketplace-detail__decision-grid" aria-label="Install decision summary">
           {decisionItems.map((item) => (
             <div key={item.label} className="marketplace-detail__decision-card">
@@ -533,7 +550,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           {plugin.policy.authentication === "ON_INSTALL" ? (
             <span className="rounded-full border border-[var(--border-hairline)] px-2 py-0.5">Auth on install</span>
           ) : null}
-          {plugin.requiresSetup ? (
+          {plugin.requiresSetup && !plugin.withdrawn ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-0.5">
               <Icon name="ph:warning" width={11} aria-hidden /> Needs setup
             </span>
@@ -569,7 +586,7 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           </Section>
         ) : null}
 
-        {plugin.requiresSetup ? (
+        {plugin.requiresSetup && !plugin.withdrawn ? (
           <Section title="Required configuration">
             <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
               This plugin needs credentials before it can run. Adding it now records your choice; credential setup is a later step.
