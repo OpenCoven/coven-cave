@@ -168,6 +168,21 @@ test("a lost journal command response remains uncertain and does not trigger ano
   assert.equal(daemon.calls.some(call => call.envelope?.command === "definition.activate.v1"), false);
 });
 
+test("saving installs journal-context.sh and runs it as the prompt's one command", async () => {
+  const { stat: statFile } = await import("node:fs/promises");
+  const daemon = fakeDaemon();
+  const result = await service.saveJournalAutomation({ familiar: "astra", enabled: true, hour: 9, minute: 0,
+    familiarName: "Astra", mutation: mutation() }, daemon);
+  assert.equal(result.status, 200);
+  const script = path.join(root, "cave", "routine-scripts", "journal-context.sh");
+  assert.equal((await statFile(script)).mode & 0o777, 0o755, "installed executable under the Cave home");
+  const prompt = daemon.store.get(astraId).prompt;
+  const blocks = [...prompt.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+  assert.equal(blocks.length, 1);
+  assert.ok(blocks[0].startsWith(`${script} astra `), "the prompt's one command is the installed script");
+  assert.match(prompt, /journal-reflection instructions v4\)$/);
+});
+
 test("GET reports no routine yet as available + null", async () => {
   const daemon = fakeDaemon();
   const result = await service.readJournalAutomation("astra", { ...daemon });
@@ -246,7 +261,7 @@ test("PUT enable creates a PAUSED coven-code routine in the familiar's journal d
   assert.equal(created.timezone, "UTC");
   assert.ok((await stat(journalDir)).isDirectory(), "the cwd exists before the routine is created");
   assert.ok(created.prompt.includes(`${journalDir}/<day>.md`), "the prompt names the entry files it writes");
-  assert.match(created.prompt, /board\.json'/, "the prompt reads the Cave board by default");
+  assert.match(created.prompt, /journal-context\.sh astra \S+ \S+ \S+\/cave\/board\.json\n/, "the prompt reads the Cave board by default");
   assert.ok(created.prompt.includes("/ws/astra"), "the prompt names the familiar's workspace");
   assert.equal(result.body.routine.hour, 21);
 });
@@ -375,7 +390,7 @@ test("PUT with boardPath null leaves the board step out of the prompt", async ()
     { ...daemon, boardPath: null },
   );
   const created = daemon.store.get(astraId);
-  assert.match(created.prompt, /echo 'no board'/);
+  assert.match(created.prompt, /journal-context\.sh astra \S+ \S+ -\n/, "the board argument is -");
 });
 
 test("PUT with hour null keeps a schedule set elsewhere", async () => {

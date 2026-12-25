@@ -119,7 +119,7 @@ export function formatRoutineHour(hour: number, locale?: string): string {
  * this whenever buildJournalRoutinePrompt changes meaningfully and the
  * journal pane will offer to refresh routines saved before the change.
  */
-export const JOURNAL_ROUTINE_PROMPT_VERSION = 3;
+export const JOURNAL_ROUTINE_PROMPT_VERSION = 4;
 export const JOURNAL_ROUTINE_PROMPT_MARKER = `(journal-reflection instructions v${JOURNAL_ROUTINE_PROMPT_VERSION})`;
 
 /** Whether a stored routine prompt carries the current instructions. */
@@ -137,36 +137,33 @@ export type JournalRoutinePromptInput = {
   workspaceDir?: string | null;
   /** Absolute path of the Cave board (`<caveHome>/board.json`), when known. */
   boardPath?: string | null;
+  /** Absolute path of the installed `journal-context.sh` (server/routine-scripts.ts). */
+  contextScriptPath: string;
 };
 
-/** Single-quote a value for POSIX sh. */
-function shq(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+/** Single-quote a value for POSIX sh, unless it is already a plain word. */
+export function shellWord(value: string): string {
+  return /^[A-Za-z0-9_./@:+,=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
 /** Days before the reflected day that a run checks for a missed entry. */
 export const JOURNAL_BACKFILL_DAYS = 3;
 
-// Step 2: the familiar's sessions, grouped by local day. `coven sessions` has
-// no filter flags, so jq does it; `--all` keeps archived sessions; the
-// routine's own runs (rooted in the journal dir) are excluded; most titles are
-// the launch prompt's boilerplate, so those are labelled, not interpreted.
-const SESSIONS_JQ = String.raw`[.sessions[] | select(.familiar_id==$fid and .project_root!=$jd)
- | .t=(.created_at|sub("\\.[0-9]+Z$";"Z")|fromdate) | .day=(.t|localtime|strftime("%Y-%m-%d")) | .hm=(.t|localtime|strftime("%H:%M"))
- | select(.day>=$from and .day<=$to)
- | .label=(.title//""|gsub("\n";" ")|gsub("\\s+";" ")
-     | if startswith("Runtime filesystem boundary") then "(untitled run)"
-       elif startswith("## Prior conversation") then "(resumed) "+sub("^## Prior conversation \\*\\*(User|Assistant):\\*\\* ";"") else . end | .[0:72])]
-| group_by(.day)[] | .[0].day as $d
-| "== \($d): \(length) sessions, \([.[]|select(.status=="failed" or (.exit_code//0)!=0)]|length) failed",
-  (group_by(.project_root)|sort_by(-length)|.[0:6][]|"   \(length)x \(.[0].project_root)"),
-  (group_by(.label)|sort_by(-length)|.[0:12][]|"   \(length)x \(.[0].hm) \(.[0].label) [\(map(.status)|unique|join("/"))]")`;
+function trimSlash(dir: string): string {
+  return dir.replace(/[\\/]+$/, "") || dir;
+}
 
-// Step 3: board cards the familiar touched — the richest source of what is
-// blocked and what comes next.
-const BOARD_JQ = String.raw`[.cards[] | select(.familiarId==$fid) | .day=(.updatedAt|tostring|sub("\\.[0-9]+Z$";"Z")|try (fromdate|localtime|strftime("%Y-%m-%d")) catch "?") | select(.day>=$from and .day<=$to)]
-| group_by(.day)[] | "== \(.[0].day): \(length) board cards touched",
-  (.[0:10][]|"   [\(.status)]\(if .needsHuman then " NEEDS-HUMAN" else "" end) \(.title|.[0:70]) -> \((.nextStep.summary // .nextStep // "")|tostring|.[0:90])\(if .primaryBlockerId then " BLOCKED-BY \(.primaryBlockerId)" else "" end)")`;
+/**
+ * The one command a reflection run executes: the installed
+ * `journal-context.sh` with plain arguments. Built in one place so a future
+ * allow rule can match this exact string (no rule ships yet: neither the
+ * daemon nor Cave has a per-routine permission facility; see coven#1738).
+ */
+export function journalContextCommand(input: JournalRoutinePromptInput): string {
+  const workspace = input.workspaceDir?.trim() || "-";
+  const board = input.boardPath?.trim() || "-";
+  return [input.contextScriptPath, input.familiarId, trimSlash(input.journalDir), workspace, board].map(shellWord).join(" ");
+}
 
 /**
  * The instruction the familiar runs each morning. Self-contained — the
@@ -179,9 +176,11 @@ const BOARD_JQ = String.raw`[.cards[] | select(.familiarId==$fid) | .day=(.updat
  * - It reflects on YESTERDAY's local date. Val's sessions run past midnight,
  *   so a same-evening run missed a third of the day; a morning run sees the
  *   whole of it exactly once.
- * - Activity comes from three fixed read-only commands (sessions ledger,
- *   board cards, workspace files), not from whatever the model thinks to
- *   look at: a run that browsed instead wrote "a quiet day" over 37 sessions.
+ * - Activity comes from one fixed read-only script (dates and entries,
+ *   sessions ledger, board cards, workspace files), not from whatever the
+ *   model thinks to look at: a run that browsed instead wrote "a quiet day"
+ *   over 37 sessions. One simple command, because a headless permission
+ *   checker refused v3's compound inline shell (v4, 2026-11-27).
  * - It backfills at most one missed recent day, so a quota or network
  *   failure heals the next morning instead of leaving a hole.
  * - A day with no activity still gets a one-line entry. The daemon does not
@@ -190,56 +189,31 @@ const BOARD_JQ = String.raw`[.cards[] | select(.familiarId==$fid) | .day=(.updat
  */
 export function buildJournalRoutinePrompt(input: JournalRoutinePromptInput): string {
   const name = input.familiarName?.trim() || input.familiarId;
-  const dir = input.journalDir.replace(/[\\/]+$/, "");
-  const workspace = input.workspaceDir?.trim() || null;
-  const board = input.boardPath?.trim() || null;
-  const fid = shq(input.familiarId);
-  const back = JOURNAL_BACKFILL_DAYS + 1;
-  const dayAgo = (n: string) => `$(date -v-${n}d +%F 2>/dev/null || date -d "${n} days ago" +%F)`;
-  // Every shell call starts fresh, so each block sets its own variables.
-  const vars = `JD=${shq(dir)}; DATE=${dayAgo("1")}; FROM=${dayAgo(String(back))}`;
+  const dir = trimSlash(input.journalDir);
   return [
     `You are ${name}, writing yesterday's entry in your own journal. The journal exists so that Val, and you tomorrow, can pick up where you left off: what moved, what broke or is blocked, and what carries forward.`,
     "",
     "Rules:",
-    "- Use only your shell and file-write tools. No web, no MCP tools, no exploring. Run the commands below as given; at most one extra read before you write.",
-    "- Read-only everywhere except the entry files named in step 5. Never modify, move, or delete anything you look at. Do not commit.",
-    "- Never invent activity. Every claim must trace to a line printed by steps 1–3. If a command errors, reply `failed: <what failed>; nothing written` and stop.",
+    "- Use only your shell and file-write tools. No web, no MCP tools, no subagents, no exploring. Run the command below exactly as given; at most one extra read before you write.",
+    "- Read-only everywhere except the entry files named in step 3. Never modify, move, or delete anything you look at. Do not commit.",
+    "- Never invent activity. Every claim must trace to a line printed by step 1. If it prints a line starting `failed:` or exits non-zero, reply `failed: <what failed>; nothing written` and stop.",
     "- \"(untitled run)\" and \"(resumed)\" labels are boilerplate titles: count them, don't interpret them.",
     "",
-    "Step 1. Dates, existing entries, and your previous entry (one shell call):",
+    "Step 1. Gather the facts with this one command, exactly as written (it is read-only):",
     "```sh",
-    vars,
-    "NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-    `echo "DATE=$DATE FROM=$FROM NOW=$NOW"`,
-    `for i in $(seq 1 ${back}); do d=${dayAgo("${i}")}; f="$JD/$d.md"; if [ ! -f "$f" ]; then echo "$d: missing"; elif grep -q '^generatedAt: *[^ ]' "$f"; then echo "$d: generated"; else echo "$d: HUMAN"; fi; done`,
-    `prev=$(find "$JD" -maxdepth 1 -name '????-??-??.md' 2>/dev/null | sort | awk -v d="$JD/$DATE.md" '$0<d' | tail -1); echo "PREV=$prev"; [ -n "$prev" ] && awk 'f>=2{print} /^---$/{f++}' "$prev" | head -12`,
+    journalContextCommand(input),
     "```",
-    "DATE is yesterday, local time. \"generated\" means already written: leave it alone. \"HUMAN\" means a person wrote it: never touch it. \"missing\" can be written. PREV is your last entry before DATE; use it for continuity.",
+    "It prints labelled blocks:",
+    "- DATES: DATE is yesterday, local time; FROM is the start of the backfill window; NOW is the time to stamp.",
+    "- ENTRIES: each recent day. \"generated\" means already written: leave it alone. \"HUMAN\" means a person wrote it: never touch it. \"missing\" can be written.",
+    "- PREV: your last entry before DATE, for continuity.",
+    "- SESSIONS, BOARD, FILES: your sessions, the board cards you touched, and the workspace files you changed, FROM to DATE. No lines under a heading means zero of that kind. If one listed file would answer a specific question, you may read that ONE file.",
     "",
-    "Step 2. Your sessions from FROM to DATE (one shell call):",
-    "```sh",
-    vars,
-    `coven sessions --all --json | jq -r --arg fid ${fid} --arg jd "$JD" --arg from "$FROM" --arg to "$DATE" ${shq(SESSIONS_JQ)}`,
-    "```",
-    "",
-    "Step 3. Board cards you touched and workspace files you changed, FROM to DATE (one shell call):",
-    "```sh",
-    vars,
-    board
-      ? `[ -f ${shq(board)} ] && jq -r --arg fid ${fid} --arg from "$FROM" --arg to "$DATE" ${shq(BOARD_JQ)} ${shq(board)}`
-      : "echo 'no board'",
-    workspace
-      ? `find ${shq(workspace)} -type f -newermt "$FROM 00:00" ! -newermt "$DATE 23:59:59" -not -path '*/.*' -not -path '*/node_modules/*' -not -path '*/avatars/*' 2>/dev/null | head -30`
-      : "echo 'no workspace'",
-    "```",
-    "No output from a command means zero of that kind. If one listed file would answer a specific question, you may read that ONE file.",
-    "",
-    "Step 4. Decide what to write:",
+    "Step 2. Decide what to write:",
     "- DATE: write it if it is \"missing\". Skip it if it is \"generated\" or \"HUMAN\".",
     `- Backfill: of the days before DATE that are "missing" and show at least one session, card, or file, write the most recent one too. At most one backfill per run.`,
     "",
-    "Step 5. Write each chosen day's entry to `" + dir + "/<day>.md`. Three to five sentences, first person, warm and concrete, prose only (no heading, bullet list, preamble, or sign-off). Cover what moved (repos, counts, cards), what broke or is blocked (failed sessions, NEEDS-HUMAN cards, blockers; if PREV already explained a blocker, one clause will do), and end with a sentence that begins \"Carrying forward:\" naming the next concrete step. Where the ledger can't tell whether something landed, say so. If the day had no sessions, cards, or files, the whole reflection is one line: \"A quiet day: no sessions, board cards, or workspace changes.\" Never call a day with activity quiet.",
+    "Step 3. Write each chosen day's entry to `" + dir + "/<day>.md`. Three to five sentences, first person, warm and concrete, prose only (no heading, bullet list, preamble, or sign-off). Cover what moved (repos, counts, cards), what broke or is blocked (failed sessions, NEEDS-HUMAN cards, blockers; if PREV already explained a blocker, one clause will do), and end with a sentence that begins \"Carrying forward:\" naming the next concrete step. Where the ledger can't tell whether something landed, say so. If the day had no sessions, cards, or files, the whole reflection is one line: \"A quiet day: no sessions, board cards, or workspace changes.\" Never call a day with activity quiet.",
     "Use exactly this layout (frontmatter, one blank line, then the reflection):",
     "",
     "---",
