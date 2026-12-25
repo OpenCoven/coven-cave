@@ -623,8 +623,7 @@ test("an empty chat does not report missing response identity before its first r
   await expect(chat.locator("textarea").first()).toBeVisible({ timeout: 45_000 });
   const header = chat.locator(".cave-chat-meta-line");
   await expect(header).toBeVisible();
-  await expect(header).not.toContainText("Runtime not recorded");
-  await expect(header).not.toContainText("Model not reported");
+  await expect(header).not.toContainText(/not recorded|not reported/i);
   // The offline action leads to a remedy, including on a fresh machine.
   await page.route("**/api/onboarding/bootstrap**", (route) => route.fulfill({
     json: {

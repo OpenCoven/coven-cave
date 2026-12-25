@@ -163,7 +163,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} outcome unknown` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
+  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} without a result` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
   "a repeated run's accessible name includes requested, rejected, cancelled, unknown, running, and error counts",
 );
 

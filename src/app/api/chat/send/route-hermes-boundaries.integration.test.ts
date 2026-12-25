@@ -178,7 +178,7 @@ test("a redirecting Responses endpoint fails the turn without following the redi
   assert.equal(redirectRequests, redirectsBefore + 1, "exactly one request reaches the configured endpoint");
   assert.equal(targetRequests, 0, "the redirect target is never contacted");
   const chunks = events.filter((event) => event.kind === "assistant_chunk").map((event) => event.text);
-  assert.ok(chunks.length >= 1 && chunks.every((chunk) => /errored in \d+ms and returned no text/.test(chunk) && /withheld/.test(chunk)),
+  assert.ok(chunks.length >= 1 && chunks.every((chunk) => /^Hermes stopped with an error and sent no reply\./.test(chunk) && /keeps that text private/.test(chunk)),
     "the only assistant text is the existing withheld-diagnostic notice; no answer is fabricated");
   const starts = events.filter((event) => event.kind === "progress" && event.id === "harness-start");
   assert.ok(starts.some((event) => event.status === "error"), "the failed attempt is reported as an error, not left running");

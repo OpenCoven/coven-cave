@@ -63,8 +63,8 @@ test("header, last-run summary and rail count the same calls", async ({ page }) 
 
   const summary = main.getByRole("button", { name: "Run summary", exact: true });
   await expect(summary.locator(".cave-run-activity__totals")).toHaveText("4 calls");
-  await expect(summary).toHaveAttribute("title", "This chat: 4 tool calls · 1 outcome unknown");
-  await expect(summary).toContainText("1 outcome unknown");
+  await expect(summary).toHaveAttribute("title", "This chat: 4 tool calls · 1 without a result");
+  await expect(summary).toContainText("1 without a result");
   await expect(main.locator(".cave-chat-header-status")).not.toContainText(/steps|done/);
 
   await expect(rail.locator(".cave-runrail__panel").filter({ hasText: "Tool mix" })).toContainText("4 calls");
@@ -72,5 +72,5 @@ test("header, last-run summary and rail count the same calls", async ({ page }) 
   await summary.click();
   const chat = page.getByRole("dialog", { name: "Run details" }).getByRole("region", { name: "This chat" });
   await expect(chat).toContainText("shell");
-  await expect(chat).toContainText("outcome unknown");
+  await expect(chat).toContainText("without a result");
 });

@@ -393,17 +393,17 @@ assert.match(
   /\.cave-chat-header-avatar \{[^}]*height: calc\(var\(--space-6\) \+ var\(--space-5\)\);[^}]*border-radius: var\(--radius-control\);/,
   "the familiar fills two rows with control-radius corners",
 );
-// The runtime's unreported identity reads as ONE muted marker, not two
-// "not reported" phrases; the gaps are named on hover (#5953).
+// The runtime's unreported identity reads as ONE muted marker (#5953) that
+// names what is missing instead of a bare "unverified" (#7104).
 const metaLine = source.slice(source.indexOf("function MetaLine("), source.indexOf("\n}\n", source.indexOf("function MetaLine(")));
-assert.doesNotMatch(metaLine, /not reported/, "the header identity no longer spells out each gap");
+assert.doesNotMatch(metaLine, /not reported|>unverified</, "the marker's words come from one helper, never spelled out here");
 // #5954: the branch has one home, the status bar; the header identity no
 // longer repeats it.
 assert.doesNotMatch(metaLine, /cave-chat-meta-line__branch|useChangesSummary/, "the header identity carries no branch");
 assert.match(
   metaLine,
-  /className="cave-chat-meta-line__unverified" title=\{identityGaps\.join\(" · "\)\}>unverified</,
-  "missing identity collapses into one unverified marker with the gaps on hover",
+  /className="cave-chat-meta-line__unverified" title=\{identityGapSentence\(identityGaps\)\}>\{identityGapLabel\(identityGaps\)\}</,
+  "missing identity collapses into one marker that says which, with the full sentence on hover",
 );
 assert.doesNotMatch(
   source.slice(source.indexOf("function metaLineSegments("), source.indexOf("\n}\n", source.indexOf("function metaLineSegments("))),

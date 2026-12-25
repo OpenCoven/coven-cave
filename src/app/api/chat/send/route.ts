@@ -214,6 +214,7 @@ import { CODEX_SANDBOX_BOUNDARY, refusalCopy } from "@/lib/chat-refusal";
 import { covenHome } from "@/lib/coven-paths";
 import { claudeRefusedCallIds, claudeReportedRefusals, codexReportedRefusal, openCodeReportedRefusal, turnRefusal, type RefusalContext, type ReportedRefusal } from "@/lib/server/classify-refusal";
 import { resolveRuntimeHandoff } from "@/lib/chat-runtime-handoff";
+import { emptyReplyText } from "@/lib/empty-reply";
 import {
   type ChatTurn,
   createConversationStub,
@@ -6191,16 +6192,10 @@ async function postAdmittedChat(
           // bubble. Synthesize a short explanation so they know what to do.
           const harness = binding.harness;
           const durMs = result.duration_ms;
-          const durSuffix = durMs != null ? ` in ${durMs}ms` : "";
           const tailSource = stderrTail.length ? stderrTail : stdoutErrTail;
           // No adapter designates raw process diagnostics as display content.
           // They remain private inputs to existing recovery classification.
-          const diagnosticHint = tailSource.length
-            ? "Runtime diagnostic output was withheld to protect local data. "
-            : "";
-          const diagnostic = result.is_error
-            ? `_The "${harness}" harness errored${durSuffix} and returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`
-            : `_The "${harness}" harness completed${durSuffix} but produced no output._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          const diagnostic = emptyReplyText(harness, { errored: result.is_error === true, diagnosticWithheld: tailSource.length > 0 });
           pushProgress("assistant-output", "No assistant text returned", "error", harness, durMs);
           assistantText = diagnostic;
           result.is_error = true;

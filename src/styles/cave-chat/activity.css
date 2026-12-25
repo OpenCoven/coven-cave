@@ -773,6 +773,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 
 /* The field list sits in a sunken well, the same step a code block takes. */
 .cave-tool-fields {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
   margin: 0;
@@ -795,6 +796,15 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-field[data-multiline="true"] {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
+}
+
+/* A card inside a group on a phone: the label gutter would leave the value two
+   letters wide, so every field stacks (#7104). */
+@container (max-width: 280px) {
+  .cave-tool-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }
 
 .cave-tool-field-label {

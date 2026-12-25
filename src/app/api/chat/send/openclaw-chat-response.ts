@@ -1,3 +1,4 @@
+import { emptyReplyText } from "@/lib/empty-reply";
 import { projectProgressDetails } from "@/lib/server/chat-display-projection";
 
 import { randomUUID } from "node:crypto";
@@ -1063,10 +1064,7 @@ export function openClawChatResponse(args: {
         if (!cancelledByUser && !assistantText.trim()) {
           // Stderr is unclassified process output, not a provider-designated
           // display unit. Retain only its presence in the user-facing failure.
-          const diagnosticHint = stderr.trim()
-            ? "Runtime diagnostic output was withheld to protect local data. "
-            : "";
-          assistantText = `_The "openclaw" agent bridge returned no text._\n\n${diagnosticHint}Try \`/doctor\` for diagnostics.`;
+          assistantText = emptyReplyText("openclaw", { diagnosticWithheld: stderr.trim().length > 0 });
           isError = true;
         }
 

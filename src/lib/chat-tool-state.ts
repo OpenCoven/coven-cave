@@ -17,6 +17,10 @@ export function isToolActive(status: ToolStatus): boolean {
   return status === "requested" || status === "approval-requested" || status === "cancel-requested" || status === "running";
 }
 
+/** A call whose end never reached Cave: it may or may not have run, so this
+ *  names what is missing and claims no outcome (#7104). */
+export const NO_RESULT_LABEL = "No result reported";
+
 export function toolStatusLabel(status: ToolStatus): string {
   status = normalizeToolStatus(status);
   if (status === "approval-requested") return "Approval requested";
@@ -24,7 +28,7 @@ export function toolStatusLabel(status: ToolStatus): string {
   if (status === "cancelled") return "Cancelled";
   if (status === "policy-rejected") return "Rejected by policy";
   if (status === "user-rejected") return "Rejected by user";
-  return status === "unknown" ? "Outcome unknown"
+  return status === "unknown" ? NO_RESULT_LABEL
     : status === "requested" ? "Requested"
       : status === "running" ? "Running"
         : status === "ok" ? "Succeeded" : status === "rejected" ? "Rejected" : "Failed";

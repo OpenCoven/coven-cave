@@ -1,5 +1,5 @@
 import { describeToolCall, plainCommand } from "./tool-action.ts";
-import { toolStatusCounts, toolStatusLabel, type ToolStatus } from "./chat-tool-state.ts";
+import { NO_RESULT_LABEL, toolStatusCounts, toolStatusLabel, type ToolStatus } from "./chat-tool-state.ts";
 // Pure model for the chat run rail — the right-hand instrument column from
 // `Coven Cave - Chat Session.html` (cave-w716g).
 //
@@ -58,7 +58,7 @@ export type RunRailMixRow = {
 export type RunRailNow = {
   /** The call's own identity: two calls in a row can carry the same command. */
   id: string;
-  heading: "Doing now" | "Requested" | "Rejected" | "Cancelled" | "Outcome unknown" | "Stopped at" | "Last step";
+  heading: "Doing now" | "Requested" | "Rejected" | "Cancelled" | typeof NO_RESULT_LABEL | "Stopped at" | "Last step";
   name: string;
   /** The command or argument line, when the call carried one. */
   command: string | null;
@@ -199,7 +199,7 @@ export function runRailModel(
     now = {
       id: lastCall.id,
       kind: toolCategory(lastCall.name) === "shell" ? "command" : "step",
-      heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? "Outcome unknown" : "Last step",
+      heading: last.error ? "Stopped at" : last.requested ? "Requested" : last.rejected ? "Rejected" : last.cancelled ? "Cancelled" : last.unknown ? NO_RESULT_LABEL : "Last step",
       name: describeToolCall(lastCall.name, lastCall.input).label,
       command: runRailCommand(lastCall.input),
       ...(lastCall.durationMs !== undefined ? { durationMs: lastCall.durationMs } : {}),
