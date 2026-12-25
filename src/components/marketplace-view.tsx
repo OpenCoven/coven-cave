@@ -459,6 +459,8 @@ export function MarketplaceViewSurface({
     const plugin = plugins.find((entry) => entry.id === id);
     if (!plugin) return;
     const isCraft = plugin.kind === "craft";
+    // Installing an entry that is already installed records its current version.
+    const updating = plugin.installed && !isCraft;
     markBusy(id, true);
     if (!isCraft) setInstalled(id, true);
     setError(null); // a fresh attempt clears any prior failure banner (it's only
@@ -497,7 +499,8 @@ export function MarketplaceViewSurface({
             },
           }));
         } else {
-          setInstalled(id, false);
+          // A failed update leaves the older version installed.
+          if (!updating) setInstalled(id, false);
           setError(message);
         }
         announce(message, "assertive");
@@ -519,7 +522,8 @@ export function MarketplaceViewSurface({
         } : entry));
         announce("Craft installed and verified", "polite");
       } else {
-        announce("Added to your setup", "polite");
+        if (updating) announce(`Updated ${plugin.displayName} to ${plugin.version}`, "polite");
+        else announce("Added to your setup", "polite");
       }
       invalidateSurfaceResources("marketplace:catalog");
       // Craft state is already updated above. Avoid replacing the visible
@@ -530,7 +534,7 @@ export function MarketplaceViewSurface({
       const msg = err instanceof Error ? err.message : "install failed";
       if (isCraft) setCraftErrors((current) => ({ ...current, [id]: { message: msg } }));
       else {
-        setInstalled(id, false);
+        if (!updating) setInstalled(id, false);
         setError(msg);
       }
       announce(msg, "assertive");

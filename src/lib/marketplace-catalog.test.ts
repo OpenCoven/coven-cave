@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
+  launchChangeCopy,
   mergeCatalog,
   deriveRequiresSetup,
   deriveKind,
@@ -506,3 +507,11 @@ console.log("marketplace-catalog.test.ts: ok");
   }
 }
 assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");
+
+// A copied command that is out of date says so plainly, and hedges only when
+// Cave could not compare the two commands (#7149).
+assert.deepEqual(launchChangeCopy({ from: "0.1.1", to: "0.1.2", known: true }), {
+  title: "Command changed in 0.1.2",
+  detail: "A command you copied for 0.1.1 still runs the old one. Copy it again from Familiar › MCP.",
+});
+assert.match(launchChangeCopy({ from: "0.1.0", to: "0.1.2", known: false }).detail, /may have changed since 0\.1\.0/);
