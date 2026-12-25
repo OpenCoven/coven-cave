@@ -11,9 +11,11 @@ import { HarnessFixActions } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@opencoven/ui";
+import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
-import { describeChatError, retryCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
+import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
 import { parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
@@ -98,6 +100,7 @@ export function ChatErrorStrip({
   onRetry,
   onOpenDebug,
   onOpenSetup,
+  onUpdateRuntime,
   authFamiliarId,
   onDismiss,
   addProjectLabel,
@@ -109,6 +112,7 @@ export function ChatErrorStrip({
   onUseHarness,
   harnessId,
   pickProjectOptions,
+  pickProjectEmptyLabel,
   onPickProject,
   onRegisterProject,
   onStopEarlierRun,
@@ -137,8 +141,17 @@ export function ChatErrorStrip({
     grantAccess?: "read" | "write";
     /** The refusal's own words: what was refused, where, and why (#7104). */
     copy?: { title: string; body: string } | null;
+    /** The chat is in Explore, and the project Build would change (#7104). */
+    exploring?: boolean;
+    buildProjectName?: string | null;
+    buildReachNote?: string | null;
+    /** Neither mode runs here: the runtime menu, or Setup (#7104). */
+    onChooseRuntime?: (from: HTMLElement) => void;
+    onOpenSetup?: () => void;
     onContinueWithout?: () => void;
     onOpenSandboxGuide?: () => void;
+    /** Open Settings → About to update Coven (#7104). */
+    onUpdateCoven?: () => void;
   };
   code?: string;
   errorSeq: number;
@@ -182,14 +195,19 @@ export function ChatErrorStrip({
   /** Open the Setup wizard overlay (soft, not a route change) when the coven
    *  CLI is unresolvable — the composer message is preserved for retry (#2618). */
   onOpenSetup?: () => void;
+  /** Open where Cave updates an outdated runtime (#7104). */
+  onUpdateRuntime?: (href: string) => void;
   authFamiliarId?: string;
   /** The runtime the failing send used — lets the auth-failure fix row name
    *  it and offer its exact login command (cave-f6ol). */
   harnessId?: string | null;
   /** When set, this failure was a 400 project_root_required: the chat has no
    *  root anywhere. Render an inline registered-project picker; choosing one
-   *  adopts it for the chat and retries the failed send there (cave-yjnr). */
+   *  adopts it for the chat and restores the failed message for review; it
+   *  never sends (cave-yjnr, #7104). */
   pickProjectOptions?: { id: string; name: string }[];
+  /** Words for an empty picker when other projects were left out (#7104). */
+  pickProjectEmptyLabel?: string;
   onPickProject?: (projectId: string) => void;
   /** Zero registered projects: the inline resolve is registering a folder —
    *  opens the shared add-project flow (native picker + web fallback). */
@@ -298,12 +316,19 @@ export function ChatErrorStrip({
   );
 
   // Shared fix rows take button classes, so they match the card's own buttons.
-  const btn = "ui-btn ui-btn--secondary ui-btn--sm focus-ring";
+  // The shared Button owns the look (#6618); its class names alone are only
+  // markers, so build the same classes it renders: small is its compact
+  // density, merged as it merges them, so its outline replaces the base's
+  // transparent border (#7104).
+  const btn = cn(buttonVariants({ variant: "outline", density: "compact", class: "ui-btn ui-btn--secondary ui-btn--sm" }));
   // The one primary action a failure may carry.
-  const primaryBtn = "ui-btn ui-btn--primary ui-btn--sm focus-ring";
+  const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
   const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
   const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
+  // An outdated runtime Cave can update: its update is the way on (#7104).
+  const outdatedRuntime = code === "runtime_outdated" ? (failedHarness ?? harnessId ?? null) : null;
+  const updateHref = onUpdateRuntime ? runtimeUpdateHref(outdatedRuntime) : null;
   const stayLabel = modelFix?.stay ? runtimeDisplayLabel(modelFix.stay.runtime) : null;
   const tips = modelFix ? [
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
@@ -316,7 +341,7 @@ export function ChatErrorStrip({
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
     || harnessFailure || authFailure || runtimeMissing || onPickProject || usageLimit
-    || (code === "harness_empty_response" && onOpenSetup),
+    || ((code === "harness_empty_response" || setupCanHelp(shown.code)) && onOpenSetup) || updateHref,
   );
 
   return (
@@ -349,6 +374,7 @@ export function ChatErrorStrip({
       <div className="cave-chat-error-card__fix" hidden={!(accessFix?.actions.length || usageLimit || harnessFailure || authFailure || runtimeMissing)}>
       {accessFix?.actions.length ? (
         <AccessFixActions
+          key={errorSeq}
           actions={accessFix.actions}
           familiarName={accessFix.familiarName}
           projectName={accessFix.projectName}
@@ -358,8 +384,14 @@ export function ChatErrorStrip({
           onRetryBuild={accessFix.onRetryBuild}
           onOpenProjectAccess={accessFix.onOpenProjectAccess}
           grantAccess={accessFix.grantAccess}
+          exploring={accessFix.exploring}
+          buildProjectName={accessFix.buildProjectName}
+          buildReachNote={accessFix.buildReachNote}
+          onChooseRuntime={accessFix.onChooseRuntime}
+          onOpenSetup={accessFix.onOpenSetup}
           onContinueWithout={accessFix.onContinueWithout}
           onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
+          onUpdateCoven={accessFix.onUpdateCoven}
         />
       ) : null}
       {usageLimit && onRetryWithModel ? (
@@ -422,7 +454,7 @@ export function ChatErrorStrip({
           ) : (
             <>
               <span className="min-w-0">
-                This familiar has no projects yet. Add a folder to give it one.
+                {pickProjectEmptyLabel ?? "This familiar has no projects yet. Add a folder to give it one."}
               </span>
               {onRegisterProject ? (
                 <button type="button" onClick={onRegisterProject} className={primaryBtn}>
@@ -451,8 +483,15 @@ export function ChatErrorStrip({
         {onStopEarlierRun ? (
           <Button size="sm" variant="primary" leadingIcon="ph:stop-fill" onClick={onStopEarlierRun}>Stop earlier turn</Button>
         ) : null}
-        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || code === "harness_empty_response") ? (
+        {/* Every start failure Setup can repair, not only a missing runtime (#7104). */}
+        {/* The code the card read, so a refusal relayed as plain HTTP still offers Setup (#7104). */}
+        {onOpenSetup && !harnessFailure && !authFailure && (runtimeMissing || setupCanHelp(shown.code) || code === "harness_empty_response") ? (
           <Button size="sm" variant="primary" leadingIcon="ph:wrench" onClick={onOpenSetup}>Open Setup</Button>
+        ) : null}
+        {updateHref && outdatedRuntime && onUpdateRuntime ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:download-simple" onClick={() => onUpdateRuntime(updateHref)}>
+            Update {runtimeDisplayLabel(outdatedRuntime) ?? "the runtime"}
+          </Button>
         ) : null}
         {modelFix?.move ? (
           <Button size="sm" variant="primary" leadingIcon="ph:arrow-clockwise" aria-busy={modelFix.state === "saving" || undefined} onClick={modelFix.onMove}>

@@ -66,7 +66,25 @@ const TITLE_FAMILIES: [RegExp, string][] = [
 const MODEL_TIP = "Pick another model below the message box.";
 const RUNTIME_TIP = "Pick another runtime below the message box.";
 
+/** Runtime start failures Setup can install or repair (#7104). */
+const SETUP_FIXES = new Set([
+  "runtime_missing",
+  "runtime_coven_missing",
+  "runtime_claude_missing",
+  "runtime_unsupported",
+  "runtime_unlaunchable",
+  "runtime_launch_failed",
+  "runtime_probe_failed",
+  "ENOENT",
+]);
+
+/** Whether Setup can clear this failure, so the card offers it. */
+export function setupCanHelp(code: string | null | undefined): boolean {
+  return Boolean(code && SETUP_FIXES.has(code));
+}
+
 function tipsFor(code: string | null, runtime: string, canRetry: boolean): string[] {
+  if (setupCanHelp(code)) return ["Open Setup to install or repair the runtime.", RUNTIME_TIP];
   const retry = canRetry ? ["Retry. A one-off problem often clears on its own."] : [];
   if (code && /^local_/.test(code)) return ["Check that your local model app is open, then retry.", MODEL_TIP];
   if (code && /model|inference_route/.test(code)) return [MODEL_TIP];
@@ -74,16 +92,9 @@ function tipsFor(code: string | null, runtime: string, canRetry: boolean): strin
     case "runtime_process_failed":
     case "harness_empty_response":
       return [...retry, `Run ${runtime} once in a terminal. It shows sign-in and setup problems there.`, RUNTIME_TIP];
-    case "runtime_missing":
-    case "runtime_coven_missing":
-    case "runtime_claude_missing":
-    case "runtime_unsupported":
-    case "runtime_unlaunchable":
-    case "runtime_launch_failed":
-    case "runtime_probe_failed":
     case "runtime_outdated":
-    case "ENOENT":
-      return ["Open Setup to install or repair the runtime.", RUNTIME_TIP];
+      // Setup installs runtimes; it doesn't update one (#7104).
+      return [`Update ${runtime === "the runtime" ? "it" : runtime}, then retry.`, RUNTIME_TIP];
     case "transcript_save_failed":
       return ["Copy anything you need from the reply before you leave this chat.", "Check that your disk has free space."];
     default:
@@ -117,6 +128,11 @@ function plainBody(text: string, code: string | null, runtime: string): string {
   if (/^(?:failed to fetch|load failed|networkerror\b.*|send failed|fetch failed)$/i.test(text)) return "Cave lost its connection. Check that Cave is still running, then try again.";
   if (!text || /^<!doctype|^<html|^[{[]/i.test(text)) return "Cave couldn’t finish the request and got no explanation.";
   return /[.!?…)`]$/.test(text) ? text : `${text}.`;
+}
+
+/** Where Cave updates this runtime, when it can (#7104). */
+export function runtimeUpdateHref(harness: string | null | undefined): string | null {
+  return harness && canonicalHarnessId(harness) === "agy" ? "/settings#agy" : null;
 }
 
 /** Refusals that stay refused however often the same message is sent. */

@@ -1,5 +1,9 @@
 # Full navigation history tracking — implementation prompt
 
+**Status:** historical. The app now has one ordered history (#7204), described in
+[`navigation-history.md`](navigation-history.md). The stacks, journal and event
+names below no longer exist.
+
 **Goal:** the shell's Back/Forward controls traverse **every** navigable level of
 the app, not just two. Back steps up exactly one level from wherever the user
 is; Forward retraces. No level is exempt.

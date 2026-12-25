@@ -47,6 +47,7 @@ A document in `docs/` proper should be one somebody keeps current.
 - [`runtime-startup-supervision.md`](runtime-startup-supervision.md) — how Cave supervises the daemon and its own startup workers: the readiness contract, the projected lifecycle states, the one mutation owner, where the fault matrix and diagnostics live, and the startup-worker coordinator with its switches; pinned to the code by `scripts/runtime-startup-supervision-doc.test.mjs` (#6334)
 - [`model-catalog-pipeline.md`](model-catalog-pipeline.md) — the declarative source, generator, and validation workflow for harness model catalogs and context metadata
 - [`first-run-setup-diagnostics.md`](first-run-setup-diagnostics.md) — server-classified failure codes for the first-run bootstrap
+- [`navigation-history.md`](navigation-history.md): what Back and Forward do, and how to add a page, tab or overlay to them
 - [`settings-persistence.md`](settings-persistence.md) — why the desktop shell cannot use origin-keyed browser storage as its authoritative store
 - [`windows-startup-diagnostics.md`](windows-startup-diagnostics.md) — per-port relaunch, native failure reporting and retained private startup evidence
 - [`windows-window-placement.md`](windows-window-placement.md) — fitted and persisted main-window geometry, Quick Chat placement, title-bar/tray appearance, recovery and outstanding Windows acceptance
@@ -160,7 +161,7 @@ Point-in-time records. Read for intent, not for current behavior.
 - [`ios-native-rebuild.md`](ios-native-rebuild.md) — the multi-phase rebuild plan; its tokenless tailnet-trust model was replaced by pair-once mobile access tokens (#3310)
 - [`ios-connection-cloud-plan.md`](ios-connection-cloud-plan.md) — draft planning anchor for onboarding, constant connection, and cloud persistence
 - [`nav-history-tracking.md`](nav-history-tracking.md) — the read-only inventory (PR #4407), superseded by the next entry
-- [`nav-history-full-tracking.md`](nav-history-full-tracking.md) — the successor prompt covering every navigable level
+- [`nav-history-full-tracking.md`](nav-history-full-tracking.md) — the successor prompt covering every navigable level, superseded by the current guide under **Living**
 - [`projects-view-native-redesign.md`](projects-view-native-redesign.md) — the native redesign proposal; its phases merged on 2026-06-24 (#1696–#1734) and the surface was later rebuilt (#2513, #3604, #3689)
 - [`research-desk-app-redesign-plan.md`](research-desk-app-redesign-plan.md) — implementation plan from a Claude Design handoff
 - [`mobile-readiness.md`](mobile-readiness.md) — manual dogfood checklist for the `feat/mobile-readiness` rollout, which merged as #334 on 2026-06-09

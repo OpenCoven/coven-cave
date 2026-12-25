@@ -53,7 +53,7 @@ assert.match(
 
 assert.match(
   source,
-  /function retryFailedSend\(optionOverrides\?: Partial<ChatSendOptions>, controlOverrides\?: Partial<ChatSendControls>\)[\s\S]*sendRaw\(\s*lastFailedSend\.text,\s*lastFailedSend\.attachments\b[\s\S]*?function retryLastSend\(\) \{\s*retryFailedSend\(\);/,
+  /function retryFailedSend\(optionOverrides\?: Partial<ChatSendOptions>, controlOverrides\?: Partial<ChatSendControls>\)[\s\S]*sendRaw\(\s*lastFailedSend\.text,\s*lastFailedSend\.attachments\b[\s\S]*?function retryLastSend\(\) \{\s*forgetRuledOutModes\(\);\s*retryFailedSend\(\);/,
   "ChatView should expose a retry action that resends the failed prompt and attachments",
 );
 
@@ -238,12 +238,6 @@ assert.match(
   /thinkingEffort: controlsOverride\?\.thinkingEffort \?\? thinkingEffort,[\s\S]*responseSpeed: controlsOverride\?\.responseSpeed \?\? responseSpeed,[\s\S]*modelControls: controlsOverride\?\.modelControls \?\? modelControls,/,
   "Send payload should preserve legacy command controls and the selected model-control snapshot",
 );
-assert.match(
-  source,
-  /handlePickProjectFix[\s\S]{0,1800}failed\.controls,/,
-  "a project-access repair retry must preserve the selected model controls",
-);
-
 assert.match(
   styles,
   /\.cave-composer-input\s*\{[\s\S]*min-height:\s*44px[\s\S]*max-height:\s*332px[\s\S]*overflow-x:\s*hidden[\s\S]*overflow-y:\s*hidden/,

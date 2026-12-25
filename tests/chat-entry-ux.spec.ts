@@ -158,6 +158,57 @@ test("a denied first send leaves the composer available for a new attempt", asyn
   await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
   await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  // The person's own words come back to the message box (#7104).
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Check Chat access");
+  // Nothing was attached, so nothing is said about files.
+  await expect(chat.getByText("add them again", { exact: false })).toHaveCount(0);
+});
+
+test("a denied first send says its files must be added again, and keeps newer typing (#7104)", async ({ page }) => {
+  await seed(page);
+  let deny!: () => void;
+  const held = new Promise<void>((resolve) => { deny = resolve; });
+  let sends = 0;
+  await page.route("**/api/chat/send", async (route) => {
+    sends += 1;
+    await held;
+    await route.fulfill({ status: 403, json: { ok: false, error: "Forbidden" } });
+  });
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await composer.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  await expect(composer.getByText("facts.txt")).toBeVisible();
+  await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Check the facts");
+  await composer.getByRole("button", { name: "Send message", exact: true }).click();
+  await expect.poll(() => sends).toBe(1);
+  const chat = page.getByTestId("chat-main");
+  const input = chat.getByRole("textbox", { name: "Message", exact: true });
+  await input.fill("and the dates");
+  deny();
+  await expect(input).toHaveValue("Check the facts\n\nand the dates");
+  await expect(chat.getByText("Your message is back in the message box, but its files weren’t kept. Add them again before you send.")).toBeVisible();
+  await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toHaveCount(0);
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  expect(sends).toBe(1);
+});
+
+// A project grant revoked before the first send: say so in Cave's words, not
+// "Check your project and sign-in". Retry stays dropped (#7104).
+test("a first send refused for a revoked project says so and keeps the words", async ({ page }) => {
+  await seed(page);
+  await page.route("**/api/chat/send", (route) => route.fulfill({ status: 403, json: {
+    ok: false, code: "project_access_denied", error: "This familiar no longer has access to that project. Choose another project.",
+  } }));
+  await page.goto("/");
+  const composer = await openMainComposer(page);
+  await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Tidy the changelog");
+  await composer.getByRole("button", { name: "Send message", exact: true }).click();
+
+  const chat = page.getByTestId("chat-main");
+  await expect(chat.getByRole("alert").filter({ hasText: "This familiar no longer has access to that project. Choose another project." })).toBeVisible();
+  await expect(chat.getByText("Check your project and sign-in", { exact: false })).toHaveCount(0);
+  await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Tidy the changelog");
+  await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
 });
 
 test("Chat switches a draft to a read-only plan without changing its project", async ({ page, isMobile }) => {

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import {
   fileToAttachment, hasDraggedFiles, MAX_CHAT_ATTACHMENTS, MAX_CHAT_NON_IMAGE_ATTACHMENTS,
-  type ComposerAttachment,
+  type ChatAttachment, type ComposerAttachment,
 } from "@/lib/chat-attachments";
 
 /**
@@ -27,6 +27,9 @@ export function useAttachmentStaging(opts?: {
   addFiles: (files: FileList | File[] | null) => Promise<void>;
   removeAttachment: (id: string) => void;
   clearAttachments: () => void;
+  /** Put an unsent message's files back beside what is staged now, within the
+   *  same limits. Returns the names that could not come back (#7104). */
+  restoreAttachments: (files: readonly ChatAttachment[]) => string[];
   handlePaste: (e: ClipboardEvent) => void;
   dropActive: boolean;
   notice: string | null;
@@ -123,6 +126,27 @@ export function useAttachmentStaging(opts?: {
     setAttachments(attachmentsRef.current);
   }, []);
 
+  const restoreAttachments = useCallback((files: readonly ChatAttachment[]) => {
+    const kept = [...attachmentsRef.current];
+    const isImage = (file: ChatAttachment) => (file.mimeType ?? file.type)?.startsWith("image/") ?? false;
+    let others = kept.filter((file) => !isImage(file)).length + pendingNonImageRef.current;
+    const lost: string[] = [];
+    for (const file of files) {
+      // A file with nothing left to send (its contents were dropped) can't be restored.
+      const readable = Boolean(file.dataUrl || file.storedId || file.text !== undefined);
+      const fits = kept.length + pendingRef.current < maxFiles && (isImage(file) || others < MAX_CHAT_NON_IMAGE_ATTACHMENTS);
+      if (!readable || !fits) {
+        lost.push(file.name);
+        continue;
+      }
+      if (!isImage(file)) others += 1;
+      kept.push({ ...file, id: crypto.randomUUID() });
+    }
+    attachmentsRef.current = kept;
+    setAttachments(kept);
+    return lost;
+  }, [maxFiles]);
+
   const clearAttachments = useCallback(() => {
     generationRef.current += 1;
     pendingRef.current = 0;
@@ -178,5 +202,5 @@ export function useAttachmentStaging(opts?: {
     },
   };
 
-  return { attachments, addFiles, removeAttachment, clearAttachments, handlePaste, dropActive, dropHandlers, notice, dismissNotice, isReading };
+  return { attachments, addFiles, removeAttachment, clearAttachments, restoreAttachments, handlePaste, dropActive, dropHandlers, notice, dismissNotice, isReading };
 }
