@@ -8,11 +8,11 @@ import platform
 import stat
 
 ARTIFACTS = {
-    "Coven.Chat_0.1.5_aarch64.dmg": "cb5240e53f55cceafa85a64081d5903f257f70c75100468709bc8f77c506fe31",
-    "CovenCave-v0.5.24-aarch64.dmg": "29e79a8f6239900f354aaa408dbea98d4f5fd84529de6abc1f6e499f06859ce2",
-    "coven-v0.5.2-macos-aarch64.tar.gz": "c73e5e1076ea2865e5bcd27ed91f7dbf86ad368ca801e34b0529abcdf36273d6",
-    "coven-code-macos-aarch64.tar.gz": "a433f3e5766c328c4e57699166fee9043e8d59aba5671797e0906f6cac3b1a5f",
-    "opencoven-research-0.2.0.tgz": "47f97f8f4b961b4f3695ffdb608dfefa7490e2ea7806993fc4b6ec1db3880a01",
+    "Coven.Chat_0.1.12_aarch64.dmg": "88a922d901fa65449a3f3c5ed595555fda07500b6c9376285a39421c87bc16a4",
+    "CovenCave-v0.5.28-aarch64.dmg": "1d12442e43bfe857f08a03a347170cad80672b974824dd4f9e533c1e2d12f610",
+    "coven-v0.5.3-macos-aarch64.tar.gz": "6cebbdd6cf25f615b4deddfb8a0ce34a3c6cdc63bf1699bf41774646b2d189b8",
+    "coven-code-macos-aarch64.tar.gz": "6f8fa0c0c7a2b910046dc793b86b217c81817409ca819e3c065aea34c03bb266",
+    "opencoven-research-0.2.6.tgz": "c1c7a4c1dc1c8bd5cbdd1b1ff1ee62af32ef4b9c53d8961ac9eba93bca634864",
     "opencoven-sdk-core-0.0.1.tgz": "5f41291d303cf25e5ff4a3c40d0169f025f7e218da8637fc905935524b5e4e2b",
     "opencoven-coven-client-0.0.1.tgz": "43ea917c8b9930b999373db63c07dd048a2ca1a5e3c1e4817389697821e305ec",
 }
