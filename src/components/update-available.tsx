@@ -388,19 +388,6 @@ export function UpdateBannerTrigger() {
     // so the banner offers a native retry first and only escalates to the browser release page if
     // the subsequent check is still `native-unavailable`.
     const nativeRetryFailed = new Set<string>();
-    // Letting go of a dismissed update notifies every surface, this one
-    // included. Reacting to that would find the same dismissed update, let go
-    // of it and check again without end, so it ignores its own releases.
-    let ownReleases = 0;
-    const releaseDismissed = async () => {
-      ownReleases += 1;
-      try {
-        await nativeUpdateCoordinator.release(owner);
-      } finally {
-        ownReleases -= 1;
-      }
-    };
-
     const runCheck = () => {
       if (busy) return;
       void resolveUpdate(owner).then((r) => {
@@ -416,7 +403,7 @@ export function UpdateBannerTrigger() {
           return;
         }
         if (isDismissed(r.version)) {
-          if (r.kind === "native") void releaseDismissed();
+          if (r.kind === "native") void nativeUpdateCoordinator.release(owner);
           return;
         }
 
@@ -584,14 +571,16 @@ export function UpdateBannerTrigger() {
           },
           onDismiss: () => {
             markDismissed(r.version);
-            if (r.kind === "native") void releaseDismissed();
+            if (r.kind === "native") void nativeUpdateCoordinator.release(owner);
           },
         });
       });
     };
 
-    const unsubscribe = nativeUpdateCoordinator.subscribe(() => {
-      if (cancelled || busy || ownReleases > 0) return;
+    const unsubscribe = nativeUpdateCoordinator.subscribe((_snapshot, source) => {
+      // Letting go of a dismissed update is this banner's own doing. Checking
+      // again would find the same update, let go of it, and never stop.
+      if (cancelled || busy || source === owner) return;
       dismissBanner(BANNER_ID);
       runCheck();
     });

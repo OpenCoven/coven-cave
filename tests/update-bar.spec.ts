@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { holdMilestoneToast } from "./fixtures/inbox-toast";
 
 // #7245: an available Cave update used to be a small pill floating over the
 // page. It now has its own row across the top of the window on every page.
@@ -82,6 +83,33 @@ test.describe("app update bar", () => {
     expect((await box(page, ".shell-body")).y).toBeLessThan(top);
     expect(await page.evaluate(() => localStorage.getItem("cave:update:dismissed:9.9.9"))).toBe("1");
   });
+
+  // 960px is the narrowest Cave window, and it uses the compact top bar.
+  for (const width of [1280, 960]) {
+    test(`pop-ups and menus open below the bar at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 });
+      const releaseToast = await holdMilestoneToast(page);
+      const bar = await openWithUpdate(page, "/");
+      const bottom = (await bar.boundingBox())!.height;
+      releaseToast();
+      const toast = page.locator(".inbox-toast-card").first();
+      await expect(toast).toBeVisible({ timeout: 20_000 });
+      expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
+      await bar.getByRole("button", { name: "Download update" }).click({ trial: true, timeout: 5_000 });
+      await page.screenshot({ path: testInfo.outputPath("update-bar-toast.png") });
+      if (width < 1024) {
+        await toast.getByRole("button", { name: /Dismiss/ }).click();
+        const bell = page.locator(".shell-top .notification-bell button").first();
+        await bell.click();
+        const menu = page.locator(".notification-bell__popover");
+        await expect(menu).toBeVisible();
+        const [bellBox, menuBox] = [(await bell.boundingBox())!, (await menu.boundingBox())!];
+        expect(menuBox.y).toBeGreaterThanOrEqual(bellBox.y + bellBox.height);
+        expect(menuBox.y + menuBox.height).toBeLessThanOrEqual((await box(page, ".mobile-bottom-tabs")).y);
+        await page.screenshot({ path: testInfo.outputPath("update-bar-menu.png") });
+      }
+    });
+  }
 
   test("the bar leaves room for the macOS window buttons and hands that space back to the sidebar", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });

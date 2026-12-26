@@ -76,12 +76,21 @@ export const DAEMON_SHELL_BANNER_IDS: readonly string[] = ["daemon-status-unavai
 
 /** Every step of an app update, from "available" to a failed install. The shell
  *  shows these in the bar across the top of the window, not with the other
- *  notices (#7245). */
+ *  notices (#7245). What went wrong comes before the offer to update. */
 export const APP_UPDATE_BANNER_IDS: readonly string[] = [
-  "update-available",
-  "update-install-outcome",
   "update-browser-handoff-banner",
+  "update-install-outcome",
+  "update-available",
 ];
+
+/** The one update notice to show. The next appears once this is dismissed. */
+export function currentAppUpdateBanner<Banner extends Pick<ShellBanner, "id">>(banners: readonly Banner[]): Banner | undefined {
+  for (const id of APP_UPDATE_BANNER_IDS) {
+    const banner = banners.find((candidate) => candidate.id === id);
+    if (banner) return banner;
+  }
+  return undefined;
+}
 
 export function hasDaemonShellBanner(banners: readonly Pick<ShellBanner, "id">[]): boolean {
   return banners.some((banner) => DAEMON_SHELL_BANNER_IDS.includes(banner.id));

@@ -21,7 +21,7 @@ import {
 } from "react-resizable-panels";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { APP_UPDATE_BANNER_IDS, DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
+import { APP_UPDATE_BANNER_IDS, currentAppUpdateBanner, DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
@@ -1483,13 +1483,11 @@ function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; o
  *  re-lays out the native browser view whenever the banners change. */
 function ShellUpdateBar() {
   const { banners, dismissBanner } = useShellBanners();
-  const updates = banners.filter(banner => APP_UPDATE_BANNER_IDS.includes(banner.id));
-  if (updates.length === 0) return null;
+  const banner = currentAppUpdateBanner(banners);
+  if (!banner) return null;
   return (
     <section className="shell-update-bar" aria-label="App update" data-tauri-drag-region="deep">
-      {updates.map((banner) => (
-        <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} appUpdate onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
-      ))}
+      <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} appUpdate onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
     </section>
   );
 }

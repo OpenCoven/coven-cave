@@ -40,3 +40,12 @@
   --shell-column-start: calc(var(--space-1) + 1px);
   --titlebar-lights-inset: 0px;
 }
+
+/* The compact layout pins this menu under a top bar that starts at the window's
+   edge. With the update bar above it, both sit one row lower. */
+@media (max-width: 1023px) {
+  .shell-update-bar ~ * .notification-bell__popover {
+    top: calc(52px + var(--space-10) + var(--sai-top));
+    max-height: calc(100dvh - 52px - var(--space-10) - var(--sai-top) - var(--space-2) - 60px - max(8px, env(safe-area-inset-bottom)));
+  }
+}

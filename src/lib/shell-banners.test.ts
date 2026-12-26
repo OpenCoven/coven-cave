@@ -33,6 +33,16 @@ assert.deepEqual(
   [...APP_UPDATE_BANNER_IDS].sort(),
   ["update-available", "update-browser-handoff-banner", "update-install-outcome"],
 );
+// One row at a time: what went wrong leads, and the offer returns once it's
+// dismissed or retried.
+const { currentAppUpdateBanner } = await import("./shell-banners.ts");
+const offer = { id: "update-available" };
+const outcome = { id: "update-install-outcome" };
+const handoff = { id: "update-browser-handoff-banner" };
+assert.equal(currentAppUpdateBanner([{ id: "opencoven-tools" }]), undefined);
+assert.equal(currentAppUpdateBanner([{ id: "opencoven-tools" }, offer]), offer);
+assert.equal(currentAppUpdateBanner([offer, outcome]), outcome);
+assert.equal(currentAppUpdateBanner([offer, outcome, handoff]), handoff);
 const updater = readFileSync(new URL("../components/update-available.tsx", import.meta.url), "utf8");
 assert.match(updater, /const BANNER_ID = "update-available"/);
 assert.match(updater, /const INSTALL_OUTCOME_BANNER_ID = "update-install-outcome"/);
