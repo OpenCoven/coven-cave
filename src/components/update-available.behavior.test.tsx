@@ -141,6 +141,23 @@ test("dismissing the install outcome clears it; no outcome shows no banner", asy
   expect(banners.find(b => b.id === "update-install-outcome")).toBeUndefined();
 });
 
+test("dismissing an update stops there instead of checking for it again and again", async () => {
+  nativeIpc();
+  const saved = new Map();
+  window.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, value); }, removeItem: key => { saved.delete(key); } };
+  // Bounded, so a runaway loop fails the count below instead of hanging.
+  native.check.mockImplementation(async () =>
+    native.check.mock.calls.length > 20 ? null : { rid: 9, currentVersion: "1.0.0", version: "9.9.9", body: "Notes" });
+  native.invoke.mockImplementation(async () => null);
+  await mount(<UpdateBannerTrigger />);
+  const checks = native.check.mock.calls.length;
+  // Same as the notice's Dismiss button.
+  await act(async () => { banners.find(b => b.id === "update-available").onDismiss(); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  expect(saved.get("cave:update:dismissed:9.9.9")).toBe("1");
+  expect(native.check.mock.calls.length - checks).toBeLessThanOrEqual(1);
+});
+
 test("Windows install recovery is armed before install and disarmed when install fails", async () => {
   nativeIpc();
   const order = [];

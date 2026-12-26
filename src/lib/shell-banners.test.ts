@@ -25,3 +25,15 @@ assert.equal(hasDaemonShellBanner([{ id: "update-available" }, { id: "daemon-off
 assert.equal(hasDaemonShellBanner([{ id: "daemon-start-error" }]), false, "a failed start is an action error, not the outage banner");
 assert.equal(hasDaemonShellBanner([]), false);
 assert.match(source, /export function useDaemonShellBannerVisible\(\): boolean \{\n  const ctx = useContext\(ShellBannersContext\);\n  return ctx \?/, "safe outside ShellBannersProvider");
+
+// #7245: every step of an app update belongs to the bar across the top of the
+// window, and nothing else does.
+const { APP_UPDATE_BANNER_IDS } = await import("./shell-banners.ts");
+assert.deepEqual(
+  [...APP_UPDATE_BANNER_IDS].sort(),
+  ["update-available", "update-browser-handoff-banner", "update-install-outcome"],
+);
+const updater = readFileSync(new URL("../components/update-available.tsx", import.meta.url), "utf8");
+assert.match(updater, /const BANNER_ID = "update-available"/);
+assert.match(updater, /const INSTALL_OUTCOME_BANNER_ID = "update-install-outcome"/);
+assert.match(updater, /`update-browser-handoff-\$\{surface\}`/);
