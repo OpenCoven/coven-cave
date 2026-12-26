@@ -67,7 +67,12 @@ test.describe("app update bar", () => {
     await toggle.click();
     await expect(bar.getByRole("region", { name: "Release notes" })).toHaveText("What changed in v9.9.9");
     expect((await box(page, ".shell-body")).y).toBeGreaterThan(top);
-    await page.evaluate(() => { document.documentElement.dataset.mode = "light"; });
+    await page.evaluate(async () => {
+      document.documentElement.dataset.mode = "light";
+      // Colours fade between modes; look only once they have settled.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished));
+    });
     await page.screenshot({ path: testInfo.outputPath("update-bar-light-notes.png") });
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();
