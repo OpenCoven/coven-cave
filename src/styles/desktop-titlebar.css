@@ -356,6 +356,8 @@
   .shell-compact-nav .shell-connection-trigger__label { display: none; }
   .shell-compact-nav .sidebar-minimal { height: 100%; min-width: 0; }
   .shell-compact-nav .sidebar-minimal :is(.workspace-context-switcher__scope, .sidebar-section__head-row) { display: none; }
+  /* The coven strip and now card have no honest 40px form; the icon rail drops them. */
+  .shell-compact-nav .sidebar-minimal :is(.coven-strip, .sidebar-now) { display: none; }
   .shell-compact-nav .sidebar-minimal :is(.rail-header, .sidebar-nav-scroll) {
     padding: 0;
     width: 100%;

@@ -96,13 +96,15 @@ assert.match(
 );
 
 assert.doesNotMatch(source, /<NavSectionTabs/, "sidebar destinations no longer duplicate the title-bar section switcher");
-assert.match(source, /primaryDestinations\.map/, "Navigation renders the non-quiet rows from the shared destination policy");
+assert.match(source, /dailyDestinations\.map/, "Navigation renders the non-quiet rows from the shared destination policy");
 assert.match(source, /rooms\.map\(\(room\) =>/, "dynamic role-surface rooms all render (no section filter)");
 assert.match(source, /itemSelector: "\.sidebar-folder-row"/, "visible destinations share one roving keyboard sequence");
 // The Home/Chat tabs are retired (cave-fh9so): the sidebar is one list, so the
 // destination column is no longer a tabpanel labelled by an active tab.
 assert.doesNotMatch(source, /role="tabpanel"/, "the destination list is not a tabpanel any more");
-assert.match(source, /<SidebarSection id="navigation" label="Workspace">/, "workspace destinations share a visible heading");
+// Skeleton (2026-12-25): the five daily rows sit under New chat and the coven
+// strip with no visible heading; the heading stays for assistive tech.
+assert.match(source, /<SidebarSection id="navigation" label="Daily" labelHidden>/, "daily destinations keep an sr-only heading");
 assert.match(source, /<SidebarSection\s+id="explore"/, "quiet destinations sit under their own Explore heading");
 // The standalone Knowledge section is gone; Library is now isolated on its
 // feature branch, so the integrated sidebar renders one flat app list.
@@ -691,4 +693,13 @@ assert.doesNotMatch(
 }
 console.log("sidebar-minimal.test.ts (shell-ia-lastmile) OK");
 
-assert.match(source, /<SidebarSection id="planning" label="Planning">/, "scheduling destinations share a Planning heading");
+assert.doesNotMatch(source, /<SidebarSection id="planning"/, "Planning rows join the daily run instead of their own heading");
+assert.match(source, /section === "workspace" \|\| section === "planning"/, "the daily run is Workspace + Planning, in policy order");
+// Coven strip + now card read the SAME unseen Needs-you list as the Chat chip.
+assert.match(source, /<SidebarCovenStrip[\s\S]*needsYouItems=\{props\.needsYouItems\}/, "the strip is fed the Needs-you list");
+assert.match(source, /<SidebarNowCard[\s\S]*needsYouItems=\{props\.needsYouItems\}[\s\S]*<SidebarFooter/, "the now card sits above the footer");
+assert.match(workspace, /needsYouItems=\{unseenNeedsYou\}/, "workspace hands the sidebar the list behind chatNeedsCount");
+assert.match(workspace, /const chatNeedsCount = unseenNeedsYou\.length;/, "the Chat chip is that list's length");
+// Amber is for "needs you" only; a quantity is plain text.
+assert.match(source, /chat: \(props\) => needsBadge\(props\.chatNeedsCount\)/, "Chat chip is a needs-you chip");
+assert.match(source, /board: \(props\) => countBadge\(props\.boardOpenCount\)/, "Tasks shows a plain count");

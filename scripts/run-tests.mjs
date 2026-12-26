@@ -387,6 +387,7 @@ export const SUITES = {
     "src/lib/session-lifecycle.test.ts",
     "src/lib/needs-you-inbox.test.ts",
     "src/lib/needs-you-seen.test.ts",
+    "src/lib/coven-strip.test.ts",
     "src/lib/truncate-middle.test.ts",
     "src/lib/spec-blocks.test.ts",
     "src/lib/ui-blocks.test.ts",

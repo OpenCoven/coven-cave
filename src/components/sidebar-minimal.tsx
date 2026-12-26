@@ -3,8 +3,10 @@
 /**
  * SidebarMinimal -- the one Cave sidebar.
  *
- * The familiar selector and New chat action lead into Workspace, Planning,
- * Explore, and role-specific Rooms. Dashboard and Settings sit in the footer.
+ * The familiar selector and New chat action lead into the coven strip (who
+ * needs you, who is working), five daily rows with no heading, then Explore
+ * and role-specific Rooms. While something needs you, one "now" card sits
+ * above the footer. Dashboard and Settings sit in the footer.
  *
  * There is deliberately NO chat list here. The full thread list is docked in
  * the chat surface beside the conversation; carrying even a recent rollup here
@@ -31,11 +33,13 @@ import {
 import { sidebarRowState, type SidebarRowState } from "@/lib/sidebar-nav-state";
 import { SidebarFooter } from "@/components/sidebar-footer";
 import { SidebarSection } from "@/components/sidebar-section";
+import { SidebarCovenStrip, SidebarNowCard } from "@/components/sidebar-coven-strip";
 import { sidebarSectionFor } from "@/lib/workspace-navigation";
 import { sidebarDestinations } from "@/lib/workspace-destination-policy";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { SessionRow } from "@/lib/types";
 import type { InboxItem } from "@/lib/cave-inbox";
+import type { NeedsYouItem } from "@/lib/needs-you-inbox";
 import type { InboxPrefs } from "@/lib/cave-inbox-prefs";
 import { type WorkspaceNavMode } from "@/lib/workspace-navigation";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
@@ -87,6 +91,9 @@ export type SidebarMinimalProps = {
   scheduleNeedsCount?: number;
   /** Chats stopped on you. */
   chatNeedsCount?: number;
+  /** The unseen Needs-you items behind `chatNeedsCount`, in inbox order. Feeds
+   *  the coven strip and the "now" card; omitted hides both. */
+  needsYouItems?: readonly NeedsYouItem[];
   contextNotice: string | null;
 };
 
@@ -96,11 +103,26 @@ function badgeText(n?: number): string | undefined {
   return n > 99 ? "99+" : String(n);
 }
 
-const MODE_BADGES: Partial<Record<WorkspaceNavMode, (props: SidebarMinimalProps) => string | undefined>> = {
-  chat: (props) => badgeText(props.chatNeedsCount),
-  board: (props) => badgeText(props.boardOpenCount),
-  inbox: (props) => badgeText(props.scheduleNeedsCount),
+// Two kinds of number, drawn two ways. A count of things waiting on you is an
+// amber chip; a quantity (open tasks) is plain mono text. Amber means "needs
+// you" everywhere in the rail, so a task count must never borrow it.
+type ModeBadge = { text: string; tone: "needs" | "count" };
+
+const MODE_BADGES: Partial<Record<WorkspaceNavMode, (props: SidebarMinimalProps) => ModeBadge | undefined>> = {
+  chat: (props) => needsBadge(props.chatNeedsCount),
+  board: (props) => countBadge(props.boardOpenCount),
+  inbox: (props) => needsBadge(props.scheduleNeedsCount),
 };
+
+function needsBadge(n?: number): ModeBadge | undefined {
+  const text = badgeText(n);
+  return text ? { text, tone: "needs" } : undefined;
+}
+
+function countBadge(n?: number): ModeBadge | undefined {
+  const text = badgeText(n);
+  return text ? { text, tone: "count" } : undefined;
+}
 
 function FolderRow({
   id,
@@ -119,7 +141,7 @@ function FolderRow({
   label: string;
   iconName: Parameters<typeof Icon>[0]["name"];
   state: SidebarRowState;
-  badge?: string;
+  badge?: ModeBadge;
   kbd?: string;
   description?: string;
   quiet?: boolean;
@@ -180,7 +202,11 @@ function FolderRow({
     >
       <Icon name={iconName} width={CAVE_ICON_SIZE.sidePanelNav} height={CAVE_ICON_SIZE.sidePanelNav} className="sidebar-folder-icon" />
       <span className="sidebar-folder-label">{label}</span>
-      {badge && <span className="sidebar-badge">{badge}</span>}
+      {badge && (
+        <span className={badge.tone === "needs" ? "sidebar-badge sidebar-badge--needs" : "sidebar-count"}>
+          {badge.text}
+        </span>
+      )}
       {/* The ⌘-number shortcut is no longer shown as a chip here: the numbers
           don't ascend with row position,
           so a visible column read as scrambled. The binding still works, the
@@ -227,8 +253,13 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
   // here: whatever the policy marks quiet belongs in Explore, so adding one
   // later needs no change in this component.
   const allDestinations = sidebarDestinations();
-  const primaryDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "workspace");
-  const planningDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "planning");
+  // Workspace and Planning stay distinct in the policy (the title bar and the
+  // Shortcuts sheet still use them) but render here as ONE run of daily rows
+  // with no visible heading: five rows read as a list without being told.
+  const dailyDestinations = allDestinations.filter(item => {
+    const section = sidebarSectionFor(item.id, item.nav === "quiet");
+    return section === "workspace" || section === "planning";
+  });
   const exploreDestinations = allDestinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "explore");
 
   // One row shape for both sections. `quiet`/`quietLead` are gone: the heading
@@ -277,12 +308,19 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
         contextMode={mode === "chat" ? "hidden" : "mobile"}
       />
 
+      {props.needsYouItems ? (
+        <SidebarCovenStrip
+          familiars={familiars}
+          sessions={sessions}
+          needsYouItems={props.needsYouItems}
+          onSelectFamiliar={(id) => onFamiliarScopeChange(id)}
+        />
+      ) : null}
+
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
-          <SidebarSection id="navigation" label="Workspace">
-            {primaryDestinations.map((destination) => renderDestination(destination))}
-          </SidebarSection>
-          <SidebarSection id="planning" label="Planning">
-            {planningDestinations.map(renderDestination)}
+          {/* The heading stays for assistive tech; the eye does not need it. */}
+          <SidebarSection id="navigation" label="Daily" labelHidden>
+            {dailyDestinations.map((destination) => renderDestination(destination))}
           </SidebarSection>
 
           {/* Canvas and Memories are their own category rather than a
@@ -356,6 +394,13 @@ export function SidebarMinimal(props: SidebarMinimalProps) {
           onOpenSettings, i.e. the same action as the Settings button directly
           above it, and being rail-only it left the footer sitting at a
           different height than its own hover-peek form (#4351). */}
+      {props.needsYouItems ? (
+        <SidebarNowCard
+          familiars={familiars}
+          needsYouItems={props.needsYouItems}
+          onOpenSession={props.onOpenSession}
+        />
+      ) : null}
       <SidebarFooter onOpenSettings={onOpenSettings} />
     </nav>
   );

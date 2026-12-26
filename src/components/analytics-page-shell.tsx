@@ -88,8 +88,12 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
   // The rows are the workspace rail's own list (sidebarDestinations), so the
   // two show the same destinations in the same order (#6724).
   const destinations = sidebarDestinations();
-  const primaryRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "workspace");
-  const planningRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "planning");
+  // Workspace + Planning render as one unheaded run of daily rows, exactly as
+  // in the workspace rail (SidebarMinimal).
+  const dailyRows = destinations.filter(item => {
+    const section = sidebarSectionFor(item.id, item.nav === "quiet");
+    return section === "workspace" || section === "planning";
+  });
   const exploreRows = destinations.filter(item => sidebarSectionFor(item.id, item.nav === "quiet") === "explore");
 
   const renderRow = (item: (typeof destinations)[number]) => (
@@ -146,11 +150,8 @@ function DestinationSidebar({ pathname }: { pathname: string }) {
         </div>
       </div>
       <div className="sidebar-nav-scroll" ref={navScrollRef}>
-        <SidebarSection id="navigation" label="Workspace">
-          {primaryRows.map(renderRow)}
-        </SidebarSection>
-        <SidebarSection id="planning" label="Planning">
-          {planningRows.map(renderRow)}
+        <SidebarSection id="navigation" label="Daily" labelHidden>
+          {dailyRows.map(renderRow)}
         </SidebarSection>
         <SidebarSection
           id="explore"
