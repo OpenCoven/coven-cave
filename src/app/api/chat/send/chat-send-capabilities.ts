@@ -16,6 +16,7 @@ import {
   covenRunSupportsPermissionFlag,
   covenRunSupportsStreamJsonInputFlag,
   covenRunSupportsWriteScopeFlag,
+  covenRunSupportsFastModeFlag,
   covenRunSupportsSpeedFlag,
 } from "@/lib/harness-adapters";
 import { canonicalProbeSpawnEnv, harnessSpawnEnv } from "@/lib/harness-spawn-env";
@@ -819,6 +820,9 @@ export const covenRunSupportsAddDir = cachedCovenRunHelpProbe(covenRunSupportsAd
 /** `coven run --speed`: the Speed control's wire flag. Probed the same way as
  * --permission so the model-state and send routes agree on what is offered. */
 export const covenRunSupportsSpeed = cachedCovenRunHelpProbe(covenRunSupportsSpeedFlag);
+
+/** `coven run --fast-mode`: Claude's Fast speed, probed the same way. */
+export const covenRunSupportsFastMode = cachedCovenRunHelpProbe(covenRunSupportsFastModeFlag);
 
 /** `coven run --stream-json-input`: persistent multi-turn JSONL stdin support. */
 export const covenRunSupportsStreamJsonInput = cachedCovenRunHelpProbe(covenRunSupportsStreamJsonInputFlag);

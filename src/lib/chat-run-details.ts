@@ -105,9 +105,27 @@ function controlName(family: string): string {
   return family === "performance" ? "speed" : family;
 }
 
-/** Its name and value: Codex's id for its Fast speed is "priority". */
+/** Its name and value: the ids for Fast are "priority" in Codex and
+ * "fast-mode" for Claude. */
 function controlText(family: string, value: string): string {
-  return `${controlName(family)} ${family === "performance" && value === "priority" ? "fast" : value}`;
+  const fast = family === "performance" && (value === "priority" || value === "fast-mode");
+  return `${controlName(family)} ${fast ? "fast" : value}`;
+}
+
+/** Why a turn that asked for Claude's Fast ran at the usual speed. */
+const standardSpeedReasons = {
+  credits: "Your Claude account is out of usage credits. Add credits to use Fast, or switch back to Standard.",
+  cooldown: "Claude paused Fast after a rate limit. It comes back by itself.",
+  off: "Claude had Fast turned off. Check that your Claude account has fast mode and usage credits, or switch back to Standard.",
+} as const;
+
+function ranAtStandard(metadata: ChatResponseMetadata): { label: string; value: string } | null {
+  const fast = metadata.claudeFast;
+  if (!metadata.requestedControls?.performance || !fast || fast.served === "fast") return null;
+  return {
+    label: fast.served === "partly" ? "Partly ran at Standard speed" : "Ran at Standard speed",
+    value: fast.reason ? standardSpeedReasons[fast.reason] : "Claude didn’t say why. Switch back to Standard if this keeps happening.",
+  };
 }
 
 /** Per-turn control outcome: requested, prompt guidance, applied, or rejected. */
@@ -120,6 +138,8 @@ function controlLines(metadata: ChatResponseMetadata): { lines: RunDetailLine[];
   if (!requested.length && !rejected.size) return { lines: [], rejected: [] };
   const lines: RunDetailLine[] = requested.map(([family, picked]) => {
     const value = controlText(family, picked);
+    const standard = family === "performance" ? ranAtStandard(metadata) : null;
+    if (standard) return standard;
     if (rejected.has(family)) return { label: "Rejected", value };
     if (promptOnly.has(family)) return { label: "Prompt guidance", value };
     if (applied.has(family)) return { label: "Applied", value };
@@ -169,9 +189,11 @@ export function responseRunDetails(metadata?: ChatResponseMetadata): RunDetails 
   const gaps = groups.flatMap((group) => group.lines.flatMap((line) => line.gap ? [line.gap] : []));
   // Facts the line already states are not repeated in the list of gaps.
   const unnamed = gaps.filter((gap) => gap !== "runtime" && !(stateFact && gap === "model"));
+  const standardSpeed = ranAtStandard(metadata);
   const facts = [
     identity ? `${identity.harness}${identity.version ? ` ${identity.version}` : ""}` : "runtime not recorded",
     ...(stateFact ? [stateFact] : []),
+    ...(standardSpeed ? [standardSpeed.label.replace(/^./, (first) => first.toLowerCase())] : []),
     ...(unnamed.length ? [`not confirmed: ${nameList(unnamed)}`] : []),
     ...(controls.rejected.length ? [`rejected: ${nameList(controls.rejected)}`] : []),
   ];
