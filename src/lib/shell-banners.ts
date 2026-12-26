@@ -13,7 +13,9 @@ export type ShellBanner = {
   detail?: string;
   /** Optional release text, preserved as plain text inside the disclosure. */
   releaseNotes?: string;
-  cta?: { label: string; onClick: () => void };
+  /** `quiet` keeps a secondary action, such as Cancel, from reading as the
+   *  thing to do next in the app update bar. */
+  cta?: { label: string; onClick: () => void; quiet?: boolean };
   /** Called when the user dismisses the banner (before it's removed). Lets a
    *  pusher persist the dismissal (e.g. "don't show this version again"). */
   onDismiss?: () => void;
@@ -71,6 +73,24 @@ export function useShellBanners(): Ctx {
  *  offline. A surface whose own load failed for that reason should not stack
  *  a second warning under them (#5530). */
 export const DAEMON_SHELL_BANNER_IDS: readonly string[] = ["daemon-status-unavailable", "daemon-offline"];
+
+/** Every step of an app update, from "available" to a failed install. The shell
+ *  shows these in the bar across the top of the window, not with the other
+ *  notices (#7245). What went wrong comes before the offer to update. */
+export const APP_UPDATE_BANNER_IDS: readonly string[] = [
+  "update-browser-handoff-banner",
+  "update-install-outcome",
+  "update-available",
+];
+
+/** The one update notice to show. The next appears once this is dismissed. */
+export function currentAppUpdateBanner<Banner extends Pick<ShellBanner, "id">>(banners: readonly Banner[]): Banner | undefined {
+  for (const id of APP_UPDATE_BANNER_IDS) {
+    const banner = banners.find((candidate) => candidate.id === id);
+    if (banner) return banner;
+  }
+  return undefined;
+}
 
 export function hasDaemonShellBanner(banners: readonly Pick<ShellBanner, "id">[]): boolean {
   return banners.some((banner) => DAEMON_SHELL_BANNER_IDS.includes(banner.id));

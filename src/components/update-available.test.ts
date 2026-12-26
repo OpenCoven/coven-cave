@@ -718,3 +718,19 @@ function mockUpdate(version = "9.9.9") {
 }
 
 console.log("update-available.test.ts: ok");
+
+{
+  // Listeners learn who let an update go, so a surface can ignore its own
+  // release instead of checking again for what it just dismissed (#7245).
+  const coordinator = new NativeUpdateCoordinator();
+  const owner = Symbol("releasing-owner");
+  const sources: (symbol | null)[] = [];
+  coordinator.subscribe((_snapshot, source) => { sources.push(source); });
+  await coordinator.adopt(owner, mockUpdate("1.0.0").handle);
+  await coordinator.release(owner);
+  assert.deepEqual(sources, [owner]);
+  const other = mockUpdate("2.0.0");
+  await coordinator.adopt(owner, other.handle);
+  await coordinator.invalidate(other.handle);
+  assert.deepEqual(sources, [owner, null], "a change nobody released has no source");
+}
